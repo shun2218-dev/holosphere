@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { neighborsOf, type CollaborationGraph as CollaborationGraphModel } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
@@ -38,7 +38,6 @@ export interface CollaborationGraphProps {
  * their collaboration neighborhood and dims the rest.
  */
 export function CollaborationGraph({ graph, layout, onSelect, className }: CollaborationGraphProps) {
-  const titleId = useId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -72,16 +71,17 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
       <svg
         className="w-full"
         viewBox={`0 0 ${positioned.width} ${positioned.height}`}
-      // `group`, not `img`: an `img` is atomic and assistive tech prunes its
-      // subtree, which would hide the interactive talent nodes. `group` exposes
-      // the children while still carrying an accessible name.
-      role="group"
-      aria-labelledby={titleId}
-      data-testid="collaboration-graph"
-    >
-      <title id={titleId}>Hololive collaboration network — {graph.nodes.length} talents</title>
-
-      {/* Orbit guide rings */}
+        // `group`, not `img`: an `img` is atomic and assistive tech prunes its
+        // subtree, which would hide the interactive talent nodes. `group` exposes
+        // the children while still carrying an accessible name.
+        role="group"
+        // Name lives on `aria-label`, not an SVG `<title>`: React 19 treats
+        // `<title>` as hoistable document metadata and emits it empty during
+        // SSR, which mismatches the client-rendered text on hydration.
+        aria-label={`Hololive collaboration network — ${graph.nodes.length} talents`}
+        data-testid="collaboration-graph"
+      >
+        {/* Orbit guide rings */}
       <g aria-hidden="true" fill="none" stroke="currentColor" strokeOpacity={0.08}>
         {positioned.orbits.map((r, i) => (
           <circle key={i} cx={positioned.center.x} cy={positioned.center.y} r={r} />

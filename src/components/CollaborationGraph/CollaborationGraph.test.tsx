@@ -72,8 +72,10 @@ describe('<CollaborationGraph />', () => {
 
   it('exposes a named group rather than an atomic image so nodes stay reachable', () => {
     render(<CollaborationGraph graph={graph} />);
-    const root = screen.getByTestId('collaboration-graph');
-    expect(root).toHaveAttribute('role', 'group');
+    // The accessible name comes from `aria-label` (not an SVG `<title>`, which
+    // React 19 emits empty during SSR and mismatches on hydration).
+    const group = screen.getByRole('group', { name: /collaboration network/i });
+    expect(group).toHaveAttribute('data-testid', 'collaboration-graph');
     expect(screen.getByRole('button', { name: /Usada Pekora/ })).toBeInTheDocument();
   });
 });
