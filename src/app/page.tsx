@@ -1,11 +1,12 @@
 import { CollaborationGraph } from '@/components/CollaborationGraph/CollaborationGraph';
 import { StreamTimeline } from '@/components/StreamTimeline/StreamTimeline';
-import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { getDataset } from '@/db/queries';
 import { buildCollaborationGraph } from '@/domain/graph';
 
-export default function Home() {
-  const { talents, streams } = HOLOLIVE_DATASET;
-  // Built on the server; the visualizations receive plain, serializable data.
+export default async function Home() {
+  // Fetched on the server from Vercel Postgres via cached (`use cache`) reads;
+  // the visualizations still receive plain, serializable domain data.
+  const { talents, streams } = await getDataset();
   const graph = buildCollaborationGraph(talents, streams);
 
   return (
