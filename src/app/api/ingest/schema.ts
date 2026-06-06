@@ -1,0 +1,63 @@
+/**
+ * Wire-format validation for the ingestion webhook.
+ *
+ * `streamIngestSchema` is a *strict* mirror of the domain `Stream` (src/domain/
+ * types.ts): every field is validated, unknown keys are rejected, and the
+ * documented cross-field invariants are enforced. Keeping validation here — at
+ * the trust boundary — means the rest of the pipeline (`ingestStream`) can treat
+ * its input as a fully-trusted `Stream`.
+ */
+import { z } from 'zod';
+
+import type { Stream } from '@/domain/types';
+
+export const streamIngestSchema = z
+  .object({
+    id: z.string().trim().min(1, 'id is required').max(128),
+    title: z.string().trim().min(1, 'title is required').max(512),
+    hostId: z.string().trim().min(1, 'hostId is required').max(128),
+    // ISO-8601 datetime; `offset: true` accepts both a UTC `Z` and a numeric
+    // timezone offset (e.g. "2024-03-04T20:00:00+09:00").
+    startedAt: z
+      .string()
+      .datetime({ offset: true, message: 'startedAt must be an ISO-8601 datetime' }),
+    durationMin: z.number().int().positive('durationMin must be a positive integer'),
+    kind: z.enum(['solo', 'collab']),
+    // Bounded to keep a hostile/buggy webhook from submitting an unbounded
+    // payload and inflating the transaction.
+    participantIds: z
+      .array(z.string().trim().min(1, 'participant ids must be non-empty').max(128))
+      .min(1, 'participantIds must include at least the host')
+      .max(256, 'too many participantIds'),
+    tags: z.array(z.string().max(64)).max(64, 'too many tags'),
+  })
+  .strict()
+  .superRefine((stream, ctx) => {
+    // Domain invariant: participants always include the host.
+    if (!stream.participantIds.includes(stream.hostId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['participantIds'],
+        message: 'participantIds must include hostId',
+      });
+    }
+    // Domain invariant: a `solo` stream is exactly `[hostId]`.
+    if (stream.kind === 'solo') {
+      const unique = new Set(stream.participantIds);
+      if (unique.size !== 1 || !unique.has(stream.hostId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['participantIds'],
+          message: 'a solo stream must have participantIds equal to [hostId]',
+        });
+      }
+    }
+  });
+
+export type StreamIngestInput = z.infer<typeof streamIngestSchema>;
+
+// Compile-time guarantee that the schema stays in lock-step with the domain
+// `Stream`: if either side gains/loses/retypes a field, this stops compiling.
+type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+const _exactness: Exact<StreamIngestInput, Stream> = true;
+void _exactness;

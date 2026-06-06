@@ -58,15 +58,38 @@ npm run db:seed          # load the fixture (16 talents / 15 streams)
 npm run dev
 ```
 
-Create a `.env.local` with the connection string:
+Create a `.env.local` with the connection string and the ingestion secret:
 
 ```bash
 POSTGRES_URL=postgres://postgres:postgres@localhost:5432/holosphere
+INGEST_API_KEY=replace-with-a-long-random-secret
 ```
 
 Stop with `docker compose down` (data persists in a named volume; add `-v` to wipe
 it). On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
 in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
+
+## Ingestion webhook
+
+`POST /api/ingest` accepts a single structured `Stream` payload from the external
+automation tool (n8n). It is protected by a static Bearer token (`INGEST_API_KEY`),
+validates the body strictly against the domain model with `zod`, UPSERTs the stream
+and its participation edges in one Drizzle transaction, and invalidates the
+dashboard's streams cache so the next request reflects the new data.
+
+```bash
+curl -X POST http://localhost:3000/api/ingest \
+  -H "Authorization: Bearer $INGEST_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id": "s-100", "title": "Collab Minecraft", "hostId": "pekora",
+    "startedAt": "2024-03-04T11:00:00Z", "durationMin": 180, "kind": "collab",
+    "participantIds": ["pekora", "marine"], "tags": ["minecraft"]
+  }'
+```
+
+Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
+`422` schema validation failure.
 
 ## Git workflow
 

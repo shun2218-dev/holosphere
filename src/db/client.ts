@@ -41,3 +41,34 @@ function createDatabase(): Database {
 }
 
 export const db = createDatabase();
+
+/** The transaction handle Drizzle passes to a `transaction()` callback. */
+type DrizzleTx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Run `fn` inside a **real** database transaction.
+ *
+ * This indirection exists because of a sharp edge in the serverless driver: the
+ * module-level `sql` from `@vercel/postgres` is a connection *pool* used in
+ * one-shot HTTP mode. Drizzle's `db.transaction()` only pins a single connection
+ * when its client is `instanceof VercelPool`, and the exported `sql` is a lazy
+ * proxy for which that check is `false`. The result is that `BEGIN`/`COMMIT` and
+ * the statements between them scatter across different pooled connections —
+ * providing **no atomicity**. We therefore explicitly acquire one pooled
+ * connection (`sql.connect()`) and run the whole transaction on it.
+ *
+ * On node-postgres (local/CI) the `pg.Pool` already pins a client per
+ * transaction, so we defer to `db.transaction` directly.
+ */
+export async function transaction<T>(fn: (tx: DrizzleTx) => Promise<T>): Promise<T> {
+  if (process.env.VERCEL) {
+    const client = await sql.connect();
+    try {
+      const txDb = drizzleVercel(client, { schema }) as unknown as Database;
+      return await txDb.transaction(fn);
+    } finally {
+      client.release();
+    }
+  }
+  return db.transaction(fn);
+}
