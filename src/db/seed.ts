@@ -4,7 +4,8 @@
  * Run with `npm run db:seed` (after `npm run db:push`/`db:migrate`). This is a
  * standalone Node script — it intentionally does NOT import `./client` (which is
  * `server-only` and would throw outside the Next.js server graph); it builds its
- * own Drizzle client from the connection string in `.env.local`.
+ * own Drizzle client from the connection string in `.env.local`. Set
+ * `ENV_FILE=.env.production` (e.g. `npm run db:seed:prod`) to target another DB.
  *
  * The same `HOLOLIVE_DATASET` that powers the component tests and Storybook is
  * the source of truth, so the database stays equivalent to the fixtures.
@@ -17,7 +18,8 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 
 import { schema, streamParticipants, streams, talents } from './schema';
 
-config({ path: '.env.local' });
+// Default to .env.local; set ENV_FILE=.env.production to target the prod DB.
+config({ path: process.env.ENV_FILE ?? '.env.local' });
 
 async function seed(): Promise<void> {
   // Standalone Node script: connect over TCP via node-postgres (works against a
