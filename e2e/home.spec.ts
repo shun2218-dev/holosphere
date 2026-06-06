@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('HoloSphere dashboard', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+  });
+
+  test('renders the header and both visualizations', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
+    await expect(page.getByTestId('collaboration-graph')).toBeVisible();
+    await expect(page.getByTestId('stream-timeline')).toBeVisible();
+  });
+
+  test('selecting a talent in the graph toggles aria-pressed', async ({ page }) => {
+    const node = page.getByTestId('graph-node-pekora');
+    await expect(node).toHaveAttribute('aria-pressed', 'false');
+    await node.click();
+    await expect(node).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('filtering the timeline by tag narrows the buckets', async ({ page }) => {
+    const timeline = page.getByTestId('stream-timeline');
+    const initialBuckets = await timeline.getByTestId(/^bucket-/).count();
+    expect(initialBuckets).toBeGreaterThan(1);
+
+    await page.getByTestId('tag-apex').click();
+    const filteredBuckets = await timeline.getByTestId(/^bucket-/).count();
+    expect(filteredBuckets).toBeLessThan(initialBuckets);
+  });
+});
