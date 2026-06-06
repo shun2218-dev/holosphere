@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto';
+
 import { revalidateTag } from 'next/cache';
 
 import { ingestStream } from '@/db/ingest';
@@ -17,6 +19,14 @@ import { streamIngestSchema } from './schema';
  */
 export const runtime = 'nodejs';
 
+/** Constant-time string compare so token validation has no timing side-channel. */
+function safeEqual(a: string, b: string): boolean {
+  const aBuf = Buffer.from(a, 'utf8');
+  const bBuf = Buffer.from(b, 'utf8');
+  if (aBuf.length !== bBuf.length) return false;
+  return timingSafeEqual(aBuf, bBuf);
+}
+
 /**
  * Static Bearer-token gate. The expected secret lives only in the environment;
  * if it is unset we fail closed (treat every request as unauthorized) rather
@@ -24,13 +34,25 @@ export const runtime = 'nodejs';
  */
 function isAuthorized(request: Request): boolean {
   const expected = process.env.INGEST_API_KEY;
-  if (!expected) return false;
+  if (!expected) {
+    console.warn('[ingest] INGEST_API_KEY is not configured — rejecting all requests');
+    return false;
+  }
 
   const header = request.headers.get('authorization');
   if (!header?.startsWith('Bearer ')) return false;
 
-  const token = header.slice('Bearer '.length);
-  return token === expected;
+  return safeEqual(header.slice('Bearer '.length), expected);
+}
+
+/** Postgres foreign-key violation — i.e. the payload references a talent that doesn't exist. */
+function isForeignKeyViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === '23503'
+  );
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -56,10 +78,18 @@ export async function POST(request: Request): Promise<Response> {
   try {
     await ingestStream(parsed.data);
   } catch (error) {
-    return Response.json(
-      { error: 'Failed to persist stream', detail: String(error) },
-      { status: 500 },
-    );
+    // An unknown hostId/participant is a client error (bad reference), not a
+    // server fault — surface it as 422 without echoing DB internals.
+    if (isForeignKeyViolation(error)) {
+      return Response.json(
+        { error: 'Payload references an unknown talent (hostId/participantIds)' },
+        { status: 422 },
+      );
+    }
+    // Anything else is a genuine server fault: log the detail server-side, return
+    // a generic message so we never leak DB/driver internals to the caller.
+    console.error('[ingest] failed to persist stream', error);
+    return Response.json({ error: 'Failed to persist stream' }, { status: 500 });
   }
 
   // Webhook from an external system → expire the streams cache immediately so the

@@ -108,11 +108,22 @@ describe('POST /api/ingest — success', () => {
     expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
   });
 
-  it('does not revalidate the cache if persistence fails (500)', async () => {
-    h.ingestStream.mockRejectedValueOnce(new Error('db down'));
+  it('does not revalidate the cache if persistence fails, and never leaks error internals (500)', async () => {
+    h.ingestStream.mockRejectedValueOnce(new Error('connection terminated: secret-host:5432'));
     const res = await POST(makeRequest(validStream, authHeader));
 
     expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(json).toEqual({ error: 'Failed to persist stream' });
+    expect(JSON.stringify(json)).not.toContain('secret-host');
+    expect(h.revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it('maps a foreign-key violation (unknown talent) to 422, not 500', async () => {
+    h.ingestStream.mockRejectedValueOnce(Object.assign(new Error('fk'), { code: '23503' }));
+    const res = await POST(makeRequest(validStream, authHeader));
+
+    expect(res.status).toBe(422);
     expect(h.revalidateTag).not.toHaveBeenCalled();
   });
 });

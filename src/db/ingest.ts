@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 
 import type { Stream } from '@/domain/types';
 
-import { db } from './client';
+import { transaction } from './client';
 import { streamParticipants, streams } from './schema';
 
 /**
@@ -37,7 +37,7 @@ export async function ingestStream(input: Stream): Promise<void> {
     talentId,
   }));
 
-  await db.transaction(async (tx) => {
+  await transaction(async (tx) => {
     await tx
       .insert(streams)
       .values({

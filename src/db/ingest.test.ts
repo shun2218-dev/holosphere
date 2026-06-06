@@ -4,7 +4,7 @@ import type { Stream } from '@/domain/types';
 
 vi.mock('server-only', () => ({}));
 
-// Mock the Drizzle client. `db.transaction(cb)` invokes the callback with a `tx`
+// Mock the Drizzle client. `transaction(cb)` invokes the callback with a `tx`
 // exposing the same insert/delete builders, so we can assert the exact sequence
 // of statements without a real database.
 const h = vi.hoisted(() => {
@@ -25,7 +25,7 @@ const h = vi.hoisted(() => {
   return { onConflictDoUpdate, values, insert, where, del, transaction };
 });
 
-vi.mock('@/db/client', () => ({ db: { transaction: h.transaction } }));
+vi.mock('@/db/client', () => ({ transaction: h.transaction }));
 
 import { ingestStream } from './ingest';
 import { streamParticipants, streams } from './schema';

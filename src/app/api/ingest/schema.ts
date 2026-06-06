@@ -13,9 +13,9 @@ import type { Stream } from '@/domain/types';
 
 export const streamIngestSchema = z
   .object({
-    id: z.string().trim().min(1, 'id is required'),
-    title: z.string().trim().min(1, 'title is required'),
-    hostId: z.string().trim().min(1, 'hostId is required'),
+    id: z.string().trim().min(1, 'id is required').max(128),
+    title: z.string().trim().min(1, 'title is required').max(512),
+    hostId: z.string().trim().min(1, 'hostId is required').max(128),
     // ISO-8601 datetime; `offset: true` accepts both a UTC `Z` and a numeric
     // timezone offset (e.g. "2024-03-04T20:00:00+09:00").
     startedAt: z
@@ -23,10 +23,13 @@ export const streamIngestSchema = z
       .datetime({ offset: true, message: 'startedAt must be an ISO-8601 datetime' }),
     durationMin: z.number().int().positive('durationMin must be a positive integer'),
     kind: z.enum(['solo', 'collab']),
+    // Bounded to keep a hostile/buggy webhook from submitting an unbounded
+    // payload and inflating the transaction.
     participantIds: z
-      .array(z.string().trim().min(1, 'participant ids must be non-empty'))
-      .min(1, 'participantIds must include at least the host'),
-    tags: z.array(z.string()),
+      .array(z.string().trim().min(1, 'participant ids must be non-empty').max(128))
+      .min(1, 'participantIds must include at least the host')
+      .max(256, 'too many participantIds'),
+    tags: z.array(z.string().max(64)).max(64, 'too many tags'),
   })
   .strict()
   .superRefine((stream, ctx) => {

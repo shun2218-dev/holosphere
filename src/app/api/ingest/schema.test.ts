@@ -82,6 +82,18 @@ describe('streamIngestSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('rejects an over-long participantIds array (resource cap)', () => {
+    const participantIds = ['pekora', ...Array.from({ length: 256 }, (_, i) => `t-${i}`)];
+    const result = streamIngestSchema.safeParse({ ...validCollab, participantIds });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an over-long tags array (resource cap)', () => {
+    const tags = Array.from({ length: 65 }, (_, i) => `tag-${i}`);
+    const result = streamIngestSchema.safeParse({ ...validCollab, tags });
+    expect(result.success).toBe(false);
+  });
+
   it('rejects a solo stream with more than just the host', () => {
     const result = streamIngestSchema.safeParse({
       ...validCollab,
