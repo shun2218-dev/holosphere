@@ -4,6 +4,19 @@ import { useId, useMemo, useState } from 'react';
 
 import { neighborsOf, type CollaborationGraph as CollaborationGraphModel } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
+import type { GenerationId } from '@/domain/types';
+
+/** Human-friendly generation labels for the explainer card. */
+const GENERATION_LABELS: Record<GenerationId, string> = {
+  gen0: 'Gen 0',
+  gen1: 'Gen 1',
+  gen2: 'Gen 2',
+  gamers: 'Gamers',
+  gen3: 'Gen 3',
+  gen4: 'Gen 4',
+  gen5: 'Gen 5',
+  holox: 'holoX',
+};
 
 export interface CollaborationGraphProps {
   graph: CollaborationGraphModel;
@@ -52,10 +65,13 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
     onSelect?.(next);
   };
 
+  const activeNode = activeId ? (graph.nodes.find((node) => node.id === activeId) ?? null) : null;
+
   return (
-    <svg
-      className={className}
-      viewBox={`0 0 ${positioned.width} ${positioned.height}`}
+    <div className={`relative ${className ?? ''}`}>
+      <svg
+        className="w-full"
+        viewBox={`0 0 ${positioned.width} ${positioned.height}`}
       // `group`, not `img`: an `img` is atomic and assistive tech prunes its
       // subtree, which would hide the interactive talent nodes. `group` exposes
       // the children while still carrying an accessible name.
@@ -137,6 +153,48 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
           );
         })}
       </g>
-    </svg>
+      </svg>
+
+      {/* Explainer / details card. Decorative (the same data is in each node's
+          aria-label), and pointer-events-none so it never intercepts node clicks. */}
+      <div
+        aria-hidden="true"
+        data-testid="graph-info-card"
+        className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-white/70 shadow-lg backdrop-blur-sm"
+      >
+        {activeNode ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-white/40"
+                style={{ backgroundColor: activeNode.color }}
+              />
+              <span className="text-sm font-semibold text-white">{activeNode.label}</span>
+            </div>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+              <dt className="text-white/50">Generation</dt>
+              <dd className="text-right text-white/90">{GENERATION_LABELS[activeNode.generation]}</dd>
+              <dt className="text-white/50">Collaborators</dt>
+              <dd className="text-right text-white/90">{activeNode.degree}</dd>
+              <dt className="text-white/50">Collab streams</dt>
+              <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
+            </dl>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-white">Collaboration Orbit</p>
+            <p>
+              Each dot is a talent; a line connects two who shared a collab stream. Hover or select a
+              talent to trace its network.
+            </p>
+            <ul className="space-y-0.5 text-white/50">
+              <li>Ring — debut generation (inner = earlier)</li>
+              <li>Dot size — number of collab streams</li>
+              <li>Line thickness — streams shared</li>
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
