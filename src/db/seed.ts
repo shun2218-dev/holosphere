@@ -10,8 +10,8 @@
  * the source of truth, so the database stays equivalent to the fixtures.
  */
 import { config } from 'dotenv';
-import { sql } from '@vercel/postgres';
-import { drizzle } from 'drizzle-orm/vercel-postgres';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 
@@ -20,7 +20,10 @@ import { schema, streamParticipants, streams, talents } from './schema';
 config({ path: '.env.local' });
 
 async function seed(): Promise<void> {
-  const db = drizzle(sql, { schema });
+  // Standalone Node script: connect over TCP via node-postgres (works against a
+  // local/CI Postgres and against Vercel Postgres' pooled connection string).
+  const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
+  const db = drizzle(pool, { schema });
   const { talents: talentRows, streams: streamRows } = HOLOLIVE_DATASET;
 
   console.log(`Seeding ${talentRows.length} talents and ${streamRows.length} streams…`);
