@@ -51,23 +51,23 @@ describe('<CollaborationGraph />', () => {
     expect(onSelect).toHaveBeenNthCalledWith(2, null);
   });
 
-  it('shows an explainer in the info card by default, and talent details on hover', () => {
+  it('keeps a static legend visible and shows the details card only on hover', () => {
     render(<CollaborationGraph graph={graph} />);
-    const card = screen.getByTestId('graph-info-card');
 
-    // Default: the "what is this" explainer + legend.
-    expect(within(card).getByText(/Collaboration Orbit/i)).toBeInTheDocument();
-    expect(within(card).getByText(/Line thickness/i)).toBeInTheDocument();
+    // At rest: the legend is always visible, and no overlay card blocks the graph.
+    expect(screen.getByTestId('graph-legend')).toHaveTextContent(/Line thickness/i);
+    expect(screen.queryByTestId('graph-info-card')).not.toBeInTheDocument();
 
-    // Hover a talent → the card switches to that talent's details.
+    // Hover a talent → the details card appears with that talent's info.
     fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
+    const card = screen.getByTestId('graph-info-card');
     expect(within(card).getByText('Usada Pekora')).toBeInTheDocument();
     expect(within(card).getByText('Gen 3')).toBeInTheDocument();
     expect(within(card).getByText('Collaborators')).toBeInTheDocument();
 
-    // Leaving restores the explainer.
+    // Leaving hides the details card again (graph unobstructed at rest).
     fireEvent.mouseLeave(screen.getByTestId('graph-node-pekora'));
-    expect(within(card).getByText(/Collaboration Orbit/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('graph-info-card')).not.toBeInTheDocument();
   });
 
   it('exposes a named group rather than an atomic image so nodes stay reachable', () => {
