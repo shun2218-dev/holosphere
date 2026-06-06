@@ -1,0 +1,29 @@
+# Local development database.
+#
+# Production Vercel Postgres is configured separately (out of scope here).
+# Usage:
+#   docker compose up -d          # start Postgres
+#   npm run db:migrate            # apply schema
+#   npm run db:seed               # load the fixture
+#   docker compose down           # stop (data persists in the named volume)
+#   docker compose down -v        # stop and wipe data
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: holosphere-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: holosphere
+    ports:
+      - "5432:5432"
+    volumes:
+      - holosphere-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d holosphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  holosphere-pgdata:

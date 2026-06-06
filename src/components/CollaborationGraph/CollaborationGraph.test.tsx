@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildCollaborationGraph } from '@/domain/graph';
@@ -49,6 +49,25 @@ describe('<CollaborationGraph />', () => {
 
     expect(onSelect).toHaveBeenNthCalledWith(1, 'pekora');
     expect(onSelect).toHaveBeenNthCalledWith(2, null);
+  });
+
+  it('shows an explainer in the info card by default, and talent details on hover', () => {
+    render(<CollaborationGraph graph={graph} />);
+    const card = screen.getByTestId('graph-info-card');
+
+    // Default: the "what is this" explainer + legend.
+    expect(within(card).getByText(/Collaboration Orbit/i)).toBeInTheDocument();
+    expect(within(card).getByText(/Line thickness/i)).toBeInTheDocument();
+
+    // Hover a talent → the card switches to that talent's details.
+    fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
+    expect(within(card).getByText('Usada Pekora')).toBeInTheDocument();
+    expect(within(card).getByText('Gen 3')).toBeInTheDocument();
+    expect(within(card).getByText('Collaborators')).toBeInTheDocument();
+
+    // Leaving restores the explainer.
+    fireEvent.mouseLeave(screen.getByTestId('graph-node-pekora'));
+    expect(within(card).getByText(/Collaboration Orbit/i)).toBeInTheDocument();
   });
 
   it('exposes a named group rather than an atomic image so nodes stay reachable', () => {
