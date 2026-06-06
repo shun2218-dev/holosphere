@@ -14,10 +14,11 @@ import { streamIngestSchema } from './schema';
  * tool (n8n), authenticates it, validates it strictly against the domain model,
  * persists it transactionally, then invalidates the dashboard's streams cache.
  *
- * The handler talks to `pg`/`@vercel/postgres` through the `server-only` db
- * client, so it must run on the Node.js runtime (not edge).
+ * Runs on the default Node.js runtime (Route Handlers are Node by default, and
+ * the `server-only` db client reaches `pg`/`@vercel/postgres`). Note: with Cache
+ * Components enabled, an explicit `export const runtime` segment config is
+ * rejected at build time, so we rely on the default rather than setting it.
  */
-export const runtime = 'nodejs';
 
 /** Constant-time string compare so token validation has no timing side-channel. */
 function safeEqual(a: string, b: string): boolean {
