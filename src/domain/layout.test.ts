@@ -54,13 +54,13 @@ describe('computeOrbitalLayout', () => {
     expect(dist).toBeCloseTo(layout.orbits[node.orbit], 6);
   });
 
-  it('keeps all node centers within the viewport', () => {
-    const layout = computeOrbitalLayout(graph, { width: 500, height: 500, padding: 40 });
+  it('keeps every node marker (center ± radius) within the viewport', () => {
+    const layout = computeOrbitalLayout(graph, { width: 500, height: 500, padding: 40, maxNodeRadius: 22 });
     for (const n of layout.nodes) {
-      expect(n.x).toBeGreaterThanOrEqual(0);
-      expect(n.x).toBeLessThanOrEqual(500);
-      expect(n.y).toBeGreaterThanOrEqual(0);
-      expect(n.y).toBeLessThanOrEqual(500);
+      expect(n.x - n.radius).toBeGreaterThanOrEqual(0);
+      expect(n.x + n.radius).toBeLessThanOrEqual(500);
+      expect(n.y - n.radius).toBeGreaterThanOrEqual(0);
+      expect(n.y + n.radius).toBeLessThanOrEqual(500);
     }
   });
 

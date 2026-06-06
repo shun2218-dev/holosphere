@@ -51,3 +51,17 @@ land via a reviewed Pull Request from a feature branch.
 > ```
 
 Flow: `feat/*` branch → PR into `develop` → review → squash-merge.
+
+CI (`.github/workflows/ci.yml`) runs typecheck, unit/component tests, Storybook
+story tests, the production build, and Playwright E2E on every PR.
+
+## Known limitations
+
+- **Timeline axis is ordinal, not time-proportional.** Empty intervals are
+  omitted, so a multi-week gap renders as a single step. This favors showing
+  observed activity densely; a proportional axis is future work.
+- **Solo/collab is distinguished by color** (with a legend). A pattern/texture
+  encoding would improve the colorblind experience.
+- **Graph node labels** render only on hover/selection to avoid clutter, so they
+  are not always visible to sighted users (the full data is in each node's
+  `aria-label`).

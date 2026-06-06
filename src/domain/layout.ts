@@ -83,7 +83,9 @@ export function computeOrbitalLayout(
   );
 
   const ringCount = occupiedGenerations.length;
-  const maxRadius = Math.min(width, height) / 2 - padding;
+  // Reserve room for the largest marker so the outermost ring's nodes stay fully
+  // inside the viewport rather than clipping at the edge.
+  const maxRadius = Math.max(0, Math.min(width, height) / 2 - padding - maxNodeRadius);
   // Evenly spaced rings; a single ring sits at the mid radius rather than 0.
   const orbits = occupiedGenerations.map((_, index) =>
     ringCount === 1 ? maxRadius * 0.6 : maxRadius * ((index + 1) / ringCount),

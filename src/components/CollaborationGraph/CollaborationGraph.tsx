@@ -7,7 +7,11 @@ import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout
 
 export interface CollaborationGraphProps {
   graph: CollaborationGraphModel;
-  /** Layout sizing overrides; forwarded to `computeOrbitalLayout`. */
+  /**
+   * Layout sizing overrides, forwarded to `computeOrbitalLayout`. Pass a stable
+   * reference (module constant or memoized) — an inline object literal changes
+   * identity every render and defeats the layout memoization.
+   */
   layout?: OrbitalLayoutOptions;
   /** Notifies when the selected talent changes (id or null when cleared). */
   onSelect?: (talentId: string | null) => void;
@@ -52,7 +56,10 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
     <svg
       className={className}
       viewBox={`0 0 ${positioned.width} ${positioned.height}`}
-      role="img"
+      // `group`, not `img`: an `img` is atomic and assistive tech prunes its
+      // subtree, which would hide the interactive talent nodes. `group` exposes
+      // the children while still carrying an accessible name.
+      role="group"
       aria-labelledby={titleId}
       data-testid="collaboration-graph"
     >

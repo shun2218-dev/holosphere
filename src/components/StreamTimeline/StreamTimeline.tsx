@@ -81,8 +81,9 @@ export function StreamTimeline({ streams, initialGranularity = 'week', className
       ) : (
         <ul
           className="flex h-48 items-end gap-1.5"
-          role="img"
-          aria-label={`${filtered.length} streams across ${timeline.buckets.length} ${granularity} buckets`}
+          // A labeled list (not role="img") so each bucket's aria-label is
+          // individually announced rather than collapsed into one graphic.
+          aria-label={`Stream activity: ${filtered.length} streams across ${timeline.buckets.length} ${granularity} buckets`}
         >
           {timeline.buckets.map((bucket) => {
             const heightPct = timeline.maxTotal === 0 ? 0 : (bucket.total / timeline.maxTotal) * 100;
