@@ -33,6 +33,7 @@
  *   --help                   Show this help.
  *
  * Required env (.env.local): YOUTUBE_API_KEY, GEMINI_API_KEY, POSTGRES_URL.
+ * Set ENV_FILE=.env.production to load a different env file (e.g. to target prod).
  */
 import { config } from 'dotenv';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -43,7 +44,8 @@ import { upsertStreamTx } from '@/db/ingest-core';
 import { schema, talents } from '@/db/schema';
 import type { Stream, StreamKind } from '@/domain/types';
 
-config({ path: '.env.local' });
+// Default to .env.local; set ENV_FILE=.env.production to target another DB.
+config({ path: process.env.ENV_FILE ?? '.env.local' });
 
 const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -78,6 +80,7 @@ const HELP = `Backfill a YouTube channel's historical streams into Postgres.
   --help                   Show this help.
 
   Required env (.env.local): YOUTUBE_API_KEY, GEMINI_API_KEY, POSTGRES_URL.
+  Env file: defaults to .env.local; set ENV_FILE=.env.production to override.
 `;
 
 function parseArgs(argv: string[]): CliOptions {
