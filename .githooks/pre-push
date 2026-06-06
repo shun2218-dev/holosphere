@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#
+# HoloSphere — protected-branch guard.
+#
+# GitHub server-side rulesets require a public repo or GitHub Pro; this repo is
+# private, so direct pushes to the protected branches are blocked client-side
+# instead. All changes to these branches MUST land via a reviewed Pull Request.
+#
+# Enabled via:  git config core.hooksPath .githooks   (see scripts/setup-hooks.sh)
+# Emergency bypass (discouraged):  git push --no-verify
+#
+set -euo pipefail
+
+protected_branches="main develop"
+zero="0000000000000000000000000000000000000000"
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  # remote_ref looks like: refs/heads/main
+  branch="${remote_ref#refs/heads/}"
+  for protected in $protected_branches; do
+    if [ "$branch" = "$protected" ]; then
+      # Allow branch deletion to be handled by server rules, block content pushes.
+      if [ "$_local_sha" != "$zero" ]; then
+        echo "" >&2
+        echo "✖ Direct pushes to '$protected' are prohibited in HoloSphere." >&2
+        echo "  Open a feature branch and submit a Pull Request instead:" >&2
+        echo "    git switch -c feat/my-change && git push -u origin feat/my-change" >&2
+        echo "" >&2
+        exit 1
+      fi
+    fi
+  done
+done
+
+exit 0

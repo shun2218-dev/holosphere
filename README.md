@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HoloSphere
 
-## Getting Started
+An interactive UI for visualizing Hololive (VTuber) fandom data — a collaboration
+network rendered as an **orbital map** and a tag-filterable **stream activity timeline**.
 
-First, run the development server:
+Built with Next.js 16 (App Router), React 19, Tailwind CSS v4, and TypeScript.
+
+## Architecture
+
+The guiding rule is a hard split between **domain logic** and **presentation**:
+
+| Layer | Location | Responsibility | Tested by |
+| --- | --- | --- | --- |
+| Domain | `src/domain/` | Pure, framework-free aggregation & geometry (no React, no DOM) | Vitest (`unit`, jsdom) |
+| Data | `src/data/` | Sample dataset (talents + streams) | — |
+| Components | `src/components/` | Thin, accessible SVG/DOM rendering over domain output | Vitest RTL + Storybook play tests |
+| Page | `src/app/` | Server-composed dashboard | Playwright E2E |
+
+Key domain modules:
+
+- `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
+- `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
+- `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
+
+Because all geometry/aggregation is pure and deterministic, it is exhaustively
+unit-tested without snapshot fragility.
+
+## Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev            # Next dev server
+npm run build          # Production build
+npm test               # Unit + component tests (Vitest, jsdom)
+npm run test:stories   # Storybook story interaction tests (browser)
+npm run test:all       # Both Vitest projects
+npm run coverage       # Unit coverage
+npm run test:e2e       # Playwright E2E (builds + serves on :3100)
+npm run storybook      # Storybook dev server on :6006
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Git workflow
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`main` and `develop` are protected: **direct pushes are prohibited** — all changes
+land via a reviewed Pull Request from a feature branch.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> This repo is private, where GitHub server-side rulesets require Pro. The rule is
+> therefore enforced locally by a tracked `pre-push` hook. After cloning, run:
+>
+> ```bash
+> bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
+> ```
 
-## Learn More
+Flow: `feat/*` branch → PR into `develop` → review → squash-merge.
 
-To learn more about Next.js, take a look at the following resources:
+CI (`.github/workflows/ci.yml`) runs typecheck, unit/component tests, Storybook
+story tests, the production build, and Playwright E2E on every PR.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Known limitations
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Timeline axis is ordinal, not time-proportional.** Empty intervals are
+  omitted, so a multi-week gap renders as a single step. This favors showing
+  observed activity densely; a proportional axis is future work.
+- **Solo/collab is distinguished by color** (with a legend). A pattern/texture
+  encoding would improve the colorblind experience.
+- **Graph node labels** render only on hover/selection to avoid clutter, so they
+  are not always visible to sighted users (the full data is in each node's
+  `aria-label`).
