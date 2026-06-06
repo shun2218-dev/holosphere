@@ -16,7 +16,16 @@
  * database enforces the same invariants the type system does.
  */
 import { relations } from 'drizzle-orm';
-import { date, integer, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  date,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 import { GENERATIONS } from '@/domain/types';
 
@@ -37,20 +46,25 @@ export const talents = pgTable('talents', {
   color: text('color').notNull(),
 });
 
-export const streams = pgTable('streams', {
-  id: text('id').primaryKey(),
-  title: text('title').notNull(),
-  /** Channel that hosted the stream. */
-  hostId: text('host_id')
-    .notNull()
-    .references(() => talents.id, { onDelete: 'cascade' }),
-  /** Stored with timezone; surfaced to the domain as an ISO-8601 string. */
-  startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull(),
-  durationMin: integer('duration_min').notNull(),
-  kind: streamKindEnum('kind').notNull(),
-  /** Free-form tags. A scalar array is fine here — tags are not relational entities. */
-  tags: text('tags').array().notNull().default([]),
-});
+export const streams = pgTable(
+  'streams',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    /** Channel that hosted the stream. */
+    hostId: text('host_id')
+      .notNull()
+      .references(() => talents.id, { onDelete: 'cascade' }),
+    /** Stored with timezone; surfaced to the domain as an ISO-8601 string. */
+    startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull(),
+    durationMin: integer('duration_min').notNull(),
+    kind: streamKindEnum('kind').notNull(),
+    /** Free-form tags. A scalar array is fine here — tags are not relational entities. */
+    tags: text('tags').array().notNull().default([]),
+  },
+  // Postgres does not auto-index FK columns; index host lookups + cascade deletes.
+  (table) => [index('streams_host_id_idx').on(table.hostId)],
+);
 
 /**
  * Join table = the collaboration edges. The composite primary key guarantees a
@@ -67,7 +81,12 @@ export const streamParticipants = pgTable(
       .notNull()
       .references(() => talents.id, { onDelete: 'cascade' }),
   },
-  (table) => [primaryKey({ columns: [table.streamId, table.talentId] })],
+  (table) => [
+    primaryKey({ columns: [table.streamId, table.talentId] }),
+    // The composite PK covers stream_id-prefixed lookups; this covers the
+    // reverse direction ("which streams did talent X join?") + cascade deletes.
+    index('stream_participants_talent_id_idx').on(table.talentId),
+  ],
 );
 
 export const talentsRelations = relations(talents, ({ many }) => ({

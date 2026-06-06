@@ -25,33 +25,6 @@ async function seed(): Promise<void> {
 
   console.log(`Seeding ${talentRows.length} talents and ${streamRows.length} streams…`);
 
-  // Clear in FK-safe order so re-seeding is idempotent.
-  await db.delete(streamParticipants);
-  await db.delete(streams);
-  await db.delete(talents);
-
-  await db.insert(talents).values(
-    talentRows.map((t) => ({
-      id: t.id,
-      name: t.name,
-      generation: t.generation,
-      debutDate: t.debutDate,
-      color: t.color,
-    })),
-  );
-
-  await db.insert(streams).values(
-    streamRows.map((s) => ({
-      id: s.id,
-      title: s.title,
-      hostId: s.hostId,
-      startedAt: new Date(s.startedAt),
-      durationMin: s.durationMin,
-      kind: s.kind,
-      tags: s.tags,
-    })),
-  );
-
   // participantIds already include the host for every stream.
   const participantRows = streamRows.flatMap((s) =>
     Array.from(new Set(s.participantIds)).map((talentId) => ({
@@ -59,7 +32,39 @@ async function seed(): Promise<void> {
       talentId,
     })),
   );
-  await db.insert(streamParticipants).values(participantRows);
+
+  // Wrap wipe + repopulate in a single transaction so a failure can never leave
+  // the database empty or half-seeded — it all commits or all rolls back.
+  await db.transaction(async (tx) => {
+    // Clear in FK-safe order so re-seeding is idempotent.
+    await tx.delete(streamParticipants);
+    await tx.delete(streams);
+    await tx.delete(talents);
+
+    await tx.insert(talents).values(
+      talentRows.map((t) => ({
+        id: t.id,
+        name: t.name,
+        generation: t.generation,
+        debutDate: t.debutDate,
+        color: t.color,
+      })),
+    );
+
+    await tx.insert(streams).values(
+      streamRows.map((s) => ({
+        id: s.id,
+        title: s.title,
+        hostId: s.hostId,
+        startedAt: new Date(s.startedAt),
+        durationMin: s.durationMin,
+        kind: s.kind,
+        tags: s.tags,
+      })),
+    );
+
+    await tx.insert(streamParticipants).values(participantRows);
+  });
 
   console.log(`Done. Inserted ${participantRows.length} participation edges.`);
 }

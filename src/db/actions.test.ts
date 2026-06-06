@@ -9,13 +9,19 @@ const h = vi.hoisted(() => {
   const values = vi.fn(() => ({ onConflictDoUpdate }));
   const insert = vi.fn(() => ({ values }));
   const updateTag = vi.fn();
-  return { onConflictDoUpdate, values, insert, updateTag };
+  const cookieGet = vi.fn();
+  const cookies = vi.fn(async () => ({ get: cookieGet }));
+  return { onConflictDoUpdate, values, insert, updateTag, cookieGet, cookies };
 });
 
 vi.mock('next/cache', () => ({ updateTag: h.updateTag }));
+vi.mock('next/headers', () => ({ cookies: h.cookies }));
 vi.mock('@/db/client', () => ({ db: { insert: h.insert } }));
 
 import { upsertTalent } from './actions';
+
+/** Default to an authorized admin session; individual tests override. */
+const asAdmin = () => h.cookieGet.mockReturnValue({ value: 'admin' });
 
 const valid: UpsertTalentInput = {
   id: 'pekora',
@@ -30,7 +36,21 @@ beforeEach(() => {
 });
 
 describe('upsertTalent', () => {
+  it('rejects an unauthenticated caller and never touches the database', async () => {
+    h.cookieGet.mockReturnValue(undefined); // no session
+    await expect(upsertTalent(valid)).rejects.toThrow(/Unauthorized/);
+    expect(h.insert).not.toHaveBeenCalled();
+    expect(h.updateTag).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-admin role', async () => {
+    h.cookieGet.mockReturnValue({ value: 'viewer' });
+    await expect(upsertTalent(valid)).rejects.toThrow(/Unauthorized/);
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
   it('writes the talent and invalidates the talents cache (read-your-writes)', async () => {
+    asAdmin();
     await upsertTalent(valid);
 
     expect(h.insert).toHaveBeenCalledTimes(1);
@@ -44,6 +64,7 @@ describe('upsertTalent', () => {
   });
 
   it('rejects an invalid generation without touching the database', async () => {
+    asAdmin();
     await expect(upsertTalent({ ...valid, generation: 'gen99' as never })).rejects.toThrow(
       /Invalid generation/,
     );
@@ -52,11 +73,13 @@ describe('upsertTalent', () => {
   });
 
   it('rejects a malformed debut date', async () => {
+    asAdmin();
     await expect(upsertTalent({ ...valid, debutDate: '07/17/2019' })).rejects.toThrow(/YYYY-MM-DD/);
     expect(h.insert).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed hex color', async () => {
+    asAdmin();
     await expect(upsertTalent({ ...valid, color: 'blue' })).rejects.toThrow(/hex/);
     expect(h.insert).not.toHaveBeenCalled();
   });
