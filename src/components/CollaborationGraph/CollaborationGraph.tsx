@@ -155,14 +155,15 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
       </g>
       </svg>
 
-      {/* Explainer / details card. Decorative (the same data is in each node's
-          aria-label), and pointer-events-none so it never intercepts node clicks. */}
-      <div
-        aria-hidden="true"
-        data-testid="graph-info-card"
-        className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-white/70 shadow-lg backdrop-blur-sm"
-      >
-        {activeNode ? (
+      {/* Details card — rendered only while a talent is active so it never
+          blocks the graph at rest. Decorative (the same data is in each node's
+          aria-label) and pointer-events-none so it never intercepts node clicks. */}
+      {activeNode && (
+        <div
+          aria-hidden="true"
+          data-testid="graph-info-card"
+          className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-white/70 shadow-lg backdrop-blur-sm"
+        >
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span
@@ -180,21 +181,20 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
               <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
             </dl>
           </div>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-white">Collaboration Orbit</p>
-            <p>
-              Each dot is a talent; a line connects two who shared a collab stream. Hover or select a
-              talent to trace its network.
-            </p>
-            <ul className="space-y-0.5 text-white/50">
-              <li>Ring — debut generation (inner = earlier)</li>
-              <li>Dot size — number of collab streams</li>
-              <li>Line thickness — streams shared</li>
-            </ul>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Static legend in normal flow — always visible, never overlaps the graph.
+          Hover/select a talent for its details in the card above. */}
+      <ul
+        aria-hidden="true"
+        data-testid="graph-legend"
+        className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/40"
+      >
+        <li>Ring — debut generation</li>
+        <li>Dot size — collab streams</li>
+        <li>Line thickness — streams shared</li>
+      </ul>
     </div>
   );
 }
