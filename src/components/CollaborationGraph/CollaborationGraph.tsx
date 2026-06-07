@@ -2,9 +2,20 @@
 
 import { useMemo, useState } from 'react';
 
-import { neighborsOf, type CollaborationGraph as CollaborationGraphModel } from '@/domain/graph';
+import {
+  filterGraph,
+  neighborsOf,
+  type CollaborationGraph as CollaborationGraphModel,
+  type GraphNode,
+} from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
-import type { GenerationId } from '@/domain/types';
+import {
+  BRANCHES,
+  BRANCH_LABELS,
+  GENERATION_BRANCH,
+  type BranchId,
+  type GenerationId,
+} from '@/domain/types';
 
 /**
  * Round a layout coordinate to 2 dp for SVG output. Node/edge positions come
@@ -59,15 +70,44 @@ export interface CollaborationGraphProps {
 export function CollaborationGraph({ graph, layout, onSelect, className }: CollaborationGraphProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Talent ids the user has hidden via the filters. Empty = everyone visible.
+  // Tracking *hidden* (not visible) ids means talents added to the graph later
+  // default to visible without this state going stale.
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  const positioned = useMemo(() => computeOrbitalLayout(graph, layout), [graph, layout]);
-  const neighborIndex = useMemo(() => {
-    const map = new Map<string, Set<string>>();
-    for (const node of graph.nodes) map.set(node.id, neighborsOf(graph, node.id));
-    return map;
+  // Branches present in this graph, in canonical order, each with its nodes.
+  // Drives both the branch chips and the per-talent detail panel.
+  const branches = useMemo(() => {
+    const byBranch = new Map<BranchId, GraphNode[]>();
+    for (const node of graph.nodes) {
+      const branch = GENERATION_BRANCH[node.generation];
+      const list = byBranch.get(branch) ?? [];
+      list.push(node);
+      byBranch.set(branch, list);
+    }
+    return BRANCHES.filter((id) => byBranch.has(id)).map((id) => ({ id, nodes: byBranch.get(id)! }));
   }, [graph]);
 
-  const activeId = hoveredId ?? selectedId;
+  const visibleIds = useMemo(
+    () => new Set(graph.nodes.filter((node) => !hiddenIds.has(node.id)).map((node) => node.id)),
+    [graph, hiddenIds],
+  );
+  const filteredGraph = useMemo(() => filterGraph(graph, visibleIds), [graph, visibleIds]);
+
+  const positioned = useMemo(
+    () => computeOrbitalLayout(filteredGraph, layout),
+    [filteredGraph, layout],
+  );
+  const neighborIndex = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const node of filteredGraph.nodes) map.set(node.id, neighborsOf(filteredGraph, node.id));
+    return map;
+  }, [filteredGraph]);
+
+  // A stale selection (talent hidden after being selected) must not drive the
+  // highlight or details card, since its node is no longer rendered.
+  const rawActiveId = hoveredId ?? selectedId;
+  const activeId = rawActiveId && visibleIds.has(rawActiveId) ? rawActiveId : null;
   const highlighted = useMemo(() => {
     if (!activeId) return null;
     const set = new Set<string>([activeId]);
@@ -83,10 +123,132 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
     onSelect?.(next);
   };
 
+  // Branch chips do a bulk toggle: if every talent in the branch is currently
+  // visible, hide them all; otherwise reveal them all. Per-talent checkboxes
+  // flip a single id. Both mutate the shared hidden set so the chip counts and
+  // checkboxes always agree.
+  const toggleBranch = (nodes: readonly GraphNode[]) => {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      const allVisible = nodes.every((node) => !next.has(node.id));
+      for (const node of nodes) {
+        if (allVisible) next.add(node.id);
+        else next.delete(node.id);
+      }
+      return next;
+    });
+  };
+  const toggleTalent = (id: string) => {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const showAll = () => setHiddenIds(new Set());
+  const hideAll = () => setHiddenIds(new Set(graph.nodes.map((node) => node.id)));
+
   const activeNode = activeId ? (graph.nodes.find((node) => node.id === activeId) ?? null) : null;
 
   return (
-    <div className={`relative ${className ?? ''}`}>
+    <div className={className}>
+      {/* Filters: branch chips for coarse on/off, plus a collapsible per-talent
+          panel for fine control. Both write to the same hidden-id set, so the
+          chip counts always reflect the detailed checkboxes. */}
+      <div className="mb-5 space-y-3">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Filter talents by branch"
+        >
+          <span className="mr-1 text-xs text-white/50">Show</span>
+          {branches.map(({ id, nodes }) => {
+            const visible = nodes.filter((node) => !hiddenIds.has(node.id)).length;
+            const state = visible === 0 ? 'none' : visible === nodes.length ? 'all' : 'some';
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => toggleBranch(nodes)}
+                aria-pressed={state !== 'none'}
+                data-testid={`branch-filter-${id}`}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  state === 'all'
+                    ? 'bg-fuchsia-500 text-white'
+                    : state === 'some'
+                      ? 'bg-fuchsia-500/30 text-white ring-1 ring-inset ring-fuchsia-300/50'
+                      : 'bg-white/10 text-white/50 hover:bg-white/20'
+                }`}
+              >
+                {BRANCH_LABELS[id]}
+                <span className="ml-1.5 tabular-nums opacity-70">
+                  {visible}/{nodes.length}
+                </span>
+              </button>
+            );
+          })}
+          <span className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={showAll}
+              className="rounded px-2 py-1 text-xs text-white/50 transition hover:bg-white/10 hover:text-white/80"
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={hideAll}
+              className="rounded px-2 py-1 text-xs text-white/50 transition hover:bg-white/10 hover:text-white/80"
+            >
+              None
+            </button>
+          </span>
+        </div>
+
+        <details className="rounded-lg border border-white/10 bg-white/[0.02]">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs text-white/60 transition hover:text-white/90">
+            詳細設定 — talent単位で表示を切り替え
+          </summary>
+          <div
+            className="max-h-64 space-y-3 overflow-y-auto px-3 pb-3 pt-1"
+            style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.25) transparent' }}
+          >
+            {branches.map(({ id, nodes }) => (
+              <fieldset key={id} className="space-y-1.5">
+                <legend className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
+                  {BRANCH_LABELS[id]}
+                </legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                  {nodes.map((node) => (
+                    <label
+                      key={node.id}
+                      className="flex cursor-pointer items-center gap-1.5 text-xs text-white/70"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!hiddenIds.has(node.id)}
+                        onChange={() => toggleTalent(node.id)}
+                        className="h-3.5 w-3.5 accent-fuchsia-500"
+                      />
+                      {node.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+        </details>
+      </div>
+
+      {/* Graph area — its own relative anchor so the details card overlays the
+          graph, not the filters above. */}
+      <div className="relative">
+      {positioned.nodes.length === 0 ? (
+        <p className="py-16 text-center text-sm text-white/50" data-testid="graph-empty">
+          No talents selected — pick a branch or talent to show the network.
+        </p>
+      ) : (
       <svg
         className="w-full"
         viewBox={`0 0 ${positioned.width} ${positioned.height}`}
@@ -97,7 +259,7 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
         // Name lives on `aria-label`, not an SVG `<title>`: React 19 treats
         // `<title>` as hoistable document metadata and emits it empty during
         // SSR, which mismatches the client-rendered text on hydration.
-        aria-label={`Hololive collaboration network — ${graph.nodes.length} talents`}
+        aria-label={`Hololive collaboration network — ${filteredGraph.nodes.length} talents`}
         data-testid="collaboration-graph"
       >
         {/* Orbit guide rings */}
@@ -173,6 +335,7 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
         })}
       </g>
       </svg>
+      )}
 
       {/* Details card — rendered only while a talent is active so it never
           blocks the graph at rest. Decorative (the same data is in each node's
@@ -202,6 +365,7 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
           </div>
         </div>
       )}
+      </div>
 
       {/* Static legend in normal flow — always visible, never overlaps the graph.
           Hover/select a talent for its details in the card above. */}

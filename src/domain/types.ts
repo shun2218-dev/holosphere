@@ -39,6 +39,44 @@ export const GENERATIONS = [
 
 export type GenerationId = (typeof GENERATIONS)[number];
 
+/**
+ * Top-level hololive branches, in the same JP → DEV_IS → EN → ID order as the
+ * generations above. Used as the coarse axis when filtering the collaboration
+ * map (toggle a whole branch on/off at once).
+ */
+export const BRANCHES = ['JP', 'DEV_IS', 'EN', 'ID'] as const;
+
+export type BranchId = (typeof BRANCHES)[number];
+
+/** Display labels for each branch. */
+export const BRANCH_LABELS: Record<BranchId, string> = {
+  JP: 'JP',
+  DEV_IS: 'DEV_IS',
+  EN: 'EN',
+  ID: 'ID',
+};
+
+/** Which branch each generation/unit belongs to. */
+export const GENERATION_BRANCH: Record<GenerationId, BranchId> = {
+  gen0: 'JP',
+  gen1: 'JP',
+  gen2: 'JP',
+  gamers: 'JP',
+  gen3: 'JP',
+  gen4: 'JP',
+  gen5: 'JP',
+  holox: 'JP',
+  regloss: 'DEV_IS',
+  flowglow: 'DEV_IS',
+  en_myth: 'EN',
+  en_promise: 'EN',
+  en_advent: 'EN',
+  en_justice: 'EN',
+  id_gen1: 'ID',
+  id_gen2: 'ID',
+  id_gen3: 'ID',
+};
+
 export interface Talent {
   /** Stable unique id (kebab-case handle). */
   id: string;
