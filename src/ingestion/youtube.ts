@@ -1,0 +1,203 @@
+/**
+ * YouTube data access shared by both ingestion paths — the historical backfill
+ * CLI and the incremental poll endpoint. Deterministic stream fields (id, title,
+ * start time, duration) come from here; the fuzzy bits come from `./extract`.
+ *
+ * Free of `server-only`/`@/db/client` so it runs in the Next.js server graph and
+ * in standalone Node scripts (tsx) alike.
+ */
+
+const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
+/** YouTube caps `id`/`maxResults` batch endpoints at 50 items per call. */
+const YT_PAGE_SIZE = 50;
+
+/** A YouTube video reduced to the fields this pipeline cares about. */
+export interface VideoDetails {
+  id: string;
+  title: string;
+  description: string;
+  channelTitle: string;
+  /** Real stream start (live details) when available, else the upload time. */
+  startedAt: string;
+  durationMin: number;
+}
+
+interface ChannelsListResponse {
+  items?: Array<{
+    snippet?: { title?: string };
+    contentDetails?: { relatedPlaylists?: { uploads?: string } };
+  }>;
+}
+
+interface PlaylistItemsResponse {
+  nextPageToken?: string;
+  items?: Array<{ contentDetails?: { videoId?: string } }>;
+}
+
+interface VideosListResponse {
+  items?: Array<{
+    id?: string;
+    snippet?: { title?: string; description?: string; publishedAt?: string; channelTitle?: string };
+    contentDetails?: { duration?: string };
+    liveStreamingDetails?: { actualStartTime?: string };
+  }>;
+}
+
+const errMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Strip an API key from a URL before it ever reaches a log line. */
+const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
+  }
+  return (await res.json()) as T;
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/**
+ * Convert an ISO-8601 duration (e.g. "PT1H30M5S") to whole minutes. Returns 0
+ * for an unparseable or zero-length value — the caller treats that as "not a
+ * finished stream" and skips it.
+ */
+export function isoDurationToMinutes(iso: string | undefined): number {
+  if (!iso) return 0;
+  const match = iso.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/);
+  if (!match) return 0;
+  const [, weeks, days, hours, minutes, seconds] = match;
+  const total =
+    Number(weeks ?? 0) * 7 * 24 * 60 +
+    Number(days ?? 0) * 24 * 60 +
+    Number(hours ?? 0) * 60 +
+    Number(minutes ?? 0) +
+    Number(seconds ?? 0) / 60;
+  return Math.round(total);
+}
+
+function youtubeUrl(path: string, params: Record<string, string>, apiKey: string): string {
+  const url = new URL(`${YOUTUBE_API_BASE}/${path}`);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  url.searchParams.set('key', apiKey);
+  return url.toString();
+}
+
+/** Resolve a channel id (UC…) or @handle to its "uploads" playlist + title. */
+export async function resolveChannel(
+  channel: string,
+  apiKey: string,
+): Promise<{ uploadsPlaylistId: string; channelTitle: string }> {
+  const selector: Record<string, string> = channel.startsWith('@') ? { forHandle: channel } : { id: channel };
+  const data = await fetchJson<ChannelsListResponse>(
+    youtubeUrl('channels', { part: 'snippet,contentDetails', ...selector }, apiKey),
+  );
+  const item = data.items?.[0];
+  const uploadsPlaylistId = item?.contentDetails?.relatedPlaylists?.uploads;
+  if (!uploadsPlaylistId) {
+    throw new Error(`Could not resolve an uploads playlist for channel "${channel}"`);
+  }
+  return { uploadsPlaylistId, channelTitle: item?.snippet?.title ?? channel };
+}
+
+/** Page through a playlist, returning video ids newest-first (up to `limit`). */
+export async function listPlaylistVideoIds(
+  playlistId: string,
+  apiKey: string,
+  limit?: number,
+): Promise<string[]> {
+  const ids: string[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const params: Record<string, string> = {
+      part: 'contentDetails',
+      playlistId,
+      maxResults: String(YT_PAGE_SIZE),
+    };
+    if (pageToken) params.pageToken = pageToken;
+
+    const page = await fetchJson<PlaylistItemsResponse>(youtubeUrl('playlistItems', params, apiKey));
+    for (const entry of page.items ?? []) {
+      const videoId = entry.contentDetails?.videoId;
+      if (videoId) ids.push(videoId);
+      if (limit !== undefined && ids.length >= limit) return ids.slice(0, limit);
+    }
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+
+  return ids;
+}
+
+/** Hydrate video ids (in batches of 50) into `VideoDetails`. */
+export async function fetchVideoDetails(videoIds: string[], apiKey: string): Promise<VideoDetails[]> {
+  const details: VideoDetails[] = [];
+
+  for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
+    let page: VideosListResponse;
+    try {
+      page = await fetchJson<VideosListResponse>(
+        youtubeUrl('videos', { part: 'snippet,contentDetails,liveStreamingDetails', id: batch.join(',') }, apiKey),
+      );
+    } catch (error) {
+      console.warn(`videos.list failed for a batch of ${batch.length} — skipping it: ${errMessage(error)}`);
+      continue;
+    }
+
+    for (const item of page.items ?? []) {
+      const id = item.id;
+      const title = item.snippet?.title?.trim();
+      if (!id || !title) continue;
+      details.push({
+        id,
+        title,
+        description: item.snippet?.description ?? '',
+        channelTitle: item.snippet?.channelTitle ?? '',
+        startedAt: item.liveStreamingDetails?.actualStartTime ?? item.snippet?.publishedAt ?? '',
+        durationMin: isoDurationToMinutes(item.contentDetails?.duration),
+      });
+    }
+  }
+
+  return details;
+}
+
+/** Build a channel's public RSS feed URL (latest ~15 uploads, no API key/quota). */
+export function channelRssUrl(channelId: string): string {
+  return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
+}
+
+/**
+ * Extract video ids from a YouTube channel RSS document, in feed order
+ * (newest-first). Pure + regex-based so it needs no XML dependency and is
+ * trivially testable. Exported for unit testing.
+ */
+export function parseRssVideoIds(xml: string): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const re = /<yt:videoId>([^<]+)<\/yt:videoId>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml)) !== null) {
+    const id = m[1].trim();
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+/** Fetch a channel's latest upload ids from its public RSS feed (no API key). */
+export async function fetchChannelRssVideoIds(channelId: string): Promise<string[]> {
+  const res = await fetch(channelRssUrl(channelId));
+  if (!res.ok) {
+    throw new Error(`RSS HTTP ${res.status} ${res.statusText} for channel "${channelId}"`);
+  }
+  return parseRssVideoIds(await res.text());
+}

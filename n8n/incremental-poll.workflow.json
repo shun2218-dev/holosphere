@@ -1,0 +1,72 @@
+[
+  {
+    "id": "holoIncrPoll001",
+    "name": "HoloSphere: Incremental Poll (all channels)",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "rule": { "interval": [{ "field": "minutes", "minutesInterval": 30 }] }
+        },
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [0, 0],
+        "id": "a1000000-0000-4000-8000-000000000001",
+        "name": "Every 30 min"
+      },
+      {
+        "parameters": {
+          "url": "http://host.docker.internal:3000/api/ingestion/channels",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "httpHeaderAuth",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [220, 0],
+        "id": "a1000000-0000-4000-8000-000000000002",
+        "name": "GET channels",
+        "credentials": {
+          "httpHeaderAuth": { "id": "uUW8QKBCb9DUYlwl", "name": "Header Auth account" }
+        }
+      },
+      {
+        "parameters": {
+          "fieldToSplitOut": "channels",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.splitOut",
+        "typeVersion": 1,
+        "position": [440, 0],
+        "id": "a1000000-0000-4000-8000-000000000003",
+        "name": "Split channels"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://host.docker.internal:3000/api/ingestion/poll",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ channelId: $json.channelId }) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [660, 0],
+        "id": "a1000000-0000-4000-8000-000000000004",
+        "name": "POST poll",
+        "credentials": {
+          "httpHeaderAuth": { "id": "uUW8QKBCb9DUYlwl", "name": "Header Auth account" }
+        }
+      }
+    ],
+    "connections": {
+      "Every 30 min": { "main": [[{ "node": "GET channels", "type": "main", "index": 0 }]] },
+      "GET channels": { "main": [[{ "node": "Split channels", "type": "main", "index": 0 }]] },
+      "Split channels": { "main": [[{ "node": "POST poll", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" }
+  }
+]

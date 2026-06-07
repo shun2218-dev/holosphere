@@ -30,7 +30,7 @@ export const TALENTS: Talent[] = [
   { id: 'nekomata-okayu', name: 'Nekomata Okayu', generation: 'gamers', debutDate: '2019-04-06', birthday: '02-22', color: '#B190FC' },
   { id: 'korone', name: 'Inugami Korone', generation: 'gamers', debutDate: '2019-04-13', birthday: '10-01', color: '#FEE039' },
   // hololive JP — 3rd gen
-  { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#7EC2FE' },
+  { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#7EC2FE', youtubeChannelId: 'UC1DCedRgGHBdm81E1llLhOQ' },
   { id: 'flare', name: 'Shiranui Flare', generation: 'gen3', debutDate: '2019-08-07', birthday: '04-02', color: '#FE3D1C' },
   { id: 'noel', name: 'Shirogane Noel', generation: 'gen3', debutDate: '2019-08-08', birthday: '11-24', color: '#ACBDC5' },
   { id: 'marine', name: 'Houshou Marine', generation: 'gen3', debutDate: '2019-08-11', birthday: '07-30', color: '#BA2C2B' },

@@ -1,9 +1,8 @@
-import { timingSafeEqual } from 'node:crypto';
-
 import { revalidateTag } from 'next/cache';
 
 import { ingestStream } from '@/db/ingest';
 import { STREAMS_TAG } from '@/db/tags';
+import { isIngestAuthorized } from '@/ingestion/auth';
 
 import { streamIngestSchema } from './schema';
 
@@ -20,32 +19,6 @@ import { streamIngestSchema } from './schema';
  * rejected at build time, so we rely on the default rather than setting it.
  */
 
-/** Constant-time string compare so token validation has no timing side-channel. */
-function safeEqual(a: string, b: string): boolean {
-  const aBuf = Buffer.from(a, 'utf8');
-  const bBuf = Buffer.from(b, 'utf8');
-  if (aBuf.length !== bBuf.length) return false;
-  return timingSafeEqual(aBuf, bBuf);
-}
-
-/**
- * Static Bearer-token gate. The expected secret lives only in the environment;
- * if it is unset we fail closed (treat every request as unauthorized) rather
- * than booting an open write endpoint.
- */
-function isAuthorized(request: Request): boolean {
-  const expected = process.env.INGEST_API_KEY;
-  if (!expected) {
-    console.warn('[ingest] INGEST_API_KEY is not configured — rejecting all requests');
-    return false;
-  }
-
-  const header = request.headers.get('authorization');
-  if (!header?.startsWith('Bearer ')) return false;
-
-  return safeEqual(header.slice('Bearer '.length), expected);
-}
-
 /** Postgres foreign-key violation — i.e. the payload references a talent that doesn't exist. */
 function isForeignKeyViolation(error: unknown): boolean {
   return (
@@ -57,7 +30,7 @@ function isForeignKeyViolation(error: unknown): boolean {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!isAuthorized(request)) {
+  if (!isIngestAuthorized(request)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

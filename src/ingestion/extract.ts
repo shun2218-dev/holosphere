@@ -1,0 +1,158 @@
+/**
+ * Single source of truth for the LLM extraction step of ingestion.
+ *
+ * Both ingestion paths reuse this module so the prompt can never drift between
+ * them: the historical backfill CLI (`src/scripts/seed-historical.ts`) and the
+ * incremental webhook the scheduler drives. Deterministic fields (id, title,
+ * start time, duration, kind) always come from the YouTube API — Gemini is asked
+ * *only* for the fuzzy bits: which roster talents took part, and a few controlled
+ * vocabulary tags (see `@/domain/tags`).
+ *
+ * Deliberately free of `server-only`/`@/db/client` so it runs in any context —
+ * the Next.js server graph and standalone Node scripts (tsx) alike.
+ */
+import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tags';
+
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+/**
+ * Default Gemini model; override via the `GEMINI_MODEL` env or an explicit opt.
+ * `gemini-2.5-flash` is what the project's API key actually serves — the older
+ * `gemini-2.0-flash` 404s for this key. Matches the model the n8n flow used.
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+/** Cap the description so a pathological video can't blow up the request. */
+const MAX_DESCRIPTION_CHARS = 4000;
+
+/** The video fields the prompt needs. Deterministic fields are not asked of the LLM. */
+export interface ExtractInput {
+  title: string;
+  description: string;
+}
+
+/** The fuzzy metadata Gemini is responsible for. */
+export interface ExtractedMetadata {
+  participantIds: string[];
+  tags: string[];
+}
+
+interface GeminiResponse {
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  promptFeedback?: { blockReason?: string };
+}
+
+const RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    participantIds: { type: 'ARRAY', items: { type: 'STRING' } },
+    tags: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: ['participantIds', 'tags'],
+};
+
+/** Strip an API key from a URL before it ever reaches a log line. */
+const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
+
+/**
+ * Build the extraction prompt. `roster` maps talent id → display name; the model
+ * is constrained to those ids for `participantIds` and to the `STREAM_CATEGORIES`
+ * controlled vocabulary for tags. Exported for unit testing.
+ */
+export function buildExtractionPrompt(
+  video: ExtractInput,
+  hostId: string,
+  roster: Map<string, string>,
+): string {
+  const rosterLines = [...roster.entries()].map(([id, name]) => `- ${id}: ${name}`).join('\n');
+  const description = video.description.slice(0, MAX_DESCRIPTION_CHARS);
+
+  return `You label a Hololive livestream from its YouTube metadata.
+
+Known talents (use ONLY these ids — never invent one):
+${rosterLines}
+
+The host of this stream is "${hostId}" and must always be included in participantIds.
+
+Return JSON with two fields:
+- "participantIds": the talent ids (from the list above) who appear in or co-host this stream, including the host. If it is a solo stream, this is just ["${hostId}"].
+- "tags": 1 to ${MAX_TAGS} items total, built like this:
+    * Include 1-2 MAIN CATEGORY tags, spelled EXACTLY as in this fixed list:
+      ${STREAM_CATEGORIES.join(' | ')}
+    * You MAY add specific SUB-TAG(s) naming the actual content (a game / work /
+      project), but the WHOLE array must be at most ${MAX_TAGS} items.
+    * Normalise each sub-tag to its single most common OFFICIAL name (e.g.
+      "Minecraft", not "マイクラ"/"MineCraft"/"mc"; "Dragon Quest VI", not "DQ6").
+      Do NOT translate generic words — keep them in the original language
+      (金策 stays 金策, never "economy").
+    * Categorise by ACTUAL content, never by format: a real-world event (horse
+      racing, sports, talk, a watch-along) is NOT a game — use "other" plus a
+      specific sub-tag, never "game".
+    * NEVER include a talent name, "hololive", "VTuber", "ゲーム実況", or any
+      generic SEO/format word (e.g. "stream", "live", "gaming_stream", "collab").
+
+Video title: ${video.title}
+Video description:
+${description}`;
+}
+
+/** Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code fence. */
+export function parseExtractedMetadata(text: string): ExtractedMetadata {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const parsed: unknown = JSON.parse(cleaned);
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error('Gemini did not return a JSON object');
+  }
+  const record = parsed as Record<string, unknown>;
+  const toStringArray = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+  return {
+    participantIds: toStringArray(record.participantIds),
+    tags: toStringArray(record.tags),
+  };
+}
+
+export interface ExtractOptions {
+  apiKey: string;
+  model?: string;
+}
+
+/**
+ * Ask Gemini for the fuzzy metadata of one video. Returns the raw model output
+ * ({participantIds, tags}); the caller is responsible for filtering ids to the
+ * roster and for normalising tags (`streamIngestSchema` does the latter at the
+ * trust boundary). Throws on a transport error or a blocked/empty response.
+ */
+export async function extractStreamMetadata(
+  video: ExtractInput,
+  hostId: string,
+  roster: Map<string, string>,
+  { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
+): Promise<ExtractedMetadata> {
+  const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: buildExtractionPrompt(video, hostId, roster) }] }],
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
+  }
+  const data = (await res.json()) as GeminiResponse;
+
+  if (data.promptFeedback?.blockReason) {
+    throw new Error(`Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
+  }
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('Gemini returned no text content');
+
+  return parseExtractedMetadata(text);
+}
