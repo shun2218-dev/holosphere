@@ -27,6 +27,13 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 /** Cap the description so a pathological video can't blow up the request. */
 const MAX_DESCRIPTION_CHARS = 4000;
 
+/**
+ * A 429 `retryDelay` longer than this means a hard cap (e.g. a per-day quota whose
+ * `retryDelay` is hours), not a transient per-minute throttle — not worth holding
+ * the run for, so we surface it as non-retryable and let the caller stop.
+ */
+const HARD_CAP_RETRY_SECONDS = 300;
+
 /** The video fields the prompt needs. Deterministic fields are not asked of the LLM. */
 export interface ExtractInput {
   title: string;
@@ -154,10 +161,14 @@ export async function extractStreamMetadata(
       });
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        // A 429 reply carries a `retryDelay` (e.g. "37s") — honour it so we back
-        // off exactly as long as the server asks instead of guessing.
+        // A transient throttle carries a short `retryDelay` (e.g. "37s") — honour it.
+        // A per-day quota also carries a `retryDelay`, but one measured in HOURS;
+        // treat that (or any per-day metric) as a hard cap by NOT passing a
+        // retryAfterMs, so `isRetryableError` fails it fast and the run can stop.
         const match = body.match(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/);
-        const retryAfterMs = match ? Math.ceil(Number(match[1]) * 1000) : undefined;
+        const retrySeconds = match ? Number(match[1]) : undefined;
+        const hardCap = /per[_-]?day/i.test(body) || (retrySeconds !== undefined && retrySeconds > HARD_CAP_RETRY_SECONDS);
+        const retryAfterMs = !hardCap && retrySeconds !== undefined ? Math.ceil(retrySeconds * 1000) : undefined;
         throw new HttpError(
           res.status,
           `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 200)}`,
