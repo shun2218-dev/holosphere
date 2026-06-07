@@ -22,11 +22,14 @@ export interface UpsertTalentInput {
   name: string;
   generation: GenerationId;
   debutDate: string;
+  /** Character birthday as "MM-DD", or null if unknown. */
+  birthday: string | null;
   color: string;
 }
 
 const GENERATION_SET: ReadonlySet<string> = new Set(GENERATIONS);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const BIRTHDAY = /^\d{2}-\d{2}$/;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /**
@@ -55,6 +58,9 @@ function validate(input: UpsertTalentInput): void {
   if (!ISO_DATE.test(input.debutDate)) {
     throw new Error(`debutDate must be YYYY-MM-DD, got: ${input.debutDate}`);
   }
+  if (input.birthday !== null && !BIRTHDAY.test(input.birthday)) {
+    throw new Error(`birthday must be MM-DD or null, got: ${input.birthday}`);
+  }
   if (!HEX_COLOR.test(input.color)) {
     throw new Error(`color must be a 6-digit hex string, got: ${input.color}`);
   }
@@ -77,6 +83,7 @@ export async function upsertTalent(input: UpsertTalentInput): Promise<void> {
         name: input.name,
         generation: input.generation,
         debutDate: input.debutDate,
+        birthday: input.birthday,
         color: input.color,
       },
     });

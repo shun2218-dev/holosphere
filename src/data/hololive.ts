@@ -6,22 +6,22 @@ import type { FandomDataset, Stream, Talent } from '@/domain/types';
  * stable ids, not an authoritative roster.
  */
 export const TALENTS: Talent[] = [
-  { id: 'sora', name: 'Tokino Sora', generation: 'gen0', debutDate: '2017-09-07', color: '#4FC3F7' },
-  { id: 'roboco', name: 'Roboco', generation: 'gen0', debutDate: '2018-03-04', color: '#9E9E9E' },
-  { id: 'miko', name: 'Sakura Miko', generation: 'gen0', debutDate: '2018-08-01', color: '#F06292' },
-  { id: 'fubuki', name: 'Shirakami Fubuki', generation: 'gamers', debutDate: '2018-06-01', color: '#80DEEA' },
-  { id: 'mio', name: 'Ookami Mio', generation: 'gamers', debutDate: '2018-12-07', color: '#EF5350' },
-  { id: 'korone', name: 'Inugami Korone', generation: 'gamers', debutDate: '2019-04-13', color: '#FFB74D' },
-  { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', color: '#42A5F5' },
-  { id: 'marine', name: 'Houshou Marine', generation: 'gen3', debutDate: '2019-08-11', color: '#E53935' },
-  { id: 'noel', name: 'Shirogane Noel', generation: 'gen3', debutDate: '2019-08-08', color: '#CFD8DC' },
-  { id: 'flare', name: 'Shiranui Flare', generation: 'gen3', debutDate: '2019-08-07', color: '#8D6E63' },
-  { id: 'kanata', name: 'Amane Kanata', generation: 'gen4', debutDate: '2019-12-27', color: '#B39DDB' },
-  { id: 'watame', name: 'Tsunomaki Watame', generation: 'gen4', debutDate: '2019-12-29', color: '#FFF176' },
-  { id: 'towa', name: 'Tokoyami Towa', generation: 'gen4', debutDate: '2019-12-29', color: '#7E57C2' },
-  { id: 'lamy', name: 'Yukihana Lamy', generation: 'gen5', debutDate: '2020-08-12', color: '#80CBC4' },
-  { id: 'botan', name: 'Shishiro Botan', generation: 'gen5', debutDate: '2020-08-14', color: '#BDBDBD' },
-  { id: 'laplus', name: 'La+ Darknesss', generation: 'holox', debutDate: '2021-11-27', color: '#7C4DFF' },
+  { id: 'sora', name: 'Tokino Sora', generation: 'gen0', debutDate: '2017-09-07', birthday: '05-15', color: '#4FC3F7' },
+  { id: 'roboco', name: 'Roboco', generation: 'gen0', debutDate: '2018-03-04', birthday: '05-23', color: '#9E9E9E' },
+  { id: 'miko', name: 'Sakura Miko', generation: 'gen0', debutDate: '2018-08-01', birthday: '03-05', color: '#F06292' },
+  { id: 'fubuki', name: 'Shirakami Fubuki', generation: 'gamers', debutDate: '2018-06-01', birthday: '10-05', color: '#80DEEA' },
+  { id: 'mio', name: 'Ookami Mio', generation: 'gamers', debutDate: '2018-12-07', birthday: '08-20', color: '#EF5350' },
+  { id: 'korone', name: 'Inugami Korone', generation: 'gamers', debutDate: '2019-04-13', birthday: '10-01', color: '#FFB74D' },
+  { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#42A5F5' },
+  { id: 'marine', name: 'Houshou Marine', generation: 'gen3', debutDate: '2019-08-11', birthday: '07-30', color: '#E53935' },
+  { id: 'noel', name: 'Shirogane Noel', generation: 'gen3', debutDate: '2019-08-08', birthday: '11-24', color: '#CFD8DC' },
+  { id: 'flare', name: 'Shiranui Flare', generation: 'gen3', debutDate: '2019-08-07', birthday: '04-02', color: '#8D6E63' },
+  { id: 'kanata', name: 'Amane Kanata', generation: 'gen4', debutDate: '2019-12-27', birthday: '04-22', color: '#B39DDB' },
+  { id: 'watame', name: 'Tsunomaki Watame', generation: 'gen4', debutDate: '2019-12-29', birthday: '06-06', color: '#FFF176' },
+  { id: 'towa', name: 'Tokoyami Towa', generation: 'gen4', debutDate: '2019-12-29', birthday: '08-08', color: '#7E57C2' },
+  { id: 'lamy', name: 'Yukihana Lamy', generation: 'gen5', debutDate: '2020-08-12', birthday: '11-15', color: '#80CBC4' },
+  { id: 'botan', name: 'Shishiro Botan', generation: 'gen5', debutDate: '2020-08-14', birthday: '09-08', color: '#BDBDBD' },
+  { id: 'laplus', name: 'La+ Darknesss', generation: 'holox', debutDate: '2021-11-27', birthday: '05-25', color: '#7C4DFF' },
 ];
 
 export const STREAMS: Stream[] = [

@@ -28,6 +28,11 @@ export interface Talent {
   generation: GenerationId;
   /** ISO-8601 date (YYYY-MM-DD) of debut. */
   debutDate: string;
+  /**
+   * Character birthday as "MM-DD" (month-day only — VTuber birthdays carry no
+   * year). `null` when unknown.
+   */
+  birthday: string | null;
   /** Brand / oshi-mark color as a hex string (e.g. "#AB47BC"). */
   color: string;
 }

@@ -52,6 +52,7 @@ async function seed(): Promise<void> {
         name: t.name,
         generation: t.generation,
         debutDate: t.debutDate,
+        birthday: t.birthday,
         color: t.color,
       })),
     );
