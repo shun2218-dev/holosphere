@@ -42,6 +42,8 @@ export const talents = pgTable('talents', {
   generation: generationEnum('generation').notNull(),
   /** Stored as a calendar date; surfaced to the domain as a "YYYY-MM-DD" string. */
   debutDate: date('debut_date', { mode: 'string' }).notNull(),
+  /** Character birthday as "MM-DD" (month-day only). Nullable — may be unknown. */
+  birthday: text('birthday'),
   /** Brand / oshi-mark color, hex string e.g. "#AB47BC". */
   color: text('color').notNull(),
 });

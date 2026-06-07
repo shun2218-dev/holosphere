@@ -4,9 +4,9 @@ import { buildCollaborationGraph, neighborsOf } from './graph';
 import type { Stream, Talent } from './types';
 
 const talents: Talent[] = [
-  { id: 'a', name: 'Aaa', generation: 'gen0', debutDate: '2018-01-01', color: '#111' },
-  { id: 'b', name: 'Bbb', generation: 'gen0', debutDate: '2018-01-02', color: '#222' },
-  { id: 'c', name: 'Ccc', generation: 'gen3', debutDate: '2019-01-01', color: '#333' },
+  { id: 'a', name: 'Aaa', generation: 'gen0', debutDate: '2018-01-01', birthday: null, color: '#111' },
+  { id: 'b', name: 'Bbb', generation: 'gen0', debutDate: '2018-01-02', birthday: null, color: '#222' },
+  { id: 'c', name: 'Ccc', generation: 'gen3', debutDate: '2019-01-01', birthday: null, color: '#333' },
 ];
 
 function collab(id: string, participantIds: string[]): Stream {

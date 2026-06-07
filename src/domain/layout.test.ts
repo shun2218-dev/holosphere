@@ -5,10 +5,10 @@ import { computeOrbitalLayout } from './layout';
 import type { Stream, Talent } from './types';
 
 const talents: Talent[] = [
-  { id: 'a', name: 'A', generation: 'gen0', debutDate: '2018-01-01', color: '#111' },
-  { id: 'b', name: 'B', generation: 'gen0', debutDate: '2018-01-02', color: '#222' },
-  { id: 'c', name: 'C', generation: 'gen3', debutDate: '2019-01-01', color: '#333' },
-  { id: 'd', name: 'D', generation: 'gen3', debutDate: '2019-01-02', color: '#444' },
+  { id: 'a', name: 'A', generation: 'gen0', debutDate: '2018-01-01', birthday: null, color: '#111' },
+  { id: 'b', name: 'B', generation: 'gen0', debutDate: '2018-01-02', birthday: null, color: '#222' },
+  { id: 'c', name: 'C', generation: 'gen3', debutDate: '2019-01-01', birthday: null, color: '#333' },
+  { id: 'd', name: 'D', generation: 'gen3', debutDate: '2019-01-02', birthday: null, color: '#444' },
 ];
 
 const collab = (id: string, participantIds: string[]): Stream => ({

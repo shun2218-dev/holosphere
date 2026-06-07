@@ -28,6 +28,7 @@ const valid: UpsertTalentInput = {
   name: 'Usada Pekora',
   generation: 'gen3',
   debutDate: '2019-07-17',
+  birthday: '01-12',
   color: '#42A5F5',
 };
 
@@ -76,6 +77,18 @@ describe('upsertTalent', () => {
     asAdmin();
     await expect(upsertTalent({ ...valid, debutDate: '07/17/2019' })).rejects.toThrow(/YYYY-MM-DD/);
     expect(h.insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed birthday', async () => {
+    asAdmin();
+    await expect(upsertTalent({ ...valid, birthday: '1-12' })).rejects.toThrow(/birthday/);
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
+  it('accepts a null birthday (unknown)', async () => {
+    asAdmin();
+    await upsertTalent({ ...valid, birthday: null });
+    expect(h.insert).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a malformed hex color', async () => {

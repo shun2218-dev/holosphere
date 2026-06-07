@@ -7,6 +7,7 @@ const talentRow: TalentRow = {
   name: 'Usada Pekora',
   generation: 'gen3',
   debutDate: '2019-07-17',
+  birthday: '01-12',
   color: '#42A5F5',
 };
 
@@ -27,6 +28,7 @@ describe('toTalent', () => {
       name: 'Usada Pekora',
       generation: 'gen3',
       debutDate: '2019-07-17',
+      birthday: '01-12',
       color: '#42A5F5',
     });
   });

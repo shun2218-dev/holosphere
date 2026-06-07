@@ -23,6 +23,7 @@ export interface TalentRow {
   name: string;
   generation: string;
   debutDate: string;
+  birthday: string | null;
   color: string;
 }
 
@@ -57,6 +58,7 @@ export function toTalent(row: TalentRow): Talent {
     name: row.name,
     generation: assertGeneration(row.generation, row.id),
     debutDate: row.debutDate,
+    birthday: row.birthday,
     color: row.color,
   };
 }
