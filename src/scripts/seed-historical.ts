@@ -312,7 +312,29 @@ async function processChannel(
   const hostId = resolveHost(explicitHost, channelTitle, roster);
   console.log(`\nChannel: ${channelTitle}  →  host: ${hostId}`);
 
-  const videoIds = await listPlaylistVideoIds(uploadsPlaylistId, youtubeApiKey, limit);
+  // Quota saver: stop paging the uploads playlist as soon as a whole page is
+  // already in the DB — since it's newest-first, every older page is ingested too.
+  // Skipped under --force, which re-extracts everything and so needs every page.
+  let stoppedEarly = false;
+  const videoIds = await listPlaylistVideoIds(uploadsPlaylistId, youtubeApiKey, {
+    limit,
+    stopAfterPage: options.force
+      ? undefined
+      : async (pageVideoIds) => {
+          const known = await db
+            .select({ id: streams.id })
+            .from(streams)
+            .where(inArray(streams.id, pageVideoIds));
+          if (known.length === pageVideoIds.length) {
+            stoppedEarly = true;
+            return true;
+          }
+          return false;
+        },
+  });
+  if (stoppedEarly) {
+    console.log(`  (reached already-ingested history after ${videoIds.length} — stopped paging early)`);
+  }
 
   // Dedup gate: never re-pay Gemini for a stream we already have (unless --force).
   const existing =

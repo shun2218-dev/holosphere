@@ -117,12 +117,25 @@ export async function resolveChannel(
   return { uploadsPlaylistId, channelTitle: item?.snippet?.title ?? channel };
 }
 
+export interface ListVideoIdsOptions {
+  /** Stop after collecting this many ids (newest-first). */
+  limit?: number;
+  /**
+   * Quota saver. Called with each fetched page's video ids (newest-first); return
+   * `true` to STOP paging. The uploads playlist is newest-first, so once a whole
+   * page is already in the DB, every OLDER page is too — fetching them would just
+   * burn YouTube quota. Used on resume to skip a channel's already-ingested tail.
+   */
+  stopAfterPage?: (pageVideoIds: string[]) => Promise<boolean> | boolean;
+}
+
 /** Page through a playlist, returning video ids newest-first (up to `limit`). */
 export async function listPlaylistVideoIds(
   playlistId: string,
   apiKey: string,
-  limit?: number,
+  options: ListVideoIdsOptions = {},
 ): Promise<string[]> {
+  const { limit, stopAfterPage } = options;
   const ids: string[] = [];
   let pageToken: string | undefined;
 
@@ -135,11 +148,18 @@ export async function listPlaylistVideoIds(
     if (pageToken) params.pageToken = pageToken;
 
     const page = await fetchJson<PlaylistItemsResponse>(youtubeUrl('playlistItems', params, apiKey));
+    const pageVideoIds: string[] = [];
     for (const entry of page.items ?? []) {
       const videoId = entry.contentDetails?.videoId;
-      if (videoId) ids.push(videoId);
+      if (!videoId) continue;
+      pageVideoIds.push(videoId);
+      ids.push(videoId);
       if (limit !== undefined && ids.length >= limit) return ids.slice(0, limit);
     }
+
+    // Whole page already ingested → everything older is too: stop, don't page on.
+    if (stopAfterPage && pageVideoIds.length > 0 && (await stopAfterPage(pageVideoIds))) break;
+
     pageToken = page.nextPageToken;
   } while (pageToken);
 
