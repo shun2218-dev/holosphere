@@ -25,6 +25,7 @@ export interface TalentRow {
   debutDate: string;
   birthday: string | null;
   color: string;
+  youtubeChannelId: string | null;
 }
 
 /** Structural shape of a `streams` row, excluding its participants. */
@@ -60,6 +61,7 @@ export function toTalent(row: TalentRow): Talent {
     debutDate: row.debutDate,
     birthday: row.birthday,
     color: row.color,
+    youtubeChannelId: row.youtubeChannelId,
   };
 }
 

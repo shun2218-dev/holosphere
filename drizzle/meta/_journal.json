@@ -29,6 +29,13 @@
       "when": 1780796895070,
       "tag": "0003_wooden_jocasta",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1780808908367,
+      "tag": "0004_boring_red_wolf",
+      "breakpoints": true
     }
   ]
 }

@@ -54,6 +54,13 @@ export interface Talent {
   birthday: string | null;
   /** Brand / oshi-mark color as a hex string (e.g. "#AB47BC"). */
   color: string;
+  /**
+   * YouTube channel id (`UC…`) used to build the RSS feed and to backfill the
+   * channel's uploads. Optional/`null` — the roster is filled in incrementally,
+   * so most talents have no channel registered yet. Only talents with a channel
+   * id are polled or backfilled.
+   */
+  youtubeChannelId?: string | null;
 }
 
 export type StreamKind = 'solo' | 'collab';

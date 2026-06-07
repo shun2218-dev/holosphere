@@ -46,6 +46,13 @@ export const talents = pgTable('talents', {
   birthday: text('birthday'),
   /** Brand / oshi-mark color, hex string e.g. "#AB47BC". */
   color: text('color').notNull(),
+  /**
+   * YouTube channel id (`UC…`) — the RSS/backfill source for this talent.
+   * Nullable + unique: the roster is filled in incrementally (many talents have
+   * none yet), and a channel maps to at most one talent. Postgres allows many
+   * NULLs under a UNIQUE constraint, so unregistered talents don't collide.
+   */
+  youtubeChannelId: text('youtube_channel_id').unique(),
 });
 
 export const streams = pgTable(

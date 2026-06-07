@@ -36,46 +36,91 @@
  * Set ENV_FILE=.env.production to load a different env file (e.g. to target prod).
  */
 import { config } from 'dotenv';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { inArray, isNotNull } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
 import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { upsertStreamTx } from '@/db/ingest-core';
-import { schema, talents } from '@/db/schema';
-import type { Stream, StreamKind } from '@/domain/types';
+import { schema, streams, talents } from '@/db/schema';
+import { buildStreamCandidate } from '@/ingestion/candidate';
+import { DEFAULT_GEMINI_MODEL, type ExtractedMetadata, extractStreamMetadata } from '@/ingestion/extract';
+import { HttpError } from '@/ingestion/retry';
+import { fetchVideoDetails, listPlaylistVideoIds, resolveChannel, type VideoDetails } from '@/ingestion/youtube';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
-const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
-const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const DEFAULT_MODEL = 'gemini-2.0-flash';
 const DEFAULT_DELAY_MS = 1500;
-/** YouTube caps `id`/`maxResults` batch endpoints at 50 items per call. */
-const YT_PAGE_SIZE = 50;
+/**
+ * How many of each channel's most-recent uploads to backfill by default. Kept
+ * small for test runs; raise it (or set the `BACKFILL_LIMIT` env) once the
+ * pipeline is proven, or pass `--limit` per run.
+ */
+const DEFAULT_BACKFILL_LIMIT = 50;
+
+/** Resolve the per-channel cap: explicit `--limit` > `BACKFILL_LIMIT` env > default. */
+function resolveBackfillLimit(explicit: number | undefined): number {
+  if (explicit !== undefined) return explicit;
+  const fromEnv = Number.parseInt(process.env.BACKFILL_LIMIT ?? '', 10);
+  return Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : DEFAULT_BACKFILL_LIMIT;
+}
+
+/** Default per-channel parallelism (1 = the original sequential behaviour). */
+const DEFAULT_CONCURRENCY = 1;
+
+/** Run `worker` over `items` with at most `limit` in flight at once. */
+async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+}
 
 // --------------------------------------------------------------------------
 // CLI
 // --------------------------------------------------------------------------
 
 interface CliOptions {
-  channel: string;
+  /** Single channel to backfill. When omitted, every rostered channel is processed. */
+  channel?: string;
   host?: string;
   limit?: number;
+  /** Backfill the ENTIRE channel history (ignore `--limit`/`BACKFILL_LIMIT`). */
+  all: boolean;
   model: string;
   delayMs: number;
   dryRun: boolean;
+  /** Re-extract videos already in the DB (default: skip them to save Gemini cost). */
+  force: boolean;
+  /** How many videos to extract+upsert in parallel per channel (default 1). */
+  concurrency: number;
 }
 
-const HELP = `Backfill a YouTube channel's historical streams into Postgres.
+const HELP = `Backfill YouTube channels' historical streams into Postgres.
 
+  # one channel
   npx tsx src/scripts/seed-historical.ts <channelId|@handle> [options]
+  # every talent that has a registered youtube_channel_id (host = that talent)
+  npx tsx src/scripts/seed-historical.ts [options]
 
-  --channel <id|@handle>   Channel to backfill (or pass as the first argument).
-  --host <talentId>        Roster id that hosts this channel (inferred if omitted).
-  --limit <n>              Process at most N videos (newest first).
-  --model <name>           Gemini model (default: env GEMINI_MODEL or ${DEFAULT_MODEL}).
-  --delay <ms>             Throttle between Gemini calls (default: ${DEFAULT_DELAY_MS}).
+  --channel <id|@handle>   Single channel to backfill (or pass as the first argument).
+                           Omit to sweep every rostered channel.
+  --host <talentId>        Roster id that hosts this channel (inferred from the title
+                           if omitted; in the all-roster sweep it is the talent itself).
+  --limit <n>              Per channel, process at most N newest videos
+                           (default: env BACKFILL_LIMIT or ${DEFAULT_BACKFILL_LIMIT}).
+  --all                    Backfill each channel's ENTIRE history (ignores --limit).
+  --concurrency <n>        Extract+upsert N videos in parallel per channel
+                           (default: ${DEFAULT_CONCURRENCY}; >1 ignores --delay).
+  --force                  Re-extract videos already in the DB (default: skip them).
+  --model <name>           Gemini model (default: env GEMINI_MODEL or ${DEFAULT_GEMINI_MODEL}).
+  --delay <ms>             Throttle between Gemini calls when concurrency is 1 (default: ${DEFAULT_DELAY_MS}).
   --dry-run                Fetch + extract + validate, but do not write to the DB.
   --help                   Show this help.
 
@@ -87,9 +132,12 @@ function parseArgs(argv: string[]): CliOptions {
   let channel: string | undefined;
   let host: string | undefined;
   let limit: number | undefined;
-  let model = process.env.GEMINI_MODEL ?? DEFAULT_MODEL;
+  let model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
   let delayMs = DEFAULT_DELAY_MS;
   let dryRun = false;
+  let force = false;
+  let all = false;
+  let concurrency = DEFAULT_CONCURRENCY;
 
   const next = (i: number, flag: string): string => {
     const value = argv[i + 1];
@@ -134,6 +182,20 @@ function parseArgs(argv: string[]): CliOptions {
       case '--dry-run':
         dryRun = true;
         break;
+      case '--force':
+        force = true;
+        break;
+      case '--all':
+        all = true;
+        break;
+      case '--concurrency': {
+        concurrency = Number.parseInt(next(i, arg), 10);
+        if (!Number.isInteger(concurrency) || concurrency <= 0) {
+          throw new Error('--concurrency must be a positive integer');
+        }
+        i += 1;
+        break;
+      }
       default:
         if (arg.startsWith('--')) throw new Error(`Unknown option: ${arg}`);
         if (channel === undefined) channel = arg;
@@ -141,10 +203,8 @@ function parseArgs(argv: string[]): CliOptions {
     }
   }
 
-  if (!channel) {
-    throw new Error('A channel id (UC…) or @handle is required. See --help.');
-  }
-  return { channel, host, limit, model, delayMs, dryRun };
+  // `channel` may be undefined — that means "backfill every rostered channel".
+  return { channel, host, limit, model, delayMs, dryRun, force, all, concurrency };
 }
 
 function requireEnv(name: string): string {
@@ -158,173 +218,6 @@ function requireEnv(name: string): string {
 // --------------------------------------------------------------------------
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Strip an API key from a URL before it ever reaches a log line. */
-const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
-
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
-  }
-  return (await res.json()) as T;
-}
-
-/**
- * Convert an ISO-8601 duration (e.g. "PT1H30M5S") to whole minutes. Returns 0
- * for an unparseable or zero-length value — the caller treats that as "not a
- * finished stream" and skips it.
- */
-function isoDurationToMinutes(iso: string | undefined): number {
-  if (!iso) return 0;
-  const match = iso.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/);
-  if (!match) return 0;
-  const [, weeks, days, hours, minutes, seconds] = match;
-  const total =
-    Number(weeks ?? 0) * 7 * 24 * 60 +
-    Number(days ?? 0) * 24 * 60 +
-    Number(hours ?? 0) * 60 +
-    Number(minutes ?? 0) +
-    Number(seconds ?? 0) / 60;
-  return Math.round(total);
-}
-
-const unique = <T>(items: T[]): T[] => Array.from(new Set(items));
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
-}
-
-// --------------------------------------------------------------------------
-// YouTube Data API
-// --------------------------------------------------------------------------
-
-interface ChannelsListResponse {
-  items?: Array<{
-    snippet?: { title?: string };
-    contentDetails?: { relatedPlaylists?: { uploads?: string } };
-  }>;
-}
-
-interface PlaylistItemsResponse {
-  nextPageToken?: string;
-  items?: Array<{ contentDetails?: { videoId?: string } }>;
-}
-
-interface VideosListResponse {
-  items?: Array<{
-    id?: string;
-    snippet?: { title?: string; description?: string; publishedAt?: string; channelTitle?: string };
-    contentDetails?: { duration?: string };
-    liveStreamingDetails?: { actualStartTime?: string };
-  }>;
-}
-
-/** A YouTube video reduced to the fields this pipeline cares about. */
-interface VideoDetails {
-  id: string;
-  title: string;
-  description: string;
-  channelTitle: string;
-  /** Real stream start (live details) when available, else the upload time. */
-  startedAt: string;
-  durationMin: number;
-}
-
-function youtubeUrl(path: string, params: Record<string, string>, apiKey: string): string {
-  const url = new URL(`${YOUTUBE_API_BASE}/${path}`);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  url.searchParams.set('key', apiKey);
-  return url.toString();
-}
-
-/** Resolve a channel id (UC…) or @handle to its "uploads" playlist + title. */
-async function resolveChannel(
-  channel: string,
-  apiKey: string,
-): Promise<{ uploadsPlaylistId: string; channelTitle: string }> {
-  const selector: Record<string, string> = channel.startsWith('@')
-    ? { forHandle: channel }
-    : { id: channel };
-  const data = await fetchJson<ChannelsListResponse>(
-    youtubeUrl('channels', { part: 'snippet,contentDetails', ...selector }, apiKey),
-  );
-  const item = data.items?.[0];
-  const uploadsPlaylistId = item?.contentDetails?.relatedPlaylists?.uploads;
-  if (!uploadsPlaylistId) {
-    throw new Error(`Could not resolve an uploads playlist for channel "${channel}"`);
-  }
-  return { uploadsPlaylistId, channelTitle: item?.snippet?.title ?? channel };
-}
-
-/** Page through a playlist, returning video ids newest-first (up to `limit`). */
-async function listPlaylistVideoIds(
-  playlistId: string,
-  apiKey: string,
-  limit?: number,
-): Promise<string[]> {
-  const ids: string[] = [];
-  let pageToken: string | undefined;
-
-  do {
-    const params: Record<string, string> = {
-      part: 'contentDetails',
-      playlistId,
-      maxResults: String(YT_PAGE_SIZE),
-    };
-    if (pageToken) params.pageToken = pageToken;
-
-    const page = await fetchJson<PlaylistItemsResponse>(youtubeUrl('playlistItems', params, apiKey));
-    for (const entry of page.items ?? []) {
-      const videoId = entry.contentDetails?.videoId;
-      if (videoId) ids.push(videoId);
-      if (limit !== undefined && ids.length >= limit) return ids.slice(0, limit);
-    }
-    pageToken = page.nextPageToken;
-  } while (pageToken);
-
-  return ids;
-}
-
-/** Hydrate video ids (in batches of 50) into `VideoDetails`. */
-async function fetchVideoDetails(videoIds: string[], apiKey: string): Promise<VideoDetails[]> {
-  const details: VideoDetails[] = [];
-
-  for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
-    let page: VideosListResponse;
-    try {
-      page = await fetchJson<VideosListResponse>(
-        youtubeUrl(
-          'videos',
-          { part: 'snippet,contentDetails,liveStreamingDetails', id: batch.join(',') },
-          apiKey,
-        ),
-      );
-    } catch (error) {
-      console.warn(`  ! videos.list failed for a batch of ${batch.length} — skipping it:`, message(error));
-      continue;
-    }
-
-    for (const item of page.items ?? []) {
-      const id = item.id;
-      const title = item.snippet?.title?.trim();
-      if (!id || !title) continue;
-      details.push({
-        id,
-        title,
-        description: item.snippet?.description ?? '',
-        channelTitle: item.snippet?.channelTitle ?? '',
-        startedAt: item.liveStreamingDetails?.actualStartTime ?? item.snippet?.publishedAt ?? '',
-        durationMin: isoDurationToMinutes(item.contentDetails?.duration),
-      });
-    }
-  }
-
-  return details;
-}
 
 // --------------------------------------------------------------------------
 // Host resolution
@@ -358,220 +251,273 @@ function resolveHost(
   );
 }
 
-// --------------------------------------------------------------------------
-// Gemini extraction
-// --------------------------------------------------------------------------
-
-interface ExtractedMetadata {
-  participantIds: string[];
-  tags: string[];
-}
-
-interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  promptFeedback?: { blockReason?: string };
-}
-
-const GEMINI_RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    participantIds: { type: 'ARRAY', items: { type: 'STRING' } },
-    tags: { type: 'ARRAY', items: { type: 'STRING' } },
-  },
-  required: ['participantIds', 'tags'],
-};
-
-function buildPrompt(video: VideoDetails, hostId: string, roster: Map<string, string>): string {
-  const rosterLines = [...roster.entries()].map(([id, name]) => `- ${id}: ${name}`).join('\n');
-  // Bound the description so a pathological video can't blow up the request.
-  const description = video.description.slice(0, 4000);
-
-  return `You label a Hololive livestream from its YouTube metadata.
-
-Known talents (use ONLY these ids — never invent one):
-${rosterLines}
-
-The host of this stream is "${hostId}" and must always be included in participantIds.
-
-Return JSON with two fields:
-- "participantIds": the talent ids (from the list above) who appear in or co-host this stream, including the host. If it is a solo stream, this is just ["${hostId}"].
-- "tags": 1-6 short, lowercase, topical tags (e.g. "minecraft", "karaoke", "apex", "collab"). No "#" and no spaces.
-
-Video title: ${video.title}
-Video description:
-${description}`;
-}
-
-function parseExtracted(text: string): ExtractedMetadata {
-  // The model is asked for raw JSON, but strip a stray ```json fence defensively.
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  const parsed: unknown = JSON.parse(cleaned);
-  if (typeof parsed !== 'object' || parsed === null) {
-    throw new Error('Gemini did not return a JSON object');
-  }
-  const record = parsed as Record<string, unknown>;
-  const toStringArray = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-  return {
-    participantIds: toStringArray(record.participantIds),
-    tags: toStringArray(record.tags),
-  };
-}
-
-async function extractMetadata(
-  video: VideoDetails,
-  hostId: string,
-  roster: Map<string, string>,
-  apiKey: string,
-  model: string,
-): Promise<ExtractedMetadata> {
-  const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
-  const data = await fetchJson<GeminiResponse>(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: buildPrompt(video, hostId, roster) }] }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: 'application/json',
-        responseSchema: GEMINI_RESPONSE_SCHEMA,
-      },
-    }),
-  });
-
-  if (data.promptFeedback?.blockReason) {
-    throw new Error(`Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
-  }
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini returned no text content');
-
-  return parseExtracted(text);
-}
+// The Gemini extraction step (prompt + call + parse) lives in the shared
+// `@/ingestion/extract` module so the backfill and the incremental webhook use
+// one identical prompt — see `extractStreamMetadata`.
 
 // --------------------------------------------------------------------------
-// Candidate assembly + main
+// Main
 // --------------------------------------------------------------------------
-
-/** Build a strict `Stream` candidate by combining YouTube facts with Gemini's labels. */
-function buildCandidate(
-  video: VideoDetails,
-  hostId: string,
-  meta: ExtractedMetadata,
-  rosterIds: Set<string>,
-): Stream {
-  // Keep only roster ids (no FK violations downstream), always include the host.
-  const participantIds = unique([
-    hostId,
-    ...meta.participantIds.filter((id) => rosterIds.has(id)),
-  ]);
-  const kind: StreamKind = participantIds.length > 1 ? 'collab' : 'solo';
-  const tags = unique(
-    meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64),
-  ).slice(0, 64);
-
-  return {
-    id: video.id,
-    title: video.title,
-    hostId,
-    startedAt: video.startedAt,
-    durationMin: video.durationMin,
-    kind,
-    participantIds,
-    tags,
-  };
-}
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+type Db = NodePgDatabase<typeof schema>;
+
+interface Counts {
+  fetched: number;
+  upserted: number;
+  skippedExisting: number;
+  skippedPreGemini: number;
+  geminiFailed: number;
+  invalid: number;
+  dbFailed: number;
+  /** Gemini 429s with no `retryAfterMs` — i.e. a hard cap (daily quota/billing). */
+  quotaExhausted: number;
+}
+
+/**
+ * After this many hard-cap Gemini 429s we conclude the daily quota is gone and
+ * abort the whole sweep rather than churning every remaining video through it.
+ * Set high enough to ride out a transient burst of hard-cap 429s (which can show
+ * up under load even with quota left) and only stop on genuine exhaustion — each
+ * hard-cap 429 fails fast (non-retryable), so a higher bar costs little.
+ */
+const QUOTA_ABORT_THRESHOLD = 30;
+
+interface BackfillContext {
+  db: Db;
+  roster: Map<string, string>;
+  rosterIds: Set<string>;
+  youtubeApiKey: string;
+  geminiApiKey: string;
+  /** Max recent uploads to consider per channel; `undefined` = entire history. */
+  limit: number | undefined;
+  options: CliOptions;
+  counts: Counts;
+  /** Flipped to true once the daily quota looks exhausted — stops the sweep. */
+  aborted: boolean;
+}
+
+/**
+ * Backfill one channel's most-recent `ctx.limit` uploads. `explicitHost`, when
+ * given, is the deterministic roster id of the channel owner (always set in the
+ * all-roster sweep); otherwise the host is inferred from the channel title.
+ */
+async function processChannel(
+  channel: string,
+  explicitHost: string | undefined,
+  ctx: BackfillContext,
+): Promise<void> {
+  const { db, roster, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts } = ctx;
+  if (ctx.aborted) return;
+
+  const { uploadsPlaylistId, channelTitle } = await resolveChannel(channel, youtubeApiKey);
+  const hostId = resolveHost(explicitHost, channelTitle, roster);
+  console.log(`\nChannel: ${channelTitle}  →  host: ${hostId}`);
+
+  // Quota saver: stop paging the uploads playlist as soon as a whole page is
+  // already in the DB — since it's newest-first, every older page is ingested too.
+  // Skipped under --force, which re-extracts everything and so needs every page.
+  let stoppedEarly = false;
+  const videoIds = await listPlaylistVideoIds(uploadsPlaylistId, youtubeApiKey, {
+    limit,
+    stopAfterPage: options.force
+      ? undefined
+      : async (pageVideoIds) => {
+          const known = await db
+            .select({ id: streams.id })
+            .from(streams)
+            .where(inArray(streams.id, pageVideoIds));
+          if (known.length === pageVideoIds.length) {
+            stoppedEarly = true;
+            return true;
+          }
+          return false;
+        },
+  });
+  if (stoppedEarly) {
+    console.log(`  (reached already-ingested history after ${videoIds.length} — stopped paging early)`);
+  }
+
+  // Dedup gate: never re-pay Gemini for a stream we already have (unless --force).
+  const existing =
+    options.force || videoIds.length === 0
+      ? new Set<string>()
+      : new Set(
+          (await db.select({ id: streams.id }).from(streams).where(inArray(streams.id, videoIds))).map(
+            (r) => r.id,
+          ),
+        );
+  const fresh = videoIds.filter((id) => !existing.has(id));
+  counts.skippedExisting += videoIds.length - fresh.length;
+  if (fresh.length === 0) {
+    console.log(`  ${videoIds.length} found, all already ingested — nothing to do.`);
+    return;
+  }
+
+  console.log(`  ${videoIds.length} found, ${fresh.length} new. Hydrating details…`);
+  const videos = await fetchVideoDetails(fresh, youtubeApiKey);
+  counts.fetched += videos.length;
+
+  // Process one hydrated video: extract → validate → upsert, updating counters.
+  // Safe to call concurrently — counter writes are atomic in single-threaded JS,
+  // and each upsert runs in its own transaction on its own pooled connection.
+  const processVideo = async (video: VideoDetails): Promise<void> => {
+    // Once aborted, drain the in-flight pool immediately without more API calls.
+    if (ctx.aborted) return;
+
+    // Zero-duration items are live/upcoming/unparseable — not finished streams.
+    if (video.durationMin <= 0 || !video.startedAt) {
+      counts.skippedPreGemini += 1;
+      return;
+    }
+
+    let meta: ExtractedMetadata;
+    try {
+      meta = await extractStreamMetadata(video, hostId, roster, {
+        apiKey: geminiApiKey,
+        model: options.model,
+      });
+    } catch (error) {
+      counts.geminiFailed += 1;
+      // A 429 with no server-advised delay is a hard cap (daily quota / billing).
+      // Once enough pile up, stop the whole sweep instead of burning the rest.
+      if (error instanceof HttpError && error.status === 429 && error.retryAfterMs === undefined) {
+        counts.quotaExhausted += 1;
+        if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !ctx.aborted) {
+          ctx.aborted = true;
+          console.error(
+            `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — the daily quota looks exhausted. ` +
+              'Stopping. Re-run after it resets; the dedup gate resumes from what is already saved.',
+          );
+        }
+      }
+      console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
+      return;
+    }
+
+    const parsed = streamIngestSchema.safeParse(buildStreamCandidate(video, hostId, meta, rosterIds));
+    if (!parsed.success) {
+      counts.invalid += 1;
+      const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+      console.warn(`  ! skip ${video.id}: validation failed — ${issues}`);
+      return;
+    }
+
+    if (options.dryRun) {
+      counts.upserted += 1;
+      console.log(
+        `  ✓ [dry] ${video.id} "${parsed.data.title}" — ${parsed.data.kind}, ` +
+          `${parsed.data.participantIds.length} participant(s), tags: [${parsed.data.tags.join(', ')}]`,
+      );
+      return;
+    }
+
+    try {
+      await db.transaction((tx) => upsertStreamTx(tx, parsed.data));
+      counts.upserted += 1;
+      console.log(`  ✓ ${video.id} "${parsed.data.title}" (${parsed.data.kind})`);
+    } catch (error) {
+      counts.dbFailed += 1;
+      console.warn(`  ! skip ${video.id}: DB write failed — ${message(error)}`);
+    }
+  };
+
+  if (options.concurrency > 1) {
+    // Parallelism bounds the request rate (retry/backoff absorbs the occasional
+    // 429), so the per-call `--delay` throttle is not used in this mode.
+    await runPool(videos, options.concurrency, processVideo);
+  } else {
+    for (let i = 0; i < videos.length; i += 1) {
+      if (i > 0 && options.delayMs > 0) await sleep(options.delayMs);
+      await processVideo(videos[i]);
+    }
+  }
+}
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const youtubeApiKey = requireEnv('YOUTUBE_API_KEY');
   const geminiApiKey = requireEnv('GEMINI_API_KEY');
   const connectionString = requireEnv('POSTGRES_URL');
+  const limit = options.all ? undefined : resolveBackfillLimit(options.limit);
 
-  const pool = new Pool({ connectionString });
+  // Size the connection pool to the parallelism so concurrent upserts don't queue.
+  const pool = new Pool({ connectionString, max: Math.max(10, options.concurrency + 2) });
   const db = drizzle(pool, { schema });
 
-  const counts = { fetched: 0, upserted: 0, skippedPreGemini: 0, geminiFailed: 0, invalid: 0, dbFailed: 0 };
+  const counts: Counts = {
+    fetched: 0,
+    upserted: 0,
+    skippedExisting: 0,
+    skippedPreGemini: 0,
+    geminiFailed: 0,
+    invalid: 0,
+    dbFailed: 0,
+    quotaExhausted: 0,
+  };
 
   try {
     // The roster is our FK universe: hosts and participants must exist in it.
-    const rosterRows = await db.select({ id: talents.id, name: talents.name }).from(talents);
+    const rosterRows = await db
+      .select({ id: talents.id, name: talents.name, channelId: talents.youtubeChannelId })
+      .from(talents);
     if (rosterRows.length === 0) {
       throw new Error('The `talents` table is empty. Run `npm run db:seed` first so hosts/participants can resolve.');
     }
     const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
     const rosterIds = new Set(roster.keys());
+    const ctx: BackfillContext = {
+      db,
+      roster,
+      rosterIds,
+      youtubeApiKey,
+      geminiApiKey,
+      limit,
+      options,
+      counts,
+      aborted: false,
+    };
 
-    console.log(`Resolving channel "${options.channel}"…`);
-    const { uploadsPlaylistId, channelTitle } = await resolveChannel(options.channel, youtubeApiKey);
-    const hostId = resolveHost(options.host, channelTitle, roster);
-    console.log(`Channel: ${channelTitle}  →  host: ${hostId}`);
+    // Targets: one explicit channel, or every talent that has a channel registered.
+    const targets: Array<{ channel: string; host: string | undefined }> = options.channel
+      ? [{ channel: options.channel, host: options.host }]
+      : rosterRows
+          .filter((r): r is typeof r & { channelId: string } => r.channelId !== null)
+          .map((r) => ({ channel: r.channelId, host: r.id }));
 
-    const videoIds = await listPlaylistVideoIds(uploadsPlaylistId, youtubeApiKey, options.limit);
-    console.log(`Found ${videoIds.length} video(s). Hydrating details…`);
-    const videos = await fetchVideoDetails(videoIds, youtubeApiKey);
-    counts.fetched = videos.length;
+    if (targets.length === 0) {
+      throw new Error(
+        'No channels to backfill: no talent has a youtube_channel_id. Pass a channel id/@handle, or register channel ids first.',
+      );
+    }
+
     console.log(
-      `Processing ${videos.length} video(s) with model "${options.model}"${options.dryRun ? ' (dry run)' : ''}…\n`,
+      `Backfilling ${targets.length} channel(s), ${limit === undefined ? 'ENTIRE history' : `up to ${limit} recent upload(s)`} each, ` +
+        `model "${options.model}", concurrency ${options.concurrency}` +
+        `${options.dryRun ? ' (dry run)' : ''}${options.force ? ' (force re-extract)' : ''}.`,
     );
 
-    let geminiCalls = 0;
-    for (const video of videos) {
-      // Zero-duration items are live/upcoming/unparseable — not finished streams.
-      if (video.durationMin <= 0 || !video.startedAt) {
-        counts.skippedPreGemini += 1;
-        console.log(`  - skip ${video.id}: not a finished stream (no duration/start time)`);
-        continue;
-      }
-
-      // Throttle Gemini calls to stay under rate limits during bulk processing.
-      if (geminiCalls > 0) await sleep(options.delayMs);
-      geminiCalls += 1;
-
-      let meta: ExtractedMetadata;
+    for (const target of targets) {
+      if (ctx.aborted) break;
       try {
-        meta = await extractMetadata(video, hostId, roster, geminiApiKey, options.model);
+        await processChannel(target.channel, target.host, ctx);
       } catch (error) {
-        counts.geminiFailed += 1;
-        console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
-        continue;
-      }
-
-      const candidate = buildCandidate(video, hostId, meta, rosterIds);
-      const parsed = streamIngestSchema.safeParse(candidate);
-      if (!parsed.success) {
-        counts.invalid += 1;
-        const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
-        console.warn(`  ! skip ${video.id}: validation failed — ${issues}`);
-        continue;
-      }
-
-      if (options.dryRun) {
-        counts.upserted += 1;
-        console.log(
-          `  ✓ [dry] ${video.id} "${parsed.data.title}" — ${parsed.data.kind}, ` +
-            `${parsed.data.participantIds.length} participant(s), tags: [${parsed.data.tags.join(', ')}]`,
-        );
-        continue;
-      }
-
-      try {
-        await db.transaction((tx) => upsertStreamTx(tx, parsed.data));
-        counts.upserted += 1;
-        console.log(`  ✓ ${video.id} "${parsed.data.title}" (${parsed.data.kind})`);
-      } catch (error) {
-        counts.dbFailed += 1;
-        console.warn(`  ! skip ${video.id}: DB write failed — ${message(error)}`);
+        // One bad channel (bad id, quota, transient API error) must not abort the
+        // whole roster sweep — log it and carry on to the next channel.
+        console.warn(`  ! channel "${target.channel}" failed — ${message(error)}`);
       }
     }
   } finally {
     await pool.end();
   }
 
+  const wasAborted = counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD;
   console.log(
-    `\nDone. fetched=${counts.fetched} upserted=${counts.upserted} ` +
-      `skipped=${counts.skippedPreGemini} geminiFailed=${counts.geminiFailed} ` +
+    `\n${wasAborted ? 'ABORTED (daily quota looks exhausted). ' : 'Done. '}` +
+      `fetched=${counts.fetched} upserted=${counts.upserted} ` +
+      `skippedExisting=${counts.skippedExisting} skippedPreGemini=${counts.skippedPreGemini} ` +
+      `geminiFailed=${counts.geminiFailed} quotaExhausted=${counts.quotaExhausted} ` +
       `invalid=${counts.invalid} dbFailed=${counts.dbFailed}`,
   );
 }

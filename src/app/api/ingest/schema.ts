@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 
+import { normalizeTags } from '@/domain/tags';
 import type { Stream } from '@/domain/types';
 
 export const streamIngestSchema = z
@@ -52,7 +53,17 @@ export const streamIngestSchema = z
         });
       }
     }
-  });
+  })
+  // Coerce `tags` into the controlled vocabulary (see `@/domain/tags`). Done as a
+  // normalisation rather than a hard reject so a slightly off-spec LLM tag set
+  // never drops the whole (otherwise valid) stream — the chip vocabulary is kept
+  // clean without losing the stream's deterministic fields.
+  .transform(
+    (stream): Stream => ({
+      ...stream,
+      tags: normalizeTags(stream.tags, stream.participantIds),
+    }),
+  );
 
 export type StreamIngestInput = z.infer<typeof streamIngestSchema>;
 

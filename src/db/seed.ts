@@ -54,6 +54,7 @@ async function seed(): Promise<void> {
         debutDate: t.debutDate,
         birthday: t.birthday,
         color: t.color,
+        youtubeChannelId: t.youtubeChannelId ?? null,
       })),
     );
 

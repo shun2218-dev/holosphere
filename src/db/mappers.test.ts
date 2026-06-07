@@ -9,6 +9,7 @@ const talentRow: TalentRow = {
   debutDate: '2019-07-17',
   birthday: '01-12',
   color: '#42A5F5',
+  youtubeChannelId: 'UC1DCedRgGHBdm81E1llLhOQ',
 };
 
 const streamRow: StreamRow = {
@@ -30,6 +31,7 @@ describe('toTalent', () => {
       debutDate: '2019-07-17',
       birthday: '01-12',
       color: '#42A5F5',
+      youtubeChannelId: 'UC1DCedRgGHBdm81E1llLhOQ',
     });
   });
 

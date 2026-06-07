@@ -102,4 +102,15 @@ describe('streamIngestSchema', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('normalises tags into the controlled vocabulary (drops noise, adds a category)', () => {
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      tags: ['gaming_stream', 'Minecraft', 'pekora', 'hololive'],
+    });
+    expect(result.success).toBe(true);
+    // `gaming_stream`/`hololive` are noise, `pekora` is the host's own id, and no
+    // valid category was supplied → `other` is prepended and `Minecraft` survives.
+    if (result.success) expect(result.data.tags).toEqual(['other', 'Minecraft']);
+  });
 });

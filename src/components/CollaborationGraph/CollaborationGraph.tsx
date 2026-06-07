@@ -6,6 +6,16 @@ import { neighborsOf, type CollaborationGraph as CollaborationGraphModel } from 
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
 import type { GenerationId } from '@/domain/types';
 
+/**
+ * Round a layout coordinate to 2 dp for SVG output. Node/edge positions come
+ * from `Math.cos`/`Math.sin`, and transcendental functions can differ by 1 ULP
+ * between the SSR engine (Node's V8) and the browser's V8 — e.g. `193.244811…723`
+ * vs `…720`. Stringified verbatim those mismatch on hydration; quantising to a
+ * sub-pixel grid makes the server and client emit byte-identical attributes.
+ * `toFixed` is spec-deterministic, so both sides format the rounded value the same.
+ */
+const svgCoord = (n: number): string => n.toFixed(2);
+
 /** Human-friendly generation labels for the explainer card. */
 const GENERATION_LABELS: Record<GenerationId, string> = {
   gen0: 'Gen 0',
@@ -104,7 +114,7 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
           return (
             <path
               key={`${edge.source}-${edge.target}`}
-              d={`M ${edge.x1} ${edge.y1} Q ${edge.cx} ${edge.cy} ${edge.x2} ${edge.y2}`}
+              d={`M ${svgCoord(edge.x1)} ${svgCoord(edge.y1)} Q ${svgCoord(edge.cx)} ${svgCoord(edge.cy)} ${svgCoord(edge.x2)} ${svgCoord(edge.y2)}`}
               stroke="currentColor"
               strokeWidth={Math.min(1 + edge.weight, 6)}
               strokeOpacity={dimmed ? 0.05 : 0.25}
@@ -126,7 +136,7 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
               aria-pressed={selected}
               aria-label={`${node.label} — ${node.degree} collaborators across ${node.streamCount} streams`}
               data-testid={`graph-node-${node.id}`}
-              transform={`translate(${node.x} ${node.y})`}
+              transform={`translate(${svgCoord(node.x)} ${svgCoord(node.y)})`}
               style={{ cursor: 'pointer', opacity: dimmed ? 0.25 : 1, transition: 'opacity 150ms ease' }}
               onMouseEnter={() => setHoveredId(node.id)}
               onMouseLeave={() => setHoveredId(null)}
