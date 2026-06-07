@@ -278,8 +278,11 @@ interface Counts {
 /**
  * After this many hard-cap Gemini 429s we conclude the daily quota is gone and
  * abort the whole sweep rather than churning every remaining video through it.
+ * Set high enough to ride out a transient burst of hard-cap 429s (which can show
+ * up under load even with quota left) and only stop on genuine exhaustion — each
+ * hard-cap 429 fails fast (non-retryable), so a higher bar costs little.
  */
-const QUOTA_ABORT_THRESHOLD = 10;
+const QUOTA_ABORT_THRESHOLD = 30;
 
 interface BackfillContext {
   db: Db;
