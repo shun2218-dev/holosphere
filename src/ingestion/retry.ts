@@ -9,6 +9,8 @@ export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Server-advised wait before retrying (e.g. a 429 `retryDelay`), in ms. */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'HttpError';
@@ -22,7 +24,13 @@ export class HttpError extends Error {
  * caller skips it instead of hammering a doomed call.
  */
 export function isRetryableError(error: unknown): boolean {
-  if (error instanceof HttpError) return error.status === 429 || error.status >= 500;
+  if (error instanceof HttpError) {
+    // A 429 that carries a `retryAfterMs` is a transient per-minute throttle — wait
+    // it out. A 429 WITHOUT one is typically a hard cap (daily quota / billing), so
+    // retrying is futile: fail fast and let the caller stop the run.
+    if (error.status === 429) return error.retryAfterMs !== undefined;
+    return error.status >= 500;
+  }
   return true; // network / parse / unknown transport error
 }
 
@@ -44,8 +52,11 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
       return await fn();
     } catch (error) {
       if (attempt >= retries || !isRetryable(error)) throw error;
-      const backoff = Math.min(maxMs, baseMs * 2 ** attempt);
-      const wait = backoff + Math.random() * backoff * 0.25; // jitter to avoid thundering herd
+      // Honour a server-advised delay (e.g. a 429 `retryDelay`) when present —
+      // it reflects the real window to wait — otherwise exponential backoff.
+      const advised = error instanceof HttpError ? error.retryAfterMs : undefined;
+      const backoff = advised ?? Math.min(maxMs, baseMs * 2 ** attempt);
+      const wait = Math.min(maxMs, backoff) + Math.random() * 250; // small jitter
       const detail = error instanceof Error ? error.message : String(error);
       console.warn(
         `[retry] ${label}: attempt ${attempt + 1}/${retries + 1} failed, retrying in ${Math.round(wait)}ms — ${detail}`,

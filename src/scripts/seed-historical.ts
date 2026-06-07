@@ -45,6 +45,7 @@ import { upsertStreamTx } from '@/db/ingest-core';
 import { schema, streams, talents } from '@/db/schema';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import { DEFAULT_GEMINI_MODEL, type ExtractedMetadata, extractStreamMetadata } from '@/ingestion/extract';
+import { HttpError } from '@/ingestion/retry';
 import { fetchVideoDetails, listPlaylistVideoIds, resolveChannel, type VideoDetails } from '@/ingestion/youtube';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
@@ -270,7 +271,15 @@ interface Counts {
   geminiFailed: number;
   invalid: number;
   dbFailed: number;
+  /** Gemini 429s with no `retryAfterMs` — i.e. a hard cap (daily quota/billing). */
+  quotaExhausted: number;
 }
+
+/**
+ * After this many hard-cap Gemini 429s we conclude the daily quota is gone and
+ * abort the whole sweep rather than churning every remaining video through it.
+ */
+const QUOTA_ABORT_THRESHOLD = 10;
 
 interface BackfillContext {
   db: Db;
@@ -282,6 +291,8 @@ interface BackfillContext {
   limit: number | undefined;
   options: CliOptions;
   counts: Counts;
+  /** Flipped to true once the daily quota looks exhausted — stops the sweep. */
+  aborted: boolean;
 }
 
 /**
@@ -295,6 +306,7 @@ async function processChannel(
   ctx: BackfillContext,
 ): Promise<void> {
   const { db, roster, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts } = ctx;
+  if (ctx.aborted) return;
 
   const { uploadsPlaylistId, channelTitle } = await resolveChannel(channel, youtubeApiKey);
   const hostId = resolveHost(explicitHost, channelTitle, roster);
@@ -326,6 +338,9 @@ async function processChannel(
   // Safe to call concurrently — counter writes are atomic in single-threaded JS,
   // and each upsert runs in its own transaction on its own pooled connection.
   const processVideo = async (video: VideoDetails): Promise<void> => {
+    // Once aborted, drain the in-flight pool immediately without more API calls.
+    if (ctx.aborted) return;
+
     // Zero-duration items are live/upcoming/unparseable — not finished streams.
     if (video.durationMin <= 0 || !video.startedAt) {
       counts.skippedPreGemini += 1;
@@ -340,6 +355,18 @@ async function processChannel(
       });
     } catch (error) {
       counts.geminiFailed += 1;
+      // A 429 with no server-advised delay is a hard cap (daily quota / billing).
+      // Once enough pile up, stop the whole sweep instead of burning the rest.
+      if (error instanceof HttpError && error.status === 429 && error.retryAfterMs === undefined) {
+        counts.quotaExhausted += 1;
+        if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !ctx.aborted) {
+          ctx.aborted = true;
+          console.error(
+            `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — the daily quota looks exhausted. ` +
+              'Stopping. Re-run after it resets; the dedup gate resumes from what is already saved.',
+          );
+        }
+      }
       console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
       return;
     }
@@ -402,6 +429,7 @@ async function main(): Promise<void> {
     geminiFailed: 0,
     invalid: 0,
     dbFailed: 0,
+    quotaExhausted: 0,
   };
 
   try {
@@ -414,7 +442,17 @@ async function main(): Promise<void> {
     }
     const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
     const rosterIds = new Set(roster.keys());
-    const ctx: BackfillContext = { db, roster, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts };
+    const ctx: BackfillContext = {
+      db,
+      roster,
+      rosterIds,
+      youtubeApiKey,
+      geminiApiKey,
+      limit,
+      options,
+      counts,
+      aborted: false,
+    };
 
     // Targets: one explicit channel, or every talent that has a channel registered.
     const targets: Array<{ channel: string; host: string | undefined }> = options.channel
@@ -436,6 +474,7 @@ async function main(): Promise<void> {
     );
 
     for (const target of targets) {
+      if (ctx.aborted) break;
       try {
         await processChannel(target.channel, target.host, ctx);
       } catch (error) {
@@ -448,10 +487,13 @@ async function main(): Promise<void> {
     await pool.end();
   }
 
+  const wasAborted = counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD;
   console.log(
-    `\nDone. fetched=${counts.fetched} upserted=${counts.upserted} ` +
+    `\n${wasAborted ? 'ABORTED (daily quota looks exhausted). ' : 'Done. '}` +
+      `fetched=${counts.fetched} upserted=${counts.upserted} ` +
       `skippedExisting=${counts.skippedExisting} skippedPreGemini=${counts.skippedPreGemini} ` +
-      `geminiFailed=${counts.geminiFailed} invalid=${counts.invalid} dbFailed=${counts.dbFailed}`,
+      `geminiFailed=${counts.geminiFailed} quotaExhausted=${counts.quotaExhausted} ` +
+      `invalid=${counts.invalid} dbFailed=${counts.dbFailed}`,
   );
 }
 

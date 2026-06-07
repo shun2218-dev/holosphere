@@ -145,21 +145,31 @@ export async function extractStreamMetadata(
   // permanent 4xx is not retried. Content-level issues (a blocked prompt, an
   // empty response) are thrown as non-retryable below so the caller skips the
   // video instead of re-spending on a doomed prompt.
-  const data = await withRetry(async () => {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: requestBody,
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new HttpError(
-        res.status,
-        `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`,
-      );
-    }
-    return (await res.json()) as GeminiResponse;
-  }, { label: 'gemini' });
+  const data = await withRetry(
+    async () => {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: requestBody,
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        // A 429 reply carries a `retryDelay` (e.g. "37s") — honour it so we back
+        // off exactly as long as the server asks instead of guessing.
+        const match = body.match(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/);
+        const retryAfterMs = match ? Math.ceil(Number(match[1]) * 1000) : undefined;
+        throw new HttpError(
+          res.status,
+          `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 200)}`,
+          retryAfterMs,
+        );
+      }
+      return (await res.json()) as GeminiResponse;
+    },
+    // Rate limits (429) can persist for tens of seconds on a busy quota, so give
+    // Gemini more attempts and a higher ceiling than the default.
+    { label: 'gemini', retries: 8, maxMs: 90_000 },
+  );
 
   if (data.promptFeedback?.blockReason) {
     throw new HttpError(422, `Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
