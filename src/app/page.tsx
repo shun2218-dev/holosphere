@@ -21,14 +21,20 @@ export default async function Home() {
         </p>
       </header>
 
-      <section className="grid gap-10 lg:grid-cols-[1.2fr_1fr]" aria-label="Visualizations">
-        <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-          <h2 className="mb-4 text-lg font-semibold">Collaboration Orbit</h2>
-          <CollaborationGraph graph={graph} className="w-full text-white" />
+      <section className="flex flex-col gap-8" aria-label="Visualizations">
+        {/* Hero: the collaboration orbit is the primary view, so it gets the full
+            width and the largest footprint, centered and capped so the square
+            graph stays a comfortable size on wide screens. */}
+        <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+          <h2 className="mb-6 text-xl font-semibold">Collaboration Orbit</h2>
+          <CollaborationGraph graph={graph} className="mx-auto w-full max-w-3xl text-white" />
         </article>
 
+        {/* Secondary: stream activity + tag filter, below the hero. */}
         <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-          <h2 className="mb-4 text-lg font-semibold">Stream Activity</h2>
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-white/60">
+            Stream Activity
+          </h2>
           <StreamTimeline streams={streams} initialGranularity="week" />
         </article>
       </section>
