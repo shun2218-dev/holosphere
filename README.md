@@ -46,17 +46,22 @@ npm run db:migrate     # Apply migrations
 npm run db:seed        # Seed the DB from the fixture
 ```
 
-## Local database
+## Local database / development
 
-Production uses **Vercel Postgres**. For local development a Postgres container is
-provided via [`compose.yaml`](compose.yaml):
+Production uses **Vercel Postgres**. For local development [`compose.yaml`](compose.yaml)
+provisions two containers: a **Postgres** database and a self-hosted **n8n**
+instance for the ingestion pipeline. A single `docker compose up -d` starts both:
 
 ```bash
-docker compose up -d     # start Postgres on :5432
+docker compose up -d     # start Postgres (:5432) and n8n (:5678)
 npm run db:migrate       # apply the schema
 npm run db:seed          # load the fixture (16 talents / 15 streams)
 npm run dev
 ```
+
+n8n is then reachable at **http://localhost:5678** — use it to build and run the
+workflows that POST to the ingestion webhook below. Its workflow data persists in
+the `n8n_data` named volume across container restarts.
 
 Create a `.env.local` with the connection string and the ingestion secret:
 
