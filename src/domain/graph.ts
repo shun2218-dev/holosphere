@@ -112,6 +112,23 @@ export function buildCollaborationGraph(
   return { nodes, edges };
 }
 
+/**
+ * Restrict a graph to a set of visible talent ids: keep only those nodes and the
+ * edges whose *both* endpoints are visible. Node stats (`degree`/`streamCount`)
+ * are left untouched — they describe each talent's full collaboration history,
+ * not the visible subset, so the details card stays accurate while hidden.
+ */
+export function filterGraph(
+  graph: CollaborationGraph,
+  visibleIds: ReadonlySet<string>,
+): CollaborationGraph {
+  const nodes = graph.nodes.filter((node) => visibleIds.has(node.id));
+  const edges = graph.edges.filter(
+    (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
+  );
+  return { nodes, edges };
+}
+
 /** Ids of the talents that share at least one collab stream with `talentId`. */
 export function neighborsOf(graph: CollaborationGraph, talentId: string): Set<string> {
   const result = new Set<string>();

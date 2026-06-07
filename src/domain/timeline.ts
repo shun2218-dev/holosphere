@@ -1,9 +1,12 @@
 import type { Stream } from './types';
 
-export type Granularity = 'day' | 'week' | 'month';
+export type Granularity = 'day' | 'week' | 'month' | 'year';
 
 export interface TimeBucket {
-  /** Sortable bucket key, e.g. "2024-03-18" (day/week-start) or "2024-03" (month). */
+  /**
+   * Sortable bucket key, e.g. "2024-03-18" (day/week-start), "2024-03" (month),
+   * or "2024" (year).
+   */
   key: string;
   /** ISO date of the bucket start (UTC). */
   start: string;
@@ -43,12 +46,15 @@ function bucketStart(date: Date, granularity: Granularity): Date {
       return startOfUtcWeek(date);
     case 'month':
       return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+    case 'year':
+      return new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
   }
 }
 
 function bucketKey(start: Date, granularity: Granularity): string {
   const y = start.getUTCFullYear();
   const m = pad(start.getUTCMonth() + 1);
+  if (granularity === 'year') return `${y}`;
   if (granularity === 'month') return `${y}-${m}`;
   return `${y}-${m}-${pad(start.getUTCDate())}`;
 }

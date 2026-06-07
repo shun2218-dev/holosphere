@@ -20,6 +20,10 @@ test.describe('HoloSphere dashboard', () => {
 
   test('filtering the timeline by tag narrows the buckets', async ({ page }) => {
     const timeline = page.getByTestId('stream-timeline');
+    // Pick week granularity explicitly: the default is month, under which the
+    // small seeded sample (all within one month) collapses to a single bucket.
+    // Week keeps multiple buckets so the narrowing is observable.
+    await timeline.getByRole('button', { name: 'week', exact: true }).click();
     const initialBuckets = await timeline.getByTestId(/^bucket-/).count();
     expect(initialBuckets).toBeGreaterThan(1);
 

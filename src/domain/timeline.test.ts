@@ -87,6 +87,14 @@ describe('buildTimeline', () => {
     expect(t.buckets.map((b) => b.key)).toEqual(['2024-03', '2024-04']);
   });
 
+  it('buckets by year with a YYYY key', () => {
+    const t = buildTimeline(
+      [make('a', '2023-12-31T23:00:00Z', 'solo'), make('b', '2024-01-01T00:00:00Z', 'collab')],
+      'year',
+    );
+    expect(t.buckets.map((b) => b.key)).toEqual(['2023', '2024']);
+  });
+
   it('keeps buckets sorted ascending and omits empty intervals', () => {
     const t = buildTimeline(
       [make('late', '2024-05-01T00:00:00Z', 'solo'), make('early', '2024-01-01T00:00:00Z', 'solo')],
