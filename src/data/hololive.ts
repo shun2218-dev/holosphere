@@ -1,27 +1,104 @@
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 
 /**
- * A compact, representative slice of Hololive JP talents and streams. This is
- * illustrative sample data for the visualizations — handles and colors are
- * stable ids, not an authoritative roster.
+ * The hololive talent roster across all branches (JP, DEV_IS, EN, ID): active
+ * members plus graduated members, excluding contract terminations. Profile data
+ * (name, generation, debut, birthday) is sourced from the official site; `color`
+ * is the "holoschedule" frame color from the community wiki. The `streams` below
+ * remain a small illustrative sample used by the visualizations and tests.
  */
 export const TALENTS: Talent[] = [
-  { id: 'sora', name: 'Tokino Sora', generation: 'gen0', debutDate: '2017-09-07', birthday: '05-15', color: '#4FC3F7' },
-  { id: 'roboco', name: 'Roboco', generation: 'gen0', debutDate: '2018-03-04', birthday: '05-23', color: '#9E9E9E' },
-  { id: 'miko', name: 'Sakura Miko', generation: 'gen0', debutDate: '2018-08-01', birthday: '03-05', color: '#F06292' },
-  { id: 'fubuki', name: 'Shirakami Fubuki', generation: 'gamers', debutDate: '2018-06-01', birthday: '10-05', color: '#80DEEA' },
-  { id: 'mio', name: 'Ookami Mio', generation: 'gamers', debutDate: '2018-12-07', birthday: '08-20', color: '#EF5350' },
-  { id: 'korone', name: 'Inugami Korone', generation: 'gamers', debutDate: '2019-04-13', birthday: '10-01', color: '#FFB74D' },
-  { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#42A5F5' },
-  { id: 'marine', name: 'Houshou Marine', generation: 'gen3', debutDate: '2019-08-11', birthday: '07-30', color: '#E53935' },
-  { id: 'noel', name: 'Shirogane Noel', generation: 'gen3', debutDate: '2019-08-08', birthday: '11-24', color: '#CFD8DC' },
-  { id: 'flare', name: 'Shiranui Flare', generation: 'gen3', debutDate: '2019-08-07', birthday: '04-02', color: '#8D6E63' },
-  { id: 'kanata', name: 'Amane Kanata', generation: 'gen4', debutDate: '2019-12-27', birthday: '04-22', color: '#B39DDB' },
-  { id: 'watame', name: 'Tsunomaki Watame', generation: 'gen4', debutDate: '2019-12-29', birthday: '06-06', color: '#FFF176' },
-  { id: 'towa', name: 'Tokoyami Towa', generation: 'gen4', debutDate: '2019-12-29', birthday: '08-08', color: '#7E57C2' },
-  { id: 'lamy', name: 'Yukihana Lamy', generation: 'gen5', debutDate: '2020-08-12', birthday: '11-15', color: '#80CBC4' },
-  { id: 'botan', name: 'Shishiro Botan', generation: 'gen5', debutDate: '2020-08-14', birthday: '09-08', color: '#BDBDBD' },
-  { id: 'laplus', name: 'La+ Darknesss', generation: 'holox', debutDate: '2021-11-27', birthday: '05-25', color: '#7C4DFF' },
+  // hololive JP — 0th gen
+  { id: 'sora', name: 'Tokino Sora', generation: 'gen0', debutDate: '2017-09-07', birthday: '05-15', color: '#266AFF' },
+  { id: 'roboco', name: 'Roboco', generation: 'gen0', debutDate: '2018-03-04', birthday: '05-23', color: '#D192FE' },
+  { id: 'miko', name: 'Sakura Miko', generation: 'gen0', debutDate: '2018-08-01', birthday: '03-05', color: '#FF8FDF' },
+  { id: 'hoshimachi-suisei', name: 'Hoshimachi Suisei', generation: 'gen0', debutDate: '2018-03-22', birthday: '03-22', color: '#49E0F4' },
+  { id: 'azki', name: 'AZKi', generation: 'gen0', debutDate: '2018-11-15', birthday: '07-01', color: '#FC3488' },
+  // hololive JP — 1st gen
+  { id: 'aki-rosenthal', name: 'Aki Rosenthal', generation: 'gen1', debutDate: '2018-06-01', birthday: '02-17', color: '#4E7FFC' },
+  { id: 'akai-haato', name: 'Akai Haato', generation: 'gen1', debutDate: '2018-06-02', birthday: '08-10', color: '#FE4872' },
+  { id: 'natsuiro-matsuri', name: 'Natsuiro Matsuri', generation: 'gen1', debutDate: '2018-06-01', birthday: '07-22', color: '#FF5606' },
+  // hololive JP — 2nd gen
+  { id: 'nakiri-ayame', name: 'Nakiri Ayame', generation: 'gen2', debutDate: '2018-09-03', birthday: '12-13', color: '#DE3E28' },
+  { id: 'yuzuki-choco', name: 'Yuzuki Choco', generation: 'gen2', debutDate: '2018-09-04', birthday: '02-14', color: '#FE739E' },
+  { id: 'oozora-subaru', name: 'Oozora Subaru', generation: 'gen2', debutDate: '2018-09-16', birthday: '07-02', color: '#E5FB67' },
+  { id: 'minato-aqua', name: 'Minato Aqua', generation: 'gen2', debutDate: '2018-08-08', birthday: '12-01', color: '#E57CDD' },
+  { id: 'murasaki-shion', name: 'Murasaki Shion', generation: 'gen2', debutDate: '2018-08-17', birthday: '12-08', color: '#8466FE' },
+  // hololive JP — Gamers
+  { id: 'fubuki', name: 'Shirakami Fubuki', generation: 'gamers', debutDate: '2018-06-01', birthday: '10-05', color: '#43BFEF' },
+  { id: 'mio', name: 'Ookami Mio', generation: 'gamers', debutDate: '2018-12-07', birthday: '08-20', color: '#DC1935' },
+  { id: 'nekomata-okayu', name: 'Nekomata Okayu', generation: 'gamers', debutDate: '2019-04-06', birthday: '02-22', color: '#B190FC' },
+  { id: 'korone', name: 'Inugami Korone', generation: 'gamers', debutDate: '2019-04-13', birthday: '10-01', color: '#FEE039' },
+  // hololive JP — 3rd gen
+  { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#7EC2FE' },
+  { id: 'flare', name: 'Shiranui Flare', generation: 'gen3', debutDate: '2019-08-07', birthday: '04-02', color: '#FE3D1C' },
+  { id: 'noel', name: 'Shirogane Noel', generation: 'gen3', debutDate: '2019-08-08', birthday: '11-24', color: '#ACBDC5' },
+  { id: 'marine', name: 'Houshou Marine', generation: 'gen3', debutDate: '2019-08-11', birthday: '07-30', color: '#BA2C2B' },
+  // hololive JP — 4th gen
+  { id: 'kanata', name: 'Amane Kanata', generation: 'gen4', debutDate: '2019-12-27', birthday: '04-22', color: '#509BEA' },
+  { id: 'watame', name: 'Tsunomaki Watame', generation: 'gen4', debutDate: '2019-12-29', birthday: '06-06', color: '#F9AFB2' },
+  { id: 'towa', name: 'Tokoyami Towa', generation: 'gen4', debutDate: '2019-12-29', birthday: '08-08', color: '#BA92CA' },
+  { id: 'himemori-luna', name: 'Himemori Luna', generation: 'gen4', debutDate: '2020-01-04', birthday: '10-10', color: '#F7ABD5' },
+  { id: 'kiryu-coco', name: 'Kiryu Coco', generation: 'gen4', debutDate: '2019-12-28', birthday: '06-17', color: '#F38514' },
+  // hololive JP — 5th gen
+  { id: 'lamy', name: 'Yukihana Lamy', generation: 'gen5', debutDate: '2020-08-12', birthday: '11-15', color: '#6ABADF' },
+  { id: 'momosuzu-nene', name: 'Momosuzu Nene', generation: 'gen5', debutDate: '2020-08-13', birthday: '03-02', color: '#EEAC5E' },
+  { id: 'botan', name: 'Shishiro Botan', generation: 'gen5', debutDate: '2020-08-14', birthday: '09-08', color: '#A2D5C4' },
+  { id: 'omaru-polka', name: 'Omaru Polka', generation: 'gen5', debutDate: '2020-08-16', birthday: '01-30', color: '#B92731' },
+  // hololive JP — holoX
+  { id: 'laplus', name: 'La+ Darknesss', generation: 'holox', debutDate: '2021-11-27', birthday: '05-25', color: '#351E3B' },
+  { id: 'takane-lui', name: 'Takane Lui', generation: 'holox', debutDate: '2021-11-27', birthday: '06-11', color: '#B84A67' },
+  { id: 'hakui-koyori', name: 'Hakui Koyori', generation: 'holox', debutDate: '2021-11-28', birthday: '03-15', color: '#F09CC0' },
+  { id: 'kazama-iroha', name: 'Kazama Iroha', generation: 'holox', debutDate: '2021-11-30', birthday: '06-18', color: '#73B5B1' },
+  { id: 'sakamata-chloe', name: 'Sakamata Chloe', generation: 'holox', debutDate: '2021-11-29', birthday: '05-18', color: '#921A1B' },
+  // hololive DEV_IS — ReGLOSS
+  { id: 'otonose-kanade', name: 'Otonose Kanade', generation: 'regloss', debutDate: '2023-09-09', birthday: '04-20', color: '#FFE7B5' },
+  { id: 'ichijou-ririka', name: 'Ichijou Ririka', generation: 'regloss', debutDate: '2023-09-09', birthday: '05-12', color: '#F47DA9' },
+  { id: 'juufuutei-raden', name: 'Juufuutei Raden', generation: 'regloss', debutDate: '2023-09-10', birthday: '02-04', color: '#3C7C71' },
+  { id: 'todoroki-hajime', name: 'Todoroki Hajime', generation: 'regloss', debutDate: '2023-09-10', birthday: '06-07', color: '#B6B9FF' },
+  { id: 'hiodoshi-ao', name: 'Hiodoshi Ao', generation: 'regloss', debutDate: '2023-09-09', birthday: '02-27', color: '#1D3467' },
+  // hololive DEV_IS — FLOW GLOW
+  { id: 'isaki-riona', name: 'Isaki Riona', generation: 'flowglow', debutDate: '2024-11-09', birthday: '05-29', color: '#FE3480' },
+  { id: 'koganei-niko', name: 'Koganei Niko', generation: 'flowglow', debutDate: '2024-11-09', birthday: '07-25', color: '#F58017' },
+  { id: 'mizumiya-su', name: 'Mizumiya Su', generation: 'flowglow', debutDate: '2024-11-09', birthday: '06-16', color: '#71E5FF' },
+  { id: 'rindo-chihaya', name: 'Rindo Chihaya', generation: 'flowglow', debutDate: '2024-11-09', birthday: '07-08', color: '#37BABA' },
+  { id: 'kikirara-vivi', name: 'Kikirara Vivi', generation: 'flowglow', debutDate: '2024-11-09', birthday: '08-27', color: '#FF90CC' },
+  // hololive English — Myth
+  { id: 'mori-calliope', name: 'Mori Calliope', generation: 'en_myth', debutDate: '2020-09-12', birthday: '04-04', color: '#C90D40' },
+  { id: 'takanashi-kiara', name: 'Takanashi Kiara', generation: 'en_myth', debutDate: '2020-09-12', birthday: '07-06', color: '#FF511C' },
+  { id: 'ninomae-inanis', name: 'Ninomae Ina\'nis', generation: 'en_myth', debutDate: '2020-09-13', birthday: '05-20', color: '#62567E' },
+  { id: 'gawr-gura', name: 'Gawr Gura', generation: 'en_myth', debutDate: '2020-09-13', birthday: '06-20', color: '#5D81C7' },
+  { id: 'watson-amelia', name: 'Watson Amelia', generation: 'en_myth', debutDate: '2020-09-13', birthday: '01-06', color: '#F8DB92' },
+  // hololive English — Promise
+  { id: 'irys', name: 'IRyS', generation: 'en_promise', debutDate: '2021-07-11', birthday: '03-07', color: '#8C1236' },
+  { id: 'ouro-kronii', name: 'Ouro Kronii', generation: 'en_promise', debutDate: '2021-08-23', birthday: '03-14', color: '#20318B' },
+  { id: 'hakos-baelz', name: 'Hakos Baelz', generation: 'en_promise', debutDate: '2021-08-23', birthday: '02-29', color: '#D72517' },
+  { id: 'tsukumo-sana', name: 'Tsukumo Sana', generation: 'en_promise', debutDate: '2021-08-23', birthday: '06-10', color: '#DEB232' },
+  { id: 'ceres-fauna', name: 'Ceres Fauna', generation: 'en_promise', debutDate: '2021-08-23', birthday: '03-21', color: '#ADD198' },
+  { id: 'nanashi-mumei', name: 'Nanashi Mumei', generation: 'en_promise', debutDate: '2021-08-23', birthday: '08-04', color: '#B99C90' },
+  // hololive English — Advent
+  { id: 'shiori-novella', name: 'Shiori Novella', generation: 'en_advent', debutDate: '2023-07-30', birthday: '05-02', color: '#B8A0CD' },
+  { id: 'koseki-bijou', name: 'Koseki Bijou', generation: 'en_advent', debutDate: '2023-07-30', birthday: '04-14', color: '#6E5BF4' },
+  { id: 'nerissa-ravencroft', name: 'Nerissa Ravencroft', generation: 'en_advent', debutDate: '2023-07-31', birthday: '11-21', color: '#2233FB' },
+  { id: 'fuwawa-abyssgard', name: 'Fuwawa Abyssgard', generation: 'en_advent', debutDate: '2023-07-31', birthday: '02-01', color: '#F9F1E4' },
+  { id: 'mococo-abyssgard', name: 'Mococo Abyssgard', generation: 'en_advent', debutDate: '2023-07-31', birthday: '02-02', color: '#F9F1E4' },
+  // hololive English — Justice
+  { id: 'elizabeth-rose-bloodflame', name: 'Elizabeth Rose Bloodflame', generation: 'en_justice', debutDate: '2024-06-22', birthday: '04-25', color: '#C7383B' },
+  { id: 'gigi-murin', name: 'Gigi Murin', generation: 'en_justice', debutDate: '2024-06-22', birthday: '10-18', color: '#FDB440' },
+  { id: 'cecilia-immergreen', name: 'Cecilia Immergreen', generation: 'en_justice', debutDate: '2024-06-23', birthday: '11-11', color: '#119A5C' },
+  { id: 'raora-panthera', name: 'Raora Panthera', generation: 'en_justice', debutDate: '2024-06-23', birthday: '05-11', color: '#F087A9' },
+  // hololive Indonesia — 1st gen
+  { id: 'ayunda-risu', name: 'Ayunda Risu', generation: 'id_gen1', debutDate: '2020-04-10', birthday: '01-15', color: '#FF4133' },
+  { id: 'moona-hoshinova', name: 'Moona Hoshinova', generation: 'id_gen1', debutDate: '2020-04-11', birthday: '02-15', color: '#892EFF' },
+  { id: 'airani-iofifteen', name: 'Airani Iofifteen', generation: 'id_gen1', debutDate: '2020-04-12', birthday: '07-15', color: '#FF45D5' },
+  // hololive Indonesia — 2nd gen
+  { id: 'kureiji-ollie', name: 'Kureiji Ollie', generation: 'id_gen2', debutDate: '2020-12-04', birthday: '10-13', color: '#D60E54' },
+  { id: 'anya-melfissa', name: 'Anya Melfissa', generation: 'id_gen2', debutDate: '2020-12-05', birthday: '03-12', color: '#F2C95C' },
+  { id: 'pavolia-reine', name: 'Pavolia Reine', generation: 'id_gen2', debutDate: '2020-12-06', birthday: '09-09', color: '#0F52BA' },
+  // hololive Indonesia — 3rd gen
+  { id: 'vestia-zeta', name: 'Vestia Zeta', generation: 'id_gen3', debutDate: '2022-03-25', birthday: '11-07', color: '#BAB9C3' },
+  { id: 'kaela-kovalskia', name: 'Kaela Kovalskia', generation: 'id_gen3', debutDate: '2022-03-26', birthday: '08-30', color: '#FF3D3D' },
+  { id: 'kobo-kanaeru', name: 'Kobo Kanaeru', generation: 'id_gen3', debutDate: '2022-03-27', birthday: '12-12', color: '#393464' },
 ];
 
 export const STREAMS: Stream[] = [

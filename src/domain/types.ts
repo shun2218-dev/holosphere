@@ -6,8 +6,15 @@
  * which keeps geometry/aggregation independently testable from rendering.
  */
 
-/** Canonical generation/branch identifiers, ordered from earliest to latest. */
+/**
+ * Canonical generation/unit identifiers across every hololive branch, ordered
+ * branch-by-branch (JP → DEV_IS → EN → ID), roughly by debut within each branch.
+ * This order is also the orbital ring order in the visualization. Values are
+ * Anglicized unit names; the JP block keeps its original order/values so existing
+ * data and ring positions are stable.
+ */
 export const GENERATIONS = [
+  // hololive JP
   'gen0',
   'gen1',
   'gen2',
@@ -16,6 +23,18 @@ export const GENERATIONS = [
   'gen4',
   'gen5',
   'holox',
+  // hololive DEV_IS
+  'regloss',
+  'flowglow',
+  // hololive English
+  'en_myth',
+  'en_promise',
+  'en_advent',
+  'en_justice',
+  // hololive Indonesia
+  'id_gen1',
+  'id_gen2',
+  'id_gen3',
 ] as const;
 
 export type GenerationId = (typeof GENERATIONS)[number];
