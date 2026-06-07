@@ -16,6 +16,15 @@ const GENERATION_LABELS: Record<GenerationId, string> = {
   gen4: 'Gen 4',
   gen5: 'Gen 5',
   holox: 'holoX',
+  regloss: 'ReGLOSS',
+  flowglow: 'FLOW GLOW',
+  en_myth: 'EN Myth',
+  en_promise: 'EN Promise',
+  en_advent: 'EN Advent',
+  en_justice: 'EN Justice',
+  id_gen1: 'ID Gen 1',
+  id_gen2: 'ID Gen 2',
+  id_gen3: 'ID Gen 3',
 };
 
 export interface CollaborationGraphProps {
