@@ -45,7 +45,7 @@ import { upsertStreamTx } from '@/db/ingest-core';
 import { schema, streams, talents } from '@/db/schema';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import { DEFAULT_GEMINI_MODEL, type ExtractedMetadata, extractStreamMetadata } from '@/ingestion/extract';
-import { fetchVideoDetails, listPlaylistVideoIds, resolveChannel } from '@/ingestion/youtube';
+import { fetchVideoDetails, listPlaylistVideoIds, resolveChannel, type VideoDetails } from '@/ingestion/youtube';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
@@ -65,6 +65,22 @@ function resolveBackfillLimit(explicit: number | undefined): number {
   return Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : DEFAULT_BACKFILL_LIMIT;
 }
 
+/** Default per-channel parallelism (1 = the original sequential behaviour). */
+const DEFAULT_CONCURRENCY = 1;
+
+/** Run `worker` over `items` with at most `limit` in flight at once. */
+async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+}
+
 // --------------------------------------------------------------------------
 // CLI
 // --------------------------------------------------------------------------
@@ -74,11 +90,15 @@ interface CliOptions {
   channel?: string;
   host?: string;
   limit?: number;
+  /** Backfill the ENTIRE channel history (ignore `--limit`/`BACKFILL_LIMIT`). */
+  all: boolean;
   model: string;
   delayMs: number;
   dryRun: boolean;
   /** Re-extract videos already in the DB (default: skip them to save Gemini cost). */
   force: boolean;
+  /** How many videos to extract+upsert in parallel per channel (default 1). */
+  concurrency: number;
 }
 
 const HELP = `Backfill YouTube channels' historical streams into Postgres.
@@ -94,9 +114,12 @@ const HELP = `Backfill YouTube channels' historical streams into Postgres.
                            if omitted; in the all-roster sweep it is the talent itself).
   --limit <n>              Per channel, process at most N newest videos
                            (default: env BACKFILL_LIMIT or ${DEFAULT_BACKFILL_LIMIT}).
+  --all                    Backfill each channel's ENTIRE history (ignores --limit).
+  --concurrency <n>        Extract+upsert N videos in parallel per channel
+                           (default: ${DEFAULT_CONCURRENCY}; >1 ignores --delay).
   --force                  Re-extract videos already in the DB (default: skip them).
   --model <name>           Gemini model (default: env GEMINI_MODEL or ${DEFAULT_GEMINI_MODEL}).
-  --delay <ms>             Throttle between Gemini calls (default: ${DEFAULT_DELAY_MS}).
+  --delay <ms>             Throttle between Gemini calls when concurrency is 1 (default: ${DEFAULT_DELAY_MS}).
   --dry-run                Fetch + extract + validate, but do not write to the DB.
   --help                   Show this help.
 
@@ -112,6 +135,8 @@ function parseArgs(argv: string[]): CliOptions {
   let delayMs = DEFAULT_DELAY_MS;
   let dryRun = false;
   let force = false;
+  let all = false;
+  let concurrency = DEFAULT_CONCURRENCY;
 
   const next = (i: number, flag: string): string => {
     const value = argv[i + 1];
@@ -159,6 +184,17 @@ function parseArgs(argv: string[]): CliOptions {
       case '--force':
         force = true;
         break;
+      case '--all':
+        all = true;
+        break;
+      case '--concurrency': {
+        concurrency = Number.parseInt(next(i, arg), 10);
+        if (!Number.isInteger(concurrency) || concurrency <= 0) {
+          throw new Error('--concurrency must be a positive integer');
+        }
+        i += 1;
+        break;
+      }
       default:
         if (arg.startsWith('--')) throw new Error(`Unknown option: ${arg}`);
         if (channel === undefined) channel = arg;
@@ -167,7 +203,7 @@ function parseArgs(argv: string[]): CliOptions {
   }
 
   // `channel` may be undefined — that means "backfill every rostered channel".
-  return { channel, host, limit, model, delayMs, dryRun, force };
+  return { channel, host, limit, model, delayMs, dryRun, force, all, concurrency };
 }
 
 function requireEnv(name: string): string {
@@ -242,8 +278,8 @@ interface BackfillContext {
   rosterIds: Set<string>;
   youtubeApiKey: string;
   geminiApiKey: string;
-  /** Max recent uploads to consider per channel. */
-  limit: number;
+  /** Max recent uploads to consider per channel; `undefined` = entire history. */
+  limit: number | undefined;
   options: CliOptions;
   counts: Counts;
 }
@@ -286,18 +322,15 @@ async function processChannel(
   const videos = await fetchVideoDetails(fresh, youtubeApiKey);
   counts.fetched += videos.length;
 
-  let geminiCalls = 0;
-  for (const video of videos) {
+  // Process one hydrated video: extract → validate → upsert, updating counters.
+  // Safe to call concurrently — counter writes are atomic in single-threaded JS,
+  // and each upsert runs in its own transaction on its own pooled connection.
+  const processVideo = async (video: VideoDetails): Promise<void> => {
     // Zero-duration items are live/upcoming/unparseable — not finished streams.
     if (video.durationMin <= 0 || !video.startedAt) {
       counts.skippedPreGemini += 1;
-      console.log(`  - skip ${video.id}: not a finished stream (no duration/start time)`);
-      continue;
+      return;
     }
-
-    // Throttle Gemini calls to stay under rate limits during bulk processing.
-    if (geminiCalls > 0) await sleep(options.delayMs);
-    geminiCalls += 1;
 
     let meta: ExtractedMetadata;
     try {
@@ -308,16 +341,15 @@ async function processChannel(
     } catch (error) {
       counts.geminiFailed += 1;
       console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
-      continue;
+      return;
     }
 
-    const candidate = buildStreamCandidate(video, hostId, meta, rosterIds);
-    const parsed = streamIngestSchema.safeParse(candidate);
+    const parsed = streamIngestSchema.safeParse(buildStreamCandidate(video, hostId, meta, rosterIds));
     if (!parsed.success) {
       counts.invalid += 1;
       const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
       console.warn(`  ! skip ${video.id}: validation failed — ${issues}`);
-      continue;
+      return;
     }
 
     if (options.dryRun) {
@@ -326,7 +358,7 @@ async function processChannel(
         `  ✓ [dry] ${video.id} "${parsed.data.title}" — ${parsed.data.kind}, ` +
           `${parsed.data.participantIds.length} participant(s), tags: [${parsed.data.tags.join(', ')}]`,
       );
-      continue;
+      return;
     }
 
     try {
@@ -337,6 +369,17 @@ async function processChannel(
       counts.dbFailed += 1;
       console.warn(`  ! skip ${video.id}: DB write failed — ${message(error)}`);
     }
+  };
+
+  if (options.concurrency > 1) {
+    // Parallelism bounds the request rate (retry/backoff absorbs the occasional
+    // 429), so the per-call `--delay` throttle is not used in this mode.
+    await runPool(videos, options.concurrency, processVideo);
+  } else {
+    for (let i = 0; i < videos.length; i += 1) {
+      if (i > 0 && options.delayMs > 0) await sleep(options.delayMs);
+      await processVideo(videos[i]);
+    }
   }
 }
 
@@ -345,9 +388,10 @@ async function main(): Promise<void> {
   const youtubeApiKey = requireEnv('YOUTUBE_API_KEY');
   const geminiApiKey = requireEnv('GEMINI_API_KEY');
   const connectionString = requireEnv('POSTGRES_URL');
-  const limit = resolveBackfillLimit(options.limit);
+  const limit = options.all ? undefined : resolveBackfillLimit(options.limit);
 
-  const pool = new Pool({ connectionString });
+  // Size the connection pool to the parallelism so concurrent upserts don't queue.
+  const pool = new Pool({ connectionString, max: Math.max(10, options.concurrency + 2) });
   const db = drizzle(pool, { schema });
 
   const counts: Counts = {
@@ -386,8 +430,9 @@ async function main(): Promise<void> {
     }
 
     console.log(
-      `Backfilling ${targets.length} channel(s), up to ${limit} recent upload(s) each, ` +
-        `model "${options.model}"${options.dryRun ? ' (dry run)' : ''}${options.force ? ' (force re-extract)' : ''}.`,
+      `Backfilling ${targets.length} channel(s), ${limit === undefined ? 'ENTIRE history' : `up to ${limit} recent upload(s)`} each, ` +
+        `model "${options.model}", concurrency ${options.concurrency}` +
+        `${options.dryRun ? ' (dry run)' : ''}${options.force ? ' (force re-extract)' : ''}.`,
     );
 
     for (const target of targets) {

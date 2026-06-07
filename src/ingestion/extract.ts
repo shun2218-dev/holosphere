@@ -13,6 +13,8 @@
  */
 import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tags';
 
+import { HttpError, withRetry } from './retry';
+
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /**
@@ -130,29 +132,40 @@ export async function extractStreamMetadata(
   { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
   const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: buildExtractionPrompt(video, hostId, roster) }] }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: 'application/json',
-        responseSchema: RESPONSE_SCHEMA,
-      },
-    }),
+  const requestBody = JSON.stringify({
+    contents: [{ parts: [{ text: buildExtractionPrompt(video, hostId, roster) }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: RESPONSE_SCHEMA,
+    },
   });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
-  }
-  const data = (await res.json()) as GeminiResponse;
+
+  // Retry transient failures (429 rate limit / 5xx / network) with backoff; a
+  // permanent 4xx is not retried. Content-level issues (a blocked prompt, an
+  // empty response) are thrown as non-retryable below so the caller skips the
+  // video instead of re-spending on a doomed prompt.
+  const data = await withRetry(async () => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: requestBody,
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new HttpError(
+        res.status,
+        `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`,
+      );
+    }
+    return (await res.json()) as GeminiResponse;
+  }, { label: 'gemini' });
 
   if (data.promptFeedback?.blockReason) {
-    throw new Error(`Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
+    throw new HttpError(422, `Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
   }
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini returned no text content');
+  if (!text) throw new HttpError(422, 'Gemini returned no text content');
 
   return parseExtractedMetadata(text);
 }

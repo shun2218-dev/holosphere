@@ -6,6 +6,7 @@
  * Free of `server-only`/`@/db/client` so it runs in the Next.js server graph and
  * in standalone Node scripts (tsx) alike.
  */
+import { HttpError, withRetry } from './retry';
 
 const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
 /** YouTube caps `id`/`maxResults` batch endpoints at 50 items per call. */
@@ -48,13 +49,23 @@ const errMessage = (error: unknown): string => (error instanceof Error ? error.m
 /** Strip an API key from a URL before it ever reaches a log line. */
 const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new Error(`HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
+    throw new HttpError(res.status, `HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
   }
   return (await res.json()) as T;
+}
+
+/**
+ * GET/POST a JSON endpoint with exponential-backoff retries on transient failures
+ * (429 / 5xx / network). A permanent 4xx — notably 403 `quotaExceeded` once the
+ * daily YouTube quota is gone — is NOT retried; it surfaces immediately so the
+ * caller can skip rather than spin.
+ */
+async function fetchJson<T>(url: string, init?: RequestInit, label = 'youtube'): Promise<T> {
+  return withRetry(() => fetchJsonOnce<T>(url, init), { label });
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
