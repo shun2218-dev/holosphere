@@ -70,8 +70,9 @@ POSTGRES_URL=postgres://postgres:postgres@localhost:5432/holosphere
 INGEST_API_KEY=replace-with-a-long-random-secret
 ```
 
-Stop with `docker compose down` (data persists in a named volume; add `-v` to wipe
-it). On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
+Stop with `docker compose down` (data persists in the named volumes; add `-v` to
+wipe it — this destroys **both** the Postgres data and your saved n8n workflows).
+On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
 in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
 
 ## Ingestion webhook
