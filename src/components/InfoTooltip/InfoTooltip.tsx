@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 export interface InfoTooltipProps {
   /** Accessible name for the trigger — describes what the info is about. */
@@ -26,6 +26,7 @@ export function InfoTooltip({ label, children, className }: InfoTooltipProps) {
   const id = useId();
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover affordance on a presentational wrapper; the real control is the inner <button> (focus/blur covers keyboard).
     <span
       className={`relative inline-flex ${className ?? ''}`}
       onMouseEnter={() => setOpen(true)}

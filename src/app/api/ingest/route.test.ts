@@ -104,7 +104,9 @@ describe('POST /api/ingest — success', () => {
     expect(json).toEqual({ ok: true, id: 's-100' });
 
     expect(h.ingestStream).toHaveBeenCalledTimes(1);
-    expect(h.ingestStream).toHaveBeenCalledWith(expect.objectContaining({ id: 's-100', kind: 'collab' }));
+    expect(h.ingestStream).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 's-100', kind: 'collab' }),
+    );
     expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
   });
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
-import type { VideoDetails } from './youtube';
 import { buildStreamCandidate } from './candidate';
+import type { VideoDetails } from './youtube';
 
 const video: VideoDetails = {
   id: 'vid1',
@@ -27,7 +26,12 @@ describe('buildStreamCandidate', () => {
   });
 
   it('marks a single-participant stream as solo', () => {
-    const stream = buildStreamCandidate({ ...video }, 'pekora', { participantIds: [], tags: [] }, rosterIds);
+    const stream = buildStreamCandidate(
+      { ...video },
+      'pekora',
+      { participantIds: [], tags: [] },
+      rosterIds,
+    );
     expect(stream.kind).toBe('solo');
     expect(stream.participantIds).toEqual(['pekora']);
   });

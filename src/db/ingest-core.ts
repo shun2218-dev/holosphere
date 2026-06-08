@@ -14,7 +14,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { Stream } from '@/domain/types';
 
-import { schema, streamParticipants, streams } from './schema';
+import { type schema, streamParticipants, streams } from './schema';
 
 /**
  * The transaction handle Drizzle passes to a `transaction()` callback. Derived

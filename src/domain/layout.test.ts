@@ -5,10 +5,38 @@ import { computeOrbitalLayout } from './layout';
 import type { Stream, Talent } from './types';
 
 const talents: Talent[] = [
-  { id: 'a', name: 'A', generation: 'gen0', debutDate: '2018-01-01', birthday: null, color: '#111' },
-  { id: 'b', name: 'B', generation: 'gen0', debutDate: '2018-01-02', birthday: null, color: '#222' },
-  { id: 'c', name: 'C', generation: 'gen3', debutDate: '2019-01-01', birthday: null, color: '#333' },
-  { id: 'd', name: 'D', generation: 'gen3', debutDate: '2019-01-02', birthday: null, color: '#444' },
+  {
+    id: 'a',
+    name: 'A',
+    generation: 'gen0',
+    debutDate: '2018-01-01',
+    birthday: null,
+    color: '#111',
+  },
+  {
+    id: 'b',
+    name: 'B',
+    generation: 'gen0',
+    debutDate: '2018-01-02',
+    birthday: null,
+    color: '#222',
+  },
+  {
+    id: 'c',
+    name: 'C',
+    generation: 'gen3',
+    debutDate: '2019-01-01',
+    birthday: null,
+    color: '#333',
+  },
+  {
+    id: 'd',
+    name: 'D',
+    generation: 'gen3',
+    debutDate: '2019-01-02',
+    birthday: null,
+    color: '#444',
+  },
 ];
 
 const collab = (id: string, participantIds: string[]): Stream => ({
@@ -23,7 +51,10 @@ const collab = (id: string, participantIds: string[]): Stream => ({
 });
 
 describe('computeOrbitalLayout', () => {
-  const graph = buildCollaborationGraph(talents, [collab('s1', ['a', 'c']), collab('s2', ['a', 'c'])]);
+  const graph = buildCollaborationGraph(talents, [
+    collab('s1', ['a', 'c']),
+    collab('s2', ['a', 'c']),
+  ]);
 
   it('positions every node and keeps node count stable', () => {
     const layout = computeOrbitalLayout(graph);
@@ -55,7 +86,12 @@ describe('computeOrbitalLayout', () => {
   });
 
   it('keeps every node marker (center ± radius) within the viewport', () => {
-    const layout = computeOrbitalLayout(graph, { width: 500, height: 500, padding: 40, maxNodeRadius: 22 });
+    const layout = computeOrbitalLayout(graph, {
+      width: 500,
+      height: 500,
+      padding: 40,
+      maxNodeRadius: 22,
+    });
     for (const n of layout.nodes) {
       expect(n.x - n.radius).toBeGreaterThanOrEqual(0);
       expect(n.x + n.radius).toBeLessThanOrEqual(500);
@@ -65,7 +101,10 @@ describe('computeOrbitalLayout', () => {
   });
 
   it('scales marker radius with collaboration volume', () => {
-    const layout = computeOrbitalLayout(graph, { minNodeRadius: 5, maxNodeRadius: 20 });
+    const layout = computeOrbitalLayout(graph, {
+      minNodeRadius: 5,
+      maxNodeRadius: 20,
+    });
     const a = layout.nodes.find((n) => n.id === 'a')!; // most collaborative
     const b = layout.nodes.find((n) => n.id === 'b')!; // isolated
     expect(a.radius).toBeGreaterThan(b.radius);
@@ -87,10 +126,7 @@ describe('computeOrbitalLayout', () => {
   });
 
   it('handles a single-generation dataset without dividing by zero', () => {
-    const singleGen = buildCollaborationGraph(
-      [talents[0], talents[1]],
-      [collab('s1', ['a', 'b'])],
-    );
+    const singleGen = buildCollaborationGraph([talents[0], talents[1]], [collab('s1', ['a', 'b'])]);
     const layout = computeOrbitalLayout(singleGen);
     expect(layout.orbits).toHaveLength(1);
     expect(layout.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))).toBe(true);

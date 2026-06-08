@@ -47,7 +47,10 @@ export async function getStreams(): Promise<Stream[]> {
   });
 
   return rows.map((row) =>
-    toStream(row, row.participants.map((participant) => participant.talentId)),
+    toStream(
+      row,
+      row.participants.map((participant) => participant.talentId),
+    ),
   );
 }
 

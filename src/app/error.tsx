@@ -8,7 +8,12 @@
  * crash. This degrades gracefully and offers a retry (`reset` re-renders the
  * segment, re-attempting the data fetch).
  */
-export default function Error({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorBoundary({
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   return (
     <main className="mx-auto flex min-h-[60vh] w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 bg-[#0b0b14] px-6 py-12 text-center text-white">
       <h1 className="text-2xl font-bold tracking-tight">

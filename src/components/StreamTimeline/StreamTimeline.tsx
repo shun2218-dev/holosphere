@@ -34,7 +34,11 @@ function formatBucketTitle(key: string, granularity: Granularity): string {
  * (granularity + tag chips) and the bar rendering. Each bar splits solo vs
  * collaboration streams.
  */
-export function StreamTimeline({ streams, initialGranularity = 'month', className }: StreamTimelineProps) {
+export function StreamTimeline({
+  streams,
+  initialGranularity = 'month',
+  className,
+}: StreamTimelineProps) {
   const [granularity, setGranularity] = useState<Granularity>(initialGranularity);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagsExpanded, setTagsExpanded] = useState(false);
@@ -50,11 +54,16 @@ export function StreamTimeline({ streams, initialGranularity = 'month', classNam
     const rest = allTags.filter((t) => !CATEGORY_SET.has(t));
     return [...categories, ...rest];
   }, [allTags]);
-  const filtered = useMemo(() => filterStreamsByTags(streams, selectedTags), [streams, selectedTags]);
+  const filtered = useMemo(
+    () => filterStreamsByTags(streams, selectedTags),
+    [streams, selectedTags],
+  );
   const timeline = useMemo(() => buildTimeline(filtered, granularity), [filtered, granularity]);
 
   const toggleTag = (tag: string) => {
-    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
   };
 
   // Position a single hover card over the hovered bar. Measured against the
@@ -66,12 +75,23 @@ export function StreamTimeline({ streams, initialGranularity = 'month', classNam
     const barRect = bar.getBoundingClientRect();
     const half = 88; // half the card's width (w-44 = 11rem = 176px)
     const raw = barRect.left - container.getBoundingClientRect().left + barRect.width / 2;
-    setHover({ bucket, x: Math.max(half, Math.min(container.clientWidth - half, raw)) });
+    setHover({
+      bucket,
+      x: Math.max(half, Math.min(container.clientWidth - half, raw)),
+    });
   };
 
   return (
-    <section className={className} aria-label="Stream activity timeline" data-testid="stream-timeline">
-      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Bucket granularity">
+    <section
+      className={className}
+      aria-label="Stream activity timeline"
+      data-testid="stream-timeline"
+    >
+      <div
+        className="mb-4 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Bucket granularity"
+      >
         {GRANULARITIES.map((g) => (
           <button
             key={g}
@@ -79,7 +99,9 @@ export function StreamTimeline({ streams, initialGranularity = 'month', classNam
             onClick={() => setGranularity(g)}
             aria-pressed={granularity === g}
             className={`rounded-full px-3 py-1 text-sm capitalize transition ${
-              granularity === g ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'
+              granularity === g
+                ? 'bg-white text-black'
+                : 'bg-white/10 text-white/70 hover:bg-white/20'
             }`}
           >
             {g}
@@ -91,7 +113,9 @@ export function StreamTimeline({ streams, initialGranularity = 'month', classNam
         <div className="mb-1.5 flex items-center justify-between text-xs text-white/50">
           <span>
             Filter by tag
-            {selectedTags.length > 0 && <span className="text-fuchsia-300"> · {selectedTags.length} selected</span>}
+            {selectedTags.length > 0 && (
+              <span className="text-fuchsia-300"> · {selectedTags.length} selected</span>
+            )}
           </span>
           <span className="flex items-center gap-2">
             {selectedTags.length > 0 && (
@@ -167,7 +191,10 @@ export function StreamTimeline({ streams, initialGranularity = 'month', classNam
               out; with few buckets `flex-1` still lets them fill the width. */}
           <div
             className="overflow-x-auto pb-1"
-            style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.25) transparent' }}
+            style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: 'rgba(255,255,255,0.25) transparent',
+            }}
           >
             <ul
               className="flex h-48 items-stretch gap-1"
@@ -176,7 +203,8 @@ export function StreamTimeline({ streams, initialGranularity = 'month', classNam
               aria-label={`Stream activity: ${filtered.length} streams across ${timeline.buckets.length} ${granularity} buckets`}
             >
               {timeline.buckets.map((bucket) => {
-                const heightPct = timeline.maxTotal === 0 ? 0 : (bucket.total / timeline.maxTotal) * 100;
+                const heightPct =
+                  timeline.maxTotal === 0 ? 0 : (bucket.total / timeline.maxTotal) * 100;
                 const collabPct = bucket.total === 0 ? 0 : (bucket.collab / bucket.total) * 100;
                 const isHovered = hover?.bucket.key === bucket.key;
                 // The axis has no year; mark each January with the year (instead of

@@ -32,7 +32,11 @@ describe('buildExtractionPrompt', () => {
   });
 
   it('caps an over-long description', () => {
-    const long = buildExtractionPrompt({ title: 't', description: 'x'.repeat(10_000) }, 'pekora', roster);
+    const long = buildExtractionPrompt(
+      { title: 't', description: 'x'.repeat(10_000) },
+      'pekora',
+      roster,
+    );
     expect(long).toContain('x'.repeat(4000));
     expect(long).not.toContain('x'.repeat(4001));
   });
@@ -47,7 +51,9 @@ describe('parseExtractedMetadata', () => {
   });
 
   it('tolerates a ```json code fence', () => {
-    expect(parseExtractedMetadata('```json\n{"participantIds":["pekora"],"tags":["game"]}\n```')).toEqual({
+    expect(
+      parseExtractedMetadata('```json\n{"participantIds":["pekora"],"tags":["game"]}\n```'),
+    ).toEqual({
       participantIds: ['pekora'],
       tags: ['game'],
     });

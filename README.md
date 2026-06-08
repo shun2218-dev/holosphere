@@ -26,6 +26,14 @@ Key domain modules:
 - `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
 - `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
 - `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
+- `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
+- `branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
+- `leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
+- `calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
+
+The homepage (`/`) renders the orbit + timeline; the analytics dashboard
+(`/analytics`) composes the four modules above. Both routes share the same
+hourly-cached `getDataset()` read — the dashboards add no new database load.
 
 Because all geometry/aggregation is pure and deterministic, it is exhaustively
 unit-tested without snapshot fragility.
@@ -40,11 +48,29 @@ npm run test:stories   # Storybook story interaction tests (browser)
 npm run test:all       # Both Vitest projects
 npm run coverage       # Unit coverage
 npm run test:e2e       # Playwright E2E (builds + serves on :3100)
+npm run lint           # Biome lint + format check (CI gate)
+npm run lint:fix       # Biome: apply safe fixes + organize imports
+npm run format         # Biome: format in place
 npm run storybook      # Storybook dev server on :6006
 npm run db:generate    # Generate a Drizzle migration from the schema
 npm run db:migrate     # Apply migrations
 npm run db:seed        # Seed the DB from the fixture
 ```
+
+## Linting & formatting
+
+[Biome](https://biomejs.dev) is the linter/formatter (config in
+[`biome.json`](biome.json)); `npm run lint` runs in CI ahead of the typecheck.
+It is scoped to `src/`, `e2e/`, `.storybook/`, and root config files, and tuned
+to the house style (single quotes, semicolons, 2-space, trailing commas).
+
+Two recommended rules are intentionally disabled:
+
+- `style/noNonNullAssertion` — controlled non-null assertions are idiomatic here
+  (e.g. reading a `Map` entry just `set` in the same scope).
+- `a11y/useSemanticElements` — it flags ARIA roles on `<svg>`/`<g>`, which is the
+  correct pattern for the hand-rolled SVG charts. Those charts stay accessible
+  via `role="img"` + `aria-label` and a visually-hidden data `<table>`.
 
 ## Local database / development
 

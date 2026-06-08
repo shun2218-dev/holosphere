@@ -1,0 +1,51 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { Stream, Talent } from '@/domain/types';
+
+import { BranchMatrix } from './BranchMatrix';
+
+const talent = (id: string, generation: Talent['generation']): Talent => ({
+  id,
+  name: id,
+  generation,
+  debutDate: '2020-01-01',
+  birthday: null,
+  color: '#ffffff',
+});
+
+const collab = (id: string, participantIds: string[]): Stream => ({
+  id,
+  title: id,
+  hostId: participantIds[0],
+  startedAt: '2024-01-01T00:00:00Z',
+  durationMin: 60,
+  kind: 'collab',
+  participantIds,
+  tags: [],
+});
+
+const talents = [talent('jp1', 'gen1'), talent('en1', 'en_myth')];
+
+describe('<BranchMatrix />', () => {
+  it('renders the matrix figure and an sr-only data table', () => {
+    render(<BranchMatrix talents={talents} streams={[collab('s', ['jp1', 'en1'])]} />);
+    expect(screen.getByTestId('branch-matrix')).toBeInTheDocument();
+    expect(screen.getByText(/Collab streams between hololive branches/i)).toBeInTheDocument();
+  });
+
+  it('counts the JP×EN bridge (a non-zero cell appears)', () => {
+    render(<BranchMatrix talents={talents} streams={[collab('s', ['jp1', 'en1'])]} />);
+    expect(screen.getAllByText('1').length).toBeGreaterThan(0);
+  });
+
+  it('filters by year', async () => {
+    const user = userEvent.setup();
+    render(<BranchMatrix talents={talents} streams={[collab('s', ['jp1', 'en1'])]} />);
+    const yearChip = screen.getByTestId('matrix-year-2024');
+    await user.click(yearChip);
+    expect(yearChip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('matrix-year-all')).toHaveAttribute('aria-pressed', 'false');
+  });
+});

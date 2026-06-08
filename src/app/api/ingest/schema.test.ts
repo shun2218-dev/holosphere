@@ -37,7 +37,10 @@ describe('streamIngestSchema', () => {
   });
 
   it('rejects unknown keys (strict)', () => {
-    const result = streamIngestSchema.safeParse({ ...validCollab, evil: 'DROP TABLE' });
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      evil: 'DROP TABLE',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -51,7 +54,10 @@ describe('streamIngestSchema', () => {
   });
 
   it('rejects a non-ISO startedAt', () => {
-    const result = streamIngestSchema.safeParse({ ...validCollab, startedAt: '2024-03-04 11:00' });
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      startedAt: '2024-03-04 11:00',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -60,17 +66,26 @@ describe('streamIngestSchema', () => {
     ['negative', -30],
     ['fractional', 12.5],
   ])('rejects a %s durationMin', (_label, durationMin) => {
-    const result = streamIngestSchema.safeParse({ ...validCollab, durationMin });
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      durationMin,
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects an unknown kind', () => {
-    const result = streamIngestSchema.safeParse({ ...validCollab, kind: 'panel' });
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      kind: 'panel',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects an empty participantIds array', () => {
-    const result = streamIngestSchema.safeParse({ ...validCollab, participantIds: [] });
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      participantIds: [],
+    });
     expect(result.success).toBe(false);
   });
 
@@ -84,7 +99,10 @@ describe('streamIngestSchema', () => {
 
   it('rejects an over-long participantIds array (resource cap)', () => {
     const participantIds = ['pekora', ...Array.from({ length: 256 }, (_, i) => `t-${i}`)];
-    const result = streamIngestSchema.safeParse({ ...validCollab, participantIds });
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      participantIds,
+    });
     expect(result.success).toBe(false);
   });
 

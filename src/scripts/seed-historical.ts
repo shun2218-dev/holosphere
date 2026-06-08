@@ -36,7 +36,7 @@
  * Set ENV_FILE=.env.production to load a different env file (e.g. to target prod).
  */
 import { config } from 'dotenv';
-import { inArray, isNotNull } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
@@ -44,9 +44,18 @@ import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { upsertStreamTx } from '@/db/ingest-core';
 import { schema, streams, talents } from '@/db/schema';
 import { buildStreamCandidate } from '@/ingestion/candidate';
-import { DEFAULT_GEMINI_MODEL, type ExtractedMetadata, extractStreamMetadata } from '@/ingestion/extract';
+import {
+  DEFAULT_GEMINI_MODEL,
+  type ExtractedMetadata,
+  extractStreamMetadata,
+} from '@/ingestion/extract';
 import { HttpError } from '@/ingestion/retry';
-import { fetchVideoDetails, listPlaylistVideoIds, resolveChannel, type VideoDetails } from '@/ingestion/youtube';
+import {
+  fetchVideoDetails,
+  listPlaylistVideoIds,
+  resolveChannel,
+  type VideoDetails,
+} from '@/ingestion/youtube';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
@@ -70,7 +79,11 @@ function resolveBackfillLimit(explicit: number | undefined): number {
 const DEFAULT_CONCURRENCY = 1;
 
 /** Run `worker` over `items` with at most `limit` in flight at once. */
-async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
+async function runPool<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
   let cursor = 0;
   const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (cursor < items.length) {
@@ -165,7 +178,8 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case '--limit': {
         limit = Number.parseInt(next(i, arg), 10);
-        if (!Number.isInteger(limit) || limit <= 0) throw new Error('--limit must be a positive integer');
+        if (!Number.isInteger(limit) || limit <= 0)
+          throw new Error('--limit must be a positive integer');
         i += 1;
         break;
       }
@@ -175,7 +189,8 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case '--delay': {
         delayMs = Number.parseInt(next(i, arg), 10);
-        if (!Number.isInteger(delayMs) || delayMs < 0) throw new Error('--delay must be a non-negative integer');
+        if (!Number.isInteger(delayMs) || delayMs < 0)
+          throw new Error('--delay must be a non-negative integer');
         i += 1;
         break;
       }
@@ -204,7 +219,17 @@ function parseArgs(argv: string[]): CliOptions {
   }
 
   // `channel` may be undefined — that means "backfill every rostered channel".
-  return { channel, host, limit, model, delayMs, dryRun, force, all, concurrency };
+  return {
+    channel,
+    host,
+    limit,
+    model,
+    delayMs,
+    dryRun,
+    force,
+    all,
+    concurrency,
+  };
 }
 
 function requireEnv(name: string): string {
@@ -235,7 +260,9 @@ function resolveHost(
 ): string {
   if (explicit) {
     if (!roster.has(explicit)) {
-      throw new Error(`--host "${explicit}" is not a known talent id. Known ids: ${[...roster.keys()].join(', ')}`);
+      throw new Error(
+        `--host "${explicit}" is not a known talent id. Known ids: ${[...roster.keys()].join(', ')}`,
+      );
     }
     return explicit;
   }
@@ -259,7 +286,8 @@ function resolveHost(
 // Main
 // --------------------------------------------------------------------------
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -336,7 +364,9 @@ async function processChannel(
         },
   });
   if (stoppedEarly) {
-    console.log(`  (reached already-ingested history after ${videoIds.length} — stopped paging early)`);
+    console.log(
+      `  (reached already-ingested history after ${videoIds.length} — stopped paging early)`,
+    );
   }
 
   // Dedup gate: never re-pay Gemini for a stream we already have (unless --force).
@@ -344,9 +374,9 @@ async function processChannel(
     options.force || videoIds.length === 0
       ? new Set<string>()
       : new Set(
-          (await db.select({ id: streams.id }).from(streams).where(inArray(streams.id, videoIds))).map(
-            (r) => r.id,
-          ),
+          (
+            await db.select({ id: streams.id }).from(streams).where(inArray(streams.id, videoIds))
+          ).map((r) => r.id),
         );
   const fresh = videoIds.filter((id) => !existing.has(id));
   counts.skippedExisting += videoIds.length - fresh.length;
@@ -396,10 +426,14 @@ async function processChannel(
       return;
     }
 
-    const parsed = streamIngestSchema.safeParse(buildStreamCandidate(video, hostId, meta, rosterIds));
+    const parsed = streamIngestSchema.safeParse(
+      buildStreamCandidate(video, hostId, meta, rosterIds),
+    );
     if (!parsed.success) {
       counts.invalid += 1;
-      const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+      const issues = parsed.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+        .join('; ');
       console.warn(`  ! skip ${video.id}: validation failed — ${issues}`);
       return;
     }
@@ -443,7 +477,10 @@ async function main(): Promise<void> {
   const limit = options.all ? undefined : resolveBackfillLimit(options.limit);
 
   // Size the connection pool to the parallelism so concurrent upserts don't queue.
-  const pool = new Pool({ connectionString, max: Math.max(10, options.concurrency + 2) });
+  const pool = new Pool({
+    connectionString,
+    max: Math.max(10, options.concurrency + 2),
+  });
   const db = drizzle(pool, { schema });
 
   const counts: Counts = {
@@ -460,10 +497,16 @@ async function main(): Promise<void> {
   try {
     // The roster is our FK universe: hosts and participants must exist in it.
     const rosterRows = await db
-      .select({ id: talents.id, name: talents.name, channelId: talents.youtubeChannelId })
+      .select({
+        id: talents.id,
+        name: talents.name,
+        channelId: talents.youtubeChannelId,
+      })
       .from(talents);
     if (rosterRows.length === 0) {
-      throw new Error('The `talents` table is empty. Run `npm run db:seed` first so hosts/participants can resolve.');
+      throw new Error(
+        'The `talents` table is empty. Run `npm run db:seed` first so hosts/participants can resolve.',
+      );
     }
     const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
     const rosterIds = new Set(roster.keys());

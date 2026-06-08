@@ -24,7 +24,11 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const rows = await db
-    .select({ talentId: talents.id, name: talents.name, channelId: talents.youtubeChannelId })
+    .select({
+      talentId: talents.id,
+      name: talents.name,
+      channelId: talents.youtubeChannelId,
+    })
     .from(talents)
     .where(isNotNull(talents.youtubeChannelId));
 

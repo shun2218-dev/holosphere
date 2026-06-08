@@ -42,9 +42,7 @@ export const MAX_TAGS = 3;
 export const MAX_CATEGORIES = 2;
 
 /** lowercased category -> canonical spelling. */
-const CATEGORY_LOOKUP = new Map<string, StreamCategory>(
-  STREAM_CATEGORIES.map((c) => [c, c]),
-);
+const CATEGORY_LOOKUP = new Map<string, StreamCategory>(STREAM_CATEGORIES.map((c) => [c, c]));
 
 /**
  * Abstract / SEO / format boilerplate that must never become a tag. Matched

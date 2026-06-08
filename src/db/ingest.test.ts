@@ -11,8 +11,12 @@ const h = vi.hoisted(() => {
   const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
   // The insert builder is both awaitable (for the participant insert) and
   // chainable into `.onConflictDoUpdate` (for the stream upsert).
-  const valuesResult: { onConflictDoUpdate: typeof onConflictDoUpdate; then: (r: (v: unknown) => void) => void } = {
+  const valuesResult: {
+    onConflictDoUpdate: typeof onConflictDoUpdate;
+    then: (r: (v: unknown) => void) => void;
+  } = {
     onConflictDoUpdate,
+    // biome-ignore lint/suspicious/noThenProperty: intentional thenable to mock an awaitable Drizzle builder.
     then: (resolve) => resolve(undefined),
   };
   const values = vi.fn((_rows: unknown) => valuesResult);
@@ -56,7 +60,11 @@ describe('ingestStream', () => {
 
     expect(h.insert.mock.calls[0][0]).toBe(streams);
     const values = h.values.mock.calls[0][0] as Record<string, unknown>;
-    expect(values).toMatchObject({ id: 's-100', title: 'Collab Minecraft', hostId: 'pekora' });
+    expect(values).toMatchObject({
+      id: 's-100',
+      title: 'Collab Minecraft',
+      hostId: 'pekora',
+    });
     // The ISO string is converted to a Date for the timestamp column.
     expect(values.startedAt).toBeInstanceOf(Date);
 
@@ -80,7 +88,10 @@ describe('ingestStream', () => {
   });
 
   it('de-duplicates participant ids before insertion', async () => {
-    await ingestStream({ ...stream, participantIds: ['pekora', 'marine', 'pekora', 'marine'] });
+    await ingestStream({
+      ...stream,
+      participantIds: ['pekora', 'marine', 'pekora', 'marine'],
+    });
 
     expect(h.values.mock.calls[1][0]).toEqual([
       { streamId: 's-100', talentId: 'pekora' },

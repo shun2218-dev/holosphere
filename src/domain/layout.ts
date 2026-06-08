@@ -1,5 +1,5 @@
-import { GENERATIONS, type GenerationId } from './types';
 import type { CollaborationGraph, GraphNode } from './graph';
+import { GENERATIONS, type GenerationId } from './types';
 
 export interface PositionedNode extends GraphNode {
   x: number;
@@ -68,7 +68,10 @@ export function computeOrbitalLayout(
   graph: CollaborationGraph,
   options: OrbitalLayoutOptions = {},
 ): OrbitalLayout {
-  const { width, height, padding, minNodeRadius, maxNodeRadius } = { ...DEFAULTS, ...options };
+  const { width, height, padding, minNodeRadius, maxNodeRadius } = {
+    ...DEFAULTS,
+    ...options,
+  };
   const center = { x: width / 2, y: height / 2 };
 
   // Group nodes by generation, keeping only generations that actually appear.
@@ -103,7 +106,10 @@ export function computeOrbitalLayout(
 
   occupiedGenerations.forEach((generation, orbitIndex) => {
     const ringRadius = orbits[orbitIndex];
-    const ringNodes = byGeneration.get(generation)!.slice().sort((a, b) => a.id.localeCompare(b.id));
+    const ringNodes = byGeneration
+      .get(generation)!
+      .slice()
+      .sort((a, b) => a.id.localeCompare(b.id));
     const step = (Math.PI * 2) / ringNodes.length;
     // Offset alternate rings so neighbours don't align radially — purely visual,
     // still fully deterministic.

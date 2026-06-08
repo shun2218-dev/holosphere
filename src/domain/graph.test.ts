@@ -4,9 +4,30 @@ import { buildCollaborationGraph, neighborsOf } from './graph';
 import type { Stream, Talent } from './types';
 
 const talents: Talent[] = [
-  { id: 'a', name: 'Aaa', generation: 'gen0', debutDate: '2018-01-01', birthday: null, color: '#111' },
-  { id: 'b', name: 'Bbb', generation: 'gen0', debutDate: '2018-01-02', birthday: null, color: '#222' },
-  { id: 'c', name: 'Ccc', generation: 'gen3', debutDate: '2019-01-01', birthday: null, color: '#333' },
+  {
+    id: 'a',
+    name: 'Aaa',
+    generation: 'gen0',
+    debutDate: '2018-01-01',
+    birthday: null,
+    color: '#111',
+  },
+  {
+    id: 'b',
+    name: 'Bbb',
+    generation: 'gen0',
+    debutDate: '2018-01-02',
+    birthday: null,
+    color: '#222',
+  },
+  {
+    id: 'c',
+    name: 'Ccc',
+    generation: 'gen3',
+    debutDate: '2019-01-01',
+    birthday: null,
+    color: '#333',
+  },
 ];
 
 function collab(id: string, participantIds: string[]): Stream {
@@ -45,7 +66,10 @@ describe('buildCollaborationGraph', () => {
   });
 
   it('accumulates weight across shared streams', () => {
-    const g = buildCollaborationGraph(talents, [collab('s1', ['a', 'b']), collab('s2', ['a', 'b'])]);
+    const g = buildCollaborationGraph(talents, [
+      collab('s1', ['a', 'b']),
+      collab('s2', ['a', 'b']),
+    ]);
     expect(g.edges).toEqual([{ source: 'a', target: 'b', weight: 2 }]);
   });
 
@@ -59,7 +83,10 @@ describe('buildCollaborationGraph', () => {
   });
 
   it('computes degree as distinct collaborators and streamCount as collab appearances', () => {
-    const g = buildCollaborationGraph(talents, [collab('s1', ['a', 'b']), collab('s2', ['a', 'c'])]);
+    const g = buildCollaborationGraph(talents, [
+      collab('s1', ['a', 'b']),
+      collab('s2', ['a', 'c']),
+    ]);
     const a = g.nodes.find((n) => n.id === 'a')!;
     expect(a.degree).toBe(2); // b and c
     expect(a.streamCount).toBe(2);
@@ -88,7 +115,10 @@ describe('buildCollaborationGraph', () => {
 
 describe('neighborsOf', () => {
   it('returns collaborators regardless of edge direction', () => {
-    const g = buildCollaborationGraph(talents, [collab('s1', ['a', 'b']), collab('s2', ['c', 'a'])]);
+    const g = buildCollaborationGraph(talents, [
+      collab('s1', ['a', 'b']),
+      collab('s2', ['c', 'a']),
+    ]);
     expect(neighborsOf(g, 'a')).toEqual(new Set(['b', 'c']));
     expect(neighborsOf(g, 'b')).toEqual(new Set(['a']));
     expect(neighborsOf(g, 'c')).toEqual(new Set(['a']));

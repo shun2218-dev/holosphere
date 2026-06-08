@@ -19,9 +19,10 @@ export const streamIngestSchema = z
     hostId: z.string().trim().min(1, 'hostId is required').max(128),
     // ISO-8601 datetime; `offset: true` accepts both a UTC `Z` and a numeric
     // timezone offset (e.g. "2024-03-04T20:00:00+09:00").
-    startedAt: z
-      .string()
-      .datetime({ offset: true, message: 'startedAt must be an ISO-8601 datetime' }),
+    startedAt: z.string().datetime({
+      offset: true,
+      message: 'startedAt must be an ISO-8601 datetime',
+    }),
     durationMin: z.number().int().positive('durationMin must be a positive integer'),
     kind: z.enum(['solo', 'collab']),
     // Bounded to keep a hostile/buggy webhook from submitting an unbounded

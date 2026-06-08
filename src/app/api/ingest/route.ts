@@ -56,7 +56,9 @@ export async function POST(request: Request): Promise<Response> {
     // server fault — surface it as 422 without echoing DB internals.
     if (isForeignKeyViolation(error)) {
       return Response.json(
-        { error: 'Payload references an unknown talent (hostId/participantIds)' },
+        {
+          error: 'Payload references an unknown talent (hostId/participantIds)',
+        },
         { status: 422 },
       );
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toStream, toTalent, type StreamRow, type TalentRow } from './mappers';
+import { type StreamRow, type TalentRow, toStream, toTalent } from './mappers';
 
 const talentRow: TalentRow = {
   id: 'pekora',
@@ -61,6 +61,8 @@ describe('toStream', () => {
   });
 
   it('throws on an unknown stream kind', () => {
-    expect(() => toStream({ ...streamRow, kind: 'duet' }, ['pekora'])).toThrow(/Invalid stream kind/);
+    expect(() => toStream({ ...streamRow, kind: 'duet' }, ['pekora'])).toThrow(
+      /Invalid stream kind/,
+    );
   });
 });

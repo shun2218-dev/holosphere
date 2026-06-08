@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { buildTimeline, collectTags, filterStreamsByTags } from './timeline';
 import type { Stream } from './types';
 
-const make = (id: string, startedAt: string, kind: Stream['kind'], tags: string[] = []): Stream => ({
+const make = (
+  id: string,
+  startedAt: string,
+  kind: Stream['kind'],
+  tags: string[] = [],
+): Stream => ({
   id,
   title: id,
   hostId: 'x',
@@ -29,7 +34,10 @@ describe('filterStreamsByTags', () => {
 
   it('matches with OR semantics across selected tags', () => {
     expect(filterStreamsByTags(streams, ['fps']).map((s) => s.id)).toEqual(['b']);
-    expect(filterStreamsByTags(streams, ['minecraft', 'singing']).map((s) => s.id)).toEqual(['a', 'c']);
+    expect(filterStreamsByTags(streams, ['minecraft', 'singing']).map((s) => s.id)).toEqual([
+      'a',
+      'c',
+    ]);
   });
 
   it('returns nothing when no stream carries a selected tag', () => {
@@ -39,7 +47,10 @@ describe('filterStreamsByTags', () => {
 
 describe('collectTags', () => {
   it('returns the distinct tag set, sorted', () => {
-    const streams = [make('a', '2024-01-01T00:00:00Z', 'solo', ['b', 'a']), make('c', '2024-01-02T00:00:00Z', 'solo', ['a', 'c'])];
+    const streams = [
+      make('a', '2024-01-01T00:00:00Z', 'solo', ['b', 'a']),
+      make('c', '2024-01-02T00:00:00Z', 'solo', ['a', 'c']),
+    ];
     expect(collectTags(streams)).toEqual(['a', 'b', 'c']);
   });
 });
@@ -104,7 +115,10 @@ describe('buildTimeline', () => {
   });
 
   it('skips streams with an unparseable date', () => {
-    const t = buildTimeline([make('bad', 'not-a-date', 'solo'), make('ok', '2024-03-04T00:00:00Z', 'solo')], 'day');
+    const t = buildTimeline(
+      [make('bad', 'not-a-date', 'solo'), make('ok', '2024-03-04T00:00:00Z', 'solo')],
+      'day',
+    );
     expect(t.buckets).toHaveLength(1);
     expect(t.buckets[0].streamIds).toEqual(['ok']);
   });

@@ -107,7 +107,10 @@ ${description}`;
 
 /** Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code fence. */
 export function parseExtractedMetadata(text: string): ExtractedMetadata {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
   const parsed: unknown = JSON.parse(cleaned);
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error('Gemini did not return a JSON object');
@@ -167,8 +170,11 @@ export async function extractStreamMetadata(
         // retryAfterMs, so `isRetryableError` fails it fast and the run can stop.
         const match = body.match(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/);
         const retrySeconds = match ? Number(match[1]) : undefined;
-        const hardCap = /per[_-]?day/i.test(body) || (retrySeconds !== undefined && retrySeconds > HARD_CAP_RETRY_SECONDS);
-        const retryAfterMs = !hardCap && retrySeconds !== undefined ? Math.ceil(retrySeconds * 1000) : undefined;
+        const hardCap =
+          /per[_-]?day/i.test(body) ||
+          (retrySeconds !== undefined && retrySeconds > HARD_CAP_RETRY_SECONDS);
+        const retryAfterMs =
+          !hardCap && retrySeconds !== undefined ? Math.ceil(retrySeconds * 1000) : undefined;
         throw new HttpError(
           res.status,
           `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 200)}`,

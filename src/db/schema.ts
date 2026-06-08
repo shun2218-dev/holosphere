@@ -65,7 +65,10 @@ export const streams = pgTable(
       .notNull()
       .references(() => talents.id, { onDelete: 'cascade' }),
     /** Stored with timezone; surfaced to the domain as an ISO-8601 string. */
-    startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull(),
+    startedAt: timestamp('started_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
     durationMin: integer('duration_min').notNull(),
     kind: streamKindEnum('kind').notNull(),
     /** Free-form tags. A scalar array is fine here — tags are not relational entities. */
@@ -109,8 +112,14 @@ export const streamsRelations = relations(streams, ({ one, many }) => ({
 }));
 
 export const streamParticipantsRelations = relations(streamParticipants, ({ one }) => ({
-  stream: one(streams, { fields: [streamParticipants.streamId], references: [streams.id] }),
-  talent: one(talents, { fields: [streamParticipants.talentId], references: [talents.id] }),
+  stream: one(streams, {
+    fields: [streamParticipants.streamId],
+    references: [streams.id],
+  }),
+  talent: one(talents, {
+    fields: [streamParticipants.talentId],
+    references: [talents.id],
+  }),
 }));
 
 /** Full schema object handed to `drizzle()` so the relational query API works. */

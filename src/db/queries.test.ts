@@ -32,13 +32,27 @@ beforeEach(() => {
 describe('getTalents', () => {
   it('maps rows to domain talents and tags the cache as "talents"', async () => {
     dbMock.talentsFindMany.mockResolvedValue([
-      { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#42A5F5' },
+      {
+        id: 'pekora',
+        name: 'Usada Pekora',
+        generation: 'gen3',
+        debutDate: '2019-07-17',
+        birthday: '01-12',
+        color: '#42A5F5',
+      },
     ]);
 
     const result = await getTalents();
 
     expect(result).toEqual([
-      { id: 'pekora', name: 'Usada Pekora', generation: 'gen3', debutDate: '2019-07-17', birthday: '01-12', color: '#42A5F5' },
+      {
+        id: 'pekora',
+        name: 'Usada Pekora',
+        generation: 'gen3',
+        debutDate: '2019-07-17',
+        birthday: '01-12',
+        color: '#42A5F5',
+      },
     ]);
     expect(cache.cacheTag).toHaveBeenCalledWith('talents');
     expect(cache.cacheLife).toHaveBeenCalledWith('hours');
