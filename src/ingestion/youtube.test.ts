@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { channelRssUrl, isoDurationToMinutes, listPlaylistVideoIds, parseRssVideoIds } from './youtube';
+import {
+  channelRssUrl,
+  isoDurationToMinutes,
+  listPlaylistVideoIds,
+  parseRssVideoIds,
+} from './youtube';
 
 describe('parseRssVideoIds', () => {
   const feed = `<?xml version="1.0"?>
@@ -25,7 +30,9 @@ describe('parseRssVideoIds', () => {
 
 describe('channelRssUrl', () => {
   it('builds the channel feed URL', () => {
-    expect(channelRssUrl('UC123')).toBe('https://www.youtube.com/feeds/videos.xml?channel_id=UC123');
+    expect(channelRssUrl('UC123')).toBe(
+      'https://www.youtube.com/feeds/videos.xml?channel_id=UC123',
+    );
   });
 });
 
@@ -45,7 +52,10 @@ describe('isoDurationToMinutes', () => {
 describe('listPlaylistVideoIds (pagination + early stop)', () => {
   const page = (ids: string[], nextPageToken?: string) => ({
     ok: true,
-    json: async () => ({ items: ids.map((id) => ({ contentDetails: { videoId: id } })), nextPageToken }),
+    json: async () => ({
+      items: ids.map((id) => ({ contentDetails: { videoId: id } })),
+      nextPageToken,
+    }),
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -57,7 +67,9 @@ describe('listPlaylistVideoIds (pagination + early stop)', () => {
       .mockResolvedValueOnce(page(['b1', 'b2'], 'TOKEN3'));
     vi.stubGlobal('fetch', fetchMock);
 
-    const ids = await listPlaylistVideoIds('PL', 'key', { stopAfterPage: () => true });
+    const ids = await listPlaylistVideoIds('PL', 'key', {
+      stopAfterPage: () => true,
+    });
     expect(ids).toEqual(['a1', 'a2']); // only the first page is kept
     expect(fetchMock).toHaveBeenCalledTimes(1); // and only one page was ever fetched
   });
@@ -69,7 +81,9 @@ describe('listPlaylistVideoIds (pagination + early stop)', () => {
       .mockResolvedValueOnce(page(['b1', 'b2'])); // no nextPageToken → last page
     vi.stubGlobal('fetch', fetchMock);
 
-    const ids = await listPlaylistVideoIds('PL', 'key', { stopAfterPage: () => false });
+    const ids = await listPlaylistVideoIds('PL', 'key', {
+      stopAfterPage: () => false,
+    });
     expect(ids).toEqual(['a1', 'a2', 'b1', 'b2']);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

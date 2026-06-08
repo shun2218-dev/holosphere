@@ -38,13 +38,19 @@ interface PlaylistItemsResponse {
 interface VideosListResponse {
   items?: Array<{
     id?: string;
-    snippet?: { title?: string; description?: string; publishedAt?: string; channelTitle?: string };
+    snippet?: {
+      title?: string;
+      description?: string;
+      publishedAt?: string;
+      channelTitle?: string;
+    };
     contentDetails?: { duration?: string };
     liveStreamingDetails?: { actualStartTime?: string };
   }>;
 }
 
-const errMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const errMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 /** Strip an API key from a URL before it ever reaches a log line. */
 const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
@@ -53,7 +59,10 @@ async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new HttpError(res.status, `HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`);
+    throw new HttpError(
+      res.status,
+      `HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`,
+    );
   }
   return (await res.json()) as T;
 }
@@ -81,7 +90,9 @@ function chunk<T>(items: T[], size: number): T[][] {
  */
 export function isoDurationToMinutes(iso: string | undefined): number {
   if (!iso) return 0;
-  const match = iso.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/);
+  const match = iso.match(
+    /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/,
+  );
   if (!match) return 0;
   const [, weeks, days, hours, minutes, seconds] = match;
   const total =
@@ -105,7 +116,9 @@ export async function resolveChannel(
   channel: string,
   apiKey: string,
 ): Promise<{ uploadsPlaylistId: string; channelTitle: string }> {
-  const selector: Record<string, string> = channel.startsWith('@') ? { forHandle: channel } : { id: channel };
+  const selector: Record<string, string> = channel.startsWith('@')
+    ? { forHandle: channel }
+    : { id: channel };
   const data = await fetchJson<ChannelsListResponse>(
     youtubeUrl('channels', { part: 'snippet,contentDetails', ...selector }, apiKey),
   );
@@ -147,7 +160,9 @@ export async function listPlaylistVideoIds(
     };
     if (pageToken) params.pageToken = pageToken;
 
-    const page = await fetchJson<PlaylistItemsResponse>(youtubeUrl('playlistItems', params, apiKey));
+    const page = await fetchJson<PlaylistItemsResponse>(
+      youtubeUrl('playlistItems', params, apiKey),
+    );
     const pageVideoIds: string[] = [];
     for (const entry of page.items ?? []) {
       const videoId = entry.contentDetails?.videoId;
@@ -167,17 +182,29 @@ export async function listPlaylistVideoIds(
 }
 
 /** Hydrate video ids (in batches of 50) into `VideoDetails`. */
-export async function fetchVideoDetails(videoIds: string[], apiKey: string): Promise<VideoDetails[]> {
+export async function fetchVideoDetails(
+  videoIds: string[],
+  apiKey: string,
+): Promise<VideoDetails[]> {
   const details: VideoDetails[] = [];
 
   for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
     let page: VideosListResponse;
     try {
       page = await fetchJson<VideosListResponse>(
-        youtubeUrl('videos', { part: 'snippet,contentDetails,liveStreamingDetails', id: batch.join(',') }, apiKey),
+        youtubeUrl(
+          'videos',
+          {
+            part: 'snippet,contentDetails,liveStreamingDetails',
+            id: batch.join(','),
+          },
+          apiKey,
+        ),
       );
     } catch (error) {
-      console.warn(`videos.list failed for a batch of ${batch.length} — skipping it: ${errMessage(error)}`);
+      console.warn(
+        `videos.list failed for a batch of ${batch.length} — skipping it: ${errMessage(error)}`,
+      );
       continue;
     }
 
@@ -214,6 +241,7 @@ export function parseRssVideoIds(xml: string): string[] {
   const seen = new Set<string>();
   const re = /<yt:videoId>([^<]+)<\/yt:videoId>/g;
   let m: RegExpExecArray | null;
+  // biome-ignore lint/suspicious/noAssignInExpressions: standard RegExp.exec() iteration idiom.
   while ((m = re.exec(xml)) !== null) {
     const id = m[1].trim();
     if (id && !seen.has(id)) {

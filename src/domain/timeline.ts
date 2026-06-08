@@ -63,7 +63,10 @@ function bucketKey(start: Date, granularity: Granularity): string {
  * Match streams against a set of selected tags using OR semantics: a stream is
  * kept if it carries *any* selected tag. An empty selection matches everything.
  */
-export function filterStreamsByTags(streams: readonly Stream[], selected: readonly string[]): Stream[] {
+export function filterStreamsByTags(
+  streams: readonly Stream[],
+  selected: readonly string[],
+): Stream[] {
   if (selected.length === 0) return [...streams];
   const wanted = new Set(selected);
   return streams.filter((s) => s.tags.some((tag) => wanted.has(tag)));
@@ -84,7 +87,10 @@ export function collectTags(streams: readonly Stream[]): string[] {
  * come back sorted ascending by start; empty intervals are omitted (the timeline
  * shows observed activity, not a dense calendar axis).
  */
-export function buildTimeline(streams: readonly Stream[], granularity: Granularity = 'week'): Timeline {
+export function buildTimeline(
+  streams: readonly Stream[],
+  granularity: Granularity = 'week',
+): Timeline {
   const buckets = new Map<string, TimeBucket>();
 
   for (const stream of streams) {

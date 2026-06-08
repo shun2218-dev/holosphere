@@ -3,17 +3,17 @@
 import { useMemo, useState } from 'react';
 
 import {
-  filterGraph,
-  neighborsOf,
   type CollaborationGraph as CollaborationGraphModel,
+  filterGraph,
   type GraphNode,
+  neighborsOf,
 } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
 import {
-  BRANCHES,
   BRANCH_LABELS,
-  GENERATION_BRANCH,
+  BRANCHES,
   type BranchId,
+  GENERATION_BRANCH,
   type GenerationId,
 } from '@/domain/types';
 
@@ -67,7 +67,12 @@ export interface CollaborationGraphProps {
  * and manages hover/selection focus. Hovering or selecting a talent highlights
  * their collaboration neighborhood and dims the rest.
  */
-export function CollaborationGraph({ graph, layout, onSelect, className }: CollaborationGraphProps) {
+export function CollaborationGraph({
+  graph,
+  layout,
+  onSelect,
+  className,
+}: CollaborationGraphProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // Talent ids the user has hidden via the filters. Empty = everyone visible.
@@ -85,7 +90,10 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
       list.push(node);
       byBranch.set(branch, list);
     }
-    return BRANCHES.filter((id) => byBranch.has(id)).map((id) => ({ id, nodes: byBranch.get(id)! }));
+    return BRANCHES.filter((id) => byBranch.has(id)).map((id) => ({
+      id,
+      nodes: byBranch.get(id)!,
+    }));
   }, [graph]);
 
   const visibleIds = useMemo(
@@ -212,7 +220,10 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
           </summary>
           <div
             className="max-h-64 space-y-3 overflow-y-auto px-3 pb-3 pt-1"
-            style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.25) transparent' }}
+            style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: 'rgba(255,255,255,0.25) transparent',
+            }}
           >
             {branches.map(({ id, nodes }) => (
               <fieldset key={id} className="space-y-1.5">
@@ -244,127 +255,135 @@ export function CollaborationGraph({ graph, layout, onSelect, className }: Colla
       {/* Graph area — its own relative anchor so the details card overlays the
           graph, not the filters above. */}
       <div className="relative">
-      {positioned.nodes.length === 0 ? (
-        <p className="py-16 text-center text-sm text-white/50" data-testid="graph-empty">
-          No talents selected — pick a branch or talent to show the network.
-        </p>
-      ) : (
-      <svg
-        className="w-full"
-        viewBox={`0 0 ${positioned.width} ${positioned.height}`}
-        // `group`, not `img`: an `img` is atomic and assistive tech prunes its
-        // subtree, which would hide the interactive talent nodes. `group` exposes
-        // the children while still carrying an accessible name.
-        role="group"
-        // Name lives on `aria-label`, not an SVG `<title>`: React 19 treats
-        // `<title>` as hoistable document metadata and emits it empty during
-        // SSR, which mismatches the client-rendered text on hydration.
-        aria-label={`Hololive collaboration network — ${filteredGraph.nodes.length} talents`}
-        data-testid="collaboration-graph"
-      >
-        {/* Orbit guide rings */}
-      <g aria-hidden="true" fill="none" stroke="currentColor" strokeOpacity={0.08}>
-        {positioned.orbits.map((r, i) => (
-          <circle key={i} cx={positioned.center.x} cy={positioned.center.y} r={r} />
-        ))}
-      </g>
-
-      {/* Collaboration edges */}
-      <g fill="none" aria-hidden="true">
-        {positioned.edges.map((edge) => {
-          const dimmed = isDimmed(edge.source) || isDimmed(edge.target);
-          return (
-            <path
-              key={`${edge.source}-${edge.target}`}
-              d={`M ${svgCoord(edge.x1)} ${svgCoord(edge.y1)} Q ${svgCoord(edge.cx)} ${svgCoord(edge.cy)} ${svgCoord(edge.x2)} ${svgCoord(edge.y2)}`}
-              stroke="currentColor"
-              strokeWidth={Math.min(1 + edge.weight, 6)}
-              strokeOpacity={dimmed ? 0.05 : 0.25}
-            />
-          );
-        })}
-      </g>
-
-      {/* Talent nodes */}
-      <g>
-        {positioned.nodes.map((node) => {
-          const dimmed = isDimmed(node.id);
-          const selected = selectedId === node.id;
-          return (
-            <g
-              key={node.id}
-              role="button"
-              tabIndex={0}
-              aria-pressed={selected}
-              aria-label={`${node.label} — ${node.degree} collaborators across ${node.streamCount} streams`}
-              data-testid={`graph-node-${node.id}`}
-              transform={`translate(${svgCoord(node.x)} ${svgCoord(node.y)})`}
-              style={{ cursor: 'pointer', opacity: dimmed ? 0.25 : 1, transition: 'opacity 150ms ease' }}
-              onMouseEnter={() => setHoveredId(node.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              onFocus={() => setHoveredId(node.id)}
-              onBlur={() => setHoveredId(null)}
-              onClick={() => select(node.id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  select(node.id);
-                }
-              }}
-            >
-              <circle
-                r={node.radius}
-                fill={node.color}
-                stroke="white"
-                strokeOpacity={0.85}
-                strokeWidth={selected ? 3 : 1.5}
-              />
-              {(selected || hoveredId === node.id) && (
-                <text
-                  y={-node.radius - 6}
-                  textAnchor="middle"
-                  fontSize={13}
-                  fontWeight={600}
-                  fill="currentColor"
-                >
-                  {node.label}
-                </text>
-              )}
+        {positioned.nodes.length === 0 ? (
+          <p className="py-16 text-center text-sm text-white/50" data-testid="graph-empty">
+            No talents selected — pick a branch or talent to show the network.
+          </p>
+        ) : (
+          <svg
+            className="w-full"
+            viewBox={`0 0 ${positioned.width} ${positioned.height}`}
+            // `group`, not `img`: an `img` is atomic and assistive tech prunes its
+            // subtree, which would hide the interactive talent nodes. `group` exposes
+            // the children while still carrying an accessible name.
+            role="group"
+            // Name lives on `aria-label`, not an SVG `<title>`: React 19 treats
+            // `<title>` as hoistable document metadata and emits it empty during
+            // SSR, which mismatches the client-rendered text on hydration.
+            aria-label={`Hololive collaboration network — ${filteredGraph.nodes.length} talents`}
+            data-testid="collaboration-graph"
+          >
+            {/* Orbit guide rings — decorative, non-focusable. */}
+            {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative SVG group with no focusable descendants; the <svg> is role="group", so the rings must stay hidden from AT. */}
+            <g aria-hidden="true" fill="none" stroke="currentColor" strokeOpacity={0.08}>
+              {positioned.orbits.map((r) => (
+                <circle key={r} cx={positioned.center.x} cy={positioned.center.y} r={r} />
+              ))}
             </g>
-          );
-        })}
-      </g>
-      </svg>
-      )}
 
-      {/* Details card — rendered only while a talent is active so it never
+            {/* Collaboration edges — decorative, non-focusable. */}
+            {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative SVG group with no focusable descendants; the <svg> is role="group", so the edges must stay hidden from AT. */}
+            <g fill="none" aria-hidden="true">
+              {positioned.edges.map((edge) => {
+                const dimmed = isDimmed(edge.source) || isDimmed(edge.target);
+                return (
+                  <path
+                    key={`${edge.source}-${edge.target}`}
+                    d={`M ${svgCoord(edge.x1)} ${svgCoord(edge.y1)} Q ${svgCoord(edge.cx)} ${svgCoord(edge.cy)} ${svgCoord(edge.x2)} ${svgCoord(edge.y2)}`}
+                    stroke="currentColor"
+                    strokeWidth={Math.min(1 + edge.weight, 6)}
+                    strokeOpacity={dimmed ? 0.05 : 0.25}
+                  />
+                );
+              })}
+            </g>
+
+            {/* Talent nodes */}
+            <g>
+              {positioned.nodes.map((node) => {
+                const dimmed = isDimmed(node.id);
+                const selected = selectedId === node.id;
+                return (
+                  <g
+                    key={node.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selected}
+                    aria-label={`${node.label} — ${node.degree} collaborators across ${node.streamCount} streams`}
+                    data-testid={`graph-node-${node.id}`}
+                    transform={`translate(${svgCoord(node.x)} ${svgCoord(node.y)})`}
+                    style={{
+                      cursor: 'pointer',
+                      opacity: dimmed ? 0.25 : 1,
+                      transition: 'opacity 150ms ease',
+                    }}
+                    onMouseEnter={() => setHoveredId(node.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onFocus={() => setHoveredId(node.id)}
+                    onBlur={() => setHoveredId(null)}
+                    onClick={() => select(node.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        select(node.id);
+                      }
+                    }}
+                  >
+                    <circle
+                      r={node.radius}
+                      fill={node.color}
+                      stroke="white"
+                      strokeOpacity={0.85}
+                      strokeWidth={selected ? 3 : 1.5}
+                    />
+                    {(selected || hoveredId === node.id) && (
+                      <text
+                        y={-node.radius - 6}
+                        textAnchor="middle"
+                        fontSize={13}
+                        fontWeight={600}
+                        fill="currentColor"
+                      >
+                        {node.label}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          </svg>
+        )}
+
+        {/* Details card — rendered only while a talent is active so it never
           blocks the graph at rest. Decorative (the same data is in each node's
           aria-label) and pointer-events-none so it never intercepts node clicks. */}
-      {activeNode && (
-        <div
-          aria-hidden="true"
-          data-testid="graph-info-card"
-          className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-white/70 shadow-lg backdrop-blur-sm"
-        >
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-white/40"
-                style={{ backgroundColor: activeNode.color }}
-              />
-              <span className="text-sm font-semibold text-white">{activeNode.label}</span>
+        {activeNode && (
+          <div
+            aria-hidden="true"
+            data-testid="graph-info-card"
+            className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-white/70 shadow-lg backdrop-blur-sm"
+          >
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-white/40"
+                  style={{ backgroundColor: activeNode.color }}
+                />
+                <span className="text-sm font-semibold text-white">{activeNode.label}</span>
+              </div>
+              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+                <dt className="text-white/50">Generation</dt>
+                <dd className="text-right text-white/90">
+                  {GENERATION_LABELS[activeNode.generation]}
+                </dd>
+                <dt className="text-white/50">Collaborators</dt>
+                <dd className="text-right text-white/90">{activeNode.degree}</dd>
+                <dt className="text-white/50">Collab streams</dt>
+                <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
+              </dl>
             </div>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-              <dt className="text-white/50">Generation</dt>
-              <dd className="text-right text-white/90">{GENERATION_LABELS[activeNode.generation]}</dd>
-              <dt className="text-white/50">Collaborators</dt>
-              <dd className="text-right text-white/90">{activeNode.degree}</dd>
-              <dt className="text-white/50">Collab streams</dt>
-              <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
-            </dl>
           </div>
-        </div>
-      )}
+        )}
       </div>
 
       {/* Static legend in normal flow — always visible, never overlaps the graph.

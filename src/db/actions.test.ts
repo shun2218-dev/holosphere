@@ -58,7 +58,10 @@ describe('upsertTalent', () => {
     expect(h.values).toHaveBeenCalledWith(valid);
     expect(h.onConflictDoUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
-        set: expect.objectContaining({ name: 'Usada Pekora', generation: 'gen3' }),
+        set: expect.objectContaining({
+          name: 'Usada Pekora',
+          generation: 'gen3',
+        }),
       }),
     );
     expect(h.updateTag).toHaveBeenCalledWith('talents');

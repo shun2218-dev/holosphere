@@ -32,7 +32,8 @@ import { streamIngestSchema } from '../../ingest/schema';
  * are picked up on the next poll, since the dedup gate skips what landed). */
 const POLL_MAX_VIDEOS = 12;
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 interface PollBody {
   channelId: string;
@@ -45,7 +46,8 @@ function parseBody(raw: unknown): PollBody | null {
   if (typeof record.channelId !== 'string' || record.channelId.trim() === '') return null;
   let videoIds: string[] | undefined;
   if (record.videoIds !== undefined) {
-    if (!Array.isArray(record.videoIds) || !record.videoIds.every((v) => typeof v === 'string')) return null;
+    if (!Array.isArray(record.videoIds) || !record.videoIds.every((v) => typeof v === 'string'))
+      return null;
     videoIds = record.videoIds as string[];
   }
   return { channelId: record.channelId.trim(), videoIds };
@@ -71,7 +73,10 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = parseBody(raw);
   if (!body) {
-    return Response.json({ error: 'Body must be { channelId: string, videoIds?: string[] }' }, { status: 400 });
+    return Response.json(
+      { error: 'Body must be { channelId: string, videoIds?: string[] }' },
+      { status: 400 },
+    );
   }
 
   // The host is deterministic: the talent that owns this channel.
@@ -81,7 +86,10 @@ export async function POST(request: Request): Promise<Response> {
     .where(eq(talents.youtubeChannelId, body.channelId))
     .limit(1);
   if (!talent) {
-    return Response.json({ error: `No talent is registered for channel "${body.channelId}"` }, { status: 404 });
+    return Response.json(
+      { error: `No talent is registered for channel "${body.channelId}"` },
+      { status: 404 },
+    );
   }
   const hostId = talent.id;
 
@@ -95,7 +103,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     candidateIds = body.videoIds ?? (await fetchChannelRssVideoIds(body.channelId));
   } catch (error) {
-    return Response.json({ error: `Could not read the channel feed: ${message(error)}` }, { status: 502 });
+    return Response.json(
+      { error: `Could not read the channel feed: ${message(error)}` },
+      { status: 502 },
+    );
   }
 
   // Dedup gate: never re-pay Gemini for a stream we already have.
@@ -103,9 +114,12 @@ export async function POST(request: Request): Promise<Response> {
     candidateIds.length === 0
       ? new Set<string>()
       : new Set(
-          (await db.select({ id: streams.id }).from(streams).where(inArray(streams.id, candidateIds))).map(
-            (r) => r.id,
-          ),
+          (
+            await db
+              .select({ id: streams.id })
+              .from(streams)
+              .where(inArray(streams.id, candidateIds))
+          ).map((r) => r.id),
         );
   const freshAll = candidateIds.filter((id) => !existing.has(id));
   const fresh = freshAll.slice(0, POLL_MAX_VIDEOS);
@@ -139,7 +153,7 @@ export async function POST(request: Request): Promise<Response> {
       continue;
     }
 
-    let meta;
+    let meta: Awaited<ReturnType<typeof extractStreamMetadata>>;
     try {
       meta = await extractStreamMetadata(video, hostId, roster, {
         apiKey: geminiApiKey,
@@ -151,7 +165,9 @@ export async function POST(request: Request): Promise<Response> {
       continue;
     }
 
-    const parsed = streamIngestSchema.safeParse(buildStreamCandidate(video, hostId, meta, rosterIds));
+    const parsed = streamIngestSchema.safeParse(
+      buildStreamCandidate(video, hostId, meta, rosterIds),
+    );
     if (!parsed.success) {
       summary.invalid += 1;
       continue;

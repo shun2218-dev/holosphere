@@ -44,7 +44,13 @@ export interface RetryOptions {
 }
 
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
-  const { retries = 4, baseMs = 500, maxMs = 30_000, label = 'request', isRetryable = isRetryableError } = opts;
+  const {
+    retries = 4,
+    baseMs = 500,
+    maxMs = 30_000,
+    label = 'request',
+    isRetryable = isRetryableError,
+  } = opts;
 
   let attempt = 0;
   for (;;) {

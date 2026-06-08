@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
-
-import { buildCollaborationGraph } from '@/domain/graph';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildCollaborationGraph } from '@/domain/graph';
 
 import { CollaborationGraph } from './CollaborationGraph';
 
@@ -14,7 +13,15 @@ const meta = {
   parameters: { layout: 'centered' },
   decorators: [
     (Story) => (
-      <div style={{ width: 560, color: '#e5e7eb', background: '#0b0b14', padding: 16, borderRadius: 12 }}>
+      <div
+        style={{
+          width: 560,
+          color: '#e5e7eb',
+          background: '#0b0b14',
+          padding: 16,
+          borderRadius: 12,
+        }}
+      >
         <Story />
       </div>
     ),

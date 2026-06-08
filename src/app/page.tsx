@@ -44,8 +44,8 @@ export default async function Home() {
                   <span className="text-white/90">Dot color</span> — the talent&apos;s brand color.
                 </li>
                 <li>
-                  <span className="text-white/90">Lines</span> — connect talents who have collaborated;
-                  thicker lines mean more streams shared.
+                  <span className="text-white/90">Lines</span> — connect talents who have
+                  collaborated; thicker lines mean more streams shared.
                 </li>
                 <li>
                   <span className="text-white/90">Hover or select</span> a talent to light up their

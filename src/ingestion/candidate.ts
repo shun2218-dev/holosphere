@@ -26,10 +26,9 @@ export function buildStreamCandidate(
 ): Stream {
   const participantIds = unique([hostId, ...meta.participantIds.filter((id) => rosterIds.has(id))]);
   const kind: StreamKind = participantIds.length > 1 ? 'collab' : 'solo';
-  const tags = unique(meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64)).slice(
-    0,
-    64,
-  );
+  const tags = unique(
+    meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64),
+  ).slice(0, 64);
 
   return {
     id: video.id,
