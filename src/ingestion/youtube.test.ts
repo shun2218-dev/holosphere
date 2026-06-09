@@ -41,7 +41,15 @@ describe('isoDurationToMinutes', () => {
     ['PT1H30M5S', 90],
     ['PT1H30M40S', 91],
     ['PT60M', 60],
+    // Sub-minute Shorts floor to 1 instead of rounding down to 0 (and being dropped).
     ['PT45S', 1],
+    ['PT30S', 1],
+    ['PT26S', 1],
+    ['PT15S', 1],
+    ['PT1S', 1],
+    // A genuine zero (live/upcoming/premiere placeholder, unparseable) stays 0.
+    ['P0D', 0],
+    ['', 0],
     [undefined, 0],
     ['garbage', 0],
   ])('%s -> %i min', (iso, expected) => {

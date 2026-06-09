@@ -101,7 +101,10 @@ export function isoDurationToMinutes(iso: string | undefined): number {
     Number(hours ?? 0) * 60 +
     Number(minutes ?? 0) +
     Number(seconds ?? 0) / 60;
-  return Math.round(total);
+  // Floor any non-zero duration to 1 minute so sub-30s Shorts aren't rounded to
+  // 0 and dropped; a genuine zero (live/upcoming/premiere placeholder, "P0D",
+  // unparseable) stays 0 so the downstream "not a finished stream" guards skip it.
+  return total > 0 ? Math.max(1, Math.round(total)) : 0;
 }
 
 function youtubeUrl(path: string, params: Record<string, string>, apiKey: string): string {
