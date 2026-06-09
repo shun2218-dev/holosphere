@@ -48,6 +48,48 @@ const GENERATION_LABELS: Record<GenerationId, string> = {
   id_gen3: 'ID Gen 3',
 };
 
+/**
+ * Localizable strings for the graph's chrome. `graphAria`/`nodeAria` are
+ * templates with `{count}`/`{name}`/`{degree}`/`{streams}` tokens filled at
+ * render. Supplied by the page from the active dictionary; the English defaults
+ * below keep the component self-contained for Storybook and tests.
+ */
+export interface CollaborationGraphLabels {
+  show: string;
+  all: string;
+  none: string;
+  advancedSettings: string;
+  empty: string;
+  legendRing: string;
+  legendDotSize: string;
+  legendLineThickness: string;
+  generation: string;
+  collaborators: string;
+  collabStreams: string;
+  graphAria: string;
+  nodeAria: string;
+}
+
+const DEFAULT_LABELS: CollaborationGraphLabels = {
+  show: 'Show',
+  all: 'All',
+  none: 'None',
+  advancedSettings: 'Advanced settings — toggle by talent',
+  empty: 'No talents selected — pick a branch or talent to show the network.',
+  legendRing: 'Ring — debut generation',
+  legendDotSize: 'Dot size — collab streams',
+  legendLineThickness: 'Line thickness — streams shared',
+  generation: 'Generation',
+  collaborators: 'Collaborators',
+  collabStreams: 'Collab streams',
+  graphAria: 'Hololive collaboration network — {count} talents',
+  nodeAria: '{name} — {degree} collaborators across {streams} streams',
+};
+
+/** Replace `{token}` placeholders in a label template. */
+const fill = (template: string, vars: Record<string, string | number>): string =>
+  template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+
 export interface CollaborationGraphProps {
   graph: CollaborationGraphModel;
   /**
@@ -58,6 +100,8 @@ export interface CollaborationGraphProps {
   layout?: OrbitalLayoutOptions;
   /** Notifies when the selected talent changes (id or null when cleared). */
   onSelect?: (talentId: string | null) => void;
+  /** Localized chrome strings; falls back to English when omitted. */
+  labels?: CollaborationGraphLabels;
   className?: string;
 }
 
@@ -71,6 +115,7 @@ export function CollaborationGraph({
   graph,
   layout,
   onSelect,
+  labels = DEFAULT_LABELS,
   className,
 }: CollaborationGraphProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -170,7 +215,7 @@ export function CollaborationGraph({
           role="group"
           aria-label="Filter talents by branch"
         >
-          <span className="mr-1 text-xs text-white/50">Show</span>
+          <span className="mr-1 text-xs text-white/50">{labels.show}</span>
           {branches.map(({ id, nodes }) => {
             const visible = nodes.filter((node) => !hiddenIds.has(node.id)).length;
             const state = visible === 0 ? 'none' : visible === nodes.length ? 'all' : 'some';
@@ -202,21 +247,21 @@ export function CollaborationGraph({
               onClick={showAll}
               className="rounded px-2 py-1 text-xs text-white/50 transition hover:bg-white/10 hover:text-white/80"
             >
-              All
+              {labels.all}
             </button>
             <button
               type="button"
               onClick={hideAll}
               className="rounded px-2 py-1 text-xs text-white/50 transition hover:bg-white/10 hover:text-white/80"
             >
-              None
+              {labels.none}
             </button>
           </span>
         </div>
 
         <details className="rounded-lg border border-white/10 bg-white/[0.02]">
           <summary className="cursor-pointer select-none px-3 py-2 text-xs text-white/60 transition hover:text-white/90">
-            詳細設定 — talent単位で表示を切り替え
+            {labels.advancedSettings}
           </summary>
           <div
             className="max-h-64 space-y-3 overflow-y-auto px-3 pb-3 pt-1"
@@ -257,7 +302,7 @@ export function CollaborationGraph({
       <div className="relative">
         {positioned.nodes.length === 0 ? (
           <p className="py-16 text-center text-sm text-white/50" data-testid="graph-empty">
-            No talents selected — pick a branch or talent to show the network.
+            {labels.empty}
           </p>
         ) : (
           <svg
@@ -270,7 +315,7 @@ export function CollaborationGraph({
             // Name lives on `aria-label`, not an SVG `<title>`: React 19 treats
             // `<title>` as hoistable document metadata and emits it empty during
             // SSR, which mismatches the client-rendered text on hydration.
-            aria-label={`Hololive collaboration network — ${filteredGraph.nodes.length} talents`}
+            aria-label={fill(labels.graphAria, { count: filteredGraph.nodes.length })}
             data-testid="collaboration-graph"
           >
             {/* Orbit guide rings — decorative, non-focusable. */}
@@ -309,7 +354,11 @@ export function CollaborationGraph({
                     role="button"
                     tabIndex={0}
                     aria-pressed={selected}
-                    aria-label={`${node.label} — ${node.degree} collaborators across ${node.streamCount} streams`}
+                    aria-label={fill(labels.nodeAria, {
+                      name: node.label,
+                      degree: node.degree,
+                      streams: node.streamCount,
+                    })}
                     data-testid={`graph-node-${node.id}`}
                     transform={`translate(${svgCoord(node.x)} ${svgCoord(node.y)})`}
                     style={{
@@ -372,13 +421,13 @@ export function CollaborationGraph({
                 <span className="text-sm font-semibold text-white">{activeNode.label}</span>
               </div>
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-                <dt className="text-white/50">Generation</dt>
+                <dt className="text-white/50">{labels.generation}</dt>
                 <dd className="text-right text-white/90">
                   {GENERATION_LABELS[activeNode.generation]}
                 </dd>
-                <dt className="text-white/50">Collaborators</dt>
+                <dt className="text-white/50">{labels.collaborators}</dt>
                 <dd className="text-right text-white/90">{activeNode.degree}</dd>
-                <dt className="text-white/50">Collab streams</dt>
+                <dt className="text-white/50">{labels.collabStreams}</dt>
                 <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
               </dl>
             </div>
@@ -393,9 +442,9 @@ export function CollaborationGraph({
         data-testid="graph-legend"
         className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/40"
       >
-        <li>Ring — debut generation</li>
-        <li>Dot size — collab streams</li>
-        <li>Line thickness — streams shared</li>
+        <li>{labels.legendRing}</li>
+        <li>{labels.legendDotSize}</li>
+        <li>{labels.legendLineThickness}</li>
       </ul>
     </div>
   );

@@ -8,14 +8,23 @@ import { getDataset, getTalents } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildTalentProfile } from '@/domain/talent-profile';
 import { BRANCH_LABELS } from '@/domain/types';
+import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { getDictionary } from '@/i18n/get-dictionary';
 
 interface PageParams {
-  params: Promise<{ talentId: string }>;
+  params: Promise<{ lang: string; talentId: string }>;
+}
+
+/** Replace `{token}` placeholders in a dictionary string. */
+function fill(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
 }
 
 /**
- * Prerender an oshi page for every talent in the roster. `getTalents()` is the
- * same hourly-cached read the dashboards use, so this adds no extra DB load.
+ * Prerender an oshi page for every talent in the roster, per locale. The `[lang]`
+ * params from the parent segment compose with these, so the build emits
+ * `en × roster` and `ja × roster`. `getTalents()` is the same hourly-cached read
+ * the dashboards use, so this adds no extra DB load.
  */
 export async function generateStaticParams() {
   const talents = await getTalents();
@@ -23,13 +32,16 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
-  const { talentId } = await params;
+  const { lang, talentId } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
   const talents = await getTalents();
   const talent = talents.find((t) => t.id === talentId);
-  if (!talent) return { title: 'Talent not found — HoloSphere' };
+  if (!talent) return { title: dict.meta.talentNotFound };
   return {
-    title: `${talent.name} — HoloSphere Analytics`,
-    description: `Streaming analytics for ${talent.name}: airtime, content mix, top games, and frequent collaborators.`,
+    title: `${talent.name} — ${dict.meta.talentTitleSuffix}`,
+    description: fill(dict.meta.talentDescription, { name: talent.name }),
+    alternates: localeAlternates(locale, `/analytics/${talentId}`),
   };
 }
 
@@ -44,7 +56,11 @@ const cardClass = 'rounded-2xl border border-white/10 bg-white/[0.03] p-6';
 const labelClass = 'text-xs uppercase tracking-wide text-white/50';
 
 export default async function TalentAnalyticsPage({ params }: PageParams) {
-  const { talentId } = await params;
+  const { lang, talentId } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
+  const t = dict.talent;
+
   const { talents, streams } = await getDataset();
   const talent = talents.find((t) => t.id === talentId);
   if (!talent) notFound();
@@ -54,21 +70,21 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
   const stats: { label: string; value: string }[] = [
-    { label: 'Hosted streams', value: `${profile.hostedStreamCount}` },
-    { label: 'Total airtime', value: formatMinutes(profile.hostedMinutes) },
-    { label: 'Avg / stream', value: formatMinutes(profile.avgMinutes) },
-    { label: 'Appearances', value: `${profile.appearanceCount}` },
+    { label: t.statHostedStreams, value: `${profile.hostedStreamCount}` },
+    { label: t.statTotalAirtime, value: formatMinutes(profile.hostedMinutes) },
+    { label: t.statAvgPerStream, value: formatMinutes(profile.avgMinutes) },
+    { label: t.statAppearances, value: `${profile.appearanceCount}` },
   ];
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 bg-[#0b0b14] px-6 py-12 text-white">
       <nav aria-label="Breadcrumb">
         <Link
-          href="/analytics"
+          href={`/${locale}/analytics`}
           data-testid="back-to-analytics"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
         >
-          <span aria-hidden="true">←</span> Back to analytics
+          <span aria-hidden="true">←</span> {t.backToAnalytics}
         </Link>
       </nav>
 
@@ -86,7 +102,7 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
             </span>
             <span>{talent.generation}</span>
             <span aria-hidden="true">·</span>
-            <span>Debuted {talent.debutDate}</span>
+            <span>{fill(t.debuted, { date: talent.debutDate })}</span>
           </p>
         </div>
       </header>
@@ -102,14 +118,14 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
 
       {profile.hostedStreamCount === 0 ? (
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-white/60">
-          No hosted streams recorded for {talent.name} yet — check back as the dataset fills in.
+          {fill(t.noHostedStreams, { name: talent.name })}
         </p>
       ) : (
         <div className="grid gap-8 lg:grid-cols-2">
           <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">Content mix</h2>
+            <h2 className="mb-1 text-xl font-semibold">{t.contentMixHeading}</h2>
             <p className="mb-4 text-sm text-white/50">
-              How {talent.name}&apos;s hosted streams split across categories.
+              {fill(t.contentMixSub, { name: talent.name })}
             </p>
             <div
               className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
@@ -146,12 +162,10 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
           </article>
 
           <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">Top games &amp; topics</h2>
-            <p className="mb-4 text-sm text-white/50">Most-streamed specific titles.</p>
+            <h2 className="mb-1 text-xl font-semibold">{t.topGamesHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">{t.topGamesSub}</p>
             {profile.topGames.length === 0 ? (
-              <p className="py-6 text-center text-sm text-white/50">
-                No specific titles tagged yet.
-              </p>
+              <p className="py-6 text-center text-sm text-white/50">{t.topGamesEmpty}</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {profile.topGames.map((g) => (
@@ -168,24 +182,26 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
           </article>
 
           <article className={`${cardClass} lg:col-span-2`}>
-            <h2 className="mb-1 text-xl font-semibold">Activity over time</h2>
+            <h2 className="mb-1 text-xl font-semibold">{t.activityHeading}</h2>
             <p className="mb-4 text-sm text-white/50">
-              {talent.name}&apos;s hosted streams, stacked by category.
+              {fill(t.activitySub, { name: talent.name })}
             </p>
             <GameCategoryTrends streams={hostedStreams} />
           </article>
 
           <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">Frequent collaborators</h2>
-            <p className="mb-4 text-sm text-white/50">Talents {talent.name} streams with most.</p>
+            <h2 className="mb-1 text-xl font-semibold">{t.collaboratorsHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.collaboratorsSub, { name: talent.name })}
+            </p>
             {profile.collaborators.length === 0 ? (
-              <p className="py-6 text-center text-sm text-white/50">No collaborations recorded.</p>
+              <p className="py-6 text-center text-sm text-white/50">{t.collaboratorsEmpty}</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {profile.collaborators.map((c) => (
                   <li key={c.talentId}>
                     <Link
-                      href={`/analytics/${c.talentId}`}
+                      href={`/${locale}/analytics/${c.talentId}`}
                       data-testid={`collaborator-${c.talentId}`}
                       className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-white/5"
                     >
@@ -196,7 +212,7 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
                       />
                       <span className="flex-1 text-sm text-white/90">{c.name}</span>
                       <span className="text-xs tabular-nums text-white/50">
-                        {c.sharedStreams} {c.sharedStreams === 1 ? 'stream' : 'streams'}
+                        {c.sharedStreams} {c.sharedStreams === 1 ? t.streamOne : t.streamOther}
                       </span>
                     </Link>
                   </li>
@@ -206,8 +222,8 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
           </article>
 
           <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">Celebrations</h2>
-            <p className="mb-4 text-sm text-white/50">Upcoming birthday and debut anniversary.</p>
+            <h2 className="mb-1 text-xl font-semibold">{t.celebrationsHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">{t.celebrationsSub}</p>
             <CelebrationCalendar talents={[talent]} horizonDays={366} />
           </article>
         </div>

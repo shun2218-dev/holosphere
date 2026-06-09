@@ -2,7 +2,15 @@ import { expect, test } from '@playwright/test';
 
 test.describe('HoloSphere dashboard', () => {
   test.beforeEach(async ({ page }) => {
+    // Visit the locale-prefixed home directly so the suite doesn't depend on
+    // Accept-Language negotiation in the proxy.
+    await page.goto('/en');
+  });
+
+  test('redirects a locale-less path to a prefixed locale', async ({ page }) => {
     await page.goto('/');
+    await expect(page).toHaveURL(/\/(en|ja)$/);
+    await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
   });
 
   test('renders the header and both visualizations', async ({ page }) => {
