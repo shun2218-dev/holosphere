@@ -86,6 +86,18 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('sends the full prompt and returns metadata when the first attempt is not blocked', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractStreamMetadata(video, 'pekora', roster, opts);
+
+    expect(result).toEqual({ participantIds: ['x'], tags: ['other'] });
+    // No content block → no fallback: exactly one request, description intact.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain(DESCRIPTION);
+  });
+
   it('retries once title-only when the first attempt is content-blocked', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(valid);
     vi.stubGlobal('fetch', fetchMock);
