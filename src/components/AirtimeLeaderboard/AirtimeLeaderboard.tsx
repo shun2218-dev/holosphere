@@ -88,7 +88,8 @@ export function AirtimeLeaderboard({
               href={`/analytics/${entry.talentId}`}
               data-testid={`leaderboard-link-${entry.talentId}`}
               className="w-28 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
-              title={`View ${entry.name}'s analytics`}
+              title={entry.name}
+              aria-label={`View ${entry.name}'s analytics`}
             >
               {entry.name}
             </Link>

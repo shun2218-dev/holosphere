@@ -160,7 +160,10 @@ export function GameCategoryTrends({
     if (!container) return;
     const cRect = container.getBoundingClientRect();
     const half = 100; // half the hover card width (w-50 = 12.5rem = 200px)
-    setHover({ idx, x: clamp(event.clientX - cRect.left, half, cRect.width - half) });
+    // Snap the card to the bucket's screen x (not the raw cursor) so it stays
+    // centered over the dashed guide line even when the chart is scrolled.
+    const bucketX = plot.left + (idx / (n - 1)) * plot.width;
+    setHover({ idx, x: clamp(bucketX - cRect.left, half, cRect.width - half) });
   };
 
   const metricLabel = metric === 'streams' ? 'streams' : 'live-minutes';
