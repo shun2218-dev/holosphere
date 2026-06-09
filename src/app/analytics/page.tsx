@@ -4,6 +4,7 @@ import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
+import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { InfoTooltip } from '@/components/InfoTooltip/InfoTooltip';
 import { getDataset } from '@/db/queries';
 
@@ -48,6 +49,26 @@ export default async function AnalyticsPage() {
           </div>
           <p className={subClass}>Weekday × hour-of-day stream activity, in Japan Standard Time.</p>
           <ActivityHeatmap streams={streams} />
+        </article>
+
+        <article className={`${cardClass} lg:col-span-2`}>
+          <div className="flex items-center gap-2">
+            <h2 className={headingClass}>Game &amp; Category Trends</h2>
+            <InfoTooltip label="How to read the category trends">
+              <p className="mb-2 text-sm font-semibold text-white">
+                How does the stream mix shift?
+              </p>
+              <ul className="space-y-1.5">
+                <li>Each band is a stream category; band height is its share of activity.</li>
+                <li>Toggle streams vs live-minutes, and the time granularity.</li>
+                <li>Hover a point to read the exact per-category breakdown.</li>
+              </ul>
+            </InfoTooltip>
+          </div>
+          <p className={subClass}>
+            How hololive&apos;s content mix evolves over time, stacked by stream category.
+          </p>
+          <GameCategoryTrends streams={streams} />
         </article>
 
         <article className={cardClass}>

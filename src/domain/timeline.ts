@@ -1,6 +1,7 @@
+import { bucketKey, bucketStart, type Granularity } from './buckets';
 import type { Stream } from './types';
 
-export type Granularity = 'day' | 'week' | 'month' | 'year';
+export type { Granularity };
 
 export interface TimeBucket {
   /**
@@ -21,42 +22,6 @@ export interface Timeline {
   buckets: TimeBucket[];
   /** Largest `total` across buckets — handy for normalizing bar heights. */
   maxTotal: number;
-}
-
-const pad = (n: number): string => String(n).padStart(2, '0');
-
-/** Start-of-day in UTC for the given instant. */
-function startOfUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
-/** Monday-based start-of-week in UTC (ISO week convention). */
-function startOfUtcWeek(d: Date): Date {
-  const day = startOfUtcDay(d);
-  const weekday = (day.getUTCDay() + 6) % 7; // Mon=0 … Sun=6
-  day.setUTCDate(day.getUTCDate() - weekday);
-  return day;
-}
-
-function bucketStart(date: Date, granularity: Granularity): Date {
-  switch (granularity) {
-    case 'day':
-      return startOfUtcDay(date);
-    case 'week':
-      return startOfUtcWeek(date);
-    case 'month':
-      return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
-    case 'year':
-      return new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  }
-}
-
-function bucketKey(start: Date, granularity: Granularity): string {
-  const y = start.getUTCFullYear();
-  const m = pad(start.getUTCMonth() + 1);
-  if (granularity === 'year') return `${y}`;
-  if (granularity === 'month') return `${y}-${m}`;
-  return `${y}-${m}-${pad(start.getUTCDate())}`;
 }
 
 /**

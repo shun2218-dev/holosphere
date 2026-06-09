@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
@@ -83,9 +84,15 @@ export function AirtimeLeaderboard({
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: entry.color }}
             />
-            <span className="w-28 shrink-0 truncate text-sm text-white/90" title={entry.name}>
+            <Link
+              href={`/analytics/${entry.talentId}`}
+              data-testid={`leaderboard-link-${entry.talentId}`}
+              className="w-28 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+              title={entry.name}
+              aria-label={`View ${entry.name}'s analytics`}
+            >
               {entry.name}
-            </span>
+            </Link>
             <span className="relative h-5 flex-1 overflow-hidden rounded bg-white/[0.06]">
               <span
                 className="absolute inset-y-0 left-0 rounded"
