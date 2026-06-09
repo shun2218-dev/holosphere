@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildCollaborationGraph } from '@/domain/graph';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { CollaborationGraph } from './CollaborationGraph';
 
@@ -67,6 +69,22 @@ describe('<CollaborationGraph />', () => {
     // Leaving hides the details card again (graph unobstructed at rest).
     fireEvent.mouseLeave(screen.getByTestId('graph-node-pekora'));
     expect(screen.queryByTestId('graph-info-card')).not.toBeInTheDocument();
+  });
+
+  it('renders English chrome by default and the dictionary labels when provided', () => {
+    const { rerender } = render(<CollaborationGraph graph={graph} />);
+    // Default (no labels prop) falls back to the English strings.
+    expect(screen.getByText(en.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    expect(screen.getByText(en.collaborationGraph.show)).toBeInTheDocument();
+    expect(screen.getByTestId('graph-legend')).toHaveTextContent(
+      en.collaborationGraph.legendLineThickness,
+    );
+
+    rerender(<CollaborationGraph graph={graph} labels={ja.collaborationGraph} />);
+    // Localized labels flow through to chrome and the interpolated aria-label.
+    expect(screen.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    expect(screen.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /コラボネットワーク/ })).toBeInTheDocument();
   });
 
   it('exposes a named group rather than an atomic image so nodes stay reachable', () => {

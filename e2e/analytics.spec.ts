@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Analytics dashboard', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/analytics');
+    await page.goto('/en/analytics');
   });
 
   test('renders the header and all dashboard panels', async ({ page }) => {

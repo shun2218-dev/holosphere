@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildCollaborationGraph } from '@/domain/graph';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { CollaborationGraph } from './CollaborationGraph';
 
@@ -37,6 +38,17 @@ export const Default: Story = {
 
 export const EmptyDataset: Story = {
   args: { graph: buildCollaborationGraph([], []) },
+};
+
+/** The same graph with the Japanese dictionary's labels wired in. */
+export const Japanese: Story = {
+  args: { graph, labels: ja.collaborationGraph },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The advanced-settings disclosure shows the localized label.
+    await expect(canvas.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    await expect(canvas.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
+  },
 };
 
 export const SelectsTalentOnClick: Story = {
