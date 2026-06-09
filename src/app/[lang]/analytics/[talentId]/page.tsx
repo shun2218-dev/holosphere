@@ -8,7 +8,7 @@ import { getDataset, getTalents } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildTalentProfile } from '@/domain/talent-profile';
 import { BRANCH_LABELS } from '@/domain/types';
-import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
 interface PageParams {
@@ -41,6 +41,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   return {
     title: `${talent.name} — ${dict.meta.talentTitleSuffix}`,
     description: fill(dict.meta.talentDescription, { name: talent.name }),
+    alternates: localeAlternates(locale, `/analytics/${talentId}`),
   };
 }
 

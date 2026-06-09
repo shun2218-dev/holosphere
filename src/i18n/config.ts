@@ -20,3 +20,18 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 export function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
 }
+
+/**
+ * Build the `alternates` block for a page's metadata: a self-canonical URL plus a
+ * full hreflang map (every locale + `x-default`). `pathAfterLocale` is the path
+ * *after* the locale segment — `''` for the home page, `'/analytics'`, etc.
+ */
+export function localeAlternates(locale: Locale, pathAfterLocale = '') {
+  return {
+    canonical: `/${locale}${pathAfterLocale}`,
+    languages: {
+      ...Object.fromEntries(LOCALES.map((l) => [l, `/${l}${pathAfterLocale}`])),
+      'x-default': `/${DEFAULT_LOCALE}${pathAfterLocale}`,
+    },
+  };
+}

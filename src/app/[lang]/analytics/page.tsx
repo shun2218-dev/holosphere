@@ -7,7 +7,7 @@ import { CelebrationCalendar } from '@/components/CelebrationCalendar/Celebratio
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { InfoTooltip } from '@/components/InfoTooltip/InfoTooltip';
 import { getDataset } from '@/db/queries';
-import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
 interface PageParams {
@@ -21,10 +21,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   return {
     title: dict.meta.analyticsTitle,
     description: dict.meta.analyticsDescription,
-    alternates: {
-      canonical: `/${locale}/analytics`,
-      languages: { en: '/en/analytics', ja: '/ja/analytics' },
-    },
+    alternates: localeAlternates(locale, '/analytics'),
   };
 }
 

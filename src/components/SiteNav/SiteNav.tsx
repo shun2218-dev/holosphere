@@ -97,6 +97,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
                 data-testid={`lang-${locale}`}
                 // Persist the choice so a later bare-path visit resolves here.
                 onClick={() => {
+                  // biome-ignore lint/suspicious/noDocumentCookie: a single non-sensitive preference cookie; document.cookie is sync and universally supported, unlike the partially-supported async Cookie Store API.
                   document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000; samesite=lax`;
                 }}
                 className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${

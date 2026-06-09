@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google';
 import { notFound } from 'next/navigation';
 
 import { SiteNav } from '@/components/SiteNav/SiteNav';
-import { isLocale, LOCALES } from '@/i18n/config';
+import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
 import '../globals.css';
@@ -38,11 +38,9 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   return {
     title: dict.meta.rootTitle,
     description: dict.meta.rootDescription,
-    alternates: {
-      canonical: `/${lang}`,
-      // hreflang map so search engines pair the two locale variants.
-      languages: { en: '/en', ja: '/ja' },
-    },
+    // Self-canonical + hreflang map (en, ja, x-default) so search engines pair
+    // the locale variants.
+    alternates: localeAlternates(lang),
   };
 }
 
