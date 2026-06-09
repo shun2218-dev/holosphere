@@ -13,6 +13,13 @@ const dirname =
 //  - "storybook": runs every story as a browser test (Storybook + Playwright).
 // More info: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
+  // Pre-bundle the Next client deps the components import (e.g. `next/link` in the
+  // leaderboard + celebration calendar). Without this, the storybook browser
+  // runner discovers them mid-run, re-optimizes, and reloads a test — a flaky
+  // "Failed to fetch dynamically imported module" on a cold cache (e.g. in CI).
+  optimizeDeps: {
+    include: ['next/link', 'next/navigation'],
+  },
   test: {
     projects: [
       {

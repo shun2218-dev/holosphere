@@ -5,12 +5,33 @@ test.describe('Analytics dashboard', () => {
     await page.goto('/analytics');
   });
 
-  test('renders the header and all four dashboard panels', async ({ page }) => {
+  test('renders the header and all dashboard panels', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
     await expect(page.getByTestId('activity-heatmap')).toBeVisible();
+    await expect(page.getByTestId('category-trends')).toBeVisible();
     await expect(page.getByTestId('branch-matrix')).toBeVisible();
     await expect(page.getByTestId('airtime-leaderboard')).toBeVisible();
     await expect(page.getByTestId('celebration-calendar')).toBeVisible();
+  });
+
+  test('toggling the category-trends metric updates aria-pressed', async ({ page }) => {
+    const minutes = page.getByTestId('trends-metric-minutes');
+    await expect(minutes).toHaveAttribute('aria-pressed', 'false');
+    await minutes.click();
+    await expect(minutes).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('drills down from the leaderboard to a talent page and back', async ({ page }) => {
+    const link = page.getByTestId(/^leaderboard-link-/).first();
+    await expect(link).toBeVisible();
+    await link.click();
+
+    await expect(page).toHaveURL(/\/analytics\/.+/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByTestId('back-to-analytics')).toBeVisible();
+
+    await page.getByTestId('back-to-analytics').click();
+    await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
   });
 
   test('toggling the heatmap metric updates aria-pressed', async ({ page }) => {
