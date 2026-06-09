@@ -130,20 +130,21 @@ export interface ExtractOptions {
 }
 
 /**
- * Ask Gemini for the fuzzy metadata of one video. Returns the raw model output
- * ({participantIds, tags}); the caller is responsible for filtering ids to the
- * roster and for normalising tags (`streamIngestSchema` does the latter at the
- * trust boundary). Throws on a transport error or a blocked/empty response.
+ * Issue one Gemini extraction request and return the raw response. Transient
+ * failures (429 rate limit / 5xx / network) are retried with backoff; a permanent
+ * 4xx is not. A hard-cap 429 (per-day quota) surfaces as a non-retryable HttpError
+ * so the caller's spend-cap/quota abort can stop the run. Content-level outcomes
+ * (a blocked prompt, an empty response) come back in the `GeminiResponse` for the
+ * caller to interpret.
  */
-export async function extractStreamMetadata(
-  video: ExtractInput,
-  hostId: string,
-  roster: Map<string, string>,
-  { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
-): Promise<ExtractedMetadata> {
+async function requestExtraction(
+  promptText: string,
+  apiKey: string,
+  model: string,
+): Promise<GeminiResponse> {
   const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
   const requestBody = JSON.stringify({
-    contents: [{ parts: [{ text: buildExtractionPrompt(video, hostId, roster) }] }],
+    contents: [{ parts: [{ text: promptText }] }],
     generationConfig: {
       temperature: 0,
       responseMimeType: 'application/json',
@@ -153,9 +154,9 @@ export async function extractStreamMetadata(
 
   // Retry transient failures (429 rate limit / 5xx / network) with backoff; a
   // permanent 4xx is not retried. Content-level issues (a blocked prompt, an
-  // empty response) are thrown as non-retryable below so the caller skips the
-  // video instead of re-spending on a doomed prompt.
-  const data = await withRetry(
+  // empty response) are handled by the caller so the video can be skipped instead
+  // of re-spending on a doomed prompt.
+  return withRetry(
     async () => {
       const res = await fetch(url, {
         method: 'POST',
@@ -187,6 +188,33 @@ export async function extractStreamMetadata(
     // Gemini more attempts and a higher ceiling than the default.
     { label: 'gemini', retries: 8, maxMs: 90_000 },
   );
+}
+
+/**
+ * Ask Gemini for the fuzzy metadata of one video. Returns the raw model output
+ * ({participantIds, tags}); the caller is responsible for filtering ids to the
+ * roster and for normalising tags (`streamIngestSchema` does the latter at the
+ * trust boundary). Throws on a transport error or a blocked/empty response.
+ */
+export async function extractStreamMetadata(
+  video: ExtractInput,
+  hostId: string,
+  roster: Map<string, string>,
+  { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
+): Promise<ExtractedMetadata> {
+  let data = await requestExtraction(buildExtractionPrompt(video, hostId, roster), apiKey, model);
+
+  // Content-level block (notably PROHIBITED_CONTENT, which safetySettings can't
+  // turn off): almost always the long EN/ID description boilerplate tripping the
+  // safety filter, not the title. Retry once with the description stripped before
+  // giving up, so we don't drop hundreds of legitimate videos per channel.
+  if (data.promptFeedback?.blockReason) {
+    data = await requestExtraction(
+      buildExtractionPrompt({ title: video.title, description: '' }, hostId, roster),
+      apiKey,
+      model,
+    );
+  }
 
   if (data.promptFeedback?.blockReason) {
     throw new HttpError(422, `Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
