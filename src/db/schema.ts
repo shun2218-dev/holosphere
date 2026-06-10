@@ -71,11 +71,48 @@ export const streams = pgTable(
     }).notNull(),
     durationMin: integer('duration_min').notNull(),
     kind: streamKindEnum('kind').notNull(),
-    /** Free-form tags. A scalar array is fine here — tags are not relational entities. */
+    /**
+     * The *canonical* tags the dashboard reads. Seeded with the LLM's output and
+     * then rewritten in place by the deterministic normalization pipeline
+     * (`src/scripts/normalize-tags.ts`), so spelling variants collapse to one
+     * spelling. A scalar array is fine here — tags are not relational entities.
+     */
     tags: text('tags').array().notNull().default([]),
+    /**
+     * Immutable snapshot of the LLM's *original* tags, taken once before the
+     * normalization pipeline first rewrites `tags`. Never overwritten, so the
+     * canonical `tags` can always be safely rebuilt from this column plus
+     * `tag_aliases`. Empty by default; the pipeline backfills it from `tags` on
+     * its first run.
+     */
+    rawTags: text('raw_tags').array().notNull().default([]),
   },
   // Postgres does not auto-index FK columns; index host lookups + cascade deletes.
   (table) => [index('streams_host_id_idx').on(table.hostId)],
+);
+
+/**
+ * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
+ *
+ * One row per raw tag spelling that resolves to a *different* canonical tag —
+ * the persisted, auditable record of how `streams.raw_tags` were folded into
+ * `streams.tags`. Storing it in the database (not just in the script) means the
+ * canonical `tags` can be rebuilt from `raw_tags` without re-deriving the map.
+ * Plain text keys: tags are values, not relational entities, so there is no FK
+ * to a tags table.
+ */
+export const tagAliases = pgTable(
+  'tag_aliases',
+  {
+    /** The raw tag spelling (NFKC-normalised), e.g. "マイクラ". */
+    alias: text('alias').primaryKey(),
+    /** The canonical spelling it folds into, e.g. "Minecraft". */
+    canonical: text('canonical').notNull(),
+    /** Provenance of the decision: 'bracket' | 'synonym' | 'merge'. */
+    source: text('source').notNull(),
+  },
+  // Reverse lookups ("which raw spellings map to this canonical?") for auditing.
+  (table) => [index('tag_aliases_canonical_idx').on(table.canonical)],
 );
 
 /**
@@ -127,6 +164,7 @@ export const schema = {
   talents,
   streams,
   streamParticipants,
+  tagAliases,
   talentsRelations,
   streamsRelations,
   streamParticipantsRelations,
