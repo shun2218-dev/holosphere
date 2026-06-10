@@ -345,23 +345,27 @@ async function processChannel(
 
   // Quota saver: stop paging the uploads playlist as soon as a whole page is
   // already in the DB — since it's newest-first, every older page is ingested too.
-  // Skipped under --force, which re-extracts everything and so needs every page.
+  // Skipped under --force (re-extracts everything) and under --all: "ENTIRE
+  // history" must not bail at the first already-ingested page, or scattered older
+  // gaps (e.g. Shorts once dropped for sub-minute duration) are never reached. The
+  // dedup gate below still keeps Gemini off videos already in the DB.
   let stoppedEarly = false;
   const videoIds = await listPlaylistVideoIds(uploadsPlaylistId, youtubeApiKey, {
     limit,
-    stopAfterPage: options.force
-      ? undefined
-      : async (pageVideoIds) => {
-          const known = await db
-            .select({ id: streams.id })
-            .from(streams)
-            .where(inArray(streams.id, pageVideoIds));
-          if (known.length === pageVideoIds.length) {
-            stoppedEarly = true;
-            return true;
-          }
-          return false;
-        },
+    stopAfterPage:
+      options.force || options.all
+        ? undefined
+        : async (pageVideoIds) => {
+            const known = await db
+              .select({ id: streams.id })
+              .from(streams)
+              .where(inArray(streams.id, pageVideoIds));
+            if (known.length === pageVideoIds.length) {
+              stoppedEarly = true;
+              return true;
+            }
+            return false;
+          },
   });
   if (stoppedEarly) {
     console.log(
