@@ -11,18 +11,21 @@ import {
   isAddableSeries,
   isHashtag,
   isSafeToMerge,
+  KNOWN_SERIES,
+  normalizeForSearch,
   normalizeTagKey,
   SERIES_HASHTAGS,
   selectSeriesTags,
   type TagPolicy,
 } from './tags';
 
-/** A realistic policy: the real categories, a few blocked names, and the
- *  hashtag allowlist (`#今日のわため`) folded in like the batch script does. */
+/** A realistic policy mirroring what the batch script builds: real categories, a
+ *  few blocked names, the hashtag allowlist, and the known-series list. */
 const policy: TagPolicy = {
   categories: new Map(STREAM_CATEGORIES.map((c) => [normalizeTagKey(c), c])),
   blockedKeys: new Set(['ホロライブ', 'わため', '獅白ぼたん'].map(normalizeTagKey)),
   allowedHashtags: new Set(SERIES_HASHTAGS.map(normalizeTagKey)),
+  knownSeries: KNOWN_SERIES,
 };
 
 describe('extractBracketTags', () => {
@@ -258,7 +261,7 @@ describe('applyNormalization', () => {
   it('adds a recurring bracket series tag the LLM dropped', () => {
     const out = applyNormalization(
       ['singing_stream'],
-      '【WNF】わためぇ Night Fever',
+      '【WNF】weekly stream',
       canonicalizeTag,
       new Set(['WNF']),
       policy,
@@ -313,5 +316,45 @@ describe('applyNormalization', () => {
     expect(applyNormalization(['ホロ金策サバイバル2'], 't', mapped, new Set(), policy)).toEqual([
       'ホロ金策サバイバル2',
     ]);
+  });
+
+  it('adds a KNOWN_SERIES tag the brackets miss (わためぇ Night Fever under 【歌枠】)', () => {
+    const out = applyNormalization(
+      ['singing_stream'],
+      '【歌枠】第２０回！わためぇ Night Fever!! 【角巻わため/ホロライブ４期生】',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['singing_stream', 'わためぇ Night Fever!!']);
+  });
+
+  it('does not duplicate a KNOWN_SERIES tag the stream already carries', () => {
+    const out = applyNormalization(
+      ['singing_stream', 'わためぇ Night Fever!!'],
+      '【歌枠】第２２回！わためぇ Night Fever!!【角巻わため/ホロライブ４期生】',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['singing_stream', 'わためぇ Night Fever!!']);
+  });
+
+  it('does not tag a short that merely mentions the series phrase', () => {
+    const out = applyNormalization(
+      ['shorts'],
+      'わためぇ Night Fever 切り抜き #shorts',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['shorts']);
+  });
+});
+
+describe('normalizeForSearch', () => {
+  it('folds case/width/whitespace so a series phrase matches inside a long title', () => {
+    const title = normalizeForSearch('【歌枠】第１６回！わためぇ Night Fever!! 【角巻わため】');
+    expect(title).toContain(normalizeForSearch('わためぇ Night Fever'));
   });
 });

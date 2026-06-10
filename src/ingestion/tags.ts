@@ -42,6 +42,12 @@
  * filter in either language. Only the curated synonym seed bridges scripts, and
  * only for the handful of titles it explicitly lists.
  *
+ * Finally, a curated `KNOWN_SERIES` list catches recurring series the brackets
+ * structurally miss — where the title fences the name under a *generic* bracket
+ * (`わためぇ Night Fever!!` lives under `【歌枠】`, never `【WNF】`). These are matched
+ * by title substring and their canonical tag is *added* to every in-scope stream,
+ * completing the tagging the LLM applied only intermittently.
+ *
  * Heavy NLP is deliberately avoided — everything here is regex + Unicode-aware
  * string matching + a small curated synonym seed for the cross-script cases that
  * no amount of normalisation can bridge (`マイクラ` ≡ `マインクラフト`).
@@ -135,6 +141,20 @@ export function normalizeTagKey(tag: string): string {
     .trim();
 }
 
+/**
+ * Fold a title (or tag) into a space- and case-insensitive form for *substring*
+ * matching — used by the `KNOWN_SERIES` rule to spot a series phrase inside a
+ * longer title (`【歌枠】第１６回！わためぇ Night Fever!! …` → contains
+ * `わためぇnightfever`). Same NFKC + lower + de-space folding as `normalizeTagKey`,
+ * but without the trailing trim (irrelevant once whitespace is stripped).
+ */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s　]+/g, '');
+}
+
 /** A curated cluster of spellings that all mean the same thing. */
 export interface SynonymGroup {
   /** The canonical (official) spelling every alias collapses to. */
@@ -188,6 +208,20 @@ export function canonicalizeTag(tag: string): string {
 }
 
 /**
+ * A recurring series the bracket heuristic can't catch because its title fences
+ * the name in a *generic* bracket (e.g. `わためぇ Night Fever!!` sits under the
+ * `【歌枠】` category bracket, never `【WNF】`). Detected by title substring instead.
+ */
+export interface KnownSeries {
+  /** The single canonical tag added to every matching, in-scope stream. */
+  canonical: string;
+  /** Identifying substring in `normalizeForSearch` form (e.g. `わためぇnightfever`). */
+  pattern: string;
+  /** When true, streams categorised `shorts` are left untouched (not tag targets). */
+  excludeShorts: boolean;
+}
+
+/**
  * Caller-supplied guardrails that keep the pipeline conservative. Both maps/sets
  * are keyed by `normalizeTagKey` so lookups are width/case-insensitive.
  */
@@ -211,6 +245,13 @@ export interface TagPolicy {
    * (`SERIES_HASHTAGS`.)
    */
   allowedHashtags: ReadonlySet<string>;
+  /**
+   * Curated series detected by *title substring* rather than bracket, for series
+   * the brackets miss (e.g. `わためぇ Night Fever!!`, fenced only by the generic
+   * `【歌枠】`). Each adds its canonical tag to every matching, in-scope stream.
+   * (`KNOWN_SERIES`.)
+   */
+  knownSeries: readonly KnownSeries[];
 }
 
 /** A policy with no guardrails — used by tests that exercise raw behaviour. */
@@ -218,6 +259,7 @@ export const EMPTY_POLICY: TagPolicy = {
   categories: new Map(),
   blockedKeys: new Set(),
   allowedHashtags: new Set(),
+  knownSeries: [],
 };
 
 /**
@@ -262,6 +304,25 @@ export const BRACKET_STOPWORDS: readonly string[] = [
  */
 export const SERIES_HASHTAGS: readonly string[] = [
   '#今日のわため', // Tsunomaki Watame's daily shorts series
+];
+
+/**
+ * Curated recurring series the bracket heuristic can't catch because the title
+ * fences them under a generic `【歌枠】`/`【ゲーム】` bracket rather than a dedicated
+ * one. Matched by `normalizeForSearch` substring; the canonical is the dominant
+ * spelling already in the corpus, so adding it merely *completes* the partial
+ * tagging the LLM left (it dedupes against streams that already carry it).
+ *
+ * `excludeShorts` honours that the same phrase appears in some Shorts that are
+ * NOT part of the series. Extend this list as more under-tagged series surface.
+ */
+export const KNOWN_SERIES: readonly KnownSeries[] = [
+  {
+    // 角巻わための歌枠シリーズ。タイトルは「【歌枠】第NN回！わためぇ Night Fever!!」。
+    canonical: 'わためぇ Night Fever!!',
+    pattern: normalizeForSearch('わためぇ Night Fever'),
+    excludeShorts: true,
+  },
 ];
 
 /** How a raw tag earned its canonical form — recorded for auditing/rebuilds. */
@@ -467,6 +528,18 @@ export function applyNormalization(
   for (const bracket of extractBracketTags(title)) {
     const canonical = resolve(canonicalizeTag(bracket));
     if (seriesCanonicals.has(canonical)) push(canonical);
+  }
+  // Known series the brackets miss: add the canonical when the *title* carries the
+  // series phrase (e.g. `わためぇ Night Fever!!` under `【歌枠】`), completing the
+  // tagging the LLM applied only intermittently. `push` dedupes against streams
+  // that already carry it, so the tag's count converges to the title count.
+  if (policy.knownSeries.length > 0) {
+    const searchTitle = normalizeForSearch(title);
+    const isShort = rawTags.some((tag) => normalizeTagKey(tag) === 'shorts');
+    for (const series of policy.knownSeries) {
+      if (series.excludeShorts && isShort) continue;
+      if (searchTitle.includes(series.pattern)) push(series.canonical);
+    }
   }
   return out;
 }
