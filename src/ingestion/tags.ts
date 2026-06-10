@@ -30,9 +30,23 @@
  *   3. Bracket heuristics ADD, they don't overwrite. A *recurring* `【…】` / `［…］`
  *      string is a high-fidelity event tag the model often drops (`WNF`), so we
  *      surface it — but title brackets are also full of host attributions
- *      (`獅白ぼたん/ホロライブ`), categories, and boilerplate, so a bracket is only
- *      added when it clears the `TagPolicy` noise filter, and it NEVER overrides
- *      an existing tag's spelling (merge canonicals come from the raw tags).
+ *      (`獅白ぼたん/ホロライブ`), categories, social hashtags (`#今日のわため`), and
+ *      boilerplate, so a bracket is only added when it clears the `TagPolicy`
+ *      noise filter, and it NEVER overrides an existing tag's spelling (merge
+ *      canonicals come from the raw tags).
+ *
+ * Two deliberate non-goals: social hashtags (`#…` / `＃…`) are discarded as noise
+ * *except* the curated `SERIES_HASHTAGS` allowlist of genuine recurring series
+ * (`#今日のわため`); and cross-language titles are kept DISTINCT (`モンハンワールド`
+ * and `Monster Hunter` both survive) so the timeline's exact-match chips can
+ * filter in either language. Only the curated synonym seed bridges scripts, and
+ * only for the handful of titles it explicitly lists.
+ *
+ * Finally, a curated `KNOWN_SERIES` list catches recurring series the brackets
+ * structurally miss — where the title fences the name under a *generic* bracket
+ * (`わためぇ Night Fever!!` lives under `【歌枠】`, never `【WNF】`). These are matched
+ * by title substring and their canonical tag is *added* to every in-scope stream,
+ * completing the tagging the LLM applied only intermittently.
  *
  * Heavy NLP is deliberately avoided — everything here is regex + Unicode-aware
  * string matching + a small curated synonym seed for the cross-script cases that
@@ -127,6 +141,20 @@ export function normalizeTagKey(tag: string): string {
     .trim();
 }
 
+/**
+ * Fold a title (or tag) into a space- and case-insensitive form for *substring*
+ * matching — used by the `KNOWN_SERIES` rule to spot a series phrase inside a
+ * longer title (`【歌枠】第１６回！わためぇ Night Fever!! …` → contains
+ * `わためぇnightfever`). Same NFKC + lower + de-space folding as `normalizeTagKey`,
+ * but without the trailing trim (irrelevant once whitespace is stripped).
+ */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s　]+/g, '');
+}
+
 /** A curated cluster of spellings that all mean the same thing. */
 export interface SynonymGroup {
   /** The canonical (official) spelling every alias collapses to. */
@@ -156,6 +184,28 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     canonical: 'Mario Kart',
     aliases: ['マリオカート', 'マリカ', 'マリカー'],
   },
+  {
+    // The specific Switch title, spelled many ways. Kept DISTINCT from the generic
+    // `Mario Kart`, from `Mario Kart World`/`Mario Kart 64` (different games — the
+    // version guard also blocks those: token `8` ≠ `world`/`64`), and from a bare
+    // `Mario Kart 8` (a different release; intentionally not listed).
+    canonical: 'Mario Kart 8 Deluxe',
+    aliases: [
+      'マリオカート8DX',
+      'マリカ8DX',
+      'Mario Kart 8DX',
+      'Mario Kart 8 DX',
+      'マリオカート8 デラックス',
+      'マリオカートDX8',
+      'MK8DX',
+    ],
+  },
+  {
+    // 角巻わための企画。「ギリわる」はその略称。`ギリわるTV`(別番組) / `ギリギリダンス`(別物)
+    // は含めない。版数差はないので安全にまとまる。
+    canonical: 'ギリギリわるくないわため',
+    aliases: ['ギリわる'],
+  },
 ];
 
 /** normalizeTagKey(alias|canonical) → canonical spelling. */
@@ -180,6 +230,20 @@ export function canonicalizeTag(tag: string): string {
 }
 
 /**
+ * A recurring series the bracket heuristic can't catch because its title fences
+ * the name in a *generic* bracket (e.g. `わためぇ Night Fever!!` sits under the
+ * `【歌枠】` category bracket, never `【WNF】`). Detected by title substring instead.
+ */
+export interface KnownSeries {
+  /** The single canonical tag added to every matching, in-scope stream. */
+  canonical: string;
+  /** Identifying substring in `normalizeForSearch` form (e.g. `わためぇnightfever`). */
+  pattern: string;
+  /** When true, streams categorised `shorts` are left untouched (not tag targets). */
+  excludeShorts: boolean;
+}
+
+/**
  * Caller-supplied guardrails that keep the pipeline conservative. Both maps/sets
  * are keyed by `normalizeTagKey` so lookups are width/case-insensitive.
  */
@@ -196,10 +260,29 @@ export interface TagPolicy {
    * series tag — talent names plus `hololive`/`VTuber`/announcement boilerplate.
    */
   blockedKeys: ReadonlySet<string>;
+  /**
+   * `normalizeTagKey()` of the few social hashtags that ARE genuine recurring
+   * series and must survive the blanket hashtag filter (e.g. `#今日のわため`). Any
+   * hashtag not in this allowlist is discarded as social-media noise.
+   * (`SERIES_HASHTAGS`.)
+   */
+  allowedHashtags: ReadonlySet<string>;
+  /**
+   * Curated series detected by *title substring* rather than bracket, for series
+   * the brackets miss (e.g. `わためぇ Night Fever!!`, fenced only by the generic
+   * `【歌枠】`). Each adds its canonical tag to every matching, in-scope stream.
+   * (`KNOWN_SERIES`.)
+   */
+  knownSeries: readonly KnownSeries[];
 }
 
 /** A policy with no guardrails — used by tests that exercise raw behaviour. */
-export const EMPTY_POLICY: TagPolicy = { categories: new Map(), blockedKeys: new Set() };
+export const EMPTY_POLICY: TagPolicy = {
+  categories: new Map(),
+  blockedKeys: new Set(),
+  allowedHashtags: new Set(),
+  knownSeries: [],
+};
 
 /**
  * Generic words that recur inside title brackets but are never a useful *added*
@@ -230,6 +313,38 @@ export const BRACKET_STOPWORDS: readonly string[] = [
   '参加型',
   '視聴者参加型',
   '初見歓迎',
+];
+
+/**
+ * Curated allowlist of social hashtags that are genuine *recurring content
+ * series* (a regular segment/format), not one-off campaign or talent-identity
+ * tags. These survive the blanket hashtag filter; every other `#…` is dropped.
+ *
+ * Deliberately conservative — extend it as more series are confirmed. The caller
+ * folds it into `TagPolicy.allowedHashtags`. Full-width `＃` is handled for free
+ * (NFKC folds it to `#` before the lookup).
+ */
+export const SERIES_HASHTAGS: readonly string[] = [
+  '#今日のわため', // Tsunomaki Watame's daily shorts series
+];
+
+/**
+ * Curated recurring series the bracket heuristic can't catch because the title
+ * fences them under a generic `【歌枠】`/`【ゲーム】` bracket rather than a dedicated
+ * one. Matched by `normalizeForSearch` substring; the canonical is the dominant
+ * spelling already in the corpus, so adding it merely *completes* the partial
+ * tagging the LLM left (it dedupes against streams that already carry it).
+ *
+ * `excludeShorts` honours that the same phrase appears in some Shorts that are
+ * NOT part of the series. Extend this list as more under-tagged series surface.
+ */
+export const KNOWN_SERIES: readonly KnownSeries[] = [
+  {
+    // 角巻わための歌枠シリーズ。タイトルは「【歌枠】第NN回！わためぇ Night Fever!!」。
+    canonical: 'わためぇ Night Fever!!',
+    pattern: normalizeForSearch('わためぇ Night Fever'),
+    excludeShorts: true,
+  },
 ];
 
 /** How a raw tag earned its canonical form — recorded for auditing/rebuilds. */
@@ -327,15 +442,32 @@ export function buildAliasMap(
 }
 
 /**
+ * A social hashtag (`#…` or full-width `＃…`) — usually a campaign/community
+ * handle, not a content tag. NFKC folds the full-width `＃` (U+FF03) to ASCII `#`,
+ * so one prefix check covers both spellings.
+ */
+export function isHashtag(tag: string): boolean {
+  return tag.normalize('NFKC').trim().startsWith('#');
+}
+
+/** A hashtag the pipeline keeps: only those on the policy allowlist survive. */
+const isAllowedHashtag = (tag: string, policy: TagPolicy): boolean =>
+  isHashtag(tag) && policy.allowedHashtags.has(normalizeTagKey(tag));
+
+/**
  * Decide whether a bracket string is clean enough to be *added* to a stream as a
- * recurring-series tag. Rejects empties, over-long fragments, controlled
- * categories (those are added by the LLM, not by us), and the noise that fills
- * Japanese stream titles: host attributions (`talent/ホロライブ`), `hololive` /
- * `VTuber` markers, and any blocked word/talent name from the policy.
+ * recurring-series tag. Rejects empties, over-long fragments, social hashtags
+ * (unless allowlisted in `policy.allowedHashtags`), controlled categories (those
+ * are added by the LLM, not by us), and the noise that fills Japanese stream
+ * titles: host attributions (`talent/ホロライブ`), `hololive` / `VTuber` markers,
+ * and any blocked word/talent name from the policy.
  */
 export function isAddableSeries(display: string, policy: TagPolicy = EMPTY_POLICY): boolean {
   const cleaned = display.normalize('NFKC').trim();
   if (!cleaned || cleaned.length > 30) return false;
+  // Hashtags: only the explicitly allowlisted recurring series survive; that
+  // allowlist also overrides the generic noise filters below (it is curated).
+  if (isHashtag(cleaned)) return isAllowedHashtag(cleaned, policy);
   const key = normalizeTagKey(cleaned);
   if (!key) return false;
   if (policy.categories.has(key)) return false;
@@ -399,6 +531,10 @@ export function applyNormalization(
   const out: string[] = [];
   const seen = new Set<string>();
   const push = (tag: string): void => {
+    // Social hashtags are dropped whatever their source (a raw LLM tag or a
+    // bracket) UNLESS allowlisted as a known recurring series — so only curated
+    // hashtags like `#今日のわため` can reach the canonical `tags`.
+    if (isHashtag(tag) && !isAllowedHashtag(tag, policy)) return;
     const key = normalizeTagKey(tag);
     if (!key || seen.has(key)) return;
     seen.add(key);
@@ -414,6 +550,18 @@ export function applyNormalization(
   for (const bracket of extractBracketTags(title)) {
     const canonical = resolve(canonicalizeTag(bracket));
     if (seriesCanonicals.has(canonical)) push(canonical);
+  }
+  // Known series the brackets miss: add the canonical when the *title* carries the
+  // series phrase (e.g. `わためぇ Night Fever!!` under `【歌枠】`), completing the
+  // tagging the LLM applied only intermittently. `push` dedupes against streams
+  // that already carry it, so the tag's count converges to the title count.
+  if (policy.knownSeries.length > 0) {
+    const searchTitle = normalizeForSearch(title);
+    const isShort = rawTags.some((tag) => normalizeTagKey(tag) === 'shorts');
+    for (const series of policy.knownSeries) {
+      if (series.excludeShorts && isShort) continue;
+      if (searchTitle.includes(series.pattern)) push(series.canonical);
+    }
   }
   return out;
 }

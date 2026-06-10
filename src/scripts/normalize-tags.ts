@@ -59,7 +59,9 @@ import {
   buildAliasMap,
   canonicalizeTag,
   extractBracketTags,
+  KNOWN_SERIES,
   normalizeTagKey,
+  SERIES_HASHTAGS,
   selectSeriesTags,
   type TagPolicy,
 } from '@/ingestion/tags';
@@ -261,6 +263,8 @@ async function main(): Promise<void> {
         ...BRACKET_STOPWORDS.map(normalizeTagKey),
         ...talentRows.map((r) => normalizeTagKey(r.name)),
       ]),
+      allowedHashtags: new Set(SERIES_HASHTAGS.map(normalizeTagKey)),
+      knownSeries: KNOWN_SERIES,
     };
 
     // 2. Analyse: tally raw-tag frequencies + recurring bracket strings, in chunks.

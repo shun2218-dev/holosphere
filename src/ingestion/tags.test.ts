@@ -9,16 +9,23 @@ import {
   extractBracketTags,
   extractVersionTokens,
   isAddableSeries,
+  isHashtag,
   isSafeToMerge,
+  KNOWN_SERIES,
+  normalizeForSearch,
   normalizeTagKey,
+  SERIES_HASHTAGS,
   selectSeriesTags,
   type TagPolicy,
 } from './tags';
 
-/** A realistic policy: the real categories + a couple of talent names to block. */
+/** A realistic policy mirroring what the batch script builds: real categories, a
+ *  few blocked names, the hashtag allowlist, and the known-series list. */
 const policy: TagPolicy = {
   categories: new Map(STREAM_CATEGORIES.map((c) => [normalizeTagKey(c), c])),
   blockedKeys: new Set(['ホロライブ', 'わため', '獅白ぼたん'].map(normalizeTagKey)),
+  allowedHashtags: new Set(SERIES_HASHTAGS.map(normalizeTagKey)),
+  knownSeries: KNOWN_SERIES,
 };
 
 describe('extractBracketTags', () => {
@@ -118,6 +125,38 @@ describe('canonicalizeTag', () => {
   it('leaves an unknown tag untouched (NFKC-trimmed)', () => {
     expect(canonicalizeTag('  ホロ金策サバイバル ')).toBe('ホロ金策サバイバル');
   });
+
+  it('unifies the Mario Kart 8 Deluxe spelling variants', () => {
+    for (const v of [
+      'マリオカート8DX',
+      'マリカ8DX',
+      'Mario Kart 8DX',
+      'マリオカート8 デラックス',
+      'MK8DX',
+    ]) {
+      expect(canonicalizeTag(v)).toBe('Mario Kart 8 Deluxe');
+    }
+  });
+
+  it('unifies the abbreviated ギリわる to its full series name', () => {
+    expect(canonicalizeTag('ギリわる')).toBe('ギリギリわるくないわため');
+  });
+
+  it('keeps genuinely different Mario Kart titles apart (anti-over-merge)', () => {
+    // Different games — must NOT collapse into Mario Kart 8 Deluxe.
+    for (const other of [
+      'Mario Kart World',
+      'マリオカートワールド',
+      'Mario Kart 64',
+      'Mario Kart 8',
+    ]) {
+      expect(canonicalizeTag(other)).toBe(other);
+      expect(isSafeToMerge('Mario Kart 8 Deluxe', other)).toBe(other === 'Mario Kart 8');
+    }
+    // Unrelated lookalikes near ギリわる stay separate.
+    expect(canonicalizeTag('ギリわるTV')).toBe('ギリわるTV');
+    expect(canonicalizeTag('ギリギリダンス')).toBe('ギリギリダンス');
+  });
 });
 
 describe('buildAliasMap', () => {
@@ -192,8 +231,11 @@ describe('isAddableSeries', () => {
     expect(isAddableSeries('ホロライブ', policy)).toBe(false);
   });
 
-  it('rejects a bracket containing a blocked talent name', () => {
-    expect(isAddableSeries('#今日のわため', policy)).toBe(false);
+  it('rejects an off-list hashtag but keeps an allowlisted series hashtag', () => {
+    expect(isAddableSeries('#雑談', policy)).toBe(false);
+    expect(isAddableSeries('#生スバル', policy)).toBe(false);
+    expect(isAddableSeries('#今日のわため', policy)).toBe(true); // on SERIES_HASHTAGS
+    expect(isAddableSeries('＃今日のわため', policy)).toBe(true); // full-width ＃ folds to #
   });
 
   it('rejects empty or over-long fragments', () => {
@@ -202,15 +244,26 @@ describe('isAddableSeries', () => {
   });
 });
 
+describe('isHashtag', () => {
+  it('detects half-width and full-width hashtags', () => {
+    expect(isHashtag('#今日のわため')).toBe(true);
+    expect(isHashtag('＃ホロハロウィン')).toBe(true);
+    expect(isHashtag('  #spaced')).toBe(true);
+    expect(isHashtag('Minecraft')).toBe(false);
+  });
+});
+
 describe('selectSeriesTags', () => {
-  it('keeps recurring, noise-free series and drops everything else', () => {
+  it('keeps recurring noise-free series + allowlisted hashtags, drops the rest', () => {
     const stats = new Map([
       ['wnf', { display: 'WNF', count: 10 }],
       ['chatting', { display: 'CHATTING', count: 50 }], // category → dropped
       ['獅白ぼたん/ホロライブ', { display: '獅白ぼたん/ホロライブ', count: 30 }], // host → dropped
+      ['#生スバル', { display: '#生スバル', count: 40 }], // off-list hashtag → dropped
+      ['#今日のわため', { display: '#今日のわため', count: 99 }], // allowlisted → kept
       ['rare', { display: 'Rare Event', count: 2 }], // below threshold → dropped
     ]);
-    expect(selectSeriesTags(stats, 5, policy)).toEqual(new Set(['WNF']));
+    expect(selectSeriesTags(stats, 5, policy)).toEqual(new Set(['WNF', '#今日のわため']));
   });
 });
 
@@ -240,7 +293,7 @@ describe('applyNormalization', () => {
   it('adds a recurring bracket series tag the LLM dropped', () => {
     const out = applyNormalization(
       ['singing_stream'],
-      '【WNF】わためぇ Night Fever',
+      '【WNF】weekly stream',
       canonicalizeTag,
       new Set(['WNF']),
       policy,
@@ -259,6 +312,30 @@ describe('applyNormalization', () => {
     expect(out).toEqual(['game']);
   });
 
+  it('drops off-list hashtags from any source but keeps allowlisted ones', () => {
+    // A raw `#` tag is dropped; an allowlisted series hashtag survives.
+    const out = applyNormalization(
+      ['game', '#雑談', '#今日のわため'],
+      'plain title',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['game', '#今日のわため']);
+  });
+
+  it('keeps EN and JP names for the same title distinct (exact-match filtering)', () => {
+    // The bracket adds the JP common name *alongside* the existing EN tag — both kept.
+    const out = applyNormalization(
+      ['game', 'Monster Hunter: World Iceborne'],
+      '【モンハンワールド】配信',
+      canonicalizeTag,
+      new Set(['モンハンワールド']),
+      policy,
+    );
+    expect(out).toEqual(['game', 'Monster Hunter: World Iceborne', 'モンハンワールド']);
+  });
+
   it('keeps numbered variants distinct end-to-end', () => {
     const map = buildAliasMap(
       new Map([
@@ -271,5 +348,45 @@ describe('applyNormalization', () => {
     expect(applyNormalization(['ホロ金策サバイバル2'], 't', mapped, new Set(), policy)).toEqual([
       'ホロ金策サバイバル2',
     ]);
+  });
+
+  it('adds a KNOWN_SERIES tag the brackets miss (わためぇ Night Fever under 【歌枠】)', () => {
+    const out = applyNormalization(
+      ['singing_stream'],
+      '【歌枠】第２０回！わためぇ Night Fever!! 【角巻わため/ホロライブ４期生】',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['singing_stream', 'わためぇ Night Fever!!']);
+  });
+
+  it('does not duplicate a KNOWN_SERIES tag the stream already carries', () => {
+    const out = applyNormalization(
+      ['singing_stream', 'わためぇ Night Fever!!'],
+      '【歌枠】第２２回！わためぇ Night Fever!!【角巻わため/ホロライブ４期生】',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['singing_stream', 'わためぇ Night Fever!!']);
+  });
+
+  it('does not tag a short that merely mentions the series phrase', () => {
+    const out = applyNormalization(
+      ['shorts'],
+      'わためぇ Night Fever 切り抜き #shorts',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['shorts']);
+  });
+});
+
+describe('normalizeForSearch', () => {
+  it('folds case/width/whitespace so a series phrase matches inside a long title', () => {
+    const title = normalizeForSearch('【歌枠】第１６回！わためぇ Night Fever!! 【角巻わため】');
+    expect(title).toContain(normalizeForSearch('わためぇ Night Fever'));
   });
 });
