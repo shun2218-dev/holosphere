@@ -18,11 +18,13 @@
  *      once) to tally raw-tag frequencies and recurring title-bracket strings.
  *   3. Decide — `buildAliasMap` folds spelling variants into one canonical tag,
  *      guarded by `isSafeToMerge` so numbered sequences (`…サバイバル` vs
- *      `…サバイバル2`) never collapse. Recurring `【…】`/`［…］` brackets win as
- *      high-fidelity canonicals. The map is persisted to `tag_aliases` for audit.
+ *      `…サバイバル2`) never collapse, while the controlled-vocabulary categories
+ *      pass through untouched. Recurring `【…】`/`［…］` strings that clear the noise
+ *      filter (no categories, talent names, or `…/ホロライブ` host tags) become
+ *      addable series tags. The alias map is persisted to `tag_aliases` for audit.
  *   4. Rewrite — stream the corpus again in chunks, mapping each row's `raw_tags`
- *      through the alias map (plus any recurring bracket tag in its title) into a
- *      fresh canonical `tags` array, writing only the rows that actually change.
+ *      through the alias map and *adding* (never overwriting) any recurring series
+ *      tag its title carries, writing only the rows that actually change.
  *
  * Like `src/scripts/seed-historical.ts`, this is a standalone Node script: it
  * builds its own node-postgres Drizzle client from `.env.local` rather than
@@ -37,7 +39,7 @@
  *                             no aliases, no rewrites).
  *   --chunk <n>               Rows per batch for the streaming scans (default 1000).
  *   --bracket-threshold <n>   Min title occurrences for a bracket string to count
- *                             as a recurring series tag (default 3).
+ *                             as a recurring series tag (default 5).
  *   --help                    Show this help.
  *
  * Required env (.env.local): POSTGRES_URL.
@@ -48,21 +50,25 @@ import { asc, gt, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
-import { schema, streams, tagAliases } from '@/db/schema';
+import { schema, streams, tagAliases, talents } from '@/db/schema';
+import { STREAM_CATEGORIES } from '@/domain/tags';
 import {
   type AliasDecision,
   applyNormalization,
+  BRACKET_STOPWORDS,
   buildAliasMap,
   canonicalizeTag,
   extractBracketTags,
   normalizeTagKey,
+  selectSeriesTags,
+  type TagPolicy,
 } from '@/ingestion/tags';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
 const DEFAULT_CHUNK_SIZE = 1000;
-const DEFAULT_BRACKET_THRESHOLD = 3;
+const DEFAULT_BRACKET_THRESHOLD = 5;
 /** Postgres caps bound params per statement (~65535); 3 cols → keep inserts well under. */
 const ALIAS_INSERT_CHUNK = 1000;
 
@@ -246,6 +252,17 @@ async function main(): Promise<void> {
       console.log(`  snapshot: copied tags → raw_tags for ${snapshot.length} stream(s).`);
     }
 
+    // Guardrails: the controlled vocabulary is folded to its official spelling and
+    // never merged; talent names + boilerplate are never re-imported as a series.
+    const talentRows = await db.select({ name: talents.name }).from(talents);
+    const policy: TagPolicy = {
+      categories: new Map(STREAM_CATEGORIES.map((c) => [normalizeTagKey(c), c])),
+      blockedKeys: new Set([
+        ...BRACKET_STOPWORDS.map(normalizeTagKey),
+        ...talentRows.map((r) => normalizeTagKey(r.name)),
+      ]),
+    };
+
     // 2. Analyse: tally raw-tag frequencies + recurring bracket strings, in chunks.
     const tagFreq = new Map<string, number>();
     const bracketTallies = new Map<string, BracketTally>();
@@ -269,15 +286,13 @@ async function main(): Promise<void> {
       }
     });
 
-    // 3. Decide: recurring brackets → authoritative canonicals; build the alias map.
-    const recurringBracketCanonicals: string[] = [];
-    for (const tally of bracketTallies.values()) {
-      if (tally.total >= options.bracketThreshold) {
-        recurringBracketCanonicals.push(dominantSpelling(tally.displays));
-      }
+    // 3. Decide: pick recurring, noise-free bracket series; build the alias map.
+    const bracketStats = new Map<string, { display: string; count: number }>();
+    for (const [key, tally] of bracketTallies) {
+      bracketStats.set(key, { display: dominantSpelling(tally.displays), count: tally.total });
     }
-    const aliasMap = buildAliasMap(tagFreq, recurringBracketCanonicals);
-    const seriesCanonicals = new Set(recurringBracketCanonicals);
+    const seriesCanonicals = selectSeriesTags(bracketStats, options.bracketThreshold, policy);
+    const aliasMap = buildAliasMap(tagFreq, policy);
     // Tags unseen during analysis still resolve via the synonym seed.
     const resolve = (tag: string): string => aliasMap.get(tag)?.canonical ?? canonicalizeTag(tag);
 
@@ -286,6 +301,9 @@ async function main(): Promise<void> {
       `  analysed ${scanned} stream(s): ${tagFreq.size} distinct raw tag(s), ` +
         `${remaps.length} alias remap(s), ${seriesCanonicals.size} recurring bracket series.`,
     );
+    if (options.dryRun && seriesCanonicals.size > 0) {
+      console.log(`  sample series tags: ${[...seriesCanonicals].slice(0, 30).join(', ')}`);
+    }
 
     // 4. Persist the alias map (replace wholesale; it is small and fully re-derivable).
     if (!options.dryRun) {
@@ -314,7 +332,13 @@ async function main(): Promise<void> {
     await scanStreams(db, options.chunkSize, async (rows) => {
       const changed: Array<{ id: string; tags: string[] }> = [];
       for (const row of rows) {
-        const next = applyNormalization(sourceTags(row), row.title, resolve, seriesCanonicals);
+        const next = applyNormalization(
+          sourceTags(row),
+          row.title,
+          resolve,
+          seriesCanonicals,
+          policy,
+        );
         if (next.length === 0 || arraysEqual(next, row.tags)) continue;
         changed.push({ id: row.id, tags: next });
         if (options.dryRun && sampledRewrites < 25) {

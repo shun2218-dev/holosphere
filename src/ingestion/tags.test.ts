@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
+import { STREAM_CATEGORIES } from '@/domain/tags';
+
 import {
   applyNormalization,
   buildAliasMap,
   canonicalizeTag,
   extractBracketTags,
   extractVersionTokens,
+  isAddableSeries,
   isSafeToMerge,
   normalizeTagKey,
+  selectSeriesTags,
+  type TagPolicy,
 } from './tags';
+
+/** A realistic policy: the real categories + a couple of talent names to block. */
+const policy: TagPolicy = {
+  categories: new Map(STREAM_CATEGORIES.map((c) => [normalizeTagKey(c), c])),
+  blockedKeys: new Set(['ホロライブ', 'わため', '獅白ぼたん'].map(normalizeTagKey)),
+};
 
 describe('extractBracketTags', () => {
   it('extracts the exact string inside a 【】 bracket', () => {
@@ -110,7 +121,7 @@ describe('canonicalizeTag', () => {
 });
 
 describe('buildAliasMap', () => {
-  it('folds casing/width variants onto the most frequent spelling', () => {
+  it('folds casing/width variants onto the seeded canonical spelling', () => {
     const map = buildAliasMap(
       new Map([
         ['Minecraft', 10],
@@ -118,7 +129,6 @@ describe('buildAliasMap', () => {
         ['ＭＩＮＥＣＲＡＦＴ', 1],
       ]),
     );
-    // "Minecraft" is in the synonym seed, so that is the chosen canonical.
     expect(map.get('minecraft')?.canonical).toBe('Minecraft');
     expect(map.get('ＭＩＮＥＣＲＡＦＴ')?.canonical).toBe('Minecraft');
   });
@@ -145,43 +155,107 @@ describe('buildAliasMap', () => {
     expect(map.get('ホロ金策サバイバル2')?.canonical).toBe('ホロ金策サバイバル2');
   });
 
-  it('lets a recurring bracket spelling win as the canonical', () => {
-    const map = buildAliasMap(new Map([['wnf', 4]]), ['WNF']);
-    expect(map.get('wnf')?.canonical).toBe('WNF');
-    expect(map.get('wnf')?.source).toBe('bracket');
+  it('protects controlled categories: folds stray casing, never merges into a sub-tag', () => {
+    const map = buildAliasMap(
+      new Map([
+        ['CHATTING', 5],
+        ['chatting', 3],
+        ['3D', 2],
+        ['game', 10],
+      ]),
+      policy,
+    );
+    // Stray casing folds back to the official category spelling…
+    expect(map.get('CHATTING')).toEqual({ canonical: 'chatting', source: 'category' });
+    expect(map.get('3D')).toEqual({ canonical: '3d', source: 'category' });
+    // …and an already-official category is untouched.
+    expect(map.get('game')).toEqual({ canonical: 'game', source: 'category' });
   });
 
   it('marks identity entries (no remap) with their own spelling', () => {
-    const map = buildAliasMap(new Map([['ASMR', 100]]));
-    expect(map.get('ASMR')?.canonical).toBe('ASMR');
+    const map = buildAliasMap(new Map([['Backpack Battles', 100]]));
+    expect(map.get('Backpack Battles')?.canonical).toBe('Backpack Battles');
+  });
+});
+
+describe('isAddableSeries', () => {
+  it('accepts a clean recurring series name', () => {
+    expect(isAddableSeries('WNF', policy)).toBe(true);
+  });
+
+  it('rejects a controlled category', () => {
+    expect(isAddableSeries('chatting', policy)).toBe(false);
+  });
+
+  it('rejects host attributions (slash) and hololive/VTuber markers', () => {
+    expect(isAddableSeries('獅白ぼたん/ホロライブ', policy)).toBe(false);
+    expect(isAddableSeries('ホロライブ', policy)).toBe(false);
+  });
+
+  it('rejects a bracket containing a blocked talent name', () => {
+    expect(isAddableSeries('#今日のわため', policy)).toBe(false);
+  });
+
+  it('rejects empty or over-long fragments', () => {
+    expect(isAddableSeries('   ', policy)).toBe(false);
+    expect(isAddableSeries('a'.repeat(40), policy)).toBe(false);
+  });
+});
+
+describe('selectSeriesTags', () => {
+  it('keeps recurring, noise-free series and drops everything else', () => {
+    const stats = new Map([
+      ['wnf', { display: 'WNF', count: 10 }],
+      ['chatting', { display: 'CHATTING', count: 50 }], // category → dropped
+      ['獅白ぼたん/ホロライブ', { display: '獅白ぼたん/ホロライブ', count: 30 }], // host → dropped
+      ['rare', { display: 'Rare Event', count: 2 }], // below threshold → dropped
+    ]);
+    expect(selectSeriesTags(stats, 5, policy)).toEqual(new Set(['WNF']));
   });
 });
 
 describe('applyNormalization', () => {
-  const resolve = (tag: string): string => canonicalizeTag(tag);
-
   it('rewrites tags through the resolver and de-duplicates by canonical key', () => {
     const out = applyNormalization(
-      ['game', 'マイクラ', 'minecraft'],
+      ['マイクラ', 'minecraft'],
       'plain title',
-      resolve,
+      canonicalizeTag,
       new Set(),
+      policy,
     );
-    expect(out).toEqual(['game', 'Minecraft']);
+    expect(out).toEqual(['Minecraft']);
+  });
+
+  it('protects category tags, folding stray casing to the official spelling', () => {
+    const out = applyNormalization(
+      ['CHATTING', 'マイクラ'],
+      'plain title',
+      canonicalizeTag,
+      new Set(),
+      policy,
+    );
+    expect(out).toEqual(['chatting', 'Minecraft']);
   });
 
   it('adds a recurring bracket series tag the LLM dropped', () => {
     const out = applyNormalization(
       ['singing_stream'],
       '【WNF】わためぇ Night Fever',
-      resolve,
+      canonicalizeTag,
       new Set(['WNF']),
+      policy,
     );
     expect(out).toEqual(['singing_stream', 'WNF']);
   });
 
-  it('does not add a bracket tag that is not a recurring series', () => {
-    const out = applyNormalization(['game'], '【一回限りの企画】title', resolve, new Set(['WNF']));
+  it('never adds a host-attribution bracket, even when present in the title', () => {
+    const out = applyNormalization(
+      ['game'],
+      '【game】【獅白ぼたん/ホロライブ】title',
+      canonicalizeTag,
+      new Set(['WNF']),
+      policy,
+    );
     expect(out).toEqual(['game']);
   });
 
@@ -191,9 +265,10 @@ describe('applyNormalization', () => {
         ['ホロ金策サバイバル', 8],
         ['ホロ金策サバイバル2', 1],
       ]),
+      policy,
     );
     const mapped = (tag: string): string => map.get(tag)?.canonical ?? canonicalizeTag(tag);
-    expect(applyNormalization(['ホロ金策サバイバル2'], 't', mapped, new Set())).toEqual([
+    expect(applyNormalization(['ホロ金策サバイバル2'], 't', mapped, new Set(), policy)).toEqual([
       'ホロ金策サバイバル2',
     ]);
   });

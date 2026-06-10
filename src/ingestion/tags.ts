@@ -6,26 +6,33 @@
  * three ways the controlled-vocabulary normaliser in `@/domain/tags` can't fix,
  * because they live *below* the category layer: spelling drift between languages
  * and scripts (`Minecraft` / `マイクラ` / `マインクラフト`), width/casing noise
- * (`ＷＮＦ` / `WNF` / `wnf`), and event names the model simply omits. We can't
- * fix this in the prompt (LLMs are inconsistent across VTuber brackets) and we
- * must not fix it in the read/view layer (per-request grouping would wreck the
+ * (`ＭＯＬＬＹ` / `Molly`), and event names the model simply omits. We can't fix
+ * this in the prompt (LLMs are inconsistent across VTuber brackets) and we must
+ * not fix it in the read/view layer (per-request grouping would wreck the
  * timeline queries). So the fix is a one-shot, deterministic batch over the
  * already-ingested corpus that maps every raw tag to a single canonical form.
  *
  * This module is the *pure* core of that batch, with NO database or Node
- * dependencies, so every rule is unit-testable in isolation. Two invariants
- * drive the design:
+ * dependencies, so every rule is unit-testable in isolation. Three invariants
+ * drive the design — the latter two were tightened after a dry run over the real
+ * 53k-row corpus showed naive heuristics corrupting categories and importing
+ * host/talent noise from title brackets:
  *
- *   1. Bracket heuristics are authoritative. Japanese titles fence the event /
- *      series name in 【…】 or ［…］ (e.g. `【WNF】わためぇ Night Fever`). A string a
- *      human put inside those brackets is a far more reliable canonical tag than
- *      anything the model inferred, so a *recurring* bracket string wins over a
- *      merge-derived spelling.
- *   2. Merging must never collapse a numbered sequence. `ホロ金策サバイバル` and
+ *   1. Merging must never collapse a numbered sequence. `ホロ金策サバイバル` and
  *      `ホロ金策サバイバル2` are different events; `Splatoon 2` and `Splatoon 3`
  *      are different games. `isSafeToMerge` is the hard guard that keeps any two
- *      tags whose version tokens (numbers / Roman numerals / years) differ apart,
- *      no matter how similar their base names look.
+ *      tags whose version tokens (numbers / Roman numerals / years) differ apart.
+ *   2. The controlled vocabulary is sacred. The fixed `STREAM_CATEGORIES`
+ *      (`game`, `chatting`, `3d`, `shorts`, …) power the timeline's filter chips
+ *      by *exact string*. The pipeline must never merge a category into a sub-tag
+ *      nor re-case it; it only ever folds a stray spelling (`CHATTING`) back to
+ *      the official one (`chatting`). The caller supplies them via `TagPolicy`.
+ *   3. Bracket heuristics ADD, they don't overwrite. A *recurring* `【…】` / `［…］`
+ *      string is a high-fidelity event tag the model often drops (`WNF`), so we
+ *      surface it — but title brackets are also full of host attributions
+ *      (`獅白ぼたん/ホロライブ`), categories, and boilerplate, so a bracket is only
+ *      added when it clears the `TagPolicy` noise filter, and it NEVER overrides
+ *      an existing tag's spelling (merge canonicals come from the raw tags).
  *
  * Heavy NLP is deliberately avoided — everything here is regex + Unicode-aware
  * string matching + a small curated synonym seed for the cross-script cases that
@@ -131,7 +138,7 @@ export interface SynonymGroup {
 /**
  * Cross-script / abbreviation clusters that normalisation alone cannot bridge
  * (`マイクラ` shares no substring with `マインクラフト`). Kept deliberately small
- * and high-confidence — the bracket and merge heuristics handle the long tail;
+ * and high-confidence — the merge heuristic handles the casing/width long tail;
  * this seed exists only for the well-known titles the model spells every which
  * way. Canonical spellings follow the official-name convention the extraction
  * prompt already targets (`Minecraft`, not `マイクラ`).
@@ -146,16 +153,8 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     aliases: ['apex', 'apexlegends', 'エーペックス', 'エーペックスレジェンズ', 'エペ'],
   },
   {
-    canonical: 'Splatoon',
-    aliases: ['スプラトゥーン', 'スプラ'],
-  },
-  {
     canonical: 'Mario Kart',
     aliases: ['マリオカート', 'マリカ', 'マリカー'],
-  },
-  {
-    canonical: 'Tetris',
-    aliases: ['テトリス', 'ぷよぷよテトリス'],
   },
 ];
 
@@ -180,8 +179,61 @@ export function canonicalizeTag(tag: string): string {
   return SYNONYM_LOOKUP.get(normalizeTagKey(cleaned)) ?? cleaned;
 }
 
+/**
+ * Caller-supplied guardrails that keep the pipeline conservative. Both maps/sets
+ * are keyed by `normalizeTagKey` so lookups are width/case-insensitive.
+ */
+export interface TagPolicy {
+  /**
+   * `normalizeTagKey(category)` → the official category spelling. Tags whose key
+   * is here are the controlled vocabulary: they pass straight through to their
+   * canonical spelling, are never merged into a sub-tag, and are never added from
+   * a bracket. (`STREAM_CATEGORIES` from `@/domain/tags`.)
+   */
+  categories: ReadonlyMap<string, string>;
+  /**
+   * `normalizeTagKey()` of words/names that must never be *added* as a bracket
+   * series tag — talent names plus `hololive`/`VTuber`/announcement boilerplate.
+   */
+  blockedKeys: ReadonlySet<string>;
+}
+
+/** A policy with no guardrails — used by tests that exercise raw behaviour. */
+export const EMPTY_POLICY: TagPolicy = { categories: new Map(), blockedKeys: new Set() };
+
+/**
+ * Generic words that recur inside title brackets but are never a useful *added*
+ * series tag: `hololive`/`VTuber` boilerplate, category synonyms (`歌枠`/`雑談`),
+ * and announcement/format scaffolding (`告知`, `ネタバレ`, `参加型`). The pipeline
+ * caller folds these (plus the talent roster) into `TagPolicy.blockedKeys`.
+ */
+export const BRACKET_STOPWORDS: readonly string[] = [
+  'hololive',
+  'ホロライブ',
+  'vtuber',
+  'ブイチューバー',
+  '歌枠',
+  '雑談',
+  'フリートーク',
+  'freetalk',
+  '告知',
+  '重大告知',
+  'お知らせ',
+  '概要欄',
+  'ネタバレ',
+  'ネタバレ注意',
+  'ネタバレあり',
+  '耐久',
+  '凸待ち',
+  'コラボ',
+  'collab',
+  '参加型',
+  '視聴者参加型',
+  '初見歓迎',
+];
+
 /** How a raw tag earned its canonical form — recorded for auditing/rebuilds. */
-export type AliasSource = 'bracket' | 'synonym' | 'merge';
+export type AliasSource = 'category' | 'synonym' | 'merge';
 
 /** The canonical decision for one raw tag. */
 export interface AliasDecision {
@@ -215,33 +267,36 @@ function pickRepresentative(members: ReadonlyArray<{ tag: string; freq: number }
  *
  * @param tagFrequencies  every distinct raw tag (verbatim spelling) → how often
  *                        it occurs. Frequency drives the merge tie-break.
- * @param bracketCanonicals  authoritative spellings harvested from *recurring*
- *                           title brackets; these win over merge-derived ones.
+ * @param policy          guardrails; controlled-vocabulary categories are folded
+ *                        to their official spelling and never merged with sub-tags.
  *
  * The result maps EVERY input tag (identity entries included) to its decision,
  * so the caller can both persist the non-identity rows as aliases and rewrite
- * streams in one pass. Grouping is by `normalizeTagKey(canonicalizeTag(tag))`
- * (digit-preserving), and every assignment is re-checked with `isSafeToMerge`,
- * so a numbered variant can never inherit another entry's spelling.
+ * streams in one pass. Non-category tags are grouped by
+ * `normalizeTagKey(canonicalizeTag(tag))` (digit-preserving) and folded to the
+ * most frequent raw spelling (or a synonym-seed canonical); every assignment is
+ * re-checked with `isSafeToMerge`, so a numbered variant can never inherit
+ * another entry's spelling. Title brackets are deliberately NOT consulted here —
+ * they only ever *add* tags (see `applyNormalization`), never re-case existing ones.
  */
 export function buildAliasMap(
   tagFrequencies: ReadonlyMap<string, number>,
-  bracketCanonicals: readonly string[] = [],
+  policy: TagPolicy = EMPTY_POLICY,
 ): Map<string, AliasDecision> {
-  // 1. Index the authoritative bracket spellings by group key (first spelling wins).
-  const bracketByKey = new Map<string, string>();
-  for (const raw of bracketCanonicals) {
-    const display = raw.normalize('NFKC').trim();
-    const key = normalizeTagKey(display);
-    if (!display || !key || bracketByKey.has(key)) continue;
-    bracketByKey.set(key, display);
-  }
-
-  // 2. Bucket every raw tag by its synonym-aware, digit-preserving group key.
+  const decisions = new Map<string, AliasDecision>();
   const groups = new Map<string, TagGroup>();
+
   for (const [tag, freq] of tagFrequencies) {
     const cleaned = tag.normalize('NFKC').trim();
     if (!cleaned) continue;
+
+    // Controlled vocabulary: fold to the official spelling, never merge it.
+    const category = policy.categories.get(normalizeTagKey(cleaned));
+    if (category !== undefined) {
+      decisions.set(tag, { canonical: category, source: 'category' });
+      continue;
+    }
+
     const synonym = SYNONYM_LOOKUP.get(normalizeTagKey(cleaned));
     const display = synonym ?? cleaned;
     const key = normalizeTagKey(display);
@@ -254,16 +309,13 @@ export function buildAliasMap(
     if (synonym) group.synonymDisplay = synonym;
   }
 
-  // 3. Decide each group's canonical, then assign it to members behind the guard.
-  const decisions = new Map<string, AliasDecision>();
-  for (const [key, group] of groups) {
-    const bracket = bracketByKey.get(key);
-    const canonical = bracket ?? group.synonymDisplay ?? pickRepresentative(group.members);
-    const source: AliasSource = bracket ? 'bracket' : group.synonymDisplay ? 'synonym' : 'merge';
+  for (const group of groups.values()) {
+    const canonical = group.synonymDisplay ?? pickRepresentative(group.members);
+    const source: AliasSource = group.synonymDisplay ? 'synonym' : 'merge';
     for (const { tag } of group.members) {
-      // The guard is belt-and-suspenders: digit-preserving keys already split
-      // numbered variants into separate groups, but never let a mismatched
-      // version token through even if a future synonym/bracket says otherwise.
+      // Belt-and-suspenders: digit-preserving keys already split numbered
+      // variants into separate groups, but never let a mismatched version token
+      // through even if a future synonym says otherwise.
       const safe = isSafeToMerge(tag, canonical);
       decisions.set(tag, {
         canonical: safe ? canonical : tag.normalize('NFKC').trim(),
@@ -272,6 +324,54 @@ export function buildAliasMap(
     }
   }
   return decisions;
+}
+
+/**
+ * Decide whether a bracket string is clean enough to be *added* to a stream as a
+ * recurring-series tag. Rejects empties, over-long fragments, controlled
+ * categories (those are added by the LLM, not by us), and the noise that fills
+ * Japanese stream titles: host attributions (`talent/ホロライブ`), `hololive` /
+ * `VTuber` markers, and any blocked word/talent name from the policy.
+ */
+export function isAddableSeries(display: string, policy: TagPolicy = EMPTY_POLICY): boolean {
+  const cleaned = display.normalize('NFKC').trim();
+  if (!cleaned || cleaned.length > 30) return false;
+  const key = normalizeTagKey(cleaned);
+  if (!key) return false;
+  if (policy.categories.has(key)) return false;
+  if (policy.blockedKeys.has(key)) return false;
+  // Host-attribution signature: a "/" almost always means `name / agency`, and an
+  // embedded hololive/VTuber marker is never a topical series tag.
+  if (cleaned.includes('/')) return false;
+  if (/ホロライブ|hololive|vtuber/i.test(cleaned)) return false;
+  // A bracket that *contains* a blocked talent name (e.g. `#今日のわため`) is noise.
+  for (const blocked of policy.blockedKeys) {
+    if (blocked.length >= 2 && key.includes(blocked)) return false;
+  }
+  return true;
+}
+
+/**
+ * From per-bracket corpus stats, pick the canonical spellings of the *recurring*
+ * series worth surfacing: those seen on at least `threshold` titles that clear
+ * `isAddableSeries`. The chosen spelling is run through the synonym seed so an
+ * added series uses its canonical form.
+ *
+ * @param bracketStats  `normalizeTagKey(bracket)` → `{ display, count }`, where
+ *                      `display` is the dominant spelling chosen by the caller.
+ */
+export function selectSeriesTags(
+  bracketStats: ReadonlyMap<string, { display: string; count: number }>,
+  threshold: number,
+  policy: TagPolicy = EMPTY_POLICY,
+): Set<string> {
+  const series = new Set<string>();
+  for (const { display, count } of bracketStats.values()) {
+    if (count < threshold) continue;
+    if (!isAddableSeries(display, policy)) continue;
+    series.add(canonicalizeTag(display));
+  }
+  return series;
 }
 
 /**
@@ -284,14 +384,17 @@ export function buildAliasMap(
  *
  * @param resolve  raw tag → canonical (typically an alias-map lookup with a
  *                 `canonicalizeTag` fallback for tags unseen during analysis).
- * @param seriesCanonicals  canonical spellings of recurring brackets that are
- *                          allowed to be *added* to a stream from its title.
+ * @param seriesCanonicals  canonical spellings of recurring brackets that may be
+ *                          *added* to a stream from its title (`selectSeriesTags`).
+ * @param policy  controlled-vocabulary categories are passed through to their
+ *                official spelling and are never re-cased by the resolver.
  */
 export function applyNormalization(
   rawTags: readonly string[],
   title: string,
   resolve: (tag: string) => string,
   seriesCanonicals: ReadonlySet<string>,
+  policy: TagPolicy = EMPTY_POLICY,
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -304,10 +407,12 @@ export function applyNormalization(
 
   for (const tag of rawTags) {
     const cleaned = tag.normalize('NFKC').trim();
-    if (cleaned) push(resolve(cleaned));
+    if (!cleaned) continue;
+    const category = policy.categories.get(normalizeTagKey(cleaned));
+    push(category ?? resolve(cleaned));
   }
   for (const bracket of extractBracketTags(title)) {
-    const canonical = resolve(bracket);
+    const canonical = resolve(canonicalizeTag(bracket));
     if (seriesCanonicals.has(canonical)) push(canonical);
   }
   return out;
