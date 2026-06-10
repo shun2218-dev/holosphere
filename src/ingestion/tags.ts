@@ -184,6 +184,28 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     canonical: 'Mario Kart',
     aliases: ['マリオカート', 'マリカ', 'マリカー'],
   },
+  {
+    // The specific Switch title, spelled many ways. Kept DISTINCT from the generic
+    // `Mario Kart`, from `Mario Kart World`/`Mario Kart 64` (different games — the
+    // version guard also blocks those: token `8` ≠ `world`/`64`), and from a bare
+    // `Mario Kart 8` (a different release; intentionally not listed).
+    canonical: 'Mario Kart 8 Deluxe',
+    aliases: [
+      'マリオカート8DX',
+      'マリカ8DX',
+      'Mario Kart 8DX',
+      'Mario Kart 8 DX',
+      'マリオカート8 デラックス',
+      'マリオカートDX8',
+      'MK8DX',
+    ],
+  },
+  {
+    // 角巻わための企画。「ギリわる」はその略称。`ギリわるTV`(別番組) / `ギリギリダンス`(別物)
+    // は含めない。版数差はないので安全にまとまる。
+    canonical: 'ギリギリわるくないわため',
+    aliases: ['ギリわる'],
+  },
 ];
 
 /** normalizeTagKey(alias|canonical) → canonical spelling. */

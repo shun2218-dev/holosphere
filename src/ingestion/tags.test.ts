@@ -125,6 +125,38 @@ describe('canonicalizeTag', () => {
   it('leaves an unknown tag untouched (NFKC-trimmed)', () => {
     expect(canonicalizeTag('  ホロ金策サバイバル ')).toBe('ホロ金策サバイバル');
   });
+
+  it('unifies the Mario Kart 8 Deluxe spelling variants', () => {
+    for (const v of [
+      'マリオカート8DX',
+      'マリカ8DX',
+      'Mario Kart 8DX',
+      'マリオカート8 デラックス',
+      'MK8DX',
+    ]) {
+      expect(canonicalizeTag(v)).toBe('Mario Kart 8 Deluxe');
+    }
+  });
+
+  it('unifies the abbreviated ギリわる to its full series name', () => {
+    expect(canonicalizeTag('ギリわる')).toBe('ギリギリわるくないわため');
+  });
+
+  it('keeps genuinely different Mario Kart titles apart (anti-over-merge)', () => {
+    // Different games — must NOT collapse into Mario Kart 8 Deluxe.
+    for (const other of [
+      'Mario Kart World',
+      'マリオカートワールド',
+      'Mario Kart 64',
+      'Mario Kart 8',
+    ]) {
+      expect(canonicalizeTag(other)).toBe(other);
+      expect(isSafeToMerge('Mario Kart 8 Deluxe', other)).toBe(other === 'Mario Kart 8');
+    }
+    // Unrelated lookalikes near ギリわる stay separate.
+    expect(canonicalizeTag('ギリわるTV')).toBe('ギリわるTV');
+    expect(canonicalizeTag('ギリギリダンス')).toBe('ギリギリダンス');
+  });
 });
 
 describe('buildAliasMap', () => {
