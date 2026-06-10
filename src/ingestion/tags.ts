@@ -30,9 +30,17 @@
  *   3. Bracket heuristics ADD, they don't overwrite. A *recurring* `【…】` / `［…］`
  *      string is a high-fidelity event tag the model often drops (`WNF`), so we
  *      surface it — but title brackets are also full of host attributions
- *      (`獅白ぼたん/ホロライブ`), categories, and boilerplate, so a bracket is only
- *      added when it clears the `TagPolicy` noise filter, and it NEVER overrides
- *      an existing tag's spelling (merge canonicals come from the raw tags).
+ *      (`獅白ぼたん/ホロライブ`), categories, social hashtags (`#今日のわため`), and
+ *      boilerplate, so a bracket is only added when it clears the `TagPolicy`
+ *      noise filter, and it NEVER overrides an existing tag's spelling (merge
+ *      canonicals come from the raw tags).
+ *
+ * Two deliberate non-goals: social hashtags (`#…` / `＃…`) are discarded as noise
+ * *except* the curated `SERIES_HASHTAGS` allowlist of genuine recurring series
+ * (`#今日のわため`); and cross-language titles are kept DISTINCT (`モンハンワールド`
+ * and `Monster Hunter` both survive) so the timeline's exact-match chips can
+ * filter in either language. Only the curated synonym seed bridges scripts, and
+ * only for the handful of titles it explicitly lists.
  *
  * Heavy NLP is deliberately avoided — everything here is regex + Unicode-aware
  * string matching + a small curated synonym seed for the cross-script cases that
@@ -196,10 +204,21 @@ export interface TagPolicy {
    * series tag — talent names plus `hololive`/`VTuber`/announcement boilerplate.
    */
   blockedKeys: ReadonlySet<string>;
+  /**
+   * `normalizeTagKey()` of the few social hashtags that ARE genuine recurring
+   * series and must survive the blanket hashtag filter (e.g. `#今日のわため`). Any
+   * hashtag not in this allowlist is discarded as social-media noise.
+   * (`SERIES_HASHTAGS`.)
+   */
+  allowedHashtags: ReadonlySet<string>;
 }
 
 /** A policy with no guardrails — used by tests that exercise raw behaviour. */
-export const EMPTY_POLICY: TagPolicy = { categories: new Map(), blockedKeys: new Set() };
+export const EMPTY_POLICY: TagPolicy = {
+  categories: new Map(),
+  blockedKeys: new Set(),
+  allowedHashtags: new Set(),
+};
 
 /**
  * Generic words that recur inside title brackets but are never a useful *added*
@@ -230,6 +249,19 @@ export const BRACKET_STOPWORDS: readonly string[] = [
   '参加型',
   '視聴者参加型',
   '初見歓迎',
+];
+
+/**
+ * Curated allowlist of social hashtags that are genuine *recurring content
+ * series* (a regular segment/format), not one-off campaign or talent-identity
+ * tags. These survive the blanket hashtag filter; every other `#…` is dropped.
+ *
+ * Deliberately conservative — extend it as more series are confirmed. The caller
+ * folds it into `TagPolicy.allowedHashtags`. Full-width `＃` is handled for free
+ * (NFKC folds it to `#` before the lookup).
+ */
+export const SERIES_HASHTAGS: readonly string[] = [
+  '#今日のわため', // Tsunomaki Watame's daily shorts series
 ];
 
 /** How a raw tag earned its canonical form — recorded for auditing/rebuilds. */
@@ -327,15 +359,32 @@ export function buildAliasMap(
 }
 
 /**
+ * A social hashtag (`#…` or full-width `＃…`) — usually a campaign/community
+ * handle, not a content tag. NFKC folds the full-width `＃` (U+FF03) to ASCII `#`,
+ * so one prefix check covers both spellings.
+ */
+export function isHashtag(tag: string): boolean {
+  return tag.normalize('NFKC').trim().startsWith('#');
+}
+
+/** A hashtag the pipeline keeps: only those on the policy allowlist survive. */
+const isAllowedHashtag = (tag: string, policy: TagPolicy): boolean =>
+  isHashtag(tag) && policy.allowedHashtags.has(normalizeTagKey(tag));
+
+/**
  * Decide whether a bracket string is clean enough to be *added* to a stream as a
- * recurring-series tag. Rejects empties, over-long fragments, controlled
- * categories (those are added by the LLM, not by us), and the noise that fills
- * Japanese stream titles: host attributions (`talent/ホロライブ`), `hololive` /
- * `VTuber` markers, and any blocked word/talent name from the policy.
+ * recurring-series tag. Rejects empties, over-long fragments, social hashtags
+ * (unless allowlisted in `policy.allowedHashtags`), controlled categories (those
+ * are added by the LLM, not by us), and the noise that fills Japanese stream
+ * titles: host attributions (`talent/ホロライブ`), `hololive` / `VTuber` markers,
+ * and any blocked word/talent name from the policy.
  */
 export function isAddableSeries(display: string, policy: TagPolicy = EMPTY_POLICY): boolean {
   const cleaned = display.normalize('NFKC').trim();
   if (!cleaned || cleaned.length > 30) return false;
+  // Hashtags: only the explicitly allowlisted recurring series survive; that
+  // allowlist also overrides the generic noise filters below (it is curated).
+  if (isHashtag(cleaned)) return isAllowedHashtag(cleaned, policy);
   const key = normalizeTagKey(cleaned);
   if (!key) return false;
   if (policy.categories.has(key)) return false;
@@ -399,6 +448,10 @@ export function applyNormalization(
   const out: string[] = [];
   const seen = new Set<string>();
   const push = (tag: string): void => {
+    // Social hashtags are dropped whatever their source (a raw LLM tag or a
+    // bracket) UNLESS allowlisted as a known recurring series — so only curated
+    // hashtags like `#今日のわため` can reach the canonical `tags`.
+    if (isHashtag(tag) && !isAllowedHashtag(tag, policy)) return;
     const key = normalizeTagKey(tag);
     if (!key || seen.has(key)) return;
     seen.add(key);
