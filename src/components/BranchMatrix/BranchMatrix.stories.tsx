@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
 
 import { BranchMatrix } from './BranchMatrix';
 
@@ -16,7 +17,10 @@ const meta = {
       </div>
     ),
   ],
-  args: { talents: HOLOLIVE_DATASET.talents, streams: HOLOLIVE_DATASET.streams },
+  // The component takes the prebuilt matrices (as the pages compute them server-side).
+  args: {
+    matrixByYear: buildBranchMatrixByYear(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+  },
 } satisfies Meta<typeof BranchMatrix>;
 
 export default meta;

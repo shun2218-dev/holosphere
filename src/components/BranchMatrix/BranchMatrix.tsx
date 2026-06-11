@@ -2,12 +2,17 @@
 
 import { useMemo, useState } from 'react';
 
-import { buildBranchCollabMatrix } from '@/domain/branch-matrix';
-import { BRANCH_LABELS, type Stream, type Talent } from '@/domain/types';
+import type { BranchMatrixByYear } from '@/domain/branch-matrix';
+import { BRANCH_LABELS } from '@/domain/types';
 
 export interface BranchMatrixProps {
-  talents: Talent[];
-  streams: Stream[];
+  /**
+   * Prebuilt all-time + per-year matrices (`buildBranchMatrixByYear`), computed
+   * on the server — the raw stream rows must never cross into the client
+   * payload (at ~70k streams they once bloated the page by tens of MB); each
+   * matrix is a handful of cells.
+   */
+  matrixByYear: BranchMatrixByYear;
   className?: string;
 }
 
@@ -21,34 +26,22 @@ const chipClass = (active: boolean): string =>
     active ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'
   }`;
 
-const yearOf = (startedAt: string): number => new Date(startedAt).getUTCFullYear();
-
 /**
  * Cross-branch collaboration matrix — answers "is the EN × JP wall breaking
- * down?". Aggregation is delegated to `buildBranchCollabMatrix`; this component
- * owns the year filter and the SVG rendering. Off-diagonal (bridge) cells use
- * the fuchsia colour scale; diagonal (intra-branch) cells are shown muted, since
- * intra-branch collabs dominate and would otherwise wash out the cross-branch
- * signal. Counts are printed in-cell, so the matrix is legible without hover.
+ * down?". The all-time and per-year matrices arrive prebuilt (see
+ * `BranchMatrixProps.matrixByYear`); this component owns the year filter and
+ * the SVG rendering. Off-diagonal (bridge) cells use the fuchsia colour scale;
+ * diagonal (intra-branch) cells are shown muted, since intra-branch collabs
+ * dominate and would otherwise wash out the cross-branch signal. Counts are
+ * printed in-cell, so the matrix is legible without hover.
  */
-export function BranchMatrix({ talents, streams, className }: BranchMatrixProps) {
-  const years = useMemo(() => {
-    const set = new Set<number>();
-    for (const s of streams) {
-      const y = yearOf(s.startedAt);
-      if (!Number.isNaN(y)) set.add(y);
-    }
-    return Array.from(set).sort((a, b) => a - b);
-  }, [streams]);
+export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
+  const { years } = matrixByYear;
 
   const [year, setYear] = useState<number | 'all'>('all');
 
-  const filtered = useMemo(
-    () => (year === 'all' ? streams : streams.filter((s) => yearOf(s.startedAt) === year)),
-    [streams, year],
-  );
-
-  const matrix = useMemo(() => buildBranchCollabMatrix(talents, filtered), [talents, filtered]);
+  const matrix =
+    year === 'all' ? matrixByYear.all : (matrixByYear.byYear[year] ?? matrixByYear.all);
 
   // Colour scale uses the off-diagonal max so the cross-branch cells stay legible.
   const offMax = useMemo(() => {

@@ -3,6 +3,7 @@ import { InfoTooltip } from '@/components/InfoTooltip/InfoTooltip';
 import { StreamTimeline } from '@/components/StreamTimeline/StreamTimeline';
 import { getDataset } from '@/db/queries';
 import { buildCollaborationGraph } from '@/domain/graph';
+import { packTimelineStreams } from '@/domain/timeline-wire';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
@@ -17,10 +18,15 @@ export default async function Home({ params }: PageParams) {
   const t = dict.home;
   const b = t.orbit.bullets;
 
-  // Fetched on the server from Vercel Postgres via cached (`use cache`) reads;
-  // the visualizations still receive plain, serializable domain data.
+  // Fetched on the server from Vercel Postgres via cached (`use cache`) reads.
+  // Client components must receive AGGREGATES (or the packed timeline
+  // projection), never the raw stream rows — props to a client component are
+  // serialized into the page payload, and at ~70k streams the raw rows once
+  // bloated this page's prerendered HTML to ~26MB (and tripped V8's string
+  // limit during the build's single-worker prerender).
   const { talents, streams } = await getDataset();
   const graph = buildCollaborationGraph(talents, streams);
+  const timelineWire = packTimelineStreams(streams);
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 bg-[#0b0b14] px-6 py-12 text-white">
@@ -77,7 +83,7 @@ export default async function Home({ params }: PageParams) {
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-white/60">
             {t.streamActivity}
           </h2>
-          <StreamTimeline streams={streams} initialGranularity="month" />
+          <StreamTimeline wire={timelineWire} initialGranularity="month" />
         </article>
       </section>
     </main>

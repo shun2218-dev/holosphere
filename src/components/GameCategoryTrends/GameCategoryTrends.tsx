@@ -5,21 +5,29 @@ import { useMemo, useRef, useState } from 'react';
 import {
   bucketCategoryValue,
   bucketTotal,
-  buildCategoryTrends,
   CATEGORY_COLORS,
   CATEGORY_LABELS,
   type CategoryMetric,
+  type CategoryTrends,
   type Granularity,
 } from '@/domain/category-trends';
-import type { Stream } from '@/domain/types';
+
+/** The granularities the toggle offers — one prebuilt trend set per entry. */
+export type TrendsGranularity = 'week' | 'month' | 'year';
 
 export interface GameCategoryTrendsProps {
-  streams: Stream[];
-  initialGranularity?: Granularity;
+  /**
+   * Prebuilt trends per offered granularity (`buildCategoryTrends`), computed on
+   * the server — the raw stream rows must never cross into the client payload
+   * (at ~70k streams they once bloated the page by tens of MB). Each series is
+   * a few hundred buckets at most.
+   */
+  trendsByGranularity: Record<TrendsGranularity, CategoryTrends>;
+  initialGranularity?: TrendsGranularity;
   className?: string;
 }
 
-const GRANULARITIES: Granularity[] = ['week', 'month', 'year'];
+const GRANULARITIES: TrendsGranularity[] = ['week', 'month', 'year'];
 const METRICS: CategoryMetric[] = ['streams', 'minutes'];
 
 // SVG geometry. The chart renders at intrinsic size and scales responsively via
@@ -69,16 +77,16 @@ function formatBucketTitle(key: string, granularity: Granularity): string {
  * readers get a summary `aria-label` plus a per-category totals table.
  */
 export function GameCategoryTrends({
-  streams,
+  trendsByGranularity,
   initialGranularity = 'month',
   className,
 }: GameCategoryTrendsProps) {
-  const [granularity, setGranularity] = useState<Granularity>(initialGranularity);
+  const [granularity, setGranularity] = useState<TrendsGranularity>(initialGranularity);
   const [metric, setMetric] = useState<CategoryMetric>('streams');
   const [hover, setHover] = useState<{ idx: number; x: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const trends = useMemo(() => buildCategoryTrends(streams, granularity), [streams, granularity]);
+  const trends = trendsByGranularity[granularity];
   const { buckets, categories } = trends;
   const n = buckets.length;
   const max = metric === 'streams' ? trends.maxTotalStreams : trends.maxTotalMinutes;

@@ -36,7 +36,7 @@
  * Set ENV_FILE=.env.production to load a different env file (e.g. to target prod).
  */
 import { config } from 'dotenv';
-import { inArray } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
@@ -119,7 +119,8 @@ const HELP = `Backfill YouTube channels' historical streams into Postgres.
 
   # one channel
   npx tsx src/scripts/seed-historical.ts <channelId|@handle> [options]
-  # every talent that has a registered youtube_channel_id (host = that talent)
+  # every talent that has a registered youtube_channel_id (host = that talent),
+  # fewest-ingested channels first so an interrupted run resumes on the tail
   npx tsx src/scripts/seed-historical.ts [options]
 
   --channel <id|@handle>   Single channel to backfill (or pass as the first argument).
@@ -536,6 +537,26 @@ async function main(): Promise<void> {
     if (targets.length === 0) {
       throw new Error(
         'No channels to backfill: no talent has a youtube_channel_id. Pass a channel id/@handle, or register channel ids first.',
+      );
+    }
+
+    // Resume-friendly sweep order: fewest already-ingested streams first. A run
+    // that dies on the Gemini daily quota then spends the next day's quota on the
+    // unfinished tail instead of re-walking completed channels' full histories
+    // (`--all` re-pages everything per channel). Order is correctness-neutral —
+    // dedup + idempotent upserts — and ties keep roster order (stable sort).
+    if (!options.channel && targets.length > 1) {
+      const countRows = await db
+        .select({ hostId: streams.hostId, ingested: sql<number>`count(*)::int` })
+        .from(streams)
+        .groupBy(streams.hostId);
+      const ingestedByHost = new Map(countRows.map((row) => [row.hostId, row.ingested]));
+      const ingestedOf = (host: string | undefined): number => ingestedByHost.get(host ?? '') ?? 0;
+      targets.sort((a, b) => ingestedOf(a.host) - ingestedOf(b.host));
+      console.log(
+        `Sweep order (fewest ingested first): ${targets
+          .map((t) => `${t.host}(${ingestedOf(t.host)})`)
+          .join(' ')}`,
       );
     }
 
