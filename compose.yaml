@@ -1,0 +1,46 @@
+# Local development stack: Postgres + n8n (ingestion orchestration).
+#
+# Production Vercel Postgres is configured separately (out of scope here).
+# Usage:
+#   docker compose up -d          # start Postgres + n8n (n8n at :5678)
+#   npm run db:migrate            # apply schema
+#   npm run db:seed               # load the fixture
+#   docker compose down           # stop (data persists in the named volumes)
+#   docker compose down -v        # stop and wipe data
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: holosphere-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: holosphere
+    ports:
+      - "5432:5432"
+    volumes:
+      - holosphere-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d holosphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: holosphere-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      NODE_ENV: production
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: Asia/Tokyo
+    volumes:
+      - n8n_data:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  holosphere-pgdata:
+  n8n_data:

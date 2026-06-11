@@ -1,0 +1,238 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+
+import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
+import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
+import { getDataset, getTalents } from '@/db/queries';
+import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
+import { buildTalentProfile } from '@/domain/talent-profile';
+import { BRANCH_LABELS } from '@/domain/types';
+import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { getDictionary } from '@/i18n/get-dictionary';
+
+interface PageParams {
+  params: Promise<{ lang: string; talentId: string }>;
+}
+
+/** Replace `{token}` placeholders in a dictionary string. */
+function fill(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+}
+
+/**
+ * Prerender an oshi page for every talent in the roster, per locale. The `[lang]`
+ * params from the parent segment compose with these, so the build emits
+ * `en × roster` and `ja × roster`. `getTalents()` is the same hourly-cached read
+ * the dashboards use, so this adds no extra DB load.
+ */
+export async function generateStaticParams() {
+  const talents = await getTalents();
+  return talents.map((talent) => ({ talentId: talent.id }));
+}
+
+export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+  const { lang, talentId } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
+  const talents = await getTalents();
+  const talent = talents.find((t) => t.id === talentId);
+  if (!talent) return { title: dict.meta.talentNotFound };
+  return {
+    title: `${talent.name} — ${dict.meta.talentTitleSuffix}`,
+    description: fill(dict.meta.talentDescription, { name: talent.name }),
+    alternates: localeAlternates(locale, `/analytics/${talentId}`),
+  };
+}
+
+function formatMinutes(min: number): string {
+  if (min < 60) return `${min}m`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+const cardClass = 'rounded-2xl border border-white/10 bg-white/[0.03] p-6';
+const labelClass = 'text-xs uppercase tracking-wide text-white/50';
+
+export default async function TalentAnalyticsPage({ params }: PageParams) {
+  const { lang, talentId } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
+  const t = dict.talent;
+
+  const { talents, streams } = await getDataset();
+  const talent = talents.find((t) => t.id === talentId);
+  if (!talent) notFound();
+
+  const profile = buildTalentProfile(talent, talents, streams);
+  const hostedStreams = streams.filter((s) => s.hostId === talent.id);
+  const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
+
+  const stats: { label: string; value: string }[] = [
+    { label: t.statHostedStreams, value: `${profile.hostedStreamCount}` },
+    { label: t.statTotalAirtime, value: formatMinutes(profile.hostedMinutes) },
+    { label: t.statAvgPerStream, value: formatMinutes(profile.avgMinutes) },
+    { label: t.statAppearances, value: `${profile.appearanceCount}` },
+  ];
+
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 bg-[#0b0b14] px-6 py-12 text-white">
+      <nav aria-label="Breadcrumb">
+        <Link
+          href={`/${locale}/analytics`}
+          data-testid="back-to-analytics"
+          className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
+        >
+          <span aria-hidden="true">←</span> {t.backToAnalytics}
+        </Link>
+      </nav>
+
+      <header className="flex flex-wrap items-center gap-4">
+        <span
+          aria-hidden="true"
+          className="h-12 w-12 shrink-0 rounded-full ring-2 ring-white/20"
+          style={{ backgroundColor: talent.color }}
+        />
+        <div className="space-y-1">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{talent.name}</h1>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-white/80">
+              {BRANCH_LABELS[profile.branch]}
+            </span>
+            <span>{talent.generation}</span>
+            <span aria-hidden="true">·</span>
+            <span>{fill(t.debuted, { date: talent.debutDate })}</span>
+          </p>
+        </div>
+      </header>
+
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Key stats">
+        {stats.map((stat) => (
+          <div key={stat.label} className={cardClass} data-testid={`stat-${stat.label}`}>
+            <p className={labelClass}>{stat.label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
+          </div>
+        ))}
+      </section>
+
+      {profile.hostedStreamCount === 0 ? (
+        <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-white/60">
+          {fill(t.noHostedStreams, { name: talent.name })}
+        </p>
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-2">
+          <article className={cardClass}>
+            <h2 className="mb-1 text-xl font-semibold">{t.contentMixHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.contentMixSub, { name: talent.name })}
+            </p>
+            <div
+              className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
+              role="img"
+              aria-label={`Content mix: ${profile.categories
+                .map((c) => `${CATEGORY_LABELS[c.category]} ${c.count}`)
+                .join(', ')}`}
+            >
+              {profile.categories.map((c) => (
+                <div
+                  key={c.category}
+                  style={{
+                    width: `${categoryTotal === 0 ? 0 : (c.count / categoryTotal) * 100}%`,
+                    backgroundColor: CATEGORY_COLORS[c.category],
+                  }}
+                />
+              ))}
+            </div>
+            <ul className="mt-4 flex flex-col gap-2">
+              {profile.categories.map((c) => (
+                <li key={c.category} className="flex items-center gap-2 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                    style={{ backgroundColor: CATEGORY_COLORS[c.category] }}
+                  />
+                  <span className="flex-1 text-white/80">{CATEGORY_LABELS[c.category]}</span>
+                  <span className="tabular-nums text-white/50">
+                    {c.count} · {formatMinutes(c.minutes)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          <article className={cardClass}>
+            <h2 className="mb-1 text-xl font-semibold">{t.topGamesHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">{t.topGamesSub}</p>
+            {profile.topGames.length === 0 ? (
+              <p className="py-6 text-center text-sm text-white/50">{t.topGamesEmpty}</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {profile.topGames.map((g) => (
+                  <li
+                    key={g.tag}
+                    className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm text-white/80"
+                  >
+                    <span>{g.tag}</span>
+                    <span className="tabular-nums text-white/50">×{g.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+
+          <article className={`${cardClass} lg:col-span-2`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.activityHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.activitySub, { name: talent.name })}
+            </p>
+            <GameCategoryTrends streams={hostedStreams} />
+          </article>
+
+          <article className={cardClass}>
+            <h2 className="mb-1 text-xl font-semibold">{t.collaboratorsHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.collaboratorsSub, { name: talent.name })}
+            </p>
+            {profile.collaborators.length === 0 ? (
+              <p className="py-6 text-center text-sm text-white/50">{t.collaboratorsEmpty}</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {profile.collaborators.map((c) => (
+                  <li key={c.talentId}>
+                    <Link
+                      href={`/${locale}/analytics/${c.talentId}`}
+                      data-testid={`collaborator-${c.talentId}`}
+                      className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-white/5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: c.color }}
+                      />
+                      <span className="flex-1 text-sm text-white/90">{c.name}</span>
+                      <span className="text-xs tabular-nums text-white/50">
+                        {c.sharedStreams} {c.sharedStreams === 1 ? t.streamOne : t.streamOther}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+
+          <article className={cardClass}>
+            <h2 className="mb-1 text-xl font-semibold">{t.celebrationsHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">{t.celebrationsSub}</p>
+            <CelebrationCalendar
+              talents={[talent]}
+              horizonDays={366}
+              labels={dict.celebrationCalendar}
+              locale={locale}
+            />
+          </article>
+        </div>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,140 @@
+{
+  "meta": {
+    "rootTitle": "HoloSphere — ホロライブのファンダムデータを可視化",
+    "rootDescription": "ホロライブVTuberファンダムデータのインタラクティブなコラボネットワークと配信アクティビティのタイムライン。",
+    "analyticsTitle": "アナリティクス — HoloSphere",
+    "analyticsDescription": "ホロライブの配信行動アナリティクス：アクティビティヒートマップ、ブランチ間コラボマトリクス、配信時間ランキング、近日中のお祝い。",
+    "talentTitleSuffix": "HoloSphere アナリティクス",
+    "talentDescription": "{name}の配信アナリティクス：配信時間、コンテンツの内訳、よく遊ぶゲーム、頻繁なコラボ相手。",
+    "talentNotFound": "タレントが見つかりません — HoloSphere"
+  },
+  "nav": {
+    "orbit": "オービット",
+    "analytics": "アナリティクス",
+    "language": "言語"
+  },
+  "home": {
+    "tagline": "ホロライブのファンダムデータをインタラクティブに表示 — コラボネットワークをオービットマップとして、配信アクティビティを時系列で。タレントにホバーまたは選択すると、そのコラボをたどれます。",
+    "orbit": {
+      "heading": "コラボレーション・オービット",
+      "tooltipLabel": "コラボレーション・オービットの見方",
+      "tooltipTitle": "このグラフの見方",
+      "bullets": {
+        "ringsTerm": "リング",
+        "ringsText": " — 各軌道はデビュー世代を表します。内側のリングほど古く、外側ほど新しい世代です。",
+        "dotSizeTerm": "ドットの大きさ",
+        "dotSizeText": " — 大きいドットほど多くのコラボ配信に参加しています。",
+        "dotColorTerm": "ドットの色",
+        "dotColorText": " — そのタレントのブランドカラーです。",
+        "linesTerm": "線",
+        "linesText": " — コラボしたタレント同士をつなぎます。太い線ほど多くの配信を共有しています。",
+        "hoverTerm": "ホバーまたは選択",
+        "hoverText": "すると、そのコラボ相手が強調され、その他は薄くなります。",
+        "filters": "ブランチチップまたは詳細設定を使って、表示したいタレントだけに絞り込めます。"
+      }
+    },
+    "streamActivity": "配信アクティビティ"
+  },
+  "analytics": {
+    "title": "アナリティクス",
+    "intro": "ホロライブの配信行動と社会的なつながりをのぞく窓 — いつ配信が始まるか、誰がブランチを越えてコラボするか、誰が最も配信時間を積むか、次に何をお祝いするか。（これらは活動量を示すもので、視聴者数ではありません。）",
+    "liveClock": {
+      "heading": "ライブクロック",
+      "tooltipLabel": "ライブクロックの見方",
+      "tooltipTitle": "ホロライブはいつ配信する？",
+      "bullet1": "各セルは曜日×時間帯のスロットで、JST（日本標準時）です。",
+      "bullet2": "濃いほどその時間に始まった配信が多いことを表します（配信時間で見るには live-minutes に切り替え）。",
+      "bullet3": "セルにホバーすると正確な件数が表示されます。",
+      "sub": "曜日×時間帯の配信アクティビティ（日本標準時）。"
+    },
+    "categoryTrends": {
+      "heading": "ゲーム＆カテゴリの傾向",
+      "tooltipLabel": "カテゴリ傾向の見方",
+      "tooltipTitle": "配信の構成はどう変化する？",
+      "bullet1": "各帯は配信カテゴリで、帯の高さはその活動シェアを表します。",
+      "bullet2": "配信数と配信時間、時間の粒度を切り替えられます。",
+      "bullet3": "ポイントにホバーするとカテゴリごとの正確な内訳が読めます。",
+      "sub": "ホロライブのコンテンツ構成が時間とともにどう変化するか、配信カテゴリ別に積み上げています。"
+    },
+    "crossBranch": {
+      "heading": "ブランチ間コラボ",
+      "tooltipLabel": "コラボマトリクスの見方",
+      "tooltipTitle": "誰がブランチを越えてコラボする？",
+      "bullet1": "対角線以外のセルは、2つのブランチをつなぐコラボ配信を数えます。",
+      "bullet2": "破線の対角線はブランチ内のコラボを数えます。",
+      "bullet3": "年で絞り込むと、混ざり方の変化が見られます。",
+      "sub": "ホロライブの各ブランチの組み合わせをつなぐコラボ配信。"
+    },
+    "celebrations": {
+      "heading": "近日中のお祝い",
+      "sub": "今後30日間の誕生日とデビュー記念日。"
+    },
+    "leaderboard": {
+      "heading": "配信時間ランキング",
+      "sub": "ホストした総配信時間（分）でタレントをランキング — データに視聴者指標がないなかでの、人気の正直な代役です。"
+    }
+  },
+  "talent": {
+    "backToAnalytics": "アナリティクスに戻る",
+    "debuted": "{date} デビュー",
+    "statHostedStreams": "ホスト配信数",
+    "statTotalAirtime": "総配信時間",
+    "statAvgPerStream": "1配信あたり平均",
+    "statAppearances": "出演回数",
+    "noHostedStreams": "{name}のホスト配信はまだ記録されていません — データが揃うまでお待ちください。",
+    "contentMixHeading": "コンテンツの内訳",
+    "contentMixSub": "{name}のホスト配信がカテゴリごとにどう分かれるか。",
+    "topGamesHeading": "よく遊ぶゲーム＆トピック",
+    "topGamesSub": "最も配信された具体的なタイトル。",
+    "topGamesEmpty": "まだ具体的なタイトルがタグ付けされていません。",
+    "activityHeading": "時系列のアクティビティ",
+    "activitySub": "{name}のホスト配信を、カテゴリ別に積み上げています。",
+    "collaboratorsHeading": "頻繁なコラボ相手",
+    "collaboratorsSub": "{name}が最もよく一緒に配信するタレント。",
+    "collaboratorsEmpty": "コラボの記録はありません。",
+    "streamOne": "配信",
+    "streamOther": "配信",
+    "celebrationsHeading": "お祝い",
+    "celebrationsSub": "近日中の誕生日とデビュー記念日。"
+  },
+  "celebrationCalendar": {
+    "loading": "お祝いを読み込み中…",
+    "empty": "今後{days}日間にお祝いはありません。",
+    "today": "今日",
+    "tomorrow": "明日",
+    "inDays": "{days}日後",
+    "birthday": "誕生日",
+    "anniversary": "デビュー{n}周年",
+    "legendBirthday": "誕生日",
+    "legendAnniversary": "デビュー記念日",
+    "bandToday": "今日",
+    "bandWeek": "今後7日間",
+    "bandLater": "それ以降",
+    "axisToday": "今日",
+    "tickDays": "+{n}日",
+    "tickMonths": "+{n}か月",
+    "viewDetails": "詳細を見る",
+    "modalTitle": "近日中のお祝い",
+    "modalSub": "誕生日とデビュー記念日を、近い順に表示。",
+    "close": "閉じる",
+    "timelineAria": "近日中のお祝いのタイムライン",
+    "listAria": "お祝い — {band}",
+    "countOne": "{count}件のお祝い",
+    "countOther": "{count}件のお祝い"
+  },
+  "collaborationGraph": {
+    "show": "表示",
+    "all": "すべて",
+    "none": "なし",
+    "advancedSettings": "詳細設定 — タレント単位で表示を切り替え",
+    "empty": "タレントが選択されていません — ブランチまたはタレントを選んでネットワークを表示してください。",
+    "legendRing": "リング — デビュー世代",
+    "legendDotSize": "ドットの大きさ — コラボ配信数",
+    "legendLineThickness": "線の太さ — 共有した配信数",
+    "generation": "世代",
+    "collaborators": "コラボ相手",
+    "collabStreams": "コラボ配信",
+    "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
+    "nodeAria": "{name} — コラボ相手{degree}名・{streams}配信"
+  }
+}

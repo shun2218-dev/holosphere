@@ -1,36 +1,255 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HoloSphere
 
-## Getting Started
+An interactive UI for visualizing Hololive (VTuber) fandom data — a collaboration
+network rendered as an **orbital map** and a tag-filterable **stream activity timeline**.
 
-First, run the development server:
+Built with Next.js 16 (App Router + Cache Components), React 19, Tailwind CSS v4,
+Vercel Postgres + Drizzle ORM, and TypeScript.
+
+> **New to the visualizations?** See [`docs/visualizations.md`](docs/visualizations.md)
+> for a developer spec of the collaboration graph and the activity timeline.
+
+## Architecture
+
+The guiding rule is a hard split between **domain logic** and **presentation**:
+
+| Layer | Location | Responsibility | Tested by |
+| --- | --- | --- | --- |
+| Domain | `src/domain/` | Pure, framework-free aggregation & geometry (no React, no DOM) | Vitest (`unit`, jsdom) |
+| Data (fixture) | `src/data/` | Canonical sample dataset — seeds the DB, feeds tests & Storybook | — |
+| Persistence | `src/db/` | Drizzle schema + cached (`use cache`) reads mapping Postgres rows → domain models; Server Action mutations | Vitest (mocked DB) |
+| Components | `src/components/` | Thin, accessible SVG/DOM rendering over domain output | Vitest RTL + Storybook play tests |
+| Page | `src/app/` | Server-composed dashboard (async RSC fetching from Postgres) | Playwright E2E |
+
+Key domain modules:
+
+- `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
+- `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
+- `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
+- `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
+- `branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
+- `leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
+- `calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
+
+The homepage (`/`) renders the orbit + timeline; the analytics dashboard
+(`/analytics`) composes the four modules above. Both routes share the same
+hourly-cached `getDataset()` read — the dashboards add no new database load.
+
+Because all geometry/aggregation is pure and deterministic, it is exhaustively
+unit-tested without snapshot fragility.
+
+## Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev            # Next dev server
+npm run build          # Production build
+npm test               # Unit + component tests (Vitest, jsdom)
+npm run test:stories   # Storybook story interaction tests (browser)
+npm run test:all       # Both Vitest projects
+npm run coverage       # Unit coverage
+npm run test:e2e       # Playwright E2E (builds + serves on :3100)
+npm run lint           # Biome lint + format check (CI gate)
+npm run lint:fix       # Biome: apply safe fixes + organize imports
+npm run format         # Biome: format in place
+npm run storybook      # Storybook dev server on :6006
+npm run db:generate    # Generate a Drizzle migration from the schema
+npm run db:migrate     # Apply migrations
+npm run db:seed        # Seed the DB from the fixture
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Linting & formatting
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+[Biome](https://biomejs.dev) is the linter/formatter (config in
+[`biome.json`](biome.json)); `npm run lint` runs in CI ahead of the typecheck.
+It is scoped to `src/`, `e2e/`, `.storybook/`, and root config files, and tuned
+to the house style (single quotes, semicolons, 2-space, trailing commas).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Two recommended rules are intentionally disabled:
 
-## Learn More
+- `style/noNonNullAssertion` — controlled non-null assertions are idiomatic here
+  (e.g. reading a `Map` entry just `set` in the same scope).
+- `a11y/useSemanticElements` — it flags ARIA roles on `<svg>`/`<g>`, which is the
+  correct pattern for the hand-rolled SVG charts. Those charts stay accessible
+  via `role="img"` + `aria-label` and a visually-hidden data `<table>`.
 
-To learn more about Next.js, take a look at the following resources:
+## Local database / development
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Production uses **Vercel Postgres**. For local development [`compose.yaml`](compose.yaml)
+provisions two containers: a **Postgres** database and a self-hosted **n8n**
+instance for the ingestion pipeline. A single `docker compose up -d` starts both:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+docker compose up -d     # start Postgres (:5432) and n8n (:5678)
+npm run db:migrate       # apply the schema
+npm run db:seed          # load the fixture (16 talents / 15 streams)
+npm run dev
+```
 
-## Deploy on Vercel
+n8n is then reachable at **http://localhost:5678** — use it to build and run the
+workflows that POST to the ingestion webhook below. Its workflow data persists in
+the `n8n_data` named volume across container restarts.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Create a `.env.local` with the connection string and the ingestion secret:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+POSTGRES_URL=postgres://postgres:postgres@localhost:5432/holosphere
+INGEST_API_KEY=replace-with-a-long-random-secret
+```
+
+Stop with `docker compose down` (data persists in the named volumes; add `-v` to
+wipe it — this destroys **both** the Postgres data and your saved n8n workflows).
+On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
+in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
+
+## Ingestion webhook
+
+`POST /api/ingest` accepts a single structured `Stream` payload from the external
+automation tool (n8n). It is protected by a static Bearer token (`INGEST_API_KEY`),
+validates the body strictly against the domain model with `zod`, UPSERTs the stream
+and its participation edges in one Drizzle transaction, and invalidates the
+dashboard's streams cache so the next request reflects the new data.
+
+```bash
+curl -X POST http://localhost:3000/api/ingest \
+  -H "Authorization: Bearer $INGEST_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id": "s-100", "title": "Collab Minecraft", "hostId": "pekora",
+    "startedAt": "2024-03-04T11:00:00Z", "durationMin": 180, "kind": "collab",
+    "participantIds": ["pekora", "marine"], "tags": ["minecraft"]
+  }'
+```
+
+Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
+`422` schema validation failure.
+
+## Incremental ingestion in production
+
+New finished streams are picked up automatically by a **GitHub Actions
+scheduler** ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
+every 20 minutes): it GETs `/api/ingestion/channels` and then POSTs
+`/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
+(parallel polls would stampede the Vercel Hobby function limits and the Postgres
+connection pool). All real work — RSS dedup → hydrate → Gemini extract →
+validate → upsert → cache revalidation — happens server-side in the poll
+endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
+(`n8n/incremental-poll.workflow.json`). GitHub Actions (not Vercel Cron) is the
+scheduler because the Hobby plan caps Vercel Cron at once per day.
+
+> Scheduled workflows only fire from the repository's **default branch** — the
+> workflow files must land there before the cron starts ticking.
+
+### Required secrets / variables (GitHub → Settings → Secrets and variables → Actions)
+
+| Name | Used by | Value |
+| --- | --- | --- |
+| `INGEST_API_KEY` (secret) | incremental-ingest | The Bearer token the ingestion endpoints expect (same value as the Vercel env). |
+| `APP_URL` (secret or variable) | incremental-ingest | Deployment origin, e.g. `https://holosphere.example.com` — no trailing slash needed. |
+| `YOUTUBE_API_KEY` (secret) | catchup-sweep | YouTube Data API key for the backfill CLI. |
+| `GEMINI_API_KEY` (secret) | catchup-sweep | Gemini API key for the backfill CLI. |
+| `PROD_POSTGRES_URL` (secret) | catchup-sweep | Production Postgres connection string (the CLI writes over TCP). |
+
+### Catch-up sweep (RSS window)
+
+The poll endpoint only sees each channel's latest ~15 RSS items, so an upload
+burst or a long-pending premiere can age out of the window before it finishes.
+[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) reconciles such gaps
+**weekly** by re-running the existing backfill CLI over every channel's full
+history (`seed-historical.ts --all`, no `--force`): the dedup gate skips every
+already-ingested row (no Gemini cost) and only true gaps are re-attempted.
+
+### Quarantine (doomed videos) & manual override
+
+Gemini occasionally safety-blocks an extraction; the block is content-level and
+**non-deterministic**, so the extractor first walks a retry ladder (description
+stripped, then plain re-attempts). A video that *keeps* failing at the content
+level is recorded in `ingestion_failures` (one row per video, `attempts`
+counter) and **quarantined after 5 failed polls** — `/api/ingestion/poll` then
+skips it (`skippedQuarantined` in the summary) instead of paying Gemini forever.
+A later success clears the marker automatically. Transport/quota errors never
+count toward quarantine.
+
+To force a persistently-blocked video in (deterministic YouTube fields,
+host-only participants, operator tags — no Gemini), clearing its quarantine row:
+
+```bash
+npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
+  --tags game,Minecraft            # ENV_FILE=.env.production to target prod
+```
+
+### Observability
+
+- Each scheduler run prints a per-channel summary line and writes the
+  **aggregate** (ingested / skippedQuarantined / geminiFailed / quotaExhausted /
+  invalid / dbFailed) to the run's step summary.
+- The run **fails** — which triggers GitHub's scheduled-workflow failure
+  notification — when aggregate thresholds are breached (see the `MAX_*` env
+  block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
+  spike, or ≥5 channel polls failing over HTTP.
+- The weekly sweep carries a **liveness check**: it fails if the incremental
+  workflow has no successful run in the last 2 hours (≈6 cadences), catching a
+  silently-disabled schedule (GitHub disables crons after ~60 days of repo
+  inactivity).
+- A "data last updated" surface on the dashboard (max `started_at` / last
+  successful run) is possible future work; the step summaries cover the
+  operational need for now.
+
+### Verifying a full cycle end-to-end
+
+1. Configure the secrets above, then trigger **Actions → Incremental ingest →
+   Run workflow**. The run should poll every channel; any newly-finished VOD
+   shows up as `ingested` with its id in the step summary.
+2. Re-run it immediately: the aggregate must show `ingested: 0` with everything
+   in `skippedExisting` — the dedup gate holds and no Gemini call is re-paid.
+3. Confirm the new stream appears on the dashboard (the ingest revalidates the
+   streams cache, so the next request reflects it).
+4. Optionally trigger **Catch-up sweep** the same way: it should finish with
+   `upserted=0` plus large `skippedExisting` counts unless a real gap existed.
+
+## Git workflow
+
+`main` and `develop` are protected: **direct pushes are prohibited** — all changes
+land via a reviewed Pull Request from a feature branch.
+
+> This repo is private, where GitHub server-side rulesets require Pro. The rule is
+> therefore enforced locally by a tracked `pre-push` hook. After cloning, run:
+>
+> ```bash
+> bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
+> ```
+
+Flow: `feat/*` branch → PR into `develop` → review → squash-merge.
+
+CI (`.github/workflows/ci.yml`) runs typecheck, unit/component tests, Storybook
+story tests, the production build, and Playwright E2E on every PR.
+
+### Release flow
+
+`main` is the production branch: Vercel deploys it, and the scheduled
+workflows (incremental ingest / catch-up sweep) only fire from it. Releases go
+through a release branch:
+
+1. Branch `release/vX.Y.Z` off `develop`.
+2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated
+   **Unreleased** entries in [`CHANGELOG.md`](CHANGELOG.md) under the new
+   version heading. Commit as `chore(release): vX.Y.Z`.
+3. PR `release/vX.Y.Z` → `main`; merge once CI is green. Vercel deploys
+   production from the merge.
+4. Tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes come
+   from the changelog section.
+5. After confirming production is healthy, PR the release branch back into
+   `develop` so the version bump and changelog land there too.
+
+Day to day, every PR into `develop` that changes behavior should add a line
+under **Unreleased** in `CHANGELOG.md`.
+
+## Known limitations
+
+- **Timeline axis is ordinal, not time-proportional.** Empty intervals are
+  omitted, so a multi-week gap renders as a single step. This favors showing
+  observed activity densely; a proportional axis is future work.
+- **Solo/collab is distinguished by color** (with a legend). A pattern/texture
+  encoding would improve the colorblind experience.
+- **Graph node labels** render only on hover/selection to avoid clutter, so they
+  are not always visible to sighted users (the full data is in each node's
+  `aria-label`).

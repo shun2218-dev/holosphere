@@ -1,0 +1,249 @@
+import 'server-only';
+
+import { eq, inArray, sql } from 'drizzle-orm';
+import { revalidateTag } from 'next/cache';
+
+import { db } from '@/db/client';
+import { ingestStream } from '@/db/ingest';
+import { ingestionFailures, streams, talents } from '@/db/schema';
+import { STREAMS_TAG } from '@/db/tags';
+import { isIngestAuthorized } from '@/ingestion/auth';
+import { buildStreamCandidate } from '@/ingestion/candidate';
+import { extractStreamMetadata } from '@/ingestion/extract';
+import {
+  isExtractionContentFailure,
+  isQuarantined,
+  isQuotaExhausted,
+} from '@/ingestion/quarantine';
+import { fetchChannelRssVideoIds, fetchVideoDetails } from '@/ingestion/youtube';
+
+import { streamIngestSchema } from '../../ingest/schema';
+
+/**
+ * `POST /api/ingestion/poll` — incremental ingestion for ONE channel.
+ *
+ * The hybrid split: the scheduler (n8n) handles cron + per-channel fan-out, and
+ * this endpoint owns the actual work — dedup, hydrate, LLM extraction, validate,
+ * upsert — all version-controlled and reusing the same modules as the backfill
+ * CLI. Keeping it to a single channel keeps each invocation small and well under
+ * any serverless time limit.
+ *
+ * Body: `{ channelId: string, videoIds?: string[] }`. When `videoIds` is omitted
+ * the endpoint reads the channel's RSS feed itself (latest ~15), so it works
+ * whether the trigger pre-fetches the feed or just names the channel.
+ */
+
+/** Cap per request so one invocation can't run unbounded Gemini calls (the rest
+ * are picked up on the next poll, since the dedup gate skips what landed). */
+const POLL_MAX_VIDEOS = 12;
+
+const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+interface PollBody {
+  channelId: string;
+  videoIds?: string[];
+}
+
+function parseBody(raw: unknown): PollBody | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const record = raw as Record<string, unknown>;
+  if (typeof record.channelId !== 'string' || record.channelId.trim() === '') return null;
+  let videoIds: string[] | undefined;
+  if (record.videoIds !== undefined) {
+    if (!Array.isArray(record.videoIds) || !record.videoIds.every((v) => typeof v === 'string'))
+      return null;
+    videoIds = record.videoIds as string[];
+  }
+  return { channelId: record.channelId.trim(), videoIds };
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (!isIngestAuthorized(request)) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const youtubeApiKey = process.env.YOUTUBE_API_KEY;
+  const geminiApiKey = process.env.GEMINI_API_KEY;
+  if (!youtubeApiKey || !geminiApiKey) {
+    console.error('[ingestion/poll] YOUTUBE_API_KEY or GEMINI_API_KEY is not configured');
+    return Response.json({ error: 'Server is not configured for polling' }, { status: 503 });
+  }
+
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  const body = parseBody(raw);
+  if (!body) {
+    return Response.json(
+      { error: 'Body must be { channelId: string, videoIds?: string[] }' },
+      { status: 400 },
+    );
+  }
+
+  // The host is deterministic: the talent that owns this channel.
+  const [talent] = await db
+    .select({ id: talents.id })
+    .from(talents)
+    .where(eq(talents.youtubeChannelId, body.channelId))
+    .limit(1);
+  if (!talent) {
+    return Response.json(
+      { error: `No talent is registered for channel "${body.channelId}"` },
+      { status: 404 },
+    );
+  }
+  const hostId = talent.id;
+
+  // Roster = the FK universe used to filter participant ids.
+  const rosterRows = await db.select({ id: talents.id, name: talents.name }).from(talents);
+  const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
+  const rosterIds = new Set(roster.keys());
+
+  // Candidate ids: those the scheduler pulled from RSS, else read the feed here.
+  let candidateIds: string[];
+  try {
+    candidateIds = body.videoIds ?? (await fetchChannelRssVideoIds(body.channelId));
+  } catch (error) {
+    return Response.json(
+      { error: `Could not read the channel feed: ${message(error)}` },
+      { status: 502 },
+    );
+  }
+
+  // Dedup gate: never re-pay Gemini for a stream we already have.
+  const existing =
+    candidateIds.length === 0
+      ? new Set<string>()
+      : new Set(
+          (
+            await db
+              .select({ id: streams.id })
+              .from(streams)
+              .where(inArray(streams.id, candidateIds))
+          ).map((r) => r.id),
+        );
+
+  // Quarantine gate (R6): a video whose extraction keeps content-failing must not
+  // be re-polled forever. Failure markers below the threshold still get retried —
+  // the block is non-deterministic and usually heals on a later cycle.
+  const failureRows =
+    candidateIds.length === 0
+      ? []
+      : await db
+          .select({ videoId: ingestionFailures.videoId, attempts: ingestionFailures.attempts })
+          .from(ingestionFailures)
+          .where(inArray(ingestionFailures.videoId, candidateIds));
+  const failureAttempts = new Map(failureRows.map((r) => [r.videoId, r.attempts]));
+
+  const freshAll = candidateIds.filter((id) => !existing.has(id));
+  const eligible = freshAll.filter((id) => !isQuarantined(failureAttempts.get(id) ?? 0));
+  const fresh = eligible.slice(0, POLL_MAX_VIDEOS);
+
+  const summary = {
+    channelId: body.channelId,
+    hostId,
+    candidates: candidateIds.length,
+    skippedExisting: candidateIds.length - freshAll.length,
+    skippedQuarantined: freshAll.length - eligible.length,
+    deferred: eligible.length - fresh.length,
+    processed: 0,
+    ingested: 0,
+    skippedNotFinished: 0,
+    geminiFailed: 0,
+    quotaExhausted: 0,
+    invalid: 0,
+    dbFailed: 0,
+    ingestedIds: [] as string[],
+  };
+
+  if (fresh.length === 0) {
+    return Response.json(summary);
+  }
+
+  const videos = await fetchVideoDetails(fresh, youtubeApiKey);
+  summary.processed = videos.length;
+
+  for (const video of videos) {
+    // Zero-duration items are live/upcoming/unparseable — not finished streams.
+    if (video.durationMin <= 0 || !video.startedAt) {
+      summary.skippedNotFinished += 1;
+      continue;
+    }
+
+    let meta: Awaited<ReturnType<typeof extractStreamMetadata>>;
+    try {
+      meta = await extractStreamMetadata(video, hostId, roster, {
+        apiKey: geminiApiKey,
+        model: process.env.GEMINI_MODEL,
+      });
+    } catch (error) {
+      summary.geminiFailed += 1;
+      if (isQuotaExhausted(error)) summary.quotaExhausted += 1;
+      console.warn(`[ingestion/poll] extraction failed for ${video.id}: ${message(error)}`);
+      // Only a content-level failure marks the *video* as doomed; transport/quota
+      // errors are environmental and must not push it toward quarantine. The
+      // upsert keys on video_id, so overlapping runs increment idempotently.
+      if (isExtractionContentFailure(error)) {
+        try {
+          await db
+            .insert(ingestionFailures)
+            .values({ videoId: video.id, channelId: body.channelId, reason: message(error) })
+            .onConflictDoUpdate({
+              target: ingestionFailures.videoId,
+              set: {
+                attempts: sql`${ingestionFailures.attempts} + 1`,
+                reason: message(error),
+                lastSeen: sql`now()`,
+              },
+            });
+        } catch (markError) {
+          console.error(
+            `[ingestion/poll] could not record the failure marker for ${video.id}`,
+            markError,
+          );
+        }
+      }
+      continue;
+    }
+
+    const parsed = streamIngestSchema.safeParse(
+      buildStreamCandidate(video, hostId, meta, rosterIds),
+    );
+    if (!parsed.success) {
+      summary.invalid += 1;
+      continue;
+    }
+
+    try {
+      await ingestStream(parsed.data);
+      summary.ingested += 1;
+      summary.ingestedIds.push(parsed.data.id);
+    } catch (error) {
+      summary.dbFailed += 1;
+      console.error(`[ingestion/poll] persist failed for ${video.id}`, error);
+      continue;
+    }
+
+    // The video recovered (the block is non-deterministic) — retire its marker.
+    // Best-effort: a leftover row is inert, since the existing-row dedup wins.
+    if (failureAttempts.has(video.id)) {
+      try {
+        await db.delete(ingestionFailures).where(eq(ingestionFailures.videoId, video.id));
+      } catch (clearError) {
+        console.error(
+          `[ingestion/poll] could not clear the failure marker for ${video.id}`,
+          clearError,
+        );
+      }
+    }
+  }
+
+  // Expire the dashboard's streams cache so new data shows on the next request.
+  if (summary.ingested > 0) revalidateTag(STREAMS_TAG, { expire: 0 });
+
+  return Response.json(summary);
+}

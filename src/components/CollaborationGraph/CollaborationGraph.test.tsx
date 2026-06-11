@@ -1,0 +1,98 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildCollaborationGraph } from '@/domain/graph';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { CollaborationGraph } from './CollaborationGraph';
+
+const graph = buildCollaborationGraph(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams);
+
+// In the fixtures, pekora collaborates with marine/noel/flare/miko but never korone.
+describe('<CollaborationGraph />', () => {
+  it('dims non-collaborators and keeps neighbors lit while a talent is hovered', () => {
+    render(<CollaborationGraph graph={graph} />);
+    const pekora = screen.getByTestId('graph-node-pekora');
+    const marine = screen.getByTestId('graph-node-marine'); // collaborator
+    const korone = screen.getByTestId('graph-node-korone'); // not a collaborator
+
+    expect(pekora.style.opacity).toBe('1');
+    expect(korone.style.opacity).toBe('1');
+
+    fireEvent.mouseEnter(pekora);
+    expect(pekora.style.opacity).toBe('1'); // active node
+    expect(marine.style.opacity).toBe('1'); // neighbor stays lit
+    expect(korone.style.opacity).toBe('0.25'); // non-neighbor dimmed
+
+    fireEvent.mouseLeave(pekora);
+    expect(korone.style.opacity).toBe('1'); // restored
+  });
+
+  it('toggles aria-pressed selection on click', () => {
+    render(<CollaborationGraph graph={graph} />);
+    const pekora = screen.getByTestId('graph-node-pekora');
+
+    expect(pekora).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pekora);
+    expect(pekora).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(pekora);
+    expect(pekora).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('notifies onSelect with the id, then null when the selection is cleared', () => {
+    const onSelect = vi.fn();
+    render(<CollaborationGraph graph={graph} onSelect={onSelect} />);
+    const pekora = screen.getByTestId('graph-node-pekora');
+
+    fireEvent.click(pekora);
+    fireEvent.click(pekora);
+
+    expect(onSelect).toHaveBeenNthCalledWith(1, 'pekora');
+    expect(onSelect).toHaveBeenNthCalledWith(2, null);
+  });
+
+  it('keeps a static legend visible and shows the details card only on hover', () => {
+    render(<CollaborationGraph graph={graph} />);
+
+    // At rest: the legend is always visible, and no overlay card blocks the graph.
+    expect(screen.getByTestId('graph-legend')).toHaveTextContent(/Line thickness/i);
+    expect(screen.queryByTestId('graph-info-card')).not.toBeInTheDocument();
+
+    // Hover a talent → the details card appears with that talent's info.
+    fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
+    const card = screen.getByTestId('graph-info-card');
+    expect(within(card).getByText('Usada Pekora')).toBeInTheDocument();
+    expect(within(card).getByText('Gen 3')).toBeInTheDocument();
+    expect(within(card).getByText('Collaborators')).toBeInTheDocument();
+
+    // Leaving hides the details card again (graph unobstructed at rest).
+    fireEvent.mouseLeave(screen.getByTestId('graph-node-pekora'));
+    expect(screen.queryByTestId('graph-info-card')).not.toBeInTheDocument();
+  });
+
+  it('renders English chrome by default and the dictionary labels when provided', () => {
+    const { rerender } = render(<CollaborationGraph graph={graph} />);
+    // Default (no labels prop) falls back to the English strings.
+    expect(screen.getByText(en.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    expect(screen.getByText(en.collaborationGraph.show)).toBeInTheDocument();
+    expect(screen.getByTestId('graph-legend')).toHaveTextContent(
+      en.collaborationGraph.legendLineThickness,
+    );
+
+    rerender(<CollaborationGraph graph={graph} labels={ja.collaborationGraph} />);
+    // Localized labels flow through to chrome and the interpolated aria-label.
+    expect(screen.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    expect(screen.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /コラボネットワーク/ })).toBeInTheDocument();
+  });
+
+  it('exposes a named group rather than an atomic image so nodes stay reachable', () => {
+    render(<CollaborationGraph graph={graph} />);
+    // The accessible name comes from `aria-label` (not an SVG `<title>`, which
+    // React 19 emits empty during SSR and mismatches on hydration).
+    const group = screen.getByRole('group', { name: /collaboration network/i });
+    expect(group).toHaveAttribute('data-testid', 'collaboration-graph');
+    expect(screen.getByRole('button', { name: /Usada Pekora/ })).toBeInTheDocument();
+  });
+});

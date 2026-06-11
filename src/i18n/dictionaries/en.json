@@ -1,0 +1,140 @@
+{
+  "meta": {
+    "rootTitle": "HoloSphere — Hololive fandom data, visualized",
+    "rootDescription": "Interactive collaboration network and stream activity timeline for Hololive VTuber fandom data.",
+    "analyticsTitle": "Analytics — HoloSphere",
+    "analyticsDescription": "Streaming-behaviour analytics for Hololive: the activity heatmap, cross-branch collaboration matrix, airtime leaderboard, and upcoming celebrations.",
+    "talentTitleSuffix": "HoloSphere Analytics",
+    "talentDescription": "Streaming analytics for {name}: airtime, content mix, top games, and frequent collaborators.",
+    "talentNotFound": "Talent not found — HoloSphere"
+  },
+  "nav": {
+    "orbit": "Orbit",
+    "analytics": "Analytics",
+    "language": "Language"
+  },
+  "home": {
+    "tagline": "An interactive view of Hololive fandom data — the collaboration network as an orbital map, and stream activity over time. Hover or select a talent to trace their collaborations.",
+    "orbit": {
+      "heading": "Collaboration Orbit",
+      "tooltipLabel": "How to read the Collaboration Orbit",
+      "tooltipTitle": "How to read this graph",
+      "bullets": {
+        "ringsTerm": "Rings",
+        "ringsText": " — each orbit is a debut generation; inner rings debuted earlier, outer rings more recently.",
+        "dotSizeTerm": "Dot size",
+        "dotSizeText": " — larger dots took part in more collaboration streams.",
+        "dotColorTerm": "Dot color",
+        "dotColorText": " — the talent's brand color.",
+        "linesTerm": "Lines",
+        "linesText": " — connect talents who have collaborated; thicker lines mean more streams shared.",
+        "hoverTerm": "Hover or select",
+        "hoverText": " a talent to light up their collaborators and dim everyone else.",
+        "filters": "Use the branch chips or Advanced settings to show only the talents you care about."
+      }
+    },
+    "streamActivity": "Stream Activity"
+  },
+  "analytics": {
+    "title": "Analytics",
+    "intro": "A window into Hololive's streaming behaviour and social structure — when talents go live, who collaborates across branches, who logs the most airtime, and what to celebrate next. (These views describe activity, not audience size.)",
+    "liveClock": {
+      "heading": "Live-Clock",
+      "tooltipLabel": "How to read the Live-Clock",
+      "tooltipTitle": "When does Hololive go live?",
+      "bullet1": "Each cell is a weekday × hour-of-day slot, in JST.",
+      "bullet2": "Darker = more streams started then (toggle to live-minutes for airtime).",
+      "bullet3": "Hover a cell for its exact counts.",
+      "sub": "Weekday × hour-of-day stream activity, in Japan Standard Time."
+    },
+    "categoryTrends": {
+      "heading": "Game & Category Trends",
+      "tooltipLabel": "How to read the category trends",
+      "tooltipTitle": "How does the stream mix shift?",
+      "bullet1": "Each band is a stream category; band height is its share of activity.",
+      "bullet2": "Toggle streams vs live-minutes, and the time granularity.",
+      "bullet3": "Hover a point to read the exact per-category breakdown.",
+      "sub": "How hololive's content mix evolves over time, stacked by stream category."
+    },
+    "crossBranch": {
+      "heading": "Cross-Branch Collabs",
+      "tooltipLabel": "How to read the collaboration matrix",
+      "tooltipTitle": "Who collabs across branches?",
+      "bullet1": "Off-diagonal cells count collab streams bridging two branches.",
+      "bullet2": "The dashed diagonal counts intra-branch collabs.",
+      "bullet3": "Filter by year to see how mixing changes over time.",
+      "sub": "Collab streams bridging each pair of hololive branches."
+    },
+    "celebrations": {
+      "heading": "Upcoming Celebrations",
+      "sub": "Birthdays and debut anniversaries in the next 30 days."
+    },
+    "leaderboard": {
+      "heading": "Airtime Leaderboard",
+      "sub": "Talents ranked by total hosted live-minutes — the honest stand-in for popularity when the dataset carries no audience metrics."
+    }
+  },
+  "talent": {
+    "backToAnalytics": "Back to analytics",
+    "debuted": "Debuted {date}",
+    "statHostedStreams": "Hosted streams",
+    "statTotalAirtime": "Total airtime",
+    "statAvgPerStream": "Avg / stream",
+    "statAppearances": "Appearances",
+    "noHostedStreams": "No hosted streams recorded for {name} yet — check back as the dataset fills in.",
+    "contentMixHeading": "Content mix",
+    "contentMixSub": "How {name}'s hosted streams split across categories.",
+    "topGamesHeading": "Top games & topics",
+    "topGamesSub": "Most-streamed specific titles.",
+    "topGamesEmpty": "No specific titles tagged yet.",
+    "activityHeading": "Activity over time",
+    "activitySub": "{name}'s hosted streams, stacked by category.",
+    "collaboratorsHeading": "Frequent collaborators",
+    "collaboratorsSub": "Talents {name} streams with most.",
+    "collaboratorsEmpty": "No collaborations recorded.",
+    "streamOne": "stream",
+    "streamOther": "streams",
+    "celebrationsHeading": "Celebrations",
+    "celebrationsSub": "Upcoming birthday and debut anniversary."
+  },
+  "celebrationCalendar": {
+    "loading": "Loading celebrations…",
+    "empty": "No celebrations in the next {days} days.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "inDays": "in {days} days",
+    "birthday": "birthday",
+    "anniversary": "{n} debut anniversary",
+    "legendBirthday": "Birthday",
+    "legendAnniversary": "Debut anniversary",
+    "bandToday": "Today",
+    "bandWeek": "Next 7 days",
+    "bandLater": "Later",
+    "axisToday": "Today",
+    "tickDays": "+{n}d",
+    "tickMonths": "+{n}mo",
+    "viewDetails": "View details",
+    "modalTitle": "Upcoming celebrations",
+    "modalSub": "Birthdays and debut anniversaries, soonest first.",
+    "close": "Close",
+    "timelineAria": "Timeline of upcoming celebrations",
+    "listAria": "Celebrations — {band}",
+    "countOne": "{count} celebration",
+    "countOther": "{count} celebrations"
+  },
+  "collaborationGraph": {
+    "show": "Show",
+    "all": "All",
+    "none": "None",
+    "advancedSettings": "Advanced settings — toggle by talent",
+    "empty": "No talents selected — pick a branch or talent to show the network.",
+    "legendRing": "Ring — debut generation",
+    "legendDotSize": "Dot size — collab streams",
+    "legendLineThickness": "Line thickness — streams shared",
+    "generation": "Generation",
+    "collaborators": "Collaborators",
+    "collabStreams": "Collab streams",
+    "graphAria": "Hololive collaboration network — {count} talents",
+    "nodeAria": "{name} — {degree} collaborators across {streams} streams"
+  }
+}

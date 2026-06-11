@@ -1,0 +1,127 @@
+/**
+ * Core domain model for HoloSphere.
+ *
+ * These types are deliberately framework-agnostic — no React, no DOM. Every
+ * visualization is derived from this model by the pure functions in this folder,
+ * which keeps geometry/aggregation independently testable from rendering.
+ */
+
+/**
+ * Canonical generation/unit identifiers across every hololive branch, ordered
+ * branch-by-branch (JP → DEV_IS → EN → ID), roughly by debut within each branch.
+ * This order is also the orbital ring order in the visualization. Values are
+ * Anglicized unit names; the JP block keeps its original order/values so existing
+ * data and ring positions are stable.
+ */
+export const GENERATIONS = [
+  // hololive JP
+  'gen0',
+  'gen1',
+  'gen2',
+  'gamers',
+  'gen3',
+  'gen4',
+  'gen5',
+  'holox',
+  // hololive DEV_IS
+  'regloss',
+  'flowglow',
+  // hololive English
+  'en_myth',
+  'en_promise',
+  'en_advent',
+  'en_justice',
+  // hololive Indonesia
+  'id_gen1',
+  'id_gen2',
+  'id_gen3',
+] as const;
+
+export type GenerationId = (typeof GENERATIONS)[number];
+
+/**
+ * Top-level hololive branches, in the same JP → DEV_IS → EN → ID order as the
+ * generations above. Used as the coarse axis when filtering the collaboration
+ * map (toggle a whole branch on/off at once).
+ */
+export const BRANCHES = ['JP', 'DEV_IS', 'EN', 'ID'] as const;
+
+export type BranchId = (typeof BRANCHES)[number];
+
+/** Display labels for each branch. */
+export const BRANCH_LABELS: Record<BranchId, string> = {
+  JP: 'JP',
+  DEV_IS: 'DEV_IS',
+  EN: 'EN',
+  ID: 'ID',
+};
+
+/** Which branch each generation/unit belongs to. */
+export const GENERATION_BRANCH: Record<GenerationId, BranchId> = {
+  gen0: 'JP',
+  gen1: 'JP',
+  gen2: 'JP',
+  gamers: 'JP',
+  gen3: 'JP',
+  gen4: 'JP',
+  gen5: 'JP',
+  holox: 'JP',
+  regloss: 'DEV_IS',
+  flowglow: 'DEV_IS',
+  en_myth: 'EN',
+  en_promise: 'EN',
+  en_advent: 'EN',
+  en_justice: 'EN',
+  id_gen1: 'ID',
+  id_gen2: 'ID',
+  id_gen3: 'ID',
+};
+
+export interface Talent {
+  /** Stable unique id (kebab-case handle). */
+  id: string;
+  /** Display name. */
+  name: string;
+  generation: GenerationId;
+  /** ISO-8601 date (YYYY-MM-DD) of debut. */
+  debutDate: string;
+  /**
+   * Character birthday as "MM-DD" (month-day only — VTuber birthdays carry no
+   * year). `null` when unknown.
+   */
+  birthday: string | null;
+  /** Brand / oshi-mark color as a hex string (e.g. "#AB47BC"). */
+  color: string;
+  /**
+   * YouTube channel id (`UC…`) used to build the RSS feed and to backfill the
+   * channel's uploads. Optional/`null` — the roster is filled in incrementally,
+   * so most talents have no channel registered yet. Only talents with a channel
+   * id are polled or backfilled.
+   */
+  youtubeChannelId?: string | null;
+}
+
+export type StreamKind = 'solo' | 'collab';
+
+export interface Stream {
+  id: string;
+  title: string;
+  /** Talent id of the channel that hosted the stream. */
+  hostId: string;
+  /** ISO-8601 datetime the stream started. */
+  startedAt: string;
+  durationMin: number;
+  kind: StreamKind;
+  /**
+   * Talent ids of everyone on the stream, including the host. For a `solo`
+   * stream this is exactly `[hostId]`.
+   */
+  participantIds: string[];
+  tags: string[];
+}
+
+/** A self-contained dataset: the talents and their streams. */
+export interface FandomDataset {
+  talents: Talent[];
+  streams: Stream[];
+}
