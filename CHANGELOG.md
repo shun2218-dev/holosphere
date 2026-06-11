@@ -11,6 +11,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- `copy-local-to-prod.ts` operator script: batched UPSERT copy of the locally
+  backfilled data (talents/streams/participants/tag aliases/failure markers)
+  into production — re-runnable, fixture streams excluded by default, safe to
+  run alongside the incremental scheduler.
+
 ## [1.0.0] - 2026-06-11
 
 First production release: the full fan dashboard plus a fully automated,
