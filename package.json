@@ -1,11 +1,12 @@
 {
   "name": "holosphere",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:local": "VERCEL= next start",
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
     "test:stories": "vitest run --project storybook",

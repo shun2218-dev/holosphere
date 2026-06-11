@@ -53,6 +53,14 @@ describe('collectTags', () => {
     ];
     expect(collectTags(streams)).toEqual(['a', 'b', 'c']);
   });
+
+  it('orders by code point — never by runtime locale (hydration safety)', () => {
+    // localeCompare collates Japanese differently per runtime locale; the chip
+    // order must be identical on the en server and a ja browser, so the sort
+    // is plain code-point order: ASCII before kana before kanji here.
+    const streams = [make('a', '2024-01-01T00:00:00Z', 'solo', ['金策', 'ホロ缶', 'Minecraft'])];
+    expect(collectTags(streams)).toEqual(['Minecraft', 'ホロ缶', '金策']);
+  });
 });
 
 describe('buildTimeline', () => {

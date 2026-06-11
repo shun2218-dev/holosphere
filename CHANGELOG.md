@@ -11,6 +11,18 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-06-12
+
+### Fixed
+
+- Hydration mismatch on every page with the stream timeline: the tag filter
+  chips were ordered with `localeCompare`, which collates Japanese tags
+  differently per runtime locale (en server vs ja browser), so the server and
+  client rendered the chips in different orders and React logged a hydration
+  error in the console on each visit. Tag ordering is now plain code-point
+  sort — identical in every runtime. Surfaced only once real Japanese tags
+  entered the dataset (the ASCII-only fixture collated identically).
+
 ## [1.0.1] - 2026-06-12
 
 ### Added
@@ -98,6 +110,7 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.2
 [1.0.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.1
 [1.0.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.0

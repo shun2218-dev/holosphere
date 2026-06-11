@@ -49,11 +49,19 @@ export function filterStreamsByTags<T extends { tags: readonly string[] }>(
   return streams.filter((s) => s.tags.some((tag) => wanted.has(tag)));
 }
 
-/** Distinct tags across the dataset, sorted alphabetically. */
+/**
+ * Distinct tags across the dataset, in a deterministic order.
+ *
+ * Sorted by code point, NOT `localeCompare`: this runs during the client
+ * component's SSR *and* its hydration, and `localeCompare` follows the
+ * runtime's locale — a ja-JP browser collates the Japanese tags differently
+ * from the en server, which reordered the filter chips and threw a hydration
+ * mismatch on every visit once real (Japanese) tags entered the dataset.
+ */
 export function collectTags(streams: readonly { tags: readonly string[] }[]): string[] {
   const set = new Set<string>();
   for (const s of streams) for (const t of s.tags) set.add(t);
-  return Array.from(set).sort((a, b) => a.localeCompare(b));
+  return Array.from(set).sort();
 }
 
 /**
