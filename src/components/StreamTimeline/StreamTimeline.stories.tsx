@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { packTimelineStreams } from '@/domain/timeline-wire';
 
 import { StreamTimeline } from './StreamTimeline';
 
@@ -16,7 +17,8 @@ const meta = {
       </div>
     ),
   ],
-  args: { streams: HOLOLIVE_DATASET.streams },
+  // The component takes the packed projection (as the pages build it server-side).
+  args: { wire: packTimelineStreams(HOLOLIVE_DATASET.streams) },
 } satisfies Meta<typeof StreamTimeline>;
 
 export default meta;

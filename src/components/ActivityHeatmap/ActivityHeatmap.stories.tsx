@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildActivityHeatmap } from '@/domain/heatmap';
 
 import { ActivityHeatmap } from './ActivityHeatmap';
 
@@ -16,7 +17,8 @@ const meta = {
       </div>
     ),
   ],
-  args: { streams: HOLOLIVE_DATASET.streams },
+  // The component takes the prebuilt grid (as the pages compute it server-side).
+  args: { heatmap: buildActivityHeatmap(HOLOLIVE_DATASET.streams) },
 } satisfies Meta<typeof ActivityHeatmap>;
 
 export default meta;

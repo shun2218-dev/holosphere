@@ -1,14 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
-import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
-import type { Stream, Talent } from '@/domain/types';
+import type { AirtimeEntry } from '@/domain/leaderboard';
 
 export interface AirtimeLeaderboardProps {
-  talents: Talent[];
-  streams: Stream[];
+  /**
+   * Prebuilt ranking from `buildAirtimeLeaderboard`, computed on the server —
+   * the raw stream rows must never cross into the client payload (at ~70k
+   * streams they once bloated the page by tens of MB); the ranking is one row
+   * per talent.
+   */
+  entries: AirtimeEntry[];
   /** How many rows to show before the "show all" toggle. */
   defaultLimit?: number;
   className?: string;
@@ -28,14 +32,12 @@ function formatMinutes(min: number): string {
  * accessible without a separate data table.
  */
 export function AirtimeLeaderboard({
-  talents,
-  streams,
+  entries: all,
   defaultLimit = 15,
   className,
 }: AirtimeLeaderboardProps) {
   const [showAll, setShowAll] = useState(false);
 
-  const all = useMemo(() => buildAirtimeLeaderboard(talents, streams), [talents, streams]);
   const entries = showAll ? all : all.slice(0, defaultLimit);
   // Entries are sorted descending, so the first is the maximum.
   const maxMinutes = entries.length > 0 ? entries[0].liveMinutes : 0;

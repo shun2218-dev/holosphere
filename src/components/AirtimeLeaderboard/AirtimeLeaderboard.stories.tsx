@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';
 
@@ -16,7 +17,10 @@ const meta = {
       </div>
     ),
   ],
-  args: { talents: HOLOLIVE_DATASET.talents, streams: HOLOLIVE_DATASET.streams },
+  // The component takes the prebuilt ranking (as the pages compute it server-side).
+  args: {
+    entries: buildAirtimeLeaderboard(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+  },
 } satisfies Meta<typeof AirtimeLeaderboard>;
 
 export default meta;

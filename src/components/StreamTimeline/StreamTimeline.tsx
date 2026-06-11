@@ -10,12 +10,18 @@ import {
   type Granularity,
   type TimeBucket,
 } from '@/domain/timeline';
-import type { Stream } from '@/domain/types';
+import { type TimelineWire, unpackTimelineStreams } from '@/domain/timeline-wire';
 
 const CATEGORY_SET = new Set<string>(STREAM_CATEGORIES);
 
 export interface StreamTimelineProps {
-  streams: Stream[];
+  /**
+   * Packed stream projection (see `packTimelineStreams`). The timeline's
+   * interactive filtering needs per-stream data, but shipping raw `Stream` rows
+   * here once bloated the prerendered page to ~26MB — only the packed minimal
+   * fields cross the server/client boundary.
+   */
+  wire: TimelineWire;
   initialGranularity?: Granularity;
   className?: string;
 }
@@ -35,7 +41,7 @@ function formatBucketTitle(key: string, granularity: Granularity): string {
  * collaboration streams.
  */
 export function StreamTimeline({
-  streams,
+  wire,
   initialGranularity = 'month',
   className,
 }: StreamTimelineProps) {
@@ -45,6 +51,7 @@ export function StreamTimeline({
   const containerRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ bucket: TimeBucket; x: number } | null>(null);
 
+  const streams = useMemo(() => unpackTimelineStreams(wire), [wire]);
   const allTags = useMemo(() => collectTags(streams), [streams]);
   // Surface the controlled-vocabulary categories first (the primary filter axis),
   // then the long alphabetical tail of specific sub-tags. `collectTags` already

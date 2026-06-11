@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { getDataset, getTalents } from '@/db/queries';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
+import { buildCategoryTrends, CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildTalentProfile } from '@/domain/talent-profile';
 import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
@@ -67,6 +67,13 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
 
   const profile = buildTalentProfile(talent, talents, streams);
   const hostedStreams = streams.filter((s) => s.hostId === talent.id);
+  // Prebuilt per granularity so the (client) chart never receives raw stream
+  // rows — props to a client component are serialized into the page payload.
+  const hostedTrends = {
+    week: buildCategoryTrends(hostedStreams, 'week'),
+    month: buildCategoryTrends(hostedStreams, 'month'),
+    year: buildCategoryTrends(hostedStreams, 'year'),
+  };
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
   const stats: { label: string; value: string }[] = [
@@ -186,7 +193,7 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
             <p className="mb-4 text-sm text-white/50">
               {fill(t.activitySub, { name: talent.name })}
             </p>
-            <GameCategoryTrends streams={hostedStreams} />
+            <GameCategoryTrends trendsByGranularity={hostedTrends} />
           </article>
 
           <article className={cardClass}>

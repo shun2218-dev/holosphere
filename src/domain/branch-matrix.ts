@@ -88,3 +88,41 @@ export function buildBranchCollabMatrix(
 
   return { branches: BRANCHES, cells, max };
 }
+
+/** The matrix for every year filter the UI offers, prebuilt server-side. */
+export interface BranchMatrixByYear {
+  /** Ascending (UTC) years observed across the streams. */
+  years: number[];
+  /** The all-time matrix (no year filter). */
+  all: BranchCollabMatrix;
+  /** One matrix per observed year. */
+  byYear: Record<number, BranchCollabMatrix>;
+}
+
+/**
+ * Build the matrix for "all time" plus every observed year, so the (client)
+ * component's year filter can switch between small prebuilt matrices instead of
+ * receiving every raw stream — at tens of thousands of streams the raw rows
+ * dominate the page payload, while each matrix is a handful of cells.
+ */
+export function buildBranchMatrixByYear(
+  talents: readonly Talent[],
+  streams: readonly Stream[],
+): BranchMatrixByYear {
+  const perYear = new Map<number, Stream[]>();
+  for (const stream of streams) {
+    const year = new Date(stream.startedAt).getUTCFullYear();
+    if (Number.isNaN(year)) continue;
+    const bucket = perYear.get(year);
+    if (bucket) bucket.push(stream);
+    else perYear.set(year, [stream]);
+  }
+
+  const years = Array.from(perYear.keys()).sort((a, b) => a - b);
+  const byYear: Record<number, BranchCollabMatrix> = {};
+  for (const year of years) {
+    byYear[year] = buildBranchCollabMatrix(talents, perYear.get(year) ?? []);
+  }
+
+  return { years, all: buildBranchCollabMatrix(talents, streams), byYear };
+}

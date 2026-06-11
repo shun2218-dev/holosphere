@@ -25,6 +25,16 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   the Gemini daily quota resumes on the unfinished tail instead of re-walking
   completed channels' full histories.
 
+### Fixed
+
+- Client components no longer receive raw stream rows as props — at ~70k
+  streams those serialized rows bloated the prerendered home page to ~26MB
+  (and the whole build output to ~1GB), crashing Vercel's single-worker build
+  with `RangeError: Invalid string length` and weighing down every visit. The
+  heatmap, category trends, branch matrix, and leaderboard now receive small
+  server-built aggregates; the tag-filterable timeline receives a packed
+  per-stream projection (`packTimelineStreams`) instead of full rows.
+
 ## [1.0.0] - 2026-06-11
 
 First production release: the full fan dashboard plus a fully automated,

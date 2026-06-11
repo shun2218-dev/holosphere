@@ -1,7 +1,20 @@
 import { bucketKey, bucketStart, type Granularity } from './buckets';
-import type { Stream } from './types';
+import type { StreamKind } from './types';
 
 export type { Granularity };
+
+/**
+ * The minimal stream shape the timeline consumes. A full `Stream` satisfies it,
+ * but pages should pass ONLY these fields to the (client) timeline component —
+ * at tens of thousands of streams, serializing whole `Stream` rows into the
+ * page payload is what once bloated the prerendered HTML to ~26MB.
+ */
+export interface TimelineStream {
+  /** ISO datetime the stream started. */
+  startedAt: string;
+  kind: StreamKind;
+  tags: readonly string[];
+}
 
 export interface TimeBucket {
   /**
@@ -14,7 +27,6 @@ export interface TimeBucket {
   total: number;
   solo: number;
   collab: number;
-  streamIds: string[];
 }
 
 export interface Timeline {
@@ -28,17 +40,17 @@ export interface Timeline {
  * Match streams against a set of selected tags using OR semantics: a stream is
  * kept if it carries *any* selected tag. An empty selection matches everything.
  */
-export function filterStreamsByTags(
-  streams: readonly Stream[],
+export function filterStreamsByTags<T extends { tags: readonly string[] }>(
+  streams: readonly T[],
   selected: readonly string[],
-): Stream[] {
+): T[] {
   if (selected.length === 0) return [...streams];
   const wanted = new Set(selected);
   return streams.filter((s) => s.tags.some((tag) => wanted.has(tag)));
 }
 
 /** Distinct tags across the dataset, sorted alphabetically. */
-export function collectTags(streams: readonly Stream[]): string[] {
+export function collectTags(streams: readonly { tags: readonly string[] }[]): string[] {
   const set = new Set<string>();
   for (const s of streams) for (const t of s.tags) set.add(t);
   return Array.from(set).sort((a, b) => a.localeCompare(b));
@@ -53,7 +65,7 @@ export function collectTags(streams: readonly Stream[]): string[] {
  * shows observed activity, not a dense calendar axis).
  */
 export function buildTimeline(
-  streams: readonly Stream[],
+  streams: readonly Pick<TimelineStream, 'startedAt' | 'kind'>[],
   granularity: Granularity = 'week',
 ): Timeline {
   const buckets = new Map<string, TimeBucket>();
@@ -73,7 +85,6 @@ export function buildTimeline(
         total: 0,
         solo: 0,
         collab: 0,
-        streamIds: [],
       };
       buckets.set(key, bucket);
     }
@@ -81,7 +92,6 @@ export function buildTimeline(
     bucket.total += 1;
     if (stream.kind === 'collab') bucket.collab += 1;
     else bucket.solo += 1;
-    bucket.streamIds.push(stream.id);
   }
 
   const ordered = Array.from(buckets.values()).sort((a, b) => a.key.localeCompare(b.key));

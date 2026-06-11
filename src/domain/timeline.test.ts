@@ -120,7 +120,7 @@ describe('buildTimeline', () => {
       'day',
     );
     expect(t.buckets).toHaveLength(1);
-    expect(t.buckets[0].streamIds).toEqual(['ok']);
+    expect(t.buckets[0]).toMatchObject({ key: '2024-03-04', total: 1 });
   });
 
   it('returns an empty timeline for no streams', () => {

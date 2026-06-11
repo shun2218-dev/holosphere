@@ -2,8 +2,17 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildCategoryTrends } from '@/domain/category-trends';
+import type { Stream } from '@/domain/types';
 
 import { GameCategoryTrends } from './GameCategoryTrends';
+
+// The component takes the prebuilt trends (as the pages compute them server-side).
+const trendsOf = (streams: readonly Stream[]) => ({
+  week: buildCategoryTrends(streams, 'week'),
+  month: buildCategoryTrends(streams, 'month'),
+  year: buildCategoryTrends(streams, 'year'),
+});
 
 const meta = {
   title: 'Visualizations/GameCategoryTrends',
@@ -16,7 +25,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { streams: HOLOLIVE_DATASET.streams },
+  args: { trendsByGranularity: trendsOf(HOLOLIVE_DATASET.streams) },
 } satisfies Meta<typeof GameCategoryTrends>;
 
 export default meta;
@@ -35,7 +44,7 @@ export const Yearly: Story = {
 };
 
 export const Empty: Story = {
-  args: { streams: [] },
+  args: { trendsByGranularity: trendsOf([]) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('trends-empty')).toBeInTheDocument();
