@@ -22,7 +22,8 @@ describe('packTimelineStreams / unpackTimelineStreams', () => {
       tags: ['game', 'Minecraft'],
     }));
     const wire = packTimelineStreams(many);
-    expect(wire.tags).toEqual(['game', 'Minecraft'].sort((a, b) => a.localeCompare(b)));
+    // Code-point order ('M' < 'g') — deterministic across runtime locales.
+    expect(wire.tags).toEqual(['Minecraft', 'game']);
     // Every row carries indices, not strings.
     expect(wire.rows).toHaveLength(50);
     for (const row of wire.rows)

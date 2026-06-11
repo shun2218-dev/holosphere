@@ -15,7 +15,11 @@
 import type { TimelineStream } from './timeline';
 
 export interface TimelineWire {
-  /** Distinct tags, sorted; `rows` reference them by index. */
+  /**
+   * Distinct tags, code-point sorted (deterministic across runtimes — see
+   * `collectTags` for why `localeCompare` is forbidden here); `rows` reference
+   * them by index.
+   */
   tags: string[];
   /**
    * One tuple per stream: `[epochMinutes, kindBit, ...tagIndices]` where
@@ -30,7 +34,7 @@ export interface TimelineWire {
 export function packTimelineStreams(streams: readonly TimelineStream[]): TimelineWire {
   const tagSet = new Set<string>();
   for (const s of streams) for (const t of s.tags) tagSet.add(t);
-  const tags = Array.from(tagSet).sort((a, b) => a.localeCompare(b));
+  const tags = Array.from(tagSet).sort();
   const indexOf = new Map(tags.map((tag, i) => [tag, i]));
 
   const rows: number[][] = [];

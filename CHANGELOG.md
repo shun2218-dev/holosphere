@@ -11,6 +11,16 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- Hydration mismatch on every page with the stream timeline: the tag filter
+  chips were ordered with `localeCompare`, which collates Japanese tags
+  differently per runtime locale (en server vs ja browser), so the server and
+  client rendered the chips in different orders and React logged a hydration
+  error in the console on each visit. Tag ordering is now plain code-point
+  sort — identical in every runtime. Surfaced only once real Japanese tags
+  entered the dataset (the ASCII-only fixture collated identically).
+
 ## [1.0.1] - 2026-06-12
 
 ### Added
