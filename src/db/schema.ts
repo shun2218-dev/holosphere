@@ -116,6 +116,29 @@ export const tagAliases = pgTable(
 );
 
 /**
+ * Dead-letter markers for videos whose Gemini extraction keeps failing at the
+ * content level (safety blocks). One row per video — `video_id` is the PRIMARY
+ * KEY, so the failure-marker upsert keys on it and increments stay idempotent
+ * even under overlapping poll runs. Once `attempts` reaches the quarantine
+ * threshold (`@/ingestion/quarantine`), the poll endpoint skips the id instead
+ * of re-paying Gemini forever; the manual-override script
+ * (`src/scripts/ingest-video-override.ts`) is the escape hatch.
+ *
+ * `channel_id` is the raw YouTube channel id (`UC…`), not a talents FK — it is
+ * diagnostic context for the human reviewing the quarantine, and must survive
+ * even if the roster row is ever re-keyed or removed.
+ */
+export const ingestionFailures = pgTable('ingestion_failures', {
+  videoId: text('video_id').primaryKey(),
+  channelId: text('channel_id').notNull(),
+  /** Last failure message, e.g. "Gemini blocked the prompt (finishReason: SAFETY)". */
+  reason: text('reason').notNull(),
+  attempts: integer('attempts').notNull().default(1),
+  firstSeen: timestamp('first_seen', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  lastSeen: timestamp('last_seen', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Join table = the collaboration edges. The composite primary key guarantees a
  * talent appears at most once per stream, and both FKs guarantee referential
  * integrity (no participation can reference a missing stream or talent).
@@ -165,6 +188,7 @@ export const schema = {
   streams,
   streamParticipants,
   tagAliases,
+  ingestionFailures,
   talentsRelations,
   streamsRelations,
   streamParticipantsRelations,

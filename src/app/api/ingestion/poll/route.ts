@@ -1,15 +1,20 @@
 import 'server-only';
 
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { revalidateTag } from 'next/cache';
 
 import { db } from '@/db/client';
 import { ingestStream } from '@/db/ingest';
-import { streams, talents } from '@/db/schema';
+import { ingestionFailures, streams, talents } from '@/db/schema';
 import { STREAMS_TAG } from '@/db/tags';
 import { isIngestAuthorized } from '@/ingestion/auth';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import { extractStreamMetadata } from '@/ingestion/extract';
+import {
+  isExtractionContentFailure,
+  isQuarantined,
+  isQuotaExhausted,
+} from '@/ingestion/quarantine';
 import { fetchChannelRssVideoIds, fetchVideoDetails } from '@/ingestion/youtube';
 
 import { streamIngestSchema } from '../../ingest/schema';
@@ -121,19 +126,35 @@ export async function POST(request: Request): Promise<Response> {
               .where(inArray(streams.id, candidateIds))
           ).map((r) => r.id),
         );
+
+  // Quarantine gate (R6): a video whose extraction keeps content-failing must not
+  // be re-polled forever. Failure markers below the threshold still get retried —
+  // the block is non-deterministic and usually heals on a later cycle.
+  const failureRows =
+    candidateIds.length === 0
+      ? []
+      : await db
+          .select({ videoId: ingestionFailures.videoId, attempts: ingestionFailures.attempts })
+          .from(ingestionFailures)
+          .where(inArray(ingestionFailures.videoId, candidateIds));
+  const failureAttempts = new Map(failureRows.map((r) => [r.videoId, r.attempts]));
+
   const freshAll = candidateIds.filter((id) => !existing.has(id));
-  const fresh = freshAll.slice(0, POLL_MAX_VIDEOS);
+  const eligible = freshAll.filter((id) => !isQuarantined(failureAttempts.get(id) ?? 0));
+  const fresh = eligible.slice(0, POLL_MAX_VIDEOS);
 
   const summary = {
     channelId: body.channelId,
     hostId,
     candidates: candidateIds.length,
     skippedExisting: candidateIds.length - freshAll.length,
-    deferred: freshAll.length - fresh.length,
+    skippedQuarantined: freshAll.length - eligible.length,
+    deferred: eligible.length - fresh.length,
     processed: 0,
     ingested: 0,
     skippedNotFinished: 0,
     geminiFailed: 0,
+    quotaExhausted: 0,
     invalid: 0,
     dbFailed: 0,
     ingestedIds: [] as string[],
@@ -161,7 +182,31 @@ export async function POST(request: Request): Promise<Response> {
       });
     } catch (error) {
       summary.geminiFailed += 1;
+      if (isQuotaExhausted(error)) summary.quotaExhausted += 1;
       console.warn(`[ingestion/poll] extraction failed for ${video.id}: ${message(error)}`);
+      // Only a content-level failure marks the *video* as doomed; transport/quota
+      // errors are environmental and must not push it toward quarantine. The
+      // upsert keys on video_id, so overlapping runs increment idempotently.
+      if (isExtractionContentFailure(error)) {
+        try {
+          await db
+            .insert(ingestionFailures)
+            .values({ videoId: video.id, channelId: body.channelId, reason: message(error) })
+            .onConflictDoUpdate({
+              target: ingestionFailures.videoId,
+              set: {
+                attempts: sql`${ingestionFailures.attempts} + 1`,
+                reason: message(error),
+                lastSeen: sql`now()`,
+              },
+            });
+        } catch (markError) {
+          console.error(
+            `[ingestion/poll] could not record the failure marker for ${video.id}`,
+            markError,
+          );
+        }
+      }
       continue;
     }
 
@@ -180,6 +225,20 @@ export async function POST(request: Request): Promise<Response> {
     } catch (error) {
       summary.dbFailed += 1;
       console.error(`[ingestion/poll] persist failed for ${video.id}`, error);
+      continue;
+    }
+
+    // The video recovered (the block is non-deterministic) — retire its marker.
+    // Best-effort: a leftover row is inert, since the existing-row dedup wins.
+    if (failureAttempts.has(video.id)) {
+      try {
+        await db.delete(ingestionFailures).where(eq(ingestionFailures.videoId, video.id));
+      } catch (clearError) {
+        console.error(
+          `[ingestion/poll] could not clear the failure marker for ${video.id}`,
+          clearError,
+        );
+      }
     }
   }
 

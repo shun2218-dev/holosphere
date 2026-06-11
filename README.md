@@ -123,6 +123,89 @@ curl -X POST http://localhost:3000/api/ingest \
 Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 `422` schema validation failure.
 
+## Incremental ingestion in production
+
+New finished streams are picked up automatically by a **GitHub Actions
+scheduler** ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
+every 20 minutes): it GETs `/api/ingestion/channels` and then POSTs
+`/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
+(parallel polls would stampede the Vercel Hobby function limits and the Postgres
+connection pool). All real work — RSS dedup → hydrate → Gemini extract →
+validate → upsert → cache revalidation — happens server-side in the poll
+endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
+(`n8n/incremental-poll.workflow.json`). GitHub Actions (not Vercel Cron) is the
+scheduler because the Hobby plan caps Vercel Cron at once per day.
+
+> Scheduled workflows only fire from the repository's **default branch** — the
+> workflow files must land there before the cron starts ticking.
+
+### Required secrets / variables (GitHub → Settings → Secrets and variables → Actions)
+
+| Name | Used by | Value |
+| --- | --- | --- |
+| `INGEST_API_KEY` (secret) | incremental-ingest | The Bearer token the ingestion endpoints expect (same value as the Vercel env). |
+| `APP_URL` (secret or variable) | incremental-ingest | Deployment origin, e.g. `https://holosphere.example.com` — no trailing slash needed. |
+| `YOUTUBE_API_KEY` (secret) | catchup-sweep | YouTube Data API key for the backfill CLI. |
+| `GEMINI_API_KEY` (secret) | catchup-sweep | Gemini API key for the backfill CLI. |
+| `PROD_POSTGRES_URL` (secret) | catchup-sweep | Production Postgres connection string (the CLI writes over TCP). |
+
+### Catch-up sweep (RSS window)
+
+The poll endpoint only sees each channel's latest ~15 RSS items, so an upload
+burst or a long-pending premiere can age out of the window before it finishes.
+[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) reconciles such gaps
+**weekly** by re-running the existing backfill CLI over every channel's full
+history (`seed-historical.ts --all`, no `--force`): the dedup gate skips every
+already-ingested row (no Gemini cost) and only true gaps are re-attempted.
+
+### Quarantine (doomed videos) & manual override
+
+Gemini occasionally safety-blocks an extraction; the block is content-level and
+**non-deterministic**, so the extractor first walks a retry ladder (description
+stripped, then plain re-attempts). A video that *keeps* failing at the content
+level is recorded in `ingestion_failures` (one row per video, `attempts`
+counter) and **quarantined after 5 failed polls** — `/api/ingestion/poll` then
+skips it (`skippedQuarantined` in the summary) instead of paying Gemini forever.
+A later success clears the marker automatically. Transport/quota errors never
+count toward quarantine.
+
+To force a persistently-blocked video in (deterministic YouTube fields,
+host-only participants, operator tags — no Gemini), clearing its quarantine row:
+
+```bash
+npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
+  --tags game,Minecraft            # ENV_FILE=.env.production to target prod
+```
+
+### Observability
+
+- Each scheduler run prints a per-channel summary line and writes the
+  **aggregate** (ingested / skippedQuarantined / geminiFailed / quotaExhausted /
+  invalid / dbFailed) to the run's step summary.
+- The run **fails** — which triggers GitHub's scheduled-workflow failure
+  notification — when aggregate thresholds are breached (see the `MAX_*` env
+  block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
+  spike, or ≥5 channel polls failing over HTTP.
+- The weekly sweep carries a **liveness check**: it fails if the incremental
+  workflow has no successful run in the last 2 hours (≈6 cadences), catching a
+  silently-disabled schedule (GitHub disables crons after ~60 days of repo
+  inactivity).
+- A "data last updated" surface on the dashboard (max `started_at` / last
+  successful run) is possible future work; the step summaries cover the
+  operational need for now.
+
+### Verifying a full cycle end-to-end
+
+1. Configure the secrets above, then trigger **Actions → Incremental ingest →
+   Run workflow**. The run should poll every channel; any newly-finished VOD
+   shows up as `ingested` with its id in the step summary.
+2. Re-run it immediately: the aggregate must show `ingested: 0` with everything
+   in `skippedExisting` — the dedup gate holds and no Gemini call is re-paid.
+3. Confirm the new stream appears on the dashboard (the ingest revalidates the
+   streams cache, so the next request reflects it).
+4. Optionally trigger **Catch-up sweep** the same way: it should finish with
+   `upserted=0` plus large `skippedExisting` counts unless a real gap existed.
+
 ## Git workflow
 
 `main` and `develop` are protected: **direct pushes are prohibited** — all changes
