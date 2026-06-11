@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-06-12
+
 ### Fixed
 
 - Hydration mismatch on every page with the stream timeline: the tag filter
@@ -108,6 +110,7 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.2
 [1.0.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.1
 [1.0.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.0
