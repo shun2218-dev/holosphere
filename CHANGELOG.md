@@ -18,6 +18,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   into production — re-runnable, fixture streams excluded by default, safe to
   run alongside the incremental scheduler.
 
+### Changed
+
+- The backfill CLI's all-roster sweep now processes channels with the fewest
+  already-ingested streams first (was: roster order), so a run interrupted by
+  the Gemini daily quota resumes on the unfinished tail instead of re-walking
+  completed channels' full histories.
+
 ## [1.0.0] - 2026-06-11
 
 First production release: the full fan dashboard plus a fully automated,
