@@ -223,6 +223,26 @@ Flow: `feat/*` branch → PR into `develop` → review → squash-merge.
 CI (`.github/workflows/ci.yml`) runs typecheck, unit/component tests, Storybook
 story tests, the production build, and Playwright E2E on every PR.
 
+### Release flow
+
+`main` is the production branch: Vercel deploys it, and the scheduled
+workflows (incremental ingest / catch-up sweep) only fire from it. Releases go
+through a release branch:
+
+1. Branch `release/vX.Y.Z` off `develop`.
+2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated
+   **Unreleased** entries in [`CHANGELOG.md`](CHANGELOG.md) under the new
+   version heading. Commit as `chore(release): vX.Y.Z`.
+3. PR `release/vX.Y.Z` → `main`; merge once CI is green. Vercel deploys
+   production from the merge.
+4. Tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes come
+   from the changelog section.
+5. After confirming production is healthy, PR the release branch back into
+   `develop` so the version bump and changelog land there too.
+
+Day to day, every PR into `develop` that changes behavior should add a line
+under **Unreleased** in `CHANGELOG.md`.
+
 ## Known limitations
 
 - **Timeline axis is ordinal, not time-proportional.** Empty intervals are
