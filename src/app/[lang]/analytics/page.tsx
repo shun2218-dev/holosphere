@@ -100,7 +100,11 @@ export default async function AnalyticsPage({ params }: PageParams) {
         <article className={cardClass}>
           <h2 className={headingClass}>{t.celebrations.heading}</h2>
           <p className={subClass}>{t.celebrations.sub}</p>
-          <CelebrationCalendar talents={talents} />
+          <CelebrationCalendar
+            talents={talents}
+            labels={dict.celebrationCalendar}
+            locale={locale}
+          />
         </article>
 
         <article className={`${cardClass} lg:col-span-2`}>

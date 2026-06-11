@@ -224,7 +224,12 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
           <article className={cardClass}>
             <h2 className="mb-1 text-xl font-semibold">{t.celebrationsHeading}</h2>
             <p className="mb-4 text-sm text-white/50">{t.celebrationsSub}</p>
-            <CelebrationCalendar talents={[talent]} horizonDays={366} />
+            <CelebrationCalendar
+              talents={[talent]}
+              horizonDays={366}
+              labels={dict.celebrationCalendar}
+              locale={locale}
+            />
           </article>
         </div>
       )}
