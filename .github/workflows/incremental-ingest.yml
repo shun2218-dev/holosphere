@@ -1,0 +1,139 @@
+# Production scheduler for incremental ingestion (design doc §5, R1–R4).
+#
+# Mirrors the dev-only n8n blueprint (n8n/incremental-poll.workflow.json) in CI:
+# GET /api/ingestion/channels → loop → POST /api/ingestion/poll per channel.
+# GitHub Actions is the scheduler because the project is on the Vercel Hobby
+# plan, where Vercel Cron runs at most once per day — far too coarse for the
+# ~20-minute freshness target. All real work (RSS dedup, hydration, Gemini
+# extraction, validation, upsert, cache revalidation) happens server-side in the
+# poll endpoint; this job is a thin, secretless-codebase trigger (no checkout).
+#
+# Channels are polled SEQUENTIALLY — one POST at a time. Do not parallelise:
+# concurrent polls would stampede the Vercel Hobby function rate limits and the
+# Postgres connection pool (each poll opens connections for dedup + upsert).
+#
+# NOTE: scheduled workflows only run from the repository's DEFAULT branch — this
+# file must land there before the cron fires. GitHub also disables schedules
+# after ~60 days without repo activity; the weekly catch-up sweep's liveness
+# check (catchup-sweep.yml) catches that silently-stale state.
+#
+# Required configuration (see README → "Incremental ingestion in production"):
+#   secrets.INGEST_API_KEY — Bearer token for the ingestion endpoints
+#   secrets.APP_URL (or vars.APP_URL) — deployment origin, e.g. https://holosphere.example.com
+name: Incremental ingest
+
+on:
+  schedule:
+    # Every 20 minutes — within the 15–30 min freshness target (R1). GitHub cron
+    # is best-effort; a tick can lag several minutes under load, which is fine.
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+# Never overlap two runs (R4). Polls are idempotent and the dedup gate makes
+# overlap harmless data-wise, but back-to-back full sweeps would double the
+# request load for no benefit. No cancel: the in-flight run finishes first.
+concurrency:
+  group: incremental-ingest
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # Aggregate alert thresholds (R7): breach ⇒ the job fails ⇒ GitHub notifies on
+  # the scheduled-workflow failure. Tune as operational experience accumulates.
+  MAX_GEMINI_FAILED: 10 # scattered blocks self-heal; a spike means trouble
+  MAX_QUOTA_EXHAUSTED: 1 # any hard-cap 429 means the Gemini daily quota is gone
+  MAX_DB_FAILED: 1 # the DB should never reject a validated upsert
+  MAX_HTTP_FAILED: 5 # poll requests that failed outright (5xx, timeout, …)
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Poll every channel sequentially
+        env:
+          APP_URL: ${{ secrets.APP_URL || vars.APP_URL }}
+          INGEST_API_KEY: ${{ secrets.INGEST_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${APP_URL:-}" || -z "${INGEST_API_KEY:-}" ]]; then
+            echo "::error::APP_URL (secret or repo variable) and INGEST_API_KEY (secret) must be configured"
+            exit 1
+          fi
+          APP_URL="${APP_URL%/}"
+          auth=(-H "Authorization: Bearer ${INGEST_API_KEY}")
+
+          channels=$(curl -sS --fail-with-body --max-time 60 --retry 2 \
+            "${auth[@]}" "${APP_URL}/api/ingestion/channels")
+          count=$(jq -r '.count' <<<"${channels}")
+          echo "Registry returned ${count} channel(s)."
+
+          summaries='[]'
+          http_failed=0
+          while IFS= read -r channel_id; do
+            # Generous per-poll timeout: a poll that finds 12 fresh videos walks
+            # them through Gemini server-side before responding.
+            if summary=$(curl -sS --fail-with-body --max-time 600 -X POST \
+                "${auth[@]}" -H 'Content-Type: application/json' \
+                -d "{\"channelId\":\"${channel_id}\"}" \
+                "${APP_URL}/api/ingestion/poll"); then
+              echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
+              summaries=$(jq --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
+            else
+              http_failed=$((http_failed + 1))
+              echo "::warning::POST /api/ingestion/poll failed for channel ${channel_id}"
+            fi
+          done < <(jq -r '.channels[].channelId' <<<"${channels}")
+
+          # Aggregate the per-channel summaries into one machine-readable line (R7).
+          agg=$(jq '{
+            channels: length,
+            ingested: (map(.ingested) | add // 0),
+            skippedExisting: (map(.skippedExisting) | add // 0),
+            skippedQuarantined: (map(.skippedQuarantined // 0) | add // 0),
+            deferred: (map(.deferred) | add // 0),
+            skippedNotFinished: (map(.skippedNotFinished) | add // 0),
+            geminiFailed: (map(.geminiFailed) | add // 0),
+            quotaExhausted: (map(.quotaExhausted // 0) | add // 0),
+            invalid: (map(.invalid) | add // 0),
+            dbFailed: (map(.dbFailed) | add // 0)
+          }' <<<"${summaries}")
+          echo "Aggregate: $(jq -c . <<<"${agg}")"
+
+          {
+            echo "## Incremental ingest — aggregate"
+            echo '```json'
+            jq . <<<"${agg}"
+            echo '```'
+            echo "HTTP-failed channel polls: ${http_failed} / ${count}"
+            ingested_ids=$(jq -r '[.[].ingestedIds[]] | join(", ")' <<<"${summaries}")
+            if [[ -n "${ingested_ids}" ]]; then
+              echo ""
+              echo "Ingested: ${ingested_ids}"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          gemini_failed=$(jq -r '.geminiFailed' <<<"${agg}")
+          quota_exhausted=$(jq -r '.quotaExhausted' <<<"${agg}")
+          db_failed=$(jq -r '.dbFailed' <<<"${agg}")
+
+          fail=0
+          if (( gemini_failed >= MAX_GEMINI_FAILED )); then
+            echo "::error::geminiFailed=${gemini_failed} breached the threshold (${MAX_GEMINI_FAILED})"
+            fail=1
+          fi
+          if (( quota_exhausted >= MAX_QUOTA_EXHAUSTED )); then
+            echo "::error::quotaExhausted=${quota_exhausted} — the Gemini daily quota looks exhausted"
+            fail=1
+          fi
+          if (( db_failed >= MAX_DB_FAILED )); then
+            echo "::error::dbFailed=${db_failed} breached the threshold (${MAX_DB_FAILED})"
+            fail=1
+          fi
+          if (( http_failed >= MAX_HTTP_FAILED )); then
+            echo "::error::${http_failed} channel poll(s) failed over HTTP (threshold ${MAX_HTTP_FAILED})"
+            fail=1
+          fi
+          exit "${fail}"

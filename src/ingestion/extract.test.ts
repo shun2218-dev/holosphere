@@ -113,14 +113,113 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect(secondBody).not.toContain(DESCRIPTION);
   });
 
-  it('throws when the title-only retry is also blocked', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(blocked);
+  it('walks the whole ladder (stripped + 2 plain re-attempts) before giving up on a prompt block', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(blocked);
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toThrow(
-      /Gemini blocked the prompt/,
+      /Gemini blocked the prompt \(PROHIBITED_CONTENT\)/,
     );
+    // full → stripped → 2 plain re-attempts: the block is non-deterministic, so
+    // a couple of plain re-sends routinely recover a video the filter ate once.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const bodies = fetchMock.mock.calls.map((call) => String(call[1]?.body));
+    expect(bodies[1]).not.toContain(DESCRIPTION); // the stripped rung
+    expect(bodies[2]).toContain(DESCRIPTION); // plain re-attempts carry the description
+    expect(bodies[3]).toContain(DESCRIPTION);
+  });
+
+  it('sends BLOCK_NONE safetySettings for the four configurable harm categories', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await extractStreamMetadata(video, 'pekora', roster, opts);
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.safetySettings).toHaveLength(4);
+    expect(body.safetySettings).toContainEqual({
+      category: 'HARM_CATEGORY_HARASSMENT',
+      threshold: 'BLOCK_NONE',
+    });
+    expect(
+      body.safetySettings.every((s: { threshold: string }) => s.threshold === 'BLOCK_NONE'),
+    ).toBe(true);
+  });
+
+  // Candidate-level blocks: the response (not the prompt) is eaten by the safety
+  // filter — `finishReason: PROHIBITED_CONTENT/SAFETY/…` with no text. These were
+  // previously misreported as "no text content" with NO retry; they must walk the
+  // same ladder as a prompt-level block because they are just as non-deterministic.
+  const candidateBlocked = (finishReason: string) => geminiOk({ candidates: [{ finishReason }] });
+
+  it('retries a candidate-level PROHIBITED_CONTENT block and recovers on the stripped rung', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(candidateBlocked('PROHIBITED_CONTENT'))
+      .mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractStreamMetadata(video, 'pekora', roster, opts);
+
+    expect(result).toEqual({ participantIds: ['x'], tags: ['other'] });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1]?.[1]?.body)).not.toContain(DESCRIPTION);
+  });
+
+  it('recovers from a candidate-level SAFETY block on a plain re-attempt', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(candidateBlocked('SAFETY'))
+      .mockResolvedValueOnce(candidateBlocked('SAFETY'))
+      .mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractStreamMetadata(video, 'pekora', roster, opts);
+
+    expect(result).toEqual({ participantIds: ['x'], tags: ['other'] });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // The third rung is a plain re-attempt: the full description is back.
+    expect(String(fetchMock.mock.calls[2]?.[1]?.body)).toContain(DESCRIPTION);
+  });
+
+  it('names the finishReason when every rung of the ladder is candidate-blocked', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(candidateBlocked('RECITATION'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toThrow(
+      /finishReason: RECITATION/,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not retry a genuinely empty response (no block indication)', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(geminiOk({ candidates: [{}] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toThrow(
+      /no text content/,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a normal STOP finish with text as a success, not a block', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      geminiOk({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: { parts: [{ text: '{"participantIds":["x"],"tags":["other"]}' }] },
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).resolves.toEqual({
+      participantIds: ['x'],
+      tags: ['other'],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('propagates a transport error without a title-only fallback', async () => {

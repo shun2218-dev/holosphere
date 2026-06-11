@@ -47,8 +47,54 @@ export interface ExtractedMetadata {
 }
 
 interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
   promptFeedback?: { blockReason?: string };
+}
+
+/**
+ * Candidate-level `finishReason` values that mean the *response* was blocked
+ * (content policy / recitation), as opposed to a normal `STOP`. These arrive with
+ * no text, are NON-DETERMINISTIC (a video blocked once routinely extracts fine on
+ * a later attempt — measured 10/10 on a backfill-blocked video), and so deserve
+ * the same retry treatment as a prompt-level `promptFeedback.blockReason`.
+ */
+const BLOCKING_FINISH_REASONS = new Set([
+  'PROHIBITED_CONTENT',
+  'SAFETY',
+  'RECITATION',
+  'OTHER',
+  'BLOCKLIST',
+  'SPII',
+]);
+
+/**
+ * `safetySettings` for the four configurable harm categories. PROHIBITED_CONTENT
+ * (child safety) is NOT configurable and still blocks regardless — this only
+ * widens the borderline non-child cases the filter would otherwise eat.
+ */
+const SAFETY_SETTINGS = [
+  'HARM_CATEGORY_HARASSMENT',
+  'HARM_CATEGORY_HATE_SPEECH',
+  'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  'HARM_CATEGORY_DANGEROUS_CONTENT',
+].map((category) => ({ category, threshold: 'BLOCK_NONE' }));
+
+/**
+ * The content-level reason a response is unusable — a prompt-level block, or a
+ * blocking candidate `finishReason` with no text — else `undefined` (the response
+ * is either usable or empty for a non-block reason, which is not retryable).
+ */
+function blockReasonOf(data: GeminiResponse): string | undefined {
+  if (data.promptFeedback?.blockReason) return data.promptFeedback.blockReason;
+  const candidate = data.candidates?.[0];
+  if (
+    candidate?.finishReason &&
+    BLOCKING_FINISH_REASONS.has(candidate.finishReason) &&
+    !candidate.content?.parts?.[0]?.text
+  ) {
+    return `finishReason: ${candidate.finishReason}`;
+  }
+  return undefined;
 }
 
 const RESPONSE_SCHEMA = {
@@ -145,6 +191,7 @@ async function requestExtraction(
   const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
   const requestBody = JSON.stringify({
     contents: [{ parts: [{ text: promptText }] }],
+    safetySettings: SAFETY_SETTINGS,
     generationConfig: {
       temperature: 0,
       responseMimeType: 'application/json',
@@ -190,11 +237,21 @@ async function requestExtraction(
   );
 }
 
+/** Extra full-prompt attempts after the description-stripped retry also blocks. */
+const BLOCK_PLAIN_RETRIES = 2;
+
 /**
  * Ask Gemini for the fuzzy metadata of one video. Returns the raw model output
  * ({participantIds, tags}); the caller is responsible for filtering ids to the
  * roster and for normalising tags (`streamIngestSchema` does the latter at the
  * trust boundary). Throws on a transport error or a blocked/empty response.
+ *
+ * Content-level blocks — a prompt-level `blockReason` OR a candidate-level
+ * blocking `finishReason` (see `BLOCKING_FINISH_REASONS`) — walk a retry ladder
+ * before giving up: once with the description stripped (the long EN/ID
+ * boilerplate is the usual trigger, not the title), then `BLOCK_PLAIN_RETRIES`
+ * plain re-sends, because the block is non-deterministic. The thrown error names
+ * the block reason so the failure is diagnosable downstream.
  */
 export async function extractStreamMetadata(
   video: ExtractInput,
@@ -202,25 +259,26 @@ export async function extractStreamMetadata(
   roster: Map<string, string>,
   { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
-  let data = await requestExtraction(buildExtractionPrompt(video, hostId, roster), apiKey, model);
+  const fullPrompt = buildExtractionPrompt(video, hostId, roster);
+  const strippedPrompt = buildExtractionPrompt(
+    { title: video.title, description: '' },
+    hostId,
+    roster,
+  );
+  const attempts = [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
 
-  // Content-level block (notably PROHIBITED_CONTENT, which safetySettings can't
-  // turn off): almost always the long EN/ID description boilerplate tripping the
-  // safety filter, not the title. Retry once with the description stripped before
-  // giving up, so we don't drop hundreds of legitimate videos per channel.
-  if (data.promptFeedback?.blockReason) {
-    data = await requestExtraction(
-      buildExtractionPrompt({ title: video.title, description: '' }, hostId, roster),
-      apiKey,
-      model,
-    );
+  let blockReason: string | undefined;
+  for (const prompt of attempts) {
+    const data = await requestExtraction(prompt, apiKey, model);
+
+    blockReason = blockReasonOf(data);
+    if (blockReason) continue; // blocked — fall through to the next rung
+
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    // Empty for a non-block reason: not retryable, so don't burn more attempts.
+    if (!text) throw new HttpError(422, 'Gemini returned no text content');
+    return parseExtractedMetadata(text);
   }
 
-  if (data.promptFeedback?.blockReason) {
-    throw new HttpError(422, `Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
-  }
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new HttpError(422, 'Gemini returned no text content');
-
-  return parseExtractedMetadata(text);
+  throw new HttpError(422, `Gemini blocked the prompt (${blockReason})`);
 }

@@ -1,0 +1,86 @@
+# Weekly catch-up sweep for the RSS 15-item window (design doc §7.2, R5), plus
+# the scheduler liveness check (R7).
+#
+# The 20-minute incremental poll only sees each channel's latest ~15 RSS items.
+# A burst of uploads or a long-pending premiere can age out of that window
+# before the stream finishes and would then never be picked up. This sweep
+# reconciles such gaps by re-running the EXISTING backfill CLI
+# (src/scripts/seed-historical.ts) over every rostered channel's full history —
+# `--all`, no `--force` — so the dedup gate skips everything already ingested
+# (no Gemini cost) and only true gaps are re-attempted. The poll endpoint stays
+# scoped to the RSS window; deep-history reconciliation belongs to the CLI alone.
+#
+# Required configuration (see README → "Incremental ingestion in production"):
+#   secrets.YOUTUBE_API_KEY    — YouTube Data API key
+#   secrets.GEMINI_API_KEY     — Gemini API key
+#   secrets.PROD_POSTGRES_URL  — production Postgres connection string
+name: Catch-up sweep
+
+on:
+  schedule:
+    # Weekly: Monday 18:00 UTC = Tuesday 03:00 JST — the quietest streaming hours.
+    - cron: '0 18 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: catchup-sweep
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    # Generous: paging ~73 channels' full upload history is thousands of cheap
+    # YouTube calls even when the dedup gate skips every video.
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Reconcile every channel's full history (dedup keeps it cheap)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # The CLI reads POSTGRES_URL; .env.local does not exist in CI, so the
+          # dotenv load is a no-op and these env vars are what it sees.
+          POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
+        run: npx tsx src/scripts/seed-historical.ts --all
+
+  # Liveness (R7): if the 20-minute scheduler has silently stopped — e.g. GitHub
+  # disabled the cron after 60 days of repo inactivity — nothing else would tell
+  # us. This check fails (and notifies) when the incremental workflow has not
+  # succeeded recently. 2 hours ≈ 6 cadences: far beyond normal GitHub cron lag,
+  # so a breach means genuinely stale, not jitter.
+  scheduler-liveness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check the incremental scheduler succeeded recently
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_AGE_SECONDS: 7200
+        run: |
+          set -euo pipefail
+          last=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/incremental-ingest.yml/runs?status=success&per_page=1" \
+            --jq '.workflow_runs[0].updated_at // empty')
+          if [[ -z "${last}" ]]; then
+            echo "::error::incremental-ingest has never succeeded — is it configured and enabled?"
+            exit 1
+          fi
+          age=$(( $(date +%s) - $(date -d "${last}" +%s) ))
+          echo "Last successful incremental run: ${last} (${age}s ago)"
+          if (( age > MAX_AGE_SECONDS )); then
+            echo "::error::incremental-ingest has not succeeded in ${age}s (> ${MAX_AGE_SECONDS}s) — the scheduler looks stale"
+            exit 1
+          fi
