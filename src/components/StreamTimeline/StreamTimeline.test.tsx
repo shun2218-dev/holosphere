@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { packTimelineStreams } from '@/domain/timeline-wire';
 import type { Stream } from '@/domain/types';
 
 import { StreamTimeline } from './StreamTimeline';
@@ -29,9 +30,12 @@ const streams: Stream[] = [
   },
 ];
 
+// The component takes the packed projection (as the pages build it server-side).
+const wire = packTimelineStreams(streams);
+
 describe('<StreamTimeline />', () => {
   it('renders a bucket per active week and the tag chips', () => {
-    render(<StreamTimeline streams={streams} initialGranularity="week" />);
+    render(<StreamTimeline wire={wire} initialGranularity="week" />);
     expect(screen.getByTestId('bucket-2024-03-04')).toBeInTheDocument();
     expect(screen.getByTestId('bucket-2024-03-11')).toBeInTheDocument();
     expect(screen.getByTestId('tag-apex')).toBeInTheDocument();
@@ -40,7 +44,7 @@ describe('<StreamTimeline />', () => {
 
   it('filters buckets when a tag is toggled and shows the empty state when nothing matches', async () => {
     const user = userEvent.setup();
-    render(<StreamTimeline streams={streams} initialGranularity="week" />);
+    render(<StreamTimeline wire={wire} initialGranularity="week" />);
 
     await user.click(screen.getByTestId('tag-apex'));
     // Only the APEX (week of 03-04) stream survives.
@@ -53,7 +57,7 @@ describe('<StreamTimeline />', () => {
   });
 
   it('renders the empty state when there is no stream activity', () => {
-    render(<StreamTimeline streams={[]} initialGranularity="week" />);
+    render(<StreamTimeline wire={packTimelineStreams([])} initialGranularity="week" />);
     expect(screen.getByTestId('timeline-empty')).toBeInTheDocument();
     expect(screen.queryByTestId(/^bucket-/)).not.toBeInTheDocument();
   });

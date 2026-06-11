@@ -7,6 +7,10 @@ import { CelebrationCalendar } from '@/components/CelebrationCalendar/Celebratio
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { InfoTooltip } from '@/components/InfoTooltip/InfoTooltip';
 import { getDataset } from '@/db/queries';
+import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
+import { buildCategoryTrends } from '@/domain/category-trends';
+import { buildActivityHeatmap } from '@/domain/heatmap';
+import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
@@ -36,8 +40,20 @@ export default async function AnalyticsPage({ params }: PageParams) {
   const t = dict.analytics;
 
   // Reuses the same hourly-cached read as the homepage — the dashboards add no
-  // new database load; every aggregation is derived in-memory from this dataset.
+  // new database load; every aggregation is derived in-memory from this dataset
+  // HERE, on the server. Client components must receive these small prebuilt
+  // aggregates, never the raw stream rows — props to a client component are
+  // serialized into the page payload, and at ~70k streams the raw rows once
+  // bloated this page's prerendered HTML to ~23MB.
   const { talents, streams } = await getDataset();
+  const heatmap = buildActivityHeatmap(streams);
+  const trendsByGranularity = {
+    week: buildCategoryTrends(streams, 'week'),
+    month: buildCategoryTrends(streams, 'month'),
+    year: buildCategoryTrends(streams, 'year'),
+  };
+  const matrixByYear = buildBranchMatrixByYear(talents, streams);
+  const leaderboard = buildAirtimeLeaderboard(talents, streams);
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 bg-[#0b0b14] px-6 py-12 text-white">
@@ -60,7 +76,7 @@ export default async function AnalyticsPage({ params }: PageParams) {
             </InfoTooltip>
           </div>
           <p className={subClass}>{t.liveClock.sub}</p>
-          <ActivityHeatmap streams={streams} />
+          <ActivityHeatmap heatmap={heatmap} />
         </article>
 
         <article className={`${cardClass} lg:col-span-2`}>
@@ -78,7 +94,7 @@ export default async function AnalyticsPage({ params }: PageParams) {
             </InfoTooltip>
           </div>
           <p className={subClass}>{t.categoryTrends.sub}</p>
-          <GameCategoryTrends streams={streams} />
+          <GameCategoryTrends trendsByGranularity={trendsByGranularity} />
         </article>
 
         <article className={cardClass}>
@@ -94,7 +110,7 @@ export default async function AnalyticsPage({ params }: PageParams) {
             </InfoTooltip>
           </div>
           <p className={subClass}>{t.crossBranch.sub}</p>
-          <BranchMatrix talents={talents} streams={streams} />
+          <BranchMatrix matrixByYear={matrixByYear} />
         </article>
 
         <article className={cardClass}>
@@ -110,7 +126,7 @@ export default async function AnalyticsPage({ params }: PageParams) {
         <article className={`${cardClass} lg:col-span-2`}>
           <h2 className={headingClass}>{t.leaderboard.heading}</h2>
           <p className={subClass}>{t.leaderboard.sub}</p>
-          <AirtimeLeaderboard talents={talents} streams={streams} />
+          <AirtimeLeaderboard entries={leaderboard} />
         </article>
       </section>
     </main>

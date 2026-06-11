@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
 import type { Stream, Talent } from '@/domain/types';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';
@@ -26,12 +27,18 @@ const hosted = (id: string, hostId: string, durationMin: number): Stream => ({
   tags: [],
 });
 
+// The component takes the prebuilt ranking (as the pages compute it server-side).
+const entriesOf = (talents: Talent[], streams: Stream[]) =>
+  buildAirtimeLeaderboard(talents, streams);
+
 describe('<AirtimeLeaderboard />', () => {
   it('ranks hosts by airtime, highest first', () => {
     render(
       <AirtimeLeaderboard
-        talents={[talent('a'), talent('b')]}
-        streams={[hosted('s1', 'a', 60), hosted('s2', 'b', 120)]}
+        entries={entriesOf(
+          [talent('a'), talent('b')],
+          [hosted('s1', 'a', 60), hosted('s2', 'b', 120)],
+        )}
       />,
     );
     const rows = screen.getAllByTestId(/^leaderboard-row-/);
@@ -40,7 +47,7 @@ describe('<AirtimeLeaderboard />', () => {
   });
 
   it('renders the empty state when nobody hosted anything', () => {
-    render(<AirtimeLeaderboard talents={[talent('a')]} streams={[]} />);
+    render(<AirtimeLeaderboard entries={entriesOf([talent('a')], [])} />);
     expect(screen.getByTestId('leaderboard-empty')).toBeInTheDocument();
   });
 
@@ -48,7 +55,7 @@ describe('<AirtimeLeaderboard />', () => {
     const user = userEvent.setup();
     const talents = Array.from({ length: 5 }, (_, i) => talent(`t${i}`));
     const streams = talents.map((t, i) => hosted(`s${i}`, t.id, (i + 1) * 10));
-    render(<AirtimeLeaderboard talents={talents} streams={streams} defaultLimit={2} />);
+    render(<AirtimeLeaderboard entries={entriesOf(talents, streams)} defaultLimit={2} />);
 
     expect(screen.getAllByTestId(/^leaderboard-row-/)).toHaveLength(2);
     await user.click(screen.getByTestId('leaderboard-toggle'));

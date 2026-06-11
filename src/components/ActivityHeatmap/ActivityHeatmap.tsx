@@ -2,11 +2,16 @@
 
 import { useMemo, useState } from 'react';
 
-import { buildActivityHeatmap, type HeatmapCell } from '@/domain/heatmap';
-import type { Stream } from '@/domain/types';
+import type { ActivityHeatmap as ActivityHeatmapData, HeatmapCell } from '@/domain/heatmap';
 
 export interface ActivityHeatmapProps {
-  streams: Stream[];
+  /**
+   * Prebuilt grid from `buildActivityHeatmap`, computed on the server — the raw
+   * stream rows must never cross into the client payload (at ~70k streams they
+   * once bloated the page by tens of MB). Both metrics live in each cell, so
+   * the toggle needs no recomputation.
+   */
+  heatmap: ActivityHeatmapData;
   className?: string;
 }
 
@@ -48,16 +53,15 @@ const chipClass = (active: boolean): string =>
 
 /**
  * The "Hololive Live-Clock" — a weekday × hour-of-day heatmap of stream activity
- * in JST. Bucketing/aggregation is delegated to the pure `buildActivityHeatmap`;
- * this component owns only the metric toggle, the hover readout, and the SVG
+ * in JST. The grid arrives prebuilt (see `ActivityHeatmapProps.heatmap`); this
+ * component owns only the metric toggle, the hover readout, and the SVG
  * rendering. Screen readers get a concise summary (svg `aria-label`) plus a
  * per-weekday data table.
  */
-export function ActivityHeatmap({ streams, className }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
   const [metric, setMetric] = useState<Metric>('streams');
   const [hovered, setHovered] = useState<HeatmapCell | null>(null);
 
-  const heatmap = useMemo(() => buildActivityHeatmap(streams), [streams]);
   const max = metric === 'streams' ? heatmap.maxStreamCount : heatmap.maxLiveMinutes;
   const hasData = heatmap.maxStreamCount > 0;
 
