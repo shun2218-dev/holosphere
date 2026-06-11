@@ -34,6 +34,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   heatmap, category trends, branch matrix, and leaderboard now receive small
   server-built aggregates; the tag-filterable timeline receives a packed
   per-stream projection (`packTimelineStreams`) instead of full rows.
+- Per-talent analytics pages are no longer prerendered (~150 paths whose cost
+  scaled with both roster and dataset — and whose accumulated output still
+  tripped the single-worker string limit). They render on demand under a
+  Suspense shell and cache on the same hourly window; the build went from
+  ~100s (or crashing on Vercel) to ~13s.
 
 ## [1.0.0] - 2026-06-11
 

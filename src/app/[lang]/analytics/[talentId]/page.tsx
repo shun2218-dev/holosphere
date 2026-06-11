@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
@@ -20,16 +21,13 @@ function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
 }
 
-/**
- * Prerender an oshi page for every talent in the roster, per locale. The `[lang]`
- * params from the parent segment compose with these, so the build emits
- * `en × roster` and `ja × roster`. `getTalents()` is the same hourly-cached read
- * the dashboards use, so this adds no extra DB load.
- */
-export async function generateStaticParams() {
-  const talents = await getTalents();
-  return talents.map((talent) => ({ talentId: talent.id }));
-}
+// Deliberately NO `generateStaticParams`: prerendering an oshi page per talent
+// per locale (~150 paths) made the build scale with both the roster and the
+// dataset — each path re-derives its aggregates over every stream — and the
+// accumulated prerender output is what overflowed V8's string limit on
+// Vercel's single-worker build machine. Rendered on demand instead; the
+// `use cache` reads make that first hit cheap and the result is cached on the
+// same `cacheLife` window as the dashboards.
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
@@ -55,7 +53,32 @@ function formatMinutes(min: number): string {
 const cardClass = 'rounded-2xl border border-white/10 bg-white/[0.03] p-6';
 const labelClass = 'text-xs uppercase tracking-wide text-white/50';
 
-export default async function TalentAnalyticsPage({ params }: PageParams) {
+/**
+ * Static shell + streamed content: with no `generateStaticParams`, the params
+ * only exist at request time, and Cache Components requires such request-bound
+ * work to live under a `<Suspense>` boundary (see the "blocking-route" build
+ * error). The fallback is a minimal skeleton in the page's frame.
+ */
+export default function TalentAnalyticsPage({ params }: PageParams) {
+  return (
+    <Suspense
+      fallback={
+        <main
+          aria-busy="true"
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 bg-[#0b0b14] px-6 py-12 text-white"
+        >
+          <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
+          <div className="h-10 w-72 animate-pulse rounded bg-white/10" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04]" />
+        </main>
+      }
+    >
+      <TalentAnalytics params={params} />
+    </Suspense>
+  );
+}
+
+async function TalentAnalytics({ params }: PageParams) {
   const { lang, talentId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
