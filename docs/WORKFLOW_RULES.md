@@ -131,14 +131,48 @@ review your own diff with deliberately high standards. Evaluate at minimum:
 Run the loop as follows:
 
 1. Review the diff as the Strict Lead Engineer.
-2. If issues are found, **leave a clear comment** stating the reason and the fix
-   strategy, then implement the fix.
+2. If issues are found, **post a clear review comment on the GitHub PR** (see
+   §2.3.1) stating the reason and the fix strategy, then implement the fix.
 3. Commit and push the fix.
 4. **Review again** from step 1.
-5. Repeat until the Lead Engineer persona **approves** the code.
+5. Repeat until the Lead Engineer persona **approves** the code — and record that
+   approval on the PR as well.
 
 > **Stuck-loop guard:** if the code is still not approved after **3 iterations**,
 > **stop** and ask the human operator for guidance rather than continuing to churn.
+
+### 2.3.1 Reviews MUST be recorded on the GitHub PR
+
+> **Mandatory.** All review comments, feedback, and approvals **MUST be posted
+> directly to the GitHub Pull Request using the GitHub CLI** (e.g.
+> `gh pr review --comment -b '...'` or `gh pr comment`). **Do not** just output
+> the review text in the local chat — that leaves no audit trail. A review that
+> exists only in the CLI session does not count as a review.
+
+Use the `gh` CLI to attach the review to the PR so it becomes part of the
+permanent history:
+
+```bash
+# General review notes / findings (appears in the PR Conversation timeline):
+gh pr review <pr-number> --comment -b "Lead Engineer review:
+- <finding 1 — reason + fix strategy>
+- <finding 2 — reason + fix strategy>"
+
+# A plain comment (alternative to a formal review event):
+gh pr comment <pr-number> -b "<comment body>"
+
+# Explicit approval once the loop converges:
+gh pr review <pr-number> --approve -b "Approved — all findings addressed."
+
+# Request changes when fixes are still required:
+gh pr review <pr-number> --request-changes -b "<what must change and why>"
+```
+
+> Note: GitHub does not allow a user to submit a formal `--approve` /
+> `--request-changes` **review event on their own PR**. When self-reviewing your
+> own PR, post the findings and the approval verdict with `gh pr comment` (or
+> `gh pr review --comment`), which is always permitted. Reserve `--approve` /
+> `--request-changes` for reviewing **someone else's** PR.
 
 ---
 
