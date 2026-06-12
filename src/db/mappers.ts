@@ -21,6 +21,7 @@ const STREAM_KINDS: ReadonlySet<string> = new Set<StreamKind>(['solo', 'collab']
 export interface TalentRow {
   id: string;
   name: string;
+  nameJp: string | null;
   generation: string;
   debutDate: string;
   birthday: string | null;
@@ -57,6 +58,7 @@ export function toTalent(row: TalentRow): Talent {
   return {
     id: row.id,
     name: row.name,
+    nameJp: row.nameJp,
     generation: assertGeneration(row.generation, row.id),
     debutDate: row.debutDate,
     birthday: row.birthday,

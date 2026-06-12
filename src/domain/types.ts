@@ -80,8 +80,13 @@ export const GENERATION_BRANCH: Record<GenerationId, BranchId> = {
 export interface Talent {
   /** Stable unique id (kebab-case handle). */
   id: string;
-  /** Display name. */
+  /** Display name (English romanization — the canonical, always-present name). */
   name: string;
+  /**
+   * Japanese display name (e.g. "白上フブキ"), shown when the active locale is
+   * `ja`. `null`/absent when not localized — consumers fall back to `name`.
+   */
+  nameJp?: string | null;
   generation: GenerationId;
   /** ISO-8601 date (YYYY-MM-DD) of debut. */
   debutDate: string;

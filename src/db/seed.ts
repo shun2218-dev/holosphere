@@ -50,6 +50,7 @@ async function seed(): Promise<void> {
       talentRows.map((t) => ({
         id: t.id,
         name: t.name,
+        nameJp: t.nameJp ?? null,
         generation: t.generation,
         debutDate: t.debutDate,
         birthday: t.birthday,

@@ -13,6 +13,7 @@ import { buildActivityHeatmap } from '@/domain/heatmap';
 import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 interface PageParams {
   params: Promise<{ lang: string }>;
@@ -45,7 +46,11 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // aggregates, never the raw stream rows — props to a client component are
   // serialized into the page payload, and at ~70k streams the raw rows once
   // bloated this page's prerendered HTML to ~23MB.
-  const { talents, streams } = await getDataset();
+  const { talents: roster, streams } = await getDataset();
+  // Resolve display names for the active locale here, per request and outside the
+  // cached read, so the localized name flows through the leaderboard and the
+  // celebration calendar without touching the pure builders or client components.
+  const talents = localizeTalentNames(roster, locale);
   const heatmap = buildActivityHeatmap(streams);
   const trendsByGranularity = {
     week: buildCategoryTrends(streams, 'week'),

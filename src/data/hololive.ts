@@ -12,6 +12,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'sora',
     name: 'Tokino Sora',
+    nameJp: 'ときのそら',
     generation: 'gen0',
     debutDate: '2017-09-07',
     birthday: '05-15',
@@ -21,6 +22,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'roboco',
     name: 'Roboco',
+    nameJp: 'ロボ子さん',
     generation: 'gen0',
     debutDate: '2018-03-04',
     birthday: '05-23',
@@ -30,6 +32,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'miko',
     name: 'Sakura Miko',
+    nameJp: 'さくらみこ',
     generation: 'gen0',
     debutDate: '2018-08-01',
     birthday: '03-05',
@@ -39,6 +42,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'hoshimachi-suisei',
     name: 'Hoshimachi Suisei',
+    nameJp: '星街すいせい',
     generation: 'gen0',
     debutDate: '2018-03-22',
     birthday: '03-22',
@@ -58,6 +62,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'aki-rosenthal',
     name: 'Aki Rosenthal',
+    nameJp: 'アキ・ローゼンタール',
     generation: 'gen1',
     debutDate: '2018-06-01',
     birthday: '02-17',
@@ -67,6 +72,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'akai-haato',
     name: 'Akai Haato',
+    nameJp: '赤井はあと',
     generation: 'gen1',
     debutDate: '2018-06-02',
     birthday: '08-10',
@@ -76,6 +82,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'natsuiro-matsuri',
     name: 'Natsuiro Matsuri',
+    nameJp: '夏色まつり',
     generation: 'gen1',
     debutDate: '2018-06-01',
     birthday: '07-22',
@@ -86,6 +93,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'nakiri-ayame',
     name: 'Nakiri Ayame',
+    nameJp: '百鬼あやめ',
     generation: 'gen2',
     debutDate: '2018-09-03',
     birthday: '12-13',
@@ -95,6 +103,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'yuzuki-choco',
     name: 'Yuzuki Choco',
+    nameJp: '癒月ちょこ',
     generation: 'gen2',
     debutDate: '2018-09-04',
     birthday: '02-14',
@@ -104,6 +113,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'oozora-subaru',
     name: 'Oozora Subaru',
+    nameJp: '大空スバル',
     generation: 'gen2',
     debutDate: '2018-09-16',
     birthday: '07-02',
@@ -113,6 +123,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'minato-aqua',
     name: 'Minato Aqua',
+    nameJp: '湊あくあ',
     generation: 'gen2',
     debutDate: '2018-08-08',
     birthday: '12-01',
@@ -122,6 +133,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'murasaki-shion',
     name: 'Murasaki Shion',
+    nameJp: '紫咲シオン',
     generation: 'gen2',
     debutDate: '2018-08-17',
     birthday: '12-08',
@@ -132,6 +144,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'fubuki',
     name: 'Shirakami Fubuki',
+    nameJp: '白上フブキ',
     generation: 'gamers',
     debutDate: '2018-06-01',
     birthday: '10-05',
@@ -141,6 +154,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'mio',
     name: 'Ookami Mio',
+    nameJp: '大神ミオ',
     generation: 'gamers',
     debutDate: '2018-12-07',
     birthday: '08-20',
@@ -150,6 +164,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'nekomata-okayu',
     name: 'Nekomata Okayu',
+    nameJp: '猫又おかゆ',
     generation: 'gamers',
     debutDate: '2019-04-06',
     birthday: '02-22',
@@ -159,6 +174,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'korone',
     name: 'Inugami Korone',
+    nameJp: '戌神ころね',
     generation: 'gamers',
     debutDate: '2019-04-13',
     birthday: '10-01',
@@ -169,6 +185,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'pekora',
     name: 'Usada Pekora',
+    nameJp: '兎田ぺこら',
     generation: 'gen3',
     debutDate: '2019-07-17',
     birthday: '01-12',
@@ -178,6 +195,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'flare',
     name: 'Shiranui Flare',
+    nameJp: '不知火フレア',
     generation: 'gen3',
     debutDate: '2019-08-07',
     birthday: '04-02',
@@ -187,6 +205,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'noel',
     name: 'Shirogane Noel',
+    nameJp: '白銀ノエル',
     generation: 'gen3',
     debutDate: '2019-08-08',
     birthday: '11-24',
@@ -196,6 +215,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'marine',
     name: 'Houshou Marine',
+    nameJp: '宝鐘マリン',
     generation: 'gen3',
     debutDate: '2019-08-11',
     birthday: '07-30',
@@ -206,6 +226,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kanata',
     name: 'Amane Kanata',
+    nameJp: '天音かなた',
     generation: 'gen4',
     debutDate: '2019-12-27',
     birthday: '04-22',
@@ -215,6 +236,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'watame',
     name: 'Tsunomaki Watame',
+    nameJp: '角巻わため',
     generation: 'gen4',
     debutDate: '2019-12-29',
     birthday: '06-06',
@@ -224,6 +246,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'towa',
     name: 'Tokoyami Towa',
+    nameJp: '常闇トワ',
     generation: 'gen4',
     debutDate: '2019-12-29',
     birthday: '08-08',
@@ -233,6 +256,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'himemori-luna',
     name: 'Himemori Luna',
+    nameJp: '姫森ルーナ',
     generation: 'gen4',
     debutDate: '2020-01-04',
     birthday: '10-10',
@@ -242,6 +266,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kiryu-coco',
     name: 'Kiryu Coco',
+    nameJp: '桐生ココ',
     generation: 'gen4',
     debutDate: '2019-12-28',
     birthday: '06-17',
@@ -252,6 +277,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'lamy',
     name: 'Yukihana Lamy',
+    nameJp: '雪花ラミィ',
     generation: 'gen5',
     debutDate: '2020-08-12',
     birthday: '11-15',
@@ -261,6 +287,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'momosuzu-nene',
     name: 'Momosuzu Nene',
+    nameJp: '桃鈴ねね',
     generation: 'gen5',
     debutDate: '2020-08-13',
     birthday: '03-02',
@@ -270,6 +297,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'botan',
     name: 'Shishiro Botan',
+    nameJp: '獅白ぼたん',
     generation: 'gen5',
     debutDate: '2020-08-14',
     birthday: '09-08',
@@ -279,6 +307,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'omaru-polka',
     name: 'Omaru Polka',
+    nameJp: '尾丸ポルカ',
     generation: 'gen5',
     debutDate: '2020-08-16',
     birthday: '01-30',
@@ -289,6 +318,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'laplus',
     name: 'La+ Darknesss',
+    nameJp: 'ラプラス・ダークネス',
     generation: 'holox',
     debutDate: '2021-11-27',
     birthday: '05-25',
@@ -298,6 +328,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'takane-lui',
     name: 'Takane Lui',
+    nameJp: '鷹嶺ルイ',
     generation: 'holox',
     debutDate: '2021-11-27',
     birthday: '06-11',
@@ -307,6 +338,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'hakui-koyori',
     name: 'Hakui Koyori',
+    nameJp: '博衣こより',
     generation: 'holox',
     debutDate: '2021-11-28',
     birthday: '03-15',
@@ -316,6 +348,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kazama-iroha',
     name: 'Kazama Iroha',
+    nameJp: '風真いろは',
     generation: 'holox',
     debutDate: '2021-11-30',
     birthday: '06-18',
@@ -325,6 +358,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'sakamata-chloe',
     name: 'Sakamata Chloe',
+    nameJp: '沙花叉クロヱ',
     generation: 'holox',
     debutDate: '2021-11-29',
     birthday: '05-18',
@@ -335,6 +369,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'otonose-kanade',
     name: 'Otonose Kanade',
+    nameJp: '音乃瀬奏',
     generation: 'regloss',
     debutDate: '2023-09-09',
     birthday: '04-20',
@@ -344,6 +379,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'ichijou-ririka',
     name: 'Ichijou Ririka',
+    nameJp: '一条莉々華',
     generation: 'regloss',
     debutDate: '2023-09-09',
     birthday: '05-12',
@@ -353,6 +389,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'juufuutei-raden',
     name: 'Juufuutei Raden',
+    nameJp: '儒烏風亭らでん',
     generation: 'regloss',
     debutDate: '2023-09-10',
     birthday: '02-04',
@@ -362,6 +399,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'todoroki-hajime',
     name: 'Todoroki Hajime',
+    nameJp: '轟はじめ',
     generation: 'regloss',
     debutDate: '2023-09-10',
     birthday: '06-07',
@@ -371,6 +409,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'hiodoshi-ao',
     name: 'Hiodoshi Ao',
+    nameJp: '火威青',
     generation: 'regloss',
     debutDate: '2023-09-09',
     birthday: '02-27',
@@ -381,6 +420,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'isaki-riona',
     name: 'Isaki Riona',
+    nameJp: '響咲リオナ',
     generation: 'flowglow',
     debutDate: '2024-11-09',
     birthday: '05-29',
@@ -390,6 +430,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'koganei-niko',
     name: 'Koganei Niko',
+    nameJp: '虎金妃笑虎',
     generation: 'flowglow',
     debutDate: '2024-11-09',
     birthday: '07-25',
@@ -399,6 +440,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'mizumiya-su',
     name: 'Mizumiya Su',
+    nameJp: '水宮枢',
     generation: 'flowglow',
     debutDate: '2024-11-09',
     birthday: '06-16',
@@ -408,6 +450,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'rindo-chihaya',
     name: 'Rindo Chihaya',
+    nameJp: '輪堂千速',
     generation: 'flowglow',
     debutDate: '2024-11-09',
     birthday: '07-08',
@@ -417,6 +460,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kikirara-vivi',
     name: 'Kikirara Vivi',
+    nameJp: '綺々羅々ヴィヴィ',
     generation: 'flowglow',
     debutDate: '2024-11-09',
     birthday: '08-27',
@@ -427,6 +471,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'mori-calliope',
     name: 'Mori Calliope',
+    nameJp: '森カリオペ',
     generation: 'en_myth',
     debutDate: '2020-09-12',
     birthday: '04-04',
@@ -436,6 +481,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'takanashi-kiara',
     name: 'Takanashi Kiara',
+    nameJp: '小鳥遊キアラ',
     generation: 'en_myth',
     debutDate: '2020-09-12',
     birthday: '07-06',
@@ -445,6 +491,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'ninomae-inanis',
     name: "Ninomae Ina'nis",
+    nameJp: '一伊那尓栖',
     generation: 'en_myth',
     debutDate: '2020-09-13',
     birthday: '05-20',
@@ -454,6 +501,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'gawr-gura',
     name: 'Gawr Gura',
+    nameJp: 'がうる・ぐら',
     generation: 'en_myth',
     debutDate: '2020-09-13',
     birthday: '06-20',
@@ -463,6 +511,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'watson-amelia',
     name: 'Watson Amelia',
+    nameJp: 'ワトソン・アメリア',
     generation: 'en_myth',
     debutDate: '2020-09-13',
     birthday: '01-06',
@@ -482,6 +531,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'ouro-kronii',
     name: 'Ouro Kronii',
+    nameJp: 'オーロ・クロニー',
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '03-14',
@@ -491,6 +541,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'hakos-baelz',
     name: 'Hakos Baelz',
+    nameJp: 'ハコス・ベールズ',
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '02-29',
@@ -500,6 +551,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'tsukumo-sana',
     name: 'Tsukumo Sana',
+    nameJp: '九十九佐命',
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '06-10',
@@ -509,6 +561,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'ceres-fauna',
     name: 'Ceres Fauna',
+    nameJp: 'セレス・ファウナ',
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '03-21',
@@ -518,6 +571,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'nanashi-mumei',
     name: 'Nanashi Mumei',
+    nameJp: '七詩ムメイ',
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '08-04',
@@ -528,6 +582,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'shiori-novella',
     name: 'Shiori Novella',
+    nameJp: 'シオリ・ノヴェラ',
     generation: 'en_advent',
     debutDate: '2023-07-30',
     birthday: '05-02',
@@ -537,6 +592,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'koseki-bijou',
     name: 'Koseki Bijou',
+    nameJp: '古石ビジュー',
     generation: 'en_advent',
     debutDate: '2023-07-30',
     birthday: '04-14',
@@ -546,6 +602,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'nerissa-ravencroft',
     name: 'Nerissa Ravencroft',
+    nameJp: 'ネリッサ・レイヴンクロフト',
     generation: 'en_advent',
     debutDate: '2023-07-31',
     birthday: '11-21',
@@ -555,6 +612,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'fuwawa-abyssgard',
     name: 'Fuwawa Abyssgard',
+    nameJp: 'フワワ・アビスガード',
     generation: 'en_advent',
     debutDate: '2023-07-31',
     birthday: '02-01',
@@ -564,6 +622,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'mococo-abyssgard',
     name: 'Mococo Abyssgard',
+    nameJp: 'モココ・アビスガード',
     generation: 'en_advent',
     debutDate: '2023-07-31',
     birthday: '02-02',
@@ -573,6 +632,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'elizabeth-rose-bloodflame',
     name: 'Elizabeth Rose Bloodflame',
+    nameJp: 'エリザベス・ローズ・ブラッドフレイム',
     generation: 'en_justice',
     debutDate: '2024-06-22',
     birthday: '04-25',
@@ -582,6 +642,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'gigi-murin',
     name: 'Gigi Murin',
+    nameJp: 'ギギ・ムリン',
     generation: 'en_justice',
     debutDate: '2024-06-22',
     birthday: '10-18',
@@ -591,6 +652,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'cecilia-immergreen',
     name: 'Cecilia Immergreen',
+    nameJp: 'セシリア・イマーグリーン',
     generation: 'en_justice',
     debutDate: '2024-06-23',
     birthday: '11-11',
@@ -600,6 +662,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'raora-panthera',
     name: 'Raora Panthera',
+    nameJp: 'ラオーラ・パンテーラ',
     generation: 'en_justice',
     debutDate: '2024-06-23',
     birthday: '05-11',
@@ -610,6 +673,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'ayunda-risu',
     name: 'Ayunda Risu',
+    nameJp: 'アユンダ・リス',
     generation: 'id_gen1',
     debutDate: '2020-04-10',
     birthday: '01-15',
@@ -619,6 +683,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'moona-hoshinova',
     name: 'Moona Hoshinova',
+    nameJp: 'ムーナ・ホシノヴァ',
     generation: 'id_gen1',
     debutDate: '2020-04-11',
     birthday: '02-15',
@@ -628,6 +693,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'airani-iofifteen',
     name: 'Airani Iofifteen',
+    nameJp: 'アイラニ・イオフィフティーン',
     generation: 'id_gen1',
     debutDate: '2020-04-12',
     birthday: '07-15',
@@ -638,6 +704,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kureiji-ollie',
     name: 'Kureiji Ollie',
+    nameJp: 'クレイジー・オリー',
     generation: 'id_gen2',
     debutDate: '2020-12-04',
     birthday: '10-13',
@@ -647,6 +714,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'anya-melfissa',
     name: 'Anya Melfissa',
+    nameJp: 'アーニャ・メルフィッサ',
     generation: 'id_gen2',
     debutDate: '2020-12-05',
     birthday: '03-12',
@@ -656,6 +724,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'pavolia-reine',
     name: 'Pavolia Reine',
+    nameJp: 'パヴォリア・レイネ',
     generation: 'id_gen2',
     debutDate: '2020-12-06',
     birthday: '09-09',
@@ -666,6 +735,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'vestia-zeta',
     name: 'Vestia Zeta',
+    nameJp: 'ベスティア・ゼータ',
     generation: 'id_gen3',
     debutDate: '2022-03-25',
     birthday: '11-07',
@@ -675,6 +745,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kaela-kovalskia',
     name: 'Kaela Kovalskia',
+    nameJp: 'カエラ・コヴァルスキア',
     generation: 'id_gen3',
     debutDate: '2022-03-26',
     birthday: '08-30',
@@ -684,6 +755,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'kobo-kanaeru',
     name: 'Kobo Kanaeru',
+    nameJp: 'こぼ・かなえる',
     generation: 'id_gen3',
     debutDate: '2022-03-27',
     birthday: '12-12',

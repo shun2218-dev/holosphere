@@ -5,6 +5,7 @@ import { type StreamRow, type TalentRow, toStream, toTalent } from './mappers';
 const talentRow: TalentRow = {
   id: 'pekora',
   name: 'Usada Pekora',
+  nameJp: '兎田ぺこら',
   generation: 'gen3',
   debutDate: '2019-07-17',
   birthday: '01-12',
@@ -27,6 +28,7 @@ describe('toTalent', () => {
     expect(toTalent(talentRow)).toEqual({
       id: 'pekora',
       name: 'Usada Pekora',
+      nameJp: '兎田ぺこら',
       generation: 'gen3',
       debutDate: '2019-07-17',
       birthday: '01-12',
