@@ -1,26 +1,34 @@
 /**
- * Derived-analytics sweep — title-term frequencies + milestones (Phase 1–2).
+ * Derived-analytics sweep — title-term frequencies + milestones + macro associations
+ * (Phase 1–3).
  *
- * In one scan of `streams` it derives, per talent, two things and writes them to two
- * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3 and §3.5/§4.4, both §5.2):
+ * In one scan of `streams` it derives three things and writes them to four tables
+ * (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2):
  *
- *   - `talent_terms`      — the top-{@link TOP_N} most frequent title words, with a
- *                           detected language bucket.
- *   - `talent_milestones` — celebratory personal bests: the most-viewed stream and
- *                           the highest "Nth stream of a game" achievement.
+ *   - `talent_terms`        — per talent, the top-{@link TOP_N} most frequent title
+ *                             words, with a detected language bucket.
+ *   - `talent_milestones`   — per talent, celebratory personal bests: the most-viewed
+ *                             stream and the highest "Nth stream of a game".
+ *   - `analytics_snapshots` — whole-dataset curated macro associations (spec §3.6),
+ *                             one keyed JSONB row each: `'tag_engagement'` (tag/game →
+ *                             median engagement density) and `'activity_heatmap'`
+ *                             (day-of-week/hour → stream activity volume).
  *
  *   1. SELECT talents             — id + generation (→ branch → Latin language).
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
- *                                   `video_stats` for the milestone view counts);
- *                                   only the per-talent term *counts* and milestone
- *                                   *state* are retained, never the raw titles or the
- *                                   whole stream list.
+ *                                   `video_stats` for the view/like/comment counts);
+ *                                   only the per-talent term *counts* + milestone
+ *                                   *state* and the (bounded) association accumulators
+ *                                   are retained, never the raw titles or whole list.
  *   3. accumulate                 — term counts via `Intl.Segmenter` (`_terms.ts`);
- *                                   milestone state via `_milestones.ts`.
- *   4. tx per talent: rebuild     — DELETE+INSERT the talent's `talent_terms` rows in
+ *                                   milestone state via `_milestones.ts`; tag-density
+ *                                   and day/hour buckets via `_associations.ts`.
+ *   4a. tx per talent: rebuild    — DELETE+INSERT the talent's `talent_terms` rows in
  *                                   one transaction; then UPSERT its `talent_milestones`
- *                                   on the (talent_id, kind) PK. Both are idempotent,
- *                                   so the job is safe to re-run/overlap.
+ *                                   on the (talent_id, kind) PK.
+ *   4b. UPSERT snapshots          — finalize the macro associations and UPSERT each on
+ *                                   the `analytics_snapshots.key` PK. All writes are
+ *                                   idempotent, so the job is safe to re-run/overlap.
  *
  * **Zero YouTube API calls** — titles, tags, and counts are already in the DB; this
  * job does no external I/O at all (so it needs no `YOUTUBE_API_KEY`, only
@@ -29,7 +37,7 @@
  * Like `src/scripts/refresh-metrics.ts`, this is a standalone Node script: it builds
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
  * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic
- * lives in the unit-tested `./_terms` and `./_milestones` modules.
+ * lives in the unit-tested `./_terms`, `./_milestones`, and `./_associations` modules.
  *
  * Usage:   npx tsx src/scripts/refresh-analytics.ts
  * Env:     POSTGRES_URL  (loaded from .env.local for local runs; provided directly
@@ -40,9 +48,25 @@ import { asc, eq, gt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
-import { schema, streams, talentMilestones, talents, talentTerms, videoStats } from '@/db/schema';
+import {
+  analyticsSnapshots,
+  schema,
+  streams,
+  talentMilestones,
+  talents,
+  talentTerms,
+  videoStats,
+} from '@/db/schema';
 import { GENERATION_BRANCH, type GenerationId } from '@/domain/types';
 
+import {
+  accumulateActivityHeatmap,
+  accumulateTagEngagement,
+  createActivityHeatmapAccumulator,
+  createTagEngagementAccumulator,
+  finalizeActivityHeatmap,
+  finalizeTagEngagement,
+} from './_associations';
 import {
   accumulateMilestoneStream,
   createAccumulator,
@@ -58,6 +82,16 @@ config({ path: process.env.ENV_FILE ?? '.env.local' });
 const TOP_N = 50;
 /** Rows per keyset page when scanning streams — bounds memory, table-size-agnostic. */
 const SCAN_CHUNK = 1000;
+/**
+ * Minimum qualifying-stream count a tag needs before its median engagement density is
+ * published into the `tag_engagement` snapshot. The small-sample guard (spec §3.6) that
+ * keeps a tag carried by a handful of streams from publishing a noisy figure.
+ */
+const MIN_TAG_SAMPLE = 5;
+/** `analytics_snapshots.key` for the tag/game → median engagement-density association. */
+const TAG_ENGAGEMENT_KEY = 'tag_engagement';
+/** `analytics_snapshots.key` for the day-of-week/hour → activity-volume association. */
+const ACTIVITY_HEATMAP_KEY = 'activity_heatmap';
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -99,11 +133,13 @@ interface Counts {
   talentsWithMilestones: number;
   /** Total `talent_milestones` rows UPSERTed. */
   milestonesWritten: number;
-  /** Talents whose term rebuild or milestone UPSERT rejected (the DB should never). */
+  /** `analytics_snapshots` rows UPSERTed (the curated macro associations). */
+  snapshotsWritten: number;
+  /** Per-talent term rebuild / milestone UPSERT, or a snapshot UPSERT, that rejected. */
   dbFailed: number;
 }
 
-/** One scanned stream: the columns both the term and milestone passes consume. */
+/** One scanned stream: the columns the term, milestone, and association passes consume. */
 interface ScanRow {
   id: string;
   title: string;
@@ -112,15 +148,19 @@ interface ScanRow {
   tags: string[];
   /** Latest `video_stats.view_count`; `null` when hidden/absent or not yet swept. */
   viewCount: number | null;
+  /** Latest `video_stats.like_count`; `null` when the uploader hid likes. */
+  likeCount: number | null;
+  /** Latest `video_stats.comment_count`; `null` when comments are disabled. */
+  commentCount: number | null;
 }
 
 /**
  * Walk every stream in ascending-id chunks, invoking `onChunk` per batch. Keyset
  * pagination (`id > cursor`) keeps memory flat regardless of table size (mirrors
  * `normalize-tags.ts`); ids never move, so the scan is stable. The LEFT JOIN to
- * `video_stats` carries each stream's latest view count for the milestone pass —
- * left, not inner, so a stream not yet swept (no stats row) is still scanned with a
- * `null` count rather than dropped.
+ * `video_stats` carries each stream's latest view/like/comment counts for the
+ * milestone and engagement-density passes — left, not inner, so a stream not yet
+ * swept (no stats row) is still scanned with `null` counts rather than dropped.
  */
 async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<number> {
   let cursor = '';
@@ -134,6 +174,8 @@ async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<
         startedAt: streams.startedAt,
         tags: streams.tags,
         viewCount: videoStats.viewCount,
+        likeCount: videoStats.likeCount,
+        commentCount: videoStats.commentCount,
       })
       .from(streams)
       .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
@@ -163,6 +205,7 @@ async function main(): Promise<void> {
     termsWritten: 0,
     talentsWithMilestones: 0,
     milestonesWritten: 0,
+    snapshotsWritten: 0,
     dbFailed: 0,
   };
 
@@ -180,11 +223,15 @@ async function main(): Promise<void> {
     }
     const latinLangById = new Map(roster.map((t) => [t.id, latinLangFor(t.generation)]));
 
-    // Single scan, two derivations: per-talent term counts (counts only — titles are
+    // Single scan, three derivations: per-talent term counts (counts only — titles are
     // never all held in memory) and per-talent milestone state (only the running
-    // best-viewed stream + the major-game stream refs, never the whole stream list).
+    // best-viewed stream + the major-game stream refs, never the whole stream list),
+    // plus the whole-dataset macro associations (per-tag densities + a 7×24 grid —
+    // both bounded, never the whole stream list).
     const termsByTalent = new Map<string, Map<string, TermCount>>();
     const milestonesByTalent = new Map<string, MilestoneAccumulator>();
+    const tagEngagement = createTagEngagementAccumulator();
+    const activityHeatmap = createActivityHeatmapAccumulator();
     counts.streamsScanned = await scanStreams(db, (rows) => {
       for (const row of rows) {
         const latinLang = latinLangById.get(row.hostId);
@@ -208,6 +255,17 @@ async function main(): Promise<void> {
           tags: row.tags,
           viewCount: row.viewCount,
         });
+
+        // Macro associations (cross-talent, whole-dataset): tag → engagement density
+        // (null-safe per §3.1, so hidden/zero-view streams are excluded) and the
+        // day-of-week/hour activity grid. Both fold over every stream regardless of host.
+        accumulateTagEngagement(tagEngagement, {
+          tags: row.tags,
+          viewCount: row.viewCount,
+          likeCount: row.likeCount,
+          commentCount: row.commentCount,
+        });
+        accumulateActivityHeatmap(activityHeatmap, row.startedAt);
       }
     });
 
@@ -274,6 +332,32 @@ async function main(): Promise<void> {
         console.warn(`! milestone upsert failed for talent ${talentId} — ${message(error)}`);
       }
     }
+
+    console.log('Refreshing analytics_snapshots (tag engagement + activity heatmap)…');
+
+    // UPSERT each curated macro association on the `key` PK — one current row per key,
+    // so a re-run/overlap overwrites in place (idempotent). The payloads are built from
+    // the deterministic finalizers, so an unchanged dataset yields an identical payload.
+    // Per key (not one statement) so one rejected snapshot never abandons the other.
+    const snapshots: { key: string; payload: Record<string, unknown> }[] = [
+      { key: TAG_ENGAGEMENT_KEY, payload: finalizeTagEngagement(tagEngagement, MIN_TAG_SAMPLE) },
+      { key: ACTIVITY_HEATMAP_KEY, payload: finalizeActivityHeatmap(activityHeatmap) },
+    ];
+    for (const snapshot of snapshots) {
+      try {
+        await db
+          .insert(analyticsSnapshots)
+          .values(snapshot)
+          .onConflictDoUpdate({
+            target: analyticsSnapshots.key,
+            set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
+          });
+        counts.snapshotsWritten += 1;
+      } catch (error) {
+        counts.dbFailed += 1;
+        console.warn(`! snapshot upsert failed for key ${snapshot.key} — ${message(error)}`);
+      }
+    }
   } finally {
     await pool.end();
   }
@@ -282,7 +366,8 @@ async function main(): Promise<void> {
     `\nDone. talents=${counts.talents} streamsScanned=${counts.streamsScanned} ` +
       `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
-      `milestonesWritten=${counts.milestonesWritten} dbFailed=${counts.dbFailed}`,
+      `milestonesWritten=${counts.milestonesWritten} snapshotsWritten=${counts.snapshotsWritten} ` +
+      `dbFailed=${counts.dbFailed}`,
   );
 
   // Fail the job (and so notify) on a threshold breach — mirrors refresh-metrics.ts.
