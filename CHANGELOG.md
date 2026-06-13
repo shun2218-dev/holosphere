@@ -11,6 +11,46 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-06-13
+
+### Added
+
+- **Phase 2 (first half) — metrics time-series with delta-on-change.** A new
+  append-only `video_stats_history` table (migration `0009`) records engagement
+  counts over time so the dashboard can derive View Velocity and trend charts
+  (`docs/YOUTUBE_ANALYTICS_SPEC.md` §4.2 / §5.1). It is **separate** from
+  `video_stats` so the hot latest-read never pays for history growth.
+  - **Delta-on-change writes:** the metrics sweep (`src/scripts/refresh-metrics.ts`)
+    now reads the existing `video_stats` snapshot *before* the UPSERT and appends a
+    history row **only when a count actually changed** (or the video is new), then
+    UPSERTs `video_stats` — both in **one transaction**. A single `fetchedAt` is
+    reused as `captured_at` so a snapshot and its history row agree on "as of when".
+    This is the lever that keeps the table bounded: finished/plateaued streams stop
+    generating rows almost immediately. Local validation: across repeated sweeps,
+    84 of 100 videos appended nothing — 25 history rows where a naive append-always
+    would have written 500.
+  - **Null-safe comparison:** hideable counts are compared via a pure, unit-tested
+    `statsChanged` predicate (`src/scripts/_metrics-delta.ts`) — `null` vs `null`
+    is unchanged (no spurious row), `null` ↔ a number is a real change, and a real
+    `0` is never confused with a hidden `null`.
+  - **No extra YouTube quota:** history is DB I/O only (same one `videos.list` per
+    batch). The sweep gained an optional `MAX_BATCHES=N` cap (default unlimited) plus
+    a deterministic `ORDER BY id` for quota-frugal local smoke tests.
+
+### Changed
+
+- The composite primary key `(video_id, captured_at)` on `video_stats_history` is a
+  leading-`video_id` btree, so it already backs the newest-first per-video range
+  scan View Velocity needs — the corrected `refresh-metrics.ts` header now documents
+  the real sweep cost (~6.7k units/day for the ~83.5k-stream dataset, not ~800).
+
+### Removed
+
+- **Redundant `video_stats_history_video_idx` index** (migration `0010`). It was on
+  `(video_id, captured_at)` — identical columns and order to the composite primary
+  key — so it added INSERT/storage cost for no read benefit. Dropped; the table doc
+  comment now explains why the PK alone suffices.
+
 ## [1.3.0] - 2026-06-13
 
 ### Added
@@ -231,7 +271,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.4.0
 [1.3.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.3.0
 [1.2.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.2.0
 [1.1.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.1.0
