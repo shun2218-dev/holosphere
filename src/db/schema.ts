@@ -136,9 +136,11 @@ export const videoStats = pgTable('video_stats', {
  * Counts mirror `video_stats` (nullable `bigint`, `{ mode: 'number' }`, so hidden
  * likes/comments stay NULL). `captured_at` is the sweep time, reused verbatim from
  * the same batch's `video_stats.fetched_at` so the latest snapshot and its history
- * row agree on "as of when". Composite PK `(video_id, captured_at)` makes each
- * capture unique and backs the newest-first per-video range scan
- * (`video_stats_history_video_idx`) that View Velocity reads (§3.2).
+ * row agree on "as of when". The composite PK `(video_id, captured_at)` makes each
+ * capture unique and, being a leading-`video_id` btree, *itself* backs the
+ * newest-first per-video range scan that View Velocity reads (§3.2) via a backward
+ * index scan — so no separate secondary index is added (one on the same columns
+ * would merely duplicate the PK and add INSERT/storage cost for no read benefit).
  */
 export const videoStatsHistory = pgTable(
   'video_stats_history',
@@ -151,10 +153,7 @@ export const videoStatsHistory = pgTable(
     likeCount: bigint('like_count', { mode: 'number' }),
     commentCount: bigint('comment_count', { mode: 'number' }),
   },
-  (table) => [
-    primaryKey({ columns: [table.videoId, table.capturedAt] }),
-    index('video_stats_history_video_idx').on(table.videoId, table.capturedAt),
-  ],
+  (table) => [primaryKey({ columns: [table.videoId, table.capturedAt] })],
 );
 
 /**

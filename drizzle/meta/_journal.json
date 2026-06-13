@@ -71,6 +71,13 @@
       "when": 1781345505432,
       "tag": "0009_mushy_photon",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1781351082361,
+      "tag": "0010_chemical_mother_askani",
+      "breakpoints": true
     }
   ]
 }
