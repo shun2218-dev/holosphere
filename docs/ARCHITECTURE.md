@@ -230,7 +230,7 @@ already call `revalidateTag`.
 
 If, after Levers 1–2, the dashboard's *dataset-level* reads (home + `/analytics`, which
 genuinely need the full dataset) are still re-reading Neon too often on serverless, adopt
-[`use cache: remote`](../node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache-remote.md)
+`use cache: remote` (see `node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache-remote.md`)
 with a dedicated cache handler (e.g. Vercel KV / Redis) so entries persist across
 function instances. Trade-offs to weigh in the implementation issue: a network round-trip
 per cache check + platform storage fees. **This is a secondary lever** — the per-talent
