@@ -1,0 +1,64 @@
+# Derived-analytics sweep — title-term frequencies (YOUTUBE_ANALYTICS_SPEC §5.2).
+#
+# Nightly, rebuild `talent_terms`: each talent's top-~50 title words, segmented for
+# EN / ID / JA with the built-in `Intl.Segmenter` (no heavy NLP dependency).
+# Script-driven (Option B): runs in the Actions Node runner with no serverless time
+# limit, mirroring catchup-sweep.yml / refresh-metrics.yml. All real work — scan
+# titles, segment, delete-then-insert per talent — lives in
+# src/scripts/refresh-analytics.ts; this job is the scheduler.
+#
+# Zero YouTube API calls: titles are already in the DB, so this job does no external
+# I/O and needs NO YouTube key — only the Postgres URL. It is scheduled 30 min after
+# the 00:00 metrics sweep so it reads fresh counts.
+#
+# NOTE: scheduled workflows only run from the repository's DEFAULT branch (`main`,
+# the production branch the roster tracks). This file does not begin firing until it
+# reaches `main` via a release; `workflow_dispatch` allows manual runs meanwhile.
+#
+# Required configuration:
+#   secrets.PROD_POSTGRES_URL  — production Postgres connection string (rebuild target)
+name: Refresh analytics
+
+on:
+  schedule:
+    # Nightly at 00:30 UTC — 30 min after the 00:00 metrics sweep, so the derived
+    # aggregates read fresh counts. Zero quota cost; cadence is for freshness only.
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+# Never overlap two sweeps. The per-talent rebuild is idempotent so overlap is
+# harmless data-wise, but back-to-back rebuilds just double the load for no benefit.
+# No cancel: let the in-flight run finish.
+concurrency:
+  group: refresh-analytics
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    # No external I/O — a full scan + per-talent rebuild is purely local DB work.
+    timeout-minutes: 30
+    env:
+      # A breach fails the job ⇒ GitHub notifies on the scheduled-workflow failure.
+      # The DB should never reject a valid term-set rebuild.
+      MAX_DB_FAILED: 1
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Rebuild talent_terms (Intl.Segmenter; no YouTube API)
+        env:
+          # The script reads POSTGRES_URL; .env.local does not exist in CI, so the
+          # dotenv load is a no-op and this env var is what it sees. No YouTube key:
+          # this job does no external fetching.
+          POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
+        run: npx tsx src/scripts/refresh-analytics.ts

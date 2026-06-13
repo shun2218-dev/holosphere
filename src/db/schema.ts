@@ -157,6 +157,47 @@ export const videoStatsHistory = pgTable(
 );
 
 /**
+ * Per-talent title-term frequencies (Phase 1–2 of the Analytics Data Pipeline,
+ * see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4 / §4.3). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) segments every hosted stream's title —
+ * NFKC-normalized, `Intl.Segmenter` for spaceless Japanese, word boundaries for
+ * EN/ID — and stores each talent's top-~50 terms with their counts. **Zero
+ * YouTube API cost**: titles are already in `streams.title`.
+ *
+ * Rebuilt per talent each run (delete-then-insert within a transaction), so the
+ * job is idempotent and safe to re-run. The table is small (top-~50 terms ×
+ * roster ≈ low thousands of rows), and a separate table from `streams` keeps the
+ * hot `getStreams()` read lean. Consumed by a *separate* frontend epic (animated
+ * word cloud); it produces nothing on the request path.
+ *
+ * `term` is the NFKC-normalized surface form (Latin lower-cased), so spelling/width
+ * variants collapse and the composite PK `(talent_id, term)` makes each talent's
+ * term set unique. `lang` is the detected script bucket — `'ja' | 'en' | 'id' |
+ * 'other'` — used by the consumer to group/render; it is plain text (not a pgEnum)
+ * because the bucket set is a rendering detail of the job, not a domain invariant.
+ */
+export const talentTerms = pgTable(
+  'talent_terms',
+  {
+    talentId: text('talent_id')
+      .notNull()
+      .references(() => talents.id, { onDelete: 'cascade' }),
+    /** NFKC-normalized surface form; Latin lower-cased. */
+    term: text('term').notNull(),
+    /** Detected script bucket: 'ja' | 'en' | 'id' | 'other'. */
+    lang: text('lang').notNull(),
+    /** Occurrences of this term across the talent's hosted stream titles. */
+    count: integer('count').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.talentId, table.term] }),
+    // Read path is always "this talent's terms"; the leading-talent_id PK already
+    // covers it, but an explicit index also backs the per-talent cascade delete.
+    index('talent_terms_talent_idx').on(table.talentId),
+  ],
+);
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -253,6 +294,7 @@ export const schema = {
   streams,
   videoStats,
   videoStatsHistory,
+  talentTerms,
   streamParticipants,
   tagAliases,
   ingestionFailures,
