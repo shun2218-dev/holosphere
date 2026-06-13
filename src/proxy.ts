@@ -2,14 +2,22 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from '@/i18n/config';
+import { isStorybookAuthorized, STORYBOOK_BASIC_AUTH_REALM } from '@/security/storybook-auth';
 
 /**
- * Locale-routing proxy (Next.js 16's renamed Middleware — see
- * node_modules/next/dist/docs/.../proxy.md). It runs before rendering and only
- * ever inspects the cookie + `Accept-Language` header to redirect locale-less
- * paths to a prefixed one (`/` -> `/en`). It never touches the database, so it
- * adds no per-request data load; the `[lang]` pages are still statically
- * prerendered and served from the `use cache` layer.
+ * The single project proxy (Next.js 16's renamed Middleware — see
+ * node_modules/next/dist/docs/.../proxy.md; only one proxy file is allowed). It
+ * composes two concerns that run before rendering:
+ *
+ *  1. A Basic Auth gate for the static Storybook under `/storybook` (see
+ *     `src/security/storybook-auth.ts` and `docs/ARCHITECTURE.md` §5).
+ *  2. Locale routing: inspect the cookie + `Accept-Language` header to redirect
+ *     locale-less paths to a prefixed one (`/` -> `/en`).
+ *
+ * Neither touches the database, so the proxy adds no per-request data load; the
+ * `[lang]` pages are still statically prerendered and served from the `use cache`
+ * layer. Proxy defaults to the Node.js runtime in Next 16, so the auth gate can
+ * use `node:crypto` constant-time compares.
  */
 
 const LOCALE_COOKIE = 'NEXT_LOCALE';
@@ -49,7 +57,25 @@ function resolveLocale(request: NextRequest): Locale {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Already locale-prefixed (`/en`, `/ja/analytics`, …) — let it through.
+  // 1. Storybook gate — handled BEFORE locale logic so `/storybook` URLs are
+  //    never rewritten to `/{locale}/storybook`. The matcher already covers
+  //    `/storybook/**` (and the assets under `public/storybook/**`), so the gate
+  //    protects every Storybook asset and cannot be bypassed by deep-linking one.
+  if (pathname === '/storybook' || pathname.startsWith('/storybook/')) {
+    if (!isStorybookAuthorized(request)) {
+      return new NextResponse('Authentication required.', {
+        status: 401,
+        headers: {
+          'WWW-Authenticate': `Basic realm="${STORYBOOK_BASIC_AUTH_REALM}", charset="UTF-8"`,
+          // Never let a shared cache store the challenge or the gated assets.
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+    return; // authorized → fall through to the static file in public/storybook
+  }
+
+  // 2. Locale routing. Already locale-prefixed (`/en`, `/ja/analytics`, …)? Pass through.
   const hasLocale = LOCALES.some(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );
@@ -62,7 +88,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip API routes, Next internals, and metadata files; everything else gets a
-  // locale prefix. (See proxy.md "Negative matching".)
+  // Skip API routes, Next internals, and metadata files; everything else runs the
+  // proxy. (See proxy.md "Negative matching".) Note this deliberately still
+  // matches `/storybook/**` and the `public/storybook/**` assets it serves, so the
+  // Basic Auth gate above covers them — do not add `storybook` to the exclusions.
   matcher: ['/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)'],
 };

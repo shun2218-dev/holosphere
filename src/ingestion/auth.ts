@@ -1,12 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
-
-/** Constant-time string compare so token validation has no timing side-channel. */
-function safeEqual(a: string, b: string): boolean {
-  const aBuf = Buffer.from(a, 'utf8');
-  const bBuf = Buffer.from(b, 'utf8');
-  if (aBuf.length !== bBuf.length) return false;
-  return timingSafeEqual(aBuf, bBuf);
-}
+import { timingSafeStringEqual } from '@/security/timing-safe-equal';
 
 /**
  * Static Bearer-token gate shared by every ingestion endpoint. The expected
@@ -21,5 +13,5 @@ export function isIngestAuthorized(request: Request): boolean {
   }
   const header = request.headers.get('authorization');
   if (!header?.startsWith('Bearer ')) return false;
-  return safeEqual(header.slice('Bearer '.length), expected);
+  return timingSafeStringEqual(header.slice('Bearer '.length), expected);
 }
