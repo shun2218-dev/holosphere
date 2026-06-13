@@ -5,9 +5,12 @@ import { Suspense } from 'react';
 
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
-import { getTalentPageData } from '@/db/queries';
+import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
+import { WordCloud } from '@/components/WordCloud/WordCloud';
+import { getTalentMilestones, getTalentPageData, getTalentTerms } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { BRANCH_LABELS } from '@/domain/types';
+import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
@@ -85,13 +88,23 @@ async function TalentAnalytics({ params }: PageParams) {
   const dict = await getDictionary(locale);
   const t = dict.talent;
 
-  // One scoped, cached read: the talent's derived profile + prebuilt trends.
-  // Collaborator/heading names are already localized inside the cache scope, and
-  // the (client) chart receives pre-aggregated trends, never raw stream rows.
-  const data = await getTalentPageData(talentId, locale);
+  // Scoped, cached, per-talent reads run in parallel: the derived profile +
+  // prebuilt trends, the celebratory milestones (Trophy Case), and the top title
+  // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
+  // and every component receives pre-aggregated, serializable props — never raw
+  // stream rows.
+  const [data, milestones, terms] = await Promise.all([
+    getTalentPageData(talentId, locale),
+    getTalentMilestones(talentId),
+    getTalentTerms(talentId),
+  ]);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
   const talent = profile.talent;
+
+  // Word-cloud geometry is pure and deterministic — built on the server so no
+  // layout math (or raw terms) crosses into the client.
+  const wordCloud = buildWordCloudLayout(terms);
 
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
@@ -148,6 +161,14 @@ async function TalentAnalytics({ params }: PageParams) {
         </p>
       ) : (
         <div className="grid gap-8 lg:grid-cols-2">
+          <article className={`${cardClass} lg:col-span-2`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.trophyCaseHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.trophyCaseSub, { name: talent.name })}
+            </p>
+            <TrophyCase milestones={milestones} labels={dict.trophyCase} locale={locale} />
+          </article>
+
           <article className={cardClass}>
             <h2 className="mb-1 text-xl font-semibold">{t.contentMixHeading}</h2>
             <p className="mb-4 text-sm text-white/50">
@@ -205,6 +226,14 @@ async function TalentAnalytics({ params }: PageParams) {
                 ))}
               </ul>
             )}
+          </article>
+
+          <article className={`${cardClass} lg:col-span-2`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.wordCloudHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.wordCloudSub, { name: talent.name })}
+            </p>
+            <WordCloud layout={wordCloud} labels={dict.wordCloud} />
           </article>
 
           <article className={`${cardClass} lg:col-span-2`}>

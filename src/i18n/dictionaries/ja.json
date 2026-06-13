@@ -95,7 +95,33 @@
     "streamOne": "配信",
     "streamOther": "配信",
     "celebrationsHeading": "お祝い",
-    "celebrationsSub": "近日中の誕生日とデビュー記念日。"
+    "celebrationsSub": "近日中の誕生日とデビュー記念日。",
+    "trophyCaseHeading": "トロフィーケース",
+    "trophyCaseSub": "{name}個人のマイルストーン — 過去の自分との比較です。",
+    "wordCloudHeading": "好きなテーマ",
+    "wordCloudSub": "{name}が配信タイトルでよく使う言葉。"
+  },
+  "trophyCase": {
+    "dataAsOf": "{date}時点のデータ",
+    "empty": "マイルストーンはこれから — 配信が積み重なるとこのトロフィーケースが埋まっていきます。",
+    "views": "回視聴",
+    "achieved": "{date}に達成",
+    "watchStream": "配信を見る",
+    "ariaGroup": "マイルストーン"
+  },
+  "wordCloud": {
+    "empty": "まだ繰り返し使われるテーマはありません — 配信にタグが付くと表示されます。",
+    "ariaLabel": "よく使われるタイトル語のワードクラウド。大きい語ほど使用頻度が高いことを表します。",
+    "listLabel": "よく使われるタイトル語",
+    "tableCaption": "よく使われるタイトル語と、その使用回数",
+    "colTerm": "語",
+    "colCount": "使用回数",
+    "colLang": "言語",
+    "timesUsed": "{count}回",
+    "langJa": "日本語",
+    "langEn": "英語",
+    "langId": "インドネシア語",
+    "langOther": "その他"
   },
   "celebrationCalendar": {
     "loading": "お祝いを読み込み中…",
