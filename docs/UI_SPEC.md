@@ -1,0 +1,359 @@
+# HoloSphere — Frontend UI & Visualization Spec
+
+_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-06-14 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
+
+This document specifies **how the analytics data shipped by the data pipeline epic
+([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
+presented to users.** The data now accumulates in `video_stats_history`, `talent_terms`,
+`talent_milestones`, and `analytics_snapshots`; this spec defines the components that turn
+those tables into the two persona experiences in [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md).
+
+> **Scope.** This is a *specification*. It introduces **no application code, no components,
+> and no API routes** — every snippet below is **illustrative** and marks the shape a
+> follow-up child issue will implement. Implementation is split into phased child issues
+> (see §6), each `Part of #75`.
+
+It is governed by — and must not contradict — these normative documents:
+
+- [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md) — the two personas, journey map, and the
+  "respect the oshi" design principles.
+- [`docs/YOUTUBE_ANALYTICS_SPEC.md`](./YOUTUBE_ANALYTICS_SPEC.md) — the data contracts this
+  UI consumes (it explicitly carves the consuming visualizations out as "separate frontend
+  epics", §7), and the **no-shaming / no-ranking** guardrail (principle 3 / R4).
+- [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) §3–4 — never derive over the whole dataset on
+  render; use the per-talent scoped cache.
+- [`docs/visualizations.md`](./visualizations.md) — the existing **pure `src/domain/`
+  builder + thin component** pattern every new visualization extends.
+
+Contents:
+
+1. [Design principles (inherited)](#1-design-principles-inherited)
+2. [Target audiences](#2-target-audiences)
+3. [Component → data mapping](#3-component--data-mapping)
+4. [Technical stack](#4-technical-stack)
+5. [Read-layer plan](#5-read-layer-plan)
+6. [Phasing & child issues](#6-phasing--child-issues)
+7. [Risks & open questions](#7-risks--open-questions)
+8. [Acceptance checklist](#8-acceptance-checklist)
+
+---
+
+## 1. Design principles (inherited)
+
+Every UI decision below is constrained by five principles carried over from the UX and
+analytics specs. They are not negotiable; a component that violates one is wrong.
+
+1. **No shaming, no ranking.** Lead with **normalized rates** (engagement density) and
+   **celebratory milestones**, never raw-count cross-talent leaderboards by default
+   (`UX_STRATEGY.md` §1, `YOUTUBE_ANALYTICS_SPEC.md` principle 3 / R4). A talent is measured
+   against **their own history**, never against another talent. Any cross-talent raw-count
+   view is **opt-in**, never the default surface. Macro figures are framed as
+   **associations, never causation** (R5).
+2. **Glanceable first, deep on demand.** Lead with one clear insight; let curious users
+   drill down. Most sessions are short and mobile (Persona A).
+3. **Truthful data.** Always surface provenance — `fetched_at` (`video_stats`) or
+   `computed_at` (`analytics_snapshots`) as **"data as of …"**. Never imply real-time
+   precision we don't have. A metric whose inputs are null renders as **"—"**, never `0`
+   (`0` is a real value that would lie — `YOUTUBE_ANALYTICS_SPEC.md` §3).
+4. **Discovery through connection.** Every chart offers a path to "who else?" / "what
+   next?" — consistent **drill-in to a talent** from every Persona B view.
+5. **Reuse, don't reinvent.** Aggregation + geometry live in pure, framework-free
+   `src/domain/` builders (unit-testable); components only render their output
+   (`docs/visualizations.md`). Reads go through the `use cache` layer in `src/db/queries.ts`;
+   **never fetch or derive whole-dataset on the request path** (`ARCHITECTURE.md` §3).
+
+---
+
+## 2. Target audiences
+
+Full detail in [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md) §2–3; the recap that drives this spec:
+
+### Persona A — "The Oshi Devotee" (mobile, single-talent focus)
+
+- **Context:** mobile-first, low patience for slow loads, deep on **1–3 talents**.
+- **Goal:** "Show me everything about *my* oshi" — how much they stream, favourite themes,
+  collaborators, milestones, growth.
+- **Primary surface:** the **Talent Detail** page (`/[lang]/analytics/[talentId]`).
+- **"Wow" moment:** the page loads instantly and feels like a **personalized trophy case**.
+- **What this demands of the UI:** fast (scoped cache), localized (EN/JA), celebratory,
+  glanceable, and **light on the wire** — no heavy chart-library JS shipped to mobile.
+
+### Persona B — "The Fandom Explorer / Clip Curator" (desktop, macro focus)
+
+- **Context:** desktop-first, multi-tab, comfortable with charts and filtering; broad across
+  generations/branches.
+- **Goal:** "Show me the shape of the whole fandom" — trends, the activity rhythm, which
+  games/themes drive engagement, and the interesting connections.
+- **Primary surface:** the **macro dashboard** (`/[lang]/analytics`), then **drill into**
+  Talent Detail.
+- **"Wow" moment:** spots a surprising association or rising trend, drills into a talent,
+  finds a stat worth sharing.
+- **What this demands of the UI:** rich cross-talent **associations** (not rankings),
+  **trend-over-time**, consistent **drill-in**, and **deep-linkable/shareable** views.
+
+---
+
+## 3. Component → data mapping
+
+Each component below names the **exact table / payload type it consumes** (defined in
+[`src/db/schema.ts`](../src/db/schema.ts) and the pure builders in
+[`src/scripts/_associations.ts`](../src/scripts/_associations.ts) /
+[`src/scripts/_milestones.ts`](../src/scripts/_milestones.ts)), the **persona/surface** it
+serves, the **rendering approach** (see §4 for the hybrid-charting rationale), and the
+**guardrails** it must honour.
+
+> **Pattern (mandatory).** Every visualization follows `docs/visualizations.md`:
+> pure aggregation/geometry in `src/domain/`, a thin component that renders the output and
+> owns only interaction state. The server page reads via `src/db/queries.ts` and passes
+> **pre-aggregated, serializable** props (never raw rows — the lean-payload discipline from
+> the CHANGELOG 1.0.1 26 MB → <1 MB fix).
+
+### 3.1 Trophy Case — Persona A
+
+| Field | Value |
+| --- | --- |
+| **Serves** | Persona A · Talent Detail (`/[lang]/analytics/[talentId]`) |
+| **Consumes** | `talent_milestones` — `kind`, `label`, `streamId`, `value`, `achievedAt`, `computedAt` |
+| **Kinds shipped** | `most_viewed_stream`, `nth_game_stream` (the "safe first two", `_milestones.ts`) |
+| **Render** | Custom markup + Tailwind (card grid of "trophies"); framer-motion entrance (Phase 4) |
+| **Drill-in** | Each milestone links to its achieving stream (`streamId`, nullable → no link) |
+
+A grid of celebratory cards — e.g. "🏆 Most-viewed stream ever — 1.2M views" and "🎮 100th
+Minecraft stream". Reads pre-localized `label` from the row; `value` formats per `kind`
+(view count vs the N). **Guardrails:** celebratory only — **never** "ranked #N among
+talents"; a talent with no qualifying milestone shows an encouraging empty state ("more to
+come"), never a zero or a deficit. Surface `computedAt` as "data as of".
+
+### 3.2 Word Cloud / favourite themes — Persona A
+
+| Field | Value |
+| --- | --- |
+| **Serves** | Persona A · Talent Detail |
+| **Consumes** | `talent_terms` — `term`, `lang` (`'ja' \| 'en' \| 'id' \| 'other'`), `count` (top ~50) |
+| **Builder** | New pure `src/domain/word-cloud.ts` — `buildWordCloudLayout(terms, options)` (size scale + collision-free placement, deterministic, no time/random — mirrors `computeOrbitalLayout`) |
+| **Render** | Custom SVG (consistent with existing viz; no chart-library dependency) |
+| **a11y** | **Table fallback** (term + count), keyboard-focusable terms, `prefers-reduced-motion` honoured, mobile degradation (`YOUTUBE_ANALYTICS_SPEC.md` §3.4) |
+
+Bubble/word-cloud of the talent's most-used title terms, sized by `count`, grouped/coloured
+by `lang` script bucket. **The §3.4 contract is binding:** it must ship a **table fallback**,
+respect **`prefers-reduced-motion`** (no animation when the user opts out), and **degrade on
+mobile** (Persona A's device) — e.g. fall back to a ranked term list below a viewport
+threshold. **Guardrails:** within one talent only — terms are not compared across talents.
+
+### 3.3 Growth sparklines — Personas A & B
+
+| Field | Value |
+| --- | --- |
+| **Serves** | Persona A (glanceable, on Talent Detail) · Persona B (detailed, see §3.6) |
+| **Consumes** | `video_stats_history` — `(video_id, captured_at)`, `view_count`, `like_count`, `comment_count` |
+| **Derived** | **View Velocity** = `(view_count[t] − view_count[t−window]) / days(window)` (`YOUTUBE_ANALYTICS_SPEC.md` §3.2) |
+| **Builder** | New pure `src/domain/growth.ts` — `buildGrowthSeries(history, window)` (null-safe deltas, plateau-aware) |
+| **Render** | Custom SVG sparkline (tiny, inline, no axes) for the glanceable A view |
+| **Scope** | **Per-talent scoped read only** — never scan whole `video_stats_history` on render (`ARCHITECTURE.md` §3) |
+
+A small inline trend line of a stream's (or talent's aggregate) view growth — the "is this
+still climbing?" glance. **Critical constraint:** `video_stats_history` is the one
+potentially large table; its read **must be scoped** (a talent's videos, a bounded window),
+computed in the scoped cache, never a whole-table derivation on render. **Null-safety:** gaps
+(hidden counts) break the line rather than reading as 0. The richer multi-series desktop
+version is §3.6.
+
+### 3.4 Activity Heatmap — Persona B
+
+| Field | Value |
+| --- | --- |
+| **Serves** | Persona B · macro dashboard (`/[lang]/analytics`) |
+| **Consumes** | `analytics_snapshots['activity_heatmap']` → `ActivityHeatmapPayload` (`_associations.ts`) |
+| **Payload** | `{ metric: 'stream_activity_volume', timeZone, dayOfWeekConvention, total, byDayOfWeek[7], byHour[24], grid[7][24] }` |
+| **Render** | Custom SVG 7×24 grid (an `ActivityHeatmap` component already exists — extend/point it at the snapshot) |
+| **Truthful data** | Render the payload's `timeZone` (`Asia/Tokyo`) caveat visibly; surface `computedAt` |
+
+A day-of-week × hour grid of stream-start volume. The payload is **read-whole** (one small
+JSONB row) — no per-render derivation. **Truthful-data guardrail:** the heatmap is bucketed
+in a single reference timezone (JST); the payload carries `timeZone` and `dayOfWeekConvention`
+precisely so the UI can label it honestly ("activity by JST hour"), not imply per-branch local
+time. **Drill-in:** a bucket can link to the streams in that slot (future enhancement; the
+snapshot itself stores counts, not ids).
+
+### 3.5 Engagement-by-tag chart — Persona B
+
+| Field | Value |
+| --- | --- |
+| **Serves** | Persona B · macro dashboard |
+| **Consumes** | `analytics_snapshots['tag_engagement']` → `TagEngagementPayload` (`_associations.ts`) |
+| **Payload** | `{ metric: 'median_engagement_density', formula, minSampleSize, tags: [{ tag, medianDensity, sampleSize }] }` |
+| **Render** | Custom SVG horizontal bars (per-tag **median density**), sorted by density |
+| **Framing** | **Association, not ranking** — this ranks *tags/games*, never *talents* |
+
+Which games/themes correlate with higher **median engagement density** across the roster.
+**This is the most ranking-adjacent component, so the framing rules are strict:** it ranks
+**tags**, never **talents**; it is labelled as an **association** ("games fans engage with
+most"), never a leaderboard; each tag shows its `sampleSize` and the published
+`minSampleSize` gate so a thinly-sampled tag is visibly caveated; and density is the
+**normalized** `(likes+comments)/views`, never raw counts. Drill-in: a tag → the streams /
+talents carrying it.
+
+### 3.6 Growth & trend charts (rich) — Persona B
+
+| Field | Value |
+| --- | --- |
+| **Serves** | Persona B · Talent Detail / dashboard (desktop) |
+| **Consumes** | `video_stats_history` (scoped), same builder as §3.3 |
+| **Render** | **Recharts** (the one place a chart library earns its weight — multi-series lines, axes, tooltips, optional zoom/brush) |
+| **Constraint** | Client-only, **`next/dynamic` import**, code-split per route — **must not** reach Persona A's mobile path |
+
+The desktop counterpart to the §3.3 sparkline: full multi-series growth-over-time (views /
+likes / comments) with axes, tooltips, and a date brush. This is the deliberate, **bounded**
+use of Recharts (see §4): it is dynamically imported so its JS is **only** loaded on the
+desktop dashboard, never bundled into the mobile Talent Detail glance. Drives "trending this
+week / what changed".
+
+### 3.7 Mapping summary
+
+| Component | Persona | Surface | Table / payload | Render |
+| --- | --- | --- | --- | --- |
+| Trophy Case | A | Talent Detail | `talent_milestones` | Tailwind cards (+ framer-motion) |
+| Word Cloud | A | Talent Detail | `talent_terms` | Custom SVG (+ table fallback) |
+| Growth sparkline | A | Talent Detail | `video_stats_history` (scoped) | Custom SVG |
+| Activity Heatmap | B | `/analytics` | `analytics_snapshots['activity_heatmap']` | Custom SVG 7×24 |
+| Engagement-by-tag | B | `/analytics` | `analytics_snapshots['tag_engagement']` | Custom SVG bars |
+| Growth/trend (rich) | B | Talent Detail / dashboard | `video_stats_history` (scoped) | **Recharts** (dynamic) |
+
+---
+
+## 4. Technical stack
+
+| Layer | Choice | Notes |
+| --- | --- | --- |
+| **Framework** | **Next.js 16** App Router, **RSC-first**, Cache Components (`use cache`) | This is **not** the Next.js in your training data — read `node_modules/next/dist/docs/` before writing code (`AGENTS.md`). Pages are async Server Components that read the cache layer and pass serializable props. |
+| **UI** | **React 19**, **TypeScript**, **Tailwind CSS v4** | No Tailwind config file (v4 defaults). Components are thin; logic lives in `src/domain/`. |
+| **Lint/format** | **Biome** (`npm run lint` = `biome check`) | CI gate. |
+| **Charting** | **Hybrid** (see rationale below) | Custom SVG (default) **+** Recharts (bounded). |
+| **Motion** | **framer-motion**, `prefers-reduced-motion`-aware | Micro-interactions only (entrance, hover); never required to convey data. |
+| **Testing** | Vitest (unit/component) · Storybook 10 stories · Playwright e2e | All three are CI `verify` gates. Each new component ships a story + the relevant tests. |
+
+### 4.1 Hybrid charting — rationale
+
+The codebase has a **deliberate, documented** convention (`docs/visualizations.md`): all
+charts are hand-rolled SVG fed by **pure `src/domain/` builders**, with **zero charting
+dependencies** (the orbit graph, timeline, heatmap, and category-trends charts are all built
+this way). That convention exists to keep the math exhaustively unit-testable, keep components
+thin, and keep client payloads/JS lean (the 26 MB → <1 MB lesson). We **keep it as the
+default** and add a chart library **only where it genuinely earns its bundle weight:**
+
+- **Custom SVG (default)** — sparklines (§3.3), the activity heatmap (§3.4), engagement bars
+  (§3.5), the word cloud (§3.2). These are simple geometry, render server-side or as tiny
+  client leaves, and stay consistent with the existing viz. **No new dependency.**
+- **Recharts (bounded)** — **only** the rich multi-series growth/trend charts (§3.6) for
+  Persona B's desktop dashboard, where hand-rolling axes, tooltips, legends, and a date brush
+  would be net-negative effort. It is **client-only**, imported via **`next/dynamic`** (no
+  SSR), and **code-split per route** so it never reaches Persona A's mobile Talent Detail
+  glance. If a lighter library (e.g. an SVG-primitive lib) covers the need, it may substitute
+  — the requirement is "lightweight, dynamically imported, desktop-only", not Recharts
+  specifically.
+- **framer-motion** — micro-interactions (trophy entrance, hover emphasis). **Additive** (the
+  project has no motion library today). Must honour `prefers-reduced-motion` and never be
+  load-bearing for meaning or a11y.
+
+> **Bundle guardrail (binding).** Recharts and framer-motion are client-side. They must be
+> dynamically imported and code-split so a Persona A mobile request transfers neither unless
+> the specific component that needs it is on that route. This is enforced per child issue and
+> verified in review.
+
+---
+
+## 5. Read-layer plan
+
+**No new tables, no new crons, no request-path fetching.** The data already exists; this Epic
+adds **cached, tagged read helpers** to [`src/db/queries.ts`](../src/db/queries.ts), each a
+`use cache` entry (`cacheLife('hours')` + precise `cacheTag`), mirroring the existing
+`getTalentPageData`. Illustrative signatures (the child issue authors the real ones):
+
+```ts
+// illustrative — per-talent, scoped, tagged
+getTalentMilestones(talentId): Promise<Milestone[]>          // talent_milestones, talentTag(id)
+getTalentTerms(talentId): Promise<TermFrequency[]>           // talent_terms (top ~50), talentTag(id)
+getTalentGrowth(talentId, window): Promise<GrowthSeries>     // video_stats_history — SCOPED to this talent
+// illustrative — whole (small JSONB), dashboard
+getAnalyticsSnapshots(): Promise<{ tagEngagement, activityHeatmap }>  // analytics_snapshots, ANALYTICS_TAG
+```
+
+Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`):
+
+- **`video_stats_history` reads are scoped** — a talent's videos within a bounded window,
+  computed in the scoped cache. **Never** a whole-table scan on render (this is the one table
+  that can grow).
+- **`analytics_snapshots` is read-whole** — a handful of JSONB rows; cheap to read entirely.
+- **Folding into the existing scoped read.** Where it keeps the talent page to one cache
+  entry, milestones/terms/growth may be folded into `getTalentPageData`'s return rather than
+  added as separate round-trips — decided per child issue against payload size.
+- **Cache coherence.** New reads join the relevant `cacheTag(...)` sets in
+  [`src/db/tags.ts`](../src/db/tags.ts) (`talentTag(id)`, a new `ANALYTICS_TAG`) so the
+  nightly job's writes invalidate them on the next revalidation (`YOUTUBE_ANALYTICS_SPEC.md`
+  §4.7).
+- **Provenance through to the view.** Reads carry `fetched_at` / `computed_at` so every
+  surface can render "data as of …".
+
+---
+
+## 6. Phasing & child issues
+
+Each phase ships as its own granular branch/PR referencing `Part of #75` (per
+`WORKFLOW_RULES.md` §1.3). Phases are ordered to deliver Persona A's high-frequency mobile
+value first, then Persona B's macro dashboard, then richer trends, then polish.
+
+| Phase | Child issue | Delivers | Consumes | Render |
+| --- | --- | --- | --- | --- |
+| **1** | Persona A Trophy Case | Trophy Case + Word Cloud + glanceable growth sparkline on Talent Detail; "data as of"; table fallback + reduced-motion; read helpers `getTalentMilestones` / `getTalentTerms` / `getTalentGrowth` | `talent_milestones`, `talent_terms`, `video_stats_history` (scoped) | Custom SVG / Tailwind |
+| **2** | Persona B Macro Dashboard | Activity Heatmap + Engagement-by-tag chart on `/analytics`, each with drill-in to talents; read helper `getAnalyticsSnapshots` | `analytics_snapshots` (`activity_heatmap`, `tag_engagement`) | Custom SVG |
+| **3** | Growth & trends (rich) | Multi-series growth/velocity charts (Recharts, dynamic, desktop-only) + "trending this week"; deep-linkable | `video_stats_history` (scoped) | Recharts |
+| **4** | Polish & share | framer-motion micro-interactions across the above (reduced-motion-aware); shareable / OG-image milestone stat cards | — (composes prior phases) | framer-motion |
+
+Each child issue:
+
+- Names the **persona (A/B)**, the **journey stage**, and the **data dependency** (per
+  `UX_STRATEGY.md` §5 guidance).
+- Ships the pure builder + thin component + **Storybook story + Vitest + Playwright e2e**
+  (the CI `verify` gates).
+- Verifies the **bundle guardrail** (no chart-lib JS on Persona A's path).
+- Passes its own **Strict Lead Engineer self-review** (`WORKFLOW_RULES.md` §2.3).
+
+> Phases 1–2 are independent of 3–4 and can proceed in parallel once this spec merges.
+
+---
+
+## 7. Risks & open questions
+
+| # | Risk / question | Disposition |
+| --- | --- | --- |
+| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, never talents; labelled an *association*; shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
+| R2 | **Recharts bundle reaching Persona A's mobile page** | `next/dynamic`, desktop-only routes, per-route code-split; verified in each child PR. A lighter lib may substitute. |
+| R3 | **`video_stats_history` whole-table derivation on render** | Forbidden — reads are per-talent scoped + windowed in the scoped cache (`ARCHITECTURE.md` §3). |
+| R4 | **Word-cloud a11y / mobile** | Binding §3.4 contract: table fallback, `prefers-reduced-motion`, mobile degradation. |
+| R5 | **Heatmap timezone honesty** | Render the payload's `timeZone` (JST) caveat; do not imply per-branch local time. |
+| R6 | **Null counts rendered as 0** | All formatters render null → "—"; sparklines break the line on gaps; never coerce to 0. |
+| Q1 | Fold milestones/terms/growth into `getTalentPageData` vs separate reads? | Decide per Phase 1 child issue on payload-size grounds; default to folding if the page stays one lean entry. |
+| Q2 | i18n of milestone `label` / terms (EN/JA) | Labels are generated by the job in canonical form; localization strategy (translate vs display-as-is) decided in the Phase 1 child issue. |
+| Q3 | Compare-two-talents (`UX_STRATEGY.md` §5 P1) | Out of scope for this Epic's phases; spin off as a sibling Epic — comparison must stay association-framed, not a 1-v-1 "winner". |
+
+---
+
+## 8. Acceptance checklist
+
+For this **spec** Epic ([#75](https://github.com/shun2218-dev/holosphere/issues/75)):
+
+- [ ] `docs/UI_SPEC.md` merged into `develop` with target-audience recap, component→table
+      mapping, the hybrid technical stack, and a granular phasing strategy.
+- [ ] Every visualization maps to a **real** table / payload type in `src/db/schema.ts`
+      (`talent_milestones`, `talent_terms`, `video_stats_history`, `analytics_snapshots`).
+- [ ] The **no-shaming / no-ranking** rule (principle 1) is honoured by every component,
+      especially the engagement-by-tag chart.
+- [ ] Off-render / scoped-read constraints stated for `video_stats_history` (`ARCHITECTURE.md`
+      §3).
+- [ ] Phasing lets each phase ship as its own granular child issue (`Part of #75`).
+- [ ] **No application code, components, or API routes introduced by this Epic.**
+
+> **Guidance for the implementing child issues** (carried from `YOUTUBE_ANALYTICS_SPEC.md` §7
+> and `UX_STRATEGY.md` §5): name the persona, the journey stage, and the data dependency;
+> reuse the pure-builder + thin-component pattern; keep the request path read-only; and ship
+> the story + tests that the CI `verify` gate requires.
