@@ -1,14 +1,20 @@
 /**
- * Seed script: load the canonical fixture into Vercel Postgres.
+ * Seed script: load the canonical fixture into a LOCAL Postgres.
  *
  * Run with `npm run db:seed` (after `npm run db:push`/`db:migrate`). This is a
  * standalone Node script — it intentionally does NOT import `./client` (which is
  * `server-only` and would throw outside the Next.js server graph); it builds its
- * own Drizzle client from the connection string in `.env.local`. Set
- * `ENV_FILE=.env.production` (e.g. `npm run db:seed:prod`) to target another DB.
+ * own Drizzle client from the connection string in `.env.local`.
+ *
+ * ⚠️ This script WIPES `talents`/`streams`/`stream_participants` before
+ * repopulating, so it must NEVER touch production. `assertLocalTarget` aborts the
+ * run before any connection is opened if `NODE_ENV=production` or the target host
+ * is non-local. To put fixture data anywhere but a local DB you would have to
+ * defeat that guard on purpose. For production, backfill with a non-destructive
+ * UPDATE (see `src/scripts/backfill-name-jp.ts`), never a seed.
  *
  * The same `HOLOLIVE_DATASET` that powers the component tests and Storybook is
- * the source of truth, so the database stays equivalent to the fixtures.
+ * the source of truth, so the local database stays equivalent to the fixtures.
  */
 import { config } from 'dotenv';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -17,14 +23,19 @@ import { Pool } from 'pg';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 
 import { schema, streamParticipants, streams, talents } from './schema';
+import { assertLocalSeedTarget } from './seed-guard';
 
-// Default to .env.local; set ENV_FILE=.env.production to target the prod DB.
+// Default to .env.local. ENV_FILE may point to another LOCAL env file; the guard
+// in `assertLocalSeedTarget` still requires the resolved target to be a local database.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
 async function seed(): Promise<void> {
-  // Standalone Node script: connect over TCP via node-postgres (works against a
-  // local/CI Postgres and against Vercel Postgres' pooled connection string).
-  const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
+  const connectionString = process.env.POSTGRES_URL;
+  // Hard stop before opening any connection: never wipe a non-local database.
+  assertLocalSeedTarget(connectionString);
+
+  // Standalone Node script: connect over TCP via node-postgres against the local DB.
+  const pool = new Pool({ connectionString });
   const db = drizzle(pool, { schema });
   const { talents: talentRows, streams: streamRows } = HOLOLIVE_DATASET;
 
