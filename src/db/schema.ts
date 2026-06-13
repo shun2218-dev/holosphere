@@ -21,6 +21,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -248,6 +249,37 @@ export const talentMilestones = pgTable(
 );
 
 /**
+ * Curated macro-association snapshots (Phase 3 of the Analytics Data Pipeline, see
+ * `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.6 / §4.5 / §5.2). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) precomputes a **small, curated, defensible**
+ * set of whole-dataset aggregates and stores each as one keyed JSONB row. **Zero
+ * YouTube API cost**: it reads only `streams` + `video_stats`, already in the DB.
+ *
+ * Deliberately *not* an open correlation matrix (spec R5): an all-pairs correlation
+ * over many derived variables invites spurious correlations and implies causation we
+ * cannot support. The curated set is presented as *associations, never causation*.
+ * Current keys (the job UPSERTs one row each):
+ *
+ *   - `'tag_engagement'`  — tag/game → median engagement density across that tag's
+ *                           qualifying streams (spec §3.6, density per §3.1).
+ *   - `'activity_heatmap'`— day-of-week / hour → stream activity volume.
+ *
+ * Heterogeneous, low-row, and read-whole, so a single keyed-JSONB table beats many
+ * bespoke ones (spec §4.5). UPSERT on the `key` PK keeps **one current row per key**,
+ * so the job is idempotent and safe to re-run/overlap. `payload` is a JSON object
+ * whose shape depends on `key` (typed/built by `src/scripts/_associations.ts`);
+ * `computed_at` records when the job last wrote the row ("data as of" provenance).
+ */
+export const analyticsSnapshots = pgTable('analytics_snapshots', {
+  /** Aggregate identifier, e.g. 'tag_engagement' | 'activity_heatmap'. */
+  key: text('key').primaryKey(),
+  /** The precomputed aggregate; a JSON object whose shape depends on `key`. */
+  payload: jsonb('payload').notNull().$type<Record<string, unknown>>(),
+  /** When the analytics job last (re)computed this snapshot. */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -346,6 +378,7 @@ export const schema = {
   videoStatsHistory,
   talentTerms,
   talentMilestones,
+  analyticsSnapshots,
   streamParticipants,
   tagAliases,
   ingestionFailures,
