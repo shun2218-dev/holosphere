@@ -11,6 +11,38 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-06-13
+
+### Added
+
+- **Phase 1 — YouTube metrics snapshot pipeline.** A scheduled background sweep
+  now records the latest engagement counts (views / likes / comments) for every
+  stream into a new `video_stats` table, laying the data foundation for time-series
+  analytics. All fetching stays off the request path and obeys
+  `docs/YOUTUBE_API_RULES.md` — pages still read only the database.
+  - New `video_stats` table (migration `0008`): `video_id` (primary key, FK →
+    `streams.id` `ON DELETE CASCADE`), nullable `view_count` / `like_count` /
+    `comment_count` (`bigint`), and a `fetched_at` "data as of" timestamp set on
+    every UPSERT. Like/comment counts are nullable because uploaders can hide them
+    — they are persisted as `NULL`, never coerced to `0`.
+  - `fetchVideoStats()` added to the shared YouTube client
+    (`src/ingestion/youtube.ts`): a single `videos.list?part=statistics` call (1
+    quota unit) hydrates up to 50 ids, with results reconciled by id so
+    deleted/private videos are simply absent from the response. `search.list` (100
+    units) is never used. Unit-tested.
+  - `src/scripts/refresh-metrics.ts`: reads every `streams.id`, chunks to ≤50,
+    fetches stats via the shared client, and idempotently UPSERTs each batch into
+    `video_stats` keyed on `video_id` (safe to re-run / overlap). It aborts the
+    sweep on a hard quota/rate stop (403 `quotaExceeded` / hard-cap 429) and fails
+    loudly on threshold breaches (quota exhausted / DB rejects / repeated HTTP
+    failures), mirroring the incremental-ingest job. A full sweep costs
+    `ceil(N / 50)` quota units.
+  - `.github/workflows/refresh-metrics.yml`: a GitHub Actions cron (every 6 hours)
+    that runs the sweep against the production database, with per-run alert
+    thresholds that fail the job on breach. Scheduled workflows only fire from the
+    default branch, so the job begins accumulating data once this release reaches
+    `main`.
+
 ## [1.2.0] - 2026-06-13
 
 ### Security
@@ -199,7 +231,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.3.0
 [1.2.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.2.0
 [1.1.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.1.0
 [1.0.2]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.2
