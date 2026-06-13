@@ -198,6 +198,56 @@ export const talentTerms = pgTable(
 );
 
 /**
+ * Per-talent celebratory milestones / personal bests (Phase 2 of the Analytics
+ * Data Pipeline, see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.5 / §4.4). The nightly
+ * analytics job (`src/scripts/refresh-analytics.ts`) scans the talent's hosted
+ * streams + their `video_stats` counts and records achievements — e.g. their
+ * most-viewed stream ever, or their "100th Minecraft stream". **Zero YouTube API
+ * cost**: views are already in `video_stats`, tags already in `streams.tags`.
+ *
+ * Deliberately *celebratory, never comparative* (spec principle 3 / R4): a talent
+ * is measured against their own history, never ranked against others. The composite
+ * PK `(talent_id, kind)` keeps **one current row per kind per talent**, so the job's
+ * UPSERT refreshes each talent's headline milestone in place and is idempotent.
+ *
+ * `kind` is the milestone type (e.g. `'most_viewed_stream' | 'nth_game_stream'`) —
+ * plain text, not a pgEnum, because the kind set is a detail of the analytics job,
+ * not a domain invariant. `label` is the human-readable celebration ("100th
+ * Minecraft stream"); `stream_id` points at the achieving stream (ON DELETE SET
+ * NULL — the milestone survives the stream being removed); `value` carries the datum
+ * (the view count, or the N) as `bigint` since view counts can exceed 2³¹;
+ * `achieved_at` is when it happened (the achieving stream's start), `computed_at`
+ * when the job last wrote the row.
+ */
+export const talentMilestones = pgTable(
+  'talent_milestones',
+  {
+    talentId: text('talent_id')
+      .notNull()
+      .references(() => talents.id, { onDelete: 'cascade' }),
+    /** Milestone type, e.g. 'most_viewed_stream' | 'nth_game_stream'. */
+    kind: text('kind').notNull(),
+    /** Human-readable celebration, e.g. "100th Minecraft stream". */
+    label: text('label').notNull(),
+    /** The achieving stream; SET NULL so the milestone outlives the stream row. */
+    streamId: text('stream_id').references(() => streams.id, { onDelete: 'set null' }),
+    /** The datum: the view count (most-viewed) or the N (Nth game stream). Nullable. */
+    value: bigint('value', { mode: 'number' }),
+    /** When the milestone was achieved (the achieving stream's start). Nullable. */
+    achievedAt: timestamp('achieved_at', { withTimezone: true, mode: 'date' }),
+    /** When the analytics job last (re)computed this row. */
+    computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.talentId, table.kind] }),
+    // Read path is always "this talent's milestones"; also backs the cascade delete.
+    index('talent_milestones_talent_idx').on(table.talentId),
+  ],
+);
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -295,6 +345,7 @@ export const schema = {
   videoStats,
   videoStatsHistory,
   talentTerms,
+  talentMilestones,
   streamParticipants,
   tagAliases,
   ingestionFailures,
