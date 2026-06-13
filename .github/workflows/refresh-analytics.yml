@@ -1,11 +1,14 @@
-# Derived-analytics sweep — title-term frequencies (YOUTUBE_ANALYTICS_SPEC §5.2).
+# Derived-analytics sweep — title terms + milestones (YOUTUBE_ANALYTICS_SPEC §5.2).
 #
-# Nightly, rebuild `talent_terms`: each talent's top-~50 title words, segmented for
-# EN / ID / JA with the built-in `Intl.Segmenter` (no heavy NLP dependency).
+# Nightly, in one scan of `streams`, rebuild two derived tables:
+#   - `talent_terms`      — each talent's top-~50 title words, segmented for EN/ID/JA
+#                           with the built-in `Intl.Segmenter` (no heavy NLP dep).
+#   - `talent_milestones` — celebratory personal bests (most-viewed stream, Nth-game
+#                           stream), UPSERTed per talent on the (talent_id, kind) PK.
 # Script-driven (Option B): runs in the Actions Node runner with no serverless time
-# limit, mirroring catchup-sweep.yml / refresh-metrics.yml. All real work — scan
-# titles, segment, delete-then-insert per talent — lives in
-# src/scripts/refresh-analytics.ts; this job is the scheduler.
+# limit, mirroring catchup-sweep.yml / refresh-metrics.yml. All real work — scan,
+# segment, derive, write per talent — lives in src/scripts/refresh-analytics.ts;
+# this job is the scheduler.
 #
 # Zero YouTube API calls: titles are already in the DB, so this job does no external
 # I/O and needs NO YouTube key — only the Postgres URL. It is scheduled 30 min after
@@ -42,7 +45,7 @@ jobs:
     timeout-minutes: 30
     env:
       # A breach fails the job ⇒ GitHub notifies on the scheduled-workflow failure.
-      # The DB should never reject a valid term-set rebuild.
+      # The DB should never reject a valid term-set rebuild or milestone UPSERT.
       MAX_DB_FAILED: 1
     steps:
       - uses: actions/checkout@v6
@@ -55,7 +58,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Rebuild talent_terms (Intl.Segmenter; no YouTube API)
+      - name: Rebuild talent_terms + talent_milestones (no YouTube API)
         env:
           # The script reads POSTGRES_URL; .env.local does not exist in CI, so the
           # dotenv load is a no-op and this env var is what it sees. No YouTube key:
