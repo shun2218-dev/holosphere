@@ -190,8 +190,10 @@ Which games/themes correlate with higher **median engagement density** across th
 **tags**, never **talents**; it is labelled as an **association** ("games fans engage with
 most"), never a leaderboard; each tag shows its `sampleSize` and the published
 `minSampleSize` gate so a thinly-sampled tag is visibly caveated; and density is the
-**normalized** `(likes+comments)/views`, never raw counts. Drill-in: a tag → the streams /
-talents carrying it.
+**normalized** `(likes+comments)/views`, never raw counts. **Drill-in** (a tag → the streams
+/ talents carrying it) needs a **separate scoped read** over `streams.tags` — the snapshot
+payload stores only the aggregate (`{ tag, medianDensity, sampleSize }`), not ids, exactly
+like the heatmap (§3.4).
 
 ### 3.6 Growth & trend charts (rich) — Persona B
 
