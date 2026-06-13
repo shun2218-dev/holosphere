@@ -21,6 +21,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -157,6 +158,128 @@ export const videoStatsHistory = pgTable(
 );
 
 /**
+ * Per-talent title-term frequencies (Phase 1–2 of the Analytics Data Pipeline,
+ * see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4 / §4.3). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) segments every hosted stream's title —
+ * NFKC-normalized, `Intl.Segmenter` for spaceless Japanese, word boundaries for
+ * EN/ID — and stores each talent's top-~50 terms with their counts. **Zero
+ * YouTube API cost**: titles are already in `streams.title`.
+ *
+ * Rebuilt per talent each run (delete-then-insert within a transaction), so the
+ * job is idempotent and safe to re-run. The table is small (top-~50 terms ×
+ * roster ≈ low thousands of rows), and a separate table from `streams` keeps the
+ * hot `getStreams()` read lean. Consumed by a *separate* frontend epic (animated
+ * word cloud); it produces nothing on the request path.
+ *
+ * `term` is the NFKC-normalized surface form (Latin lower-cased), so spelling/width
+ * variants collapse and the composite PK `(talent_id, term)` makes each talent's
+ * term set unique. `lang` is the detected script bucket — `'ja' | 'en' | 'id' |
+ * 'other'` — used by the consumer to group/render; it is plain text (not a pgEnum)
+ * because the bucket set is a rendering detail of the job, not a domain invariant.
+ */
+export const talentTerms = pgTable(
+  'talent_terms',
+  {
+    talentId: text('talent_id')
+      .notNull()
+      .references(() => talents.id, { onDelete: 'cascade' }),
+    /** NFKC-normalized surface form; Latin lower-cased. */
+    term: text('term').notNull(),
+    /** Detected script bucket: 'ja' | 'en' | 'id' | 'other'. */
+    lang: text('lang').notNull(),
+    /** Occurrences of this term across the talent's hosted stream titles. */
+    count: integer('count').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.talentId, table.term] }),
+    // Read path is always "this talent's terms"; the leading-talent_id PK already
+    // covers it, but an explicit index also backs the per-talent cascade delete.
+    index('talent_terms_talent_idx').on(table.talentId),
+  ],
+);
+
+/**
+ * Per-talent celebratory milestones / personal bests (Phase 2 of the Analytics
+ * Data Pipeline, see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.5 / §4.4). The nightly
+ * analytics job (`src/scripts/refresh-analytics.ts`) scans the talent's hosted
+ * streams + their `video_stats` counts and records achievements — e.g. their
+ * most-viewed stream ever, or their "100th Minecraft stream". **Zero YouTube API
+ * cost**: views are already in `video_stats`, tags already in `streams.tags`.
+ *
+ * Deliberately *celebratory, never comparative* (spec principle 3 / R4): a talent
+ * is measured against their own history, never ranked against others. The composite
+ * PK `(talent_id, kind)` keeps **one current row per kind per talent**, so the job's
+ * UPSERT refreshes each talent's headline milestone in place and is idempotent.
+ *
+ * `kind` is the milestone type (e.g. `'most_viewed_stream' | 'nth_game_stream'`) —
+ * plain text, not a pgEnum, because the kind set is a detail of the analytics job,
+ * not a domain invariant. `label` is the human-readable celebration ("100th
+ * Minecraft stream"); `stream_id` points at the achieving stream (ON DELETE SET
+ * NULL — the milestone survives the stream being removed); `value` carries the datum
+ * (the view count, or the N) as `bigint` since view counts can exceed 2³¹;
+ * `achieved_at` is when it happened (the achieving stream's start), `computed_at`
+ * when the job last wrote the row.
+ */
+export const talentMilestones = pgTable(
+  'talent_milestones',
+  {
+    talentId: text('talent_id')
+      .notNull()
+      .references(() => talents.id, { onDelete: 'cascade' }),
+    /** Milestone type, e.g. 'most_viewed_stream' | 'nth_game_stream'. */
+    kind: text('kind').notNull(),
+    /** Human-readable celebration, e.g. "100th Minecraft stream". */
+    label: text('label').notNull(),
+    /** The achieving stream; SET NULL so the milestone outlives the stream row. */
+    streamId: text('stream_id').references(() => streams.id, { onDelete: 'set null' }),
+    /** The datum: the view count (most-viewed) or the N (Nth game stream). Nullable. */
+    value: bigint('value', { mode: 'number' }),
+    /** When the milestone was achieved (the achieving stream's start). Nullable. */
+    achievedAt: timestamp('achieved_at', { withTimezone: true, mode: 'date' }),
+    /** When the analytics job last (re)computed this row. */
+    computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.talentId, table.kind] }),
+    // Read path is always "this talent's milestones"; also backs the cascade delete.
+    index('talent_milestones_talent_idx').on(table.talentId),
+  ],
+);
+
+/**
+ * Curated macro-association snapshots (Phase 3 of the Analytics Data Pipeline, see
+ * `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.6 / §4.5 / §5.2). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) precomputes a **small, curated, defensible**
+ * set of whole-dataset aggregates and stores each as one keyed JSONB row. **Zero
+ * YouTube API cost**: it reads only `streams` + `video_stats`, already in the DB.
+ *
+ * Deliberately *not* an open correlation matrix (spec R5): an all-pairs correlation
+ * over many derived variables invites spurious correlations and implies causation we
+ * cannot support. The curated set is presented as *associations, never causation*.
+ * Current keys (the job UPSERTs one row each):
+ *
+ *   - `'tag_engagement'`  — tag/game → median engagement density across that tag's
+ *                           qualifying streams (spec §3.6, density per §3.1).
+ *   - `'activity_heatmap'`— day-of-week / hour → stream activity volume.
+ *
+ * Heterogeneous, low-row, and read-whole, so a single keyed-JSONB table beats many
+ * bespoke ones (spec §4.5). UPSERT on the `key` PK keeps **one current row per key**,
+ * so the job is idempotent and safe to re-run/overlap. `payload` is a JSON object
+ * whose shape depends on `key` (typed/built by `src/scripts/_associations.ts`);
+ * `computed_at` records when the job last wrote the row ("data as of" provenance).
+ */
+export const analyticsSnapshots = pgTable('analytics_snapshots', {
+  /** Aggregate identifier, e.g. 'tag_engagement' | 'activity_heatmap'. */
+  key: text('key').primaryKey(),
+  /** The precomputed aggregate; a JSON object whose shape depends on `key`. */
+  payload: jsonb('payload').notNull().$type<Record<string, unknown>>(),
+  /** When the analytics job last (re)computed this snapshot. */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -253,6 +376,9 @@ export const schema = {
   streams,
   videoStats,
   videoStatsHistory,
+  talentTerms,
+  talentMilestones,
+  analyticsSnapshots,
   streamParticipants,
   tagAliases,
   ingestionFailures,
