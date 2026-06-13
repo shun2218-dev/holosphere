@@ -39,6 +39,13 @@ export const talents = pgTable('talents', {
   /** Stable kebab-case handle, e.g. "pekora". */
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /**
+   * Japanese display name (e.g. "白上フブキ"). Nullable: the roster is localized
+   * incrementally and EN/ID members whose Japanese rendering equals the romanized
+   * `name` can stay NULL. Consumers fall back to `name` when this is absent, so a
+   * deploy never has to wait on this column being backfilled first.
+   */
+  nameJp: text('name_jp'),
   generation: generationEnum('generation').notNull(),
   /** Stored as a calendar date; surfaced to the domain as a "YYYY-MM-DD" string. */
   debutDate: date('debut_date', { mode: 'string' }).notNull(),

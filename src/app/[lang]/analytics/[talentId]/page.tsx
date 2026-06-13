@@ -11,6 +11,7 @@ import { buildTalentProfile } from '@/domain/talent-profile';
 import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 interface PageParams {
   params: Promise<{ lang: string; talentId: string }>;
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { lang, talentId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  const talents = await getTalents();
+  const talents = localizeTalentNames(await getTalents(), locale);
   const talent = talents.find((t) => t.id === talentId);
   if (!talent) return { title: dict.meta.talentNotFound };
   return {
@@ -84,7 +85,10 @@ async function TalentAnalytics({ params }: PageParams) {
   const dict = await getDictionary(locale);
   const t = dict.talent;
 
-  const { talents, streams } = await getDataset();
+  const { talents: roster, streams } = await getDataset();
+  // Localize here so the heading, metadata, and every collaborator name resolve
+  // to the active locale; collaborators are looked up from this same list.
+  const talents = localizeTalentNames(roster, locale);
   const talent = talents.find((t) => t.id === talentId);
   if (!talent) notFound();
 

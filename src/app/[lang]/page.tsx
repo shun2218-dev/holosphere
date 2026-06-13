@@ -6,6 +6,7 @@ import { buildCollaborationGraph } from '@/domain/graph';
 import { packTimelineStreams } from '@/domain/timeline-wire';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 interface PageParams {
   params: Promise<{ lang: string }>;
@@ -24,7 +25,10 @@ export default async function Home({ params }: PageParams) {
   // serialized into the page payload, and at ~70k streams the raw rows once
   // bloated this page's prerendered HTML to ~26MB (and tripped V8's string
   // limit during the build's single-worker prerender).
-  const { talents, streams } = await getDataset();
+  const { talents: roster, streams } = await getDataset();
+  // Resolve display names for the active locale here, per request and outside the
+  // cached read, so the localized name flows through the graph automatically.
+  const talents = localizeTalentNames(roster, locale);
   const graph = buildCollaborationGraph(talents, streams);
   const timelineWire = packTimelineStreams(streams);
 
