@@ -11,6 +11,58 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-06-13
+
+### Security
+
+- **Storybook is now gated behind HTTP Basic Auth.** The static Storybook under
+  `/storybook` (and every asset it serves from `public/storybook/**`) requires
+  authentication, enforced in the single project proxy (`src/proxy.ts`) *ahead*
+  of locale routing so Storybook URLs are never rewritten to a locale prefix and
+  the gate cannot be bypassed by deep-linking an asset. Credentials are supplied
+  entirely through environment variables (none are committed), compared in
+  constant time, and the gate **fails closed in production** when they are unset;
+  it opens only in fully-unconfigured local dev, and partial configuration also
+  fails closed. The `401` challenge and gated assets are served `no-store`. The
+  generated `public/storybook` build artifact is now gitignored.
+- The constant-time credential comparison is now a single shared helper
+  (`src/security/timing-safe-equal.ts`); the ingestion Bearer-auth check reuses
+  it instead of keeping its own copy.
+
+### Changed
+
+- **Talent Detail page performance:** rendering one talent's page no longer loads
+  the entire `streams` table (every stream of every talent) and re-derives over
+  it. A new scoped, cached read (`getTalentPageData(talentId, locale)`) fetches
+  only the subject talent, its hosted and participated streams (via existing
+  indexes), and the referenced collaborators, then returns the derived profile
+  and prebuilt category trends — provably equivalent to the previous
+  whole-dataset derivation. This removes a whole-table read across the network
+  from Neon on every cold serverless render, the dominant cost of the slow page.
+  Cached with `use cache` + `cacheLife('hours')`, keyed per `(talent, locale)`,
+  and tagged so existing ingestion `revalidateTag` invalidation still busts it.
+- **Celebration calendar avatars** no longer render the talent-initial glyph on
+  the avatar chips or timeline markers — the chips are already colour-coded — and
+  the now-unused initial/contrast helpers were removed.
+- The operator DB scripts (`copy-local-to-prod`, `copy-prod-to-local`,
+  `backfill-name-jp`) now share a single `src/scripts/_db-env.ts` helper
+  (`isLocalHost`, `urlFromEnvFile`, `describe`, `assertLocalTarget`) instead of
+  re-implementing env parsing and the local-write-target guard inline. No
+  behavior change; the local-host predicate is now unit-tested.
+- Documentation refresh: an architecture audit, the normative YouTube Data API
+  quota rules for agents (`docs/YOUTUBE_API_RULES.md`), and a UX strategy doc,
+  laying the groundwork for the upcoming data-pipeline work.
+
+### Fixed
+
+- **Mobile responsiveness pass across the dashboard.** The airtime leaderboard no
+  longer overflows its card — the name column and row gaps shrink on small
+  screens so the airtime bar keeps its width. Pages, cards, titles, and section
+  gaps now use responsive padding and sizing, the top navigation tightens its
+  spacing so the brand, tabs, and language switcher fit on narrow screens, and
+  the celebration calendar clips its decorative hover tooltips so they no longer
+  force a horizontal scrollbar. Tailwind utilities only; no new dependencies.
+
 ## [1.1.0] - 2026-06-13
 
 ### Added
@@ -147,7 +199,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.2.0
 [1.1.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.1.0
 [1.0.2]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.2
 [1.0.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.1
