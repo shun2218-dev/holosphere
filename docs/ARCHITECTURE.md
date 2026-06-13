@@ -1,0 +1,455 @@
+# HoloSphere — Architecture & Performance Strategy
+
+_Status: living document · Audience: contributors (human + AI agents) · Last updated: 2026-06-13_
+
+This document is the architectural baseline for the **Performance Optimization,
+Analytics Expansion, and UX Strategy** phase. It records:
+
+1. [System overview](#1-system-overview)
+2. [Talent Detail page — current data flow](#2-talent-detail-page--current-data-flow)
+3. [Performance audit — why it is slow in production](#3-performance-audit--why-it-is-slow-in-production)
+4. [Proposed fix — ISR + per-talent cache scoping (no build-time cost)](#4-proposed-fix--isr--per-talent-cache-scoping)
+5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
+6. [GitHub Actions cron architecture for DB metric updates](#6-github-actions-cron-architecture-for-db-metric-updates)
+
+> **Scope note.** This is a *design* document. It does **not** change application
+> code. Each proposal links to the files a follow-up implementation issue will
+> touch. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
+> renamed and reworked APIs); any implementer **must** read the relevant guide in
+> `node_modules/next/dist/docs/` before writing code.
+
+Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestion-design.md),
+[`docs/visualizations.md`](./visualizations.md), [`docs/WORKFLOW_RULES.md`](./WORKFLOW_RULES.md),
+[`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md), [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md).
+
+---
+
+## 1. System overview
+
+| Layer | Location | Responsibility |
+| --- | --- | --- |
+| **Pure domain** | `src/domain/*` | Framework-free derivations (graph, layout, timeline, heatmap, branch matrix, leaderboard, calendar, talent profile, category trends). No I/O. |
+| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. |
+| **Cached read layer** | `src/db/queries.ts` | `getTalents()`, `getStreams()`, `getDataset()` — all `use cache` entry points. |
+| **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
+| **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
+| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`), dashboard (`/[lang]/analytics`), talent detail (`/[lang]/analytics/[talentId]`). |
+| **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). Today: locale negotiation/redirect only. |
+| **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 20 min, `catchup-sweep.yml` weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
+
+Key configuration facts:
+
+- `next.config.ts` enables **`cacheComponents: true`** — i.e. the `use cache`
+  directive + Partial Prerendering (PPR). The `runtime` route-segment config is
+  **not allowed** under Cache Components.
+- Cache invalidation tags live in `src/db/tags.ts`: `TALENTS_TAG = 'talents'`,
+  `STREAMS_TAG = 'streams'`. Ingestion endpoints call `revalidateTag(STREAMS_TAG)`.
+- `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
+  client bundle.
+
+---
+
+## 2. Talent Detail page — current data flow
+
+**Route:** `/{lang}/analytics/{talentId}` —
+[`src/app/[lang]/analytics/[talentId]/page.tsx`](../src/app/%5Blang%5D/analytics/%5BtalentId%5D/page.tsx)
+
+```
+GET /en/analytics/pekora
+  │
+  ├─ proxy (src/proxy.ts)         locale already present → pass through
+  │
+  ├─ TalentAnalyticsPage          Server Component, renders <Suspense> shell
+  │   └─ <Suspense fallback={skeleton}>      (page.tsx:63–80)
+  │       └─ TalentAnalytics (async)         request-bound: reads params.talentId
+  │           │
+  │           ├─ getDictionary(locale)               i18n JSON (code-split import)
+  │           │
+  │           ├─ getDataset()                         ── src/db/queries.ts:67
+  │           │   └─ Promise.all([
+  │           │        getTalents(),                  'use cache' · cacheLife('hours') · cacheTag('talents')
+  │           │        getStreams(),                  'use cache' · cacheLife('hours') · cacheTag('streams')
+  │           │      ])
+  │           │        → getTalents:  SELECT * FROM talents              (ALL talents)
+  │           │        → getStreams:  SELECT … FROM streams              (ALL streams,
+  │           │                       WITH stream_participants            every talent,
+  │           │                       ORDER BY started_at, id)            rawTags excluded)
+  │           │
+  │           └─ pure, in-memory derivation (NO further DB I/O):
+  │                buildTalentProfile(talent, talents, streams)          full O(n) pass over ALL streams
+  │                hostedStreams = streams.filter(host === talent.id)
+  │                buildCategoryTrends(hostedStreams, 'week' | 'month' | 'year')   ×3
+```
+
+Notable existing decisions (all correct, and **preserved** by this proposal):
+
+- **No `generateStaticParams`** ([`page.tsx:25–31`](../src/app/%5Blang%5D/analytics/%5BtalentId%5D/page.tsx)).
+  Prerendering ~150 param paths (roster × locales) re-derived aggregates over every
+  stream per path and **overflowed V8's string limit** on Vercel's single-worker
+  build. Dropping SSG cut per-talent build time (~100s → ~13s; see `CHANGELOG` 1.0.1).
+- **Request-bound data under `<Suspense>`.** Because `params.talentId` only exists at
+  request time, the data-bearing work lives under a Suspense boundary — the page ships
+  a static shell and streams the talent content.
+- **No N+1 queries.** Exactly two reads per dataset fetch, run in parallel; participants
+  are eager-loaded in one query; all aggregation is in-memory. The problem is *not* query
+  count — see below.
+- **Lean client payload.** `rawTags` is excluded; client components receive small
+  pre-built aggregates, not raw rows (see `CHANGELOG` 1.0.1 — the ~26 MB payload fix).
+
+---
+
+## 3. Performance audit — why it is slow in production
+
+> **Symptom (operator):** the Talent Detail page is fast locally but slow in
+> production. SSG was abandoned because it made Vercel builds unacceptably long.
+
+The slowness is **not** N+1 queries and **not** missing indexes
+(`streams_host_id_idx` and `stream_participants_talent_id_idx` already exist). There
+are two compounding structural causes.
+
+### 3.1 Root cause A — the cached unit is the *entire* dataset
+
+`getStreams()` ([`queries.ts:39`](../src/db/queries.ts)) loads **every stream of every
+talent** (with participants) on the way to rendering **one** talent's page. To draw
+`/analytics/pekora`, the request fetches, deserializes, and walks the whole `streams`
+table, then `buildTalentProfile` + three `buildCategoryTrends` passes run over that
+full array — even though the page only needs:
+
+- the one `talent` row,
+- that talent's **hosted** streams,
+- the streams that talent **participated** in (for collaborators), and
+- the small set of **collaborator** talent rows.
+
+`getTalents()` / `getStreams()` are shared by the home page and the dashboard too, so a
+single giant cache entry is reused everywhere. That is convenient, but it means the
+*per-talent* page pays whole-table cost on every cache miss, and even a cache **hit**
+must deserialize the large blob and re-run the derivations.
+
+### 3.2 Root cause B — serverless `use cache` does not persist across requests
+
+This is the crux of *fast-locally / slow-in-production*. Per the Next.js 16 docs
+(`node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache.md`,
+"Runtime caching considerations"):
+
+| Environment | Runtime `use cache` behavior |
+| --- | --- |
+| **Serverless** (Vercel) | "Cache entries typically **don't persist across requests** (each request can be a different instance), or during revalidation. Build-time caching works normally." |
+| **Self-hosted / local** (`next dev`/`next start`) | "Cache entries **persist across requests**." |
+
+The Talent Detail data is filled **at request time** (request-bound `params` under
+`<Suspense>`, no `generateStaticParams`), so it is a **runtime** cache fill, not a
+build-time prerender. Therefore on Vercel:
+
+- **Local (`next dev`/`start`):** one long-lived Node process keeps the in-memory `use
+  cache` entry warm across requests, **and** Postgres is on `localhost` (sub-millisecond).
+  Even a miss is cheap → the page feels instant. ✅
+- **Production (Vercel serverless):** a cold/!warm function instance re-executes
+  `getTalents()` + `getStreams()`, pulling the **entire** `streams` table across the
+  network from Neon via the `@vercel/postgres` HTTP/WebSocket driver. Large result
+  transfer + network round-trips + full re-derivation → slow first byte. ❌
+
+In short: **a whole-table read that is invisible on localhost becomes the dominant
+cost the moment it crosses the network on every cold serverless invocation.**
+
+### 3.3 Why not just go back to SSG?
+
+`generateStaticParams` would make production reads fast, but it reintroduces the exact
+build-time blow-up that was deliberately removed (per-path re-derivation, V8 string
+overflow, ~100s builds). The goal is **short builds *and* fast prod loads** — so the
+fix must live at request time + cache, not at build time.
+
+---
+
+## 4. Proposed fix — ISR + per-talent cache scoping
+
+**Goal:** keep build times flat (no new prerendered paths) while making each cold
+production request cheap. Five levers, in priority order.
+
+> On the operator's "ISR + `unstable_cache`" framing: under Cache Components,
+> `use cache` + `cacheLife` **is** the modern ISR mechanism and is already in use.
+> `unstable_cache` is the legacy API and should **not** be reintroduced here. The
+> levers below refine *what* and *how* we cache, not the mechanism.
+
+### 4.1 Lever 1 — a per-talent, scoped cached read (primary fix)
+
+Add a cached function keyed by `talentId` whose SQL is **scoped to that talent**, so
+even a cold serverless miss reads a small result set instead of the whole table.
+
+```ts
+// src/db/queries.ts  (illustrative — verify Drizzle/Next 16 APIs before implementing)
+export async function getTalentPageData(talentId: string): Promise<TalentPageData> {
+  'use cache';
+  cacheLife('hours');
+  // use cache keys on the talentId argument → one small entry per talent
+  cacheTag(STREAMS_TAG, TALENTS_TAG, talentTag(talentId));
+
+  // 1. the talent row
+  // 2. hosted streams        WHERE host_id = talentId           (uses streams_host_id_idx)
+  // 3. participated streams  via stream_participants            (uses stream_participants_talent_id_idx)
+  // 4. only the collaborator talent rows referenced above (small IN (...) set)
+  // → return the *derived* profile + per-granularity trends, already aggregated.
+}
+```
+
+Why this works:
+
+- **`use cache` cache keys include serialized arguments**
+  (`use-cache.md` → "Cache keys"), so `getTalentPageData('pekora')` and
+  `getTalentPageData('marine')` are **separate, small** cache entries.
+- A cold miss now reads **one talent's rows** over the network, not the world.
+- Both supporting indexes already exist; no schema change required for the read path.
+
+### 4.2 Lever 2 — cache the *derived* result, not raw rows
+
+Move `buildTalentProfile` + `buildCategoryTrends` **inside** the cached scope and return
+the finished, small profile object. A cache hit then returns kilobytes of ready-to-render
+data with **zero** re-derivation, instead of a multi-megabyte row dump that must be walked
+again. (The docs explicitly recommend "Return only the necessary data to keep cache size
+minimal.")
+
+### 4.3 Lever 3 — explicit, intentional `cacheLife`
+
+Keep `cacheLife('hours')` (stale 5 min · revalidate 1 h · expire 1 day) — data changes a
+few times a day via ingestion, so an hourly ISR window is right and is **not** a
+"short-lived" cache, so it stays eligible for prerendering/static optimization where
+applicable. Avoid sub-5-minute profiles (`seconds`) on these reads: the docs note they
+become "dynamic holes" excluded from prerenders.
+
+### 4.4 Lever 4 — precise, per-talent invalidation
+
+Add a `talentTag(id)` helper alongside `TALENTS_TAG`/`STREAMS_TAG` in
+[`src/db/tags.ts`](../src/db/tags.ts). When ingestion upserts a stream, revalidate the
+affected talents' tags (host + participants) in addition to (or instead of) the coarse
+`STREAMS_TAG`, so one new stream busts only the relevant talent pages rather than every
+cached read. Wire this into
+[`src/app/api/ingest/route.ts`](../src/app/api/ingest/route.ts) and
+[`src/app/api/ingestion/poll/route.ts`](../src/app/api/ingestion/poll/route.ts), which
+already call `revalidateTag`.
+
+### 4.5 Lever 5 (optional) — `use cache: remote` for cross-invocation persistence
+
+If, after Levers 1–2, the dashboard's *dataset-level* reads (home + `/analytics`, which
+genuinely need the full dataset) are still re-reading Neon too often on serverless, adopt
+[`use cache: remote`](../node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache-remote.md)
+with a dedicated cache handler (e.g. Vercel KV / Redis) so entries persist across
+function instances. Trade-offs to weigh in the implementation issue: a network round-trip
+per cache check + platform storage fees. **This is a secondary lever** — the per-talent
+scoping (Lever 1) is what fixes the Talent Detail page.
+
+### 4.6 Build-time guarantee
+
+None of the levers add prerendered paths or call `generateStaticParams`, so **Vercel
+build time is unaffected** — the expensive thing (fanning out ~150 param prerenders) is
+still avoided. We move cost from build → first request, and make that first request small
+and cached.
+
+### 4.7 Verification plan for the implementation issue
+
+- `NEXT_PRIVATE_DEBUG_CACHE=1 npm run start` to confirm cache hits/misses and that the
+  scoped read is what runs on a cold request.
+- Compare cold-request payload size and DB rows read before/after (whole table vs one
+  talent).
+- Confirm `npm run build` time is unchanged (no new prerenders).
+- Confirm a single ingested stream invalidates only the affected talent tag(s).
+- The `verify` CI workflow (`.github/workflows/ci.yml`) stays green (lint, typecheck,
+  unit, stories, build, e2e).
+
+---
+
+## 5. Storybook hosting + Basic Auth
+
+**Goal (operator):** host the static Storybook on the production domain, but gate it
+behind **Basic Authentication via Next.js middleware** so it is not fully public.
+
+### 5.1 The Next.js 16 reality that shapes this
+
+> ⚠️ **Middleware is renamed to "Proxy" in Next.js 16** and there can be **only one
+> proxy file per project** (`node_modules/next/dist/docs/.../proxy.md`). This repo
+> **already has** [`src/proxy.ts`](../src/proxy.ts) doing locale routing. Therefore the
+> Basic Auth gate must be **composed into the existing `src/proxy.ts`** — you cannot add
+> a separate `middleware.ts`/`proxy.ts`.
+
+Two more facts that make this clean:
+
+- **Proxy defaults to the Node.js runtime** in Next 16 (no longer Edge-only). So we can
+  reuse the existing constant-time compare pattern from
+  [`src/ingestion/auth.ts`](../src/ingestion/auth.ts) (`node:crypto` `timingSafeEqual`).
+  The `runtime` config option is **not** available in proxy and will throw if set.
+- **Without a `matcher`, proxy runs on every request including `public/` assets.** The
+  current matcher excludes `api`, `_next/static`, `_next/image`, and metadata files —
+  but **not** `public/`. So files served from `public/storybook/**` *are* matched, which
+  means a Basic Auth gate there genuinely protects **all** Storybook assets (it cannot be
+  bypassed by deep-linking an asset URL). ✅
+
+### 5.2 Recommended approach — serve static Storybook from `public/storybook`, gate in proxy
+
+1. **Build Storybook at deploy time** into the app's `public/` dir, not committed to git:
+   - `npm run build-storybook -- -o public/storybook` (Storybook outputs `storybook-static` by default; redirect it under `public/`).
+   - Wire it into the Vercel build (e.g. a `prebuild` script or the project's Build
+     Command) so `public/storybook/` is regenerated each deploy.
+   - Add `public/storybook` to `.gitignore` so the build artifact never lands in the repo.
+   - **Caveat:** Storybook must resolve its assets under the `/storybook` sub-path. Verify
+     the built `index.html` references work under the sub-path (set Storybook's base/href
+     if needed). Confirm in a preview deploy before shipping.
+2. **Compose Basic Auth into `src/proxy.ts`** — pseudocode (verify against `proxy.md` and
+   `src/ingestion/auth.ts` before implementing):
+
+   ```ts
+   // src/proxy.ts (Node.js runtime)
+   export function proxy(request: NextRequest) {
+     const { pathname } = request.nextUrl;
+
+     // 1. Storybook gate — handle BEFORE locale logic, and do NOT locale-redirect it.
+     if (pathname === '/storybook' || pathname.startsWith('/storybook/')) {
+       if (!isStorybookAuthorized(request)) {
+         return new NextResponse('Authentication required', {
+           status: 401,
+           headers: { 'WWW-Authenticate': 'Basic realm="HoloSphere Storybook"' },
+         });
+       }
+       return; // authorized → let the static file through
+     }
+
+     // 2. existing locale-routing logic … (unchanged)
+   }
+   ```
+
+   - `isStorybookAuthorized` parses the `Authorization: Basic <base64>` header, splits
+     `user:pass`, and constant-time-compares against `STORYBOOK_BASIC_AUTH_USER` /
+     `STORYBOOK_BASIC_AUTH_PASSWORD` env vars. **Fail closed** when unset (mirror
+     `isIngestAuthorized`).
+3. **Extend the matcher** so `/storybook/:path*` is covered (the current negative-lookahead
+   pattern already matches it, since only `api`/`_next/*`/metadata are excluded — confirm
+   with the experimental `unstable_doesProxyMatch` test util).
+
+### 5.3 Environment variables
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `STORYBOOK_BASIC_AUTH_USER` | Vercel env | Basic Auth username for `/storybook` |
+| `STORYBOOK_BASIC_AUTH_PASSWORD` | Vercel env (secret) | Basic Auth password for `/storybook` |
+
+### 5.4 Security notes
+
+- Basic Auth is a **soft gate** (shared credential, base64 — not encryption). It is
+  acceptable for an internal design system **only over HTTPS** (Vercel is HTTPS-only).
+- It is **not** an identity system; do not reuse these credentials for anything sensitive.
+- Keep the gate logic ordered **before** locale redirect so Storybook URLs are never
+  rewritten to `/{locale}/storybook`.
+
+### 5.5 Alternatives considered
+
+- **Separate Storybook deployment (Chromatic / standalone Vercel project).** Cleaner build
+  isolation, but it is *not on the production domain* and would need its own auth — rejected
+  per the operator's requirement.
+- **`next.config` `rewrites` to an external Storybook host.** More moving parts; the
+  `public/storybook` + proxy approach keeps it on-domain with one auth gate.
+
+---
+
+## 6. GitHub Actions cron architecture for DB metric updates
+
+**Goal (operator):** never fetch YouTube metrics dynamically on page load. A periodic
+**GitHub Actions** job (not Vercel Cron) fetches metrics and **UPSERTs** them to Neon.
+Video IDs are already in the DB (`streams.id`), so we **batch `videos.list` (≤50 IDs/call)**
+and never touch the expensive `search.list`. Exact endpoint/quota rules live in
+[`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md); this section is the *architecture*.
+
+### 6.1 Why GitHub Actions, not Vercel Cron
+
+Same constraint as ingestion: the project is on **Vercel Hobby**, where Vercel Cron runs
+**at most once per day**. GitHub Actions already drives ingestion
+(`incremental-ingest.yml`, `catchup-sweep.yml`) and is the established scheduler. Metrics
+refresh follows the same pattern. See
+[`docs/incremental-ingestion-design.md`](./incremental-ingestion-design.md).
+
+### 6.2 Data model (new) — `video_stats`
+
+Store metrics in a **separate** table keyed by video id, **not** as new columns on
+`streams`. This keeps the dashboard's hot `getStreams()` read lean (it already trims
+columns it doesn't need) and lets metrics refresh on their own cadence.
+
+```sql
+-- v1: latest snapshot (UPSERT on video_id)
+CREATE TABLE video_stats (
+  video_id      text PRIMARY KEY REFERENCES streams(id) ON DELETE CASCADE,
+  view_count    bigint,
+  like_count    bigint,
+  comment_count bigint,
+  fetched_at    timestamptz NOT NULL DEFAULT now()
+);
+```
+
+> **Future extension (analytics dashboard):** to chart *growth over time*, switch to a
+> time-series shape — composite PK `(video_id, captured_at)`, append-only — which the
+> [UX strategy](./UX_STRATEGY.md) dashboard personas will want. Start with the snapshot
+> table; the migration to time-series is additive.
+
+Implement via a new Drizzle migration (`npm run db:generate` → `db:migrate`). Some
+YouTube counts (e.g. `likeCount`) can be hidden/absent — columns are **nullable**.
+
+### 6.3 Refresh job — two implementation options
+
+| | **Option A — endpoint-driven** | **Option B — script-driven (recommended)** |
+| --- | --- | --- |
+| Shape | New `POST /api/metrics/refresh` on Vercel; workflow calls it, paginating batches | New `src/scripts/refresh-metrics.ts`; workflow runs it with `tsx` |
+| Mirrors | `incremental-ingest.yml` → poll endpoint | `catchup-sweep.yml` → `seed-historical.ts` |
+| Time limit | Bound by serverless function limits → must page in small chunks | Runs in the Actions runner (Node) → no serverless time limit; can sweep all videos in one run |
+| Auth | `INGEST_API_KEY` bearer | `PROD_POSTGRES_URL` + `YOUTUBE_API_KEY` as job secrets |
+| Best for | On-demand / incremental refresh of recent videos | Periodic **full** metrics sweep |
+
+**Recommendation:** Option B for the scheduled sweep (simplest, no time-limit gymnastics,
+consistent with `catchup-sweep.yml`). Option A can be added later if on-demand refresh of
+just-ingested videos is wanted.
+
+### 6.4 Job flow (Option B)
+
+```
+.github/workflows/refresh-metrics.yml   (schedule: e.g. "0 */6 * * *" — every 6h; quota is cheap)
+  └─ job: refresh
+       1. checkout + setup Node + npm ci
+       2. npx tsx src/scripts/refresh-metrics.ts
+            a. SELECT id FROM streams            (all video IDs — already in DB)
+            b. chunk IDs into batches of ≤ 50
+            c. for each batch: videos.list?part=statistics&id=<≤50 ids>   (1 quota unit/call)
+            d. UPSERT into video_stats (view/like/comment + fetched_at)   (idempotent)
+       3. (optional) POST a revalidate hook or rely on cacheLife window
+     env:
+       YOUTUBE_API_KEY      (secret)
+       PROD_POSTGRES_URL    (secret, exported as POSTGRES_URL for the script)
+```
+
+Design properties (mirroring the ingestion workflows):
+
+- **Idempotent** — UPSERT keyed on `video_id`; safe to re-run / overlap.
+- **Batched** — `videos.list` is **1 quota unit per call regardless of how many IDs
+  (≤50)**, so N videos cost `ceil(N/50)` units. Even 10k videos ≈ 200 units vs the 10,000
+  units/day default quota — trivial, even multiple times per day.
+- **No `search.list`** — that costs **100 units/call** and is **banned** for this use; we
+  already have the IDs.
+- **Concurrency guard + liveness** — reuse the `concurrency:` and liveness-check patterns
+  from the existing workflows so overlapping runs and a silently-stopped scheduler are
+  caught.
+- **Cache coherence** — metrics land in `video_stats`; the dashboard reads pick them up on
+  the next `cacheLife('hours')` revalidation, or add a `revalidateTag` hook for immediacy.
+
+### 6.5 Secrets
+
+| Secret | Used by | Purpose |
+| --- | --- | --- |
+| `YOUTUBE_API_KEY` | refresh job | `videos.list` calls |
+| `PROD_POSTGRES_URL` | refresh job | Direct UPSERT into Neon (exported as `POSTGRES_URL`) |
+| `INGEST_API_KEY` | (Option A only) | Bearer auth for `POST /api/metrics/refresh` |
+
+---
+
+## Appendix — quick reference for AI agents
+
+- **Do not** add `generateStaticParams` to the talent route — it reintroduces the build blow-up.
+- **Do not** reintroduce `unstable_cache` — use `use cache` + `cacheLife` (Cache Components is on).
+- **Do not** create a second middleware/proxy file — compose into `src/proxy.ts` (single-file rule).
+- **Do not** fetch YouTube data on page render — see [`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md).
+- **Do** scope per-talent reads and cache the *derived* (small) result.
+- **Do** read `node_modules/next/dist/docs/` for the exact Next.js 16 API before coding (per `AGENTS.md`).
+</content>
+</invoke>
