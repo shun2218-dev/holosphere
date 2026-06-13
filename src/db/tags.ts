@@ -7,3 +7,15 @@
  */
 export const TALENTS_TAG = 'talents';
 export const STREAMS_TAG = 'streams';
+
+/**
+ * Precise per-talent cache tag, e.g. `talent:pekora`. The scoped Talent Detail
+ * read (`getTalentPageData`) tags its entry with this in addition to the coarse
+ * `TALENTS_TAG`/`STREAMS_TAG`, so a future, fine-grained invalidation can bust a
+ * single talent's page without flushing every cached read. Until that wiring
+ * exists, the coarse tags still cover invalidation (ingestion already busts
+ * `STREAMS_TAG`); this is purely additive.
+ */
+export function talentTag(talentId: string): string {
+  return `talent:${talentId}`;
+}
