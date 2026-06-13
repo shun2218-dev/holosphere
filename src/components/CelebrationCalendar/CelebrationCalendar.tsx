@@ -389,7 +389,7 @@ function Timeline({
             tabIndex={-1}
             onClick={onSelect}
             aria-label={describe(labels, locale, c)}
-            className="relative grid h-7 w-7 cursor-pointer place-items-center rounded-full outline-none transition duration-150 hover:scale-110"
+            className="relative grid h-7 w-7 cursor-pointer rounded-full outline-none transition duration-150 hover:scale-110"
           >
             <span
               className={`absolute inset-0 shadow-[0_0_0_2px_#0b0b14] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
