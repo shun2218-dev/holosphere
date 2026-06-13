@@ -17,6 +17,7 @@
  */
 import { relations } from 'drizzle-orm';
 import {
+  bigint,
   date,
   index,
   integer,
@@ -97,6 +98,33 @@ export const streams = pgTable(
   // Postgres does not auto-index FK columns; index host lookups + cascade deletes.
   (table) => [index('streams_host_id_idx').on(table.hostId)],
 );
+
+/**
+ * Latest YouTube engagement snapshot — one row per video (Phase 1 of the
+ * Analytics Data Pipeline, see `docs/YOUTUBE_ANALYTICS_SPEC.md` §4.1). UPSERT on
+ * `video_id`, so the 6-hourly metrics sweep (`src/scripts/refresh-metrics.ts`) is
+ * idempotent and safe to overlap. Kept as a single-row-per-video lookup — separate
+ * from `streams` so the hot `getStreams()` read stays lean, and separate from the
+ * future append-only history table (Phase 2) so this latest-read never pays for
+ * time-series growth.
+ *
+ * Counts are `bigint` because `viewCount` can exceed 2³¹; `{ mode: 'number' }` is
+ * safe while values stay < `Number.MAX_SAFE_INTEGER` (true for view counts —
+ * switch to `mode: 'bigint'` if that ever ceases to hold). `like_count` and
+ * `comment_count` are **nullable**: the uploader can hide likes or disable
+ * comments, in which case the field is simply absent from the API response and
+ * must be stored as NULL — never coerced to 0, which would be a real value that lies.
+ */
+export const videoStats = pgTable('video_stats', {
+  videoId: text('video_id')
+    .primaryKey()
+    .references(() => streams.id, { onDelete: 'cascade' }),
+  viewCount: bigint('view_count', { mode: 'number' }),
+  likeCount: bigint('like_count', { mode: 'number' }),
+  commentCount: bigint('comment_count', { mode: 'number' }),
+  /** Provenance + "data as of" freshness; set to the sweep time on every UPSERT. */
+  fetchedAt: timestamp('fetched_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 /**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
@@ -193,6 +221,7 @@ export const streamParticipantsRelations = relations(streamParticipants, ({ one 
 export const schema = {
   talents,
   streams,
+  videoStats,
   streamParticipants,
   tagAliases,
   ingestionFailures,

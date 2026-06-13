@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   channelRssUrl,
+  fetchVideoStats,
   isoDurationToMinutes,
   listPlaylistVideoIds,
   parseRssVideoIds,
@@ -54,6 +55,63 @@ describe('isoDurationToMinutes', () => {
     ['garbage', 0],
   ])('%s -> %i min', (iso, expected) => {
     expect(isoDurationToMinutes(iso as string | undefined)).toBe(expected);
+  });
+});
+
+describe('fetchVideoStats', () => {
+  const okResponse = (items: unknown) => ({ ok: true, json: async () => ({ items }) });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('parses counts and reconciles by id (a deleted id is omitted, not positional)', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      okResponse([
+        { id: 'v1', statistics: { viewCount: '1500', likeCount: '42', commentCount: '7' } },
+        // 'v2' was requested but is gone → simply absent from items.
+        { id: 'v3', statistics: { viewCount: '0', likeCount: '0', commentCount: '0' } },
+      ]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const stats = await fetchVideoStats(['v1', 'v2', 'v3'], 'key');
+
+    expect(stats).toEqual([
+      { id: 'v1', viewCount: 1500, likeCount: 42, commentCount: 7 },
+      // 0 is a real value and must survive as 0, never collapsed to null.
+      { id: 'v3', viewCount: 0, likeCount: 0, commentCount: 0 },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // exactly one videos.list call
+  });
+
+  it('stores hidden likes / disabled comments as null (never coerced to 0)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        // Uploader hid likes and disabled comments → both fields absent.
+        okResponse([{ id: 'v1', statistics: { viewCount: '999' } }]),
+      ),
+    );
+
+    const [stat] = await fetchVideoStats(['v1'], 'key');
+
+    expect(stat).toEqual({ id: 'v1', viewCount: 999, likeCount: null, commentCount: null });
+  });
+
+  it('returns [] for no ids without calling the API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchVideoStats([], 'key')).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an over-sized batch (caller must chunk to ≤50)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const tooMany = Array.from({ length: 51 }, (_, i) => `v${i}`);
+    await expect(fetchVideoStats(tooMany, 'key')).rejects.toThrow(/exceeds the 50-id batch limit/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
