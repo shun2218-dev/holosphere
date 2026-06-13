@@ -1,17 +1,24 @@
 import 'server-only';
 
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent-profile';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
+import type { TermFrequency } from '@/domain/word-cloud';
 import type { Locale } from '@/i18n/config';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { db } from './client';
-import { toStream, toTalent } from './mappers';
-import { streamParticipants, streams, talents } from './schema';
+import {
+  type TalentMilestone,
+  toStream,
+  toTalent,
+  toTalentMilestone,
+  toTermFrequency,
+} from './mappers';
+import { streamParticipants, streams, talentMilestones, talents, talentTerms } from './schema';
 import { STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
 /**
@@ -196,4 +203,50 @@ export async function getTalentPageData(
   };
 
   return { profile, hostedTrends };
+}
+
+/**
+ * One talent's celebratory milestones for the Trophy Case (UI_SPEC §3.1).
+ *
+ * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
+ * per kind), tagged with the precise `talentTag(id)` so the nightly analytics job's
+ * UPSERTs invalidate exactly this entry — and the coarse `TALENTS_TAG` so existing
+ * roster invalidation still busts it. Ordered by `kind` (`most_viewed_stream`
+ * before `nth_game_stream`) for a stable card order; returns `[]` when the talent
+ * has no milestone yet (the component renders an encouraging empty state, never a
+ * deficit).
+ */
+export async function getTalentMilestones(talentId: string): Promise<TalentMilestone[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(TALENTS_TAG, talentTag(talentId));
+
+  const rows = await db.query.talentMilestones.findMany({
+    where: eq(talentMilestones.talentId, talentId),
+    orderBy: [asc(talentMilestones.kind)],
+  });
+
+  return rows.map(toTalentMilestone);
+}
+
+/**
+ * One talent's most-frequent title terms for the Word Cloud (UI_SPEC §3.2).
+ *
+ * Per-talent scoped read of the top terms by `count` (the table already stores the
+ * top ~50 per talent; the limit + tie-break keep the payload bounded and the order
+ * deterministic). Tagged with `talentTag(id)` + `TALENTS_TAG` for the same
+ * invalidation story as the milestones read. Returns `[]` when no terms exist yet.
+ */
+export async function getTalentTerms(talentId: string): Promise<TermFrequency[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(TALENTS_TAG, talentTag(talentId));
+
+  const rows = await db.query.talentTerms.findMany({
+    where: eq(talentTerms.talentId, talentId),
+    orderBy: [desc(talentTerms.count), asc(talentTerms.term)],
+    limit: 50,
+  });
+
+  return rows.map(toTermFrequency);
 }

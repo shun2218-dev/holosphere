@@ -95,7 +95,33 @@
     "streamOne": "stream",
     "streamOther": "streams",
     "celebrationsHeading": "Celebrations",
-    "celebrationsSub": "Upcoming birthday and debut anniversary."
+    "celebrationsSub": "Upcoming birthday and debut anniversary.",
+    "trophyCaseHeading": "Trophy case",
+    "trophyCaseSub": "{name}'s personal milestones — measured against their own history.",
+    "wordCloudHeading": "Favourite themes",
+    "wordCloudSub": "The words {name} reaches for most in stream titles."
+  },
+  "trophyCase": {
+    "dataAsOf": "Data as of {date}",
+    "empty": "More milestones to come — this trophy case fills in as the streams add up.",
+    "views": "views",
+    "achieved": "Achieved {date}",
+    "watchStream": "Watch the stream",
+    "ariaGroup": "Milestones"
+  },
+  "wordCloud": {
+    "empty": "No recurring title themes yet — they'll appear as more streams are tagged.",
+    "ariaLabel": "Word cloud of the most-used title words; larger words are used more often.",
+    "listLabel": "Most-used title words",
+    "tableCaption": "Most-used title words and how often they appear",
+    "colTerm": "Word",
+    "colCount": "Times used",
+    "colLang": "Language",
+    "timesUsed": "{count}×",
+    "langJa": "Japanese",
+    "langEn": "English",
+    "langId": "Indonesian",
+    "langOther": "Other"
   },
   "celebrationCalendar": {
     "loading": "Loading celebrations…",

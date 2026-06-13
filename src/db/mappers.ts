@@ -6,6 +6,7 @@
  * without a database and so the *exact* domain shapes in `src/domain/types` stay
  * the contract the visual components depend on.
  */
+
 import {
   GENERATIONS,
   type GenerationId,
@@ -13,6 +14,9 @@ import {
   type StreamKind,
   type Talent,
 } from '@/domain/types';
+import type { TermFrequency, TermLang } from '@/domain/word-cloud';
+
+const TERM_LANGS: ReadonlySet<string> = new Set<TermLang>(['ja', 'en', 'id', 'other']);
 
 const GENERATION_SET: ReadonlySet<string> = new Set(GENERATIONS);
 const STREAM_KINDS: ReadonlySet<string> = new Set<StreamKind>(['solo', 'collab']);
@@ -87,4 +91,56 @@ export function toStream(row: StreamRow, participantIds: readonly string[]): Str
     participantIds: Array.from(new Set(participantIds)).sort((a, b) => a.localeCompare(b)),
     tags: row.tags,
   };
+}
+
+/** Structural shape of a `talent_milestones` row (decoupled from Drizzle). */
+export interface MilestoneRow {
+  kind: string;
+  label: string;
+  streamId: string | null;
+  value: number | null;
+  achievedAt: Date | null;
+  computedAt: Date;
+}
+
+/**
+ * Serializable milestone view — what the cached read layer returns and the
+ * Trophy Case consumes. `Date`s become ISO strings so the value crosses the
+ * `use cache` / RSC boundary cleanly; `value`/`achievedAt` stay nullable so a
+ * hidden view count renders as "—", never a fabricated 0 (UI_SPEC principle 3).
+ */
+export interface TalentMilestone {
+  kind: string;
+  label: string;
+  streamId: string | null;
+  value: number | null;
+  achievedAt: string | null;
+  computedAt: string;
+}
+
+export function toTalentMilestone(row: MilestoneRow): TalentMilestone {
+  return {
+    kind: row.kind,
+    label: row.label,
+    streamId: row.streamId,
+    value: row.value,
+    achievedAt: row.achievedAt ? row.achievedAt.toISOString() : null,
+    computedAt: row.computedAt.toISOString(),
+  };
+}
+
+/** Structural shape of a `talent_terms` row (decoupled from Drizzle). */
+export interface TermRow {
+  term: string;
+  lang: string;
+  count: number;
+}
+
+/** Narrow the free-text `lang` column to the rendering bucket; unknown → 'other'. */
+function asTermLang(value: string): TermLang {
+  return TERM_LANGS.has(value) ? (value as TermLang) : 'other';
+}
+
+export function toTermFrequency(row: TermRow): TermFrequency {
+  return { term: row.term, lang: asTermLang(row.lang), count: row.count };
 }
