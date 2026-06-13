@@ -27,8 +27,6 @@
  *   --dry-run           Read the source and print counts/plan; write nothing.
  *   --help              Show this help.
  */
-import { readFileSync } from 'node:fs';
-import { parse } from 'dotenv';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -42,6 +40,8 @@ import {
   tagAliases,
   talents,
 } from '@/db/schema';
+
+import { assertLocalTarget, describe, urlFromEnvFile } from './_db-env';
 
 const HELP = `Restore the LOCAL database from PRODUCTION (read-only on prod, UPSERT into local).
 
@@ -109,55 +109,6 @@ function parseArgs(argv: string[]): CliOptions {
   }
 
   return { from, to, batchSize, dryRun };
-}
-
-/** Read one env file (without touching process.env) and pick a Postgres URL. */
-function urlFromEnvFile(path: string, preferNonPooling: boolean): string {
-  let env: Record<string, string>;
-  try {
-    env = parse(readFileSync(path));
-  } catch (error) {
-    throw new Error(
-      `Could not read env file "${path}": ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  const url =
-    (preferNonPooling ? env.POSTGRES_URL_NON_POOLING || env.DATABASE_URL_UNPOOLED : undefined) ||
-    env.POSTGRES_URL;
-  if (!url) throw new Error(`No POSTGRES_URL found in "${path}"`);
-  return url.trim();
-}
-
-/** "host:port/db" for logging — never the credentials. */
-function describe(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.hostname}:${parsed.port || '5432'}${parsed.pathname}`;
-  } catch {
-    return '<unparseable url>';
-  }
-}
-
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-
-/**
- * Hard safety guard: this script must only ever WRITE to a local database. Reading
- * from a remote prod source is fine; writing to a remote target is forbidden.
- */
-function assertLocalTarget(url: string): void {
-  let host: string;
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    throw new Error('Refusing to run: target URL is unparseable.');
-  }
-  if (!LOCAL_HOSTS.has(host)) {
-    throw new Error(
-      `Refusing to write: target host "${host}" is not local. ` +
-        `This script only ever writes to a local database (localhost/127.0.0.1). ` +
-        `If you meant to copy local→prod, use copy-local-to-prod.ts instead.`,
-    );
-  }
 }
 
 function chunk<T>(items: T[], size: number): T[][] {

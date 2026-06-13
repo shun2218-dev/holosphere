@@ -20,11 +20,11 @@
  *   --dry-run      Report what would change; write nothing.
  *   --help         Show this help.
  */
-import { readFileSync } from 'node:fs';
-import { parse } from 'dotenv';
 import { Pool } from 'pg';
 
 import { TALENTS } from '@/data/hololive';
+
+import { describe, urlFromEnvFile } from './_db-env';
 
 const HELP = `Backfill talents.name_jp from the canonical roster (UPDATE-only, idempotent).
 
@@ -72,34 +72,10 @@ function parseArgs(argv: string[]): CliOptions {
   return { env, dryRun };
 }
 
-/** Read one env file (without touching process.env) and pick a Postgres URL. */
-function urlFromEnvFile(path: string): string {
-  let env: Record<string, string>;
-  try {
-    env = parse(readFileSync(path));
-  } catch (error) {
-    throw new Error(
-      `Could not read env file "${path}": ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  const url = env.POSTGRES_URL_NON_POOLING || env.DATABASE_URL_UNPOOLED || env.POSTGRES_URL;
-  if (!url) throw new Error(`No POSTGRES_URL found in "${path}"`);
-  return url.trim();
-}
-
-/** "host:port/db" for logging — never the credentials. */
-function describe(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.hostname}:${parsed.port || '5432'}${parsed.pathname}`;
-  } catch {
-    return '<unparseable url>';
-  }
-}
-
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
-  const url = urlFromEnvFile(options.env);
+  // Prefer the direct/non-pooling endpoint for the transactional backfill.
+  const url = urlFromEnvFile(options.env, true);
 
   // Only the talents that actually carry a Japanese name; the rest (AZKi, IRyS)
   // are intentionally left NULL and resolve to the English fallback.

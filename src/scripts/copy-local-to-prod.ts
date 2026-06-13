@@ -31,8 +31,6 @@
  *   --dry-run           Show what would be copied; write nothing.
  *   --help              Show this help.
  */
-import { readFileSync } from 'node:fs';
-import { parse } from 'dotenv';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -47,6 +45,8 @@ import {
   tagAliases,
   talents,
 } from '@/db/schema';
+
+import { describe, urlFromEnvFile } from './_db-env';
 
 const HELP = `Copy the local database's ingested data into production (UPSERT, re-runnable).
 
@@ -120,33 +120,6 @@ function parseArgs(argv: string[]): CliOptions {
   }
 
   return { from, to, includeFixture, batchSize, dryRun };
-}
-
-/** Read one env file (without touching process.env) and pick a Postgres URL. */
-function urlFromEnvFile(path: string, preferNonPooling: boolean): string {
-  let env: Record<string, string>;
-  try {
-    env = parse(readFileSync(path));
-  } catch (error) {
-    throw new Error(
-      `Could not read env file "${path}": ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  const url =
-    (preferNonPooling ? env.POSTGRES_URL_NON_POOLING || env.DATABASE_URL_UNPOOLED : undefined) ||
-    env.POSTGRES_URL;
-  if (!url) throw new Error(`No POSTGRES_URL found in "${path}"`);
-  return url.trim();
-}
-
-/** "host:port/db" for logging — never the credentials. */
-function describe(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.hostname}:${parsed.port || '5432'}${parsed.pathname}`;
-  } catch {
-    return '<unparseable url>';
-  }
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
