@@ -67,7 +67,7 @@ export default async function RootLayout({
         <Suspense
           fallback={
             <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">
-              <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-6 py-3">
+              <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6">
                 <span className="text-sm font-bold tracking-tight text-white">
                   Holo<span className="text-fuchsia-400">Sphere</span>
                 </span>

@@ -75,7 +75,7 @@ export function AirtimeLeaderboard({
         {entries.map((entry, i) => (
           <li
             key={entry.talentId}
-            className="flex items-center gap-3"
+            className="flex items-center gap-2 sm:gap-3"
             data-testid={`leaderboard-row-${entry.talentId}`}
           >
             <span className="w-5 shrink-0 text-right text-xs tabular-nums text-white/40">
@@ -89,7 +89,7 @@ export function AirtimeLeaderboard({
             <Link
               href={`/analytics/${entry.talentId}`}
               data-testid={`leaderboard-link-${entry.talentId}`}
-              className="w-28 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+              className="w-20 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 sm:w-28"
               title={entry.name}
               aria-label={`View ${entry.name}'s analytics`}
             >
