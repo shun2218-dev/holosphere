@@ -229,6 +229,86 @@ export async function fetchVideoDetails(
   return details;
 }
 
+/** A video's public engagement counts. Hideable counts are `null` when absent. */
+export interface VideoStats {
+  id: string;
+  /** `viewCount` — effectively always present, but treated as nullable to be safe. */
+  viewCount: number | null;
+  /** `likeCount` — `null` when the uploader hides likes (then absent from the API). */
+  likeCount: number | null;
+  /** `commentCount` — `null` when comments are disabled (then absent from the API). */
+  commentCount: number | null;
+}
+
+interface VideosStatsResponse {
+  items?: Array<{
+    id?: string;
+    statistics?: {
+      viewCount?: string;
+      likeCount?: string;
+      commentCount?: string;
+    };
+  }>;
+}
+
+/**
+ * Parse a YouTube `statistics` count (a numeric *string*) to a number, or `null`
+ * when the field is absent (hidden likes / disabled comments) or unparseable.
+ * Never returns 0 for a missing value — `0` is a real count and would lie.
+ *
+ * View counts stay well under `Number.MAX_SAFE_INTEGER` (2⁵³), so `number` keeps
+ * full precision here; the DB column is `bigint` for the same headroom reason.
+ */
+function parseCount(value: string | undefined): number | null {
+  if (value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Fetch public statistics (views / likes / comments) for up to 50 video ids in a
+ * single `videos.list?part=statistics` call — **1 quota unit**, the cheapest YouTube
+ * endpoint. Used by the metrics sweep (`src/scripts/refresh-metrics.ts`).
+ *
+ * Chunking to ≤50 ids is the *caller's* job (it owns per-batch quota/threshold
+ * accounting and the quota-exhaustion abort); this helper validates the bound and
+ * fetches exactly one batch. Unlike `fetchVideoDetails`, which swallows a failed
+ * batch and moves on, this **throws** on a failed call (via the shared `withRetry`
+ * in `fetchJson`, which fails fast on a hard 429) so the sweep can categorise the
+ * error — hard-quota vs. transient HTTP — and decide whether to stop.
+ *
+ * Reconcile **by id**: an id that no longer exists is simply omitted from `items`
+ * (never positionally aligned), so the result may be shorter than the input.
+ */
+export async function fetchVideoStats(videoIds: string[], apiKey: string): Promise<VideoStats[]> {
+  if (videoIds.length === 0) return [];
+  if (videoIds.length > YT_PAGE_SIZE) {
+    throw new Error(
+      `fetchVideoStats: ${videoIds.length} ids exceeds the ${YT_PAGE_SIZE}-id batch limit — chunk before calling`,
+    );
+  }
+
+  const page = await fetchJson<VideosStatsResponse>(
+    youtubeUrl(
+      'videos',
+      { part: 'statistics', id: videoIds.join(','), maxResults: String(YT_PAGE_SIZE) },
+      apiKey,
+    ),
+  );
+
+  const stats: VideoStats[] = [];
+  for (const item of page.items ?? []) {
+    if (!item.id) continue;
+    stats.push({
+      id: item.id,
+      viewCount: parseCount(item.statistics?.viewCount),
+      likeCount: parseCount(item.statistics?.likeCount),
+      commentCount: parseCount(item.statistics?.commentCount),
+    });
+  }
+  return stats;
+}
+
 /** Build a channel's public RSS feed URL (latest ~15 uploads, no API key/quota). */
 export function channelRssUrl(channelId: string): string {
   return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;

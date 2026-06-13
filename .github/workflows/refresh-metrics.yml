@@ -1,0 +1,67 @@
+# Phase 1 metrics snapshot sweep (YOUTUBE_ANALYTICS_SPEC.md §5.1).
+#
+# Every 6 hours, refresh the latest engagement counts (views / likes / comments)
+# for every stream into `video_stats`. Script-driven (Option B): runs in the
+# Actions Node runner with no serverless time limit, mirroring catchup-sweep.yml.
+# All real work — read ids, batch ≤50, `videos.list?part=statistics` (1 unit),
+# UPSERT — lives in src/scripts/refresh-metrics.ts; this job is the scheduler.
+#
+# Quota: a full sweep of N videos costs ceil(N / 50) units — ~200 for 10k videos,
+# ~800/day at this cadence, far under the 10,000/day ceiling. `search.list` is
+# never used (see docs/YOUTUBE_API_RULES.md).
+#
+# NOTE: scheduled workflows only run from the repository's DEFAULT branch (`main`,
+# the production branch the roster tracks). This file does not begin firing until
+# it reaches `main` via a release; `workflow_dispatch` allows manual runs meanwhile.
+#
+# Required configuration:
+#   secrets.YOUTUBE_API_KEY    — YouTube Data API key (videos.list?part=statistics)
+#   secrets.PROD_POSTGRES_URL  — production Postgres connection string (UPSERT target)
+name: Refresh metrics
+
+on:
+  schedule:
+    # Every 6 hours (00:00 / 06:00 / 12:00 / 18:00 UTC) — chosen for freshness, not
+    # cost; quota is a non-issue. The 00:00 run precedes the nightly analytics job.
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+# Never overlap two sweeps. UPSERTs are idempotent so overlap is harmless data-wise,
+# but back-to-back full sweeps just double the request load for no benefit. No
+# cancel: let the in-flight run finish.
+concurrency:
+  group: refresh-metrics
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    # A full sweep is a few dozen cheap `videos.list` calls; 30 min is generous.
+    timeout-minutes: 30
+    env:
+      # Aggregate alert thresholds: a breach fails the job ⇒ GitHub notifies on the
+      # scheduled-workflow failure. The script reads these (and applies the same
+      # defaults if unset) and exits non-zero on breach.
+      MAX_QUOTA_EXHAUSTED: 1 # any hard-cap 429 / 403 quotaExceeded = daily quota gone
+      MAX_DB_FAILED: 1 # the DB should never reject a valid snapshot UPSERT
+      MAX_HTTP_FAILED: 5 # transient per-batch videos.list failures
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Refresh video_stats (videos.list?part=statistics, batch ≤50)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          # The script reads POSTGRES_URL; .env.local does not exist in CI, so the
+          # dotenv load is a no-op and this env var is what it sees.
+          POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
+        run: npx tsx src/scripts/refresh-metrics.ts

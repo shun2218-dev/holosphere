@@ -57,6 +57,13 @@
       "when": 1781299054795,
       "tag": "0007_mute_sharon_carter",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1781342912372,
+      "tag": "0008_many_malice",
+      "breakpoints": true
     }
   ]
 }
