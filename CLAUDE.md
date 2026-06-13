@@ -1,2 +1,3 @@
 @AGENTS.md
 @docs/WORKFLOW_RULES.md
+@docs/YOUTUBE_API_RULES.md
