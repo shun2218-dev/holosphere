@@ -127,6 +127,36 @@ export const videoStats = pgTable('video_stats', {
 });
 
 /**
+ * Append-only engagement time-series — one row per video per sweep *only when a
+ * count changed* (spec §4.2). Kept **separate** from `video_stats` so the hot
+ * latest-read never pays for history growth, and written **delta-on-change** so
+ * the many finished VTuber streams that plateau soon after airing stop generating
+ * rows almost immediately — the primary lever that keeps this table bounded.
+ *
+ * Counts mirror `video_stats` (nullable `bigint`, `{ mode: 'number' }`, so hidden
+ * likes/comments stay NULL). `captured_at` is the sweep time, reused verbatim from
+ * the same batch's `video_stats.fetched_at` so the latest snapshot and its history
+ * row agree on "as of when". The composite PK `(video_id, captured_at)` makes each
+ * capture unique and, being a leading-`video_id` btree, *itself* backs the
+ * newest-first per-video range scan that View Velocity reads (§3.2) via a backward
+ * index scan — so no separate secondary index is added (one on the same columns
+ * would merely duplicate the PK and add INSERT/storage cost for no read benefit).
+ */
+export const videoStatsHistory = pgTable(
+  'video_stats_history',
+  {
+    videoId: text('video_id')
+      .notNull()
+      .references(() => streams.id, { onDelete: 'cascade' }),
+    capturedAt: timestamp('captured_at', { withTimezone: true, mode: 'date' }).notNull(),
+    viewCount: bigint('view_count', { mode: 'number' }),
+    likeCount: bigint('like_count', { mode: 'number' }),
+    commentCount: bigint('comment_count', { mode: 'number' }),
+  },
+  (table) => [primaryKey({ columns: [table.videoId, table.capturedAt] })],
+);
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -222,6 +252,7 @@ export const schema = {
   talents,
   streams,
   videoStats,
+  videoStatsHistory,
   streamParticipants,
   tagAliases,
   ingestionFailures,

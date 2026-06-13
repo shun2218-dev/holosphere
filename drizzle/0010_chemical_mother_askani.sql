@@ -1,0 +1,1 @@
+DROP INDEX "video_stats_history_video_idx";
