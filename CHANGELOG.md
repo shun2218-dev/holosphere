@@ -11,6 +11,78 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-06-14
+
+The complete Phase 1–3 analytics **data pipeline** backend
+(`docs/YOUTUBE_ANALYTICS_SPEC.md` §3–5, epic #55). Three new derived-data tables
+are computed nightly **off the request path with zero YouTube API cost** — every
+input (`streams.title`, `streams.tags`, `streams.started_at`, `video_stats`) is
+already in the database. A single new GitHub Actions cron
+(`.github/workflows/refresh-analytics.yml`, `30 0 * * *`, `PROD_POSTGRES_URL`
+only — no YouTube key) runs one `src/scripts/refresh-analytics.ts` driver that
+folds all three outputs in **one keyset scan over `streams`**. Pages continue to
+read only the database. Frontend visualization of these tables is a separate
+epic (spec §7) and is intentionally out of scope here.
+
+### Added
+
+- **Phase 1-2 — per-talent title-term frequencies** (`talent_terms`, migration
+  `0011`; spec §3.4 / §4.3 / §5.2). New table (`talent_id`, `term`, `lang`,
+  `count`; PK `(talent_id, term)`; talent index) holding each talent's **top-50**
+  title terms, rebuilt per run via **delete-then-insert in a transaction**
+  (idempotent). Extraction (`src/scripts/_terms.ts`, pure + unit-tested) NFKC-
+  normalizes, lower-cases Latin, strips URLs / `#hashtags` / `【bracket】`
+  segments / emoji, then segments by script run — CJK via the built-in
+  `Intl.Segmenter('ja', { granularity: 'word' })` (handles spaceless Japanese),
+  EN/ID by word boundary — with **no heavy NLP dependency** (no kuromoji/MeCab).
+  Curated EN/ID/JA stopwords, pure numbers, and single characters are filtered;
+  `lang` is assigned by script, with Latin EN-vs-ID disambiguated by the host
+  talent's hololive branch.
+- **Phase 2 — milestone / personal-bests detection** (`talent_milestones`,
+  migration `0012`; spec §3.5 / §4.4 / §5.2). New table (`talent_id`, `kind`,
+  `label`, `stream_id` FK→`streams` `ON DELETE SET NULL`, `value` bigint,
+  `achieved_at`, `computed_at`; PK `(talent_id, kind)` = one current row per kind
+  per talent; talent index). Achievements are **celebratory, never comparative**
+  (design principle 3). Pure logic (`src/scripts/_milestones.ts`, unit-tested)
+  computes two kinds: `most_viewed_stream` (the talent's hosted stream with the
+  absolute highest view count — **hidden/null counts excluded, never coerced to
+  0**) and `nth_game_stream` (the highest "Nth stream of a game" threshold
+  crossed — `[10, 25, 50, 100, 200, 300, …]` — for a curated major-game allowlist,
+  e.g. "300th Minecraft stream"; the achieving stream is the Nth chronologically
+  with deterministic tie-breaks so re-runs are stable). Persisted via UPSERT on
+  the PK.
+- **Phase 3 — curated macro association snapshots** (`analytics_snapshots`,
+  migration `0013`; spec §3.6 / §4.5 / §5.2). New keyed-JSONB table (`key` PK,
+  `payload` jsonb, `computed_at`) holding a small, **defensible** set of
+  whole-dataset associations — deliberately **not** an open correlation matrix
+  (avoids spurious correlations / implied causation), presented as *associations,
+  never causation*. Pure logic (`src/scripts/_associations.ts`, unit-tested)
+  writes two keys via UPSERT:
+  - `tag_engagement` — tag/game → **median engagement density**
+    (`(likes+comments)/views`), computed **null/zero-safe** (both counts present
+    **and** views > 0, else `null` — never coerced to 0) with NFKC tag folding and
+    a **minimum-sample-size gate** that suppresses tiny-sample noise.
+  - `activity_heatmap` — day-of-week × hour stream-activity volume, bucketed in
+    **JST via the built-in `Intl.DateTimeFormat`** so the result is independent of
+    the process timezone (CI=UTC and a local laptop bucket identically); payload
+    carries `byDayOfWeek[7]`, `byHour[24]`, and the full `grid[7][24]` with
+    reconciling marginals.
+
+### Changed
+
+- **`src/scripts/refresh-analytics.ts`** now folds all three Phase 1–3 outputs in
+  a **single keyset scan** over `streams` (LEFT JOIN `video_stats`, carrying
+  `started_at` / `tags` / `like_count` / `comment_count` alongside `view_count`) —
+  no extra scans or round-trips as each phase landed — accumulating bounded,
+  flat-memory state and persisting each table idempotently (delete-then-insert for
+  terms; PK UPSERT for milestones and snapshots).
+- **`.github/workflows/refresh-analytics.yml`** — the nightly job's header and
+  step names track the three outputs it now produces; schedule (`30 0 * * *`,
+  staggered 30 min after the 00:00 metrics sweep) and secret surface
+  (`PROD_POSTGRES_URL` only) are unchanged. Scheduled workflows fire only from the
+  default branch, so this cron begins accumulating data once this release reaches
+  `main`.
+
 ## [1.4.0] - 2026-06-13
 
 ### Added
@@ -271,7 +343,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.5.0
 [1.4.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.4.0
 [1.3.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.3.0
 [1.2.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.2.0
