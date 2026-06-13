@@ -106,6 +106,16 @@ describe('extractTerms — Japanese (Intl.Segmenter, spaceless)', () => {
   });
 });
 
+describe('extractTerms — other scripts', () => {
+  it('labels non-JA / non-Latin script as "other" (defensive bucket)', () => {
+    // Korean is not in the roster, but the schema allows 'other'; a Hangul run is
+    // kept whole (only CJK runs are dictionary-segmented) and tagged 'other'.
+    const terms = extractTerms('안녕하세요 apex', 'en');
+    expect(terms.some((t) => t.term === 'apex' && t.lang === 'en')).toBe(true);
+    expect(terms.some((t) => t.lang === 'other')).toBe(true);
+  });
+});
+
 describe('accumulateTerms + topTerms', () => {
   it('counts per occurrence across titles and orders by count then term', () => {
     const counts = new Map<string, TermCount>();
