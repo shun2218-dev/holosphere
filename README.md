@@ -81,7 +81,7 @@ instance for the ingestion pipeline. A single `docker compose up -d` starts both
 ```bash
 docker compose up -d     # start Postgres (:5432) and n8n (:5678)
 npm run db:migrate       # apply the schema
-npm run db:seed          # load the fixture (16 talents / 15 streams)
+npm run db:seed          # load the fixture (74 talents / 15 streams)
 npm run dev
 ```
 

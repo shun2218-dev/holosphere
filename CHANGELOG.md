@@ -11,6 +11,43 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-06-13
+
+### Added
+
+- Japanese talent names: each roster member now carries a `name_jp`, and the
+  dashboard renders it whenever the active locale is `ja` — collaboration orbit,
+  airtime leaderboard, celebration calendar, and per-talent ("oshi") pages.
+  Members without a Japanese rendering (e.g. AZKi, IRyS) fall back to the English
+  name. The display name is resolved once on the server, after the cached read,
+  so the pure domain layer and the client components stay locale-agnostic.
+- `backfill-name-jp.ts` operator script: idempotent, UPDATE-only backfill of
+  `talents.name_jp` from the canonical roster (no DELETE/INSERT), with a
+  `--dry-run`. Populates the column after the migration without touching any
+  other data.
+- `copy-prod-to-local.ts` operator script: guarded production→local restore that
+  reads production read-only and refuses any non-local write target.
+
+### Changed
+
+- `talents` gains a nullable `name_jp` column (migration `0007`). Additive and
+  nullable, so a deploy is never coupled to the migration landing first; absent
+  values fall back to the English name.
+
+### Security
+
+- The database seed (`seed.ts`) now refuses to run against anything but a local
+  database: it aborts before opening a connection when `NODE_ENV=production` or
+  the configured Postgres host is non-local. The seed wipes tables before
+  repopulating, so this guard prevents it from ever destroying production data.
+  The check is unit-tested.
+
+### Removed
+
+- The `db:seed:prod` npm script, which pointed the destructive seed at the
+  production database. Production data is maintained with the non-destructive
+  operator scripts (`backfill-name-jp.ts`, `copy-local-to-prod.ts`) instead.
+
 ## [1.0.2] - 2026-06-12
 
 ### Fixed
@@ -110,7 +147,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.1.0
 [1.0.2]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.2
 [1.0.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.1
 [1.0.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.0.0
