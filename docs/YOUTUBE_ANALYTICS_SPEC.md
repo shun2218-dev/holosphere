@@ -362,7 +362,7 @@ sees fresh counts.
 
 | Property | Value |
 | --- | --- |
-| Schedule | `cron: '30 4 * * *'` (nightly, ~30 min after a metrics tick) + `workflow_dispatch` |
+| Schedule | `cron: '30 0 * * *'` (nightly at 00:30 — 30 min after the 00:00 metrics sweep, so it reads fresh counts) + `workflow_dispatch` |
 | Step | `npx tsx src/scripts/refresh-analytics.ts` |
 | Work | term extraction → `talent_terms`; (P2) milestones → `talent_milestones`; (P3) macro associations + pairwise synergy → `analytics_snapshots` |
 | API | **none** (titles + metrics already in DB) |
