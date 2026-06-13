@@ -5,13 +5,11 @@ import { Suspense } from 'react';
 
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
-import { getDataset, getTalents } from '@/db/queries';
-import { buildCategoryTrends, CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
-import { buildTalentProfile } from '@/domain/talent-profile';
+import { getTalentPageData } from '@/db/queries';
+import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizeTalentNames } from '@/i18n/talent-name';
 
 interface PageParams {
   params: Promise<{ lang: string; talentId: string }>;
@@ -34,9 +32,11 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { lang, talentId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  const talents = localizeTalentNames(await getTalents(), locale);
-  const talent = talents.find((t) => t.id === talentId);
-  if (!talent) return { title: dict.meta.talentNotFound };
+  // Reuse the same scoped, per-talent cache entry the page render uses, so
+  // metadata adds no extra whole-table read (and resolves the localized name).
+  const data = await getTalentPageData(talentId, locale);
+  if (!data) return { title: dict.meta.talentNotFound };
+  const { talent } = data.profile;
   return {
     title: `${talent.name} — ${dict.meta.talentTitleSuffix}`,
     description: fill(dict.meta.talentDescription, { name: talent.name }),
@@ -85,22 +85,14 @@ async function TalentAnalytics({ params }: PageParams) {
   const dict = await getDictionary(locale);
   const t = dict.talent;
 
-  const { talents: roster, streams } = await getDataset();
-  // Localize here so the heading, metadata, and every collaborator name resolve
-  // to the active locale; collaborators are looked up from this same list.
-  const talents = localizeTalentNames(roster, locale);
-  const talent = talents.find((t) => t.id === talentId);
-  if (!talent) notFound();
+  // One scoped, cached read: the talent's derived profile + prebuilt trends.
+  // Collaborator/heading names are already localized inside the cache scope, and
+  // the (client) chart receives pre-aggregated trends, never raw stream rows.
+  const data = await getTalentPageData(talentId, locale);
+  if (!data) notFound();
+  const { profile, hostedTrends } = data;
+  const talent = profile.talent;
 
-  const profile = buildTalentProfile(talent, talents, streams);
-  const hostedStreams = streams.filter((s) => s.hostId === talent.id);
-  // Prebuilt per granularity so the (client) chart never receives raw stream
-  // rows — props to a client component are serialized into the page payload.
-  const hostedTrends = {
-    week: buildCategoryTrends(hostedStreams, 'week'),
-    month: buildCategoryTrends(hostedStreams, 'month'),
-    year: buildCategoryTrends(hostedStreams, 'year'),
-  };
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
   const stats: { label: string; value: string }[] = [

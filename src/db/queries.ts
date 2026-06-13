@@ -1,14 +1,18 @@
 import 'server-only';
 
-import { asc } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
+import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
+import { buildTalentProfile, type TalentProfile } from '@/domain/talent-profile';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
+import type { Locale } from '@/i18n/config';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { db } from './client';
 import { toStream, toTalent } from './mappers';
-import { streams, talents } from './schema';
-import { STREAMS_TAG, TALENTS_TAG } from './tags';
+import { streamParticipants, streams, talents } from './schema';
+import { STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
 /**
  * Cached read layer for the dashboard.
@@ -67,4 +71,129 @@ export async function getStreams(): Promise<Stream[]> {
 export async function getDataset(): Promise<FandomDataset> {
   const [talentList, streamList] = await Promise.all([getTalents(), getStreams()]);
   return { talents: talentList, streams: streamList };
+}
+
+/** Trend buckets prebuilt per granularity for the Talent Detail activity chart. */
+export interface TalentHostedTrends {
+  week: CategoryTrends;
+  month: CategoryTrends;
+  year: CategoryTrends;
+}
+
+/** Everything the `/analytics/[talentId]` page needs, already derived and small. */
+export interface TalentPageData {
+  profile: TalentProfile;
+  hostedTrends: TalentHostedTrends;
+}
+
+/**
+ * Scoped, cached read for one talent's detail page.
+ *
+ * Unlike `getDataset()` — which loads *every* talent and stream and is shared by
+ * the dashboards — this reads only the rows one talent's page needs and returns
+ * the *derived* (small) profile, so a cold serverless request transfers a tiny
+ * result set instead of the whole `streams` table (see ARCHITECTURE §4, Levers
+ * 1–3). Cache keys include the serialized arguments, so each `(talentId, locale)`
+ * is its own compact entry.
+ *
+ * Equivalence to the old whole-dataset path is exact: `buildTalentProfile` only
+ * inspects streams where the talent is host or participant and only resolves
+ * collaborator rows, and `buildCategoryTrends` only sees hosted streams — all of
+ * which are fetched here. Hosted streams are unioned with participated streams by
+ * id so the host's own streams are always present even if a row ever omits its
+ * host from the participant edges.
+ *
+ * Returns `null` when the talent does not exist, so the caller renders `notFound()`.
+ */
+export async function getTalentPageData(
+  talentId: string,
+  locale: Locale,
+): Promise<TalentPageData | null> {
+  'use cache';
+  cacheLife('hours');
+  // Coarse tags keep existing ingestion/admin invalidation (`revalidateTag`/
+  // `updateTag` on STREAMS_TAG/TALENTS_TAG) busting this entry; the precise
+  // per-talent tag is additive for future fine-grained invalidation.
+  cacheTag(TALENTS_TAG, STREAMS_TAG, talentTag(talentId));
+
+  // 1. The subject talent. Absent → signal not-found to the caller.
+  const talentRow = await db.query.talents.findFirst({
+    where: eq(talents.id, talentId),
+  });
+  if (!talentRow) return null;
+
+  // 2a. Streams this talent hosted (uses `streams_host_id_idx`).
+  // 2b. Stream ids this talent participated in (uses `stream_participants_talent_id_idx`).
+  const [hostedRows, participationRows] = await Promise.all([
+    db.query.streams.findMany({
+      where: eq(streams.hostId, talentId),
+      columns: { rawTags: false },
+      with: { participants: { columns: { talentId: true } } },
+      orderBy: [asc(streams.startedAt), asc(streams.id)],
+    }),
+    db.query.streamParticipants.findMany({
+      where: eq(streamParticipants.talentId, talentId),
+      columns: { streamId: true },
+    }),
+  ]);
+
+  // 2c. Hydrate the participated streams (with their participants).
+  const participatedIds = participationRows.map((row) => row.streamId);
+  const participatedRows = participatedIds.length
+    ? await db.query.streams.findMany({
+        where: inArray(streams.id, participatedIds),
+        columns: { rawTags: false },
+        with: { participants: { columns: { talentId: true } } },
+        orderBy: [asc(streams.startedAt), asc(streams.id)],
+      })
+    : [];
+
+  // Union hosted ∪ participated by id, mapping each row once. Order matches the
+  // shared `getStreams()` read (started_at, id) so derivations stay deterministic.
+  const byId = new Map<string, Stream>();
+  for (const row of [...hostedRows, ...participatedRows]) {
+    if (byId.has(row.id)) continue;
+    byId.set(
+      row.id,
+      toStream(
+        row,
+        row.participants.map((participant) => participant.talentId),
+      ),
+    );
+  }
+  const relevantStreams = Array.from(byId.values()).sort(
+    (a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id),
+  );
+
+  // Collaborator ids — exactly the set `buildTalentProfile` will look up: other
+  // participants of streams this talent took part in.
+  const collaboratorIds = new Set<string>();
+  for (const stream of relevantStreams) {
+    if (!stream.participantIds.includes(talentId)) continue;
+    for (const id of stream.participantIds) {
+      if (id !== talentId) collaboratorIds.add(id);
+    }
+  }
+
+  const collaboratorRows = collaboratorIds.size
+    ? await db.query.talents.findMany({
+        where: inArray(talents.id, Array.from(collaboratorIds)),
+      })
+    : [];
+
+  // Localize self + collaborators inside the cache scope (locale is in the key),
+  // so collaborator/heading names resolve to the active locale on a cache hit
+  // with no re-derivation. Then derive exactly as the page used to.
+  const roster = localizeTalentNames([talentRow, ...collaboratorRows].map(toTalent), locale);
+  const self = roster.find((talent) => talent.id === talentId) ?? toTalent(talentRow);
+
+  const profile = buildTalentProfile(self, roster, relevantStreams);
+  const hostedStreams = relevantStreams.filter((stream) => stream.hostId === talentId);
+  const hostedTrends: TalentHostedTrends = {
+    week: buildCategoryTrends(hostedStreams, 'week'),
+    month: buildCategoryTrends(hostedStreams, 'month'),
+    year: buildCategoryTrends(hostedStreams, 'year'),
+  };
+
+  return { profile, hostedTrends };
 }
