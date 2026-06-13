@@ -33,19 +33,19 @@ export default async function Home({ params }: PageParams) {
   const timelineWire = packTimelineStreams(streams);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 bg-[#0b0b14] px-6 py-12 text-white">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 bg-[#0b0b14] px-4 py-8 text-white sm:gap-12 sm:px-6 sm:py-12">
       <header className="space-y-3">
-        <h1 className="text-4xl font-bold tracking-tight">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           Holo<span className="text-fuchsia-400">Sphere</span>
         </h1>
         <p className="max-w-2xl text-white/60">{t.tagline}</p>
       </header>
 
-      <section className="flex flex-col gap-8" aria-label="Visualizations">
+      <section className="flex flex-col gap-6 sm:gap-8" aria-label="Visualizations">
         {/* Hero: the collaboration orbit is the primary view, so it gets the full
             width and the largest footprint, centered and capped so the square
             graph stays a comfortable size on wide screens. */}
-        <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+        <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6 lg:p-8">
           <div className="mb-6 flex items-center gap-2">
             <h2 className="text-xl font-semibold">{t.orbit.heading}</h2>
             <InfoTooltip label={t.orbit.tooltipLabel}>
@@ -83,7 +83,7 @@ export default async function Home({ params }: PageParams) {
         </article>
 
         {/* Secondary: stream activity + tag filter, below the hero. */}
-        <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+        <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-white/60">
             {t.streamActivity}
           </h2>

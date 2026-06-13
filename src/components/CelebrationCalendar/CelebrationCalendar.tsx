@@ -77,26 +77,6 @@ function ordinalEn(n: number): string {
 
 const celebrationKey = (c: Celebration): string => `${c.talentId}-${c.kind}`;
 
-/** First grapheme of a name, used as the marker/avatar glyph. */
-function initialOf(name: string): string {
-  return [...name][0]?.toUpperCase() ?? '?';
-}
-
-/**
- * Pick black or white text for a marker so the initial stays legible on the
- * talent's brand colour. Simple perceived-luminance threshold (sRGB).
- */
-function readableTextColor(hex: string): string {
-  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return '#ffffff';
-  const int = Number.parseInt(match[1], 16);
-  const r = (int >> 16) & 255;
-  const g = (int >> 8) & 255;
-  const b = int & 255;
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.6 ? '#0b0b14' : '#ffffff';
-}
-
 /** "Jun 12" / "6月12日" — year-agnostic, since VTuber birthdays carry no year. */
 function formatMonthDay(locale: Locale, monthDay: string): string {
   const [m, d] = monthDay.split('-').map(Number);
@@ -186,21 +166,14 @@ function placeMarks(celebrations: Celebration[], vx: (days: number) => number): 
 // Shared presentational pieces
 // ---------------------------------------------------------------------------
 
-/** Round (birthday) or diamond (anniversary) chip bearing the talent's initial. */
+/** Round (birthday) or diamond (anniversary) chip in the talent's brand colour. */
 function Avatar({ c, size }: { c: Celebration; size: string }) {
   return (
-    <span aria-hidden="true" className={`relative grid shrink-0 place-items-center ${size}`}>
-      <span
-        className={`absolute inset-0 ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
-        style={{ backgroundColor: c.color }}
-      />
-      <span
-        className="relative text-[10px] font-bold leading-none"
-        style={{ color: readableTextColor(c.color) }}
-      >
-        {initialOf(c.name)}
-      </span>
-    </span>
+    <span
+      aria-hidden="true"
+      className={`block shrink-0 ${size} ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
+      style={{ backgroundColor: c.color }}
+    />
   );
 }
 
@@ -323,7 +296,11 @@ function Timeline({
   };
 
   return (
-    <div className="relative h-40 w-full sm:h-48" aria-hidden="true">
+    // `overflow-x-clip` keeps the off-axis hover tooltips (which fan out toward
+    // the card edges) from spilling past the strip and forcing a horizontal
+    // scrollbar on narrow screens; the tooltips only ever appear on hover, where
+    // the viewport is wide enough that the clip never bites.
+    <div className="relative h-40 w-full overflow-x-clip sm:h-48" aria-hidden="true">
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox={`0 0 ${VB_W} 100`}
@@ -418,12 +395,6 @@ function Timeline({
               className={`absolute inset-0 shadow-[0_0_0_2px_#0b0b14] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
               style={{ backgroundColor: c.color }}
             />
-            <span
-              className="relative text-[11px] font-bold leading-none"
-              style={{ color: readableTextColor(c.color) }}
-            >
-              {initialOf(c.name)}
-            </span>
           </button>
 
           {/* The padding (pb-2/pt-2) is a transparent bridge inside the hover
@@ -634,7 +605,7 @@ export function CelebrationCalendar({
         onSelect={() => setModalOpen(true)}
       />
 
-      <div className="mb-4 mt-5 flex items-center justify-between gap-3">
+      <div className="mb-4 mt-5 flex flex-wrap items-center justify-between gap-3">
         <Legend labels={labels} />
         <button
           type="button"
