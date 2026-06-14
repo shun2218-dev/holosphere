@@ -7,7 +7,8 @@ import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { getSiteUrl } from '@/site';
+import { buildWebsiteJsonLd, serializeJsonLd } from '@/seo/json-ld';
+import { getSiteUrl, SITE_NAME, TITLE_TEMPLATE } from '@/site';
 
 import '../globals.css';
 
@@ -38,15 +39,61 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const dict = await getDictionary(lang);
+  const ogLocale = lang === 'ja' ? 'ja_JP' : 'en_US';
+  const alternateLocale = lang === 'ja' ? 'en_US' : 'ja_JP';
   return {
-    // Resolve relative metadata URLs (notably the per-talent OG image) against the
-    // absolute site origin so crawlers fetch them correctly.
+    // Resolve relative metadata URLs (the file-based OG/Twitter cards, the
+    // per-talent milestone image) against the absolute site origin so crawlers
+    // fetch them correctly.
     metadataBase: new URL(getSiteUrl()),
-    title: dict.meta.rootTitle,
+    applicationName: SITE_NAME,
+    // `default` is the home title; child segments supply a bare segment title and
+    // the template brands it (e.g. `Analytics` → `Analytics — HoloSphere`).
+    title: { default: dict.meta.rootTitle, template: TITLE_TEMPLATE },
     description: dict.meta.rootDescription,
+    keywords: [
+      'Hololive',
+      'hololive production',
+      'VTuber',
+      'VTuber analytics',
+      'stream analytics',
+      'collaboration network',
+      'HoloSphere',
+      'ホロライブ',
+    ],
+    authors: [{ name: SITE_NAME }],
+    creator: SITE_NAME,
+    publisher: SITE_NAME,
     // Self-canonical + hreflang map (en, ja, x-default) so search engines pair
     // the locale variants.
     alternates: localeAlternates(lang),
+    formatDetection: { telephone: false, email: false, address: false },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+        'max-video-preview': -1,
+      },
+    },
+    appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: 'black-translucent' },
+    // Brand-level OG/Twitter fields only — `og:title`/`og:description` are left to
+    // Next's automatic fallback to each page's `title`/`description`, and the image
+    // comes from the file-based `opengraph-image`/`twitter-image` cards. A page that
+    // needs a bespoke card (the talent pages) redefines `openGraph.images`; pages
+    // that don't (home, analytics) inherit this block and the root card.
+    openGraph: {
+      type: 'website',
+      siteName: SITE_NAME,
+      locale: ogLocale,
+      alternateLocale,
+    },
+    twitter: {
+      card: 'summary_large_image',
+    },
   };
 }
 
@@ -60,9 +107,23 @@ export default async function RootLayout({
   if (!isLocale(lang)) notFound();
   const dict = await getDictionary(lang);
 
+  // `WebSite` structured data for search/AI engines — emitted as a standard
+  // `application/ld+json` script (the Next-recommended way to ship JSON-LD).
+  const websiteJsonLd = buildWebsiteJsonLd({
+    siteUrl: getSiteUrl(),
+    locale: lang,
+    description: dict.meta.rootDescription,
+  });
+
   return (
     <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
+        <script
+          type="application/ld+json"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: required for inline JSON-LD; payload escaped by serializeJsonLd.
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
+        />
         {/* SiteNav reads `usePathname()` — request-time data. Routes prerendered
             with concrete params resolve it at build time, but the on-demand
             talent pages (no `generateStaticParams`) prerender only a fallback

@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+
+import { buildSitemapEntries } from './sitemap-urls';
+
+const BASE = 'https://holosphere.app';
+
+describe('buildSitemapEntries', () => {
+  it('emits every static + talent page once per locale', () => {
+    const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
+    // (2 static + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(8);
+  });
+
+  it('builds the home entry with full hreflang alternates', () => {
+    const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: [] });
+    const enHome = entries.find((e) => e.url === `${BASE}/en`);
+    expect(enHome).toMatchObject({
+      url: `${BASE}/en`,
+      changeFrequency: 'weekly',
+      priority: 1,
+      alternates: {
+        languages: {
+          en: `${BASE}/en`,
+          ja: `${BASE}/ja`,
+          'x-default': `${BASE}/en`,
+        },
+      },
+    });
+  });
+
+  it('maps talent ids to locale-prefixed analytics URLs', () => {
+    const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora'] });
+    const urls = entries.map((e) => e.url);
+    expect(urls).toContain(`${BASE}/en/analytics/pekora`);
+    expect(urls).toContain(`${BASE}/ja/analytics/pekora`);
+    const talent = entries.find((e) => e.url === `${BASE}/ja/analytics/pekora`);
+    expect(talent?.priority).toBe(0.6);
+    expect(talent?.alternates?.languages?.['x-default']).toBe(`${BASE}/en/analytics/pekora`);
+  });
+
+  it('strips a trailing slash from the site URL', () => {
+    const entries = buildSitemapEntries({ siteUrl: `${BASE}/`, talentIds: [] });
+    expect(entries.every((e) => !e.url.includes('//en') && !e.url.includes('//ja'))).toBe(true);
+    expect(entries.some((e) => e.url === `${BASE}/en`)).toBe(true);
+  });
+
+  it('applies lastModified when provided and omits it otherwise', () => {
+    const date = new Date('2026-01-01T00:00:00.000Z');
+    const withDate = buildSitemapEntries({ siteUrl: BASE, talentIds: [], lastModified: date });
+    expect(withDate[0].lastModified).toBe(date);
+
+    const without = buildSitemapEntries({ siteUrl: BASE, talentIds: [] });
+    expect(without[0]).not.toHaveProperty('lastModified');
+  });
+});

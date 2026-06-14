@@ -12,6 +12,12 @@
  * Kept dependency-free and free of `server-only` so it can be imported from server
  * components, route handlers, and tests alike.
  */
+/** The brand name — used in the title template, OG `siteName`, and JSON-LD. */
+export const SITE_NAME = 'HoloSphere';
+
+/** `title` template appended to each page's segment title (e.g. `Analytics — HoloSphere`). */
+export const TITLE_TEMPLATE = `%s — ${SITE_NAME}`;
+
 export function getSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit) return explicit.replace(/\/+$/, '');

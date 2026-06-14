@@ -28,6 +28,10 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
+  // Bare segment title — the layout template brands it (`Analytics — HoloSphere`).
+  // OG/Twitter are intentionally NOT redefined here so this page inherits the
+  // layout's brand block + the root file-based card; `og:title`/`og:description`
+  // fall back to this `title`/`description` automatically.
   return {
     title: dict.meta.analyticsTitle,
     description: dict.meta.analyticsDescription,

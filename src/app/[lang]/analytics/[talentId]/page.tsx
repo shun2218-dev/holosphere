@@ -25,6 +25,7 @@ import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { SITE_NAME } from '@/site';
 import { formatMinutes } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -89,22 +90,28 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
     ? milestoneOgPath(talent.name, featured, locale, dict.trophyCase.views)
     : undefined;
 
-  const title = `${talent.name} — ${dict.meta.talentTitleSuffix}`;
+  // Page <title> is the bare talent name; the layout template brands it
+  // (`Pekora — HoloSphere`). Social cards use the richer, self-contained title.
+  const pageTitle = talent.name;
+  const brandedTitle = `${talent.name} — ${dict.meta.talentTitleSuffix}`;
   const description = fillTemplate(dict.meta.talentDescription, { name: talent.name });
 
   return {
-    title,
+    title: pageTitle,
     description,
     alternates: localeAlternates(locale, `/analytics/${talentId}`),
     openGraph: {
-      title,
+      title: brandedTitle,
       description,
       type: 'website',
-      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
+      siteName: SITE_NAME,
+      locale: locale === 'ja' ? 'ja_JP' : 'en_US',
+      url: `/${locale}/analytics/${talentId}`,
+      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }] : undefined,
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: brandedTitle,
       description,
       images: ogImage ? [ogImage] : undefined,
     },

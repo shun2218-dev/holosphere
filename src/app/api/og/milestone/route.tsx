@@ -1,5 +1,7 @@
 import { ImageResponse } from 'next/og';
 
+import { loadOgFonts, OG_FONT_FAMILY } from '@/og/fonts';
+
 import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } from './params';
 
 /**
@@ -24,42 +26,11 @@ import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } fro
  * more than one child sets `display: 'flex'` explicitly.
  */
 
-const FONT_FAMILY = 'Noto Sans JP';
+const FONT_FAMILY = OG_FONT_FAMILY;
 // Every static string the card renders — so the font subset always covers the chrome
 // (wordmark, tagline, host, both pill tags), independent of the dynamic text. Keep in
 // sync with the literals in `MilestoneCard` and the tags in `params.ts`.
 const STATIC_GLYPHS = 'HoloSphere holosphere Hololive activity & analytics MILESTONE TOP STREAM';
-
-interface LoadedFont {
-  name: string;
-  data: ArrayBuffer;
-  weight: 400 | 700;
-  style: 'normal';
-}
-
-/**
- * Fetch a single weight of Noto Sans JP, subsetted to `text`. Google's CSS API returns
- * a `truetype` URL when the request carries no modern browser User-Agent (Node `fetch`
- * sends none), which is exactly the format Satori wants. Returns `null` on any failure.
- */
-async function loadGoogleFont(weight: 400 | 700, text: string): Promise<LoadedFont | null> {
-  try {
-    const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(
-      FONT_FAMILY,
-    )}:wght@${weight}&text=${encodeURIComponent(text)}`;
-    const cssRes = await fetch(cssUrl);
-    if (!cssRes.ok) return null;
-    const css = await cssRes.text();
-    const match = css.match(/src:\s*url\(([^)]+)\)\s*format\(['"]?(?:truetype|opentype)['"]?\)/);
-    const fontUrl = match?.[1];
-    if (!fontUrl) return null;
-    const fontRes = await fetch(fontUrl);
-    if (!fontRes.ok) return null;
-    return { name: FONT_FAMILY, data: await fontRes.arrayBuffer(), weight, style: 'normal' };
-  } catch {
-    return null;
-  }
-}
 
 function MilestoneCard({ params }: { params: MilestoneOgParams }) {
   const { name, label, value, accent, tag } = params;
@@ -201,12 +172,11 @@ export async function GET(request: Request): Promise<Response> {
   try {
     // Subset only the glyphs this specific card needs → a tiny font payload.
     const text = `${STATIC_GLYPHS}${params.name}${params.label}${params.value ?? ''}${params.tag}`;
-    const loaded = await Promise.all([loadGoogleFont(400, text), loadGoogleFont(700, text)]);
-    const fonts = loaded.filter((font): font is LoadedFont => font !== null);
+    const fonts = await loadOgFonts(text);
 
     return new ImageResponse(<MilestoneCard params={params} />, {
       ...MILESTONE_OG_SIZE,
-      fonts: fonts.length > 0 ? fonts : undefined,
+      fonts,
     });
   } catch (error) {
     if (isNextControlFlowError(error)) throw error;
