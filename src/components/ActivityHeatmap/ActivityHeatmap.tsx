@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
+import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { ActivityHeatmap as ActivityHeatmapData, HeatmapCell } from '@/domain/heatmap';
 
 export interface ActivityHeatmapProps {
@@ -214,27 +215,31 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
         <span>More</span>
       </div>
 
-      <table className="sr-only">
-        <caption>Stream activity by weekday (JST): totals and busiest hour</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Streams</th>
-            {hasMinutes && <th scope="col">Live-minutes</th>}
-            <th scope="col">Busiest hour</th>
-          </tr>
-        </thead>
-        <tbody>
-          {perDay.map((d) => (
-            <tr key={d.label}>
-              <th scope="row">{d.label}</th>
-              <td>{d.totalStreams}</td>
-              {hasMinutes && <td>{d.totalMinutes}</td>}
-              <td>{d.busiest && d.busiest.streamCount > 0 ? `${pad2(d.busiest.hour)}:00` : '—'}</td>
+      <VisuallyHidden>
+        <table>
+          <caption>Stream activity by weekday (JST): totals and busiest hour</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Streams</th>
+              {hasMinutes && <th scope="col">Live-minutes</th>}
+              <th scope="col">Busiest hour</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {perDay.map((d) => (
+              <tr key={d.label}>
+                <th scope="row">{d.label}</th>
+                <td>{d.totalStreams}</td>
+                {hasMinutes && <td>{d.totalMinutes}</td>}
+                <td>
+                  {d.busiest && d.busiest.streamCount > 0 ? `${pad2(d.busiest.hour)}:00` : '—'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
     </figure>
   );
 }

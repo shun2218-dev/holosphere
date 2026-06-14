@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 
+import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import {
   bucketCategoryValue,
   bucketTotal,
@@ -389,28 +390,30 @@ export function GameCategoryTrends({
         </ul>
       )}
 
-      <table className="sr-only">
-        <caption>
-          Stream totals by category
-          {buckets.length > 0 ? ` from ${buckets[0].key} to ${buckets[n - 1].key}` : ''}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Category</th>
-            <th scope="col">Streams</th>
-            <th scope="col">Live-minutes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {totals.map((row) => (
-            <tr key={row.category}>
-              <th scope="row">{CATEGORY_LABELS[row.category]}</th>
-              <td>{row.streams}</td>
-              <td>{row.minutes}</td>
+      <VisuallyHidden>
+        <table>
+          <caption>
+            Stream totals by category
+            {buckets.length > 0 ? ` from ${buckets[0].key} to ${buckets[n - 1].key}` : ''}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col">Streams</th>
+              <th scope="col">Live-minutes</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {totals.map((row) => (
+              <tr key={row.category}>
+                <th scope="row">{CATEGORY_LABELS[row.category]}</th>
+                <td>{row.streams}</td>
+                <td>{row.minutes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
     </figure>
   );
 }
