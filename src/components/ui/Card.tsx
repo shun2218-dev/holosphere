@@ -19,7 +19,7 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
   /** Padding scale; defaults to the spacious dashboard card. */
   padding?: CardPadding;
   /** Allow `data-*` passthrough (e.g. `data-testid`). */
-  [dataAttribute: `data-${string}`]: unknown;
+  [dataAttribute: `data-${string}`]: string | number | boolean | undefined;
 }
 
 /**

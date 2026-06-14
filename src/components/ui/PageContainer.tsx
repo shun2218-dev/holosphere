@@ -17,7 +17,7 @@ export interface PageContainerProps extends HTMLAttributes<HTMLElement> {
   /** Vertical rhythm between top-level sections. */
   gap?: PageGap;
   /** Allow `data-*` passthrough. */
-  [dataAttribute: `data-${string}`]: unknown;
+  [dataAttribute: `data-${string}`]: string | number | boolean | undefined;
 }
 
 /**
