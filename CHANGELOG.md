@@ -11,6 +11,75 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-06-14
+
+The **frontend structure, branding & SEO/AIO** release. A structural UI refactor
+(a shared `components/ui` primitive layer plus `src/utils` / `src/hooks`) underpins
+a mobile-first (SP) responsiveness pass and an accessible header, and HoloSphere
+gains a real brand identity (SVG logo, generated icons, Open Graph cards) and full
+search/AI-engine optimization (global metadata, dynamic sitemap, `robots`, and
+`WebSite` JSON-LD), built on **Next.js 16 App Router conventions** (Metadata API +
+file-based `icon` / `opengraph-image` / `sitemap` / `robots`, no legacy `<Head>`).
+No backend, schema, or YouTube-API changes — pages still read **only** the
+database, and the large data-viz client leaves are reused as-is.
+
+### Added
+
+- **UI primitive layer** (#91, #92). New Server-Component primitives in
+  `src/components/ui/` — `PageContainer`, `PageHeader`, `Card`, `DashboardCard`
+  (wrapping the existing `InfoTooltip`), `Badge`, `Button` — standardize the
+  Tailwind shell once and collapse the duplicated `<main>` shell (4×), card
+  surface (6×), and card-header block (~17×). Backed by a pure, unit-tested
+  `src/utils/` (`cn`, `formatMinutes`, `fillTemplate` — previously defined
+  identically twice, `withLocale` / `setLocaleCookie`) and a
+  `src/hooks/useHeaderMenu.ts` disclosure hook. Each primitive ships with
+  `.test.tsx` + `.stories.tsx`.
+- **Accessible mobile header / hamburger menu** (#91, #92). `SiteNav` is split
+  into `NavBrand` / `NavLinks` / `LocaleSwitch` + a thin client orchestrator.
+  Below `md` the bar shows only the brand + a hamburger that opens an accessible
+  disclosure panel (`aria-expanded` / `aria-controls`, Escape-to-close,
+  auto-close on route change); at `md`+ the full inline bar returns. A localized
+  `nav.menu` label is added, and the desktop bar keeps the unique test ids.
+- **Branding assets** (#95, #96). A reusable pure-SVG `components/ui/Logo`
+  (orbit/sphere mark + two-tone `Holo`/`Sphere` wordmark) shared by `NavBrand`
+  and the layout's Suspense fallback; `icon.tsx` / `apple-icon.tsx` favicon +
+  Apple touch icon generated with `next/og` (the default Create-Next-App
+  `favicon.ico` is removed); and branded 1200×630 root share cards
+  (`opengraph-image.tsx` / `twitter-image.tsx`) via a shared `src/og/root-card`
+  renderer, with the milestone route's Google-Font loader extracted to
+  `src/og/fonts` and reused.
+- **Global metadata & social cards** (#95, #96). The locale-segmented root layout
+  now sets `metadataBase`, a title **template** (`%s — HoloSphere`), description,
+  keywords, authors, `formatDetection`, `robots` (index/follow + googleBot),
+  `appleWebApp`, and brand-level `openGraph` / `twitter` (`summary_large_image`)
+  fields; per-page `og:title` / `og:description` auto-derive and talent pages keep
+  their per-milestone OG card.
+- **SEO / AIO crawlability** (#95, #96). A dynamic `sitemap.ts` (home +
+  `/analytics` + every `/analytics/[talentId]`, **both locales** with `en` / `ja`
+  / `x-default` hreflang alternates — 152 URLs — sourced from the cached
+  `getTalents()`, no request-path fetching), a `robots.ts` (allow `/`, disallow
+  `/api/` + `/storybook`, link the sitemap), and `WebSite` JSON-LD injected into
+  the root layout.
+
+### Fixed
+
+- **Mobile (SP) layout & overflow pass** (#91, #92). The talent `<main>` (and its
+  Suspense fallback) and `analytics/loading.tsx` route through `PageContainer` so
+  mobile padding is a consistent `px-4` with no skeleton→page shift; dashboard
+  grids get an explicit mobile `grid-cols-1` (`minmax(0,1fr)`) so a wide viz child
+  can no longer stretch the single column past the viewport; and `globals.css`
+  clamps visually-hidden `<table>.sr-only` / `<caption>`, which ignored Tailwind's
+  `width:1px` and added horizontal overflow (kept in the a11y tree, not
+  `display:none`).
+- **Analytics horizontal scroll from screen-reader tables** (#93, #94). On SP
+  (~375px) both Analytics pages scrolled sideways because each chart's backing
+  `<table className="sr-only">` uses `display:table`, whose auto-layout treats
+  `width:1px` as a minimum and grows (with inherited `white-space:nowrap`) to its
+  full intrinsic width, inflating `document.scrollWidth`. A new `VisuallyHidden`
+  primitive wraps the table in a `<div>` (which honors `width:1px` and clips the
+  inner table), applied to all six chart data tables — fixing the overflow at the
+  source with no `overflow-x-hidden` band-aid and the screen-reader tables intact.
+
 ## [1.6.0] - 2026-06-14
 
 The **Frontend UI & Visualization** epic (#75, `docs/UI_SPEC.md`, spec §7) — the
@@ -389,7 +458,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.7.0
 [1.6.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.6.0
 [1.5.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.5.0
 [1.4.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.4.0
