@@ -1,3 +1,4 @@
+import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { PlacedWord, TermLang, WordCloudLayout } from '@/domain/word-cloud';
 import type { Dictionary } from '@/i18n/types';
 
@@ -140,25 +141,27 @@ export function WordCloud({ layout, labels = DEFAULT_LABELS, className }: WordCl
           ))}
         </svg>
 
-        <table className="sr-only">
-          <caption>{labels.tableCaption}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{labels.colTerm}</th>
-              <th scope="col">{labels.colCount}</th>
-              <th scope="col">{labels.colLang}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {words.map((w) => (
-              <tr key={w.term}>
-                <th scope="row">{w.term}</th>
-                <td>{w.count}</td>
-                <td>{langLabel(labels, w.lang)}</td>
+        <VisuallyHidden>
+          <table>
+            <caption>{labels.tableCaption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{labels.colTerm}</th>
+                <th scope="col">{labels.colCount}</th>
+                <th scope="col">{labels.colLang}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {words.map((w) => (
+                <tr key={w.term}>
+                  <th scope="row">{w.term}</th>
+                  <td>{w.count}</td>
+                  <td>{langLabel(labels, w.lang)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </VisuallyHidden>
       </div>
 
       {/* Legend — which colour is which script bucket (both layouts). */}

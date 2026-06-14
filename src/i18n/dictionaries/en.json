@@ -2,16 +2,17 @@
   "meta": {
     "rootTitle": "HoloSphere — Hololive fandom data, visualized",
     "rootDescription": "Interactive collaboration network and stream activity timeline for Hololive VTuber fandom data.",
-    "analyticsTitle": "Analytics — HoloSphere",
+    "analyticsTitle": "Analytics",
     "analyticsDescription": "Streaming-behaviour analytics for Hololive: the activity heatmap, cross-branch collaboration matrix, airtime leaderboard, and upcoming celebrations.",
     "talentTitleSuffix": "HoloSphere Analytics",
     "talentDescription": "Streaming analytics for {name}: airtime, content mix, top games, and frequent collaborators.",
-    "talentNotFound": "Talent not found — HoloSphere"
+    "talentNotFound": "Talent not found"
   },
   "nav": {
     "orbit": "Orbit",
     "analytics": "Analytics",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu"
   },
   "home": {
     "tagline": "An interactive view of Hololive fandom data — the collaboration network as an orbital map, and stream activity over time. Hover or select a talent to trace their collaborations.",

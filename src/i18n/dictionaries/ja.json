@@ -2,16 +2,17 @@
   "meta": {
     "rootTitle": "HoloSphere — ホロライブのファンダムデータを可視化",
     "rootDescription": "ホロライブVTuberファンダムデータのインタラクティブなコラボネットワークと配信アクティビティのタイムライン。",
-    "analyticsTitle": "アナリティクス — HoloSphere",
+    "analyticsTitle": "アナリティクス",
     "analyticsDescription": "ホロライブの配信行動アナリティクス：アクティビティヒートマップ、ブランチ間コラボマトリクス、配信時間ランキング、近日中のお祝い。",
     "talentTitleSuffix": "HoloSphere アナリティクス",
     "talentDescription": "{name}の配信アナリティクス：配信時間、コンテンツの内訳、よく遊ぶゲーム、頻繁なコラボ相手。",
-    "talentNotFound": "タレントが見つかりません — HoloSphere"
+    "talentNotFound": "タレントが見つかりません"
   },
   "nav": {
     "orbit": "オービット",
     "analytics": "アナリティクス",
-    "language": "言語"
+    "language": "言語",
+    "menu": "メニュー"
   },
   "home": {
     "tagline": "ホロライブのファンダムデータをインタラクティブに表示 — コラボネットワークをオービットマップとして、配信アクティビティを時系列で。タレントにホバーまたは選択すると、そのコラボをたどれます。",

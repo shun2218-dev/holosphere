@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { GrowthPoint, GrowthSeries } from '@/domain/growth';
 import type { Locale } from '@/i18n/config';
 
@@ -348,29 +349,31 @@ export function GrowthChartCanvas({
       )}
 
       {/* Accessible source of truth: the full series as a table. */}
-      <table className="sr-only">
-        <caption>{labels.tableCaption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{labels.colDate}</th>
-            <th scope="col">{labels.seriesViews}</th>
-            <th scope="col">{labels.seriesLikes}</th>
-            <th scope="col">{labels.seriesComments}</th>
-            <th scope="col">{labels.velocityUnit}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p: GrowthPoint) => (
-            <tr key={p.date}>
-              <th scope="row">{dateFmt(p.date)}</th>
-              <td>{tooltipValue('views', p.views)}</td>
-              <td>{tooltipValue('likes', p.likes)}</td>
-              <td>{tooltipValue('comments', p.comments)}</td>
-              <td>{velocityCell(p.viewVelocity)}</td>
+      <VisuallyHidden>
+        <table>
+          <caption>{labels.tableCaption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{labels.colDate}</th>
+              <th scope="col">{labels.seriesViews}</th>
+              <th scope="col">{labels.seriesLikes}</th>
+              <th scope="col">{labels.seriesComments}</th>
+              <th scope="col">{labels.velocityUnit}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p: GrowthPoint) => (
+              <tr key={p.date}>
+                <th scope="row">{dateFmt(p.date)}</th>
+                <td>{tooltipValue('views', p.views)}</td>
+                <td>{tooltipValue('likes', p.likes)}</td>
+                <td>{tooltipValue('comments', p.comments)}</td>
+                <td>{velocityCell(p.viewVelocity)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
 
       {/* Headline + provenance. */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-white/40">

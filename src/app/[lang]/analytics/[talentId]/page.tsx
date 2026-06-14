@@ -8,6 +8,10 @@ import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategory
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
+import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/Card';
+import { DashboardCard } from '@/components/ui/DashboardCard';
+import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
 import type { TalentMilestone } from '@/db/mappers';
 import {
@@ -21,16 +25,14 @@ import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { SITE_NAME } from '@/site';
+import { formatMinutes } from '@/utils/format';
+import { fillTemplate } from '@/utils/template';
 
 interface PageParams {
   params: Promise<{ lang: string; talentId: string }>;
   /** `?m=<kind>` selects which milestone's OG image the share card unfurls. */
   searchParams: Promise<{ m?: string }>;
-}
-
-/** Replace `{token}` placeholders in a dictionary string. */
-function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
 }
 
 /**
@@ -88,36 +90,34 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
     ? milestoneOgPath(talent.name, featured, locale, dict.trophyCase.views)
     : undefined;
 
-  const title = `${talent.name} — ${dict.meta.talentTitleSuffix}`;
-  const description = fill(dict.meta.talentDescription, { name: talent.name });
+  // Page <title> is the bare talent name; the layout template brands it
+  // (`Pekora — HoloSphere`). Social cards use the richer, self-contained title.
+  const pageTitle = talent.name;
+  const brandedTitle = `${talent.name} — ${dict.meta.talentTitleSuffix}`;
+  const description = fillTemplate(dict.meta.talentDescription, { name: talent.name });
 
   return {
-    title,
+    title: pageTitle,
     description,
     alternates: localeAlternates(locale, `/analytics/${talentId}`),
     openGraph: {
-      title,
+      title: brandedTitle,
       description,
       type: 'website',
-      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
+      siteName: SITE_NAME,
+      locale: locale === 'ja' ? 'ja_JP' : 'en_US',
+      url: `/${locale}/analytics/${talentId}`,
+      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }] : undefined,
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: brandedTitle,
       description,
       images: ogImage ? [ogImage] : undefined,
     },
   };
 }
 
-function formatMinutes(min: number): string {
-  if (min < 60) return `${min}m`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
-const cardClass = 'rounded-2xl border border-white/10 bg-white/[0.03] p-6';
 const labelClass = 'text-xs uppercase tracking-wide text-white/50';
 
 /**
@@ -130,14 +130,11 @@ export default function TalentAnalyticsPage({ params }: PageParams) {
   return (
     <Suspense
       fallback={
-        <main
-          aria-busy="true"
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 bg-[#0b0b14] px-6 py-12 text-white"
-        >
+        <PageContainer gap="md" aria-busy="true">
           <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
           <div className="h-10 w-72 animate-pulse rounded bg-white/10" />
           <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04]" />
-        </main>
+        </PageContainer>
       }
     >
       <TalentAnalytics params={params} />
@@ -180,7 +177,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   ];
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 bg-[#0b0b14] px-6 py-12 text-white">
+    <PageContainer gap="md">
       <nav aria-label="Breadcrumb">
         <Link
           href={`/${locale}/analytics`}
@@ -200,49 +197,48 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{talent.name}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-white/80">
-              {BRANCH_LABELS[profile.branch]}
-            </span>
+            <Badge size="sm">{BRANCH_LABELS[profile.branch]}</Badge>
             <span>{talent.generation}</span>
             <span aria-hidden="true">·</span>
-            <span>{fill(t.debuted, { date: talent.debutDate })}</span>
+            <span>{fillTemplate(t.debuted, { date: talent.debutDate })}</span>
           </p>
         </div>
       </header>
 
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Key stats">
         {stats.map((stat) => (
-          <div key={stat.label} className={cardClass} data-testid={`stat-${stat.label}`}>
+          <Card key={stat.label} padding="sm" data-testid={`stat-${stat.label}`}>
             <p className={labelClass}>{stat.label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
-          </div>
+          </Card>
         ))}
       </section>
 
       {profile.hostedStreamCount === 0 ? (
-        <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-white/60">
-          {fill(t.noHostedStreams, { name: talent.name })}
-        </p>
+        <Card as="p" padding="sm" className="text-sm text-white/60">
+          {fillTemplate(t.noHostedStreams, { name: talent.name })}
+        </Card>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-2">
-          <article className={`${cardClass} lg:col-span-2`}>
-            <h2 className="mb-1 text-xl font-semibold">{t.trophyCaseHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">
-              {fill(t.trophyCaseSub, { name: talent.name })}
-            </p>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <DashboardCard
+            padding="sm"
+            className="lg:col-span-2"
+            heading={t.trophyCaseHeading}
+            sub={fillTemplate(t.trophyCaseSub, { name: talent.name })}
+          >
             <TrophyCase
               milestones={milestones}
               labels={dict.trophyCase}
               locale={locale}
               talentName={talent.name}
             />
-          </article>
+          </DashboardCard>
 
-          <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">{t.contentMixHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">
-              {fill(t.contentMixSub, { name: talent.name })}
-            </p>
+          <DashboardCard
+            padding="sm"
+            heading={t.contentMixHeading}
+            sub={fillTemplate(t.contentMixSub, { name: talent.name })}
+          >
             <div
               className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
               role="img"
@@ -275,65 +271,67 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 </li>
               ))}
             </ul>
-          </article>
+          </DashboardCard>
 
-          <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">{t.topGamesHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">{t.topGamesSub}</p>
+          <DashboardCard padding="sm" heading={t.topGamesHeading} sub={t.topGamesSub}>
             {profile.topGames.length === 0 ? (
               <p className="py-6 text-center text-sm text-white/50">{t.topGamesEmpty}</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {profile.topGames.map((g) => (
-                  <li
-                    key={g.tag}
-                    className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm text-white/80"
-                  >
-                    <span>{g.tag}</span>
-                    <span className="tabular-nums text-white/50">×{g.count}</span>
+                  <li key={g.tag}>
+                    <Badge>
+                      <span>{g.tag}</span>
+                      <span className="tabular-nums text-white/50">×{g.count}</span>
+                    </Badge>
                   </li>
                 ))}
               </ul>
             )}
-          </article>
+          </DashboardCard>
 
-          <article className={`${cardClass} lg:col-span-2`}>
-            <h2 className="mb-1 text-xl font-semibold">{t.wordCloudHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">
-              {fill(t.wordCloudSub, { name: talent.name })}
-            </p>
+          <DashboardCard
+            padding="sm"
+            className="lg:col-span-2"
+            heading={t.wordCloudHeading}
+            sub={fillTemplate(t.wordCloudSub, { name: talent.name })}
+          >
             <WordCloud layout={wordCloud} labels={dict.wordCloud} />
-          </article>
+          </DashboardCard>
 
-          <article className={`${cardClass} lg:col-span-2`}>
-            <h2 className="mb-1 text-xl font-semibold">{t.activityHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">
-              {fill(t.activitySub, { name: talent.name })}
-            </p>
+          <DashboardCard
+            padding="sm"
+            className="lg:col-span-2"
+            heading={t.activityHeading}
+            sub={fillTemplate(t.activitySub, { name: talent.name })}
+          >
             <GameCategoryTrends trendsByGranularity={hostedTrends} />
-          </article>
+          </DashboardCard>
 
           {/* Growth & trends — the same scoped `getTalentGrowth` series, rendered two
               ways by viewport. Below `lg`: the lightweight pure-SVG sparkline (§3.3),
               zero chart JS for Persona A's phone. At `lg`+: the rich Recharts chart
               (§3.6), whose loader `matchMedia`-gates the chunk so it's never fetched
               on mobile (the load-bearing half of the bundle guardrail). */}
-          <article className={`${cardClass} lg:col-span-2`}>
-            <h2 className="mb-1 text-xl font-semibold">{t.growthHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">{fill(t.growthSub, { name: talent.name })}</p>
+          <DashboardCard
+            padding="sm"
+            className="lg:col-span-2"
+            heading={t.growthHeading}
+            sub={fillTemplate(t.growthSub, { name: talent.name })}
+          >
             <div className="lg:hidden">
               <GrowthSparkline series={growth} labels={dict.growthChart} locale={locale} />
             </div>
             <div className="hidden lg:block">
               <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
             </div>
-          </article>
+          </DashboardCard>
 
-          <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">{t.collaboratorsHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">
-              {fill(t.collaboratorsSub, { name: talent.name })}
-            </p>
+          <DashboardCard
+            padding="sm"
+            heading={t.collaboratorsHeading}
+            sub={fillTemplate(t.collaboratorsSub, { name: talent.name })}
+          >
             {profile.collaborators.length === 0 ? (
               <p className="py-6 text-center text-sm text-white/50">{t.collaboratorsEmpty}</p>
             ) : (
@@ -359,20 +357,18 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 ))}
               </ul>
             )}
-          </article>
+          </DashboardCard>
 
-          <article className={cardClass}>
-            <h2 className="mb-1 text-xl font-semibold">{t.celebrationsHeading}</h2>
-            <p className="mb-4 text-sm text-white/50">{t.celebrationsSub}</p>
+          <DashboardCard padding="sm" heading={t.celebrationsHeading} sub={t.celebrationsSub}>
             <CelebrationCalendar
               talents={[talent]}
               horizonDays={366}
               labels={dict.celebrationCalendar}
               locale={locale}
             />
-          </article>
+          </DashboardCard>
         </div>
       )}
-    </main>
+    </PageContainer>
   );
 }
