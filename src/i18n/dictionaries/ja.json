@@ -109,7 +109,9 @@
     "trophyCaseHeading": "トロフィーケース",
     "trophyCaseSub": "{name}個人のマイルストーン — 過去の自分との比較です。",
     "wordCloudHeading": "好きなテーマ",
-    "wordCloudSub": "{name}が配信タイトルでよく使う言葉。"
+    "wordCloudSub": "{name}が配信タイトルでよく使う言葉。",
+    "growthHeading": "成長とトレンド",
+    "growthSub": "{name}の記録された再生数・いいね・コメントが時間とともにどう伸びるか — 過去の自分との比較です。"
   },
   "trophyCase": {
     "dataAsOf": "{date}時点のデータ",
@@ -142,6 +144,24 @@
     "colSample": "配信数",
     "sample": "{count}配信",
     "minSampleNote": "{min}配信未満のゲームは表示されません。",
+    "dataAsOf": "{date}時点のデータ"
+  },
+  "growthChart": {
+    "emptyTitle": "まだデータが足りません",
+    "empty": "再生数・いいね・コメントが時間とともに記録されると、成長トレンドがここに表示されます — もう少しお待ちください。",
+    "modeGroup": "チャートの指標",
+    "modeCumulative": "累計",
+    "modeVelocity": "再生数の伸び",
+    "seriesGroup": "表示する系列",
+    "seriesViews": "再生数",
+    "seriesLikes": "いいね",
+    "seriesComments": "コメント",
+    "velocityUnit": "再生/日",
+    "velocityNote": "{days}日間の平均で、1日あたりに増えた再生数。",
+    "noneSelected": "表示する系列を1つ以上選んでください。",
+    "tableCaption": "日付ごとの累計と再生数の伸び",
+    "colDate": "日付",
+    "summary": "{days}日間で{videos}配信・再生数+{gained}",
     "dataAsOf": "{date}時点のデータ"
   },
   "celebrationCalendar": {
