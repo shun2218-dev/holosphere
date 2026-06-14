@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
+import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { BranchMatrixByYear } from '@/domain/branch-matrix';
 import { BRANCH_LABELS } from '@/domain/types';
 
@@ -159,29 +160,31 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
         </svg>
       </div>
 
-      <table className="sr-only">
-        <caption>Collab streams between hololive branches ({label})</caption>
-        <thead>
-          <tr>
-            <th scope="col">Branch</th>
-            {matrix.branches.map((b) => (
-              <th key={b} scope="col">
-                {BRANCH_LABELS[b]}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {matrix.branches.map((rowBranch, i) => (
-            <tr key={rowBranch}>
-              <th scope="row">{BRANCH_LABELS[rowBranch]}</th>
-              {matrix.branches.map((colBranch, j) => (
-                <td key={colBranch}>{matrix.cells[i * n + j].collabStreams}</td>
+      <VisuallyHidden>
+        <table>
+          <caption>Collab streams between hololive branches ({label})</caption>
+          <thead>
+            <tr>
+              <th scope="col">Branch</th>
+              {matrix.branches.map((b) => (
+                <th key={b} scope="col">
+                  {BRANCH_LABELS[b]}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {matrix.branches.map((rowBranch, i) => (
+              <tr key={rowBranch}>
+                <th scope="row">{BRANCH_LABELS[rowBranch]}</th>
+                {matrix.branches.map((colBranch, j) => (
+                  <td key={colBranch}>{matrix.cells[i * n + j].collabStreams}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
     </figure>
   );
 }

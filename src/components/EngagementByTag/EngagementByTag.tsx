@@ -1,3 +1,4 @@
+import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { EngagementBarsLayout } from '@/domain/analytics';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -154,25 +155,27 @@ export function EngagementByTag({
         })}
       </svg>
 
-      <table className="sr-only">
-        <caption>{labels.tableCaption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{labels.colTag}</th>
-            <th scope="col">{labels.colDensity}</th>
-            <th scope="col">{labels.colSample}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bars.map((bar) => (
-            <tr key={bar.tag}>
-              <th scope="row">{bar.tag}</th>
-              <td>{densityText(bar.medianDensity)}</td>
-              <td>{number.format(bar.sampleSize)}</td>
+      <VisuallyHidden>
+        <table>
+          <caption>{labels.tableCaption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{labels.colTag}</th>
+              <th scope="col">{labels.colDensity}</th>
+              <th scope="col">{labels.colSample}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {bars.map((bar) => (
+              <tr key={bar.tag}>
+                <th scope="row">{bar.tag}</th>
+                <td>{densityText(bar.medianDensity)}</td>
+                <td>{number.format(bar.sampleSize)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-white/40">
         {minSampleSize > 0 && (
