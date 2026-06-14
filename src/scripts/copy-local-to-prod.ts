@@ -12,12 +12,17 @@
  *     same ids, so concurrent writes serialize on the row; the scheduler's dedup
  *     gate skips anything the copy already landed.
  *
- * Tables are copied in FK order (talents → streams → stream_participants →
- * tag_aliases → ingestion_failures). Participants use ON CONFLICT DO NOTHING
- * (composite PK; existing edges are kept), everything else DO UPDATE. Nothing is
- * ever deleted from the target. The fixture's sample streams (`s-001`-style ids
- * from `HOLOLIVE_DATASET`) are EXCLUDED by default so production only carries
- * real YouTube data — pass --include-fixture to copy them too.
+ * Tables are copied in FK order (talents → streams → video_stats_history →
+ * talent_terms → talent_milestones → stream_participants → tag_aliases →
+ * ingestion_failures → analytics_snapshots). Participants and video_stats_history
+ * use ON CONFLICT DO NOTHING (composite PKs whose rows are immutable once written;
+ * existing rows are kept); everything else DO UPDATE. Nothing is ever deleted from
+ * the target — this is an additive UPSERT, so only the INSERT order matters (parents
+ * before children); there is no TRUNCATE/DELETE pass to order. The fixture's sample
+ * streams (`s-001`-style ids from `HOLOLIVE_DATASET`) are EXCLUDED by default so
+ * production only carries real YouTube data — pass --include-fixture to copy them too.
+ * FK-child rows that reference an excluded stream are skipped (video_stats_history) or
+ * have their nullable stream link dropped (talent_milestones) so a FK is never violated.
  *
  * Usage:
  *   npx tsx src/scripts/copy-local-to-prod.ts [--dry-run] [options]
@@ -38,12 +43,16 @@ import { Pool } from 'pg';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import {
+  analyticsSnapshots,
   ingestionFailures,
   schema,
   streamParticipants,
   streams,
   tagAliases,
+  talentMilestones,
   talents,
+  talentTerms,
+  videoStatsHistory,
 } from '@/db/schema';
 
 import { describe, urlFromEnvFile } from './_db-env';
@@ -154,14 +163,27 @@ async function main(): Promise<void> {
 
   try {
     // ---- Read everything from the source (small column footprint; fits in memory).
-    const [talentRows, streamRowsAll, participantRowsAll, aliasRows, failureRows] =
-      await Promise.all([
-        source.select().from(talents),
-        source.select().from(streams),
-        source.select().from(streamParticipants),
-        source.select().from(tagAliases),
-        source.select().from(ingestionFailures),
-      ]);
+    const [
+      talentRows,
+      streamRowsAll,
+      participantRowsAll,
+      aliasRows,
+      failureRows,
+      historyRowsAll,
+      termRows,
+      milestoneRowsAll,
+      snapshotRows,
+    ] = await Promise.all([
+      source.select().from(talents),
+      source.select().from(streams),
+      source.select().from(streamParticipants),
+      source.select().from(tagAliases),
+      source.select().from(ingestionFailures),
+      source.select().from(videoStatsHistory),
+      source.select().from(talentTerms),
+      source.select().from(talentMilestones),
+      source.select().from(analyticsSnapshots),
+    ]);
 
     // Fixture sample streams are local test data, not real VODs — keep them out
     // of production unless explicitly asked for. (Fixture talents ARE the real
@@ -173,12 +195,29 @@ async function main(): Promise<void> {
     const copiedStreamIds = new Set(streamRows.map((row) => row.id));
     const participantRows = participantRowsAll.filter((row) => copiedStreamIds.has(row.streamId));
 
+    // FK-child tables keyed on a stream id: a row pointing at a stream we are NOT
+    // copying (an excluded fixture stream) would violate the FK on INSERT. Drop such
+    // history rows; for milestones keep the celebration but null its (nullable,
+    // ON DELETE SET NULL) stream link. talent_terms/analytics_snapshots need no such
+    // filter — they key only on talents (all copied) or on nothing.
+    const historyRows = historyRowsAll.filter((row) => copiedStreamIds.has(row.videoId));
+    const milestoneRows = milestoneRowsAll.map((row) =>
+      row.streamId !== null && !copiedStreamIds.has(row.streamId)
+        ? { ...row, streamId: null }
+        : row,
+    );
+
     const excludedStreams = streamRowsAll.length - streamRows.length;
+    const excludedHistory = historyRowsAll.length - historyRows.length;
     console.log(
       `\nPlan: ${talentRows.length} talents, ${streamRows.length} streams` +
         `${excludedStreams > 0 ? ` (${excludedStreams} fixture stream(s) excluded)` : ''}, ` +
         `${participantRows.length} participants, ${aliasRows.length} tag aliases, ` +
-        `${failureRows.length} ingestion failures.`,
+        `${failureRows.length} ingestion failures,\n` +
+        `      ${historyRows.length} video_stats_history` +
+        `${excludedHistory > 0 ? ` (${excludedHistory} excluded)` : ''}, ` +
+        `${termRows.length} talent_terms, ${milestoneRows.length} talent_milestones, ` +
+        `${snapshotRows.length} analytics_snapshots.`,
     );
 
     if (options.dryRun) {
@@ -242,6 +281,41 @@ async function main(): Promise<void> {
         });
     });
 
+    await copyBatched('video_stats_history', historyRows, async (batch) => {
+      // Append-only time-series: a given (video_id, captured_at) snapshot is
+      // immutable, so keep whatever the target already has and only add what is missing.
+      await target.insert(videoStatsHistory).values(batch).onConflictDoNothing();
+    });
+
+    await copyBatched('talent_terms', termRows, async (batch) => {
+      await target
+        .insert(talentTerms)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: [talentTerms.talentId, talentTerms.term],
+          set: {
+            lang: excluded(talentTerms.lang),
+            count: excluded(talentTerms.count),
+          },
+        });
+    });
+
+    await copyBatched('talent_milestones', milestoneRows, async (batch) => {
+      await target
+        .insert(talentMilestones)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: [talentMilestones.talentId, talentMilestones.kind],
+          set: {
+            label: excluded(talentMilestones.label),
+            streamId: excluded(talentMilestones.streamId),
+            value: excluded(talentMilestones.value),
+            achievedAt: excluded(talentMilestones.achievedAt),
+            computedAt: excluded(talentMilestones.computedAt),
+          },
+        });
+    });
+
     await copyBatched('stream_participants', participantRows, async (batch) => {
       // Composite-PK edges: keep whatever the target already has (e.g. a fresher
       // extraction the scheduler just wrote) and only add what is missing.
@@ -277,14 +351,33 @@ async function main(): Promise<void> {
         });
     });
 
+    await copyBatched('analytics_snapshots', snapshotRows, async (batch) => {
+      // One keyed JSONB row per macro aggregate; the source is the freshest curated
+      // value, so overwrite the target's payload + provenance timestamp.
+      await target
+        .insert(analyticsSnapshots)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: analyticsSnapshots.key,
+          set: {
+            payload: excluded(analyticsSnapshots.payload),
+            computedAt: excluded(analyticsSnapshots.computedAt),
+          },
+        });
+    });
+
     // ---- Verify: target row counts per table.
     console.log('\nTarget counts after copy:');
     for (const [label, table] of [
       ['talents', talents],
       ['streams', streams],
+      ['video_stats_history', videoStatsHistory],
+      ['talent_terms', talentTerms],
+      ['talent_milestones', talentMilestones],
       ['stream_participants', streamParticipants],
       ['tag_aliases', tagAliases],
       ['ingestion_failures', ingestionFailures],
+      ['analytics_snapshots', analyticsSnapshots],
     ] as const satisfies ReadonlyArray<readonly [string, PgTable]>) {
       const [{ count }] = await target
         .select({ count: sql<number>`count(*)::int` })
