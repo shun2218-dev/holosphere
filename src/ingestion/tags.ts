@@ -206,6 +206,56 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     canonical: 'ギリギリわるくないわため',
     aliases: ['ギリわる'],
   },
+  {
+    // Capcom's MHW. Canonical matches the `MAJOR_GAME_TAGS` milestone spelling.
+    // Kept DISTINCT from the abbreviated `モンハンワールド` (intentionally unmapped so
+    // the timeline keeps an exact-match JP chip) and from `Monster Hunter Wilds`.
+    canonical: 'Monster Hunter: World',
+    aliases: ['モンスターハンター:ワールド'],
+  },
+  {
+    // The Switch MH title; distinct from `Monster Hunter Rise: Sunbreak` (the
+    // expansion, key keeps the colon) and `Monster Hunter: World`.
+    canonical: 'Monster Hunter Rise',
+    aliases: ['モンスターハンターライズ'],
+  },
+  {
+    // Numbered entry; the version guard keeps it apart from `Splatoon 2`.
+    canonical: 'Splatoon 3',
+    aliases: ['スプラトゥーン3'],
+  },
+  {
+    // 「スト6」「ストリートファイター6」both fold to the official numbered title.
+    canonical: 'Street Fighter 6',
+    aliases: ['スト6', 'ストリートファイター6'],
+  },
+  {
+    canonical: 'Pokémon Scarlet and Violet',
+    aliases: ['ポケモンSV'],
+  },
+  {
+    // Roman-numeral entry; the synonym seed bridges `XI` ↔ `11` (a direct lookup,
+    // so the digit-vs-numeral version guard does not apply here).
+    canonical: 'Dragon Quest XI S',
+    aliases: ['ドラゴンクエスト11S'],
+  },
+  {
+    canonical: 'Ring Fit Adventure',
+    aliases: ['リングフィットアドベンチャー'],
+  },
+  {
+    // Topic tags, not games — same cross-script folding still applies.
+    canonical: 'dance',
+    aliases: ['踊ってみた'],
+  },
+  {
+    canonical: 'Electone',
+    aliases: ['エレクトーン'],
+  },
+  {
+    canonical: 'Cooking',
+    aliases: ['クッキング', '料理'],
+  },
 ];
 
 /** normalizeTagKey(alias|canonical) → canonical spelling. */

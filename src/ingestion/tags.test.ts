@@ -142,6 +142,35 @@ describe('canonicalizeTag', () => {
     expect(canonicalizeTag('ギリわる')).toBe('ギリギリわるくないわため');
   });
 
+  it('folds the newly seeded game/topic variants to one canonical each', () => {
+    // alias → canonical, mirroring the SYNONYM_GROUPS additions. Each canonical
+    // must also be a fixed point (it resolves to itself).
+    const cases: [string, string][] = [
+      ['モンスターハンター:ワールド', 'Monster Hunter: World'],
+      ['モンスターハンターライズ', 'Monster Hunter Rise'],
+      ['スプラトゥーン3', 'Splatoon 3'],
+      ['スト6', 'Street Fighter 6'],
+      ['ストリートファイター6', 'Street Fighter 6'],
+      ['ポケモンSV', 'Pokémon Scarlet and Violet'],
+      ['ドラゴンクエスト11S', 'Dragon Quest XI S'],
+      ['リングフィットアドベンチャー', 'Ring Fit Adventure'],
+      ['踊ってみた', 'dance'],
+      ['エレクトーン', 'Electone'],
+      ['クッキング', 'Cooking'],
+      ['料理', 'Cooking'],
+    ];
+    for (const [alias, canonical] of cases) {
+      expect(canonicalizeTag(alias)).toBe(canonical);
+      expect(canonicalizeTag(canonical)).toBe(canonical);
+    }
+  });
+
+  it('keeps the abbreviated モンハンワールド unmapped (distinct from the full katakana)', () => {
+    // Only `モンスターハンター:ワールド` is seeded; the abbreviation stays an
+    // exact-match JP chip, preserving the existing applyNormalization behaviour.
+    expect(canonicalizeTag('モンハンワールド')).toBe('モンハンワールド');
+  });
+
   it('keeps genuinely different Mario Kart titles apart (anti-over-merge)', () => {
     // Different games — must NOT collapse into Mario Kart 8 Deluxe.
     for (const other of [
