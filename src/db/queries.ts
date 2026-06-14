@@ -1,18 +1,36 @@
 import 'server-only';
 
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
+import { buildGrowthSeries, type GrowthSeries, type GrowthSeriesOptions } from '@/domain/growth';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent-profile';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
+import type { TermFrequency } from '@/domain/word-cloud';
 import type { Locale } from '@/i18n/config';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { db } from './client';
-import { toStream, toTalent } from './mappers';
-import { streamParticipants, streams, talents } from './schema';
-import { STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
+import {
+  type AnalyticsSnapshotsView,
+  type TalentMilestone,
+  toAnalyticsSnapshots,
+  toGrowthSample,
+  toStream,
+  toTalent,
+  toTalentMilestone,
+  toTermFrequency,
+} from './mappers';
+import {
+  streamParticipants,
+  streams,
+  talentMilestones,
+  talents,
+  talentTerms,
+  videoStatsHistory,
+} from './schema';
+import { ANALYTICS_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
 /**
  * Cached read layer for the dashboard.
@@ -196,4 +214,120 @@ export async function getTalentPageData(
   };
 
   return { profile, hostedTrends };
+}
+
+/**
+ * One talent's celebratory milestones for the Trophy Case (UI_SPEC §3.1).
+ *
+ * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
+ * per kind), tagged with the precise `talentTag(id)` so the nightly analytics job's
+ * UPSERTs invalidate exactly this entry — and the coarse `TALENTS_TAG` so existing
+ * roster invalidation still busts it. Ordered by `kind` (`most_viewed_stream`
+ * before `nth_game_stream`) for a stable card order; returns `[]` when the talent
+ * has no milestone yet (the component renders an encouraging empty state, never a
+ * deficit).
+ */
+export async function getTalentMilestones(talentId: string): Promise<TalentMilestone[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(TALENTS_TAG, talentTag(talentId));
+
+  const rows = await db.query.talentMilestones.findMany({
+    where: eq(talentMilestones.talentId, talentId),
+    orderBy: [asc(talentMilestones.kind)],
+  });
+
+  return rows.map(toTalentMilestone);
+}
+
+/**
+ * One talent's most-frequent title terms for the Word Cloud (UI_SPEC §3.2).
+ *
+ * Per-talent scoped read of the top terms by `count` (the table already stores the
+ * top ~50 per talent; the limit + tie-break keep the payload bounded and the order
+ * deterministic). Tagged with `talentTag(id)` + `TALENTS_TAG` for the same
+ * invalidation story as the milestones read. Returns `[]` when no terms exist yet.
+ */
+export async function getTalentTerms(talentId: string): Promise<TermFrequency[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(TALENTS_TAG, talentTag(talentId));
+
+  const rows = await db.query.talentTerms.findMany({
+    where: eq(talentTerms.talentId, talentId),
+    orderBy: [desc(talentTerms.count), asc(talentTerms.term)],
+    limit: 50,
+  });
+
+  return rows.map(toTermFrequency);
+}
+
+/**
+ * Defensive cap on the raw history rows pulled into a single growth read.
+ * `video_stats_history` is the one analytics table that can grow without bound, so
+ * even a per-talent read is capped; the newest rows are kept (ORDER BY `captured_at`
+ * DESC) and the pure builder windows them down to the display range.
+ */
+const MAX_GROWTH_ROWS = 5000;
+
+/**
+ * One talent's growth-trend series for the desktop chart (UI_SPEC §3.3 / §3.6).
+ *
+ * **Scoped, never whole-table** (ARCHITECTURE §3 / R3): it reads `video_stats_history`
+ * only for the talent's *hosted* videos (`video_id` → `streams.id`), newest-first and
+ * row-capped, then returns the *derived* (small) {@link GrowthSeries} — the pure
+ * `buildGrowthSeries` does the carry-forward aggregation here on the server, so the
+ * cached value and the prop crossing the RSC boundary are tiny, not raw history rows.
+ *
+ * Tagged with the precise `talentTag(id)` + coarse `STREAMS_TAG` so ingestion/admin
+ * invalidation still busts it (fine-grained metrics-sweep invalidation is future work,
+ * consistent with the other reads). Returns an empty series — `hasData: false` — when
+ * the talent hosts nothing or the metrics sweep hasn't populated history yet (the
+ * current reality), so the component renders its encouraging empty state.
+ */
+export async function getTalentGrowth(
+  talentId: string,
+  options: GrowthSeriesOptions = {},
+): Promise<GrowthSeries> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(talentId));
+
+  // The talent's hosted video ids (uses `streams_host_id_idx`). No hosted streams →
+  // no history to read; return the empty series without a second round-trip.
+  const hostedRows = await db.query.streams.findMany({
+    where: eq(streams.hostId, talentId),
+    columns: { id: true },
+  });
+  const hostedIds = hostedRows.map((row) => row.id);
+  if (hostedIds.length === 0) return buildGrowthSeries([], options);
+
+  // Newest-first, row-capped range scan over the composite PK (`video_id`,
+  // `captured_at`) for exactly this talent's videos.
+  const rows = await db.query.videoStatsHistory.findMany({
+    where: inArray(videoStatsHistory.videoId, hostedIds),
+    orderBy: [desc(videoStatsHistory.capturedAt)],
+    limit: MAX_GROWTH_ROWS,
+  });
+
+  return buildGrowthSeries(rows.map(toGrowthSample), options);
+}
+
+/**
+ * Whole-dataset macro snapshots for the Persona B dashboard (UI_SPEC §3.4–§3.5).
+ *
+ * `analytics_snapshots` holds a handful of keyed JSONB rows (the nightly job's
+ * curated aggregates), so this reads the table whole — cheap, and crucially **not**
+ * a per-render derivation over `streams` (ARCHITECTURE §3). Tagged with
+ * `ANALYTICS_TAG` so the nightly job's UPSERTs invalidate the dashboard on the next
+ * revalidation. Returns nulls when a snapshot is absent so each component falls
+ * back to its empty state; `computedAt` carries the "data as of" provenance.
+ */
+export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const rows = await db.query.analyticsSnapshots.findMany();
+  return toAnalyticsSnapshots(rows);
 }

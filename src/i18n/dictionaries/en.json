@@ -43,9 +43,10 @@
       "tooltipLabel": "How to read the Live-Clock",
       "tooltipTitle": "When does Hololive go live?",
       "bullet1": "Each cell is a weekday × hour-of-day slot, in JST.",
-      "bullet2": "Darker = more streams started then (toggle to live-minutes for airtime).",
+      "bullet2": "Darker = more streams started in that slot. (Airtime totals are in the leaderboard below.)",
       "bullet3": "Hover a cell for its exact counts.",
-      "sub": "Weekday × hour-of-day stream activity, in Japan Standard Time."
+      "sub": "Weekday × hour-of-day stream activity, in Japan Standard Time.",
+      "dataAsOf": "Data as of {date}"
     },
     "categoryTrends": {
       "heading": "Game & Category Trends",
@@ -55,6 +56,15 @@
       "bullet2": "Toggle streams vs live-minutes, and the time granularity.",
       "bullet3": "Hover a point to read the exact per-category breakdown.",
       "sub": "How hololive's content mix evolves over time, stacked by stream category."
+    },
+    "engagement": {
+      "heading": "Engagement by Game",
+      "tooltipLabel": "How to read engagement by game",
+      "tooltipTitle": "Which games spark engagement?",
+      "bullet1": "Bars show each game's median engagement density — (likes + comments) ÷ views.",
+      "bullet2": "It ranks games and themes, never talents — each game is measured on its own streams.",
+      "bullet3": "Thinly-sampled games are held back; each bar shows how many streams it is based on.",
+      "sub": "Median engagement density per game or theme — an association across the roster, not a talent ranking."
     },
     "crossBranch": {
       "heading": "Cross-Branch Collabs",
@@ -95,7 +105,68 @@
     "streamOne": "stream",
     "streamOther": "streams",
     "celebrationsHeading": "Celebrations",
-    "celebrationsSub": "Upcoming birthday and debut anniversary."
+    "celebrationsSub": "Upcoming birthday and debut anniversary.",
+    "trophyCaseHeading": "Trophy case",
+    "trophyCaseSub": "{name}'s personal milestones — measured against their own history.",
+    "wordCloudHeading": "Favourite themes",
+    "wordCloudSub": "The words {name} reaches for most in stream titles.",
+    "growthHeading": "Growth & trends",
+    "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history."
+  },
+  "trophyCase": {
+    "dataAsOf": "Data as of {date}",
+    "empty": "More milestones to come — this trophy case fills in as the streams add up.",
+    "views": "views",
+    "achieved": "Achieved {date}",
+    "watchStream": "Watch the stream",
+    "ariaGroup": "Milestones",
+    "share": "Share",
+    "shareAria": "Share “{label}”",
+    "shareText": "{name} — {label}"
+  },
+  "wordCloud": {
+    "empty": "No recurring title themes yet — they'll appear as more streams are tagged.",
+    "ariaLabel": "Word cloud of the most-used title words; larger words are used more often.",
+    "listLabel": "Most-used title words",
+    "tableCaption": "Most-used title words and how often they appear",
+    "colTerm": "Word",
+    "colCount": "Times used",
+    "colLang": "Language",
+    "timesUsed": "{count}×",
+    "langJa": "Japanese",
+    "langEn": "English",
+    "langId": "Indonesian",
+    "langOther": "Other"
+  },
+  "engagementByTag": {
+    "empty": "No engagement data yet — bars appear once view, like, and comment counts are collected.",
+    "ariaLabel": "Median engagement density by game; longer bars mean higher engagement.",
+    "tableCaption": "Median engagement density by game or theme",
+    "colTag": "Game / theme",
+    "colDensity": "Median engagement density",
+    "colSample": "Streams",
+    "sample": "{count} streams",
+    "minSampleNote": "Games with fewer than {min} streams aren't shown.",
+    "dataAsOf": "Data as of {date}"
+  },
+  "growthChart": {
+    "emptyTitle": "Not enough data yet",
+    "empty": "Growth trends appear here as views, likes, and comments are tracked over time — check back soon.",
+    "modeGroup": "Chart metric",
+    "modeCumulative": "Totals",
+    "modeVelocity": "View velocity",
+    "seriesGroup": "Series to plot",
+    "seriesViews": "Views",
+    "seriesLikes": "Likes",
+    "seriesComments": "Comments",
+    "velocityUnit": "views/day",
+    "velocityNote": "Average views gained per day, over a {days}-day window.",
+    "noneSelected": "Select at least one series to plot.",
+    "tableCaption": "Tracked totals and view velocity by date",
+    "colDate": "Date",
+    "summary": "+{gained} views across {videos} streams over {days} days",
+    "dataAsOf": "Data as of {date}",
+    "sparklineAria": "Recent view-growth trend"
   },
   "celebrationCalendar": {
     "loading": "Loading celebrations…",

@@ -6,6 +6,9 @@
  * without a database and so the *exact* domain shapes in `src/domain/types` stay
  * the contract the visual components depend on.
  */
+
+import type { ActivityHeatmapPayload, TagEngagementPayload } from '@/domain/analytics';
+import type { GrowthSample } from '@/domain/growth';
 import {
   GENERATIONS,
   type GenerationId,
@@ -13,6 +16,9 @@ import {
   type StreamKind,
   type Talent,
 } from '@/domain/types';
+import type { TermFrequency, TermLang } from '@/domain/word-cloud';
+
+const TERM_LANGS: ReadonlySet<string> = new Set<TermLang>(['ja', 'en', 'id', 'other']);
 
 const GENERATION_SET: ReadonlySet<string> = new Set(GENERATIONS);
 const STREAM_KINDS: ReadonlySet<string> = new Set<StreamKind>(['solo', 'collab']);
@@ -87,4 +93,126 @@ export function toStream(row: StreamRow, participantIds: readonly string[]): Str
     participantIds: Array.from(new Set(participantIds)).sort((a, b) => a.localeCompare(b)),
     tags: row.tags,
   };
+}
+
+/** Structural shape of a `talent_milestones` row (decoupled from Drizzle). */
+export interface MilestoneRow {
+  kind: string;
+  label: string;
+  streamId: string | null;
+  value: number | null;
+  achievedAt: Date | null;
+  computedAt: Date;
+}
+
+/**
+ * Serializable milestone view — what the cached read layer returns and the
+ * Trophy Case consumes. `Date`s become ISO strings so the value crosses the
+ * `use cache` / RSC boundary cleanly; `value`/`achievedAt` stay nullable so a
+ * hidden view count renders as "—", never a fabricated 0 (UI_SPEC principle 3).
+ */
+export interface TalentMilestone {
+  kind: string;
+  label: string;
+  streamId: string | null;
+  value: number | null;
+  achievedAt: string | null;
+  computedAt: string;
+}
+
+export function toTalentMilestone(row: MilestoneRow): TalentMilestone {
+  return {
+    kind: row.kind,
+    label: row.label,
+    streamId: row.streamId,
+    value: row.value,
+    achievedAt: row.achievedAt ? row.achievedAt.toISOString() : null,
+    computedAt: row.computedAt.toISOString(),
+  };
+}
+
+/** Structural shape of a `talent_terms` row (decoupled from Drizzle). */
+export interface TermRow {
+  term: string;
+  lang: string;
+  count: number;
+}
+
+/** Narrow the free-text `lang` column to the rendering bucket; unknown → 'other'. */
+function asTermLang(value: string): TermLang {
+  return TERM_LANGS.has(value) ? (value as TermLang) : 'other';
+}
+
+export function toTermFrequency(row: TermRow): TermFrequency {
+  return { term: row.term, lang: asTermLang(row.lang), count: row.count };
+}
+
+/** Structural shape of a `video_stats_history` row (decoupled from Drizzle). */
+export interface GrowthSampleRow {
+  videoId: string;
+  capturedAt: Date;
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+}
+
+/**
+ * Map one append-only history reading into the pure builder's input. `captured_at`
+ * (a DB `Date`) becomes an ISO string so the value crosses the `use cache` / RSC
+ * boundary cleanly; the hideable `like`/`comment` counts stay nullable so a hidden
+ * count is never coerced to 0 (UI_SPEC principle 3 / R6).
+ */
+export function toGrowthSample(row: GrowthSampleRow): GrowthSample {
+  return {
+    videoId: row.videoId,
+    capturedAt: row.capturedAt.toISOString(),
+    viewCount: row.viewCount,
+    likeCount: row.likeCount,
+    commentCount: row.commentCount,
+  };
+}
+
+/** Structural shape of an `analytics_snapshots` row (decoupled from Drizzle). */
+export interface AnalyticsSnapshotRow {
+  key: string;
+  payload: unknown;
+  computedAt: Date;
+}
+
+/**
+ * Serializable macro-dashboard snapshots (UI_SPEC §3.4–§3.5) — what the cached read
+ * returns and the dashboard consumes. Each payload is the trusted JSONB our own
+ * nightly job wrote, narrowed by `key` + `metric`; an absent or shape-mismatched
+ * row maps to `null` so the component renders its empty state rather than crashing.
+ * `computedAt` is the latest compute time across the recognized snapshots, surfaced
+ * as "data as of …" provenance (principle 3).
+ */
+export interface AnalyticsSnapshotsView {
+  tagEngagement: TagEngagementPayload | null;
+  activityHeatmap: ActivityHeatmapPayload | null;
+  computedAt: string | null;
+}
+
+export function toAnalyticsSnapshots(
+  rows: readonly AnalyticsSnapshotRow[],
+): AnalyticsSnapshotsView {
+  let tagEngagement: TagEngagementPayload | null = null;
+  let activityHeatmap: ActivityHeatmapPayload | null = null;
+  let latest: Date | null = null;
+
+  for (const row of rows) {
+    if (row.payload === null || typeof row.payload !== 'object') continue;
+    const metric = (row.payload as { metric?: unknown }).metric;
+    let recognized = false;
+    if (row.key === 'tag_engagement' && metric === 'median_engagement_density') {
+      tagEngagement = row.payload as TagEngagementPayload;
+      recognized = true;
+    } else if (row.key === 'activity_heatmap' && metric === 'stream_activity_volume') {
+      activityHeatmap = row.payload as ActivityHeatmapPayload;
+      recognized = true;
+    }
+    if (recognized && (latest === null || row.computedAt > latest)) latest = row.computedAt;
+  }
+
+  return { tagEngagement, activityHeatmap, computedAt: latest ? latest.toISOString() : null };
 }

@@ -43,9 +43,10 @@
       "tooltipLabel": "ライブクロックの見方",
       "tooltipTitle": "ホロライブはいつ配信する？",
       "bullet1": "各セルは曜日×時間帯のスロットで、JST（日本標準時）です。",
-      "bullet2": "濃いほどその時間に始まった配信が多いことを表します（配信時間で見るには live-minutes に切り替え）。",
+      "bullet2": "濃いほどその時間帯に始まった配信が多いことを表します。（配信時間の合計は下のランキングにあります。）",
       "bullet3": "セルにホバーすると正確な件数が表示されます。",
-      "sub": "曜日×時間帯の配信アクティビティ（日本標準時）。"
+      "sub": "曜日×時間帯の配信アクティビティ（日本標準時）。",
+      "dataAsOf": "{date}時点のデータ"
     },
     "categoryTrends": {
       "heading": "ゲーム＆カテゴリの傾向",
@@ -55,6 +56,15 @@
       "bullet2": "配信数と配信時間、時間の粒度を切り替えられます。",
       "bullet3": "ポイントにホバーするとカテゴリごとの正確な内訳が読めます。",
       "sub": "ホロライブのコンテンツ構成が時間とともにどう変化するか、配信カテゴリ別に積み上げています。"
+    },
+    "engagement": {
+      "heading": "ゲーム別エンゲージメント",
+      "tooltipLabel": "ゲーム別エンゲージメントの見方",
+      "tooltipTitle": "どのゲームが反応を呼ぶ？",
+      "bullet1": "各バーはそのゲームのエンゲージメント密度の中央値 —（いいね＋コメント）÷ 再生数 — を表します。",
+      "bullet2": "ランク付けするのはゲームやテーマであり、タレントではありません。各ゲームはそのゲーム自身の配信で測ります。",
+      "bullet3": "サンプルの少ないゲームは表示しません。各バーには基にした配信数を示します。",
+      "sub": "ゲーム・テーマ別のエンゲージメント密度の中央値 — タレントのランキングではなく、ロスター全体での関連性です。"
     },
     "crossBranch": {
       "heading": "ブランチ間コラボ",
@@ -95,7 +105,68 @@
     "streamOne": "配信",
     "streamOther": "配信",
     "celebrationsHeading": "お祝い",
-    "celebrationsSub": "近日中の誕生日とデビュー記念日。"
+    "celebrationsSub": "近日中の誕生日とデビュー記念日。",
+    "trophyCaseHeading": "トロフィーケース",
+    "trophyCaseSub": "{name}個人のマイルストーン — 過去の自分との比較です。",
+    "wordCloudHeading": "好きなテーマ",
+    "wordCloudSub": "{name}が配信タイトルでよく使う言葉。",
+    "growthHeading": "成長とトレンド",
+    "growthSub": "{name}の記録された再生数・いいね・コメントが時間とともにどう伸びるか — 過去の自分との比較です。"
+  },
+  "trophyCase": {
+    "dataAsOf": "{date}時点のデータ",
+    "empty": "マイルストーンはこれから — 配信が積み重なるとこのトロフィーケースが埋まっていきます。",
+    "views": "回視聴",
+    "achieved": "{date}に達成",
+    "watchStream": "配信を見る",
+    "ariaGroup": "マイルストーン",
+    "share": "シェア",
+    "shareAria": "「{label}」をシェア",
+    "shareText": "{name} — {label}"
+  },
+  "wordCloud": {
+    "empty": "まだ繰り返し使われるテーマはありません — 配信にタグが付くと表示されます。",
+    "ariaLabel": "よく使われるタイトル語のワードクラウド。大きい語ほど使用頻度が高いことを表します。",
+    "listLabel": "よく使われるタイトル語",
+    "tableCaption": "よく使われるタイトル語と、その使用回数",
+    "colTerm": "語",
+    "colCount": "使用回数",
+    "colLang": "言語",
+    "timesUsed": "{count}回",
+    "langJa": "日本語",
+    "langEn": "英語",
+    "langId": "インドネシア語",
+    "langOther": "その他"
+  },
+  "engagementByTag": {
+    "empty": "まだエンゲージメントのデータはありません — 再生数・いいね・コメント数が収集されるとバーが表示されます。",
+    "ariaLabel": "ゲーム別のエンゲージメント密度の中央値。バーが長いほどエンゲージメントが高いことを表します。",
+    "tableCaption": "ゲーム・テーマ別のエンゲージメント密度の中央値",
+    "colTag": "ゲーム / テーマ",
+    "colDensity": "エンゲージメント密度の中央値",
+    "colSample": "配信数",
+    "sample": "{count}配信",
+    "minSampleNote": "{min}配信未満のゲームは表示されません。",
+    "dataAsOf": "{date}時点のデータ"
+  },
+  "growthChart": {
+    "emptyTitle": "まだデータが足りません",
+    "empty": "再生数・いいね・コメントが時間とともに記録されると、成長トレンドがここに表示されます — もう少しお待ちください。",
+    "modeGroup": "チャートの指標",
+    "modeCumulative": "累計",
+    "modeVelocity": "再生数の伸び",
+    "seriesGroup": "表示する系列",
+    "seriesViews": "再生数",
+    "seriesLikes": "いいね",
+    "seriesComments": "コメント",
+    "velocityUnit": "再生/日",
+    "velocityNote": "{days}日間の平均で、1日あたりに増えた再生数。",
+    "noneSelected": "表示する系列を1つ以上選んでください。",
+    "tableCaption": "日付ごとの累計と再生数の伸び",
+    "colDate": "日付",
+    "summary": "{days}日間で{videos}配信・再生数+{gained}",
+    "dataAsOf": "{date}時点のデータ",
+    "sparklineAria": "最近の再生数トレンド"
   },
   "celebrationCalendar": {
     "loading": "お祝いを読み込み中…",

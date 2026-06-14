@@ -5,19 +5,58 @@ import { Suspense } from 'react';
 
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
-import { getTalentPageData } from '@/db/queries';
+import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
+import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
+import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
+import { WordCloud } from '@/components/WordCloud/WordCloud';
+import type { TalentMilestone } from '@/db/mappers';
+import {
+  getTalentGrowth,
+  getTalentMilestones,
+  getTalentPageData,
+  getTalentTerms,
+} from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { BRANCH_LABELS } from '@/domain/types';
-import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { buildWordCloudLayout } from '@/domain/word-cloud';
+import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 
 interface PageParams {
   params: Promise<{ lang: string; talentId: string }>;
+  /** `?m=<kind>` selects which milestone's OG image the share card unfurls. */
+  searchParams: Promise<{ m?: string }>;
 }
 
 /** Replace `{token}` placeholders in a dictionary string. */
 function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+}
+
+/**
+ * The milestone's formatted datum for the share card — only the most-viewed kind
+ * carries a numeric value (mirrors `TrophyCase`); `null` otherwise or when hidden.
+ */
+function milestoneValueText(m: TalentMilestone, locale: Locale, viewsLabel: string): string | null {
+  if (m.kind !== 'most_viewed_stream' || m.value == null) return null;
+  const count = new Intl.NumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(m.value);
+  return `${count} ${viewsLabel}`;
+}
+
+/** Relative path to the dynamic OG image for one milestone (`metadataBase` resolves it). */
+function milestoneOgPath(
+  talentName: string,
+  m: TalentMilestone,
+  locale: Locale,
+  viewsLabel: string,
+): string {
+  const sp = new URLSearchParams({ name: talentName, label: m.label, kind: m.kind });
+  const value = milestoneValueText(m, locale, viewsLabel);
+  if (value) sp.set('value', value);
+  return `/api/og/milestone?${sp.toString()}`;
 }
 
 // Deliberately NO `generateStaticParams`: prerendering an oshi page per talent
@@ -28,8 +67,9 @@ function fill(template: string, vars: Record<string, string | number>): string {
 // `use cache` reads make that first hit cheap and the result is cached on the
 // same `cacheLife` window as the dashboards.
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
+  const { m: requestedKind } = await searchParams;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   // Reuse the same scoped, per-talent cache entry the page render uses, so
@@ -37,10 +77,36 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const data = await getTalentPageData(talentId, locale);
   if (!data) return { title: dict.meta.talentNotFound };
   const { talent } = data.profile;
+
+  // Pick the milestone to feature in the share card: the one `?m=<kind>` names (set
+  // by the Trophy Case Share button), else the first (most-viewed comes first). The
+  // milestones read is cached + talent-tagged, so this adds no extra DB cost.
+  const milestones = await getTalentMilestones(talentId);
+  const featured =
+    (requestedKind && milestones.find((m) => m.kind === requestedKind)) || milestones[0] || null;
+  const ogImage = featured
+    ? milestoneOgPath(talent.name, featured, locale, dict.trophyCase.views)
+    : undefined;
+
+  const title = `${talent.name} — ${dict.meta.talentTitleSuffix}`;
+  const description = fill(dict.meta.talentDescription, { name: talent.name });
+
   return {
-    title: `${talent.name} — ${dict.meta.talentTitleSuffix}`,
-    description: fill(dict.meta.talentDescription, { name: talent.name }),
+    title,
+    description,
     alternates: localeAlternates(locale, `/analytics/${talentId}`),
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
   };
 }
 
@@ -79,19 +145,30 @@ export default function TalentAnalyticsPage({ params }: PageParams) {
   );
 }
 
-async function TalentAnalytics({ params }: PageParams) {
+async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const { lang, talentId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const t = dict.talent;
 
-  // One scoped, cached read: the talent's derived profile + prebuilt trends.
-  // Collaborator/heading names are already localized inside the cache scope, and
-  // the (client) chart receives pre-aggregated trends, never raw stream rows.
-  const data = await getTalentPageData(talentId, locale);
+  // Scoped, cached, per-talent reads run in parallel: the derived profile +
+  // prebuilt trends, the celebratory milestones (Trophy Case), and the top title
+  // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
+  // and every component receives pre-aggregated, serializable props — never raw
+  // stream rows.
+  const [data, milestones, terms, growth] = await Promise.all([
+    getTalentPageData(talentId, locale),
+    getTalentMilestones(talentId),
+    getTalentTerms(talentId),
+    getTalentGrowth(talentId),
+  ]);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
   const talent = profile.talent;
+
+  // Word-cloud geometry is pure and deterministic — built on the server so no
+  // layout math (or raw terms) crosses into the client.
+  const wordCloud = buildWordCloudLayout(terms);
 
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
@@ -148,6 +225,19 @@ async function TalentAnalytics({ params }: PageParams) {
         </p>
       ) : (
         <div className="grid gap-8 lg:grid-cols-2">
+          <article className={`${cardClass} lg:col-span-2`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.trophyCaseHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.trophyCaseSub, { name: talent.name })}
+            </p>
+            <TrophyCase
+              milestones={milestones}
+              labels={dict.trophyCase}
+              locale={locale}
+              talentName={talent.name}
+            />
+          </article>
+
           <article className={cardClass}>
             <h2 className="mb-1 text-xl font-semibold">{t.contentMixHeading}</h2>
             <p className="mb-4 text-sm text-white/50">
@@ -208,11 +298,35 @@ async function TalentAnalytics({ params }: PageParams) {
           </article>
 
           <article className={`${cardClass} lg:col-span-2`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.wordCloudHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">
+              {fill(t.wordCloudSub, { name: talent.name })}
+            </p>
+            <WordCloud layout={wordCloud} labels={dict.wordCloud} />
+          </article>
+
+          <article className={`${cardClass} lg:col-span-2`}>
             <h2 className="mb-1 text-xl font-semibold">{t.activityHeading}</h2>
             <p className="mb-4 text-sm text-white/50">
               {fill(t.activitySub, { name: talent.name })}
             </p>
             <GameCategoryTrends trendsByGranularity={hostedTrends} />
+          </article>
+
+          {/* Growth & trends — the same scoped `getTalentGrowth` series, rendered two
+              ways by viewport. Below `lg`: the lightweight pure-SVG sparkline (§3.3),
+              zero chart JS for Persona A's phone. At `lg`+: the rich Recharts chart
+              (§3.6), whose loader `matchMedia`-gates the chunk so it's never fetched
+              on mobile (the load-bearing half of the bundle guardrail). */}
+          <article className={`${cardClass} lg:col-span-2`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.growthHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">{fill(t.growthSub, { name: talent.name })}</p>
+            <div className="lg:hidden">
+              <GrowthSparkline series={growth} labels={dict.growthChart} locale={locale} />
+            </div>
+            <div className="hidden lg:block">
+              <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
+            </div>
           </article>
 
           <article className={cardClass}>

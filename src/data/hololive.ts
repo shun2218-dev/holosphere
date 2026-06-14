@@ -642,7 +642,7 @@ export const TALENTS: Talent[] = [
   {
     id: 'gigi-murin',
     name: 'Gigi Murin',
-    nameJp: 'ギギ・ムリン',
+    nameJp: 'ジジ・ムリン',
     generation: 'en_justice',
     debutDate: '2024-06-22',
     birthday: '10-18',
