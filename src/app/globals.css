@@ -24,3 +24,23 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+ * Visually-hidden data tables (the screen-reader alternatives rendered by
+ * EngagementByTag / BranchMatrix) ignore Tailwind's `.sr-only { width: 1px }`
+ * clamp — a <table> and its <caption> size to their content and override it — so
+ * the absolutely-positioned box escapes to its full content width and adds
+ * horizontal page overflow on small viewports. Pin the table + caption so the
+ * clamp holds. They stay in the accessibility tree (not `display: none`), so
+ * screen readers still announce them.
+ */
+table.sr-only {
+  table-layout: fixed;
+  max-width: 1px;
+}
+
+table.sr-only caption {
+  max-width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}

@@ -11,7 +11,8 @@
   "nav": {
     "orbit": "Orbit",
     "analytics": "Analytics",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu"
   },
   "home": {
     "tagline": "An interactive view of Hololive fandom data — the collaboration network as an orbital map, and stream activity over time. Hover or select a talent to trace their collaborations.",
