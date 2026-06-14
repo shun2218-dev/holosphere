@@ -28,4 +28,5 @@ export const DEFAULT_GROWTH_LABELS: GrowthChartLabels = {
   colDate: 'Date',
   summary: '+{gained} views across {videos} streams over {days} days',
   dataAsOf: 'Data as of {date}',
+  sparklineAria: 'Recent view-growth trend',
 };

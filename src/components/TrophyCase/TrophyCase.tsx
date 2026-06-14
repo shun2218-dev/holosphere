@@ -24,6 +24,11 @@ export interface TrophyCaseProps {
   labels?: TrophyCaseLabels;
   /** Active locale — drives `Intl` number/date formatting. */
   locale?: Locale;
+  /**
+   * Talent name — enables the per-card Share button (UI_SPEC §3.7). Omitted in
+   * standalone/test usage, where no share affordance is rendered.
+   */
+  talentName?: string;
   className?: string;
 }
 
@@ -34,6 +39,9 @@ const DEFAULT_LABELS: TrophyCaseLabels = {
   achieved: 'Achieved {date}',
   watchStream: 'Watch the stream',
   ariaGroup: 'Milestones',
+  share: 'Share',
+  shareAria: 'Share “{label}”',
+  shareText: '{name} — {label}',
 };
 
 /**
@@ -97,6 +105,7 @@ export function TrophyCase({
   milestones,
   labels = DEFAULT_LABELS,
   locale = 'en',
+  talentName,
   className,
 }: TrophyCaseProps) {
   if (milestones.length === 0) {
@@ -119,7 +128,14 @@ export function TrophyCase({
 
   return (
     <figure className={className} data-testid="trophy-case">
-      <TrophyGrid cards={cards} ariaLabel={labels.ariaGroup} />
+      <TrophyGrid
+        cards={cards}
+        ariaLabel={labels.ariaGroup}
+        talentName={talentName}
+        shareLabel={labels.share}
+        shareAriaTemplate={labels.shareAria}
+        shareTextTemplate={labels.shareText}
+      />
       <figcaption className="mt-4 text-xs text-white/40" data-testid="trophy-case-as-of">
         {fill(labels.dataAsOf, { date: formatDate(latest, locale) })}
       </figcaption>
