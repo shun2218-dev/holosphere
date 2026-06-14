@@ -158,6 +158,9 @@ export function GrowthChartCanvas({
     if (value == null) return '—';
     return key === 'viewVelocity' ? `${decimal(value)} ${labels.velocityUnit}` : full(value);
   };
+  // The sr-only table's velocity column header already carries the unit, so its cells
+  // render the bare number (avoids a screen reader announcing "views/day" twice).
+  const velocityCell = (value: number | null): string => (value == null ? '—' : decimal(value));
 
   return (
     <div data-testid="growth-chart-canvas">
@@ -363,7 +366,7 @@ export function GrowthChartCanvas({
               <td>{tooltipValue('views', p.views)}</td>
               <td>{tooltipValue('likes', p.likes)}</td>
               <td>{tooltipValue('comments', p.comments)}</td>
-              <td>{tooltipValue('viewVelocity', p.viewVelocity)}</td>
+              <td>{velocityCell(p.viewVelocity)}</td>
             </tr>
           ))}
         </tbody>
