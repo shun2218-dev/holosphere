@@ -11,6 +11,52 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-06-14
+
+The **Frontend UI & Visualization** epic (#75, `docs/UI_SPEC.md`, spec §7) — the
+fan-facing surfacing of the v1.3.0–v1.5.0 analytics pipeline across all four
+phases. Every chart reads **only** the database (the nightly `analytics_snapshots`
+/ `talent_terms` / `talent_milestones` / `video_stats` tables); no new request-path
+fetching or YouTube quota is introduced. The design throughout is **celebratory,
+never comparative** (no-shaming rule) — achievements are framed as a talent's own
+bests, not rankings against peers. Also bundles the operator sync chore for the
+new analytics tables and a data-quality dictionary pass.
+
+### Added
+
+- **UI Phase 1 — Trophy Case & Word Cloud** on the Talent Detail ("oshi") page
+  (Persona A, #77). A Trophy Case surfaces each talent's `talent_milestones`
+  (most-viewed stream, Nth-game-stream thresholds) as celebratory cards, and a
+  Word Cloud renders that talent's top `talent_terms` title frequencies, sized by
+  count and locale-aware.
+- **UI Phase 2 — Macro Dashboard** (Persona B, #81). A snapshot **Activity
+  Heatmap** (day-of-week × hour, JST) and an **Engagement-by-tag** view, both read
+  from the `analytics_snapshots` (`activity_heatmap`, `tag_engagement`) table.
+  Associations are presented as associations, never causation.
+- **UI Phase 3 — Growth & Trend Charts** (Persona B, #83), built on **Recharts**
+  and **desktop-only** to protect the mobile bundle. A pure `growth.ts` series
+  builder feeds a scoped `getTalentGrowth` read; the Recharts components load
+  client-side via a `matchMedia` loader → `next/dynamic({ ssr: false })` so the
+  charting library never ships in the server payload or to small screens.
+- **UI Phase 4 — Mobile sparkline, OG image & sharing** (#85). A pure
+  `sparkline.ts` powers a **zero-JS `GrowthSparkline`** (`lg:hidden`) so mobile
+  gets a lightweight growth glance without Recharts. **Dynamic Open Graph
+  milestone images** are generated at `/api/og/milestone` via `next/og` with a
+  runtime-subsetted Noto Sans JP font; OG metadata is wired through a shared
+  `site.ts` / `metadataBase`, and the Trophy Case gains a **Share** button for
+  virality.
+
+### Changed
+
+- **Data quality — term normalization & localization** (#87). Expanded the tag
+  synonym seed so more spelling/game-title variants collapse to their canonical
+  tag (improving Engagement-by-tag and Word Cloud grouping), and corrected the
+  Japanese localization of **Gigi Murin**'s `name_jp`.
+- **Operator sync (`copy-local-to-prod`)** (#79) extended to cover the v1.4.0 /
+  v1.5.0 analytics tables (`video_stats_history`, `talent_terms`,
+  `talent_milestones`, `analytics_snapshots`) so the locally-computed derived data
+  can be copied to production.
+
 ## [1.5.0] - 2026-06-14
 
 The complete Phase 1–3 analytics **data pipeline** backend
@@ -343,7 +389,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.6.0
 [1.5.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.5.0
 [1.4.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.4.0
 [1.3.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.3.0
