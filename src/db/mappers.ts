@@ -7,6 +7,7 @@
  * the contract the visual components depend on.
  */
 
+import type { ActivityHeatmapPayload, TagEngagementPayload } from '@/domain/analytics';
 import {
   GENERATIONS,
   type GenerationId,
@@ -143,4 +144,49 @@ function asTermLang(value: string): TermLang {
 
 export function toTermFrequency(row: TermRow): TermFrequency {
   return { term: row.term, lang: asTermLang(row.lang), count: row.count };
+}
+
+/** Structural shape of an `analytics_snapshots` row (decoupled from Drizzle). */
+export interface AnalyticsSnapshotRow {
+  key: string;
+  payload: unknown;
+  computedAt: Date;
+}
+
+/**
+ * Serializable macro-dashboard snapshots (UI_SPEC §3.4–§3.5) — what the cached read
+ * returns and the dashboard consumes. Each payload is the trusted JSONB our own
+ * nightly job wrote, narrowed by `key` + `metric`; an absent or shape-mismatched
+ * row maps to `null` so the component renders its empty state rather than crashing.
+ * `computedAt` is the latest compute time across the recognized snapshots, surfaced
+ * as "data as of …" provenance (principle 3).
+ */
+export interface AnalyticsSnapshotsView {
+  tagEngagement: TagEngagementPayload | null;
+  activityHeatmap: ActivityHeatmapPayload | null;
+  computedAt: string | null;
+}
+
+export function toAnalyticsSnapshots(
+  rows: readonly AnalyticsSnapshotRow[],
+): AnalyticsSnapshotsView {
+  let tagEngagement: TagEngagementPayload | null = null;
+  let activityHeatmap: ActivityHeatmapPayload | null = null;
+  let latest: Date | null = null;
+
+  for (const row of rows) {
+    if (row.payload === null || typeof row.payload !== 'object') continue;
+    const metric = (row.payload as { metric?: unknown }).metric;
+    let recognized = false;
+    if (row.key === 'tag_engagement' && metric === 'median_engagement_density') {
+      tagEngagement = row.payload as TagEngagementPayload;
+      recognized = true;
+    } else if (row.key === 'activity_heatmap' && metric === 'stream_activity_volume') {
+      activityHeatmap = row.payload as ActivityHeatmapPayload;
+      recognized = true;
+    }
+    if (recognized && (latest === null || row.computedAt > latest)) latest = row.computedAt;
+  }
+
+  return { tagEngagement, activityHeatmap, computedAt: latest ? latest.toISOString() : null };
 }

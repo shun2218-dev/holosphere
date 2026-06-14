@@ -12,14 +12,16 @@ import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { db } from './client';
 import {
+  type AnalyticsSnapshotsView,
   type TalentMilestone,
+  toAnalyticsSnapshots,
   toStream,
   toTalent,
   toTalentMilestone,
   toTermFrequency,
 } from './mappers';
 import { streamParticipants, streams, talentMilestones, talents, talentTerms } from './schema';
-import { STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
+import { ANALYTICS_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
 /**
  * Cached read layer for the dashboard.
@@ -249,4 +251,23 @@ export async function getTalentTerms(talentId: string): Promise<TermFrequency[]>
   });
 
   return rows.map(toTermFrequency);
+}
+
+/**
+ * Whole-dataset macro snapshots for the Persona B dashboard (UI_SPEC §3.4–§3.5).
+ *
+ * `analytics_snapshots` holds a handful of keyed JSONB rows (the nightly job's
+ * curated aggregates), so this reads the table whole — cheap, and crucially **not**
+ * a per-render derivation over `streams` (ARCHITECTURE §3). Tagged with
+ * `ANALYTICS_TAG` so the nightly job's UPSERTs invalidate the dashboard on the next
+ * revalidation. Returns nulls when a snapshot is absent so each component falls
+ * back to its empty state; `computedAt` carries the "data as of" provenance.
+ */
+export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const rows = await db.query.analyticsSnapshots.findMany();
+  return toAnalyticsSnapshots(rows);
 }

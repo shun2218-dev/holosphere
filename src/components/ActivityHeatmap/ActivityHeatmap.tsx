@@ -62,7 +62,13 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
   const [metric, setMetric] = useState<Metric>('streams');
   const [hovered, setHovered] = useState<HeatmapCell | null>(null);
 
-  const max = metric === 'streams' ? heatmap.maxStreamCount : heatmap.maxLiveMinutes;
+  // The snapshot-backed heatmap (UI_SPEC §3.4) carries stream volume only — no
+  // live-minutes — so the minutes metric is shown only when the grid actually has
+  // minutes. With none, `metric` stays 'streams' (its toggle isn't rendered), so a
+  // "0 minutes" is never displayed (principle 3 / R6 — 0 would be a lie).
+  const hasMinutes = heatmap.maxLiveMinutes > 0;
+  const effectiveMetric: Metric = hasMinutes ? metric : 'streams';
+  const max = effectiveMetric === 'streams' ? heatmap.maxStreamCount : heatmap.maxLiveMinutes;
   const hasData = heatmap.maxStreamCount > 0;
 
   // Per-weekday rollups for the screen-reader table.
@@ -97,20 +103,24 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
   return (
     <figure className={className} data-testid="activity-heatmap">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2" role="group" aria-label="Heatmap metric">
-          {(['streams', 'minutes'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMetric(m)}
-              aria-pressed={metric === m}
-              data-testid={`heatmap-metric-${m}`}
-              className={chipClass(metric === m)}
-            >
-              {m === 'streams' ? 'Streams' : 'Live-minutes'}
-            </button>
-          ))}
-        </div>
+        {hasMinutes ? (
+          <div className="flex gap-2" role="group" aria-label="Heatmap metric">
+            {(['streams', 'minutes'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMetric(m)}
+                aria-pressed={metric === m}
+                data-testid={`heatmap-metric-${m}`}
+                className={chipClass(metric === m)}
+              >
+                {m === 'streams' ? 'Streams' : 'Live-minutes'}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
         <p className="text-xs text-white/50" aria-hidden="true">
           times in JST
         </p>
@@ -122,7 +132,9 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
         aria-hidden="true"
       >
         {hovered
-          ? `${WEEKDAYS[hovered.weekday]} ${pad2(hovered.hour)}:00 · ${hovered.streamCount} streams · ${formatMinutes(hovered.liveMinutes)}`
+          ? hasMinutes
+            ? `${WEEKDAYS[hovered.weekday]} ${pad2(hovered.hour)}:00 · ${hovered.streamCount} streams · ${formatMinutes(hovered.liveMinutes)}`
+            : `${WEEKDAYS[hovered.weekday]} ${pad2(hovered.hour)}:00 · ${hovered.streamCount} streams`
           : 'Hover a cell for details'}
       </p>
 
@@ -165,7 +177,7 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
               </text>
             ))}
             {heatmap.cells.map((cell) => {
-              const value = cellValue(cell, metric);
+              const value = cellValue(cell, effectiveMetric);
               const opacity = value === 0 ? 0.06 : 0.18 + 0.82 * (max === 0 ? 0 : value / max);
               const isHovered = hovered?.weekday === cell.weekday && hovered?.hour === cell.hour;
               return (
@@ -208,7 +220,7 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
           <tr>
             <th scope="col">Day</th>
             <th scope="col">Streams</th>
-            <th scope="col">Live-minutes</th>
+            {hasMinutes && <th scope="col">Live-minutes</th>}
             <th scope="col">Busiest hour</th>
           </tr>
         </thead>
@@ -217,7 +229,7 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
             <tr key={d.label}>
               <th scope="row">{d.label}</th>
               <td>{d.totalStreams}</td>
-              <td>{d.totalMinutes}</td>
+              {hasMinutes && <td>{d.totalMinutes}</td>}
               <td>{d.busiest && d.busiest.streamCount > 0 ? `${pad2(d.busiest.hour)}:00` : '—'}</td>
             </tr>
           ))}

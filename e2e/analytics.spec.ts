@@ -9,6 +9,7 @@ test.describe('Analytics dashboard', () => {
     await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
     await expect(page.getByTestId('activity-heatmap')).toBeVisible();
     await expect(page.getByTestId('category-trends')).toBeVisible();
+    await expect(page.getByTestId('engagement-by-tag')).toBeVisible();
     await expect(page.getByTestId('branch-matrix')).toBeVisible();
     await expect(page.getByTestId('airtime-leaderboard')).toBeVisible();
     await expect(page.getByTestId('celebration-calendar')).toBeVisible();
@@ -34,12 +35,11 @@ test.describe('Analytics dashboard', () => {
     await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
   });
 
-  test('toggling the heatmap metric updates aria-pressed', async ({ page }) => {
-    const minutes = page.getByTestId('heatmap-metric-minutes');
-    await expect(minutes).toHaveAttribute('aria-pressed', 'false');
-    await minutes.click();
-    await expect(minutes).toHaveAttribute('aria-pressed', 'true');
-  });
+  // The dashboard heatmap is now backed by the `activity_heatmap` snapshot (UI_SPEC
+  // §3.4), which is stream-volume only, so it has no live-minutes toggle when the
+  // snapshot is present. The toggle (in-memory fallback path) stays covered by the
+  // component unit test + Storybook story, which are deterministic regardless of
+  // whether the analytics snapshot exists in the environment's database.
 
   test('the shared nav switches between Orbit and Analytics', async ({ page }) => {
     await page.getByTestId('nav-orbit').click();
