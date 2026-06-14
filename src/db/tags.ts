@@ -9,6 +9,15 @@ export const TALENTS_TAG = 'talents';
 export const STREAMS_TAG = 'streams';
 
 /**
+ * Cache tag for the whole-dataset analytics snapshots (`analytics_snapshots`).
+ * `getAnalyticsSnapshots()` tags its `use cache` entry with this so the nightly
+ * analytics job's UPSERTs can invalidate the macro dashboard on the next
+ * revalidation (UI_SPEC §5; YOUTUBE_ANALYTICS_SPEC §4.7). Coarse on purpose — the
+ * table holds a handful of keyed JSONB rows that are always read together.
+ */
+export const ANALYTICS_TAG = 'analytics';
+
+/**
  * Precise per-talent cache tag, e.g. `talent:pekora`. The scoped Talent Detail
  * read (`getTalentPageData`) tags its entry with this in addition to the coarse
  * `TALENTS_TAG`/`STREAMS_TAG`, so a future, fine-grained invalidation can bust a

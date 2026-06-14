@@ -1,0 +1,142 @@
+/**
+ * Consumer-side contracts + geometry for the `analytics_snapshots` macro views
+ * (UI_SPEC §3.4 / §3.5). Pure and deterministic, like the rest of `src/domain` —
+ * no DB, no I/O — so the bar scaling and the day-of-week remap are unit-tested in
+ * isolation and the components stay thin (`docs/visualizations.md`).
+ *
+ * The payload shapes here MIRROR the writer in `src/scripts/_associations.ts`
+ * (`finalizeTagEngagement` / `finalizeActivityHeatmap`), which the nightly job
+ * UPSERTs into `analytics_snapshots`. They are restated in the domain layer on
+ * purpose: the app/request path must never import operator script code, so the
+ * read side keeps its own copy of the contract. Keep the two in lock-step — a
+ * change to a payload shape touches both.
+ */
+import type { ActivityHeatmap, HeatmapCell } from './heatmap';
+
+const DAYS_PER_WEEK = 7;
+const HOURS_PER_DAY = 24;
+/** Japan Standard Time (no DST); the snapshot buckets streams in `Asia/Tokyo`. */
+const JST_OFFSET_MINUTES = 540;
+
+// --------------------------------------------------------------------------
+// tag_engagement (§3.5) — tag/game → median engagement density
+// --------------------------------------------------------------------------
+
+/** One published tag's association: its median density over `sampleSize` streams. */
+export interface TagEngagementDatum {
+  tag: string;
+  /** Median of `(likes + comments) / views` across the tag's qualifying streams. */
+  medianDensity: number;
+  /** How many qualifying (density-defined) streams the median is over. */
+  sampleSize: number;
+}
+
+/** The `'tag_engagement'` snapshot payload (mirrors `_associations.TagEngagementPayload`). */
+export interface TagEngagementPayload {
+  metric: 'median_engagement_density';
+  formula: string;
+  /** Minimum qualifying-stream count a tag needed to be published. */
+  minSampleSize: number;
+  /** Published tags, pre-sorted by median density desc then tag asc. */
+  tags: TagEngagementDatum[];
+}
+
+/** One horizontal bar: the tag, its datum, and the width fraction for the SVG. */
+export interface EngagementBar {
+  tag: string;
+  medianDensity: number;
+  sampleSize: number;
+  /** `medianDensity / maxDensity`, in [0, 1] — drives the bar width. */
+  fraction: number;
+}
+
+/** Prebuilt engagement-bar geometry the component renders verbatim. */
+export interface EngagementBarsLayout {
+  /** Bars in descending density order (the payload's order, top-N capped). */
+  bars: EngagementBar[];
+  /** Largest median density among the shown bars (0 when empty). */
+  maxDensity: number;
+  /** The min-sample gate the snapshot applied, for the caveat (0 when unknown). */
+  minSampleSize: number;
+  /** Total published tags before the top-N cap, so the UI can say "top N of M". */
+  totalTags: number;
+}
+
+export interface EngagementBarsOptions {
+  /** Keep only the top-N densest tags (the payload is pre-sorted desc). Default 20. */
+  limit?: number;
+}
+
+/**
+ * Build the engagement-by-tag bar geometry from the snapshot payload.
+ *
+ * Accepts `null` (snapshot absent) and an empty `tags` array (the common case until
+ * the YouTube metrics sweep populates `video_stats`, since density needs view
+ * counts) — both yield an empty layout so the component renders its empty state,
+ * never a fabricated bar. Widths are normalized to the densest shown tag; the
+ * payload is already sorted by density desc then tag asc, so the output is
+ * deterministic.
+ */
+export function buildEngagementBars(
+  payload: TagEngagementPayload | null,
+  options: EngagementBarsOptions = {},
+): EngagementBarsLayout {
+  const limit = Math.max(0, options.limit ?? 20);
+  const all = payload?.tags ?? [];
+  const shown = all.slice(0, limit);
+  const maxDensity = shown.reduce((max, t) => Math.max(max, t.medianDensity), 0);
+  const bars: EngagementBar[] = shown.map((t) => ({
+    tag: t.tag,
+    medianDensity: t.medianDensity,
+    sampleSize: t.sampleSize,
+    fraction: maxDensity > 0 ? t.medianDensity / maxDensity : 0,
+  }));
+  return { bars, maxDensity, minSampleSize: payload?.minSampleSize ?? 0, totalTags: all.length };
+}
+
+// --------------------------------------------------------------------------
+// activity_heatmap (§3.4) — day-of-week / hour → stream volume
+// --------------------------------------------------------------------------
+
+/** The `'activity_heatmap'` snapshot payload (mirrors `_associations.ActivityHeatmapPayload`). */
+export interface ActivityHeatmapPayload {
+  metric: 'stream_activity_volume';
+  /** IANA timezone the buckets are computed in (truthful-data provenance). */
+  timeZone: string;
+  dayOfWeekConvention: string;
+  total: number;
+  /** Marginal counts per day of week (length 7, index 0 = Sunday). */
+  byDayOfWeek: number[];
+  /** Marginal counts per hour of day (length 24, index 0 = midnight). */
+  byHour: number[];
+  /** The full `grid[dayOfWeek][hour]` (7×24) of stream counts, Sunday-indexed. */
+  grid: number[][];
+}
+
+/**
+ * Adapt the snapshot payload to the existing `ActivityHeatmap` view-model so the
+ * dashboard heatmap renders from the curated snapshot instead of deriving over the
+ * whole dataset on render (UI_SPEC §3.4, "extend/point it at the snapshot").
+ *
+ * Two shape differences are reconciled here:
+ *   - **Day index.** The snapshot is `0=Sunday … 6=Saturday` (JS `getDay()`); the
+ *     component is `0=Monday … 6=Sunday`. `snapshotDay = (weekday + 1) % 7`.
+ *   - **Metric.** The snapshot is stream *volume* only — it carries no live-minutes
+ *     — so `liveMinutes` is 0 and `maxLiveMinutes` is 0. The component reads the
+ *     latter to hide the minutes metric, so no "0 minutes" is ever shown (the
+ *     dashboard's airtime view lives in the Airtime Leaderboard).
+ */
+export function activityHeatmapFromSnapshot(payload: ActivityHeatmapPayload): ActivityHeatmap {
+  const cells: HeatmapCell[] = [];
+  let maxStreamCount = 0;
+  for (let weekday = 0; weekday < DAYS_PER_WEEK; weekday += 1) {
+    const snapshotDay = (weekday + 1) % DAYS_PER_WEEK; // Mon=0..Sun=6 → Sun=0..Sat=6
+    const row = payload.grid[snapshotDay] ?? [];
+    for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
+      const streamCount = row[hour] ?? 0;
+      if (streamCount > maxStreamCount) maxStreamCount = streamCount;
+      cells.push({ weekday, hour, streamCount, liveMinutes: 0 });
+    }
+  }
+  return { cells, maxStreamCount, maxLiveMinutes: 0, utcOffsetMinutes: JST_OFFSET_MINUTES };
+}

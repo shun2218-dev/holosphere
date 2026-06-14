@@ -4,9 +4,11 @@ import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
+import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { InfoTooltip } from '@/components/InfoTooltip/InfoTooltip';
-import { getDataset } from '@/db/queries';
+import { getAnalyticsSnapshots, getDataset } from '@/db/queries';
+import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
 import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
 import { buildCategoryTrends } from '@/domain/category-trends';
 import { buildActivityHeatmap } from '@/domain/heatmap';
@@ -34,6 +36,11 @@ const cardClass = 'rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6
 const headingClass = 'mb-1 text-xl font-semibold';
 const subClass = 'mb-6 text-sm text-white/50';
 
+/** Replace `{token}` placeholders in a dictionary string. */
+function fillTemplate(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+}
+
 export default async function AnalyticsPage({ params }: PageParams) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
@@ -46,12 +53,31 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // aggregates, never the raw stream rows — props to a client component are
   // serialized into the page payload, and at ~70k streams the raw rows once
   // bloated this page's prerendered HTML to ~23MB.
-  const { talents: roster, streams } = await getDataset();
+  const [{ talents: roster, streams }, snapshots] = await Promise.all([
+    getDataset(),
+    getAnalyticsSnapshots(),
+  ]);
   // Resolve display names for the active locale here, per request and outside the
   // cached read, so the localized name flows through the leaderboard and the
   // celebration calendar without touching the pure builders or client components.
   const talents = localizeTalentNames(roster, locale);
-  const heatmap = buildActivityHeatmap(streams);
+  // The Activity Heatmap now reads the curated `activity_heatmap` snapshot (UI_SPEC
+  // §3.4) — a precomputed JSONB row, not a per-render whole-dataset derivation —
+  // falling back to the in-memory build only if the snapshot is ever absent.
+  const heatmap = snapshots.activityHeatmap
+    ? activityHeatmapFromSnapshot(snapshots.activityHeatmap)
+    : buildActivityHeatmap(streams);
+  const engagement = buildEngagementBars(snapshots.tagEngagement);
+  const heatmapAsOf =
+    snapshots.activityHeatmap && snapshots.computedAt
+      ? fillTemplate(t.liveClock.dataAsOf, {
+          date: new Intl.DateTimeFormat(locale, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          }).format(new Date(snapshots.computedAt)),
+        })
+      : null;
   const trendsByGranularity = {
     week: buildCategoryTrends(streams, 'week'),
     month: buildCategoryTrends(streams, 'month'),
@@ -82,6 +108,11 @@ export default async function AnalyticsPage({ params }: PageParams) {
           </div>
           <p className={subClass}>{t.liveClock.sub}</p>
           <ActivityHeatmap heatmap={heatmap} />
+          {heatmapAsOf && (
+            <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
+              {heatmapAsOf}
+            </p>
+          )}
         </article>
 
         <article className={`${cardClass} lg:col-span-2`}>
@@ -100,6 +131,27 @@ export default async function AnalyticsPage({ params }: PageParams) {
           </div>
           <p className={subClass}>{t.categoryTrends.sub}</p>
           <GameCategoryTrends trendsByGranularity={trendsByGranularity} />
+        </article>
+
+        <article className={`${cardClass} lg:col-span-2`}>
+          <div className="flex items-center gap-2">
+            <h2 className={headingClass}>{t.engagement.heading}</h2>
+            <InfoTooltip label={t.engagement.tooltipLabel}>
+              <p className="mb-2 text-sm font-semibold text-white">{t.engagement.tooltipTitle}</p>
+              <ul className="space-y-1.5">
+                <li>{t.engagement.bullet1}</li>
+                <li>{t.engagement.bullet2}</li>
+                <li>{t.engagement.bullet3}</li>
+              </ul>
+            </InfoTooltip>
+          </div>
+          <p className={subClass}>{t.engagement.sub}</p>
+          <EngagementByTag
+            layout={engagement}
+            computedAt={snapshots.computedAt}
+            labels={dict.engagementByTag}
+            locale={locale}
+          />
         </article>
 
         <article className={cardClass}>
