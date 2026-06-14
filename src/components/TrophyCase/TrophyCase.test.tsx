@@ -65,4 +65,16 @@ describe('<TrophyCase />', () => {
     render(<TrophyCase milestones={milestones} />);
     expect(screen.getByTestId('trophy-case-as-of')).toHaveTextContent(/Data as of/i);
   });
+
+  it('renders a Share button per card only when a talent name is supplied', () => {
+    const { rerender } = render(<TrophyCase milestones={milestones} />);
+    // No talent name → no share affordance (standalone usage stays minimal).
+    expect(screen.queryByTestId('trophy-share-most_viewed_stream')).not.toBeInTheDocument();
+
+    rerender(<TrophyCase milestones={milestones} talentName="Pekora" />);
+    expect(screen.getByTestId('trophy-share-most_viewed_stream')).toBeInTheDocument();
+    expect(screen.getByTestId('trophy-share-nth_game_stream')).toBeInTheDocument();
+    // Accessible name references the milestone it shares.
+    expect(screen.getByRole('button', { name: /Share .*Most-viewed stream/i })).toBeInTheDocument();
+  });
 });

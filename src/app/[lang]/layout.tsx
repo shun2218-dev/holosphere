@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { getSiteUrl } from '@/site';
 
 import '../globals.css';
 
@@ -37,6 +38,9 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   if (!isLocale(lang)) return {};
   const dict = await getDictionary(lang);
   return {
+    // Resolve relative metadata URLs (notably the per-talent OG image) against the
+    // absolute site origin so crawlers fetch them correctly.
+    metadataBase: new URL(getSiteUrl()),
     title: dict.meta.rootTitle,
     description: dict.meta.rootDescription,
     // Self-canonical + hreflang map (en, ja, x-default) so search engines pair

@@ -119,7 +119,10 @@
     "views": "views",
     "achieved": "Achieved {date}",
     "watchStream": "Watch the stream",
-    "ariaGroup": "Milestones"
+    "ariaGroup": "Milestones",
+    "share": "Share",
+    "shareAria": "Share “{label}”",
+    "shareText": "{name} — {label}"
   },
   "wordCloud": {
     "empty": "No recurring title themes yet — they'll appear as more streams are tagged.",
@@ -162,7 +165,8 @@
     "tableCaption": "Tracked totals and view velocity by date",
     "colDate": "Date",
     "summary": "+{gained} views across {videos} streams over {days} days",
-    "dataAsOf": "Data as of {date}"
+    "dataAsOf": "Data as of {date}",
+    "sparklineAria": "Recent view-growth trend"
   },
   "celebrationCalendar": {
     "loading": "Loading celebrations…",
