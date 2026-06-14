@@ -5,9 +5,15 @@ import { Suspense } from 'react';
 
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
+import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
-import { getTalentMilestones, getTalentPageData, getTalentTerms } from '@/db/queries';
+import {
+  getTalentGrowth,
+  getTalentMilestones,
+  getTalentPageData,
+  getTalentTerms,
+} from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
@@ -93,10 +99,11 @@ async function TalentAnalytics({ params }: PageParams) {
   // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
   // and every component receives pre-aggregated, serializable props — never raw
   // stream rows.
-  const [data, milestones, terms] = await Promise.all([
+  const [data, milestones, terms, growth] = await Promise.all([
     getTalentPageData(talentId, locale),
     getTalentMilestones(talentId),
     getTalentTerms(talentId),
+    getTalentGrowth(talentId),
   ]);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
@@ -242,6 +249,16 @@ async function TalentAnalytics({ params }: PageParams) {
               {fill(t.activitySub, { name: talent.name })}
             </p>
             <GameCategoryTrends trendsByGranularity={hostedTrends} />
+          </article>
+
+          {/* Growth & trends (UI_SPEC §3.6) — desktop-only: the rich Recharts view is
+              for Persona B's larger screen, and hiding the section below `lg` is the
+              outer half of the bundle guardrail (the loader's matchMedia gate is the
+              load-bearing half — it stops the chart JS being fetched on mobile). */}
+          <article className={`${cardClass} hidden lg:col-span-2 lg:block`}>
+            <h2 className="mb-1 text-xl font-semibold">{t.growthHeading}</h2>
+            <p className="mb-4 text-sm text-white/50">{fill(t.growthSub, { name: talent.name })}</p>
+            <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
           </article>
 
           <article className={cardClass}>

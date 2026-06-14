@@ -8,6 +8,7 @@
  */
 
 import type { ActivityHeatmapPayload, TagEngagementPayload } from '@/domain/analytics';
+import type { GrowthSample } from '@/domain/growth';
 import {
   GENERATIONS,
   type GenerationId,
@@ -144,6 +145,31 @@ function asTermLang(value: string): TermLang {
 
 export function toTermFrequency(row: TermRow): TermFrequency {
   return { term: row.term, lang: asTermLang(row.lang), count: row.count };
+}
+
+/** Structural shape of a `video_stats_history` row (decoupled from Drizzle). */
+export interface GrowthSampleRow {
+  videoId: string;
+  capturedAt: Date;
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+}
+
+/**
+ * Map one append-only history reading into the pure builder's input. `captured_at`
+ * (a DB `Date`) becomes an ISO string so the value crosses the `use cache` / RSC
+ * boundary cleanly; the hideable `like`/`comment` counts stay nullable so a hidden
+ * count is never coerced to 0 (UI_SPEC principle 3 / R6).
+ */
+export function toGrowthSample(row: GrowthSampleRow): GrowthSample {
+  return {
+    videoId: row.videoId,
+    capturedAt: row.capturedAt.toISOString(),
+    viewCount: row.viewCount,
+    likeCount: row.likeCount,
+    commentCount: row.commentCount,
+  };
 }
 
 /** Structural shape of an `analytics_snapshots` row (decoupled from Drizzle). */

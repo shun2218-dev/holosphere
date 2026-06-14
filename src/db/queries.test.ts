@@ -15,6 +15,7 @@ const dbMock = vi.hoisted(() => ({
   talentsFindFirst: vi.fn(),
   streamsFindMany: vi.fn(),
   streamParticipantsFindMany: vi.fn(),
+  videoStatsHistoryFindMany: vi.fn(),
 }));
 vi.mock('@/db/client', () => ({
   db: {
@@ -22,11 +23,12 @@ vi.mock('@/db/client', () => ({
       talents: { findMany: dbMock.talentsFindMany, findFirst: dbMock.talentsFindFirst },
       streams: { findMany: dbMock.streamsFindMany },
       streamParticipants: { findMany: dbMock.streamParticipantsFindMany },
+      videoStatsHistory: { findMany: dbMock.videoStatsHistoryFindMany },
     },
   },
 }));
 
-import { getDataset, getStreams, getTalentPageData, getTalents } from './queries';
+import { getDataset, getStreams, getTalentGrowth, getTalentPageData, getTalents } from './queries';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -188,5 +190,56 @@ describe('getTalentPageData', () => {
 
     expect(data.profile.talent.name).toBe('兎田ぺこら');
     expect(data.profile.collaborators[0]?.name).toBe('宝鐘マリン');
+  });
+});
+
+describe('getTalentGrowth', () => {
+  it('returns an empty series without touching history when the talent hosts nothing', async () => {
+    dbMock.streamsFindMany.mockResolvedValue([]);
+
+    const series = await getTalentGrowth('pekora');
+
+    expect(series.hasData).toBe(false);
+    expect(series.points).toEqual([]);
+    expect(dbMock.videoStatsHistoryFindMany).not.toHaveBeenCalled();
+    // Scoped, per-talent cache tags (no whole-table tag).
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'talent:pekora');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('aggregates the scoped history rows into a derived growth series', async () => {
+    dbMock.streamsFindMany.mockResolvedValue([{ id: 'vid-1' }, { id: 'vid-2' }]);
+    // Newest-first, as the query orders them; the builder re-sorts ascending.
+    dbMock.videoStatsHistoryFindMany.mockResolvedValue([
+      {
+        videoId: 'vid-1',
+        capturedAt: new Date('2024-03-03T06:00:00Z'),
+        viewCount: 130,
+        likeCount: null,
+        commentCount: null,
+      },
+      {
+        videoId: 'vid-2',
+        capturedAt: new Date('2024-03-02T06:00:00Z'),
+        viewCount: 50,
+        likeCount: null,
+        commentCount: null,
+      },
+      {
+        videoId: 'vid-1',
+        capturedAt: new Date('2024-03-01T06:00:00Z'),
+        viewCount: 100,
+        likeCount: null,
+        commentCount: null,
+      },
+    ]);
+
+    const series = await getTalentGrowth('pekora');
+
+    expect(series.videoCount).toBe(2);
+    expect(series.hasData).toBe(true);
+    expect(series.points.map((p) => p.date)).toEqual(['2024-03-01', '2024-03-02', '2024-03-03']);
+    // Carry-forward aggregate on the final day: vid-1 (130) + vid-2 (50, carried).
+    expect(series.latestViews).toBe(180);
   });
 });
