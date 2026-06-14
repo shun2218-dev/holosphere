@@ -6,7 +6,9 @@ import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
-import { InfoTooltip } from '@/components/InfoTooltip/InfoTooltip';
+import { DashboardCard } from '@/components/ui/DashboardCard';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { getAnalyticsSnapshots, getDataset } from '@/db/queries';
 import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
 import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
@@ -16,6 +18,7 @@ import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
+import { fillTemplate } from '@/utils/template';
 
 interface PageParams {
   params: Promise<{ lang: string }>;
@@ -30,15 +33,6 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     description: dict.meta.analyticsDescription,
     alternates: localeAlternates(locale, '/analytics'),
   };
-}
-
-const cardClass = 'rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6 lg:p-8';
-const headingClass = 'mb-1 text-xl font-semibold';
-const subClass = 'mb-6 text-sm text-white/50';
-
-/** Replace `{token}` placeholders in a dictionary string. */
-function fillTemplate(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
 }
 
 export default async function AnalyticsPage({ params }: PageParams) {
@@ -87,105 +81,126 @@ export default async function AnalyticsPage({ params }: PageParams) {
   const leaderboard = buildAirtimeLeaderboard(talents, streams);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 bg-[#0b0b14] px-4 py-8 text-white sm:gap-12 sm:px-6 sm:py-12">
-      <header className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t.title}</h1>
-        <p className="max-w-2xl text-white/60">{t.intro}</p>
-      </header>
+    <PageContainer>
+      <PageHeader title={t.title} intro={t.intro} />
 
-      <section className="grid gap-6 sm:gap-8 lg:grid-cols-2" aria-label="Analytics dashboards">
-        <article className={`${cardClass} lg:col-span-2`}>
-          <div className="flex items-center gap-2">
-            <h2 className={headingClass}>{t.liveClock.heading}</h2>
-            <InfoTooltip label={t.liveClock.tooltipLabel}>
-              <p className="mb-2 text-sm font-semibold text-white">{t.liveClock.tooltipTitle}</p>
-              <ul className="space-y-1.5">
-                <li>{t.liveClock.bullet1}</li>
-                <li>{t.liveClock.bullet2}</li>
-                <li>{t.liveClock.bullet3}</li>
-              </ul>
-            </InfoTooltip>
-          </div>
-          <p className={subClass}>{t.liveClock.sub}</p>
+      <section
+        className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2"
+        aria-label="Analytics dashboards"
+      >
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.liveClock.heading}
+          sub={t.liveClock.sub}
+          tooltip={{
+            label: t.liveClock.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">{t.liveClock.tooltipTitle}</p>
+                <ul className="space-y-1.5">
+                  <li>{t.liveClock.bullet1}</li>
+                  <li>{t.liveClock.bullet2}</li>
+                  <li>{t.liveClock.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
           <ActivityHeatmap heatmap={heatmap} />
           {heatmapAsOf && (
             <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
               {heatmapAsOf}
             </p>
           )}
-        </article>
+        </DashboardCard>
 
-        <article className={`${cardClass} lg:col-span-2`}>
-          <div className="flex items-center gap-2">
-            <h2 className={headingClass}>{t.categoryTrends.heading}</h2>
-            <InfoTooltip label={t.categoryTrends.tooltipLabel}>
-              <p className="mb-2 text-sm font-semibold text-white">
-                {t.categoryTrends.tooltipTitle}
-              </p>
-              <ul className="space-y-1.5">
-                <li>{t.categoryTrends.bullet1}</li>
-                <li>{t.categoryTrends.bullet2}</li>
-                <li>{t.categoryTrends.bullet3}</li>
-              </ul>
-            </InfoTooltip>
-          </div>
-          <p className={subClass}>{t.categoryTrends.sub}</p>
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.categoryTrends.heading}
+          sub={t.categoryTrends.sub}
+          tooltip={{
+            label: t.categoryTrends.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">
+                  {t.categoryTrends.tooltipTitle}
+                </p>
+                <ul className="space-y-1.5">
+                  <li>{t.categoryTrends.bullet1}</li>
+                  <li>{t.categoryTrends.bullet2}</li>
+                  <li>{t.categoryTrends.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
           <GameCategoryTrends trendsByGranularity={trendsByGranularity} />
-        </article>
+        </DashboardCard>
 
-        <article className={`${cardClass} lg:col-span-2`}>
-          <div className="flex items-center gap-2">
-            <h2 className={headingClass}>{t.engagement.heading}</h2>
-            <InfoTooltip label={t.engagement.tooltipLabel}>
-              <p className="mb-2 text-sm font-semibold text-white">{t.engagement.tooltipTitle}</p>
-              <ul className="space-y-1.5">
-                <li>{t.engagement.bullet1}</li>
-                <li>{t.engagement.bullet2}</li>
-                <li>{t.engagement.bullet3}</li>
-              </ul>
-            </InfoTooltip>
-          </div>
-          <p className={subClass}>{t.engagement.sub}</p>
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.engagement.heading}
+          sub={t.engagement.sub}
+          tooltip={{
+            label: t.engagement.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">{t.engagement.tooltipTitle}</p>
+                <ul className="space-y-1.5">
+                  <li>{t.engagement.bullet1}</li>
+                  <li>{t.engagement.bullet2}</li>
+                  <li>{t.engagement.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
           <EngagementByTag
             layout={engagement}
             computedAt={snapshots.computedAt}
             labels={dict.engagementByTag}
             locale={locale}
           />
-        </article>
+        </DashboardCard>
 
-        <article className={cardClass}>
-          <div className="flex items-center gap-2">
-            <h2 className={headingClass}>{t.crossBranch.heading}</h2>
-            <InfoTooltip label={t.crossBranch.tooltipLabel}>
-              <p className="mb-2 text-sm font-semibold text-white">{t.crossBranch.tooltipTitle}</p>
-              <ul className="space-y-1.5">
-                <li>{t.crossBranch.bullet1}</li>
-                <li>{t.crossBranch.bullet2}</li>
-                <li>{t.crossBranch.bullet3}</li>
-              </ul>
-            </InfoTooltip>
-          </div>
-          <p className={subClass}>{t.crossBranch.sub}</p>
+        <DashboardCard
+          heading={t.crossBranch.heading}
+          sub={t.crossBranch.sub}
+          tooltip={{
+            label: t.crossBranch.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">
+                  {t.crossBranch.tooltipTitle}
+                </p>
+                <ul className="space-y-1.5">
+                  <li>{t.crossBranch.bullet1}</li>
+                  <li>{t.crossBranch.bullet2}</li>
+                  <li>{t.crossBranch.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
           <BranchMatrix matrixByYear={matrixByYear} />
-        </article>
+        </DashboardCard>
 
-        <article className={cardClass}>
-          <h2 className={headingClass}>{t.celebrations.heading}</h2>
-          <p className={subClass}>{t.celebrations.sub}</p>
+        <DashboardCard heading={t.celebrations.heading} sub={t.celebrations.sub}>
           <CelebrationCalendar
             talents={talents}
             labels={dict.celebrationCalendar}
             locale={locale}
           />
-        </article>
+        </DashboardCard>
 
-        <article className={`${cardClass} lg:col-span-2`}>
-          <h2 className={headingClass}>{t.leaderboard.heading}</h2>
-          <p className={subClass}>{t.leaderboard.sub}</p>
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.leaderboard.heading}
+          sub={t.leaderboard.sub}
+        >
           <AirtimeLeaderboard entries={leaderboard} />
-        </article>
+        </DashboardCard>
       </section>
-    </main>
+    </PageContainer>
   );
 }
