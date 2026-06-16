@@ -45,7 +45,7 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
 | `search.list` | **100** | up to 50 | ❌ **BANNED** — never use |
 
 **Worked example (metrics sweep):** ~10,000 videos ÷ 50 per call = **200 calls = 200
-units**. Even run **every 6 hours** (4×/day) that is **800 units/day** — well under 10,000.
+units**. Even run **every 12 hours** (2×/day) that is **400 units/day** — well under 10,000.
 
 ---
 

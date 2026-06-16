@@ -11,6 +11,46 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-06-17
+
+A CI/automation release: a new weekly tag-normalization batch, a reliability +
+performance fix to the metrics sweep, and scheduler cadence tuning to fit the
+GitHub **Free** Actions-minute budget. No application, schema, or page-rendering
+changes.
+
+### Added
+
+- **Weekly tag-normalization batch** (#103, #104). The deep tag normalization in
+  `src/scripts/normalize-tags.ts` (folding spelling variants — `マイクラ` /
+  `マインクラフト` → `Minecraft`, width/casing `ＷＮＦ` → `WNF` — and turning recurring
+  `【…】` series into tags) previously ran only as a manual local CLI, so topical
+  sub-tags re-fragmented as the LLM ingested new streams. A new `normalize-tags.yml`
+  workflow now runs it every Sunday 02:00 UTC (no YouTube key, `PROD_POSTGRES_URL`
+  only), mirroring `refresh-analytics.yml`. The script is non-destructive and
+  idempotent (rebuilds `tags` from `raw_tags`); a `workflow_dispatch` `dry_run`
+  input runs `--dry-run` for a safe verification before the schedule takes over.
+
+### Changed
+
+- **Metrics sweep is now concurrent and staleness-ordered** (#105, #106).
+  `refresh-metrics.ts` processed ~90k streams / ~1,806 batches sequentially in
+  `ORDER BY id`, which took ~30 min and was cancelled at the 30-min job timeout —
+  and because the order was deterministic from the head, the tail of the roster
+  never received metrics. It now processes batches with bounded concurrency
+  (`METRICS_CONCURRENCY`, default 8) via a shared-cursor worker pool (~5 min full
+  sweep; batches partition the id space so concurrent persists touch disjoint
+  rows), and orders ids by staleness (`video_stats.fetched_at ASC NULLS FIRST`) so
+  a capped or quota-aborted run still advances toward full coverage. The
+  hard-quota abort and threshold-breach exit codes are preserved.
+- **Scheduler cadences tuned for the GitHub Free Actions-minute budget**
+  (2,000 min/month) (#106). `refresh-metrics.yml` `0 */6` → `0 */12` (every 12h;
+  ~300 min/month) and `incremental-ingest.yml` `*/20` → `0 */2` (every 2h; GitHub
+  already throttled the `*/20` schedule to ~16×/day, so this bounds the budget at
+  ~1,080 min/month with ≤2-hour discovery latency). The metrics quota cost is
+  unchanged (per call, not per second). Docs (README, ARCHITECTURE,
+  YOUTUBE_ANALYTICS_SPEC, YOUTUBE_API_RULES, incremental-ingestion-design) updated
+  to match.
+
 ## [1.7.1] - 2026-06-17
 
 A CI-only patch release. No application, schema, or YouTube-API changes.

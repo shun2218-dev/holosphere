@@ -154,7 +154,7 @@ spec are tagged **→ R#** (requirement number from §4).
 
 | # | Requirement | Driver |
 | --- | --- | --- |
-| **R1** | Median lag (stream end → row visible) ≤ ~30 min. Cadence **every 15–30 min**; quota is not the binding constraint. | PM, Infra, Data |
+| **R1** | Median lag (stream end → row visible) ≤ ~30 min. Cadence **every 15–30 min**; quota is not the binding constraint. _(Relaxed to **every 2h** in v1.8.0: GitHub throttled the `*/20` schedule to ~16×/day in practice, and the GitHub **Free** Actions-minute budget — not freshness — became the binding constraint.)_ | PM, Infra, Data |
 | **R2** | No new paid/always-on infrastructure if avoidable. | PM, Infra |
 | **R3** | Reuse `/api/ingestion/channels` + `/api/ingestion/poll` unchanged; the scheduler is the only substantial new piece. Primary = GitHub Actions; alt = Vercel Cron (Pro). | Backend, Infra |
 | **R4** | Each invocation is small, stateless, and bounded; channels are processed via **fan-out**, not one synchronous mega-request. Overlapping runs must be safe. | Backend, Infra |

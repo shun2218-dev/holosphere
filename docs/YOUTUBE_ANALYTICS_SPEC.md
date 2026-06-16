@@ -338,7 +338,7 @@ Actions Node runner with no serverless time limit, mirroring
 
 | Property | Value |
 | --- | --- |
-| Schedule | `cron: '0 */6 * * *'` (every 6h) + `workflow_dispatch` |
+| Schedule | `cron: '0 */12 * * *'` (every 12h) + `workflow_dispatch` |
 | Step | `npx tsx src/scripts/refresh-metrics.ts` |
 | API | `videos.list?part=statistics`, **batch ≤50 ids/call** (1 unit) |
 | Write | UPSERT `video_stats`; (Phase 2) append `video_stats_history` on delta |
@@ -397,14 +397,15 @@ The analytics job needs only `PROD_POSTGRES_URL` (no YouTube key).
 Let **N** = total videos in `streams`. `videos.list` is **1 unit per ≤50 ids**, so a
 full sweep costs `ceil(N / 50)` units.
 
-| Roster size N | Units/sweep | Sweeps/day (every 6h) | Units/day | % of 10k quota |
+| Roster size N | Units/sweep | Sweeps/day (every 12h) | Units/day | % of 10k quota |
 | --- | --- | --- | --- | --- |
-| 2,000 | 40 | 4 | 160 | 1.6% |
-| 10,000 | 200 | 4 | 800 | 8% |
-| 10,000 | 200 | 24 (hourly, if ever) | 4,800 | 48% |
+| 2,000 | 40 | 2 | 80 | 0.8% |
+| 10,000 | 200 | 2 | 400 | 4% |
+| 90,000 | 1,800 | 2 | 3,600 | 36% |
 
-Even an hourly full sweep of 10k videos fits. The analytics job adds **0 units**.
-Quota is not a constraint; 6h is chosen for freshness, not cost.
+Even the ~90k-stream roster at 12h fits comfortably. The analytics job adds **0
+units**. Quota is not the binding constraint; the cadence is set to fit the GitHub
+**Free** Actions-minute budget (the sweep runs ~5 min with bounded concurrency).
 
 ### 6.2 Storage (the budget we actually manage)
 
