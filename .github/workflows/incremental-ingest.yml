@@ -4,7 +4,7 @@
 # GET /api/ingestion/channels → loop → POST /api/ingestion/poll per channel.
 # GitHub Actions is the scheduler because the project is on the Vercel Hobby
 # plan, where Vercel Cron runs at most once per day — far too coarse for the
-# ~20-minute freshness target. All real work (RSS dedup, hydration, Gemini
+# ~2-hour freshness target. All real work (RSS dedup, hydration, Gemini
 # extraction, validation, upsert, cache revalidation) happens server-side in the
 # poll endpoint; this job is a thin, secretless-codebase trigger (no checkout).
 #
@@ -24,9 +24,13 @@ name: Incremental ingest
 
 on:
   schedule:
-    # Every 20 minutes — within the 15–30 min freshness target (R1). GitHub cron
-    # is best-effort; a tick can lag several minutes under load, which is fine.
-    - cron: '*/20 * * * *'
+    # Every 2 hours. GitHub throttles high-frequency private-repo schedules anyway
+    # (a `*/20` cron was firing only ~16×/day in practice), so this makes the cadence
+    # explicit and bounds the GitHub Free Actions-minute budget (2,000/month). A
+    # ≤2-hour discovery latency is fine for an archive/stats site — RSS (latest ~15
+    # per channel) plus the weekly catch-up sweep cover any gap. GitHub cron is
+    # best-effort; a tick can lag under load, which is harmless (polls are idempotent).
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 # Never overlap two runs (R4). Polls are idempotent and the dedup gate makes
