@@ -127,7 +127,7 @@ Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 
 New finished streams are picked up automatically by a **GitHub Actions
 scheduler** ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
-every 20 minutes): it GETs `/api/ingestion/channels` and then POSTs
+every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
 `/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
 (parallel polls would stampede the Vercel Hobby function limits and the Postgres
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
