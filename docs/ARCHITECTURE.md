@@ -35,7 +35,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`), dashboard (`/[lang]/analytics`), talent detail (`/[lang]/analytics/[talentId]`). |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). Today: locale negotiation/redirect only. |
-| **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 20 min, `catchup-sweep.yml` weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` + `normalize-tags.yml` nightly/weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
 Key configuration facts:
 
@@ -405,7 +405,7 @@ just-ingested videos is wanted.
 ### 6.4 Job flow (Option B)
 
 ```
-.github/workflows/refresh-metrics.yml   (schedule: e.g. "0 */6 * * *" — every 6h; quota is cheap)
+.github/workflows/refresh-metrics.yml   (schedule: "0 */12 * * *" — every 12h; ~5 min bounded-concurrency sweep)
   └─ job: refresh
        1. checkout + setup Node + npm ci
        2. npx tsx src/scripts/refresh-metrics.ts
