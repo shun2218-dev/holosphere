@@ -1,15 +1,16 @@
 # Phase 1 metrics snapshot sweep (YOUTUBE_ANALYTICS_SPEC.md §5.1).
 #
-# Every 6 hours, refresh the latest engagement counts (views / likes / comments)
+# Every 12 hours, refresh the latest engagement counts (views / likes / comments)
 # for every stream into `video_stats`. Script-driven (Option B): runs in the
 # Actions Node runner with no serverless time limit, mirroring catchup-sweep.yml.
-# All real work — read ids, batch ≤50, `videos.list?part=statistics` (1 unit),
-# UPSERT — lives in src/scripts/refresh-metrics.ts; this job is the scheduler.
+# All real work — read ids (stalest first), batch ≤50, `videos.list?part=statistics`
+# (1 unit), UPSERT — lives in src/scripts/refresh-metrics.ts, processed with bounded
+# concurrency so a full sweep takes ~5 min; this job is just the scheduler.
 #
 # Quota: a full sweep of N videos costs ceil(N / 50) units (1 unit / ≤50 ids). The
-# real roster is ~83.5k streams → ~1,671 units/sweep → ~6.7k units/day at this
-# 6-hourly cadence, well under the 10,000/day ceiling. `search.list` is never used
-# (see docs/YOUTUBE_API_RULES.md). Mirrors the quota note in refresh-metrics.ts.
+# real roster is ~90k streams → ~1,806 units/sweep → ~3.6k units/day at this 12-hourly
+# cadence, well under the 10,000/day ceiling. `search.list` is never used (see
+# docs/YOUTUBE_API_RULES.md). Mirrors the quota note in refresh-metrics.ts.
 #
 # NOTE: scheduled workflows only run from the repository's DEFAULT branch (`main`,
 # the production branch the roster tracks). This file does not begin firing until
@@ -22,9 +23,11 @@ name: Refresh metrics
 
 on:
   schedule:
-    # Every 6 hours (00:00 / 06:00 / 12:00 / 18:00 UTC) — chosen for freshness, not
-    # cost; quota is a non-issue. The 00:00 run precedes the nightly analytics job.
-    - cron: '0 */6 * * *'
+    # Every 12 hours (00:00 / 12:00 UTC). The sweep is now ~5 min (concurrent), so
+    # quota is a non-issue; the cadence is capped at 2/day to stay well inside the
+    # GitHub Free Actions-minute budget (2,000/month). The 00:00 run still precedes
+    # the 00:30 nightly analytics job so the derived aggregates read fresh counts.
+    - cron: '0 */12 * * *'
   workflow_dispatch:
 
 # Never overlap two sweeps. UPSERTs are idempotent so overlap is harmless data-wise,
