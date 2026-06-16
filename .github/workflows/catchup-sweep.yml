@@ -31,6 +31,11 @@ permissions: {}
 jobs:
   sweep:
     runs-on: ubuntu-latest
+    # `actions/checkout` needs read access to clone this PRIVATE repo. The
+    # workflow-level `permissions: {}` denies every scope (least privilege), so
+    # without this opt-in the clone 404s ("Repository not found").
+    permissions:
+      contents: read
     # Generous: paging ~73 channels' full upload history is thousands of cheap
     # YouTube calls even when the dedup gate skips every video.
     timeout-minutes: 300

@@ -39,6 +39,12 @@ permissions: {}
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    # `actions/checkout` needs read access to clone this PRIVATE repo. The
+    # workflow-level `permissions: {}` denies every scope (least privilege), so
+    # without this opt-in the clone 404s ("Repository not found"). No other scope
+    # is needed — this job only reads code and writes to Postgres.
+    permissions:
+      contents: read
     # A full sweep is a few dozen cheap `videos.list` calls; 30 min is generous.
     timeout-minutes: 30
     env:
