@@ -11,6 +11,24 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-06-17
+
+A CI-only patch release. No application, schema, or YouTube-API changes.
+
+### Fixed
+
+- **Scheduled checkout jobs could not clone the private repo** (#99, #100). The
+  **Refresh metrics**, **Refresh analytics**, and **Catch-up sweep** workflows
+  set `permissions: {}` at the workflow level, which sets every `GITHUB_TOKEN`
+  scope to `none` — including `contents: read`. On a private repository
+  `actions/checkout` cannot clone without `contents: read`, and GitHub masks the
+  403 as a `404 "Repository not found"`, so all three failed at the checkout step
+  on every scheduled run since they began firing from `main`
+  (`Incremental ingest` was unaffected — it does no checkout). Each checkout job
+  now declares job-level `permissions: { contents: read }`, keeping the deny-all
+  workflow-level default (least privilege) and mirroring the existing
+  `actions: read` override on `catchup-sweep.yml`'s `scheduler-liveness` job.
+
 ## [1.7.0] - 2026-06-14
 
 The **frontend structure, branding & SEO/AIO** release. A structural UI refactor
