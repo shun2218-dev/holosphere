@@ -1,0 +1,82 @@
+# Tag normalization sweep — fold topical sub-tag spelling variants into canonicals.
+#
+# The controlled-vocabulary normaliser (`@/domain/tags`) keeps the MAIN CATEGORY
+# tags clean at ingest time, but the LLM keeps fragmenting free topical sub-tags
+# (`マイクラ` / `マインクラフト` / `Minecraft`; width/casing `ＷＮＦ` / `WNF`) and drops
+# recurring `【…】` series names. There is no ingest-time fix for that drift, so it
+# accumulates as new streams arrive. This job runs the deep, *deterministic* DB-level
+# normalization on a schedule instead of by hand. All real work — snapshot raw_tags,
+# tally the corpus, build the alias map, rewrite — lives in
+# src/scripts/normalize-tags.ts; this job is just the scheduler.
+#
+# Strictly NON-DESTRUCTIVE and idempotent: the LLM's original output is preserved
+# once in `streams.raw_tags`, and every run rebuilds the canonical `streams.tags`
+# from `raw_tags` through a freshly-built alias map (persisted to `tag_aliases` for
+# audit). Re-running never loses information, so overlapping/repeated runs are safe.
+#
+# Zero YouTube API calls: it reads tags/titles already in the DB and does no external
+# I/O — it needs NO YouTube key, only the Postgres URL. Heavier than the nightly
+# analytics sweep (it scans the whole corpus twice), so it runs WEEKLY, not nightly.
+#
+# NOTE: scheduled workflows only run from the repository's DEFAULT branch (`main`,
+# the production branch the roster tracks). This file does not begin firing until it
+# reaches `main` via a release; `workflow_dispatch` allows manual runs meanwhile.
+#
+# Required configuration:
+#   secrets.PROD_POSTGRES_URL  — production Postgres connection string (rewrite target)
+name: Normalize tags
+
+on:
+  schedule:
+    # Weekly, Sundays at 02:00 UTC. Deliberately clear of the metrics sweep
+    # (00/06/12/18 UTC) and the nightly analytics rebuild (00:30 UTC) so the tag
+    # rewrite never races a reader. Freshly normalized tags are picked up by the
+    # next nightly analytics run; a ≤1-day propagation lag is fine at this cadence.
+    - cron: '0 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Analyse + report only; write nothing (safe verification run)'
+        type: boolean
+        default: false
+
+# Never overlap two sweeps. The rebuild is idempotent so overlap is harmless
+# data-wise, but back-to-back full-corpus rewrites just double the load for no
+# benefit. No cancel: let the in-flight run finish.
+concurrency:
+  group: normalize-tags
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    # `actions/checkout` needs read access to clone this PRIVATE repo. The
+    # workflow-level `permissions: {}` denies every scope (least privilege), so
+    # without this opt-in the clone 404s ("Repository not found"). No other scope
+    # is needed — this job only reads code and writes to Postgres.
+    permissions:
+      contents: read
+    # No external I/O — two chunked full-corpus scans are purely local DB work.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Normalize streams.tags (rebuild from raw_tags via alias map; no YouTube API)
+        env:
+          # The script reads POSTGRES_URL; .env.local does not exist in CI, so the
+          # dotenv load is a no-op and this env var is what it sees. No YouTube key:
+          # this job does no external fetching.
+          POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
+        # A manual dispatch with dry_run=true passes --dry-run (analyse + report, no
+        # writes) for a safe verification run; scheduled runs always write.
+        run: npx tsx src/scripts/normalize-tags.ts ${{ inputs.dry_run && '--dry-run' || '' }}
