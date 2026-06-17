@@ -14,15 +14,18 @@ import { localizeTalentNames } from '@/i18n/talent-name';
 import { db } from './client';
 import {
   type AnalyticsSnapshotsView,
+  type NowRisingView,
   type TalentMilestone,
   toAnalyticsSnapshots,
   toGrowthSample,
+  toNowRising,
   toStream,
   toTalent,
   toTalentMilestone,
   toTermFrequency,
 } from './mappers';
 import {
+  analyticsSnapshots,
   streamParticipants,
   streams,
   talentMilestones,
@@ -330,4 +333,28 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
 
   const rows = await db.query.analyticsSnapshots.findMany();
   return toAnalyticsSnapshots(rows);
+}
+
+/**
+ * The "Now Rising" board (#111) — the curated top-N streams ranked by per-talent
+ * baseline-relative view velocity, read from the single `now_rising` snapshot row the
+ * nightly job UPSERTs. A dedicated read (not folded into {@link getAnalyticsSnapshots})
+ * so the momentum board can be cached and revalidated independently.
+ *
+ * Reads only the precomputed JSONB — never a per-request derivation over
+ * `video_stats_history` (ARCHITECTURE §3); only the curated top-N (id, talent, rate,
+ * z-score, bounded sparkline) is returned, never raw history. Tagged with `ANALYTICS_TAG`
+ * so the nightly UPSERT invalidates it on the next revalidation. Returns an empty board
+ * when the snapshot is absent (the reality until the metrics sweep populates history), so
+ * the component renders its encouraging empty state.
+ */
+export async function getNowRising(): Promise<NowRisingView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'now_rising'),
+  });
+  return toNowRising(row);
 }

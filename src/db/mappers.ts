@@ -7,7 +7,12 @@
  * the contract the visual components depend on.
  */
 
-import type { ActivityHeatmapPayload, TagEngagementPayload } from '@/domain/analytics';
+import type {
+  ActivityHeatmapPayload,
+  NowRisingEntry,
+  NowRisingPayload,
+  TagEngagementPayload,
+} from '@/domain/analytics';
 import type { GrowthSample } from '@/domain/growth';
 import {
   GENERATIONS,
@@ -215,4 +220,31 @@ export function toAnalyticsSnapshots(
   }
 
   return { tagEngagement, activityHeatmap, computedAt: latest ? latest.toISOString() : null };
+}
+
+/**
+ * Serializable "Now Rising" view (#111) — the curated top-N the dedicated cached read
+ * (`getNowRising`) returns and the board renders. `computedAt` carries the "rising as of"
+ * provenance. An absent or shape-mismatched row maps to an empty board so the component
+ * shows its encouraging empty state rather than crashing.
+ */
+export interface NowRisingView {
+  entries: NowRisingEntry[];
+  computedAt: string | null;
+}
+
+/** An empty Now Rising board (no snapshot yet, or a malformed payload). */
+const EMPTY_NOW_RISING: NowRisingView = { entries: [], computedAt: null };
+
+/**
+ * Narrow the `now_rising` snapshot row (the trusted JSONB our own nightly job wrote) to the
+ * view. Validates the `key`/`metric` discriminators and that `entries` is an array before
+ * trusting the payload — a missing/legacy/mismatched row yields the empty board.
+ */
+export function toNowRising(row: AnalyticsSnapshotRow | null | undefined): NowRisingView {
+  if (row?.key !== 'now_rising') return EMPTY_NOW_RISING;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_NOW_RISING;
+  const payload = row.payload as Partial<NowRisingPayload>;
+  if (payload.metric !== 'now_rising' || !Array.isArray(payload.entries)) return EMPTY_NOW_RISING;
+  return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
 }
