@@ -9,10 +9,12 @@
  *                             words, with a detected language bucket.
  *   - `talent_milestones`   — per talent, celebratory personal bests: the most-viewed
  *                             stream and the highest "Nth stream of a game".
- *   - `analytics_snapshots` — whole-dataset curated macro associations (spec §3.6),
- *                             one keyed JSONB row each: `'tag_engagement'` (tag/game →
- *                             median engagement density) and `'activity_heatmap'`
- *                             (day-of-week/hour → stream activity volume).
+ *   - `analytics_snapshots` — whole-dataset curated rollups, one keyed JSONB row each:
+ *                             `'tag_engagement'` (tag/game → median engagement density),
+ *                             `'activity_heatmap'` (day-of-week/hour → stream activity
+ *                             volume), and `'now_rising'` (top-N streams by per-talent
+ *                             baseline-relative view velocity, #111 — read from a separate
+ *                             windowed `video_stats_history` query, not the keyset scan).
  *
  *   1. SELECT talents             — id + generation (→ branch → Latin language).
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
@@ -73,7 +75,9 @@ import {
   finalizeMilestones,
   type MilestoneAccumulator,
 } from './_milestones';
+import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { accumulateTerms, type LatinLang, type TermCount, topTerms } from './_terms';
+import type { VelocitySample } from './_velocity';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
@@ -92,6 +96,19 @@ const MIN_TAG_SAMPLE = 5;
 const TAG_ENGAGEMENT_KEY = 'tag_engagement';
 /** `analytics_snapshots.key` for the day-of-week/hour → activity-volume association. */
 const ACTIVITY_HEATMAP_KEY = 'activity_heatmap';
+/** `analytics_snapshots.key` for the "Now Rising" baseline-relative velocity board (#111). */
+const NOW_RISING_KEY = 'now_rising';
+/**
+ * Recency window (days) for "Now Rising": a video qualifies only if it has a
+ * `video_stats_history` reading within this many days — a long-plateaued stream is not
+ * "rising now". Bounds the history scan to the recently-active catalogue.
+ */
+const NOW_RISING_ACTIVE_DAYS = 3;
+/**
+ * Most-recent history rows fetched per active video — enough for the newest-two view
+ * velocity ({@link buildNowRising} via `computeVelocity`) plus the bounded sparkline series.
+ */
+const NOW_RISING_HISTORY_ROWS = MAX_SPARK_POINTS;
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -133,8 +150,10 @@ interface Counts {
   talentsWithMilestones: number;
   /** Total `talent_milestones` rows UPSERTed. */
   milestonesWritten: number;
-  /** `analytics_snapshots` rows UPSERTed (the curated macro associations). */
+  /** `analytics_snapshots` rows UPSERTed (the curated macro associations + Now Rising). */
   snapshotsWritten: number;
+  /** Streams ranked onto the curated Now Rising board (the top-N kept). */
+  nowRisingRanked: number;
   /** Per-talent term rebuild / milestone UPSERT, or a snapshot UPSERT, that rejected. */
   dbFailed: number;
 }
@@ -191,6 +210,80 @@ async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<
   return total;
 }
 
+/**
+ * One raw `db.execute` row from the Now Rising history query (pg returns int8 as text). A
+ * `type` (not an `interface`) so it carries an implicit index signature and satisfies
+ * `db.execute`'s `Record<string, unknown>` row constraint.
+ */
+type RawHistoryRow = {
+  video_id: string;
+  captured_at: Date | string;
+  view_count: string | null;
+  like_count: string | null;
+  comment_count: string | null;
+  host_id: string;
+  title: string;
+};
+
+/** Coerce a pg int8 column (returned as a string, or null when hidden/absent) to a number. */
+function toNumber(value: string | null): number | null {
+  return value === null ? null : Number(value);
+}
+
+/**
+ * Fetch the recently-active catalogue's last {@link NOW_RISING_HISTORY_ROWS} history rows
+ * per video, grouped into {@link NowRisingVideo}s for the Now Rising ranking.
+ *
+ * A window function (`row_number() OVER (PARTITION BY video_id ORDER BY captured_at DESC)`)
+ * keeps only each video's newest readings; the `active` CTE first restricts to videos with
+ * a sample inside {@link NOW_RISING_ACTIVE_DAYS} so a long-finished stream — which would
+ * have no recent rows — never enters the scan. Both use the `(video_id, captured_at)` PK
+ * index. The recency filter is the job's wall-clock concern (`now()`), kept out of the pure
+ * `_now-rising.ts` so the ranking stays deterministic. Counts arrive as int8 text and are
+ * coerced; a hidden like/comment stays `null`.
+ */
+async function fetchNowRisingInputs(db: Db): Promise<NowRisingVideo[]> {
+  const result = await db.execute<RawHistoryRow>(sql`
+    WITH active AS (
+      SELECT DISTINCT video_id
+      FROM video_stats_history
+      WHERE captured_at >= now() - (${NOW_RISING_ACTIVE_DAYS}::int * interval '1 day')
+    ),
+    ranked AS (
+      SELECT
+        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+      FROM video_stats_history h
+      JOIN active a ON a.video_id = h.video_id
+    )
+    SELECT
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count,
+      s.host_id, s.title
+    FROM ranked r
+    JOIN streams s ON s.id = r.video_id
+    WHERE r.rn <= ${NOW_RISING_HISTORY_ROWS}
+    ORDER BY r.video_id, r.captured_at ASC
+  `);
+
+  // Rows arrive grouped by video_id (ORDER BY video_id, captured_at), so fold consecutive
+  // rows into one video's ascending sample list.
+  const byVideo = new Map<string, NowRisingVideo & { samples: VelocitySample[] }>();
+  for (const row of result.rows) {
+    let video = byVideo.get(row.video_id);
+    if (!video) {
+      video = { videoId: row.video_id, talentId: row.host_id, title: row.title, samples: [] };
+      byVideo.set(row.video_id, video);
+    }
+    video.samples.push({
+      capturedAt: new Date(row.captured_at).toISOString(),
+      viewCount: toNumber(row.view_count),
+      likeCount: toNumber(row.like_count),
+      commentCount: toNumber(row.comment_count),
+    });
+  }
+  return [...byVideo.values()];
+}
+
 async function main(): Promise<void> {
   const connectionString = requireEnv('POSTGRES_URL');
   const maxDbFailed = threshold('MAX_DB_FAILED', 1);
@@ -206,6 +299,7 @@ async function main(): Promise<void> {
     talentsWithMilestones: 0,
     milestonesWritten: 0,
     snapshotsWritten: 0,
+    nowRisingRanked: 0,
     dbFailed: 0,
   };
 
@@ -333,15 +427,24 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log('Refreshing analytics_snapshots (tag engagement + activity heatmap)…');
+    console.log('Building Now Rising board from recent video_stats_history…');
 
-    // UPSERT each curated macro association on the `key` PK — one current row per key,
-    // so a re-run/overlap overwrites in place (idempotent). The payloads are built from
-    // the deterministic finalizers, so an unchanged dataset yields an identical payload.
-    // Per key (not one statement) so one rejected snapshot never abandons the other.
+    // Now Rising reads its own recent-history slice (a separate windowed query — the
+    // single keyset scan above carries only the *latest* counts, not the time-series),
+    // ranks streams by baseline-relative view velocity, and emits the curated top-N.
+    const nowRising = buildNowRising(await fetchNowRisingInputs(db));
+    counts.nowRisingRanked = nowRising.entries.length;
+
+    console.log('Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising)…');
+
+    // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
+    // re-run/overlap overwrites in place (idempotent). The payloads are built from the
+    // deterministic finalizers, so an unchanged dataset yields an identical payload.
+    // Per key (not one statement) so one rejected snapshot never abandons the others.
     const snapshots: { key: string; payload: Record<string, unknown> }[] = [
       { key: TAG_ENGAGEMENT_KEY, payload: finalizeTagEngagement(tagEngagement, MIN_TAG_SAMPLE) },
       { key: ACTIVITY_HEATMAP_KEY, payload: finalizeActivityHeatmap(activityHeatmap) },
+      { key: NOW_RISING_KEY, payload: nowRising },
     ];
     for (const snapshot of snapshots) {
       try {
@@ -367,7 +470,7 @@ async function main(): Promise<void> {
       `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
       `milestonesWritten=${counts.milestonesWritten} snapshotsWritten=${counts.snapshotsWritten} ` +
-      `dbFailed=${counts.dbFailed}`,
+      `nowRisingRanked=${counts.nowRisingRanked} dbFailed=${counts.dbFailed}`,
   );
 
   // Fail the job (and so notify) on a threshold breach — mirrors refresh-metrics.ts.
