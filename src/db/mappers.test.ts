@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type AnalyticsSnapshotRow,
   type MilestoneRow,
   type StreamRow,
   type TalentRow,
   type TermRow,
+  toNowRising,
   toStream,
   toTalent,
   toTalentMilestone,
@@ -115,5 +117,49 @@ describe('toTermFrequency', () => {
 
   it('falls back to "other" for an unrecognised language bucket', () => {
     expect(toTermFrequency({ term: '안녕', lang: 'ko', count: 3 }).lang).toBe('other');
+  });
+});
+
+describe('toNowRising', () => {
+  const entry = {
+    videoId: 'v1',
+    talentId: 'pekora',
+    title: 'breakout stream',
+    viewsPerDay: 1234.5,
+    zScore: 2.1,
+    latestCapturedAt: '2026-06-16T18:00:00Z',
+    spark: [100, null, 400],
+    baselineSize: 5,
+  };
+  const nowRisingRow: AnalyticsSnapshotRow = {
+    key: 'now_rising',
+    payload: {
+      metric: 'now_rising',
+      basis: 'views_per_day_zscore_vs_talent_baseline',
+      minBaselineVideos: 3,
+      topN: 20,
+      entries: [entry],
+    },
+    computedAt: new Date('2026-06-17T05:30:00Z'),
+  };
+
+  it('maps a valid now_rising row to entries + ISO computedAt', () => {
+    const view = toNowRising(nowRisingRow);
+    expect(view.entries).toEqual([entry]);
+    expect(view.computedAt).toBe('2026-06-17T05:30:00.000Z');
+  });
+
+  it('returns an empty board for an absent row', () => {
+    expect(toNowRising(null)).toEqual({ entries: [], computedAt: null });
+    expect(toNowRising(undefined)).toEqual({ entries: [], computedAt: null });
+  });
+
+  it('returns an empty board for a mismatched key, metric, or shape', () => {
+    expect(toNowRising({ ...nowRisingRow, key: 'tag_engagement' }).entries).toEqual([]);
+    expect(
+      toNowRising({ ...nowRisingRow, payload: { metric: 'something_else', entries: [] } }).entries,
+    ).toEqual([]);
+    expect(toNowRising({ ...nowRisingRow, payload: { metric: 'now_rising' } }).entries).toEqual([]);
+    expect(toNowRising({ ...nowRisingRow, payload: null }).entries).toEqual([]);
   });
 });
