@@ -39,6 +39,15 @@
   "analytics": {
     "title": "Analytics",
     "intro": "A window into Hololive's streaming behaviour and social structure — when talents go live, who collaborates across branches, who logs the most airtime, and what to celebrate next. (These views describe activity, not audience size.)",
+    "nowRising": {
+      "heading": "Now Rising",
+      "tooltipLabel": "How to read Now Rising",
+      "tooltipTitle": "What's picking up speed?",
+      "bullet1": "Each stream is scored against its own talent's recent view pace — not against the whole roster — so a smaller oshi can top the board.",
+      "bullet2": "“▲ rising over the last 24h” reflects the latest twice-daily metrics sweep, not a live counter.",
+      "bullet3": "Tap a title to watch the stream on YouTube.",
+      "sub": "Streams gaining views fastest relative to each talent's own recent pace."
+    },
     "liveClock": {
       "heading": "Live-Clock",
       "tooltipLabel": "How to read the Live-Clock",
@@ -148,6 +157,16 @@
     "colSample": "Streams",
     "sample": "{count} streams",
     "minSampleNote": "Games with fewer than {min} streams aren't shown.",
+    "dataAsOf": "Data as of {date}"
+  },
+  "nowRising": {
+    "empty": "Nothing's taking off just yet — momentum appears here as fresh view counts roll in over the next sweeps.",
+    "listAria": "Streams rising fastest relative to each talent's own recent pace",
+    "rising": "▲ rising over the last 24h",
+    "viewsPerDay": "{count} views/day",
+    "rank": "#{rank}",
+    "sparklineAria": "Recent view trend for {title}",
+    "footnote": "Ranked by how much each stream is accelerating versus its own talent's recent pace — so any oshi can rise, not just the biggest.",
     "dataAsOf": "Data as of {date}"
   },
   "growthChart": {
