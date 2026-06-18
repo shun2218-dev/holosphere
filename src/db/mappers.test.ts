@@ -6,6 +6,7 @@ import {
   type StreamRow,
   type TalentRow,
   type TermRow,
+  toFandomPulse,
   toNowRising,
   toStream,
   toTalent,
@@ -161,5 +162,49 @@ describe('toNowRising', () => {
     ).toEqual([]);
     expect(toNowRising({ ...nowRisingRow, payload: { metric: 'now_rising' } }).entries).toEqual([]);
     expect(toNowRising({ ...nowRisingRow, payload: null }).entries).toEqual([]);
+  });
+});
+
+describe('toFandomPulse', () => {
+  const point = {
+    capturedAt: '2026-06-16T17:21:27.330Z',
+    viewsPerDay: 1130,
+    likesPerDay: 31.17,
+    commentsPerDay: 0.8,
+    contributors: 49,
+  };
+  const fandomPulseRow: AnalyticsSnapshotRow = {
+    key: 'fandom_pulse',
+    payload: {
+      metric: 'fandom_pulse',
+      basis: 'sum_views_per_day_across_roster_by_sweep',
+      sweepGapHours: 6,
+      windowSize: 14,
+      points: [point],
+    },
+    computedAt: new Date('2026-06-17T05:30:00Z'),
+  };
+
+  it('maps a valid fandom_pulse row to points + ISO computedAt', () => {
+    const view = toFandomPulse(fandomPulseRow);
+    expect(view.points).toEqual([point]);
+    expect(view.computedAt).toBe('2026-06-17T05:30:00.000Z');
+  });
+
+  it('returns an empty heartbeat for an absent row', () => {
+    expect(toFandomPulse(null)).toEqual({ points: [], computedAt: null });
+    expect(toFandomPulse(undefined)).toEqual({ points: [], computedAt: null });
+  });
+
+  it('returns an empty heartbeat for a mismatched key, metric, or shape', () => {
+    expect(toFandomPulse({ ...fandomPulseRow, key: 'now_rising' }).points).toEqual([]);
+    expect(
+      toFandomPulse({ ...fandomPulseRow, payload: { metric: 'something_else', points: [] } })
+        .points,
+    ).toEqual([]);
+    expect(
+      toFandomPulse({ ...fandomPulseRow, payload: { metric: 'fandom_pulse' } }).points,
+    ).toEqual([]);
+    expect(toFandomPulse({ ...fandomPulseRow, payload: null }).points).toEqual([]);
   });
 });
