@@ -121,7 +121,11 @@
     "wordCloudHeading": "Favourite themes",
     "wordCloudSub": "The words {name} reaches for most in stream titles.",
     "growthHeading": "Growth & trends",
-    "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history."
+    "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history.",
+    "devotionHeading": "Devotion Index",
+    "devotionSub": "How readily {name}'s views turn into likes and comments — love density, measured against their own catalogue.",
+    "mostLovedHeading": "Most-loved upload",
+    "mostLovedSub": "The one stream with {name}'s richest likes-and-comments density."
   },
   "trophyCase": {
     "dataAsOf": "Data as of {date}",
@@ -168,6 +172,23 @@
     "sparklineAria": "Recent view trend for {title}",
     "footnote": "Ranked by how much each stream is accelerating versus its own talent's recent pace — so any oshi can rise, not just the biggest.",
     "dataAsOf": "Data as of {date}"
+  },
+  "devotion": {
+    "empty": "Devotion appears here once like & comment counts roll in over the next sweeps — likes and comments are love, not just views.",
+    "warmthLabel": "Warmth",
+    "warmthCaption": "likes per view",
+    "warmthHidden": "Likes hidden on these uploads",
+    "conversationLabel": "Conversation",
+    "conversationCaption": "comments per view",
+    "conversationHidden": "Comments off on these uploads",
+    "across": "across {count} uploads",
+    "trendLabel": "Recent trend",
+    "trendUp": "warming",
+    "trendDown": "cooling",
+    "trendFlat": "steady",
+    "trendAria": "Devotion trend over recent sweeps: {direction}",
+    "dataAsOf": "Data as of {date}",
+    "footnote": "Engagement density — your own likes & comments per view, never ranked against anyone."
   },
   "growthChart": {
     "emptyTitle": "Not enough data yet",

@@ -121,7 +121,11 @@
     "wordCloudHeading": "好きなテーマ",
     "wordCloudSub": "{name}が配信タイトルでよく使う言葉。",
     "growthHeading": "成長とトレンド",
-    "growthSub": "{name}の記録された再生数・いいね・コメントが時間とともにどう伸びるか — 過去の自分との比較です。"
+    "growthSub": "{name}の記録された再生数・いいね・コメントが時間とともにどう伸びるか — 過去の自分との比較です。",
+    "devotionHeading": "愛され度",
+    "devotionSub": "{name}の再生がどれだけいいねやコメントに変わるか — 過去の作品と比べた「愛され密度」です。",
+    "mostLovedHeading": "いちばん愛された配信",
+    "mostLovedSub": "{name}のいいね・コメント密度がもっとも高かった配信。"
   },
   "trophyCase": {
     "dataAsOf": "{date}時点のデータ",
@@ -168,6 +172,23 @@
     "sparklineAria": "{title} の最近の再生数の推移",
     "footnote": "各配信がそのタレント自身の最近のペースと比べてどれだけ加速しているかでランク付けしています — だから規模の大きい推しだけでなく、どの推しでも上位に入れます。",
     "dataAsOf": "{date}時点のデータ"
+  },
+  "devotion": {
+    "empty": "次回以降の取得でいいね・コメント数が集まると、ここに愛され度が表示されます — 再生数だけでなく、いいねやコメントこそが愛情です。",
+    "warmthLabel": "ぬくもり",
+    "warmthCaption": "再生あたりのいいね",
+    "warmthHidden": "これらの配信はいいね非表示です",
+    "conversationLabel": "ざわめき",
+    "conversationCaption": "再生あたりのコメント",
+    "conversationHidden": "これらの配信はコメント無効です",
+    "across": "{count}本の配信から",
+    "trendLabel": "最近の推移",
+    "trendUp": "高まり中",
+    "trendDown": "落ち着き中",
+    "trendFlat": "安定",
+    "trendAria": "直近の取得における愛され度の推移: {direction}",
+    "dataAsOf": "{date}時点のデータ",
+    "footnote": "エンゲージメント密度 — 再生あたりの自分自身のいいね・コメントで、誰かと順位を競うものではありません。"
   },
   "growthChart": {
     "emptyTitle": "まだデータが足りません",

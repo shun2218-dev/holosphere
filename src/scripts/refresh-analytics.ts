@@ -54,6 +54,7 @@ import {
   analyticsSnapshots,
   schema,
   streams,
+  talentDevotion,
   talentMilestones,
   talents,
   talentTerms,
@@ -69,6 +70,12 @@ import {
   finalizeActivityHeatmap,
   finalizeTagEngagement,
 } from './_associations';
+import {
+  accumulateDevotion,
+  createDevotionAccumulator,
+  type DevotionAccumulator,
+  finalizeDevotion,
+} from './_devotion';
 import {
   accumulateMilestoneStream,
   createAccumulator,
@@ -150,6 +157,8 @@ interface Counts {
   talentsWithMilestones: number;
   /** Total `talent_milestones` rows UPSERTed. */
   milestonesWritten: number;
+  /** `talent_devotion` rows UPSERTed (talents with ≥1 view-counted upload). */
+  devotionWritten: number;
   /** `analytics_snapshots` rows UPSERTed (the curated macro associations + Now Rising). */
   snapshotsWritten: number;
   /** Streams ranked onto the curated Now Rising board (the top-N kept). */
@@ -298,6 +307,7 @@ async function main(): Promise<void> {
     termsWritten: 0,
     talentsWithMilestones: 0,
     milestonesWritten: 0,
+    devotionWritten: 0,
     snapshotsWritten: 0,
     nowRisingRanked: 0,
     dbFailed: 0,
@@ -324,6 +334,7 @@ async function main(): Promise<void> {
     // both bounded, never the whole stream list).
     const termsByTalent = new Map<string, Map<string, TermCount>>();
     const milestonesByTalent = new Map<string, MilestoneAccumulator>();
+    const devotionByTalent = new Map<string, DevotionAccumulator>();
     const tagEngagement = createTagEngagementAccumulator();
     const activityHeatmap = createActivityHeatmapAccumulator();
     counts.streamsScanned = await scanStreams(db, (rows) => {
@@ -348,6 +359,22 @@ async function main(): Promise<void> {
           startedAt: row.startedAt,
           tags: row.tags,
           viewCount: row.viewCount,
+        });
+
+        // Per-talent Devotion Index (#112): fold this upload's latest counts into the
+        // host's view-weighted warmth/conversation ratios. Null-safe — a hidden count is
+        // excluded from its ratio (never coerced to 0) inside the pure accumulator.
+        let devotionAcc = devotionByTalent.get(row.hostId);
+        if (!devotionAcc) {
+          devotionAcc = createDevotionAccumulator();
+          devotionByTalent.set(row.hostId, devotionAcc);
+        }
+        accumulateDevotion(devotionAcc, {
+          videoId: row.id,
+          title: row.title,
+          viewCount: row.viewCount,
+          likeCount: row.likeCount,
+          commentCount: row.commentCount,
         });
 
         // Macro associations (cross-talent, whole-dataset): tag → engagement density
@@ -427,6 +454,40 @@ async function main(): Promise<void> {
       }
     }
 
+    console.log('Refreshing talent_devotion (warmth + conversation per talent)…');
+
+    // UPSERT each talent's Devotion Index on the `talent_id` PK. Only talents with ≥1
+    // view-counted upload are written — a talent whose uploads have no view count yet
+    // (the reality until the metrics sweep lands) has nothing to show, so it is skipped
+    // and `getDevotionIndex` returns the empty view (encouraging empty state). The rollup
+    // is recomputed wholesale each run, so an in-place UPSERT keeps one current row fresh.
+    for (const [talentId, devotionAcc] of devotionByTalent) {
+      const rollup = finalizeDevotion(devotionAcc);
+      if (rollup.videoCount === 0) continue;
+
+      try {
+        await db
+          .insert(talentDevotion)
+          .values({ talentId, ...rollup })
+          .onConflictDoUpdate({
+            target: talentDevotion.talentId,
+            set: {
+              warmth: sql`excluded.warmth`,
+              conversation: sql`excluded.conversation`,
+              warmthSampleSize: sql`excluded.warmth_sample_size`,
+              conversationSampleSize: sql`excluded.conversation_sample_size`,
+              videoCount: sql`excluded.video_count`,
+              topVideo: sql`excluded.top_video`,
+              computedAt: sql`now()`,
+            },
+          });
+        counts.devotionWritten += 1;
+      } catch (error) {
+        counts.dbFailed += 1;
+        console.warn(`! devotion upsert failed for talent ${talentId} — ${message(error)}`);
+      }
+    }
+
     console.log('Building Now Rising board from recent video_stats_history…');
 
     // Now Rising reads its own recent-history slice (a separate windowed query — the
@@ -469,7 +530,8 @@ async function main(): Promise<void> {
     `\nDone. talents=${counts.talents} streamsScanned=${counts.streamsScanned} ` +
       `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
-      `milestonesWritten=${counts.milestonesWritten} snapshotsWritten=${counts.snapshotsWritten} ` +
+      `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
+      `snapshotsWritten=${counts.snapshotsWritten} ` +
       `nowRisingRanked=${counts.nowRisingRanked} dbFailed=${counts.dbFailed}`,
   );
 
