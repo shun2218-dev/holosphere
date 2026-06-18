@@ -12,9 +12,11 @@
  *   - `analytics_snapshots` — whole-dataset curated rollups, one keyed JSONB row each:
  *                             `'tag_engagement'` (tag/game → median engagement density),
  *                             `'activity_heatmap'` (day-of-week/hour → stream activity
- *                             volume), and `'now_rising'` (top-N streams by per-talent
- *                             baseline-relative view velocity, #111 — read from a separate
- *                             windowed `video_stats_history` query, not the keyset scan).
+ *                             volume), `'now_rising'` (top-N streams by per-talent
+ *                             baseline-relative view velocity, #111), and `'fandom_pulse'`
+ *                             (roster-wide summed view velocity per sweep, #113) — the last
+ *                             two read from separate windowed `video_stats_history` queries,
+ *                             not the keyset scan.
  *
  *   1. SELECT talents             — id + generation (→ branch → Latin language).
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
@@ -31,6 +33,10 @@
  *   4b. UPSERT snapshots          — finalize the macro associations and UPSERT each on
  *                                   the `analytics_snapshots.key` PK. All writes are
  *                                   idempotent, so the job is safe to re-run/overlap.
+ *   5. revalidate (best-effort)   — once every write lands, POST the deployed app's
+ *                                   `/api/revalidate-analytics` so the dashboards bust
+ *                                   `ANALYTICS_TAG` on the next request (#114); a local run
+ *                                   or a failed ping is logged and skipped, never fatal.
  *
  * **Zero YouTube API calls** — titles, tags, and counts are already in the DB; this
  * job does no external I/O at all (so it needs no `YOUTUBE_API_KEY`, only
@@ -38,8 +44,9 @@
  *
  * Like `src/scripts/refresh-metrics.ts`, this is a standalone Node script: it builds
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
- * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic
- * lives in the unit-tested `./_terms`, `./_milestones`, and `./_associations` modules.
+ * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic lives
+ * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_now-rising`, and
+ * `./_fandom-pulse` modules.
  *
  * Usage:   npx tsx src/scripts/refresh-analytics.ts
  * Env:     POSTGRES_URL  (loaded from .env.local for local runs; provided directly
@@ -60,6 +67,7 @@ import {
   talentTerms,
   videoStats,
 } from '@/db/schema';
+import { ANALYTICS_TAG } from '@/db/tags';
 import { GENERATION_BRANCH, type GenerationId } from '@/domain/types';
 
 import {
@@ -76,6 +84,7 @@ import {
   type DevotionAccumulator,
   finalizeDevotion,
 } from './_devotion';
+import { buildFandomPulse, type FandomPulseVideo, MAX_PULSE_POINTS } from './_fandom-pulse';
 import {
   accumulateMilestoneStream,
   createAccumulator,
@@ -116,6 +125,23 @@ const NOW_RISING_ACTIVE_DAYS = 3;
  * velocity ({@link buildNowRising} via `computeVelocity`) plus the bounded sparkline series.
  */
 const NOW_RISING_HISTORY_ROWS = MAX_SPARK_POINTS;
+/** `analytics_snapshots.key` for the "Fandom Pulse" roster heartbeat (#113). */
+const FANDOM_PULSE_KEY = 'fandom_pulse';
+/**
+ * Recency window (days) for "Fandom Pulse": only videos with a `video_stats_history`
+ * reading within this many days feed the heartbeat — long-dead videos add no recent sweeps
+ * and would only bloat the scan. Sized a little wider than the window the points cover (≈ a
+ * week at the twice-daily cadence) so cadence jitter still fills it.
+ */
+const FANDOM_PULSE_ACTIVE_DAYS = 10;
+/**
+ * Most-recent history rows fetched per active video for the pulse. `buildFandomPulse` keeps
+ * the last {@link MAX_PULSE_POINTS} sweeps, so a couple extra readings cover the leading
+ * delta and any cadence jitter; older readings fall outside the window and are dropped.
+ */
+const FANDOM_PULSE_HISTORY_ROWS = MAX_PULSE_POINTS + 2;
+/** Abort the best-effort cache-revalidation ping after this long (it must never hang the job). */
+const REVALIDATE_TIMEOUT_MS = 30_000;
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -163,6 +189,8 @@ interface Counts {
   snapshotsWritten: number;
   /** Streams ranked onto the curated Now Rising board (the top-N kept). */
   nowRisingRanked: number;
+  /** Sweep points kept on the curated Fandom Pulse heartbeat (the windowed series). */
+  fandomPulsePoints: number;
   /** Per-talent term rebuild / milestone UPSERT, or a snapshot UPSERT, that rejected. */
   dbFailed: number;
 }
@@ -293,6 +321,111 @@ async function fetchNowRisingInputs(db: Db): Promise<NowRisingVideo[]> {
   return [...byVideo.values()];
 }
 
+/**
+ * One raw `db.execute` row from the Fandom Pulse history query. Leaner than
+ * {@link RawHistoryRow} — the pulse is roster-wide, so it needs no per-video title/host.
+ */
+type RawPulseRow = {
+  video_id: string;
+  captured_at: Date | string;
+  view_count: string | null;
+  like_count: string | null;
+  comment_count: string | null;
+};
+
+/**
+ * Fetch the recently-active catalogue's last {@link FANDOM_PULSE_HISTORY_ROWS} history rows
+ * per video, grouped into per-video {@link FandomPulseVideo} sample lists for the Fandom
+ * Pulse heartbeat.
+ *
+ * Same bounded shape as {@link fetchNowRisingInputs} (an `active` CTE + a per-video
+ * `row_number` cap, both on the `(video_id, captured_at)` PK index) so the nightly scan stays
+ * table-size-agnostic — but it keeps a few more rows per video because the pulse needs the
+ * *series* of consecutive pairs, not just the newest two, and joins no `streams` row because
+ * the heartbeat carries no per-video display fields. Counts arrive as int8 text and are
+ * coerced; a hidden like/comment stays `null`.
+ */
+async function fetchFandomPulseInputs(db: Db): Promise<FandomPulseVideo[]> {
+  const result = await db.execute<RawPulseRow>(sql`
+    WITH active AS (
+      SELECT DISTINCT video_id
+      FROM video_stats_history
+      WHERE captured_at >= now() - (${FANDOM_PULSE_ACTIVE_DAYS}::int * interval '1 day')
+    ),
+    ranked AS (
+      SELECT
+        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+      FROM video_stats_history h
+      JOIN active a ON a.video_id = h.video_id
+    )
+    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
+    FROM ranked r
+    WHERE r.rn <= ${FANDOM_PULSE_HISTORY_ROWS}
+    ORDER BY r.video_id, r.captured_at ASC
+  `);
+
+  // Rows arrive grouped by video_id (ORDER BY video_id, captured_at), so fold consecutive
+  // rows into one video's ascending sample list.
+  const byVideo = new Map<string, VelocitySample[]>();
+  for (const row of result.rows) {
+    let samples = byVideo.get(row.video_id);
+    if (!samples) {
+      samples = [];
+      byVideo.set(row.video_id, samples);
+    }
+    samples.push({
+      capturedAt: new Date(row.captured_at).toISOString(),
+      viewCount: toNumber(row.view_count),
+      likeCount: toNumber(row.like_count),
+      commentCount: toNumber(row.comment_count),
+    });
+  }
+  return [...byVideo.values()].map((samples) => ({ samples }));
+}
+
+/**
+ * Best-effort cache bust (#114): ping the deployed app's revalidation Route Handler so the
+ * dashboard reflects tonight's rollups on the next request rather than waiting out the full
+ * `cacheLife('hours')` ISR window. `revalidateTag` is a Next.js server primitive that
+ * cannot run from this bare Node script (no request context — see
+ * `docs/.../revalidateTag.md`), so we POST to a Bearer-authed route that calls it
+ * server-side.
+ *
+ * Graceful by design (the #114 rule): a local run with no `APP_URL` / `INGEST_API_KEY` logs
+ * a skip and returns, and a network/HTTP failure logs a warning but **never throws** — the
+ * ISR window is the fallback, so a missed bust must not fail a job whose DB writes already
+ * landed. It only ever busts {@link ANALYTICS_TAG}, never an unrelated cache.
+ */
+async function revalidateAnalyticsCache(): Promise<void> {
+  const appUrl = process.env.APP_URL?.replace(/\/+$/, '');
+  const apiKey = process.env.INGEST_API_KEY;
+  if (!appUrl || !apiKey) {
+    console.log('Skipping cache revalidation — APP_URL / INGEST_API_KEY not set (local run?).');
+    return;
+  }
+
+  const endpoint = `${appUrl}/api/revalidate-analytics`;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.warn(
+        `! cache revalidation returned ${res.status} — dashboards refresh on the next ISR window`,
+      );
+      return;
+    }
+    console.log(`Cache revalidated (${ANALYTICS_TAG}) — dashboards refresh on the next request.`);
+  } catch (error) {
+    console.warn(
+      `! cache revalidation request failed — ${message(error)} (ISR window is the fallback)`,
+    );
+  }
+}
+
 async function main(): Promise<void> {
   const connectionString = requireEnv('POSTGRES_URL');
   const maxDbFailed = threshold('MAX_DB_FAILED', 1);
@@ -310,6 +443,7 @@ async function main(): Promise<void> {
     devotionWritten: 0,
     snapshotsWritten: 0,
     nowRisingRanked: 0,
+    fandomPulsePoints: 0,
     dbFailed: 0,
   };
 
@@ -496,7 +630,18 @@ async function main(): Promise<void> {
     const nowRising = buildNowRising(await fetchNowRisingInputs(db));
     counts.nowRisingRanked = nowRising.entries.length;
 
-    console.log('Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising)…');
+    console.log('Building Fandom Pulse heartbeat from recent video_stats_history…');
+
+    // Fandom Pulse reads its own bounded recent-history slice (like Now Rising — the keyset
+    // scan carries only the latest counts, not the series), then sums the roster's per-day
+    // view velocity per sweep into a short windowed heartbeat. An aggregate of velocities,
+    // bounded by a time window — never raw history.
+    const fandomPulse = buildFandomPulse(await fetchFandomPulseInputs(db));
+    counts.fandomPulsePoints = fandomPulse.points.length;
+
+    console.log(
+      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse)…',
+    );
 
     // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
     // re-run/overlap overwrites in place (idempotent). The payloads are built from the
@@ -506,6 +651,7 @@ async function main(): Promise<void> {
       { key: TAG_ENGAGEMENT_KEY, payload: finalizeTagEngagement(tagEngagement, MIN_TAG_SAMPLE) },
       { key: ACTIVITY_HEATMAP_KEY, payload: finalizeActivityHeatmap(activityHeatmap) },
       { key: NOW_RISING_KEY, payload: nowRising },
+      { key: FANDOM_PULSE_KEY, payload: fandomPulse },
     ];
     for (const snapshot of snapshots) {
       try {
@@ -526,13 +672,19 @@ async function main(): Promise<void> {
     await pool.end();
   }
 
+  // After every UPSERT has landed, ask the deployed app to bust the analytics cache so the
+  // dashboards reflect tonight's rollups on the next request (#114). Best-effort: it never
+  // throws, so it cannot fail a job whose writes already succeeded.
+  await revalidateAnalyticsCache();
+
   console.log(
     `\nDone. talents=${counts.talents} streamsScanned=${counts.streamsScanned} ` +
       `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
       `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
       `snapshotsWritten=${counts.snapshotsWritten} ` +
-      `nowRisingRanked=${counts.nowRisingRanked} dbFailed=${counts.dbFailed}`,
+      `nowRisingRanked=${counts.nowRisingRanked} fandomPulsePoints=${counts.fandomPulsePoints} ` +
+      `dbFailed=${counts.dbFailed}`,
   );
 
   // Fail the job (and so notify) on a threshold breach — mirrors refresh-metrics.ts.

@@ -5,12 +5,13 @@ import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeade
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
+import { FandomPulse } from '@/components/FandomPulse/FandomPulse';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { NowRising, type NowRisingRow } from '@/components/NowRising/NowRising';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getAnalyticsSnapshots, getDataset, getNowRising } from '@/db/queries';
+import { getAnalyticsSnapshots, getDataset, getFandomPulse, getNowRising } from '@/db/queries';
 import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
 import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
 import { buildCategoryTrends } from '@/domain/category-trends';
@@ -52,10 +53,11 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // aggregates, never the raw stream rows — props to a client component are
   // serialized into the page payload, and at ~70k streams the raw rows once
   // bloated this page's prerendered HTML to ~23MB.
-  const [{ talents: roster, streams }, snapshots, nowRising] = await Promise.all([
+  const [{ talents: roster, streams }, snapshots, nowRising, fandomPulse] = await Promise.all([
     getDataset(),
     getAnalyticsSnapshots(),
     getNowRising(),
+    getFandomPulse(),
   ]);
   // Resolve display names for the active locale here, per request and outside the
   // cached read, so the localized name flows through the leaderboard and the
@@ -116,6 +118,34 @@ export default async function AnalyticsPage({ params }: PageParams) {
         className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2"
         aria-label="Analytics dashboards"
       >
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.fandomPulse.heading}
+          sub={t.fandomPulse.sub}
+          tooltip={{
+            label: t.fandomPulse.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">
+                  {t.fandomPulse.tooltipTitle}
+                </p>
+                <ul className="space-y-1.5">
+                  <li>{t.fandomPulse.bullet1}</li>
+                  <li>{t.fandomPulse.bullet2}</li>
+                  <li>{t.fandomPulse.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
+          <FandomPulse
+            points={fandomPulse.points}
+            computedAt={fandomPulse.computedAt}
+            labels={dict.fandomPulse}
+            locale={locale}
+          />
+        </DashboardCard>
+
         <DashboardCard
           className="lg:col-span-2"
           heading={t.nowRising.heading}

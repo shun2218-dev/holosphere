@@ -9,6 +9,8 @@
 
 import type {
   ActivityHeatmapPayload,
+  FandomPulsePayload,
+  FandomPulsePoint,
   NowRisingEntry,
   NowRisingPayload,
   TagEngagementPayload,
@@ -247,6 +249,35 @@ export function toNowRising(row: AnalyticsSnapshotRow | null | undefined): NowRi
   const payload = row.payload as Partial<NowRisingPayload>;
   if (payload.metric !== 'now_rising' || !Array.isArray(payload.entries)) return EMPTY_NOW_RISING;
   return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
+}
+
+/**
+ * Serializable "Fandom Pulse" view (#113) — the bounded heartbeat the dedicated cached read
+ * (`getFandomPulse`) returns and the homepage line renders. `computedAt` carries the "fandom
+ * activity as of" provenance. An absent or shape-mismatched row maps to an empty heartbeat
+ * so the component shows its encouraging empty state rather than crashing.
+ */
+export interface FandomPulseView {
+  points: FandomPulsePoint[];
+  computedAt: string | null;
+}
+
+/** An empty Fandom Pulse heartbeat (no snapshot yet, or a malformed payload). */
+const EMPTY_FANDOM_PULSE: FandomPulseView = { points: [], computedAt: null };
+
+/**
+ * Narrow the `fandom_pulse` snapshot row (the trusted JSONB our own nightly job wrote) to the
+ * view. Validates the `key`/`metric` discriminators and that `points` is an array before
+ * trusting the payload — a missing/legacy/mismatched row yields the empty heartbeat.
+ */
+export function toFandomPulse(row: AnalyticsSnapshotRow | null | undefined): FandomPulseView {
+  if (row?.key !== 'fandom_pulse') return EMPTY_FANDOM_PULSE;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_FANDOM_PULSE;
+  const payload = row.payload as Partial<FandomPulsePayload>;
+  if (payload.metric !== 'fandom_pulse' || !Array.isArray(payload.points)) {
+    return EMPTY_FANDOM_PULSE;
+  }
+  return { points: payload.points, computedAt: row.computedAt.toISOString() };
 }
 
 /** Structural shape of a `talent_devotion` row (decoupled from Drizzle). */

@@ -151,6 +151,38 @@ export interface NowRisingPayload {
   entries: NowRisingEntry[];
 }
 
+// --------------------------------------------------------------------------
+// fandom_pulse (#113) — roster-wide summed view velocity, one point per sweep
+// --------------------------------------------------------------------------
+
+/**
+ * One sweep's heartbeat (mirrors `_fandom-pulse.FandomPulsePoint`). `viewsPerDay` is the
+ * roster's summed per-day view velocity at that sweep — an aggregate of velocities, not a
+ * raw count, surfaced to the UI as an ambient line. `likes/commentsPerDay` are `null` when
+ * no video exposed that delta this sweep (a gap, never a fabricated `0`).
+ */
+export interface FandomPulsePoint {
+  /** ISO-8601 sweep time the gains were observed at — "fandom activity as of …". */
+  capturedAt: string;
+  /** Σ views/day across the roster at this sweep (the heartbeat value). */
+  viewsPerDay: number;
+  likesPerDay: number | null;
+  commentsPerDay: number | null;
+  /** How many videos contributed a velocity to this sweep (provenance / confidence). */
+  contributors: number;
+}
+
+/** The `'fandom_pulse'` snapshot payload (mirrors `_fandom-pulse.FandomPulsePayload`). */
+export interface FandomPulsePayload {
+  metric: 'fandom_pulse';
+  /** The basis, restated (a summed velocity, not raw counts). */
+  basis: string;
+  sweepGapHours: number;
+  windowSize: number;
+  /** Heartbeat points, ascending by time, bounded to the last `windowSize` sweeps. */
+  points: FandomPulsePoint[];
+}
+
 /**
  * Adapt the snapshot payload to the existing `ActivityHeatmap` view-model so the
  * dashboard heatmap renders from the curated snapshot instead of deriving over the
