@@ -6,6 +6,7 @@ import {
   type StreamRow,
   type TalentRow,
   type TermRow,
+  toComebacks,
   toFandomPulse,
   toNowRising,
   toStream,
@@ -206,5 +207,53 @@ describe('toFandomPulse', () => {
       toFandomPulse({ ...fandomPulseRow, payload: { metric: 'fandom_pulse' } }).points,
     ).toEqual([]);
     expect(toFandomPulse({ ...fandomPulseRow, payload: null }).points).toEqual([]);
+  });
+});
+
+describe('toComebacks', () => {
+  const entry = {
+    videoId: 'v1',
+    talentId: 'pekora',
+    title: '2021 karaoke, somehow trending again',
+    viewsPerDay: 6000,
+    baselineViewsPerDay: 99.34,
+    surgeRatio: 60.4,
+    commentsPerDay: 180,
+    ageDays: 885,
+    latestCapturedAt: '2026-06-16T18:00:00Z',
+    spark: [1_000_000, null, 1_004_020],
+  };
+  const comebackRow: AnalyticsSnapshotRow = {
+    key: 'comebacks',
+    payload: {
+      metric: 'comebacks',
+      basis: 'dormant_video_view_velocity_surge_with_comment_confirmation',
+      minAgeDays: 30,
+      relativeMultiplier: 3,
+      minAbsoluteViewsPerDay: 1000,
+      topN: 12,
+      entries: [entry],
+    },
+    computedAt: new Date('2026-06-17T05:30:00Z'),
+  };
+
+  it('maps a valid comebacks row to entries + ISO computedAt', () => {
+    const view = toComebacks(comebackRow);
+    expect(view.entries).toEqual([entry]);
+    expect(view.computedAt).toBe('2026-06-17T05:30:00.000Z');
+  });
+
+  it('returns an empty board for an absent row', () => {
+    expect(toComebacks(null)).toEqual({ entries: [], computedAt: null });
+    expect(toComebacks(undefined)).toEqual({ entries: [], computedAt: null });
+  });
+
+  it('returns an empty board for a mismatched key, metric, or shape', () => {
+    expect(toComebacks({ ...comebackRow, key: 'now_rising' }).entries).toEqual([]);
+    expect(
+      toComebacks({ ...comebackRow, payload: { metric: 'something_else', entries: [] } }).entries,
+    ).toEqual([]);
+    expect(toComebacks({ ...comebackRow, payload: { metric: 'comebacks' } }).entries).toEqual([]);
+    expect(toComebacks({ ...comebackRow, payload: null }).entries).toEqual([]);
   });
 });

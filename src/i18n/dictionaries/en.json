@@ -57,6 +57,15 @@
       "bullet3": "Tap a title to watch the stream on YouTube.",
       "sub": "Streams gaining views fastest relative to each talent's own recent pace."
     },
+    "comeback": {
+      "heading": "The Comeback",
+      "tooltipLabel": "How to read The Comeback",
+      "tooltipTitle": "Why is this old stream back?",
+      "bullet1": "These are older streams whose view rate has jumped well past their own long-dormant pace — a buried gem resurfacing, not a new upload.",
+      "bullet2": "A spike only counts when it clears a real size threshold and fresh comments confirm it, so tiny day-to-day wobble never lands here.",
+      "bullet3": "“↻ trending again over the last 24h” reflects the twice-daily sweep, not a live counter.",
+      "sub": "Older streams that are suddenly climbing again."
+    },
     "liveClock": {
       "heading": "Live-Clock",
       "tooltipLabel": "How to read the Live-Clock",
@@ -186,6 +195,18 @@
     "rank": "#{rank}",
     "sparklineAria": "Recent view trend for {title}",
     "footnote": "Ranked by how much each stream is accelerating versus its own talent's recent pace — so any oshi can rise, not just the biggest.",
+    "dataAsOf": "Data as of {date}"
+  },
+  "comeback": {
+    "empty": "No comebacks just yet — when an older stream starts climbing again, it resurfaces here over the next sweeps.",
+    "listAria": "Older streams climbing again, the most dramatic resurgence first",
+    "trendingAgain": "↻ trending again over the last 24h",
+    "viewsPerDay": "{count} views/day",
+    "surge": "{multiple}× its usual pace",
+    "firstAired": "first aired {ago}",
+    "rank": "#{rank}",
+    "sparklineAria": "Recent view trend for {title} — long flat, then climbing again",
+    "footnote": "Older streams whose view rate has jumped well past their own dormant pace, confirmed by fresh comments — a genuine resurgence, not a momentary blip.",
     "dataAsOf": "Data as of {date}"
   },
   "devotion": {
