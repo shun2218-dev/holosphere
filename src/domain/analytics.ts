@@ -183,6 +183,51 @@ export interface FandomPulsePayload {
   points: FandomPulsePoint[];
 }
 
+// --------------------------------------------------------------------------
+// comebacks (#123) — older dormant streams that are surging again
+// --------------------------------------------------------------------------
+
+/**
+ * One flagged "Comeback" stream (mirrors `_comeback.ComebackEntry`). An *old* upload (≥ `minAgeDays`)
+ * whose current view velocity surged past both a relative (× its dormant baseline) and an absolute
+ * floor, confirmed by a positive comment velocity. Surfaced to the UI as rank + the current/baseline
+ * rates + the surge ratio + a flat-then-spike sparkline — a *notable resurrection*, complementary to
+ * Now Rising's no-shaming relative momentum.
+ */
+export interface ComebackEntry {
+  videoId: string;
+  /** Hosting talent id — the page resolves the display name/color from the roster. */
+  talentId: string;
+  title: string;
+  /** Current view velocity (views/day, newest two samples) — the headline "back at" rate. */
+  viewsPerDay: number;
+  /** The dormant baseline pace (longest-gap prior pair, views/day) it surged above. */
+  baselineViewsPerDay: number;
+  /** `viewsPerDay / max(baselineViewsPerDay, floor)` — how many times its dormant pace; drives order. */
+  surgeRatio: number;
+  /** Comment velocity (comments/day) confirming the resurgence is a real fandom event. */
+  commentsPerDay: number;
+  /** Age in days at the latest reading — "resurfacing after …" provenance. */
+  ageDays: number;
+  /** Newest sample's `capturedAt` — "trending again as of …". */
+  latestCapturedAt: string | null;
+  /** Bounded recent view-count series for the sparkline (flat-then-spike); a `null` reading is a gap. */
+  spark: (number | null)[];
+}
+
+/** The `'comebacks'` snapshot payload (mirrors `_comeback.ComebackPayload`). */
+export interface ComebackPayload {
+  metric: 'comebacks';
+  /** The detection basis, restated for downstream consumers. */
+  basis: string;
+  minAgeDays: number;
+  relativeMultiplier: number;
+  minAbsoluteViewsPerDay: number;
+  topN: number;
+  /** Flagged streams, surge-ratio descending. */
+  entries: ComebackEntry[];
+}
+
 /**
  * Adapt the snapshot payload to the existing `ActivityHeatmap` view-model so the
  * dashboard heatmap renders from the curated snapshot instead of deriving over the
