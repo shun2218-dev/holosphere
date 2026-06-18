@@ -39,6 +39,15 @@
   "analytics": {
     "title": "Analytics",
     "intro": "A window into Hololive's streaming behaviour and social structure — when talents go live, who collaborates across branches, who logs the most airtime, and what to celebrate next. (These views describe activity, not audience size.)",
+    "fandomPulse": {
+      "heading": "Fandom Pulse",
+      "tooltipLabel": "How to read the Fandom Pulse",
+      "tooltipTitle": "What is the roster doing as a whole?",
+      "bullet1": "One ambient line: the whole roster's collective viewing momentum, summed across every channel.",
+      "bullet2": "Each point is one twice-daily metrics sweep — the line is updated twice a day, never live.",
+      "bullet3": "The shape (rising or easing) is the signal; there's no per-talent ranking here.",
+      "sub": "Total fandom activity across the roster — updated twice daily."
+    },
     "nowRising": {
       "heading": "Now Rising",
       "tooltipLabel": "How to read Now Rising",
@@ -161,6 +170,12 @@
     "colSample": "Streams",
     "sample": "{count} streams",
     "minSampleNote": "Games with fewer than {min} streams aren't shown.",
+    "dataAsOf": "Data as of {date}"
+  },
+  "fandomPulse": {
+    "empty": "The heartbeat appears here as fresh view counts roll in across the roster over the next sweeps.",
+    "caption": "Fandom activity — updated twice daily",
+    "seriesAria": "Roster-wide fandom activity over recent metrics sweeps",
     "dataAsOf": "Data as of {date}"
   },
   "nowRising": {

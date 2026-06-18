@@ -15,10 +15,12 @@ import { db } from './client';
 import {
   type AnalyticsSnapshotsView,
   type DevotionIndexView,
+  type FandomPulseView,
   type NowRisingView,
   type TalentMilestone,
   toAnalyticsSnapshots,
   toDevotionIndex,
+  toFandomPulse,
   toGrowthSample,
   toNowRising,
   toStream,
@@ -360,6 +362,31 @@ export async function getNowRising(): Promise<NowRisingView> {
     where: eq(analyticsSnapshots.key, 'now_rising'),
   });
   return toNowRising(row);
+}
+
+/**
+ * The "Fandom Pulse" heartbeat (#113) — a short, windowed series of the whole roster's
+ * summed per-day view velocity (one point per metrics sweep), read from the single
+ * `fandom_pulse` snapshot row the nightly job UPSERTs. A dedicated read (not folded into
+ * {@link getAnalyticsSnapshots}) so the ambient homepage line can be cached and revalidated
+ * independently.
+ *
+ * Reads only the precomputed JSONB — never a per-request derivation over
+ * `video_stats_history` (ARCHITECTURE §3); only the bounded heartbeat is returned, never raw
+ * history. Tagged with `ANALYTICS_TAG` so the nightly UPSERT (and the post-job
+ * `revalidate-analytics` bust, #114) invalidates it. Returns an empty heartbeat when the
+ * snapshot is absent (the reality until the metrics sweep populates history), so the
+ * component renders its encouraging empty state.
+ */
+export async function getFandomPulse(): Promise<FandomPulseView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'fandom_pulse'),
+  });
+  return toFandomPulse(row);
 }
 
 /**
