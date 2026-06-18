@@ -248,3 +248,79 @@ export function toNowRising(row: AnalyticsSnapshotRow | null | undefined): NowRi
   if (payload.metric !== 'now_rising' || !Array.isArray(payload.entries)) return EMPTY_NOW_RISING;
   return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
 }
+
+/** Structural shape of a `talent_devotion` row (decoupled from Drizzle). */
+export interface DevotionRow {
+  warmth: number | null;
+  conversation: number | null;
+  warmthSampleSize: number;
+  conversationSampleSize: number;
+  videoCount: number;
+  topVideo: unknown;
+  computedAt: Date;
+}
+
+/** The most-loved upload surfaced as the per-video meter. */
+export interface DevotionTopVideo {
+  videoId: string;
+  title: string;
+  warmth: number;
+  conversation: number;
+}
+
+/**
+ * Serializable Devotion Index view (#112) — what `getDevotionIndex` returns and the
+ * `DevotionMeter` consumes. `warmth` / `conversation` stay **nullable** so a hidden count
+ * renders as an omitted texture, never a fabricated `0%` (NULL-safe, spec §3.1). `computedAt`
+ * is the "data as of …" provenance. An absent row maps to an all-null view so the component
+ * shows its encouraging empty state rather than crashing.
+ */
+export interface DevotionIndexView {
+  warmth: number | null;
+  conversation: number | null;
+  warmthSampleSize: number;
+  conversationSampleSize: number;
+  videoCount: number;
+  topVideo: DevotionTopVideo | null;
+  computedAt: string | null;
+}
+
+/** An empty Devotion view (no rollup yet, or a malformed `top_video` payload). */
+const EMPTY_DEVOTION: DevotionIndexView = {
+  warmth: null,
+  conversation: null,
+  warmthSampleSize: 0,
+  conversationSampleSize: 0,
+  videoCount: 0,
+  topVideo: null,
+  computedAt: null,
+};
+
+/** Validate the trusted `top_video` JSONB shape; a malformed/legacy value maps to `null`. */
+function toDevotionTopVideo(value: unknown): DevotionTopVideo | null {
+  if (value === null || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (
+    typeof v.videoId !== 'string' ||
+    typeof v.title !== 'string' ||
+    typeof v.warmth !== 'number' ||
+    typeof v.conversation !== 'number'
+  ) {
+    return null;
+  }
+  return { videoId: v.videoId, title: v.title, warmth: v.warmth, conversation: v.conversation };
+}
+
+/** Map a `talent_devotion` row to the serializable view; an absent row → the empty view. */
+export function toDevotionIndex(row: DevotionRow | null | undefined): DevotionIndexView {
+  if (!row) return EMPTY_DEVOTION;
+  return {
+    warmth: row.warmth,
+    conversation: row.conversation,
+    warmthSampleSize: row.warmthSampleSize,
+    conversationSampleSize: row.conversationSampleSize,
+    videoCount: row.videoCount,
+    topVideo: toDevotionTopVideo(row.topVideo),
+    computedAt: row.computedAt.toISOString(),
+  };
+}

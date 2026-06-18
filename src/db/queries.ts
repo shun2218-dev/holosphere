@@ -14,9 +14,11 @@ import { localizeTalentNames } from '@/i18n/talent-name';
 import { db } from './client';
 import {
   type AnalyticsSnapshotsView,
+  type DevotionIndexView,
   type NowRisingView,
   type TalentMilestone,
   toAnalyticsSnapshots,
+  toDevotionIndex,
   toGrowthSample,
   toNowRising,
   toStream,
@@ -28,6 +30,7 @@ import {
   analyticsSnapshots,
   streamParticipants,
   streams,
+  talentDevotion,
   talentMilestones,
   talents,
   talentTerms,
@@ -357,4 +360,30 @@ export async function getNowRising(): Promise<NowRisingView> {
     where: eq(analyticsSnapshots.key, 'now_rising'),
   });
   return toNowRising(row);
+}
+
+/**
+ * One talent's "Devotion Index" (愛され度, #112) — the view-weighted warmth (`likes/views`)
+ * and conversation (`comments/views`) ratios plus the most-loved upload, read from the single
+ * `talent_devotion` row the nightly job UPSERTs.
+ *
+ * A tiny, per-talent scoped read of the precomputed rollup — never a per-request derivation
+ * over `video_stats` (ARCHITECTURE §3). Tagged with the precise `talentTag(id)` so the nightly
+ * UPSERT invalidates exactly this entry, and the coarse `STREAMS_TAG` so ingestion/admin
+ * invalidation still busts it (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
+ * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
+ * historical **trend** is derived separately on the page from `getTalentGrowth`'s already-cached
+ * series (`buildDevotionTrend`), so this read stays a pure table lookup. Returns the empty view
+ * — ratios `null` — when the rollup is absent (the reality until the metrics sweep populates
+ * `video_stats`), so the component renders its encouraging empty state.
+ */
+export async function getDevotionIndex(talentId: string): Promise<DevotionIndexView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(talentId));
+
+  const row = await db.query.talentDevotion.findFirst({
+    where: eq(talentDevotion.talentId, talentId),
+  });
+  return toDevotionIndex(row);
 }

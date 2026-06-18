@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
+import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
@@ -15,12 +16,14 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
 import type { TalentMilestone } from '@/db/mappers';
 import {
+  getDevotionIndex,
   getTalentGrowth,
   getTalentMilestones,
   getTalentPageData,
   getTalentTerms,
 } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
+import { buildDevotionTrend } from '@/domain/devotion';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
@@ -153,11 +156,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
   // and every component receives pre-aggregated, serializable props — never raw
   // stream rows.
-  const [data, milestones, terms, growth] = await Promise.all([
+  const [data, milestones, terms, growth, devotion] = await Promise.all([
     getTalentPageData(talentId, locale),
     getTalentMilestones(talentId),
     getTalentTerms(talentId),
     getTalentGrowth(talentId),
+    getDevotionIndex(talentId),
   ]);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
@@ -166,6 +170,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // Word-cloud geometry is pure and deterministic — built on the server so no
   // layout math (or raw terms) crosses into the client.
   const wordCloud = buildWordCloudLayout(terms);
+
+  // Devotion trend reuses the already-loaded growth series (no extra history read):
+  // combined likes-and-comments density per day, derived on the server, null-safe.
+  const devotionTrend = buildDevotionTrend(growth);
 
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
@@ -326,6 +334,56 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
             </div>
           </DashboardCard>
+
+          {/* Devotion Index (#112) — engagement *density* (likes/views + comments/views),
+              the same scoped data rendered twice: the per-talent aggregate meter with the
+              historical trend, and (when one qualifies) the most-loved single upload. Both
+              null-safe — a hidden count omits its texture, never a fabricated 0%. */}
+          <DashboardCard
+            padding="sm"
+            className="lg:col-span-2"
+            heading={t.devotionHeading}
+            sub={fillTemplate(t.devotionSub, { name: talent.name })}
+          >
+            <DevotionMeter
+              warmth={devotion.warmth}
+              conversation={devotion.conversation}
+              warmthSampleSize={devotion.warmthSampleSize}
+              conversationSampleSize={devotion.conversationSampleSize}
+              videoCount={devotion.videoCount}
+              trend={devotionTrend}
+              computedAt={devotion.computedAt}
+              labels={dict.devotion}
+              locale={locale}
+            />
+          </DashboardCard>
+
+          {devotion.topVideo && (
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.mostLovedHeading}
+              sub={fillTemplate(t.mostLovedSub, { name: talent.name })}
+            >
+              <DevotionMeter
+                variant="compact"
+                warmth={devotion.topVideo.warmth}
+                conversation={devotion.topVideo.conversation}
+                labels={dict.devotion}
+                locale={locale}
+                caption={
+                  <a
+                    href={`https://www.youtube.com/watch?v=${devotion.topVideo.videoId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm font-semibold text-white/90 hover:text-white hover:underline"
+                  >
+                    {devotion.topVideo.title}
+                  </a>
+                }
+              />
+            </DashboardCard>
+          )}
 
           <DashboardCard
             padding="sm"

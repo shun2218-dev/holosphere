@@ -19,6 +19,7 @@ import { relations } from 'drizzle-orm';
 import {
   bigint,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -280,6 +281,53 @@ export const analyticsSnapshots = pgTable('analytics_snapshots', {
 });
 
 /**
+ * Per-talent "Devotion Index" (愛され度) rollup (issue #112, planning
+ * `docs/planning/dashboard_roadmap_phase3.md` §4 issue #3). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) folds every hosted stream's latest `video_stats`
+ * counts into two view-weighted engagement-density ratios — **warmth** (`Σlikes / Σviews`)
+ * and **conversation** (`Σcomments / Σviews`) — plus the talent's most-loved upload. The
+ * pure math (incl. the null/zero handling) lives in the unit-tested `_devotion.ts`. **Zero
+ * YouTube API cost**: counts are already in `video_stats`.
+ *
+ * A **per-talent table** (one row per talent, `talent_id` PK) rather than an
+ * `analytics_snapshots` key, so the scoped read (`getDevotionIndex`) is cached + invalidated
+ * by the precise `talentTag(id)`, exactly like `talent_milestones` / `talent_terms`.
+ *
+ * **NULL-safe (spec §3.1).** A hidden like/comment count is excluded from its ratio
+ * entirely, so `warmth` / `conversation` are **nullable** — `null` means "no upload exposed
+ * that count" (the meter omits that texture), never a fabricated `0`. `top_video` holds the
+ * most-loved upload (`{ videoId, title, warmth, conversation }`) or is `null` when no upload
+ * has both counts visible; it is denormalized JSONB (rewritten every run, like a milestone's
+ * label) with no FK, so a removed stream never blocks the rollup. UPSERT on the `talent_id`
+ * PK keeps one current row per talent (idempotent re-runs). The historical **trend** is
+ * derived request-side from the growth series (`src/domain/devotion.ts`), not stored here.
+ */
+export const talentDevotion = pgTable('talent_devotion', {
+  talentId: text('talent_id')
+    .primaryKey()
+    .references(() => talents.id, { onDelete: 'cascade' }),
+  /** Aggregate `Σlikes / Σviews`; NULL when no upload has a visible like count. */
+  warmth: doublePrecision('warmth'),
+  /** Aggregate `Σcomments / Σviews`; NULL when no upload has a visible comment count. */
+  conversation: doublePrecision('conversation'),
+  /** Videos that fed the warmth ratio (visible likes + positive views). */
+  warmthSampleSize: integer('warmth_sample_size').notNull().default(0),
+  /** Videos that fed the conversation ratio (visible comments + positive views). */
+  conversationSampleSize: integer('conversation_sample_size').notNull().default(0),
+  /** Videos with a positive view count considered (the eligible pool). */
+  videoCount: integer('video_count').notNull().default(0),
+  /** The most-loved upload, or NULL when no upload has both counts visible. */
+  topVideo: jsonb('top_video').$type<{
+    videoId: string;
+    title: string;
+    warmth: number;
+    conversation: number;
+  }>(),
+  /** When the analytics job last (re)computed this row ("data as of" provenance). */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -379,6 +427,7 @@ export const schema = {
   talentTerms,
   talentMilestones,
   analyticsSnapshots,
+  talentDevotion,
   streamParticipants,
   tagAliases,
   ingestionFailures,
