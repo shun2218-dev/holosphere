@@ -11,6 +11,54 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-06-18
+
+**"The Pulse"** (Epic #109) — Time-Series Dashboard Wave 1. The first wave of
+momentum-aware analytics built on the unlocked `video_stats_history`. A shared
+per-video **velocity** primitive feeds three fan-facing features — *Now Rising*,
+*Devotion Index*, *Fandom Pulse* — plus nightly cache invalidation so the new
+snapshots actually reach readers. Every feature follows the established
+nightly-rollup pattern: pure `_*.ts` modules computed by `refresh-analytics.ts`,
+persisted to Neon, read through the `'use cache'` layer with **zero** YouTube API
+calls and no request-path computation. True to the no-shaming principle, ranking
+is by distribution *shape* (scale-invariant z-scores), not raw view counts, and
+no "realtime"/"ticking" copy is used anywhere.
+
+> **Migration:** this release adds `drizzle/0014_foamy_ultimates.sql`
+> (`talent_devotion` table). Apply it to Neon (`db:migrate:prod`) as part of the
+> deploy; the nightly `refresh-analytics.yml` job populates it.
+
+### Added
+
+- **Per-video velocity primitive** (`src/scripts/_velocity.ts`, #110, #115). The
+  shared building block that derives a per-video views-per-day velocity from
+  `video_stats_history`, clustering by sweep-batch `captured_at` (which drifts
+  per batch) rather than bucketing on exact-equality timestamps. Blocks and feeds
+  Now Rising and Fandom Pulse.
+- **"Now Rising" velocity board** (#111, #117). Surfaces videos with the strongest
+  current momentum, ranked by a **scale-invariant z-score** over the velocity
+  distribution so a smaller channel's genuine surge can out-rank a large channel's
+  baseline (no-shaming by design). Nightly `now_rising` snapshot →
+  `'use cache'` read → heavy-free `NowRising` component on the analytics index.
+- **"Devotion Index" (愛され度) engagement meter** (#112, #118). A **NULL-safe**
+  engagement meter splitting fan devotion into *warmth* (likes density) and
+  *conversation* (comments density), tolerant of hidden like/comment counts
+  (sample sizes tracked separately). Per-talent rollups land in a dedicated,
+  `talentId`-scoped `talent_devotion` table (migration 0014) rather than a coarse
+  snapshot key; rendered by the `DevotionMeter` component on talent pages.
+- **"Fandom Pulse" roster heartbeat** (#113, #119). A roster-wide collective
+  energy snapshot (`fandom_pulse`) built on the velocity primitive, with each
+  talent's trend derived from the already-loaded growth series (no second history
+  read). Rendered by the `FandomPulse` component.
+- **Nightly analytics cache revalidation** (#114, #119). A new
+  `/api/revalidate-analytics` route handler that calls
+  `revalidateTag(ANALYTICS_TAG)`; the nightly `refresh-analytics.ts` POSTs to it
+  after the rollups complete (since `revalidateTag` is server-only and cannot be
+  invoked from the script directly), so freshly-computed snapshots are served on
+  the next request instead of waiting out the cache TTL.
+- **Dashboard ideation & roadmap docs** (#116) tracking the Phase 1–3 planning
+  trilogy under `docs/planning/`.
+
 ## [1.8.0] - 2026-06-17
 
 A CI/automation release: a new weekly tag-normalization batch, a reliability +

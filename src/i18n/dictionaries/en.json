@@ -39,6 +39,24 @@
   "analytics": {
     "title": "Analytics",
     "intro": "A window into Hololive's streaming behaviour and social structure — when talents go live, who collaborates across branches, who logs the most airtime, and what to celebrate next. (These views describe activity, not audience size.)",
+    "fandomPulse": {
+      "heading": "Fandom Pulse",
+      "tooltipLabel": "How to read the Fandom Pulse",
+      "tooltipTitle": "What is the roster doing as a whole?",
+      "bullet1": "One ambient line: the whole roster's collective viewing momentum, summed across every channel.",
+      "bullet2": "Each point is one twice-daily metrics sweep — the line is updated twice a day, never live.",
+      "bullet3": "The shape (rising or easing) is the signal; there's no per-talent ranking here.",
+      "sub": "Total fandom activity across the roster — updated twice daily."
+    },
+    "nowRising": {
+      "heading": "Now Rising",
+      "tooltipLabel": "How to read Now Rising",
+      "tooltipTitle": "What's picking up speed?",
+      "bullet1": "Each stream is scored against its own talent's recent view pace — not against the whole roster — so a smaller oshi can top the board.",
+      "bullet2": "“▲ rising over the last 24h” reflects the latest twice-daily metrics sweep, not a live counter.",
+      "bullet3": "Tap a title to watch the stream on YouTube.",
+      "sub": "Streams gaining views fastest relative to each talent's own recent pace."
+    },
     "liveClock": {
       "heading": "Live-Clock",
       "tooltipLabel": "How to read the Live-Clock",
@@ -112,7 +130,11 @@
     "wordCloudHeading": "Favourite themes",
     "wordCloudSub": "The words {name} reaches for most in stream titles.",
     "growthHeading": "Growth & trends",
-    "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history."
+    "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history.",
+    "devotionHeading": "Devotion Index",
+    "devotionSub": "How readily {name}'s views turn into likes and comments — love density, measured against their own catalogue.",
+    "mostLovedHeading": "Most-loved upload",
+    "mostLovedSub": "The one stream with {name}'s richest likes-and-comments density."
   },
   "trophyCase": {
     "dataAsOf": "Data as of {date}",
@@ -149,6 +171,39 @@
     "sample": "{count} streams",
     "minSampleNote": "Games with fewer than {min} streams aren't shown.",
     "dataAsOf": "Data as of {date}"
+  },
+  "fandomPulse": {
+    "empty": "The heartbeat appears here as fresh view counts roll in across the roster over the next sweeps.",
+    "caption": "Fandom activity — updated twice daily",
+    "seriesAria": "Roster-wide fandom activity over recent metrics sweeps",
+    "dataAsOf": "Data as of {date}"
+  },
+  "nowRising": {
+    "empty": "Nothing's taking off just yet — momentum appears here as fresh view counts roll in over the next sweeps.",
+    "listAria": "Streams rising fastest relative to each talent's own recent pace",
+    "rising": "▲ rising over the last 24h",
+    "viewsPerDay": "{count} views/day",
+    "rank": "#{rank}",
+    "sparklineAria": "Recent view trend for {title}",
+    "footnote": "Ranked by how much each stream is accelerating versus its own talent's recent pace — so any oshi can rise, not just the biggest.",
+    "dataAsOf": "Data as of {date}"
+  },
+  "devotion": {
+    "empty": "Devotion appears here once like & comment counts roll in over the next sweeps — likes and comments are love, not just views.",
+    "warmthLabel": "Warmth",
+    "warmthCaption": "likes per view",
+    "warmthHidden": "Likes hidden on these uploads",
+    "conversationLabel": "Conversation",
+    "conversationCaption": "comments per view",
+    "conversationHidden": "Comments off on these uploads",
+    "across": "across {count} uploads",
+    "trendLabel": "Recent trend",
+    "trendUp": "warming",
+    "trendDown": "cooling",
+    "trendFlat": "steady",
+    "trendAria": "Devotion trend over recent sweeps: {direction}",
+    "dataAsOf": "Data as of {date}",
+    "footnote": "Engagement density — your own likes & comments per view, never ranked against anyone."
   },
   "growthChart": {
     "emptyTitle": "Not enough data yet",

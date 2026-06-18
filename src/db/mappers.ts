@@ -7,7 +7,14 @@
  * the contract the visual components depend on.
  */
 
-import type { ActivityHeatmapPayload, TagEngagementPayload } from '@/domain/analytics';
+import type {
+  ActivityHeatmapPayload,
+  FandomPulsePayload,
+  FandomPulsePoint,
+  NowRisingEntry,
+  NowRisingPayload,
+  TagEngagementPayload,
+} from '@/domain/analytics';
 import type { GrowthSample } from '@/domain/growth';
 import {
   GENERATIONS,
@@ -215,4 +222,136 @@ export function toAnalyticsSnapshots(
   }
 
   return { tagEngagement, activityHeatmap, computedAt: latest ? latest.toISOString() : null };
+}
+
+/**
+ * Serializable "Now Rising" view (#111) — the curated top-N the dedicated cached read
+ * (`getNowRising`) returns and the board renders. `computedAt` carries the "rising as of"
+ * provenance. An absent or shape-mismatched row maps to an empty board so the component
+ * shows its encouraging empty state rather than crashing.
+ */
+export interface NowRisingView {
+  entries: NowRisingEntry[];
+  computedAt: string | null;
+}
+
+/** An empty Now Rising board (no snapshot yet, or a malformed payload). */
+const EMPTY_NOW_RISING: NowRisingView = { entries: [], computedAt: null };
+
+/**
+ * Narrow the `now_rising` snapshot row (the trusted JSONB our own nightly job wrote) to the
+ * view. Validates the `key`/`metric` discriminators and that `entries` is an array before
+ * trusting the payload — a missing/legacy/mismatched row yields the empty board.
+ */
+export function toNowRising(row: AnalyticsSnapshotRow | null | undefined): NowRisingView {
+  if (row?.key !== 'now_rising') return EMPTY_NOW_RISING;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_NOW_RISING;
+  const payload = row.payload as Partial<NowRisingPayload>;
+  if (payload.metric !== 'now_rising' || !Array.isArray(payload.entries)) return EMPTY_NOW_RISING;
+  return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
+}
+
+/**
+ * Serializable "Fandom Pulse" view (#113) — the bounded heartbeat the dedicated cached read
+ * (`getFandomPulse`) returns and the homepage line renders. `computedAt` carries the "fandom
+ * activity as of" provenance. An absent or shape-mismatched row maps to an empty heartbeat
+ * so the component shows its encouraging empty state rather than crashing.
+ */
+export interface FandomPulseView {
+  points: FandomPulsePoint[];
+  computedAt: string | null;
+}
+
+/** An empty Fandom Pulse heartbeat (no snapshot yet, or a malformed payload). */
+const EMPTY_FANDOM_PULSE: FandomPulseView = { points: [], computedAt: null };
+
+/**
+ * Narrow the `fandom_pulse` snapshot row (the trusted JSONB our own nightly job wrote) to the
+ * view. Validates the `key`/`metric` discriminators and that `points` is an array before
+ * trusting the payload — a missing/legacy/mismatched row yields the empty heartbeat.
+ */
+export function toFandomPulse(row: AnalyticsSnapshotRow | null | undefined): FandomPulseView {
+  if (row?.key !== 'fandom_pulse') return EMPTY_FANDOM_PULSE;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_FANDOM_PULSE;
+  const payload = row.payload as Partial<FandomPulsePayload>;
+  if (payload.metric !== 'fandom_pulse' || !Array.isArray(payload.points)) {
+    return EMPTY_FANDOM_PULSE;
+  }
+  return { points: payload.points, computedAt: row.computedAt.toISOString() };
+}
+
+/** Structural shape of a `talent_devotion` row (decoupled from Drizzle). */
+export interface DevotionRow {
+  warmth: number | null;
+  conversation: number | null;
+  warmthSampleSize: number;
+  conversationSampleSize: number;
+  videoCount: number;
+  topVideo: unknown;
+  computedAt: Date;
+}
+
+/** The most-loved upload surfaced as the per-video meter. */
+export interface DevotionTopVideo {
+  videoId: string;
+  title: string;
+  warmth: number;
+  conversation: number;
+}
+
+/**
+ * Serializable Devotion Index view (#112) — what `getDevotionIndex` returns and the
+ * `DevotionMeter` consumes. `warmth` / `conversation` stay **nullable** so a hidden count
+ * renders as an omitted texture, never a fabricated `0%` (NULL-safe, spec §3.1). `computedAt`
+ * is the "data as of …" provenance. An absent row maps to an all-null view so the component
+ * shows its encouraging empty state rather than crashing.
+ */
+export interface DevotionIndexView {
+  warmth: number | null;
+  conversation: number | null;
+  warmthSampleSize: number;
+  conversationSampleSize: number;
+  videoCount: number;
+  topVideo: DevotionTopVideo | null;
+  computedAt: string | null;
+}
+
+/** An empty Devotion view (no rollup yet, or a malformed `top_video` payload). */
+const EMPTY_DEVOTION: DevotionIndexView = {
+  warmth: null,
+  conversation: null,
+  warmthSampleSize: 0,
+  conversationSampleSize: 0,
+  videoCount: 0,
+  topVideo: null,
+  computedAt: null,
+};
+
+/** Validate the trusted `top_video` JSONB shape; a malformed/legacy value maps to `null`. */
+function toDevotionTopVideo(value: unknown): DevotionTopVideo | null {
+  if (value === null || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (
+    typeof v.videoId !== 'string' ||
+    typeof v.title !== 'string' ||
+    typeof v.warmth !== 'number' ||
+    typeof v.conversation !== 'number'
+  ) {
+    return null;
+  }
+  return { videoId: v.videoId, title: v.title, warmth: v.warmth, conversation: v.conversation };
+}
+
+/** Map a `talent_devotion` row to the serializable view; an absent row → the empty view. */
+export function toDevotionIndex(row: DevotionRow | null | undefined): DevotionIndexView {
+  if (!row) return EMPTY_DEVOTION;
+  return {
+    warmth: row.warmth,
+    conversation: row.conversation,
+    warmthSampleSize: row.warmthSampleSize,
+    conversationSampleSize: row.conversationSampleSize,
+    videoCount: row.videoCount,
+    topVideo: toDevotionTopVideo(row.topVideo),
+    computedAt: row.computedAt.toISOString(),
+  };
 }

@@ -15,6 +15,8 @@ export default function Loading() {
         <div className="h-10 w-48 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
         <div className="h-4 w-full max-w-2xl animate-pulse rounded bg-white/5 motion-reduce:animate-none" />
       </div>
+      {/* Prominent Now Rising hero (full-width) — matches the real top section. */}
+      <div className="h-72 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none" />
       <div className="grid gap-8 lg:grid-cols-2">
         {SKELETONS.map((id) => (
           <div

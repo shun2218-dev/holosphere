@@ -24,6 +24,10 @@
 #
 # Required configuration:
 #   secrets.PROD_POSTGRES_URL  — production Postgres connection string (rebuild target)
+# Optional (cache revalidation, #114 — the job still succeeds without them, falling back to
+# the ISR window):
+#   secrets.APP_URL (or vars.APP_URL) — deployment origin, e.g. https://holosphere.example.com
+#   secrets.INGEST_API_KEY            — Bearer token for POST /api/revalidate-analytics
 name: Refresh analytics
 
 on:
@@ -74,4 +78,9 @@ jobs:
           # dotenv load is a no-op and this env var is what it sees. No YouTube key:
           # this job does no external fetching.
           POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
+          # After the rollups land, the script POSTs to /api/revalidate-analytics with this
+          # Bearer token so the dashboards refresh on the next request (#114). Both optional:
+          # if either is unset the script logs a skip and the ISR window is the fallback.
+          APP_URL: ${{ secrets.APP_URL || vars.APP_URL }}
+          INGEST_API_KEY: ${{ secrets.INGEST_API_KEY }}
         run: npx tsx src/scripts/refresh-analytics.ts

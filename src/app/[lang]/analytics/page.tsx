@@ -5,11 +5,13 @@ import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeade
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
+import { FandomPulse } from '@/components/FandomPulse/FandomPulse';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
+import { NowRising, type NowRisingRow } from '@/components/NowRising/NowRising';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getAnalyticsSnapshots, getDataset } from '@/db/queries';
+import { getAnalyticsSnapshots, getDataset, getFandomPulse, getNowRising } from '@/db/queries';
 import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
 import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
 import { buildCategoryTrends } from '@/domain/category-trends';
@@ -51,14 +53,38 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // aggregates, never the raw stream rows — props to a client component are
   // serialized into the page payload, and at ~70k streams the raw rows once
   // bloated this page's prerendered HTML to ~23MB.
-  const [{ talents: roster, streams }, snapshots] = await Promise.all([
+  const [{ talents: roster, streams }, snapshots, nowRising, fandomPulse] = await Promise.all([
     getDataset(),
     getAnalyticsSnapshots(),
+    getNowRising(),
+    getFandomPulse(),
   ]);
   // Resolve display names for the active locale here, per request and outside the
   // cached read, so the localized name flows through the leaderboard and the
   // celebration calendar without touching the pure builders or client components.
   const talents = localizeTalentNames(roster, locale);
+  // Enrich the curated Now Rising entries with each talent's localized name + brand
+  // color (the snapshot stores only the talent id, never stale display fields). The
+  // rank is the entry's position in the z-ranked top-N; a missing talent is dropped
+  // (flatMap) without shifting the remaining ranks. Only this curated, bounded list —
+  // never raw history — reaches the client.
+  const talentsById = new Map(talents.map((talent) => [talent.id, talent]));
+  const nowRisingRows: NowRisingRow[] = nowRising.entries.flatMap((entry, index) => {
+    const talent = talentsById.get(entry.talentId);
+    if (!talent) return [];
+    return [
+      {
+        rank: index + 1,
+        videoId: entry.videoId,
+        talentId: entry.talentId,
+        talentName: talent.name,
+        talentColor: talent.color,
+        title: entry.title,
+        viewsPerDay: entry.viewsPerDay,
+        spark: entry.spark,
+      },
+    ];
+  });
   // The Activity Heatmap now reads the curated `activity_heatmap` snapshot (UI_SPEC
   // §3.4) — a precomputed JSONB row, not a per-render whole-dataset derivation —
   // falling back to the in-memory build only if the snapshot is ever absent.
@@ -92,6 +118,60 @@ export default async function AnalyticsPage({ params }: PageParams) {
         className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2"
         aria-label="Analytics dashboards"
       >
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.fandomPulse.heading}
+          sub={t.fandomPulse.sub}
+          tooltip={{
+            label: t.fandomPulse.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">
+                  {t.fandomPulse.tooltipTitle}
+                </p>
+                <ul className="space-y-1.5">
+                  <li>{t.fandomPulse.bullet1}</li>
+                  <li>{t.fandomPulse.bullet2}</li>
+                  <li>{t.fandomPulse.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
+          <FandomPulse
+            points={fandomPulse.points}
+            computedAt={fandomPulse.computedAt}
+            labels={dict.fandomPulse}
+            locale={locale}
+          />
+        </DashboardCard>
+
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.nowRising.heading}
+          sub={t.nowRising.sub}
+          tooltip={{
+            label: t.nowRising.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">{t.nowRising.tooltipTitle}</p>
+                <ul className="space-y-1.5">
+                  <li>{t.nowRising.bullet1}</li>
+                  <li>{t.nowRising.bullet2}</li>
+                  <li>{t.nowRising.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
+          <NowRising
+            rows={nowRisingRows}
+            computedAt={nowRising.computedAt}
+            labels={dict.nowRising}
+            locale={locale}
+          />
+        </DashboardCard>
+
         <DashboardCard
           className="lg:col-span-2"
           heading={t.liveClock.heading}
