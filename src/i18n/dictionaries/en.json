@@ -66,6 +66,15 @@
       "bullet3": "“↻ trending again over the last 24h” reflects the twice-daily sweep, not a live counter.",
       "sub": "Older streams that are suddenly climbing again."
     },
+    "crystalBall": {
+      "heading": "Crystal Ball",
+      "tooltipLabel": "How to read the Crystal Ball",
+      "tooltipTitle": "When will this stream hit its milestone?",
+      "bullet1": "Each ring shows how far a climbing stream is along its “Road to …” its next round-number view milestone (1M, 5M, 10M …).",
+      "bullet2": "The “T‑minus” time is an estimate from the recent view trend, always shown as a range (“≈ 7–10 days”) — never an exact date.",
+      "bullet3": "Streams that have plateaued, are slowing, or are still far off are left out rather than guessed at, so you never see a misleading countdown.",
+      "sub": "Streams on a confident path to their next view milestone."
+    },
     "liveClock": {
       "heading": "Live-Clock",
       "tooltipLabel": "How to read the Live-Clock",
@@ -208,6 +217,21 @@
     "sparklineAria": "Recent view trend for {title} — long flat, then climbing again",
     "footnote": "Older streams whose view rate has jumped well past their own dormant pace, confirmed by fresh comments — a genuine resurgence, not a momentary blip.",
     "dataAsOf": "Data as of {date}"
+  },
+  "crystalBall": {
+    "empty": "No countdowns just yet — once a climbing stream is on a confident path to its next milestone, its “Road to …” appears here.",
+    "listAria": "Streams approaching a view milestone, the soonest expected first",
+    "roadTo": "Road to {target}",
+    "tMinus": "T‑minus ≈ {eta}",
+    "etaRange": "{low}–{high} {unit}",
+    "etaSingle": "{value} {unit}",
+    "unitDays": "days",
+    "unitWeeks": "weeks",
+    "unitMonths": "months",
+    "perDayNow": "{count} views/day now",
+    "ringAria": "{title}: {percent} of the way to {target} views",
+    "footnote": "Estimated from each stream’s recent view trend and shown as a range, never an exact date — plateaued or far-off streams are left out rather than guessed at.",
+    "dataAsOf": "Estimated as of {date}"
   },
   "devotion": {
     "empty": "Devotion appears here once like & comment counts roll in over the next sweeps — likes and comments are love, not just views.",
