@@ -1,10 +1,19 @@
 /**
  * YouTube metrics sweep — latest snapshot (Phase 1) + delta-on-change history (Phase 2).
  *
- * Refreshes the latest engagement counts (views / likes / comments) for every
- * stream into `video_stats`, and appends a `video_stats_history` row only when a
- * count actually changed. Implements `docs/YOUTUBE_ANALYTICS_SPEC.md` §5.1 / §4.2
- * and obeys `docs/YOUTUBE_API_RULES.md`:
+ * Two passes, both obeying `docs/YOUTUBE_API_RULES.md`:
+ *
+ *   - **Channel pass** (issue #125, epic #122): `channels.list?part=statistics` over
+ *     every roster channel id (`talents.youtube_channel_id`) — 1 quota unit per ≤50
+ *     channels — appending a `channel_stats_history` row delta-on-change. Runs FIRST
+ *     because it is the cheap, foundational pass (~50 channels ⇒ 1 unit): doing it
+ *     before the large per-video pass guarantees its single unit lands even if the
+ *     video pass later exhausts the daily quota.
+ *   - **Video pass** (the original workhorse): the per-video sweep described below.
+ *
+ * The per-video pass refreshes the latest engagement counts (views / likes / comments)
+ * for every stream into `video_stats`, and appends a `video_stats_history` row only
+ * when a count actually changed. Implements `docs/YOUTUBE_ANALYTICS_SPEC.md` §5.1 / §4.2:
  *
  *   1. SELECT id FROM streams            — ordered by staleness (never-refreshed
  *      (oldest fetched_at first)           first, then oldest `fetched_at`); every id
@@ -41,14 +50,27 @@
  *          METRICS_CONCURRENCY=N sets how many batches run in parallel (default 8).
  */
 import { config } from 'dotenv';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
-import { schema, streams, videoStats, videoStatsHistory } from '@/db/schema';
+import {
+  channelStatsHistory,
+  schema,
+  streams,
+  talents,
+  videoStats,
+  videoStatsHistory,
+} from '@/db/schema';
 import { HttpError } from '@/ingestion/retry';
-import { fetchVideoStats, type VideoStats } from '@/ingestion/youtube';
+import {
+  type ChannelStats,
+  fetchChannelStats,
+  fetchVideoStats,
+  type VideoStats,
+} from '@/ingestion/youtube';
 
+import { channelStatsChanged } from './_channel-metrics-delta';
 import { statsChanged } from './_metrics-delta';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
@@ -221,6 +243,168 @@ async function persistBatch(db: Db, stats: VideoStats[]): Promise<number> {
   return changed.length;
 }
 
+/** Per-channel-pass aggregate counts, folded into the run-wide summary + breach check. */
+interface ChannelSweepCounts {
+  /** API batches attempted (≤50 channels each). */
+  batches: number;
+  /** Channel stat rows returned by the API across all batches. */
+  fetched: number;
+  /** Requested ids absent from the response (channels that no longer resolve). */
+  missing: number;
+  /** Rows appended to `channel_stats_history` — only new/changed channels (delta-on-change). */
+  historyInserted: number;
+  /** Hard quota/rate stops (403 quotaExceeded / hard-cap 429) — aborts the channel pass. */
+  quotaExhausted: number;
+  /** Batches whose API call failed for a non-quota reason (skipped, pass continues). */
+  httpFailed: number;
+  /** Batches whose INSERT rejected — the DB should never reject a valid history row. */
+  dbFailed: number;
+}
+
+/** A zeroed channel-pass counter (also the value used when the pass is skipped). */
+function emptyChannelCounts(): ChannelSweepCounts {
+  return {
+    batches: 0,
+    fetched: 0,
+    missing: 0,
+    historyInserted: 0,
+    quotaExhausted: 0,
+    httpFailed: 0,
+    dbFailed: 0,
+  };
+}
+
+/**
+ * Persist one channel batch (delta-on-change): read each channel's most-recent
+ * `channel_stats_history` row, then append a new row only for channels whose counts
+ * changed (or that have no row yet). Unlike the per-video path there is **no** separate
+ * latest-snapshot table to UPSERT — the history table *is* the source of "latest",
+ * read via `selectDistinctOn` over the newest-first scan the composite PK already
+ * backs. Stamps a single `capturedAt` per batch. Returns the rows appended.
+ */
+async function persistChannelBatch(db: Db, stats: ChannelStats[]): Promise<number> {
+  const capturedAt = new Date();
+
+  // The most-recent persisted row per channel (DISTINCT ON keeps the first row per
+  // channel_id under the channel_id, captured_at DESC order — i.e. the newest), so the
+  // delta is computed against what is currently stored. Only the fetched ids are queried.
+  const latest = await db
+    .selectDistinctOn([channelStatsHistory.channelId], {
+      channelId: channelStatsHistory.channelId,
+      viewCount: channelStatsHistory.viewCount,
+      subscriberCount: channelStatsHistory.subscriberCount,
+      videoCount: channelStatsHistory.videoCount,
+    })
+    .from(channelStatsHistory)
+    .where(
+      inArray(
+        channelStatsHistory.channelId,
+        stats.map((s) => s.id),
+      ),
+    )
+    .orderBy(channelStatsHistory.channelId, desc(channelStatsHistory.capturedAt));
+  const latestById = new Map(latest.map((row) => [row.channelId, row]));
+
+  // Delta-on-change: append only where a count differs from the channel's latest row
+  // (or it has none yet). Null-safe — see `channelStatsChanged`.
+  const changed = stats.filter((s) => channelStatsChanged(latestById.get(s.id), s));
+  if (changed.length === 0) return 0;
+
+  await db
+    .insert(channelStatsHistory)
+    .values(
+      changed.map((s) => ({
+        channelId: s.id,
+        capturedAt,
+        viewCount: s.viewCount,
+        subscriberCount: s.subscriberCount,
+        videoCount: s.videoCount,
+      })),
+    )
+    // A duplicate (channel_id, captured_at) can only arise from an exact re-run within
+    // the same instant — make it a no-op rather than a hard error.
+    .onConflictDoNothing();
+
+  return changed.length;
+}
+
+/**
+ * Channel-level metrics pass (issue #125): sweep every roster channel id through
+ * `channels.list?part=statistics` (1 quota unit per ≤50 channels) and append a
+ * `channel_stats_history` row only when a count changed (delta-on-change). Runs
+ * sequentially — at roster scale (~50 channels) this is a single batch, so the
+ * per-batch concurrency the video pass needs would buy nothing.
+ *
+ * Errors are categorised exactly like the video pass: a hard quota/rate stop aborts
+ * the (tiny) pass; a transient HTTP failure skips the batch and the pass continues;
+ * a DB rejection is counted. The aggregated counts fold into the run-wide threshold
+ * breach so a channel-pass failure fails the job too (fail visibly — API_RULES §6).
+ */
+async function sweepChannels(db: Db, apiKey: string): Promise<ChannelSweepCounts> {
+  const counts = emptyChannelCounts();
+
+  // Channel ids live on the roster, not on streams: `streams.host_id` is a talent
+  // handle, while the YouTube channel id (`UC…`) is `talents.youtube_channel_id`
+  // (unique, nullable — the roster is filled in incrementally). Sweep every non-null
+  // one; the UNIQUE constraint already guarantees each appears once.
+  const channelIds = (
+    await db
+      .select({ id: talents.youtubeChannelId })
+      .from(talents)
+      .where(isNotNull(talents.youtubeChannelId))
+      .orderBy(talents.youtubeChannelId)
+  )
+    .map((r) => r.id)
+    .filter((id): id is string => id !== null);
+
+  if (channelIds.length === 0) {
+    console.log('No roster channel ids set — skipping channel sweep.');
+    return counts;
+  }
+
+  const batches = chunk(channelIds, BATCH_SIZE);
+  console.log(
+    `Sweeping ${channelIds.length} channel(s) in ${batches.length} batch(es) ` +
+      `(channels.list?part=statistics, ≤${BATCH_SIZE} ids/call, ${batches.length} quota unit(s)).`,
+  );
+
+  for (const batch of batches) {
+    counts.batches += 1;
+
+    let stats: ChannelStats[];
+    try {
+      stats = await fetchChannelStats(batch, apiKey);
+    } catch (error) {
+      // A hard quota/rate stop means the day's quota is gone — abort the channel pass.
+      if (isQuotaError(error)) {
+        counts.quotaExhausted += 1;
+        console.error(
+          `[abort] hard quota/rate stop on a channel batch of ${batch.length} — ${message(error)}. ` +
+            'Stopping the channel pass; the next run resumes cleanly.',
+        );
+        break;
+      }
+      counts.httpFailed += 1;
+      console.warn(`! channels.list failed for a batch of ${batch.length} — ${message(error)}`);
+      continue;
+    }
+
+    // Reconcile by id: ids absent from the response are channels that no longer resolve.
+    counts.fetched += stats.length;
+    counts.missing += batch.length - stats.length;
+    if (stats.length === 0) continue;
+
+    try {
+      counts.historyInserted += await persistChannelBatch(db, stats);
+    } catch (error) {
+      counts.dbFailed += 1;
+      console.warn(`! channel persist failed for a batch of ${stats.length} — ${message(error)}`);
+    }
+  }
+
+  return counts;
+}
+
 async function main(): Promise<void> {
   const apiKey = requireEnv('YOUTUBE_API_KEY');
   const connectionString = requireEnv('POSTGRES_URL');
@@ -246,8 +430,15 @@ async function main(): Promise<void> {
     dbFailed: 0,
     historyInserted: 0,
   };
+  // Channel-pass counts, populated below and folded into the run-wide summary + breach.
+  let channelCounts = emptyChannelCounts();
 
   try {
+    // Channel pass first (issue #125): one cheap `channels.list` unit per ≤50 channels.
+    // Running it before the large per-video sweep guarantees the channel history row
+    // lands even on a day the video sweep later exhausts the daily quota.
+    channelCounts = await sweepChannels(db, apiKey);
+
     // Process by *staleness*: never-refreshed videos first (no `video_stats` row yet),
     // then oldest `fetched_at`. This guarantees forward progress — if a run is capped
     // (`MAX_BATCHES`) or quota-aborts, the most-overdue videos were refreshed first and
@@ -262,11 +453,9 @@ async function main(): Promise<void> {
         .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
         .orderBy(sql`${videoStats.fetchedAt} asc nulls first`, asc(streams.id))
     ).map((r) => r.id);
-    if (ids.length === 0) {
-      console.log('No streams in the DB — nothing to refresh.');
-      return;
-    }
-
+    // No early return on an empty roster: the channel pass above may still have done
+    // work, and an empty id list makes the video pass below a natural no-op (zero
+    // batches ⇒ zero workers), so the run still reports + breach-checks both passes.
     const allBatches = chunk(ids, BATCH_SIZE);
     const limit = batchLimit();
     const batches = limit > 0 ? allBatches.slice(0, limit) : allBatches;
@@ -343,17 +532,28 @@ async function main(): Promise<void> {
       `quotaExhausted=${counts.quotaExhausted} httpFailed=${counts.httpFailed} ` +
       `dbFailed=${counts.dbFailed}`,
   );
+  console.log(
+    `Channels. batches=${channelCounts.batches} fetched=${channelCounts.fetched} ` +
+      `historyInserted=${channelCounts.historyInserted} missing=${channelCounts.missing} ` +
+      `quotaExhausted=${channelCounts.quotaExhausted} httpFailed=${channelCounts.httpFailed} ` +
+      `dbFailed=${channelCounts.dbFailed}`,
+  );
 
   // Fail the job (and so notify) on any threshold breach — mirrors incremental-ingest.yml.
+  // Both passes share the same daily quota and alert budget, so the failure counters are
+  // summed: a hard stop or DB rejection in *either* pass trips the same threshold.
+  const quotaExhausted = counts.quotaExhausted + channelCounts.quotaExhausted;
+  const dbFailed = counts.dbFailed + channelCounts.dbFailed;
+  const httpFailed = counts.httpFailed + channelCounts.httpFailed;
   const breaches: string[] = [];
-  if (counts.quotaExhausted >= maxQuotaExhausted) {
-    breaches.push(`quotaExhausted=${counts.quotaExhausted} (≥ ${maxQuotaExhausted})`);
+  if (quotaExhausted >= maxQuotaExhausted) {
+    breaches.push(`quotaExhausted=${quotaExhausted} (≥ ${maxQuotaExhausted})`);
   }
-  if (counts.dbFailed >= maxDbFailed) {
-    breaches.push(`dbFailed=${counts.dbFailed} (≥ ${maxDbFailed})`);
+  if (dbFailed >= maxDbFailed) {
+    breaches.push(`dbFailed=${dbFailed} (≥ ${maxDbFailed})`);
   }
-  if (counts.httpFailed >= maxHttpFailed) {
-    breaches.push(`httpFailed=${counts.httpFailed} (≥ ${maxHttpFailed})`);
+  if (httpFailed >= maxHttpFailed) {
+    breaches.push(`httpFailed=${httpFailed} (≥ ${maxHttpFailed})`);
   }
   if (breaches.length > 0) {
     throw new Error(`Threshold breach: ${breaches.join('; ')}`);

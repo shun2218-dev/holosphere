@@ -159,6 +159,51 @@ export const videoStatsHistory = pgTable(
 );
 
 /**
+ * Append-only channel-level engagement time-series — one row per channel per sweep
+ * *only when a count changed* (issue #125, epic #122 "The Oracle"). The direct
+ * analogue of `video_stats_history` one level up: where that tracks per-video
+ * counts, this tracks the **whole channel's** lifetime totals (`channels.list?
+ * part=statistics` → `viewCount` / `subscriberCount` / `videoCount`), the
+ * foundation for channel-level milestone predictions ("Road to 100M channel
+ * views"). Swept by the same job (`src/scripts/refresh-metrics.ts`) for **1 quota
+ * unit per ≤50 channels** — see `docs/YOUTUBE_API_RULES.md` §3.3.
+ *
+ * Written **delta-on-change** against the channel's own most-recent row, so a
+ * dormant channel stops generating rows — the lever that keeps this append-only
+ * table bounded (mirrors `video_stats_history`'s rationale). There is deliberately
+ * **no** separate latest-snapshot table (unlike `video_stats`): with only the
+ * roster's ~50 channels, the newest-first range scan that the composite PK
+ * `(channel_id, captured_at)` already backs makes "the channel's most recent row"
+ * a cheap lookup, so a second table would be pure overhead.
+ *
+ * `channel_id` is the raw YouTube channel id (`UC…`) — plain text, **not** a FK to
+ * `talents.youtube_channel_id` (which is nullable + incrementally filled). Like
+ * `ingestion_failures.channel_id`, it is keyed on the external YouTube id and must
+ * survive the roster being re-keyed; a removed talent never orphans its history.
+ *
+ * All three counts are nullable `bigint` (`{ mode: 'number' }`, full precision while
+ * channel view totals stay < 2⁵³ — true even for billion-view channels). A hidden
+ * subscriber count (`hiddenSubscriberCount: true`) is stored as NULL, **never** the
+ * `0` the API reports for it — `0` is a real value that would lie (same null-honesty
+ * rule as hidden video likes/comments).
+ */
+export const channelStatsHistory = pgTable(
+  'channel_stats_history',
+  {
+    /** Raw YouTube channel id (`UC…`); not a talents FK (see table comment). */
+    channelId: text('channel_id').notNull(),
+    capturedAt: timestamp('captured_at', { withTimezone: true, mode: 'date' }).notNull(),
+    /** Lifetime channel view total; nullable for parity, always present in practice. */
+    viewCount: bigint('view_count', { mode: 'number' }),
+    /** Subscriber count; NULL when the channel hides it (never the API's lying `0`). */
+    subscriberCount: bigint('subscriber_count', { mode: 'number' }),
+    /** Public upload count; nullable for parity, always present in practice. */
+    videoCount: bigint('video_count', { mode: 'number' }),
+  },
+  (table) => [primaryKey({ columns: [table.channelId, table.capturedAt] })],
+);
+
+/**
  * Per-talent title-term frequencies (Phase 1–2 of the Analytics Data Pipeline,
  * see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4 / §4.3). The nightly analytics job
  * (`src/scripts/refresh-analytics.ts`) segments every hosted stream's title —
@@ -424,6 +469,7 @@ export const schema = {
   streams,
   videoStats,
   videoStatsHistory,
+  channelStatsHistory,
   talentTerms,
   talentMilestones,
   analyticsSnapshots,

@@ -7,10 +7,15 @@
 # (1 unit), UPSERT — lives in src/scripts/refresh-metrics.ts, processed with bounded
 # concurrency so a full sweep takes ~5 min; this job is just the scheduler.
 #
-# Quota: a full sweep of N videos costs ceil(N / 50) units (1 unit / ≤50 ids). The
+# The same script also runs a tiny CHANNEL pass first (issue #125): one
+# `channels.list?part=statistics` call per ≤50 roster channels (1 unit) appending to
+# `channel_stats_history` delta-on-change — the foundation for channel-level milestones.
+#
+# Quota: a full video sweep of N videos costs ceil(N / 50) units (1 unit / ≤50 ids). The
 # real roster is ~90k streams → ~1,806 units/sweep → ~3.6k units/day at this 12-hourly
-# cadence, well under the 10,000/day ceiling. `search.list` is never used (see
-# docs/YOUTUBE_API_RULES.md). Mirrors the quota note in refresh-metrics.ts.
+# cadence, well under the 10,000/day ceiling. The channel pass adds ~1 unit/sweep (~50
+# channels), i.e. negligible. `search.list` is never used (see docs/YOUTUBE_API_RULES.md).
+# Mirrors the quota note in refresh-metrics.ts.
 #
 # NOTE: scheduled workflows only run from the repository's DEFAULT branch (`main`,
 # the production branch the roster tracks). This file does not begin firing until
@@ -68,7 +73,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Refresh video_stats (videos.list?part=statistics, batch ≤50)
+      - name: Refresh channel_stats_history + video_stats (channels.list / videos.list, batch ≤50)
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           # The script reads POSTGRES_URL; .env.local does not exist in CI, so the

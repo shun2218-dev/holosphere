@@ -309,6 +309,82 @@ export async function fetchVideoStats(videoIds: string[], apiKey: string): Promi
   return stats;
 }
 
+/** A channel's public lifetime statistics. A hidden subscriber count is `null`. */
+export interface ChannelStats {
+  id: string;
+  /** Lifetime channel `viewCount` — effectively always present, nullable to be safe. */
+  viewCount: number | null;
+  /** `subscriberCount` — `null` when the channel hides it (`hiddenSubscriberCount`). */
+  subscriberCount: number | null;
+  /** Public upload `videoCount` — effectively always present, nullable to be safe. */
+  videoCount: number | null;
+}
+
+interface ChannelsStatsResponse {
+  items?: Array<{
+    id?: string;
+    statistics?: {
+      viewCount?: string;
+      subscriberCount?: string;
+      hiddenSubscriberCount?: boolean;
+      videoCount?: string;
+    };
+  }>;
+}
+
+/**
+ * Fetch public statistics (lifetime views / subscribers / uploads) for up to 50
+ * channel ids in a single `channels.list?part=statistics` call — **1 quota unit**,
+ * the cheapest YouTube endpoint, never `search.list`. Used by the channel sweep in
+ * `src/scripts/refresh-metrics.ts` to feed channel-level milestones (epic #122).
+ *
+ * Mirrors `fetchVideoStats`: chunking to ≤50 ids is the *caller's* job (it owns the
+ * per-batch quota/threshold accounting and the quota-exhaustion abort); this helper
+ * validates the bound and fetches exactly one batch, and **throws** on a failed call
+ * (via the shared `withRetry`, which fails fast on a hard 429) so the sweep can
+ * categorise hard-quota vs. transient HTTP and decide whether to stop.
+ *
+ * Reconcile **by id**: a channel id that no longer resolves is simply omitted from
+ * `items` (never positionally aligned), so the result may be shorter than the input.
+ *
+ * Subscriber honesty: when a channel hides its subscriber count the API sets
+ * `hiddenSubscriberCount: true` and reports `subscriberCount: "0"` — a `0` that lies.
+ * That case is normalised to `null`, never `0` (the same rule as hidden video likes).
+ */
+export async function fetchChannelStats(
+  channelIds: string[],
+  apiKey: string,
+): Promise<ChannelStats[]> {
+  if (channelIds.length === 0) return [];
+  if (channelIds.length > YT_PAGE_SIZE) {
+    throw new Error(
+      `fetchChannelStats: ${channelIds.length} ids exceeds the ${YT_PAGE_SIZE}-id batch limit — chunk before calling`,
+    );
+  }
+
+  const page = await fetchJson<ChannelsStatsResponse>(
+    youtubeUrl(
+      'channels',
+      { part: 'statistics', id: channelIds.join(','), maxResults: String(YT_PAGE_SIZE) },
+      apiKey,
+    ),
+  );
+
+  const stats: ChannelStats[] = [];
+  for (const item of page.items ?? []) {
+    if (!item.id) continue;
+    const s = item.statistics;
+    stats.push({
+      id: item.id,
+      viewCount: parseCount(s?.viewCount),
+      // Hidden subscriber count → null, not the API's lying "0".
+      subscriberCount: s?.hiddenSubscriberCount ? null : parseCount(s?.subscriberCount),
+      videoCount: parseCount(s?.videoCount),
+    });
+  }
+  return stats;
+}
+
 /** Build a channel's public RSS feed URL (latest ~15 uploads, no API key/quota). */
 export function channelRssUrl(channelId: string): string {
   return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
