@@ -5,6 +5,7 @@ import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeade
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { Comeback, type ComebackRow } from '@/components/Comeback/Comeback';
+import { CrystalBall, type CrystalBallRow } from '@/components/CrystalBall/CrystalBall';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { FandomPulse } from '@/components/FandomPulse/FandomPulse';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
@@ -18,6 +19,7 @@ import {
   getDataset,
   getFandomPulse,
   getNowRising,
+  getPredictions,
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
 import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
@@ -60,13 +62,14 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // aggregates, never the raw stream rows — props to a client component are
   // serialized into the page payload, and at ~70k streams the raw rows once
   // bloated this page's prerendered HTML to ~23MB.
-  const [{ talents: roster, streams }, snapshots, nowRising, fandomPulse, comebacks] =
+  const [{ talents: roster, streams }, snapshots, nowRising, fandomPulse, comebacks, predictions] =
     await Promise.all([
       getDataset(),
       getAnalyticsSnapshots(),
       getNowRising(),
       getFandomPulse(),
       getComebacks(),
+      getPredictions(),
     ]);
   // Resolve display names for the active locale here, per request and outside the
   // cached read, so the localized name flows through the leaderboard and the
@@ -112,6 +115,28 @@ export default async function AnalyticsPage({ params }: PageParams) {
         surgeRatio: entry.surgeRatio,
         ageDays: entry.ageDays,
         spark: entry.spark,
+      },
+    ];
+  });
+  // Enrich the curated Crystal Ball entries the same way (the snapshot stores only the talent id).
+  // A missing talent is dropped (flatMap); only this curated, bounded board — never raw history —
+  // reaches the client. The ETA stays the honest range the nightly job computed (never an exact date).
+  const crystalBallRows: CrystalBallRow[] = predictions.entries.flatMap((entry) => {
+    const talent = talentsById.get(entry.talentId);
+    if (!talent) return [];
+    return [
+      {
+        videoId: entry.videoId,
+        talentId: entry.talentId,
+        talentName: talent.name,
+        talentColor: talent.color,
+        title: entry.title,
+        currentViews: entry.currentViews,
+        targetMilestone: entry.targetMilestone,
+        progress: entry.progress,
+        viewsPerDay: entry.viewsPerDay,
+        etaDaysSoonest: entry.etaDaysSoonest,
+        etaDaysLatest: entry.etaDaysLatest,
       },
     ];
   });
@@ -224,6 +249,34 @@ export default async function AnalyticsPage({ params }: PageParams) {
             rows={comebackRows}
             computedAt={comebacks.computedAt}
             labels={dict.comeback}
+            locale={locale}
+          />
+        </DashboardCard>
+
+        <DashboardCard
+          className="lg:col-span-2"
+          heading={t.crystalBall.heading}
+          sub={t.crystalBall.sub}
+          tooltip={{
+            label: t.crystalBall.tooltipLabel,
+            children: (
+              <>
+                <p className="mb-2 text-sm font-semibold text-white">
+                  {t.crystalBall.tooltipTitle}
+                </p>
+                <ul className="space-y-1.5">
+                  <li>{t.crystalBall.bullet1}</li>
+                  <li>{t.crystalBall.bullet2}</li>
+                  <li>{t.crystalBall.bullet3}</li>
+                </ul>
+              </>
+            ),
+          }}
+        >
+          <CrystalBall
+            rows={crystalBallRows}
+            computedAt={predictions.computedAt}
+            labels={dict.crystalBall}
             locale={locale}
           />
         </DashboardCard>

@@ -9,6 +9,7 @@ import {
   toComebacks,
   toFandomPulse,
   toNowRising,
+  toPredictions,
   toStream,
   toTalent,
   toTalentMilestone,
@@ -255,5 +256,55 @@ describe('toComebacks', () => {
     ).toEqual([]);
     expect(toComebacks({ ...comebackRow, payload: { metric: 'comebacks' } }).entries).toEqual([]);
     expect(toComebacks({ ...comebackRow, payload: null }).entries).toEqual([]);
+  });
+});
+
+describe('toPredictions', () => {
+  const entry = {
+    videoId: 'v1',
+    talentId: 'pekora',
+    title: 'almost a million',
+    currentViews: 990_000,
+    targetMilestone: 1_000_000,
+    progress: 0.99,
+    viewsPerDay: 5000,
+    etaDaysSoonest: 1,
+    etaDaysLatest: 3,
+    latestCapturedAt: '2026-06-20T18:00:00Z',
+  };
+  const predictionsRow: AnalyticsSnapshotRow = {
+    key: 'predictions',
+    payload: {
+      metric: 'predictions',
+      basis: 'linear_trend_extrapolation_to_next_milestone_with_confidence_band',
+      maxHorizonDays: 180,
+      confidenceZ: 1.645,
+      topN: 12,
+      entries: [entry],
+    },
+    computedAt: new Date('2026-06-21T05:30:00Z'),
+  };
+
+  it('maps a valid predictions row to entries + ISO computedAt', () => {
+    const view = toPredictions(predictionsRow);
+    expect(view.entries).toEqual([entry]);
+    expect(view.computedAt).toBe('2026-06-21T05:30:00.000Z');
+  });
+
+  it('returns an empty board for an absent row', () => {
+    expect(toPredictions(null)).toEqual({ entries: [], computedAt: null });
+    expect(toPredictions(undefined)).toEqual({ entries: [], computedAt: null });
+  });
+
+  it('returns an empty board for a mismatched key, metric, or shape', () => {
+    expect(toPredictions({ ...predictionsRow, key: 'comebacks' }).entries).toEqual([]);
+    expect(
+      toPredictions({ ...predictionsRow, payload: { metric: 'something_else', entries: [] } })
+        .entries,
+    ).toEqual([]);
+    expect(
+      toPredictions({ ...predictionsRow, payload: { metric: 'predictions' } }).entries,
+    ).toEqual([]);
+    expect(toPredictions({ ...predictionsRow, payload: null }).entries).toEqual([]);
   });
 });

@@ -228,6 +228,52 @@ export interface ComebackPayload {
   entries: ComebackEntry[];
 }
 
+// --------------------------------------------------------------------------
+// predictions (#124) — "Crystal Ball" per-video ETA to the next milestone
+// --------------------------------------------------------------------------
+
+/**
+ * One "Crystal Ball" countdown (mirrors `_prediction.PredictionEntry`). A linear trend fit over the
+ * video's recent history, extrapolated to its next round-number view milestone. The ETA is an
+ * **honest range** (`etaDaysSoonest`–`etaDaysLatest`, the two confidence-band edges), never a single
+ * exact day — the v1.10.0 truthful-data guardrail. Plateaued / declining / too-distant videos are
+ * suppressed upstream, so every entry here is a confidently-near, growing milestone.
+ */
+export interface PredictionEntry {
+  videoId: string;
+  /** Hosting talent id — the page resolves the display name/color from the roster. */
+  talentId: string;
+  title: string;
+  /** Current view count (latest usable sample) — the "you are here" anchor the ring fills to. */
+  currentViews: number;
+  /** The next round-number milestone being chased (`> currentViews`). */
+  targetMilestone: number;
+  /** `currentViews / targetMilestone`, in (0, 1) — drives the progress ring fill. */
+  progress: number;
+  /** Fitted trend rate (views/day) — the central pace, shown as context, not a promise. */
+  viewsPerDay: number;
+  /** Soonest honest ETA (days), the optimistic band edge — the low end of the displayed range. */
+  etaDaysSoonest: number;
+  /** Latest honest ETA (days), the pessimistic band edge — the high end of the displayed range. */
+  etaDaysLatest: number;
+  /** Newest usable sample's `capturedAt` — "estimated as of …" provenance. */
+  latestCapturedAt: string;
+}
+
+/** The `'predictions'` snapshot payload (mirrors `_prediction.PredictionPayload`). */
+export interface PredictionPayload {
+  metric: 'predictions';
+  /** The estimation basis, restated for downstream consumers. */
+  basis: string;
+  /** The horizon (days) past which predictions were suppressed (truthful-data provenance). */
+  maxHorizonDays: number;
+  /** The confidence multiplier applied to the slope SE (band-width provenance). */
+  confidenceZ: number;
+  topN: number;
+  /** Countdowns, soonest expected crossing first. */
+  entries: PredictionEntry[];
+}
+
 /**
  * Adapt the snapshot payload to the existing `ActivityHeatmap` view-model so the
  * dashboard heatmap renders from the curated snapshot instead of deriving over the
