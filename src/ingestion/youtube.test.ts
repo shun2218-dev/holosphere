@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   channelRssUrl,
+  fetchChannelStats,
   fetchVideoStats,
   isoDurationToMinutes,
   listPlaylistVideoIds,
@@ -111,6 +112,89 @@ describe('fetchVideoStats', () => {
 
     const tooMany = Array.from({ length: 51 }, (_, i) => `v${i}`);
     await expect(fetchVideoStats(tooMany, 'key')).rejects.toThrow(/exceeds the 50-id batch limit/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchChannelStats', () => {
+  const okResponse = (items: unknown) => ({ ok: true, json: async () => ({ items }) });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('parses counts and reconciles by id (a gone channel is omitted, not positional)', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      okResponse([
+        {
+          id: 'UC1',
+          statistics: { viewCount: '5000000', subscriberCount: '120000', videoCount: '850' },
+        },
+        // 'UC2' was requested but no longer resolves → simply absent from items.
+        { id: 'UC3', statistics: { viewCount: '0', subscriberCount: '0', videoCount: '0' } },
+      ]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const stats = await fetchChannelStats(['UC1', 'UC2', 'UC3'], 'key');
+
+    expect(stats).toEqual([
+      { id: 'UC1', viewCount: 5000000, subscriberCount: 120000, videoCount: 850 },
+      // 0 is a real value and must survive as 0, never collapsed to null.
+      { id: 'UC3', viewCount: 0, subscriberCount: 0, videoCount: 0 },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // exactly one channels.list call
+  });
+
+  it('stores a hidden subscriber count as null (never the API’s lying 0)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        // Channel hides subscribers → hiddenSubscriberCount=true, subscriberCount reported as "0".
+        okResponse([
+          {
+            id: 'UC1',
+            statistics: {
+              viewCount: '999',
+              subscriberCount: '0',
+              hiddenSubscriberCount: true,
+              videoCount: '12',
+            },
+          },
+        ]),
+      ),
+    );
+
+    const [stat] = await fetchChannelStats(['UC1'], 'key');
+
+    expect(stat).toEqual({ id: 'UC1', viewCount: 999, subscriberCount: null, videoCount: 12 });
+  });
+
+  it('stores an absent count as null (never coerced to 0)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(okResponse([{ id: 'UC1', statistics: { viewCount: '42' } }])),
+    );
+
+    const [stat] = await fetchChannelStats(['UC1'], 'key');
+
+    expect(stat).toEqual({ id: 'UC1', viewCount: 42, subscriberCount: null, videoCount: null });
+  });
+
+  it('returns [] for no ids without calling the API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchChannelStats([], 'key')).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an over-sized batch (caller must chunk to ≤50)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const tooMany = Array.from({ length: 51 }, (_, i) => `UC${i}`);
+    await expect(fetchChannelStats(tooMany, 'key')).rejects.toThrow(
+      /exceeds the 50-id batch limit/,
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
