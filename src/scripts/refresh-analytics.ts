@@ -2,13 +2,20 @@
  * Derived-analytics sweep — title-term frequencies + milestones + macro associations
  * (Phase 1–3).
  *
- * In one scan of `streams` it derives three things and writes them to four tables
+ * From a single keyset scan of `streams` (plus a few separate windowed `video_stats_history`
+ * queries) it derives several rollups and writes them to five tables
  * (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2):
  *
  *   - `talent_terms`        — per talent, the top-{@link TOP_N} most frequent title
  *                             words, with a detected language bucket.
  *   - `talent_milestones`   — per talent, celebratory personal bests: the most-viewed
  *                             stream and the highest "Nth stream of a game".
+ *   - `talent_devotion`     — per talent, the view-weighted warmth/conversation engagement
+ *                             ratios + most-loved upload (#112).
+ *   - `talent_replay`       — per talent, the bounded "Resonance Replay" story: downsampled
+ *                             bar-chart-race frames + comment-velocity event chapters (#133),
+ *                             read from a separate per-talent windowed `video_stats_history`
+ *                             query, not the keyset scan.
  *   - `analytics_snapshots` — whole-dataset curated rollups, one keyed JSONB row each:
  *                             `'tag_engagement'` (tag/game → median engagement density),
  *                             `'activity_heatmap'` (day-of-week/hour → stream activity
@@ -46,8 +53,8 @@
  * Like `src/scripts/refresh-metrics.ts`, this is a standalone Node script: it builds
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
  * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic lives
- * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_now-rising`,
- * `./_fandom-pulse`, and `./_comeback` modules.
+ * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_devotion`,
+ * `./_now-rising`, `./_fandom-pulse`, `./_comeback`, `./_prediction`, and `./_replay` modules.
  *
  * Usage:   npx tsx src/scripts/refresh-analytics.ts
  * Env:     POSTGRES_URL  (loaded from .env.local for local runs; provided directly
@@ -64,6 +71,7 @@ import {
   streams,
   talentDevotion,
   talentMilestones,
+  talentReplay,
   talents,
   talentTerms,
   videoStats,
@@ -95,6 +103,7 @@ import {
 } from './_milestones';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
+import { buildReplay, type ReplayVideo } from './_replay';
 import { accumulateTerms, type LatinLang, type TermCount, topTerms } from './_terms';
 import type { VelocitySample } from './_velocity';
 
@@ -175,6 +184,15 @@ const PREDICTION_ACTIVE_DAYS = 7;
  * needs ≥ `MIN_SAMPLES` usable readings, and these ~16 rows span ≈ a week at the twice-daily cadence.
  */
 const PREDICTION_HISTORY_ROWS = 16;
+/**
+ * Most-recent history rows fetched **per video** for a talent's Resonance Replay (#133). The replay
+ * downsamples to ≤ `MAX_FRAMES` keyframes regardless, so this only bounds how far back each video's
+ * race track and its comment-velocity series reach — and with delta-on-change history that span is
+ * most of a video's tracked life. Capped per video (not per talent) so one prolific catalogue can't
+ * blow up memory, mirroring the windowed boards' per-video `row_number` cap. No recency filter: the
+ * replay tells the *whole* journey, not just what is active now.
+ */
+const REPLAY_HISTORY_ROWS_PER_VIDEO = 200;
 /** Abort the best-effort cache-revalidation ping after this long (it must never hang the job). */
 const REVALIDATE_TIMEOUT_MS = 30_000;
 
@@ -220,6 +238,8 @@ interface Counts {
   milestonesWritten: number;
   /** `talent_devotion` rows UPSERTed (talents with ≥1 view-counted upload). */
   devotionWritten: number;
+  /** `talent_replay` rows UPSERTed (talents with enough history to animate). */
+  replayWritten: number;
   /** `analytics_snapshots` rows UPSERTed (the curated macro associations + Now Rising). */
   snapshotsWritten: number;
   /** Streams ranked onto the curated Now Rising board (the top-N kept). */
@@ -478,6 +498,67 @@ async function fetchPredictionInputs(db: Db): Promise<PredictionVideo[]> {
 }
 
 /**
+ * One raw `db.execute` row from the per-talent Replay history query — the counts plus the stream
+ * title for the racer label / chapter caption (pg returns int8 as text). No host column: the query
+ * is already scoped to one talent.
+ */
+type RawReplayRow = {
+  video_id: string;
+  captured_at: Date | string;
+  view_count: string | null;
+  like_count: string | null;
+  comment_count: string | null;
+  title: string;
+};
+
+/**
+ * Fetch one talent's hosted videos' recent history (≤ {@link REPLAY_HISTORY_ROWS_PER_VIDEO} rows per
+ * video), grouped into {@link ReplayVideo}s for the Resonance Replay engine ({@link buildReplay}).
+ *
+ * Same bounded shape as the windowed boards — a per-video `row_number` cap on the
+ * `(video_id, captured_at)` PK index — but scoped to a single talent (`host_id`) and with **no
+ * recency filter**, because the replay tells the *whole* journey rather than what is active now.
+ * Counts arrive as int8 text and are coerced; a hidden like/comment stays `null` (the engine is
+ * NULL-safe). Rows arrive grouped by `video_id` (ORDER BY `video_id, captured_at`), so consecutive
+ * rows fold into one video's ascending sample list.
+ */
+async function fetchReplayInputsForTalent(db: Db, talentId: string): Promise<ReplayVideo[]> {
+  const result = await db.execute<RawReplayRow>(sql`
+    WITH videos AS (
+      SELECT id, title FROM streams WHERE host_id = ${talentId}
+    ),
+    ranked AS (
+      SELECT
+        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+      FROM video_stats_history h
+      JOIN videos v ON v.id = h.video_id
+    )
+    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title
+    FROM ranked r
+    JOIN videos v ON v.id = r.video_id
+    WHERE r.rn <= ${REPLAY_HISTORY_ROWS_PER_VIDEO}
+    ORDER BY r.video_id, r.captured_at ASC
+  `);
+
+  const byVideo = new Map<string, ReplayVideo & { samples: VelocitySample[] }>();
+  for (const row of result.rows) {
+    let video = byVideo.get(row.video_id);
+    if (!video) {
+      video = { videoId: row.video_id, title: row.title, samples: [] };
+      byVideo.set(row.video_id, video);
+    }
+    video.samples.push({
+      capturedAt: new Date(row.captured_at).toISOString(),
+      viewCount: toNumber(row.view_count),
+      likeCount: toNumber(row.like_count),
+      commentCount: toNumber(row.comment_count),
+    });
+  }
+  return [...byVideo.values()];
+}
+
+/**
  * One raw `db.execute` row from the Fandom Pulse history query. Leaner than
  * {@link RawHistoryRow} — the pulse is roster-wide, so it needs no per-video title/host.
  */
@@ -597,6 +678,7 @@ async function main(): Promise<void> {
     talentsWithMilestones: 0,
     milestonesWritten: 0,
     devotionWritten: 0,
+    replayWritten: 0,
     snapshotsWritten: 0,
     nowRisingRanked: 0,
     fandomPulsePoints: 0,
@@ -780,6 +862,36 @@ async function main(): Promise<void> {
       }
     }
 
+    console.log(
+      'Building Resonance Replay rollups (downsampled frames + comment-velocity chapters)…',
+    );
+
+    // Resonance Replay (#133, epic #131): per talent, downsample the hosted catalogue's history into
+    // bounded animation frames and detect comment-velocity event chapters, then UPSERT the single
+    // bounded payload on the `talent_id` PK. Reads its own per-talent history (a scoped query — the
+    // keyset scan above carries only the latest counts, not the time-series). A talent without enough
+    // history to animate yields a `null` payload and is skipped (`getTalentReplay` returns the empty
+    // view). Per talent (not one statement) so one rejected rollup never abandons the rest; idempotent
+    // on re-run. The pure engine lives in `_replay.ts`; the per-video row cap is the job's DB concern.
+    for (const talentId of latinLangById.keys()) {
+      try {
+        const replay = buildReplay(talentId, await fetchReplayInputsForTalent(db, talentId));
+        if (replay === null) continue; // not enough history to animate — leave no row
+
+        await db
+          .insert(talentReplay)
+          .values({ talentId, payload: replay })
+          .onConflictDoUpdate({
+            target: talentReplay.talentId,
+            set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
+          });
+        counts.replayWritten += 1;
+      } catch (error) {
+        counts.dbFailed += 1;
+        console.warn(`! replay rollup failed for talent ${talentId} — ${message(error)}`);
+      }
+    }
+
     console.log('Building Now Rising board from recent video_stats_history…');
 
     // Now Rising reads its own recent-history slice (a separate windowed query — the
@@ -862,7 +974,7 @@ async function main(): Promise<void> {
       `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
       `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
-      `snapshotsWritten=${counts.snapshotsWritten} ` +
+      `replayWritten=${counts.replayWritten} snapshotsWritten=${counts.snapshotsWritten} ` +
       `nowRisingRanked=${counts.nowRisingRanked} fandomPulsePoints=${counts.fandomPulsePoints} ` +
       `comebacksFlagged=${counts.comebacksFlagged} predictionsRanked=${counts.predictionsRanked} ` +
       `dbFailed=${counts.dbFailed}`,

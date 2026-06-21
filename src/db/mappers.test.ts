@@ -4,6 +4,7 @@ import {
   type AnalyticsSnapshotRow,
   type MilestoneRow,
   type StreamRow,
+  type TalentReplayRow,
   type TalentRow,
   type TermRow,
   toComebacks,
@@ -13,6 +14,7 @@ import {
   toStream,
   toTalent,
   toTalentMilestone,
+  toTalentReplay,
   toTermFrequency,
 } from './mappers';
 
@@ -306,5 +308,74 @@ describe('toPredictions', () => {
       toPredictions({ ...predictionsRow, payload: { metric: 'predictions' } }).entries,
     ).toEqual([]);
     expect(toPredictions({ ...predictionsRow, payload: null }).entries).toEqual([]);
+  });
+});
+
+describe('toTalentReplay', () => {
+  const replayRow: TalentReplayRow = {
+    payload: {
+      metric: 'resonance_replay',
+      basis: 'view_count_bar_race_with_comment_velocity_chapters',
+      talentId: 'pekora',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      endedAt: '2026-01-10T00:00:00.000Z',
+      frameCount: 10,
+      spikeMultiplier: 5,
+      minCommentVelocity: 10,
+      racers: [{ videoId: 'v1', title: 'Debut', values: [0, null, 900] }],
+      chapters: [
+        {
+          startedAt: '2026-01-05T00:00:00.000Z',
+          endedAt: '2026-01-10T00:00:00.000Z',
+          videoId: 'v1',
+          title: 'Debut',
+          commentsPerDay: 200,
+          baselineCommentsPerDay: 2,
+          spikeRatio: 100,
+        },
+      ],
+    },
+    computedAt: new Date('2026-06-21T05:30:00Z'),
+  };
+
+  it('maps a valid replay row to the bounded view + ISO computedAt', () => {
+    const view = toTalentReplay(replayRow);
+    expect(view.startedAt).toBe('2026-01-01T00:00:00.000Z');
+    expect(view.endedAt).toBe('2026-01-10T00:00:00.000Z');
+    expect(view.frameCount).toBe(10);
+    expect(view.spikeMultiplier).toBe(5);
+    expect(view.minCommentVelocity).toBe(10);
+    expect(view.racers).toHaveLength(1);
+    expect(view.racers[0].values).toEqual([0, null, 900]);
+    expect(view.chapters[0].spikeRatio).toBe(100);
+    expect(view.computedAt).toBe('2026-06-21T05:30:00.000Z');
+  });
+
+  it('returns the empty view for an absent row', () => {
+    expect(toTalentReplay(null)).toEqual({
+      startedAt: null,
+      endedAt: null,
+      frameCount: 0,
+      spikeMultiplier: null,
+      minCommentVelocity: null,
+      racers: [],
+      chapters: [],
+      computedAt: null,
+    });
+    expect(toTalentReplay(undefined).racers).toEqual([]);
+  });
+
+  it('returns the empty view for a mismatched metric, missing arrays, or non-object payload', () => {
+    expect(toTalentReplay({ ...replayRow, payload: { metric: 'something_else' } }).racers).toEqual(
+      [],
+    );
+    // metric ok but racers/chapters not arrays → empty (never trust a half-written payload).
+    expect(
+      toTalentReplay({
+        ...replayRow,
+        payload: { metric: 'resonance_replay', racers: 'nope', chapters: [] },
+      }).frameCount,
+    ).toBe(0);
+    expect(toTalentReplay({ ...replayRow, payload: null }).chapters).toEqual([]);
   });
 });

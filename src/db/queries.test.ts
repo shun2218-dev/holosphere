@@ -16,6 +16,7 @@ const dbMock = vi.hoisted(() => ({
   streamsFindMany: vi.fn(),
   streamParticipantsFindMany: vi.fn(),
   videoStatsHistoryFindMany: vi.fn(),
+  talentReplayFindFirst: vi.fn(),
 }));
 vi.mock('@/db/client', () => ({
   db: {
@@ -24,11 +25,19 @@ vi.mock('@/db/client', () => ({
       streams: { findMany: dbMock.streamsFindMany },
       streamParticipants: { findMany: dbMock.streamParticipantsFindMany },
       videoStatsHistory: { findMany: dbMock.videoStatsHistoryFindMany },
+      talentReplay: { findFirst: dbMock.talentReplayFindFirst },
     },
   },
 }));
 
-import { getDataset, getStreams, getTalentGrowth, getTalentPageData, getTalents } from './queries';
+import {
+  getDataset,
+  getStreams,
+  getTalentGrowth,
+  getTalentPageData,
+  getTalentReplay,
+  getTalents,
+} from './queries';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -241,5 +250,42 @@ describe('getTalentGrowth', () => {
     expect(series.points.map((p) => p.date)).toEqual(['2024-03-01', '2024-03-02', '2024-03-03']);
     // Carry-forward aggregate on the final day: vid-1 (130) + vid-2 (50, carried).
     expect(series.latestViews).toBe(180);
+  });
+});
+
+describe('getTalentReplay', () => {
+  it('returns the empty view and tags the analytics + per-talent cache when absent', async () => {
+    dbMock.talentReplayFindFirst.mockResolvedValue(undefined);
+
+    const view = await getTalentReplay('pekora');
+
+    expect(view.racers).toEqual([]);
+    expect(view.chapters).toEqual([]);
+    expect(view.computedAt).toBeNull();
+    // Analytics tag (busted by the nightly post-rollup revalidate) + the precise per-talent tag.
+    expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'talent:pekora');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('maps the stored replay payload into the bounded view', async () => {
+    dbMock.talentReplayFindFirst.mockResolvedValue({
+      payload: {
+        metric: 'resonance_replay',
+        startedAt: '2026-01-01T00:00:00.000Z',
+        endedAt: '2026-01-05T00:00:00.000Z',
+        frameCount: 5,
+        spikeMultiplier: 5,
+        minCommentVelocity: 10,
+        racers: [{ videoId: 'v1', title: 'Debut', values: [0, 100, 200, 300, 400] }],
+        chapters: [],
+      },
+      computedAt: new Date('2026-06-21T05:30:00Z'),
+    });
+
+    const view = await getTalentReplay('pekora');
+
+    expect(view.frameCount).toBe(5);
+    expect(view.racers[0].values).toEqual([0, 100, 200, 300, 400]);
+    expect(view.computedAt).toBe('2026-06-21T05:30:00.000Z');
   });
 });
