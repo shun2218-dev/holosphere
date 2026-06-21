@@ -8,6 +8,7 @@ import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
+import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -20,6 +21,7 @@ import {
   getTalentGrowth,
   getTalentMilestones,
   getTalentPageData,
+  getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
@@ -156,12 +158,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
   // and every component receives pre-aggregated, serializable props — never raw
   // stream rows.
-  const [data, milestones, terms, growth, devotion] = await Promise.all([
+  const [data, milestones, terms, growth, devotion, replay] = await Promise.all([
     getTalentPageData(talentId, locale),
     getTalentMilestones(talentId),
     getTalentTerms(talentId),
     getTalentGrowth(talentId),
     getDevotionIndex(talentId),
+    getTalentReplay(talentId),
   ]);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
@@ -228,6 +231,24 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {/* Resonance Replay (#134, epic #131 "The Time Machine") — the flagship, scrubbable,
+              chapter-annotated replay of the talent's journey. Reads the cached, per-talent
+              `talent_replay` rollup (no request-path computation); shows an encouraging empty
+              state until the metrics sweep has populated enough history. Lead the page with it. */}
+          <DashboardCard
+            padding="sm"
+            className="lg:col-span-2"
+            heading={t.replayHeading}
+            sub={fillTemplate(t.replaySub, { name: talent.name })}
+          >
+            <ResonanceReplay
+              replay={replay}
+              talentName={talent.name}
+              labels={dict.resonanceReplay}
+              locale={locale}
+            />
+          </DashboardCard>
+
           <DashboardCard
             padding="sm"
             className="lg:col-span-2"

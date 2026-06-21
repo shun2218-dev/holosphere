@@ -16,6 +16,11 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     // states — but the components themselves must always render.
     await expect(page.getByTestId('trophy-case')).toBeVisible();
     await expect(page.getByTestId('word-cloud')).toBeVisible();
+
+    // Resonance Replay (#134) leads the page. `talent_replay` is empty in CI, so it
+    // shows its encouraging empty state — and ships no canvas/player JS on that path.
+    await expect(page.getByTestId('resonance-replay')).toBeVisible();
+    await expect(page.getByTestId('resonance-replay-empty')).toBeVisible();
   });
 
   test('renders the desktop Growth & trends section (empty state until history exists)', async ({

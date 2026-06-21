@@ -168,5 +168,6 @@ for f in .next/static/chunks/*.js; do grep -q recharts-surface "$f" && \
 #   /en/sandbox/perf-spike/recharts?bars=10
 ```
 
-> The `src/app/[lang]/sandbox/perf-spike/` directory is **throwaway** and should be
-> **deleted** when #134 lands (or sooner) — this document is the durable deliverable.
+> The `src/app/[lang]/sandbox/perf-spike/` directory was **throwaway** and was **deleted when #134
+> landed** (the production Canvas race lives in `src/components/ResonanceReplay/`). This document is
+> the durable deliverable; the reproduction commands above are retained for historical context only.
