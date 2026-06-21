@@ -13,10 +13,11 @@
  *                             `'tag_engagement'` (tag/game → median engagement density),
  *                             `'activity_heatmap'` (day-of-week/hour → stream activity
  *                             volume), `'now_rising'` (top-N streams by per-talent
- *                             baseline-relative view velocity, #111), and `'fandom_pulse'`
- *                             (roster-wide summed view velocity per sweep, #113) — the last
- *                             two read from separate windowed `video_stats_history` queries,
- *                             not the keyset scan.
+ *                             baseline-relative view velocity, #111), `'fandom_pulse'`
+ *                             (roster-wide summed view velocity per sweep, #113), and
+ *                             `'comebacks'` (older dormant streams surging again, #123) — the
+ *                             last three read from separate windowed `video_stats_history`
+ *                             queries, not the keyset scan.
  *
  *   1. SELECT talents             — id + generation (→ branch → Latin language).
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
@@ -45,8 +46,8 @@
  * Like `src/scripts/refresh-metrics.ts`, this is a standalone Node script: it builds
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
  * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic lives
- * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_now-rising`, and
- * `./_fandom-pulse` modules.
+ * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_now-rising`,
+ * `./_fandom-pulse`, and `./_comeback` modules.
  *
  * Usage:   npx tsx src/scripts/refresh-analytics.ts
  * Env:     POSTGRES_URL  (loaded from .env.local for local runs; provided directly
@@ -78,6 +79,7 @@ import {
   finalizeActivityHeatmap,
   finalizeTagEngagement,
 } from './_associations';
+import { buildComebacks, type ComebackVideo } from './_comeback';
 import {
   accumulateDevotion,
   createDevotionAccumulator,
@@ -92,6 +94,7 @@ import {
   type MilestoneAccumulator,
 } from './_milestones';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
+import { buildPredictions, type PredictionVideo } from './_prediction';
 import { accumulateTerms, type LatinLang, type TermCount, topTerms } from './_terms';
 import type { VelocitySample } from './_velocity';
 
@@ -140,6 +143,38 @@ const FANDOM_PULSE_ACTIVE_DAYS = 10;
  * delta and any cadence jitter; older readings fall outside the window and are dropped.
  */
 const FANDOM_PULSE_HISTORY_ROWS = MAX_PULSE_POINTS + 2;
+/** `analytics_snapshots.key` for "The Comeback" sleeper-hit board (#123). */
+const COMEBACKS_KEY = 'comebacks';
+/**
+ * Recency window (days) for "The Comeback": a video is only considered if it has a
+ * `video_stats_history` reading within this many days — a comeback must be surging *now*, and a
+ * resurging video appends a fresh delta row every sweep, so a recent sample is guaranteed.
+ */
+const COMEBACK_ACTIVE_DAYS = 3;
+/**
+ * Most-recent history rows fetched per active video for the comeback detector. Larger than the
+ * Now Rising window because the detector needs to *see the dormant gap*: with delta-on-change
+ * history a long-quiet video has its pre-surge anchor row among its newest rows, and a wider
+ * window keeps that anchor (hence the longest-gap baseline) in view for several surge sweeps
+ * before it ages off. `buildComebacks` still caps its sparkline to its own `MAX_SPARK_POINTS`.
+ */
+const COMEBACK_HISTORY_ROWS = 12;
+/** `analytics_snapshots.key` for the "Crystal Ball" per-video milestone ETA board (#124). */
+const PREDICTIONS_KEY = 'predictions';
+/**
+ * Recency window (days) for "Crystal Ball": a video is only considered if it has a
+ * `video_stats_history` reading within this many days — an ETA is only honest for a video that is
+ * *still* gaining, and a growing video appends a fresh delta row every sweep. Bounds the scan to
+ * the recently-active catalogue.
+ */
+const PREDICTION_ACTIVE_DAYS = 7;
+/**
+ * Most-recent history rows fetched per active video for the linear trend fit. Larger than the Now
+ * Rising window (which only needs the newest two) because the regression wants several samples
+ * spanning a few days to estimate a stable slope *and* its confidence band; `buildPredictions`
+ * needs ≥ `MIN_SAMPLES` usable readings, and these ~16 rows span ≈ a week at the twice-daily cadence.
+ */
+const PREDICTION_HISTORY_ROWS = 16;
 /** Abort the best-effort cache-revalidation ping after this long (it must never hang the job). */
 const REVALIDATE_TIMEOUT_MS = 30_000;
 
@@ -191,6 +226,10 @@ interface Counts {
   nowRisingRanked: number;
   /** Sweep points kept on the curated Fandom Pulse heartbeat (the windowed series). */
   fandomPulsePoints: number;
+  /** Streams flagged onto the curated Comeback board (the top-N kept). */
+  comebacksFlagged: number;
+  /** Streams with a Crystal Ball milestone ETA on the curated board (the top-N kept). */
+  predictionsRanked: number;
   /** Per-talent term rebuild / milestone UPSERT, or a snapshot UPSERT, that rejected. */
   dbFailed: number;
 }
@@ -305,6 +344,123 @@ async function fetchNowRisingInputs(db: Db): Promise<NowRisingVideo[]> {
   // Rows arrive grouped by video_id (ORDER BY video_id, captured_at), so fold consecutive
   // rows into one video's ascending sample list.
   const byVideo = new Map<string, NowRisingVideo & { samples: VelocitySample[] }>();
+  for (const row of result.rows) {
+    let video = byVideo.get(row.video_id);
+    if (!video) {
+      video = { videoId: row.video_id, talentId: row.host_id, title: row.title, samples: [] };
+      byVideo.set(row.video_id, video);
+    }
+    video.samples.push({
+      capturedAt: new Date(row.captured_at).toISOString(),
+      viewCount: toNumber(row.view_count),
+      likeCount: toNumber(row.like_count),
+      commentCount: toNumber(row.comment_count),
+    });
+  }
+  return [...byVideo.values()];
+}
+
+/**
+ * One raw `db.execute` row from the Comeback history query — {@link RawHistoryRow} plus the
+ * stream's `started_at`, which the detector needs to compute each video's age (the dormancy gate).
+ */
+type RawComebackRow = RawHistoryRow & { started_at: Date | string };
+
+/**
+ * Fetch the recently-active catalogue's last {@link COMEBACK_HISTORY_ROWS} history rows per video,
+ * grouped into {@link ComebackVideo}s (with each stream's publish time) for "The Comeback" detector.
+ *
+ * Same bounded shape as {@link fetchNowRisingInputs} — an `active` CTE inside
+ * {@link COMEBACK_ACTIVE_DAYS} + a per-video `row_number` cap, both on the `(video_id, captured_at)`
+ * PK index — but it keeps a few more rows per video (the dormant-gap baseline needs to see beyond the
+ * surge) and additionally joins `streams.started_at` as `publishedAt` for the age gate. Counts arrive
+ * as int8 text and are coerced; a hidden like/comment stays `null`.
+ */
+async function fetchComebackInputs(db: Db): Promise<ComebackVideo[]> {
+  const result = await db.execute<RawComebackRow>(sql`
+    WITH active AS (
+      SELECT DISTINCT video_id
+      FROM video_stats_history
+      WHERE captured_at >= now() - (${COMEBACK_ACTIVE_DAYS}::int * interval '1 day')
+    ),
+    ranked AS (
+      SELECT
+        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+      FROM video_stats_history h
+      JOIN active a ON a.video_id = h.video_id
+    )
+    SELECT
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count,
+      s.host_id, s.title, s.started_at
+    FROM ranked r
+    JOIN streams s ON s.id = r.video_id
+    WHERE r.rn <= ${COMEBACK_HISTORY_ROWS}
+    ORDER BY r.video_id, r.captured_at ASC
+  `);
+
+  // Rows arrive grouped by video_id (ORDER BY video_id, captured_at), so fold consecutive rows
+  // into one video's ascending sample list.
+  const byVideo = new Map<string, ComebackVideo & { samples: VelocitySample[] }>();
+  for (const row of result.rows) {
+    let video = byVideo.get(row.video_id);
+    if (!video) {
+      video = {
+        videoId: row.video_id,
+        talentId: row.host_id,
+        title: row.title,
+        publishedAt: new Date(row.started_at).toISOString(),
+        samples: [],
+      };
+      byVideo.set(row.video_id, video);
+    }
+    video.samples.push({
+      capturedAt: new Date(row.captured_at).toISOString(),
+      viewCount: toNumber(row.view_count),
+      likeCount: toNumber(row.like_count),
+      commentCount: toNumber(row.comment_count),
+    });
+  }
+  return [...byVideo.values()];
+}
+
+/**
+ * Fetch the recently-active catalogue's last {@link PREDICTION_HISTORY_ROWS} history rows per video,
+ * grouped into {@link PredictionVideo}s for "Crystal Ball" milestone-ETA estimation.
+ *
+ * Same bounded shape as {@link fetchNowRisingInputs} — an `active` CTE inside
+ * {@link PREDICTION_ACTIVE_DAYS} + a per-video `row_number` cap, both on the `(video_id, captured_at)`
+ * PK index — but it keeps more rows per video because the linear fit wants several samples spanning a
+ * few days to estimate a stable slope and its confidence band (not just the newest two). Counts
+ * arrive as int8 text and are coerced; only `view_count` feeds the fit, but the shared
+ * {@link RawHistoryRow} carries like/comment too (a hidden view stays `null` and is dropped upstream).
+ */
+async function fetchPredictionInputs(db: Db): Promise<PredictionVideo[]> {
+  const result = await db.execute<RawHistoryRow>(sql`
+    WITH active AS (
+      SELECT DISTINCT video_id
+      FROM video_stats_history
+      WHERE captured_at >= now() - (${PREDICTION_ACTIVE_DAYS}::int * interval '1 day')
+    ),
+    ranked AS (
+      SELECT
+        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+      FROM video_stats_history h
+      JOIN active a ON a.video_id = h.video_id
+    )
+    SELECT
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count,
+      s.host_id, s.title
+    FROM ranked r
+    JOIN streams s ON s.id = r.video_id
+    WHERE r.rn <= ${PREDICTION_HISTORY_ROWS}
+    ORDER BY r.video_id, r.captured_at ASC
+  `);
+
+  // Rows arrive grouped by video_id (ORDER BY video_id, captured_at), so fold consecutive rows
+  // into one video's ascending sample list.
+  const byVideo = new Map<string, PredictionVideo & { samples: VelocitySample[] }>();
   for (const row of result.rows) {
     let video = byVideo.get(row.video_id);
     if (!video) {
@@ -444,6 +600,8 @@ async function main(): Promise<void> {
     snapshotsWritten: 0,
     nowRisingRanked: 0,
     fandomPulsePoints: 0,
+    comebacksFlagged: 0,
+    predictionsRanked: 0,
     dbFailed: 0,
   };
 
@@ -639,8 +797,28 @@ async function main(): Promise<void> {
     const fandomPulse = buildFandomPulse(await fetchFandomPulseInputs(db));
     counts.fandomPulsePoints = fandomPulse.points.length;
 
+    console.log('Detecting comebacks from recent video_stats_history…');
+
+    // The Comeback reads its own bounded recent-history slice (with each video's publish time for
+    // the age gate — the keyset scan above carries neither the time-series nor started_at), then
+    // flags older dormant videos that are surging again (dual relative+absolute view-velocity
+    // threshold + a confirming comment velocity) and emits the curated top-N. Pure detector; the
+    // recency window is the job's wall-clock concern, kept out of `_comeback.ts`.
+    const comebacks = buildComebacks(await fetchComebackInputs(db));
+    counts.comebacksFlagged = comebacks.entries.length;
+
+    console.log('Estimating Crystal Ball milestone ETAs from recent video_stats_history…');
+
+    // Crystal Ball reads its own bounded recent-history slice (like Now Rising — the keyset scan
+    // above carries only the latest counts, not the time-series), fits a linear trend per video, and
+    // emits the curated top-N ETA *ranges* to each video's next round-number milestone. Plateaued,
+    // declining, and too-distant videos are suppressed inside the pure `_prediction.ts` (the honesty
+    // gate); the recency window is the job's wall-clock concern, kept out of that module.
+    const predictions = buildPredictions(await fetchPredictionInputs(db));
+    counts.predictionsRanked = predictions.entries.length;
+
     console.log(
-      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse)…',
+      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse + comebacks + predictions)…',
     );
 
     // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
@@ -652,6 +830,8 @@ async function main(): Promise<void> {
       { key: ACTIVITY_HEATMAP_KEY, payload: finalizeActivityHeatmap(activityHeatmap) },
       { key: NOW_RISING_KEY, payload: nowRising },
       { key: FANDOM_PULSE_KEY, payload: fandomPulse },
+      { key: COMEBACKS_KEY, payload: comebacks },
+      { key: PREDICTIONS_KEY, payload: predictions },
     ];
     for (const snapshot of snapshots) {
       try {
@@ -684,6 +864,7 @@ async function main(): Promise<void> {
       `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
       `snapshotsWritten=${counts.snapshotsWritten} ` +
       `nowRisingRanked=${counts.nowRisingRanked} fandomPulsePoints=${counts.fandomPulsePoints} ` +
+      `comebacksFlagged=${counts.comebacksFlagged} predictionsRanked=${counts.predictionsRanked} ` +
       `dbFailed=${counts.dbFailed}`,
   );
 

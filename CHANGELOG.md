@@ -11,6 +11,47 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-06-21
+
+**"The Oracle"** (Epic #122) — Time-Series Dashboard Wave 2, the smart-inference
+layer on top of the v1.9.0 velocity engine. Where "The Pulse" measured *current*
+momentum, "The Oracle" reasons about the *past and future*: it flags older videos
+that are mysteriously resurging, and it projects per-video milestone ETAs as
+honest **ranges** rather than false-precise dates. A detachable third child adds
+channel-level metadata ingestion to unlock future channel milestones. Every
+feature follows the established nightly-rollup pattern — pure, unit-tested `_*.ts`
+modules computed by `refresh-analytics.ts`, persisted to Neon and read through the
+`'use cache'` layer with **zero** request-path computation. True to the no-shaming
+and honesty principles, predictions are suppressed for plateaued videos and carry
+truthful confidence bands; no "ticking"/"right now" copy appears anywhere.
+
+> **Migration:** this release adds `drizzle/0015_dear_justin_hammer.sql`
+> (`channel_stats_history` append-only table). Apply it to Neon
+> (`db:migrate:prod`) as part of the deploy; the channel sweep populates it.
+
+### Added
+
+- **"The Comeback" sleeper-hit detector** (`src/scripts/_comeback.ts`, #123, #126).
+  An anomaly detector that surfaces resurfacing older videos ("why is everyone
+  watching this 2021 karaoke again?") from `video_stats_history`. Tuned to keep
+  false positives down with **dual relative + absolute thresholds** plus
+  **comment-velocity** as a confirming signal, backed by a unit-test fixture. Runs
+  in the nightly rollup; results read cached + tagged.
+- **"Crystal Ball" per-video milestone ETA countdowns** (`src/scripts/_prediction.ts`,
+  #124, #127). A "Road to 1M views" forecast built from a **linear-fit (OLS)
+  extrapolation** over each video's recent history. Honesty guardrails are
+  first-class: predictions are emitted as **ranges, not exact dates** (a margin
+  floor prevents false precision), and are **suppressed for plateaued videos** via
+  explicit confidence gates, so the feature stays silent rather than guessing.
+- **Channel-level metadata ingestion** (`channels.list`, #125, #128). A new
+  delta-on-change channel sweep that batches `channels.list` (1 quota unit/call,
+  ≤50 ids) and appends a row to the new `channel_stats_history` table **only when**
+  view/subscriber/video counts change (`channelStatsChanged`), keeping the
+  append-only table bounded. Null-safe for hidden subscriber counts (a hidden
+  count is `null` and never produces a spurious history row). Channel ids come from
+  `talents.youtube_channel_id`; this unlocks channel-level milestones
+  ("Road to 100M channel views") in a later wave.
+
 ## [1.9.0] - 2026-06-18
 
 **"The Pulse"** (Epic #109) — Time-Series Dashboard Wave 1. The first wave of
@@ -564,7 +605,11 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.10.0
+[1.9.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.9.0
+[1.8.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.8.0
+[1.7.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.7.1
 [1.7.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.7.0
 [1.6.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.6.0
 [1.5.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.5.0

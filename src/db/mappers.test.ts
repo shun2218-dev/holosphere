@@ -6,8 +6,10 @@ import {
   type StreamRow,
   type TalentRow,
   type TermRow,
+  toComebacks,
   toFandomPulse,
   toNowRising,
+  toPredictions,
   toStream,
   toTalent,
   toTalentMilestone,
@@ -206,5 +208,103 @@ describe('toFandomPulse', () => {
       toFandomPulse({ ...fandomPulseRow, payload: { metric: 'fandom_pulse' } }).points,
     ).toEqual([]);
     expect(toFandomPulse({ ...fandomPulseRow, payload: null }).points).toEqual([]);
+  });
+});
+
+describe('toComebacks', () => {
+  const entry = {
+    videoId: 'v1',
+    talentId: 'pekora',
+    title: '2021 karaoke, somehow trending again',
+    viewsPerDay: 6000,
+    baselineViewsPerDay: 99.34,
+    surgeRatio: 60.4,
+    commentsPerDay: 180,
+    ageDays: 885,
+    latestCapturedAt: '2026-06-16T18:00:00Z',
+    spark: [1_000_000, null, 1_004_020],
+  };
+  const comebackRow: AnalyticsSnapshotRow = {
+    key: 'comebacks',
+    payload: {
+      metric: 'comebacks',
+      basis: 'dormant_video_view_velocity_surge_with_comment_confirmation',
+      minAgeDays: 30,
+      relativeMultiplier: 3,
+      minAbsoluteViewsPerDay: 1000,
+      topN: 12,
+      entries: [entry],
+    },
+    computedAt: new Date('2026-06-17T05:30:00Z'),
+  };
+
+  it('maps a valid comebacks row to entries + ISO computedAt', () => {
+    const view = toComebacks(comebackRow);
+    expect(view.entries).toEqual([entry]);
+    expect(view.computedAt).toBe('2026-06-17T05:30:00.000Z');
+  });
+
+  it('returns an empty board for an absent row', () => {
+    expect(toComebacks(null)).toEqual({ entries: [], computedAt: null });
+    expect(toComebacks(undefined)).toEqual({ entries: [], computedAt: null });
+  });
+
+  it('returns an empty board for a mismatched key, metric, or shape', () => {
+    expect(toComebacks({ ...comebackRow, key: 'now_rising' }).entries).toEqual([]);
+    expect(
+      toComebacks({ ...comebackRow, payload: { metric: 'something_else', entries: [] } }).entries,
+    ).toEqual([]);
+    expect(toComebacks({ ...comebackRow, payload: { metric: 'comebacks' } }).entries).toEqual([]);
+    expect(toComebacks({ ...comebackRow, payload: null }).entries).toEqual([]);
+  });
+});
+
+describe('toPredictions', () => {
+  const entry = {
+    videoId: 'v1',
+    talentId: 'pekora',
+    title: 'almost a million',
+    currentViews: 990_000,
+    targetMilestone: 1_000_000,
+    progress: 0.99,
+    viewsPerDay: 5000,
+    etaDaysSoonest: 1,
+    etaDaysLatest: 3,
+    latestCapturedAt: '2026-06-20T18:00:00Z',
+  };
+  const predictionsRow: AnalyticsSnapshotRow = {
+    key: 'predictions',
+    payload: {
+      metric: 'predictions',
+      basis: 'linear_trend_extrapolation_to_next_milestone_with_confidence_band',
+      maxHorizonDays: 180,
+      confidenceZ: 1.645,
+      topN: 12,
+      entries: [entry],
+    },
+    computedAt: new Date('2026-06-21T05:30:00Z'),
+  };
+
+  it('maps a valid predictions row to entries + ISO computedAt', () => {
+    const view = toPredictions(predictionsRow);
+    expect(view.entries).toEqual([entry]);
+    expect(view.computedAt).toBe('2026-06-21T05:30:00.000Z');
+  });
+
+  it('returns an empty board for an absent row', () => {
+    expect(toPredictions(null)).toEqual({ entries: [], computedAt: null });
+    expect(toPredictions(undefined)).toEqual({ entries: [], computedAt: null });
+  });
+
+  it('returns an empty board for a mismatched key, metric, or shape', () => {
+    expect(toPredictions({ ...predictionsRow, key: 'comebacks' }).entries).toEqual([]);
+    expect(
+      toPredictions({ ...predictionsRow, payload: { metric: 'something_else', entries: [] } })
+        .entries,
+    ).toEqual([]);
+    expect(
+      toPredictions({ ...predictionsRow, payload: { metric: 'predictions' } }).entries,
+    ).toEqual([]);
+    expect(toPredictions({ ...predictionsRow, payload: null }).entries).toEqual([]);
   });
 });

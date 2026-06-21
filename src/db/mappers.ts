@@ -9,10 +9,14 @@
 
 import type {
   ActivityHeatmapPayload,
+  ComebackEntry,
+  ComebackPayload,
   FandomPulsePayload,
   FandomPulsePoint,
   NowRisingEntry,
   NowRisingPayload,
+  PredictionEntry,
+  PredictionPayload,
   TagEngagementPayload,
 } from '@/domain/analytics';
 import type { GrowthSample } from '@/domain/growth';
@@ -278,6 +282,60 @@ export function toFandomPulse(row: AnalyticsSnapshotRow | null | undefined): Fan
     return EMPTY_FANDOM_PULSE;
   }
   return { points: payload.points, computedAt: row.computedAt.toISOString() };
+}
+
+/**
+ * Serializable "The Comeback" view (#123) — the curated top-N the dedicated cached read
+ * (`getComebacks`) returns and the board renders. `computedAt` carries the "trending again as of"
+ * provenance. An absent or shape-mismatched row maps to an empty board so the component shows its
+ * encouraging empty state rather than crashing.
+ */
+export interface ComebackView {
+  entries: ComebackEntry[];
+  computedAt: string | null;
+}
+
+/** An empty Comeback board (no snapshot yet, or a malformed payload). */
+const EMPTY_COMEBACKS: ComebackView = { entries: [], computedAt: null };
+
+/**
+ * Narrow the `comebacks` snapshot row (the trusted JSONB our own nightly job wrote) to the view.
+ * Validates the `key`/`metric` discriminators and that `entries` is an array before trusting the
+ * payload — a missing/legacy/mismatched row yields the empty board.
+ */
+export function toComebacks(row: AnalyticsSnapshotRow | null | undefined): ComebackView {
+  if (row?.key !== 'comebacks') return EMPTY_COMEBACKS;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_COMEBACKS;
+  const payload = row.payload as Partial<ComebackPayload>;
+  if (payload.metric !== 'comebacks' || !Array.isArray(payload.entries)) return EMPTY_COMEBACKS;
+  return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
+}
+
+/**
+ * Serializable "Crystal Ball" view (#124) — the curated top-N ETA countdowns the dedicated cached
+ * read (`getPredictions`) returns and the board renders. `computedAt` carries the "estimated as of"
+ * provenance. An absent or shape-mismatched row maps to an empty board so the component shows its
+ * encouraging empty state rather than crashing.
+ */
+export interface PredictionsView {
+  entries: PredictionEntry[];
+  computedAt: string | null;
+}
+
+/** An empty Crystal Ball board (no snapshot yet, or a malformed payload). */
+const EMPTY_PREDICTIONS: PredictionsView = { entries: [], computedAt: null };
+
+/**
+ * Narrow the `predictions` snapshot row (the trusted JSONB our own nightly job wrote) to the view.
+ * Validates the `key`/`metric` discriminators and that `entries` is an array before trusting the
+ * payload — a missing/legacy/mismatched row yields the empty board.
+ */
+export function toPredictions(row: AnalyticsSnapshotRow | null | undefined): PredictionsView {
+  if (row?.key !== 'predictions') return EMPTY_PREDICTIONS;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_PREDICTIONS;
+  const payload = row.payload as Partial<PredictionPayload>;
+  if (payload.metric !== 'predictions' || !Array.isArray(payload.entries)) return EMPTY_PREDICTIONS;
+  return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
 }
 
 /** Structural shape of a `talent_devotion` row (decoupled from Drizzle). */

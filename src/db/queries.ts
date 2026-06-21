@@ -14,15 +14,19 @@ import { localizeTalentNames } from '@/i18n/talent-name';
 import { db } from './client';
 import {
   type AnalyticsSnapshotsView,
+  type ComebackView,
   type DevotionIndexView,
   type FandomPulseView,
   type NowRisingView,
+  type PredictionsView,
   type TalentMilestone,
   toAnalyticsSnapshots,
+  toComebacks,
   toDevotionIndex,
   toFandomPulse,
   toGrowthSample,
   toNowRising,
+  toPredictions,
   toStream,
   toTalent,
   toTalentMilestone,
@@ -387,6 +391,54 @@ export async function getFandomPulse(): Promise<FandomPulseView> {
     where: eq(analyticsSnapshots.key, 'fandom_pulse'),
   });
   return toFandomPulse(row);
+}
+
+/**
+ * "The Comeback" board (#123) — the curated top-N *older, dormant* streams that are surging again,
+ * read from the single `comebacks` snapshot row the nightly job UPSERTs. A dedicated read (not
+ * folded into {@link getAnalyticsSnapshots}) so the resurgence board can be cached and revalidated
+ * independently.
+ *
+ * Reads only the precomputed JSONB — never a per-request derivation over `video_stats_history`
+ * (ARCHITECTURE §3); only the curated top-N (id, talent, current + baseline rate, surge ratio, age,
+ * bounded sparkline) is returned, never raw history. Tagged with `ANALYTICS_TAG` so the nightly
+ * UPSERT (and the post-job `revalidate-analytics` bust, #114) invalidates it. Returns an empty board
+ * when the snapshot is absent (the reality until the metrics sweep populates history), so the
+ * component renders its encouraging empty state.
+ */
+export async function getComebacks(): Promise<ComebackView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'comebacks'),
+  });
+  return toComebacks(row);
+}
+
+/**
+ * "Crystal Ball" board (#124) — the curated top-N per-video ETA countdowns to the next round-number
+ * view milestone ("Road to 1M"), read from the single `predictions` snapshot row the nightly job
+ * UPSERTs. A dedicated read (not folded into {@link getAnalyticsSnapshots}) so the countdown board
+ * can be cached and revalidated independently.
+ *
+ * Reads only the precomputed JSONB — never a per-request linear fit over `video_stats_history`
+ * (ARCHITECTURE §3); only the curated, bounded board (id, talent, current/target, the ETA *range*,
+ * progress fraction) is returned, never raw history. Tagged with `ANALYTICS_TAG` so the nightly
+ * UPSERT (and the post-job `revalidate-analytics` bust, #114) invalidates it. Returns an empty board
+ * when the snapshot is absent (the reality until the metrics sweep populates history), so the
+ * component renders its encouraging empty state.
+ */
+export async function getPredictions(): Promise<PredictionsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'predictions'),
+  });
+  return toPredictions(row);
 }
 
 /**
