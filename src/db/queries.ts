@@ -20,6 +20,7 @@ import {
   type NowRisingView,
   type PredictionsView,
   type TalentMilestone,
+  type TalentReplayView,
   toAnalyticsSnapshots,
   toComebacks,
   toDevotionIndex,
@@ -30,6 +31,7 @@ import {
   toStream,
   toTalent,
   toTalentMilestone,
+  toTalentReplay,
   toTermFrequency,
 } from './mappers';
 import {
@@ -38,6 +40,7 @@ import {
   streams,
   talentDevotion,
   talentMilestones,
+  talentReplay,
   talents,
   talentTerms,
   videoStatsHistory,
@@ -465,4 +468,30 @@ export async function getDevotionIndex(talentId: string): Promise<DevotionIndexV
     where: eq(talentDevotion.talentId, talentId),
   });
   return toDevotionIndex(row);
+}
+
+/**
+ * One talent's "Resonance Replay" story (#133, epic #131 "The Time Machine") — the bounded,
+ * downsampled bar-chart-race frames + the comment-velocity event chapters, read from the single
+ * `talent_replay` row the nightly job UPSERTs.
+ *
+ * A tiny, per-talent scoped read of the precomputed rollup — never a per-request downsample over
+ * `video_stats_history` (ARCHITECTURE §3). Tagged with the precise `talentTag(id)` and the coarse
+ * `ANALYTICS_TAG` so the nightly job's post-rollup cache-bust (`POST /api/revalidate-analytics`,
+ * #114, which busts `ANALYTICS_TAG`) invalidates exactly this read on the next request — the
+ * invalidation story #133 asks for, with no new infra. The payload is already bounded + strict
+ * (frame timestamps reconstructed client-side from the bounds), so only the small story crosses the
+ * RSC boundary, never raw history. Returns the empty view — `racers`/`chapters` empty — when the
+ * rollup is absent (the reality until the metrics sweep populates enough history), so the component
+ * renders its encouraging empty state.
+ */
+export async function getTalentReplay(talentId: string): Promise<TalentReplayView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, talentTag(talentId));
+
+  const row = await db.query.talentReplay.findFirst({
+    where: eq(talentReplay.talentId, talentId),
+  });
+  return toTalentReplay(row);
 }

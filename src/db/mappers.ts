@@ -413,3 +413,102 @@ export function toDevotionIndex(row: DevotionRow | null | undefined): DevotionIn
     computedAt: row.computedAt.toISOString(),
   };
 }
+
+/** Structural shape of a `talent_replay` row (decoupled from Drizzle). */
+export interface TalentReplayRow {
+  payload: unknown;
+  computedAt: Date;
+}
+
+/** One racing upload's downsampled view track (mirrors `_replay.ReplayRacer`). */
+export interface ReplayRacerView {
+  videoId: string;
+  title: string;
+  /** Per-frame carry-forward view count; `null` before the upload first appears (a gap). */
+  values: (number | null)[];
+}
+
+/** One detected event chapter (mirrors `_replay.ReplayChapter`). */
+export interface ReplayChapterView {
+  startedAt: string;
+  endedAt: string;
+  videoId: string;
+  title: string;
+  commentsPerDay: number;
+  baselineCommentsPerDay: number;
+  spikeRatio: number;
+}
+
+/**
+ * Serializable "Resonance Replay" view (#133) — what `getTalentReplay` returns and the Time
+ * Machine component consumes. The frame grid is evenly spaced, so frame `f`'s timestamp is
+ * reconstructed as `lerp(startedAt, endedAt, f / (frameCount − 1))` — timestamps are never carried
+ * per frame (the payload stays strict). An absent or shape-mismatched row maps to the empty view
+ * (`racers`/`chapters` empty, `computedAt` null) so the component renders its encouraging empty
+ * state rather than crashing.
+ */
+export interface TalentReplayView {
+  /** ISO-8601 start of the frame grid, or `null` when there is no replay yet. */
+  startedAt: string | null;
+  /** ISO-8601 end of the frame grid, or `null` when there is no replay yet. */
+  endedAt: string | null;
+  /** Number of evenly-spaced frames (0 when absent). */
+  frameCount: number;
+  /** The relative-spike multiple the chapters were detected with (for the UI caveat). */
+  spikeMultiplier: number | null;
+  /** The absolute comments/day floor the chapters were detected with (for the UI caveat). */
+  minCommentVelocity: number | null;
+  racers: ReplayRacerView[];
+  chapters: ReplayChapterView[];
+  /** "Data as of …" provenance; `null` when no replay has been computed. */
+  computedAt: string | null;
+}
+
+/** An empty Replay view (no rollup yet, or a malformed payload). */
+const EMPTY_REPLAY: TalentReplayView = {
+  startedAt: null,
+  endedAt: null,
+  frameCount: 0,
+  spikeMultiplier: null,
+  minCommentVelocity: null,
+  racers: [],
+  chapters: [],
+  computedAt: null,
+};
+
+/** The trusted `talent_replay.payload` shape (our own nightly writer; see `_replay.ReplayPayload`). */
+interface ReplayPayloadShape {
+  metric?: unknown;
+  startedAt?: unknown;
+  endedAt?: unknown;
+  frameCount?: unknown;
+  spikeMultiplier?: unknown;
+  minCommentVelocity?: unknown;
+  racers?: unknown;
+  chapters?: unknown;
+}
+
+/**
+ * Map a `talent_replay` row to the serializable view. Validates the `metric` discriminator and that
+ * `racers`/`chapters` are arrays before trusting the (own-written) payload — a missing/legacy/
+ * mismatched row yields the empty view. The inner element shapes are trusted, exactly as the macro
+ * snapshot mappers trust their `entries` arrays.
+ */
+export function toTalentReplay(row: TalentReplayRow | null | undefined): TalentReplayView {
+  if (!row || row.payload === null || typeof row.payload !== 'object') return EMPTY_REPLAY;
+  const payload = row.payload as ReplayPayloadShape;
+  if (payload.metric !== 'resonance_replay') return EMPTY_REPLAY;
+  if (!Array.isArray(payload.racers) || !Array.isArray(payload.chapters)) return EMPTY_REPLAY;
+
+  return {
+    startedAt: typeof payload.startedAt === 'string' ? payload.startedAt : null,
+    endedAt: typeof payload.endedAt === 'string' ? payload.endedAt : null,
+    frameCount: typeof payload.frameCount === 'number' ? payload.frameCount : 0,
+    spikeMultiplier: typeof payload.spikeMultiplier === 'number' ? payload.spikeMultiplier : null,
+    minCommentVelocity:
+      typeof payload.minCommentVelocity === 'number' ? payload.minCommentVelocity : null,
+    racers: payload.racers as ReplayRacerView[],
+    chapters: payload.chapters as ReplayChapterView[],
+    computedAt: row.computedAt.toISOString(),
+  };
+}

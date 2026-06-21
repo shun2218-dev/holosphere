@@ -152,7 +152,9 @@
     "devotionHeading": "愛され度",
     "devotionSub": "{name}の再生がどれだけいいねやコメントに変わるか — 過去の作品と比べた「愛され密度」です。",
     "mostLovedHeading": "いちばん愛された配信",
-    "mostLovedSub": "{name}のいいね・コメント密度がもっとも高かった配信。"
+    "mostLovedSub": "{name}のいいね・コメント密度がもっとも高かった配信。",
+    "replayHeading": "タイムマシン",
+    "replaySub": "{name}の歩みをリプレイ — 動画たちが再生数を競い合い、ファンが沸いた瞬間がチャプターとして刻まれます。"
   },
   "trophyCase": {
     "dataAsOf": "{date}時点のデータ",
@@ -268,6 +270,26 @@
     "summary": "{days}日間で{videos}配信・再生数+{gained}",
     "dataAsOf": "{date}時点のデータ",
     "sparklineAria": "最近の再生数トレンド"
+  },
+  "resonanceReplay": {
+    "emptyTitle": "この物語はまだ綴られている途中です",
+    "empty": "再生数とコメントの履歴が数回分たまると、ここで{name}の歩み — 動画同士のレースと、ファンが沸いた瞬間 — をリプレイします。もう少しお待ちください。",
+    "intro": "{name}の歩みをリプレイ：追跡期間全体にわたって動画たちが再生数を競い、会話が急増した瞬間がチャプターとして表示されます。",
+    "play": "再生",
+    "pause": "一時停止",
+    "restart": "最初から",
+    "scrubberLabel": "歩みをスクラブする",
+    "raceAria": "{name}の動画を再生数で競わせる時系列バーチャートレース",
+    "standingsCaption": "リプレイ終了時点の各動画の再生数",
+    "chaptersHeading": "ファンイベント",
+    "chaptersSub": "会話が普段を大きく上回って急増した瞬間 — データから見つけたもので、手作業のラベル付けではありません。",
+    "chaptersEmpty": "目立った会話の急増はまだ検出されていません — 静かな時期にも意味があります。",
+    "chapterSpike": "通常の{ratio}倍の会話",
+    "chapterCommentsPerDay": "ピーク時で1日あたり{count}コメント",
+    "chapterPinAria": "チャプター：{title}、{date}に通常の{ratio}倍の会話",
+    "detectionNote": "チャプターは、コメントのペースが自身の通常の{multiplier}倍以上に急増した（かつ1日{floor}コメントを超えた）動画を示します — 理由を述べるものではなく、データ上のシグナルです。",
+    "dataAsOf": "{date}時点のデータ",
+    "cadence": "1日2回更新。"
   },
   "celebrationCalendar": {
     "loading": "お祝いを読み込み中…",

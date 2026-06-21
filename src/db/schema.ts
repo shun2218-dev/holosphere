@@ -373,6 +373,36 @@ export const talentDevotion = pgTable('talent_devotion', {
 });
 
 /**
+ * Per-talent "Resonance Replay" rollup (issue #133, epic #131 "The Time Machine"; planning
+ * `docs/planning/dashboard_roadmap_phase3.md` §3 v1.11.0). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) folds a talent's hosted-video `video_stats_history`
+ * into a single **bounded** JSONB story: a set of evenly-spaced, downsampled animation frames
+ * for the client-side bar-chart-race (per-video carry-forward view counts) plus the **chapters**
+ * discovered automatically from comment-velocity spikes (unsupervised event detection — no manual
+ * tagging). The pure math (downsampling + spike thresholds) lives in the unit-tested `_replay.ts`.
+ * **Zero YouTube API cost**: history is already in `video_stats_history`.
+ *
+ * A **per-talent table** (one row per talent, `talent_id` PK) rather than an `analytics_snapshots`
+ * key, so the scoped read (`getTalentReplay`) is cached + invalidated by the precise `talentTag(id)`
+ * (plus the coarse `ANALYTICS_TAG` the nightly cache-bust already triggers), exactly like
+ * `talent_devotion`. The whole replay is one cohesive object, so it is stored as a **single
+ * denormalized `payload` JSONB** (rewritten wholesale each run, no FK) — the frame *timestamps*
+ * are never stored (the grid is evenly spaced, so a consumer reconstructs them from the bounds +
+ * frame count), keeping the payload strict and the initial page load fast. UPSERT on the
+ * `talent_id` PK keeps one current row per talent (idempotent re-runs). A talent without enough
+ * history to animate simply has no row, and `getTalentReplay` returns the empty view.
+ */
+export const talentReplay = pgTable('talent_replay', {
+  talentId: text('talent_id')
+    .primaryKey()
+    .references(() => talents.id, { onDelete: 'cascade' }),
+  /** The bounded replay payload (downsampled racer frames + comment-velocity chapters). */
+  payload: jsonb('payload').notNull().$type<Record<string, unknown>>(),
+  /** When the analytics job last (re)computed this row ("data as of" provenance). */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -474,6 +504,7 @@ export const schema = {
   talentMilestones,
   analyticsSnapshots,
   talentDevotion,
+  talentReplay,
   streamParticipants,
   tagAliases,
   ingestionFailures,
