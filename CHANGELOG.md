@@ -11,6 +11,69 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-06-21
+
+**"The Time Machine"** (Epic #131) — Time-Series Dashboard Wave 3 and the grand
+finale of the analytics arc. Where "The Pulse" measured *current* momentum and
+"The Oracle" reasoned about the *past and future*, "The Time Machine" lets fans
+**replay history itself**: a per-talent **Resonance Replay** that animates how a
+channel's top videos rose and overtook one another over time, annotated with the
+story beats — the moments a video's comment section suddenly caught fire. As ever,
+all heavy lifting happens off the request path: a pure, unit-tested `_replay.ts`
+module computed by the nightly `refresh-analytics.ts`, persisted to Neon and read
+through the `'use cache'` layer with **zero** request-path computation. The UI
+honors the bundle-budget and accessibility commitments from earlier waves — the
+animated race renders on a hand-rolled `<canvas>` (no charting vendor), and a
+fully static, zero-JavaScript fallback serves reduced-motion and no-JS readers.
+
+> **Migration:** this release adds `drizzle/0016_acoustic_carmella_unuscione.sql`
+> (`talent_replay` per-talent table). Apply it to Neon (`db:migrate:prod`) as part
+> of the deploy; the nightly `refresh-analytics.yml` job populates it.
+
+### Added
+
+- **Resonance Replay backend engine** (`src/scripts/_replay.ts`, #133, #138). A
+  pure, null-safe module that turns each talent's `video_stats_history` into a
+  compact replay payload: an **even-grid downsample** with carry-forward (capped at
+  **60 frames** so the client reconstructs frame times without bloating the row),
+  plus **comment-velocity chapter detection** that flags story beats where comment
+  activity spiked, using **dual thresholds** (≥ 5× the rolling median *and* an
+  absolute ≥ 10 comments/day floor) gated by a **global 14-day cooldown** so a
+  single hot streak yields one chapter, not a cluster. Persisted to the new
+  per-talent `talent_replay` table (migration 0016) and read via `getTalentReplay`,
+  tagged with both the analytics and per-talent cache tags. Backed by a unit-test
+  fixture (`_replay.test.ts`).
+- **Resonance Replay UI — native Canvas bar-chart race** (#134, #139). A
+  bar-chart-race that animates the top videos overtaking one another, rendered on a
+  native `<canvas>` driven by `requestAnimationFrame` — **no charting vendor in the
+  bundle** — paired with a scrubbable, pure-SVG **chapter timeline** that lets fans
+  jump to each detected story beat. A pure, null-safe `replay-model.ts` reconstructs
+  frame state from the compact payload (covered by a 27-case test suite). Mounted at
+  the top of the talent analytics page.
+- **Zero-JS / reduced-motion static fallback** (`ReplayStatic.tsx`, #134, #139).
+  For readers without JavaScript or with `prefers-reduced-motion`, the replay
+  degrades to a fully static, server-rendered snapshot of the final standings and
+  chapter list — no animation, no client cost, same information.
+
+### Changed
+
+- **Storybook coverage is now a hard self-review gate** (#135, #136). The mandatory
+  story-coverage rule was promoted from `docs/UI_SPEC.md` into the normative
+  `docs/WORKFLOW_RULES.md` self-review checklist (every new/changed component ships
+  a `*.stories.tsx` covering populated, empty, and edge-case states), and the
+  v1.9.0 / v1.10.0 components were backfilled with stories (`Comeback`,
+  `CrystalBall`, `DevotionMeter`, `FandomPulse`, `NowRising`) to bring the suite
+  green under the enforced `npm run test:stories` gate.
+
+### Tooling & CI
+
+- **Resonance Replay performance spike** (`docs/spikes/resonance_replay_perf.md`,
+  #132, #137). A throwaway benchmark that decided the rendering strategy before any
+  feature code: a charting-library surface measured **~95 KB gzipped and ~7× slower
+  per frame** than a hand-rolled `<canvas>` (~2 KB, zero vendor), so the race ships
+  on native canvas + `requestAnimationFrame`. The spike sandbox was removed once the
+  decision was recorded.
+
 ## [1.10.0] - 2026-06-21
 
 **"The Oracle"** (Epic #122) — Time-Series Dashboard Wave 2, the smart-inference
@@ -605,7 +668,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.11.0
 [1.10.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.10.0
 [1.9.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.9.0
 [1.8.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.8.0
