@@ -32,6 +32,10 @@ export const streamIngestSchema = z
       .min(1, 'participantIds must include at least the host')
       .max(256, 'too many participantIds'),
     tags: z.array(z.string().max(64)).max(64, 'too many tags'),
+    // Raw description, audit-only (see Stream.description). Bounded generously
+    // (YouTube caps descriptions at 5000 chars) so a hostile payload can't bloat
+    // the row, but never truncated in practice.
+    description: z.string().max(10_000).optional(),
   })
   .strict()
   .superRefine((stream, ctx) => {

@@ -70,6 +70,13 @@ export const streams = pgTable(
   {
     id: text('id').primaryKey(),
     title: text('title').notNull(),
+    /**
+     * Raw YouTube description captured at ingestion, for **audit only** — the
+     * evidence behind the LLM's participant/kind decision (see the decollab
+     * work). Nullable: rows ingested before this column existed stay NULL, and
+     * the dashboard never reads it.
+     */
+    description: text('description'),
     /** Channel that hosted the stream. */
     hostId: text('host_id')
       .notNull()
