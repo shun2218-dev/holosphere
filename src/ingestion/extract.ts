@@ -131,6 +131,12 @@ The host of this stream is "${hostId}" and must always be included in participan
 
 Return JSON with two fields:
 - "participantIds": the talent ids (from the list above) who appear in or co-host this stream, including the host. If it is a solo stream, this is just ["${hostId}"].
+    * A talent named ONLY as the source of the content — the original artist of a
+      song being "歌ってみた"/"covered"/"カバー", or whose song/choreography is being
+      "踊ってみた"/danced to — is NOT a participant unless they actually appear in
+      the stream. Crediting someone's song ("X / <song>", "<song> by X", "X先輩の曲")
+      does not make X a participant. A real duet/group cover where both perform
+      together DOES include all performers.
 - "tags": 1 to ${MAX_TAGS} items total, built like this:
     * Include 1-2 MAIN CATEGORY tags, spelled EXACTLY as in this fixed list:
       ${STREAM_CATEGORIES.join(' | ')}
