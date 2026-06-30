@@ -54,6 +54,7 @@ export async function upsertStreamTx(tx: StreamUpsertTx, input: Stream): Promise
     .values({
       id: input.id,
       title: input.title,
+      description: input.description ?? null,
       hostId: input.hostId,
       startedAt,
       durationMin: input.durationMin,
@@ -64,6 +65,7 @@ export async function upsertStreamTx(tx: StreamUpsertTx, input: Stream): Promise
       target: streams.id,
       set: {
         title: input.title,
+        description: input.description ?? null,
         hostId: input.hostId,
         startedAt,
         durationMin: input.durationMin,

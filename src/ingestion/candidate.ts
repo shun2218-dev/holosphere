@@ -54,5 +54,7 @@ export function buildStreamCandidate(
     kind,
     participantIds,
     tags,
+    // Persisted for audit (the evidence behind the participant/kind decision).
+    description: video.description,
   };
 }

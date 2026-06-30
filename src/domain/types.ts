@@ -123,6 +123,14 @@ export interface Stream {
    */
   participantIds: string[];
   tags: string[];
+  /**
+   * Raw YouTube description captured at ingestion. Persisted for **audit only**
+   * — it is the evidence behind the LLM's `participantIds`/`kind` decision (see
+   * the decollab work) and is never read by the dashboard. Optional: absent on
+   * rows ingested before the column existed, and on domain objects built from a
+   * DB read (which does not select it).
+   */
+  description?: string;
 }
 
 /** A self-contained dataset: the talents and their streams. */
