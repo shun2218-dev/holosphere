@@ -14,6 +14,7 @@ const NAMES: Record<string, string[]> = {
   towa: ['Tokoyami Towa', '常闇トワ'],
   mio: ['Ookami Mio', '大神ミオ'],
   pekora: ['Usada Pekora', '兎田ぺこら'],
+  lamy: ['Yukihana Lamy', '雪花ラミィ'],
 };
 const lookup = (id: string): readonly string[] => NAMES[id] ?? [];
 
@@ -74,15 +75,76 @@ describe('stripPhantomParticipants', () => {
     ).toEqual(['nene']);
   });
 
-  it('strips every credited source artist whose full name appears', () => {
+  it('keeps a multi-performer cover credited as a list (covered by A＆B)', () => {
+    // Nene & Lamy both covered the song; "＆" links two co-performers.
     expect(
       stripPhantomParticipants(
-        '宝鐘マリン・星街すいせいの曲を歌ってみた',
-        'pekora',
-        ['pekora', 'marine', 'suisei'],
+        'ヒトリゴト // covered by 桃鈴ねね＆雪花ラミィ【歌ってみた】',
+        'lamy',
+        ['lamy', 'nene'],
         lookup,
       ),
-    ).toEqual(['pekora']);
+    ).toEqual(['lamy', 'nene']);
+  });
+
+  it('keeps a "・"-separated performer list inside a credit bracket', () => {
+    expect(
+      stripPhantomParticipants(
+        'シル・ヴ・プレジデント【星街すいせい・桃鈴ねね】踊ってみた',
+        'suisei',
+        ['suisei', 'nene'],
+        lookup,
+      ),
+    ).toEqual(['suisei', 'nene']);
+  });
+
+  it('keeps a "/"-separated group cover even when a name is isolated-looking', () => {
+    expect(
+      stripPhantomParticipants(
+        'チューリングラブ /Cover 湊あくあ/猫又おかゆ',
+        'aqua',
+        ['aqua', 'okayu'],
+        (id) =>
+          id === 'aqua'
+            ? ['Minato Aqua', '湊あくあ']
+            : id === 'okayu'
+              ? ['Nekomata Okayu', '猫又おかゆ']
+              : [],
+      ),
+    ).toEqual(['aqua', 'okayu']);
+  });
+
+  it('still strips an isolated source artist past a credited host (covered by host)', () => {
+    // suisei is the original artist (after "/"); ねね is the host doing the cover.
+    expect(
+      stripPhantomParticipants(
+        'ビビデバ / 星街すいせい full covered by 桃鈴ねね',
+        'nene',
+        ['nene', 'suisei'],
+        lookup,
+      ),
+    ).toEqual(['nene']);
+  });
+
+  it('keeps a performer credited beside a NON-participant roster member', () => {
+    // Koyori hosts; Marine danced with her, but Koyori is the host (not a co).
+    // Koyori's name appears twice (hashtag + bracket); the bracket occurrence is
+    // adjacent to Marine via "・", so Marine is recognised as a co-performer.
+    const title =
+      '【3D】ワールドイズマイン 歌って踊ってみた #博衣こより生誕live2024 【宝鐘マリン・博衣こより】';
+    const rosterNames = ['宝鐘マリン', '博衣こより'];
+    expect(
+      stripPhantomParticipants(title, 'koyori', ['koyori', 'marine'], lookup, rosterNames),
+    ).toEqual(['koyori', 'marine']);
+  });
+
+  it('still strips an isolated source even when other roster names appear far off', () => {
+    // suisei is the source after "/"; ririka is tagged elsewhere, not adjacent.
+    const title = '2Dで踊ってみた #一条莉々華 #ビビデバ #星街すいせい #hololive';
+    const rosterNames = ['一条莉々華', '星街すいせい'];
+    expect(
+      stripPhantomParticipants(title, 'ririka', ['ririka', 'suisei'], lookup, rosterNames),
+    ).toEqual(['ririka']);
   });
 
   it('leaves nickname-only credits untouched (under-repair by design)', () => {

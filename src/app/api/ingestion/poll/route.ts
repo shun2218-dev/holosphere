@@ -211,10 +211,17 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const parsed = streamIngestSchema.safeParse(
-      buildStreamCandidate(video, hostId, meta, rosterIds, (id) => {
-        const name = roster.get(id);
-        return name ? [name] : [];
-      }),
+      buildStreamCandidate(
+        video,
+        hostId,
+        meta,
+        rosterIds,
+        (id) => {
+          const name = roster.get(id);
+          return name ? [name] : [];
+        },
+        [...roster.values()],
+      ),
     );
     if (!parsed.success) {
       summary.invalid += 1;

@@ -54,3 +54,6 @@ storybook-static
 /.agents
 /skills-lock.json
 /.claude/skills
+
+# Audit plans emitted by repair-collab.ts (operator artifact, not source)
+collab-repair-plan.*.json
