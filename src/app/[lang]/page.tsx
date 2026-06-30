@@ -89,6 +89,12 @@ export default async function Home({ params }: PageParams) {
             labels={dict.collaborationGraph}
             className="mx-auto w-full max-w-3xl text-white"
           />
+          {/* Honesty note: collab/solo is auto-inferred from stream metadata, so
+              the network is approximate. Rendered inline (not hover-gated) so the
+              caveat is always visible and reachable by assistive tech. */}
+          <p className="mx-auto mt-3 max-w-3xl text-center text-xs text-white/40">
+            {t.orbit.estimateNote}
+          </p>
         </DashboardCard>
 
         {/* Secondary: stream activity + tag filter, below the hero. */}
