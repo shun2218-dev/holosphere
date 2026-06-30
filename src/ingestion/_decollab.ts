@@ -17,10 +17,11 @@
  *   2. The title must carry NO duet / co-performer marker (`×`, `with`, `feat`…),
  *      so genuine duet covers ("常闇トワ × 大神ミオ (cover)", "miComet 踊ってみた",
  *      "ray / covered by ホロライブ0期生") are always kept.
- *   3. A co-participant is stripped only when their *own* name surfaces verbatim
- *      in such a title — i.e. they are the credited source artist. Real duets
- *      title themselves with unit names / group labels, so their members' full
- *      names are absent and they survive.
+ *   3. A co-participant is stripped only when their *own* name surfaces in such a
+ *      title AND stands **isolated** — not adjacent (through a performer-list
+ *      connector like "・", "＆", "/", "covered by") to any other roster name.
+ *      Names listed together ("【すいせい・ねね】", "covered by A＆B", group covers)
+ *      read as co-performers and survive; a lone credited artist is the source.
  *
  * Ambiguous titles (no name match, casual nicknames) are left untouched by
  * design: under-repair is acceptable, false repair is not.
@@ -54,6 +55,45 @@ const DUET_MARKERS: readonly RegExp[] = [/[×✕╳✗]/, /\bwith\b/i, /\bfeat\.
  *  (typically `[name]` at ingestion, `[name, nameJp]` in the repair script). */
 export type TalentNameLookup = (id: string) => readonly string[];
 
+/**
+ * Gap that may separate two talent names while still reading as a single
+ * **performer credit list** ("covered by A＆B", "【すいせい・ねね】", "A/B/C",
+ * "そらとAZKi") — a name adjacent to another roster member's name through one of
+ * these is a co-performer, NOT an absent source artist. Kept short so only
+ * genuinely adjacent names cluster.
+ */
+const NAME_CONNECTOR = /^[\s　/／・･•‧./。．＆&、，,＋+×✕✖╳✗╱xXと\-–—|｜#＃@♡♥❤]{0,4}$/;
+
+interface Span {
+  start: number;
+  end: number;
+}
+
+/** Every case-insensitive occurrence (≥2 chars) of any of `names` in the
+ *  (already-lower-cased) title. Offsets index the original title — lower-casing
+ *  these scripts is length-preserving. All occurrences matter: a name often
+ *  appears both in a hashtag and in the performer-credit bracket. */
+function allSpans(lowerTitle: string, names: readonly string[]): Span[] {
+  const spans: Span[] = [];
+  for (const raw of names) {
+    if (raw.length < 2) continue;
+    const name = raw.toLowerCase();
+    for (let i = lowerTitle.indexOf(name); i >= 0; i = lowerTitle.indexOf(name, i + name.length)) {
+      spans.push({ start: i, end: i + name.length });
+    }
+  }
+  return spans;
+}
+
+/** True when two distinct spans are separated only by performer-list connectors
+ *  (or overlap) — i.e. they read as one credit list. */
+function isAdjacent(a: Span, b: Span, title: string): boolean {
+  if (a.start === b.start) return false; // same occurrence
+  const [left, right] = a.start < b.start ? [a, b] : [b, a];
+  if (right.start <= left.end) return true; // overlapping names
+  return NAME_CONNECTOR.test(title.slice(left.end, right.start));
+}
+
 export function hasCoverMarker(title: string): boolean {
   return COVER_MARKERS.some((re) => re.test(title));
 }
@@ -64,8 +104,18 @@ export function hasDuetMarker(title: string): boolean {
 
 /**
  * Return `participantIds` with phantom source-artist co-participants removed.
- * The host is always retained; a stream reduced to the host alone becomes a
- * `solo` once `kind` is recomputed from the result. The input array is never
+ *
+ * A co-participant is phantom only when (a) the title is a cover/dance artifact
+ * with no duet marker, (b) their own name surfaces in the title, AND (c) that
+ * name stands **isolated** — not adjacent to ANY roster member's name through a
+ * performer-list connector. Names appearing in a credit list ("covered by
+ * ねね＆ラミィ", "【星街すいせい・桃鈴ねね】", "A/B/C") are co-performers and are kept.
+ *
+ * `rosterNames` is the pool of names used for the adjacency check — pass the
+ * whole roster so a performer credited beside a *non-participant* roster member
+ * is still recognised as a co-performer. When omitted it falls back to the
+ * participants' own names. The host is always retained; a stream reduced to the
+ * host alone becomes `solo` once `kind` is recomputed. The input is never
  * mutated, and is returned unchanged whenever nothing qualifies.
  */
 export function stripPhantomParticipants(
@@ -73,15 +123,28 @@ export function stripPhantomParticipants(
   hostId: string,
   participantIds: readonly string[],
   names: TalentNameLookup,
+  rosterNames?: readonly string[],
 ): string[] {
   const coParticipants = participantIds.filter((id) => id !== hostId);
   if (coParticipants.length === 0) return [...participantIds];
   if (!hasCoverMarker(title) || hasDuetMarker(title)) return [...participantIds];
 
+  const lowerTitle = title.toLowerCase();
+
+  // Every roster name occurrence to test adjacency against.
+  const adjacencyNames = rosterNames ?? participantIds.flatMap((id) => names(id));
+  const rosterSpans = allSpans(lowerTitle, adjacencyNames);
+
   const phantom = new Set(
-    coParticipants.filter((id) =>
-      names(id).some((name) => name.length >= 2 && title.includes(name)),
-    ),
+    coParticipants.filter((id) => {
+      const spans = allSpans(lowerTitle, names(id));
+      if (spans.length === 0) return false; // name not credited at all → keep
+      // Keep if any occurrence sits beside another roster name (a performer list).
+      const credited = spans.some((span) =>
+        rosterSpans.some((other) => isAdjacent(span, other, title)),
+      );
+      return !credited;
+    }),
   );
   if (phantom.size === 0) return [...participantIds];
 
