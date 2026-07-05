@@ -11,6 +11,59 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-07-05
+
+**Collaboration accuracy** (Epic #142) — the Collaboration Orbit and every
+collab-derived metric now rest on cleaner data. Collab-vs-solo is auto-inferred
+from stream metadata, and cover/dance videos that merely **credit an absent
+original artist** ("踊ってみた … by Mori Calliope", "ビビデバ / 星街すいせい covered
+by ねね") were being mislabeled as collaborations — injecting *phantom edges* into
+the Orbit, the cross-branch matrix, and per-talent collab counts alike. Because
+the error lives in `streams.kind`/`stream_participants`, this release fixes it at
+the **data layer** so all three consumers are corrected at once, not just the
+render path: a deterministic, high-precision "decollab" filter that strips those
+phantom source-artist credits while protecting genuine duet / unit / group covers,
+a reversible repair for rows already persisted, description capture for future
+auditability, and an honest "estimated" caveat on the Orbit itself.
+
+> **Migration:** this release adds `drizzle/0017_right_nightcrawler.sql` (nullable
+> `streams.description`). Apply it to Neon (`db:migrate:prod`) as part of the
+> deploy. **After deploy**, run the one-off repair against production to correct
+> existing rows — `npx tsx src/scripts/repair-collab.ts --env .env.production`
+> (dry-run, review the emitted plan JSON) then re-run with `--apply`.
+
+### Added
+
+- **Deterministic decollab filter** (`src/ingestion/_decollab.ts`, #143, #147). A
+  pure, high-precision module that removes a co-participant only when a cover/dance
+  title **credits their name in isolation** — with no duet marker and not adjacent
+  (via performer-list connectors like `・`, `＆`, `/`, "covered by") to any other
+  roster name. Genuine duet, unit ("miComet"), and group ("covered by 0期生")
+  covers survive; ambiguous nickname credits are kept (under-repair by design).
+  Runs as a safety net inside `buildStreamCandidate` on both ingestion paths.
+- **Collab-data repair script** (`src/scripts/repair-collab.ts`, #144, #148).
+  Dry-run by default; `--apply` writes in a single transaction (delete phantom
+  `stream_participants` rows, demote host-only streams to `kind = 'solo'`).
+  Idempotent, and always emits a timestamped JSON plan as the audit trail and
+  reversal data. On the production-equivalent dataset it planned **141 repairs
+  (137 → solo, 142 phantom edges)** with zero false repairs in review.
+- **`streams.description` audit column** (migration 0017, #145, #149). The raw
+  YouTube description — the evidence behind each participant/kind decision — is now
+  captured at ingestion for auditability. Audit-only: nullable, going-forward, and
+  never read by the dashboard.
+- **"Estimated" caveat on the Collaboration Orbit** (#146, #150). An always-visible
+  caption (EN + JA) noting the network is auto-inferred from stream metadata, so
+  the caveat is honest and reachable by assistive tech rather than hidden in the
+  legend tooltip.
+
+### Changed
+
+- **Gemini extraction prompt** now instructs the model to exclude a talent who is
+  named only as the source artist of a cover/dance but does not appear (#147).
+- **`getStreams`** excludes the audit-only `description` (alongside `raw_tags`)
+  from the read/prerender query, keeping audit columns off the hot path and
+  decoupling a deploy from its migration landing first (#149).
+
 ## [1.11.0] - 2026-06-21
 
 **"The Time Machine"** (Epic #131) — Time-Series Dashboard Wave 3 and the grand
@@ -668,7 +721,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.12.0
 [1.11.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.11.0
 [1.10.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.10.0
 [1.9.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.9.0
