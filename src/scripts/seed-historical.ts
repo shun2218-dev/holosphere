@@ -432,7 +432,17 @@ async function processChannel(
     }
 
     const parsed = streamIngestSchema.safeParse(
-      buildStreamCandidate(video, hostId, meta, rosterIds),
+      buildStreamCandidate(
+        video,
+        hostId,
+        meta,
+        rosterIds,
+        (id) => {
+          const name = roster.get(id);
+          return name ? [name] : [];
+        },
+        [...roster.values()],
+      ),
     );
     if (!parsed.success) {
       counts.invalid += 1;

@@ -20,6 +20,7 @@
       "heading": "Collaboration Orbit",
       "tooltipLabel": "How to read the Collaboration Orbit",
       "tooltipTitle": "How to read this graph",
+      "estimateNote": "Collaborations are inferred automatically from stream metadata, so some connections may be imperfect.",
       "bullets": {
         "ringsTerm": "Rings",
         "ringsText": " — each orbit is a debut generation; inner rings debuted earlier, outer rings more recently.",

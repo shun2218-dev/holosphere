@@ -79,12 +79,13 @@ export async function getStreams(): Promise<Stream[]> {
   cacheTag(STREAMS_TAG);
 
   const rows = await db.query.streams.findMany({
-    // `raw_tags` is an offline/audit-only column — written by the tag-normalization
-    // batch (`src/scripts/normalize-tags.ts`), never read by the dashboard. Excluding
-    // it keeps it out of the hot read path and, crucially, off this query's
-    // build-time prerender, so adding offline-only columns never couples a deploy to
-    // its migration landing in the DB first. The dashboard reads canonical `tags`.
-    columns: { rawTags: false },
+    // `raw_tags` and `description` are offline/audit-only columns — never read by
+    // the dashboard. Excluding them keeps them out of the hot read path and,
+    // crucially, off this query's build-time prerender, so adding offline-only
+    // columns never couples a deploy to its migration landing in the DB first.
+    // (`description`, added for the collab-decision audit, is exactly this case —
+    // its prerender broke until it was excluded here.) The dashboard reads `tags`.
+    columns: { rawTags: false, description: false },
     with: { participants: { columns: { talentId: true } } },
     orderBy: [asc(streams.startedAt), asc(streams.id)],
   });

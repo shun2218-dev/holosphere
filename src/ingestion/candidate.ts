@@ -7,6 +7,7 @@
  */
 import type { Stream, StreamKind } from '@/domain/types';
 
+import { stripPhantomParticipants, type TalentNameLookup } from './_decollab';
 import type { ExtractedMetadata } from './extract';
 import type { VideoDetails } from './youtube';
 
@@ -17,14 +18,28 @@ const unique = <T>(items: T[]): T[] => Array.from(new Set(items));
  * violations downstream) and always include the host; `kind` follows from the
  * participant count. Tags are passed through verbatim — `streamIngestSchema`
  * applies the controlled-vocabulary normalisation at the trust boundary.
+ *
+ * When `talentNames` is supplied, the deterministic decollab filter
+ * (`stripPhantomParticipants`) runs as a safety net: a co-participant merely
+ * *credited as the source artist* of a cover / dance title is removed before
+ * `kind` is computed, so such streams correctly collapse to `solo`. Pass
+ * `rosterNames` (the whole roster's names) so the filter can tell a performer
+ * credited beside another roster member from an isolated source credit. Callers
+ * without a name lookup (e.g. the override path, which already forces solo) skip
+ * this step.
  */
 export function buildStreamCandidate(
   video: VideoDetails,
   hostId: string,
   meta: ExtractedMetadata,
   rosterIds: Set<string>,
+  talentNames?: TalentNameLookup,
+  rosterNames?: readonly string[],
 ): Stream {
-  const participantIds = unique([hostId, ...meta.participantIds.filter((id) => rosterIds.has(id))]);
+  const rosterFiltered = unique([hostId, ...meta.participantIds.filter((id) => rosterIds.has(id))]);
+  const participantIds = talentNames
+    ? stripPhantomParticipants(video.title, hostId, rosterFiltered, talentNames, rosterNames)
+    : rosterFiltered;
   const kind: StreamKind = participantIds.length > 1 ? 'collab' : 'solo';
   const tags = unique(
     meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64),
@@ -39,5 +54,7 @@ export function buildStreamCandidate(
     kind,
     participantIds,
     tags,
+    // Persisted for audit (the evidence behind the participant/kind decision).
+    description: video.description,
   };
 }
