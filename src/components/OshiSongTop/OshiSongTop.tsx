@@ -84,7 +84,10 @@ export function OshiSongTop({
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55" data-testid="oshi-song-top-empty">
+        <p
+          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55"
+          data-testid="oshi-song-top-empty"
+        >
           {fillTemplate(labels.empty, { name: talentName })}
         </p>
       ) : (
