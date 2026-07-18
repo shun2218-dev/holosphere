@@ -1,10 +1,11 @@
 import 'server-only';
 
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { arrayOverlaps, asc, desc, eq, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
 import { buildGrowthSeries, type GrowthSeries, type GrowthSeriesOptions } from '@/domain/growth';
+import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/music';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent-profile';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 import type { TermFrequency } from '@/domain/word-cloud';
@@ -26,6 +27,7 @@ import {
   toDevotionIndex,
   toFandomPulse,
   toGrowthSample,
+  toMusicVideo,
   toNowRising,
   toPredictions,
   toStream,
@@ -43,9 +45,10 @@ import {
   talentReplay,
   talents,
   talentTerms,
+  videoStats,
   videoStatsHistory,
 } from './schema';
-import { ANALYTICS_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
+import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
 /**
  * Cached read layer for the dashboard.
@@ -495,4 +498,85 @@ export async function getTalentReplay(talentId: string): Promise<TalentReplayVie
     where: eq(talentReplay.talentId, talentId),
   });
   return toTalentReplay(row);
+}
+
+/** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */
+export interface MusicCatalog {
+  /** Every cover/original video, newest first (`started_at DESC, id ASC`). */
+  videos: MusicVideo[];
+  /** Latest `video_stats.fetched_at` in the slice (the "data as of" stamp); null before any sweep. */
+  statsAsOf: string | null;
+}
+
+/**
+ * The single cached read behind every music page (epic #153, ruling D1/D2):
+ * all `cover`/`original` streams (~5.5K rows) joined with their latest
+ * `video_stats`, as lean {@link MusicVideo}s. Search, facets, song-hub
+ * grouping, and the talent discography are all pure in-memory derivations over
+ * this one entry (`src/domain/music*`), so arbitrary `?q=` input never mints
+ * new cache keys and Neon serves one read per revalidation window.
+ *
+ * - **Lean, explicit columns** — never `SELECT *`: heavyweight/audit columns
+ *   (`description`, `raw_tags`) stay out of the payload *and* out of the
+ *   build-time prerender, so adding offline-only columns never couples a deploy
+ *   to its migration (the `description` incident — see `getStreams`).
+ * - **Tags**: coarse `STREAMS_TAG` keeps existing ingestion invalidation
+ *   working; precise `MUSIC_TAG` is additive for future music-only busts (#158).
+ * - **History is never touched** — this joins the latest-stats table only;
+ *   rankings that need `video_stats_history` are a nightly-job concern (#158).
+ */
+export async function getMusicCatalog(): Promise<MusicCatalog> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, MUSIC_TAG);
+
+  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]);
+
+  const [rows, participantRows] = await Promise.all([
+    db
+      .select({
+        id: streams.id,
+        title: streams.title,
+        hostId: streams.hostId,
+        startedAt: streams.startedAt,
+        durationMin: streams.durationMin,
+        kind: streams.kind,
+        tags: streams.tags,
+        viewCount: videoStats.viewCount,
+        likeCount: videoStats.likeCount,
+        commentCount: videoStats.commentCount,
+        fetchedAt: videoStats.fetchedAt,
+      })
+      .from(streams)
+      .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
+      .where(isMusic)
+      .orderBy(desc(streams.startedAt), asc(streams.id)),
+    db
+      .select({
+        streamId: streamParticipants.streamId,
+        talentId: streamParticipants.talentId,
+      })
+      .from(streamParticipants)
+      .innerJoin(streams, eq(streamParticipants.streamId, streams.id))
+      .where(isMusic),
+  ]);
+
+  const participantsByStream = new Map<string, string[]>();
+  for (const row of participantRows) {
+    const list = participantsByStream.get(row.streamId);
+    if (list) list.push(row.talentId);
+    else participantsByStream.set(row.streamId, [row.talentId]);
+  }
+
+  let latestFetch: Date | null = null;
+  for (const row of rows) {
+    if (row.fetchedAt && (latestFetch === null || row.fetchedAt > latestFetch)) {
+      latestFetch = row.fetchedAt;
+    }
+  }
+
+  return {
+    videos: rows.map((row) => toMusicVideo(row, participantsByStream.get(row.id) ?? [row.hostId])),
+    statsAsOf: latestFetch?.toISOString() ?? null,
+  };
 }

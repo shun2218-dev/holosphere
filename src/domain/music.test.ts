@@ -1,0 +1,244 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildFacetCounts,
+  buildSongTagStoplist,
+  filterMusicItems,
+  isKaraoke,
+  isShorts,
+  KARAOKE_MIN_DURATION_MIN,
+  MUSIC_PAGE_SIZE,
+  type MusicVideo,
+  musicKindOf,
+  normalizeForSearch,
+  paginate,
+  SHORTS_MAX_DURATION_MIN,
+  songTagsOf,
+} from './music';
+import type { Talent } from './types';
+
+const makeTalent = (overrides: Partial<Talent> & Pick<Talent, 'id'>): Talent => ({
+  name: overrides.id,
+  nameJp: null,
+  generation: 'gen0',
+  debutDate: '2018-01-01',
+  birthday: null,
+  color: '#ffffff',
+  youtubeChannelId: null,
+  ...overrides,
+});
+
+const suisei = makeTalent({
+  id: 'hoshimachi-suisei',
+  name: 'Hoshimachi Suisei',
+  nameJp: '星街すいせい',
+  generation: 'gen0',
+});
+const gura = makeTalent({ id: 'gawr-gura', name: 'Gawr Gura', generation: 'en_myth' });
+const moona = makeTalent({ id: 'moona', name: 'Moona Hoshinova', generation: 'id_gen1' });
+const roster = [suisei, gura, moona];
+
+let nextId = 0;
+const makeVideo = (overrides: Partial<MusicVideo> = {}): MusicVideo => ({
+  id: `video-${(++nextId).toString().padStart(3, '0')}`,
+  title: 'Some Song / Cover',
+  hostId: suisei.id,
+  participantIds: [suisei.id],
+  startedAt: '2024-01-01T12:00:00.000Z',
+  durationMin: 4,
+  kind: 'solo',
+  tags: ['cover', 'フォニイ'],
+  viewCount: 1000,
+  likeCount: 100,
+  commentCount: 10,
+  ...overrides,
+});
+
+describe('musicKindOf', () => {
+  it('classifies cover and original', () => {
+    expect(musicKindOf(['cover', 'フォニイ'])).toBe('cover');
+    expect(musicKindOf(['original'])).toBe('original');
+  });
+
+  it('counts a cover∩original double-tag once, as original (ruling D8)', () => {
+    expect(musicKindOf(['cover', 'original'])).toBe('original');
+  });
+
+  it('returns null for non-music tag sets', () => {
+    expect(musicKindOf(['game', 'chatting'])).toBeNull();
+    expect(musicKindOf([])).toBeNull();
+  });
+});
+
+describe('isShorts (composite, ruling D6)', () => {
+  it('is true via the tag even for a long video', () => {
+    expect(isShorts({ tags: ['cover', 'shorts'], durationMin: 5 })).toBe(true);
+  });
+
+  it('is true via duration even without the tag (measured under-coverage)', () => {
+    expect(isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN })).toBe(true);
+    expect(isShorts({ tags: ['cover'], durationMin: 0 })).toBe(true);
+  });
+
+  it('is false just above the duration boundary with no tag', () => {
+    expect(isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN + 1 })).toBe(false);
+  });
+});
+
+describe('isKaraoke (composite, ruling D5)', () => {
+  it('is true via the singing_stream tag regardless of duration', () => {
+    expect(isKaraoke({ tags: ['cover', 'singing_stream'], durationMin: 4 })).toBe(true);
+  });
+
+  it('is true strictly above the duration threshold, false at it', () => {
+    expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN + 1 })).toBe(true);
+    expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN })).toBe(false);
+  });
+});
+
+describe('normalizeForSearch', () => {
+  it('folds NFKC width, case, and katakana → hiragana', () => {
+    expect(normalizeForSearch('ＫＩＮＧ')).toBe('king');
+    expect(normalizeForSearch('フォニイ')).toBe('ふぉにい');
+    expect(normalizeForSearch('  Stellar   Stellar  ')).toBe('stellar stellar');
+  });
+});
+
+describe('filterMusicItems', () => {
+  const cover = makeVideo({ tags: ['cover', 'フォニイ'] });
+  const original = makeVideo({ tags: ['original', 'Stellar Stellar'] });
+  const short = makeVideo({ tags: ['cover', 'shorts'], durationMin: 1 });
+  const karaoke = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 90 });
+  const collab = makeVideo({
+    tags: ['cover', 'KING'],
+    kind: 'collab',
+    hostId: gura.id,
+    participantIds: [gura.id, moona.id],
+  });
+  const all = [cover, original, short, karaoke, collab];
+
+  it('excludes shorts and karaoke by default (rulings D5/D6)', () => {
+    expect(filterMusicItems(all, {}, roster)).toEqual([cover, original, collab]);
+  });
+
+  it('supports shorts=only and shorts=include', () => {
+    expect(filterMusicItems(all, { shorts: 'only' }, roster)).toEqual([short]);
+    expect(filterMusicItems(all, { shorts: 'include' }, roster)).toEqual([
+      cover,
+      original,
+      short,
+      collab,
+    ]);
+  });
+
+  it('includes karaoke lives only when asked', () => {
+    expect(filterMusicItems(all, { karaoke: true }, roster)).toContain(karaoke);
+  });
+
+  it('filters by type and mode', () => {
+    expect(filterMusicItems(all, { type: 'original' }, roster)).toEqual([original]);
+    expect(filterMusicItems(all, { mode: 'collab' }, roster)).toEqual([collab]);
+  });
+
+  it('filters by host branch via the roster', () => {
+    expect(filterMusicItems(all, { branch: 'EN' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { branch: 'JP' }, roster)).toEqual([cover, original]);
+  });
+
+  it('does not leak unknown hosts through a branch filter', () => {
+    const stray = makeVideo({ hostId: 'not-in-roster', participantIds: ['not-in-roster'] });
+    expect(filterMusicItems([stray], { branch: 'JP' }, roster)).toEqual([]);
+  });
+
+  it('matches search against title, tags, and talent names in either language', () => {
+    expect(filterMusicItems(all, { q: 'KING' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { q: '星街' }, roster)).toEqual([cover, original]);
+    expect(filterMusicItems(all, { q: 'moona' }, roster)).toEqual([collab]);
+  });
+
+  it('matches hiragana queries against katakana tags (kana folding)', () => {
+    expect(filterMusicItems(all, { q: 'ふぉにい' }, roster)).toEqual([cover]);
+  });
+
+  it('matches full-width queries via NFKC', () => {
+    expect(filterMusicItems(all, { q: 'ＫＩＮＧ' }, roster)).toEqual([collab]);
+  });
+});
+
+describe('paginate', () => {
+  const videos = Array.from({ length: 25 }, () => makeVideo());
+
+  it('slices pages of MUSIC_PAGE_SIZE by default', () => {
+    const page1 = paginate(videos, 1);
+    expect(page1.items).toHaveLength(MUSIC_PAGE_SIZE);
+    expect(page1.totalPages).toBe(2);
+    expect(page1.totalCount).toBe(25);
+    expect(paginate(videos, 2).items).toHaveLength(1);
+  });
+
+  it('clamps out-of-range and malformed page numbers (GWT 10)', () => {
+    expect(paginate(videos, 9999).page).toBe(2);
+    expect(paginate(videos, 0).page).toBe(1);
+    expect(paginate(videos, -3).page).toBe(1);
+    expect(paginate(videos, Number.NaN).page).toBe(1);
+    expect(paginate(videos, 1.7).page).toBe(1);
+  });
+
+  it('treats an empty list as one empty page', () => {
+    expect(paginate([], 5)).toEqual({ items: [], page: 1, totalPages: 1, totalCount: 0 });
+  });
+
+  it('shows exactly one page at the boundary count', () => {
+    expect(paginate(videos.slice(0, MUSIC_PAGE_SIZE), 1).totalPages).toBe(1);
+  });
+});
+
+describe('buildFacetCounts', () => {
+  const cover = makeVideo({ tags: ['cover', 'フォニイ'] });
+  const original = makeVideo({ tags: ['original', 'Stellar Stellar'] });
+  const short = makeVideo({ tags: ['cover', 'shorts'], durationMin: 1 });
+  const karaoke = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 90 });
+  const all = [cover, original, short, karaoke];
+
+  it('reports additive deltas for the shorts/karaoke toggles', () => {
+    const counts = buildFacetCounts(all, {}, roster);
+    expect(counts.shortsAdditional).toBe(1);
+    expect(counts.shortsOnly).toBe(1);
+    expect(counts.karaokeAdditional).toBe(1);
+  });
+
+  it('keeps the other active facets applied while counting one dimension', () => {
+    const counts = buildFacetCounts(all, { type: 'cover' }, roster);
+    // With type=cover held, the original video never enters any count.
+    expect(counts.mode.solo).toBe(1);
+    expect(counts.type.original).toBe(1); // ...except when re-counting `type` itself.
+  });
+});
+
+describe('song-tag stoplist', () => {
+  const stoplist = buildSongTagStoplist({
+    categories: ['cover', 'original', 'singing_stream', 'shorts', '3d', 'chatting'],
+    roster,
+    seriesTags: ['わためぇ Night Fever!!'],
+  });
+
+  it('stops categories, format tags, series tags, and talent names', () => {
+    const video = makeVideo({
+      tags: ['cover', '踊ってみた', 'MV', '星街すいせい', 'わためぇ Night Fever!!'],
+    });
+    expect(songTagsOf(video, stoplist)).toEqual([]);
+  });
+
+  it('is case- and width-insensitive (Dance ≡ dance, ＭＶ ≡ mv)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['Dance', 'ＭＶ'] }), stoplist)).toEqual([]);
+  });
+
+  it('lets real song names through', () => {
+    const video = makeVideo({ tags: ['cover', 'ビビデバ'] });
+    expect(songTagsOf(video, stoplist)).toEqual(['ビビデバ']);
+  });
+
+  it('stops romanized and JP talent names alike', () => {
+    expect(songTagsOf(makeVideo({ tags: ['Gawr Gura', '星街すいせい'] }), stoplist)).toEqual([]);
+  });
+});

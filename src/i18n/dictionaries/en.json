@@ -10,6 +10,7 @@
   },
   "nav": {
     "orbit": "Orbit",
+    "music": "Music",
     "analytics": "Analytics",
     "language": "Language",
     "menu": "Menu"
@@ -36,6 +37,10 @@
       }
     },
     "streamActivity": "Stream Activity"
+  },
+  "music": {
+    "title": "Music",
+    "intro": "Covers and original songs from across the roster — search by song or talent, trace how a song was passed on, and browse each talent's discography. Karaoke live archives are excluded by default."
   },
   "analytics": {
     "title": "Analytics",
