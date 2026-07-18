@@ -180,13 +180,14 @@ export function paginate(
   page: number,
   perPage: number = MUSIC_PAGE_SIZE,
 ): MusicPage {
+  const size = Number.isFinite(perPage) ? Math.max(1, Math.trunc(perPage)) : MUSIC_PAGE_SIZE;
   const totalCount = videos.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
+  const totalPages = Math.max(1, Math.ceil(totalCount / size));
   const requested = Number.isFinite(page) ? Math.trunc(page) : 1;
   const clamped = Math.min(Math.max(requested, 1), totalPages);
-  const start = (clamped - 1) * perPage;
+  const start = (clamped - 1) * size;
   return {
-    items: videos.slice(start, start + perPage),
+    items: videos.slice(start, start + size),
     page: clamped,
     totalPages,
     totalCount,

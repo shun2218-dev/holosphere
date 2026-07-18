@@ -188,6 +188,12 @@ describe('paginate', () => {
     expect(paginate([], 5)).toEqual({ items: [], page: 1, totalPages: 1, totalCount: 0 });
   });
 
+  it('guards degenerate perPage values instead of dividing by zero', () => {
+    expect(paginate(videos, 1, 0).items).toHaveLength(1);
+    expect(paginate(videos, 1, -5).totalPages).toBe(25);
+    expect(paginate(videos, 1, Number.NaN).items).toHaveLength(MUSIC_PAGE_SIZE);
+  });
+
   it('shows exactly one page at the boundary count', () => {
     expect(paginate(videos.slice(0, MUSIC_PAGE_SIZE), 1).totalPages).toBe(1);
   });
