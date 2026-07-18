@@ -21,6 +21,11 @@ export interface MusicSearchFormProps {
   lang: string;
   /** Current URL state; `q` prefills the input, the rest become hidden inputs. */
   filter?: MusicFilter;
+  /**
+   * Form action target. Defaults to the catalog (`/{lang}/music`); the
+   * talent-music page (#157) passes its own path so searching stays scoped.
+   */
+  basePath?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicSearchFormLabels;
   className?: string;
@@ -35,6 +40,7 @@ export const DEFAULT_LABELS: MusicSearchFormLabels = {
 export function MusicSearchForm({
   lang,
   filter = {},
+  basePath,
   labels = DEFAULT_LABELS,
   className,
 }: MusicSearchFormProps) {
@@ -43,7 +49,7 @@ export function MusicSearchForm({
   return (
     <form
       method="GET"
-      action={`/${lang}/music`}
+      action={basePath ?? `/${lang}/music`}
       role="search"
       aria-label={labels.label}
       className={cn('flex w-full max-w-xl items-center gap-2', className)}

@@ -147,6 +147,7 @@ async function MusicCatalog({
       // The catalog read guarantees a music tag; the fallback only guards types.
       kind: musicKindOf(video.tags) ?? 'cover',
       talentName: talent ? localizedTalentName(talent, locale) : video.hostId,
+      talentId: video.hostId,
       talentColor: talent?.color ?? UNKNOWN_TALENT_COLOR,
       startedAt: video.startedAt,
       durationMin: video.durationMin,

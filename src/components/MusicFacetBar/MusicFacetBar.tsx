@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import type { MusicFacetCounts, MusicFilter } from '@/domain/music';
-import { musicCatalogHref } from '@/domain/music-url';
+import { musicHrefAt } from '@/domain/music-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -36,6 +36,13 @@ export interface MusicFacetBarProps {
   filter: MusicFilter;
   /** Precomputed counts (`buildFacetCounts`) for the current state. */
   counts: MusicFacetCounts;
+  /**
+   * Root the chip hrefs point at. Defaults to the catalog (`/{lang}/music`);
+   * the talent-music page (#157) passes its own path so facets stay scoped.
+   */
+  basePath?: string;
+  /** Hide the branch group on single-talent pages, where it is noise (#157). */
+  showBranch?: boolean;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicFacetBarLabels;
   /** Active locale — drives `Intl` number formatting of the counts. */
@@ -115,10 +122,13 @@ export function MusicFacetBar({
   lang,
   filter,
   counts,
+  basePath,
+  showBranch = true,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
 }: MusicFacetBarProps) {
+  const base = basePath ?? `/${lang}/music`;
   const formatCount = (value: number) => new Intl.NumberFormat(locale).format(value);
   const withCount = (label: string, count: number) =>
     fillTemplate(labels.withCount, { label, count: formatCount(count) });
@@ -160,16 +170,21 @@ export function MusicFacetBar({
         },
       ],
     },
-    {
-      key: 'branch',
-      name: labels.branchGroup,
-      chips: BRANCHES.map((branch) => ({
-        key: `branch-${branch.toLowerCase()}`,
-        label: withCount(BRANCH_LABELS[branch], counts.branch[branch]),
-        selected: filter.branch === branch,
-        target: { ...filter, branch: filter.branch === branch ? undefined : branch },
-      })),
-    },
+    // The branch group is hidden on single-talent pages (#157) where it is noise.
+    ...(showBranch
+      ? [
+          {
+            key: 'branch',
+            name: labels.branchGroup,
+            chips: BRANCHES.map((branch) => ({
+              key: `branch-${branch.toLowerCase()}`,
+              label: withCount(BRANCH_LABELS[branch], counts.branch[branch]),
+              selected: filter.branch === branch,
+              target: { ...filter, branch: filter.branch === branch ? undefined : branch },
+            })),
+          },
+        ]
+      : []),
     {
       key: 'extras',
       name: labels.extrasGroup,
@@ -208,7 +223,7 @@ export function MusicFacetBar({
             {group.chips.map((chip) => (
               <li key={chip.key}>
                 <FacetChip
-                  href={musicCatalogHref(lang, chip.target)}
+                  href={musicHrefAt(base, chip.target)}
                   selected={chip.selected}
                   selectedHint={labels.selectedHint}
                   testId={`facet-${chip.key}`}
@@ -221,7 +236,7 @@ export function MusicFacetBar({
             {group.key === 'extras' && (
               <li>
                 <Link
-                  href={musicCatalogHref(lang, filter.q ? { q: filter.q } : {})}
+                  href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
                   className="inline-flex items-center rounded-full px-3 py-1 text-sm text-white/45 underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
                   data-testid="facet-clear-all"
                 >

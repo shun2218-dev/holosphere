@@ -96,3 +96,19 @@ export const Localized: Story = {
     );
   },
 };
+
+/** Talent-page scoping (#157): page hrefs stay on the scoped base path. */
+export const TalentScoped: Story = {
+  args: { basePath: '/en/music/talents/sora', page: 2, totalPages: 3, totalCount: 60 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pagination-previous')).toHaveAttribute(
+      'href',
+      '/en/music/talents/sora',
+    );
+    await expect(canvas.getByTestId('pagination-next')).toHaveAttribute(
+      'href',
+      '/en/music/talents/sora?page=3',
+    );
+  },
+};

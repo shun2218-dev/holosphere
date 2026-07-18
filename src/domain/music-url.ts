@@ -123,15 +123,27 @@ export function musicHiddenFormParams(filter: MusicFilter): [string, string][] {
 }
 
 /**
- * Canonical catalog href. Facet/search links pass only the new filter — no
- * `page` — so changing any dimension resets to page 1; pagination links pass
- * their explicit target page (page 1 itself serializes bare).
+ * Catalog-grammar href rooted at an arbitrary base path — the shared engine
+ * behind the catalog and the talent-music page (issue #157), which reuse the
+ * exact same URL grammar on different roots. Facet/search links pass only the
+ * new filter — no `page` — so changing any dimension resets to page 1;
+ * pagination links pass their explicit target page (page 1 serializes bare).
  */
-export function musicCatalogHref(lang: string, filter: MusicFilter = {}, page = 1): string {
+export function musicHrefAt(basePath: string, filter: MusicFilter = {}, page = 1): string {
   const params = musicFilterParams(filter);
   if (Number.isInteger(page) && page > 1) params.push(['page', String(page)]);
   const query = new URLSearchParams(params).toString();
-  return `/${lang}/music${query ? `?${query}` : ''}`;
+  return `${basePath}${query ? `?${query}` : ''}`;
+}
+
+/** Canonical catalog href — see {@link musicHrefAt} for the grammar rules. */
+export function musicCatalogHref(lang: string, filter: MusicFilter = {}, page = 1): string {
+  return musicHrefAt(`/${lang}/music`, filter, page);
+}
+
+/** Base path of one talent's music page (`/music/talents/[talentId]`, #157). */
+export function musicTalentPath(lang: string, talentId: string): string {
+  return `/${lang}/music/talents/${encodeURIComponent(talentId)}`;
 }
 
 /**

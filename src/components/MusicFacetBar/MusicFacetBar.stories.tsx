@@ -119,3 +119,24 @@ export const Localized: Story = {
     await expect(canvas.getByTestId('facet-clear-all')).toHaveTextContent('すべてクリア');
   },
 };
+
+/**
+ * Talent-page scoping (#157): `basePath` roots every chip href at the talent's
+ * own music page and `showBranch={false}` removes the branch group (noise on a
+ * single-talent page). The URL grammar itself is unchanged.
+ */
+export const TalentScoped: Story = {
+  args: { basePath: '/en/music/talents/sora', showBranch: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute(
+      'href',
+      '/en/music/talents/sora?type=cover',
+    );
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
+      'href',
+      '/en/music/talents/sora',
+    );
+    await expect(canvas.queryByTestId('facet-branch-jp')).not.toBeInTheDocument();
+  },
+};

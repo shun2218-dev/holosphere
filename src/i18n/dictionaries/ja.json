@@ -9,7 +9,9 @@
     "talentNotFound": "タレントが見つかりません",
     "musicTitle": "ミュージック",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
-    "songHubDescription": "「{name}」のカバー系譜 — {covers}・{talents}が歌い継いだ記録を、投稿された順にたどれます。"
+    "songHubDescription": "「{name}」のカバー系譜 — {covers}・{talents}が歌い継いだ記録を、投稿された順にたどれます。",
+    "talentMusicTitle": "{name} — ミュージック",
+    "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。"
   },
   "nav": {
     "orbit": "オービット",
@@ -126,6 +128,21 @@
         "statsSince": "再生数・高評価数・コメント数は、HoloSphereが計測を開始した時点以降の数値です。",
         "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。"
       }
+    },
+    "talent": {
+      "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
+      "analyticsLink": "アナリティクスを見る",
+      "backToCatalog": "← ミュージック一覧へ",
+      "allSongsHeading": "すべての楽曲"
+    },
+    "oshiTop": {
+      "heading": "推しの歌 TOP",
+      "sub": "この順位は {name} 自身の楽曲の中だけの比較です。他のタレントの数字は登場しません。",
+      "listAria": "{name} の再生数上位の音楽動画",
+      "rank": "#{rank}",
+      "views": "{count} 回再生",
+      "viewsHidden": "再生数 非公開",
+      "empty": "まだ音楽動画がありません — {name} が歌うとき、ここから物語が始まります。"
     }
   },
   "analytics": {

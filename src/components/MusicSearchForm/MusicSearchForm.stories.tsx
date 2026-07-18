@@ -74,3 +74,15 @@ export const Localized: Story = {
     await expect(canvas.getByRole('button', { name: '検索' })).toBeInTheDocument();
   },
 };
+
+/** Talent-page scoping (#157): the GET action targets the scoped base path. */
+export const TalentScoped: Story = {
+  args: { basePath: '/en/music/talents/sora' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('music-search-form')).toHaveAttribute(
+      'action',
+      '/en/music/talents/sora',
+    );
+  },
+};
