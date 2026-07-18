@@ -20,7 +20,8 @@
  * already-awaited `searchParams` record, never a Next.js request object.
  */
 
-import type { MusicFilter } from './music';
+import type { MusicFilter, ShortsFacet } from './music';
+import type { LineageSort } from './song-lineage';
 import { BRANCHES, type BranchId } from './types';
 
 /** The shape Next.js delivers after `await searchParams`. */
@@ -50,6 +51,17 @@ const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
 /**
+ * `?shorts=` / `?karaoke=` share one grammar between the catalog and the song
+ * hub (issue #156: "same parameters as the catalog"), so both parsers go
+ * through these two helpers — the default (excluded) is expressed by absence.
+ */
+const parseShortsParam = (value: string | undefined): ShortsFacet | undefined =>
+  value === 'only' || value === 'include' ? value : undefined;
+
+const parseKaraokeParam = (value: string | undefined): true | undefined =>
+  value === '1' ? true : undefined;
+
+/**
  * Parse the raw `searchParams` record into the catalog's canonical state.
  * Unknown or malformed values fall back to the default view rather than
  * throwing — a shared URL with a typo'd facet still renders the catalog.
@@ -67,10 +79,10 @@ export function parseMusicSearchParams(searchParams: RawMusicSearchParams): Musi
   if (mode === 'solo' || mode === 'collab') filter.mode = mode;
 
   // Absent/unknown → the default 'exclude' (left unset so hrefs stay minimal).
-  const shorts = first(searchParams.shorts);
-  if (shorts === 'only' || shorts === 'include') filter.shorts = shorts;
+  const shorts = parseShortsParam(first(searchParams.shorts));
+  if (shorts) filter.shorts = shorts;
 
-  if (first(searchParams.karaoke) === '1') filter.karaoke = true;
+  if (parseKaraokeParam(first(searchParams.karaoke))) filter.karaoke = true;
 
   const branch = first(searchParams.branch)?.toLowerCase();
   const branchId = branch ? BRANCH_BY_PARAM.get(branch) : undefined;
@@ -123,12 +135,52 @@ export function musicCatalogHref(lang: string, filter: MusicFilter = {}, page = 
 }
 
 /**
+ * The song hub's URL state (issue #156). Like {@link MusicFilter}, every
+ * default is expressed by absence so the canonical hub URL stays bare:
+ * chronological sort, Shorts excluded, karaoke lives excluded.
+ */
+export interface SongHubView {
+  /** `'chrono'` is the default; `'views'` is the `?sort=views` opt-in. */
+  sort: LineageSort;
+  /** Same grammar as the catalog's `?shorts=` (absent = excluded). */
+  shorts?: ShortsFacet;
+  /** Same grammar as the catalog's `?karaoke=1` (absent = excluded). */
+  karaoke?: boolean;
+}
+
+/**
+ * Parse the hub's `searchParams` (`?sort= ?shorts= ?karaoke=`). Unknown or
+ * malformed values fall back to the default view rather than throwing — a
+ * typo'd sort still renders the chronological lineage.
+ */
+export function parseSongHubSearchParams(searchParams: RawMusicSearchParams): SongHubView {
+  const view: SongHubView = { sort: first(searchParams.sort) === 'views' ? 'views' : 'chrono' };
+
+  const shorts = parseShortsParam(first(searchParams.shorts));
+  if (shorts) view.shorts = shorts;
+
+  if (parseKaraokeParam(first(searchParams.karaoke))) view.karaoke = true;
+
+  return view;
+}
+
+/**
  * Href of a song hub (`/music/songs/[songKey]`, issue #156). The key must be a
  * non-empty canonical `songKeyFromTag` value — callers gate on that before
  * rendering the link (an empty key means "no hub", never a link to `/songs/`).
+ *
+ * With no `view` (or the default view) this serializes to the bare canonical
+ * path — the same invariant as {@link musicCatalogHref}: defaults are absent.
  */
-export function songHubHref(lang: string, songKey: string): string {
-  return `/${lang}/music/songs/${encodeURIComponent(songKey)}`;
+export function songHubHref(lang: string, songKey: string, view?: Partial<SongHubView>): string {
+  const params: [string, string][] = [];
+  if (view?.sort === 'views') params.push(['sort', 'views']);
+  if (view?.shorts === 'only' || view?.shorts === 'include') {
+    params.push(['shorts', view.shorts]);
+  }
+  if (view?.karaoke) params.push(['karaoke', '1']);
+  const query = new URLSearchParams(params).toString();
+  return `/${lang}/music/songs/${encodeURIComponent(songKey)}${query ? `?${query}` : ''}`;
 }
 
 /** One pagination slot: a page number or a gap between non-adjacent numbers. */

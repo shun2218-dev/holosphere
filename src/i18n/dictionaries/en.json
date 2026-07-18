@@ -8,7 +8,8 @@
     "talentDescription": "Streaming analytics for {name}: airtime, content mix, top games, and frequent collaborators.",
     "talentNotFound": "Talent not found",
     "musicTitle": "Music",
-    "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent."
+    "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
+    "songHubDescription": "The cover lineage of “{name}” on HoloSphere — {covers} across {talents}, told in the order they were sung."
   },
   "nav": {
     "orbit": "Orbit",
@@ -92,6 +93,39 @@
     "footer": {
       "dataAsOf": "Data as of {date}",
       "caveat": "“See other covers” links group videos by their song-name tag, which covers about 98% of the music catalog — a video without one still appears here, just without the cross-song link."
+    },
+    "songHub": {
+      "backToMusic": "Back to Music",
+      "coverCountOne": "1 cover",
+      "coverCountOther": "{count} covers",
+      "talentCountOne": "1 talent",
+      "talentCountOther": "{count} talents",
+      "controls": {
+        "sortAria": "Lineage order",
+        "sortChrono": "Upload order",
+        "sortViews": "By views",
+        "statusChrono": "Shown in upload order — the story as it was sung.",
+        "statusViews": "Shown by views — one lens on the song, not a ranking.",
+        "backToChrono": "Back to upload order",
+        "includeShorts": "Include Shorts (+{count})",
+        "shortsOnly": "Shorts only ({count})",
+        "includeKaraoke": "Include karaoke lives (+{count})",
+        "selectedHint": "Selected — select again to remove"
+      },
+      "lineage": {
+        "listAria": "Cover lineage",
+        "originalHeading": "Original song",
+        "pioneer": "First to cover",
+        "onlyOne": "Just this one for now — a new lineage may be starting right here.",
+        "hiddenNotice": "Covers of this song are Shorts or karaoke lives, hidden by default. Bring them in:",
+        "noCovers": "No covers yet — the original stands alone for now, waiting to be passed on.",
+        "includeShorts": "Include Shorts",
+        "includeKaraoke": "Include karaoke lives"
+      },
+      "footer": {
+        "statsSince": "View, like, and comment figures count from when HoloSphere started measuring — not lifetime totals.",
+        "caveat": "This page groups videos by their song-name tag; a different spelling of the same song can occasionally appear as a separate page."
+      }
     }
   },
   "analytics": {

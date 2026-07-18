@@ -28,7 +28,8 @@ export interface LineageEntry {
   yearLabel: number | null;
 }
 
-const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
+/** The canonical chronological order: ascending `startedAt`, id tie-break. */
+export const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
   a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id);
 
 /** The chronologically first video — the one "first to cover" badge. */
