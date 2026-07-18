@@ -70,7 +70,11 @@ export const DEFAULT_LABELS: SongCardLabels = {
   otherCovers: 'See other covers ({count})',
 };
 
-const KIND_BADGE: Record<MusicKind, string> = {
+/**
+ * Kind-badge tints (cover=sky, original=amber) — shared with the song hub's
+ * lineage cards (issue #156) so the two surfaces can never drift apart.
+ */
+export const KIND_BADGE: Record<MusicKind, string> = {
   cover: 'bg-sky-300/15 text-sky-300',
   original: 'bg-amber-300/15 text-amber-300',
 };
@@ -81,7 +85,8 @@ function formatCount(value: number, locale: Locale): string {
   );
 }
 
-function formatDate(iso: string, locale: Locale): string {
+/** Locale-formatted upload date — shared with the lineage cards (issue #156). */
+export function formatMusicDate(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
@@ -89,8 +94,12 @@ function formatDate(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
-/** One 👁/♥/💬 figure. `value: null` renders "—" + a sr-only note — never 0. */
-function Stat({
+/**
+ * One 👁/♥/💬 figure. `value: null` renders "—" + a sr-only note — never 0.
+ * Exported for the song hub's lineage cards (issue #156) so the null-safe stat
+ * rendering has exactly one implementation.
+ */
+export function MusicStat({
   icon,
   label,
   value,
@@ -164,7 +173,7 @@ export function SongCard({
             {video.kind === 'original' ? labels.original : labels.cover}
           </span>
           <span className="text-white/45">
-            {formatDate(video.startedAt, locale)}
+            {formatMusicDate(video.startedAt, locale)}
             <span aria-hidden="true"> · </span>
             {formatMinutes(video.durationMin)}
           </span>
@@ -180,7 +189,7 @@ export function SongCard({
         </p>
 
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/45">
-          <Stat
+          <MusicStat
             icon="👁"
             label={labels.views}
             value={video.viewCount}
@@ -188,7 +197,7 @@ export function SongCard({
             locale={locale}
             testId={`song-card-views-${video.id}`}
           />
-          <Stat
+          <MusicStat
             icon="♥"
             label={labels.likes}
             value={video.likeCount}
@@ -196,7 +205,7 @@ export function SongCard({
             locale={locale}
             testId={`song-card-likes-${video.id}`}
           />
-          <Stat
+          <MusicStat
             icon="💬"
             label={labels.comments}
             value={video.commentCount}

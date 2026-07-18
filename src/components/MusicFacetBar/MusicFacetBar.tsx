@@ -69,7 +69,13 @@ interface ChipSpec {
   target: MusicFilter;
 }
 
-function Chip({
+/**
+ * One toggle chip — a plain `<Link>` whose selected state is conveyed by
+ * `aria-current`, a ✓ prefix, and an sr-only hint (never color alone).
+ * Exported for the song hub's controls (issue #156) so both surfaces share one
+ * chip implementation.
+ */
+export function FacetChip({
   href,
   selected,
   selectedHint,
@@ -201,14 +207,14 @@ export function MusicFacetBar({
           <ul key={group.key} className="flex flex-wrap items-center gap-2" aria-label={group.name}>
             {group.chips.map((chip) => (
               <li key={chip.key}>
-                <Chip
+                <FacetChip
                   href={musicCatalogHref(lang, chip.target)}
                   selected={chip.selected}
                   selectedHint={labels.selectedHint}
                   testId={`facet-${chip.key}`}
                 >
                   {chip.label}
-                </Chip>
+                </FacetChip>
               </li>
             ))}
             {/* "Clear all" lives on the last row, always visible. */}
