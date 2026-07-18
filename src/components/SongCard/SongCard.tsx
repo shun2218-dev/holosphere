@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { MusicKind } from '@/domain/music';
-import { songHubHref } from '@/domain/music-url';
+import { musicTalentPath, songHubHref } from '@/domain/music-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -35,6 +35,12 @@ export interface SongCardData {
   kind: MusicKind;
   /** Locale-resolved host display name. */
   talentName: string;
+  /**
+   * Host talent id — when present the name links to the talent's music page
+   * (`/music/talents/[talentId]`, #157). Optional so pre-#157 callers and the
+   * talent page itself (a self-link is noise) can omit it.
+   */
+  talentId?: string;
   /** Host brand color (hex) for the leading dot + thumbnail fallback tint. */
   talentColor: string;
   /** ISO-8601 datetime the video went live. */
@@ -185,7 +191,17 @@ export function SongCard({
             className="inline-block h-2 w-2 shrink-0 rounded-full"
             style={{ backgroundColor: video.talentColor }}
           />
-          <span className="truncate">{video.talentName}</span>
+          {video.talentId ? (
+            <Link
+              href={musicTalentPath(locale, video.talentId)}
+              className="truncate underline-offset-2 hover:text-white hover:underline"
+              data-testid={`song-card-talent-${video.id}`}
+            >
+              {video.talentName}
+            </Link>
+          ) : (
+            <span className="truncate">{video.talentName}</span>
+          )}
         </p>
 
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/45">

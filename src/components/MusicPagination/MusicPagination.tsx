@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import type { MusicFilter } from '@/domain/music';
-import { musicCatalogHref, paginationItems } from '@/domain/music-url';
+import { musicHrefAt, paginationItems } from '@/domain/music-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -27,6 +27,11 @@ export interface MusicPaginationProps {
   lang: string;
   /** Current URL state, preserved verbatim on every page link. */
   filter: MusicFilter;
+  /**
+   * Root the page hrefs point at. Defaults to the catalog (`/{lang}/music`);
+   * the talent-music page (#157) passes its own path.
+   */
+  basePath?: string;
   /** Current (already clamped) 1-based page. */
   page: number;
   totalPages: number;
@@ -52,6 +57,7 @@ const CHIP_BASE =
 
 export function MusicPagination({
   lang,
+  basePath,
   filter,
   page,
   totalPages,
@@ -60,6 +66,7 @@ export function MusicPagination({
   locale = 'en',
   className,
 }: MusicPaginationProps) {
+  const base = basePath ?? `/${lang}/music`;
   if (totalPages <= 1) return null;
 
   const format = (value: number) => new Intl.NumberFormat(locale).format(value);
@@ -71,7 +78,7 @@ export function MusicPagination({
         <li>
           {page > 1 ? (
             <Link
-              href={musicCatalogHref(lang, filter, page - 1)}
+              href={musicHrefAt(base, filter, page - 1)}
               className={cn(CHIP_BASE, 'text-white/60 hover:bg-white/10 hover:text-white')}
               data-testid="pagination-previous"
             >
@@ -109,7 +116,7 @@ export function MusicPagination({
                 </span>
               ) : (
                 <Link
-                  href={musicCatalogHref(lang, filter, item)}
+                  href={musicHrefAt(base, filter, item)}
                   aria-label={fillTemplate(labels.pageAria, { page: item })}
                   className={cn(CHIP_BASE, 'text-white/60 hover:bg-white/10 hover:text-white')}
                   data-testid={`pagination-page-${item}`}
@@ -124,7 +131,7 @@ export function MusicPagination({
         <li>
           {page < totalPages ? (
             <Link
-              href={musicCatalogHref(lang, filter, page + 1)}
+              href={musicHrefAt(base, filter, page + 1)}
               className={cn(CHIP_BASE, 'text-white/60 hover:bg-white/10 hover:text-white')}
               data-testid="pagination-next"
             >

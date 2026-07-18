@@ -127,3 +127,24 @@ export const Localized: Story = {
     );
   },
 };
+
+/**
+ * Talent-name link (#157): with `talentId` the host name navigates to the
+ * talent's music page; without it (pre-#157 callers, or the talent page's own
+ * hosted cards, where a self-link is noise) the name stays plain text.
+ */
+export const TalentLink: Story = {
+  args: {
+    video: {
+      ...COVER,
+      talentId: 'hoshimachi-suisei',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId(`song-card-talent-${COVER.id}`)).toHaveAttribute(
+      'href',
+      '/en/music/talents/hoshimachi-suisei',
+    );
+  },
+};
