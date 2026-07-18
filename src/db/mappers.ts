@@ -20,6 +20,7 @@ import type {
   TagEngagementPayload,
 } from '@/domain/analytics';
 import type { GrowthSample } from '@/domain/growth';
+import type { MusicVideo } from '@/domain/music';
 import {
   GENERATIONS,
   type GenerationId,
@@ -510,5 +511,45 @@ export function toTalentReplay(row: TalentReplayRow | null | undefined): TalentR
     racers: payload.racers as ReplayRacerView[],
     chapters: payload.chapters as ReplayChapterView[],
     computedAt: row.computedAt.toISOString(),
+  };
+}
+
+/** Structural shape of a music-catalog row (`streams` ⋈ latest `video_stats`). */
+export interface MusicVideoRow {
+  id: string;
+  title: string;
+  hostId: string;
+  startedAt: Date;
+  durationMin: number;
+  kind: string;
+  tags: string[];
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+}
+
+/**
+ * Map a music-catalog row plus its participant ids into the domain
+ * {@link MusicVideo}. Same conventions as {@link toStream}: `startedAt`
+ * normalized to ISO-8601, participants deduped/sorted for determinism — with
+ * the host unioned in defensively so a row missing its host edge still
+ * satisfies the "participants include the host" domain contract. Counts pass
+ * through as-is: a hidden like/comment count stays `null` (never 0).
+ */
+export function toMusicVideo(row: MusicVideoRow, participantIds: readonly string[]): MusicVideo {
+  return {
+    id: row.id,
+    title: row.title,
+    hostId: row.hostId,
+    startedAt: row.startedAt.toISOString(),
+    durationMin: row.durationMin,
+    kind: assertStreamKind(row.kind, row.id),
+    participantIds: Array.from(new Set([row.hostId, ...participantIds])).sort((a, b) =>
+      a.localeCompare(b),
+    ),
+    tags: row.tags,
+    viewCount: row.viewCount,
+    likeCount: row.likeCount,
+    commentCount: row.commentCount,
   };
 }

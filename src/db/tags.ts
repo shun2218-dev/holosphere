@@ -18,6 +18,15 @@ export const STREAMS_TAG = 'streams';
 export const ANALYTICS_TAG = 'analytics';
 
 /**
+ * Cache tag for the music-page reads (epic #153). Additive alongside the coarse
+ * `STREAMS_TAG` — ingestion's existing `revalidateTag(STREAMS_TAG)` already busts
+ * the music catalog; this precise tag exists so a future music-only refresh (e.g.
+ * the nightly derivation of issue #158) can invalidate the music surface without
+ * flushing every stream read.
+ */
+export const MUSIC_TAG = 'music';
+
+/**
  * Precise per-talent cache tag, e.g. `talent:pekora`. The scoped Talent Detail
  * read (`getTalentPageData`) tags its entry with this in addition to the coarse
  * `TALENTS_TAG`/`STREAMS_TAG`, so a future, fine-grained invalidation can bust a

@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   type AnalyticsSnapshotRow,
   type MilestoneRow,
+  type MusicVideoRow,
   type StreamRow,
   type TalentReplayRow,
   type TalentRow,
   type TermRow,
   toComebacks,
   toFandomPulse,
+  toMusicVideo,
   toNowRising,
   toPredictions,
   toStream,
@@ -377,5 +379,44 @@ describe('toTalentReplay', () => {
       }).frameCount,
     ).toBe(0);
     expect(toTalentReplay({ ...replayRow, payload: null }).chapters).toEqual([]);
+  });
+});
+
+describe('toMusicVideo', () => {
+  const musicRow: MusicVideoRow = {
+    id: 'm-001',
+    title: 'フォニイ / Cover',
+    hostId: 'suisei',
+    startedAt: new Date('2023-06-01T12:00:00Z'),
+    durationMin: 4,
+    kind: 'collab',
+    tags: ['cover', 'フォニイ'],
+    viewCount: 1234,
+    likeCount: null,
+    commentCount: 56,
+  };
+
+  it('maps a row into the exact MusicVideo shape, passing hidden counts through as null', () => {
+    expect(toMusicVideo(musicRow, ['suisei', 'miko'])).toEqual({
+      id: 'm-001',
+      title: 'フォニイ / Cover',
+      hostId: 'suisei',
+      startedAt: '2023-06-01T12:00:00.000Z',
+      durationMin: 4,
+      kind: 'collab',
+      participantIds: ['miko', 'suisei'],
+      tags: ['cover', 'フォニイ'],
+      viewCount: 1234,
+      likeCount: null,
+      commentCount: 56,
+    });
+  });
+
+  it('unions the host into participants when the edge row is missing', () => {
+    expect(toMusicVideo(musicRow, ['miko']).participantIds).toEqual(['miko', 'suisei']);
+  });
+
+  it('rejects an invalid stream kind', () => {
+    expect(() => toMusicVideo({ ...musicRow, kind: 'duet' }, [])).toThrow(/Invalid stream kind/);
   });
 });

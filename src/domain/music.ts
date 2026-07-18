@@ -1,0 +1,304 @@
+/**
+ * Music-page domain model (epic #153, issue #154) — the pure, deterministic
+ * builders behind the `/music` catalog, song hubs, and talent discographies.
+ * Like every other `src/domain/` builder it is framework-free: no DOM, no I/O,
+ * no wall-clock. Every classification the music pages rely on lives here as a
+ * single implementation point, exhaustively unit-testable:
+ *
+ *   - **Shorts / karaoke composite predicates (rulings D5/D6).** The `shorts`
+ *     and `singing_stream` tags under-cover reality (measured: 1,253 tagged vs
+ *     2,841 ≤1-minute videos), so both predicates OR the tag with a duration
+ *     threshold. Thresholds are exported constants, fixed by tests.
+ *   - **cover ∩ original → original (ruling D8).** A video carrying both
+ *     category tags (measured: 2 rows) counts once, as an original — double
+ *     counting would make totals lie.
+ *   - **Song-tag stoplist.** The 2nd/3rd tag slots mostly hold song names, but
+ *     also format markers (`踊ってみた`, `MV`…), series tags, and talent names.
+ *     Grouping by song is only honest after those are excluded — and the hub
+ *     page's 404 predicate must use the *same* stoplist (Strict Lead note 2).
+ *   - **Search normalization.** NFKC + lower-case + katakana→hiragana folding,
+ *     applied to both the query and the searched text, so 「ふぉにい」 finds
+ *     「フォニイ」. This is why search is a pure in-memory filter, not SQL ILIKE
+ *     (ruling D1).
+ */
+
+import type { StreamKind } from './types';
+import { type BranchId, GENERATION_BRANCH, type Talent } from './types';
+
+/** The two music category tags; membership in either makes a stream "music". */
+export const MUSIC_CATEGORIES = ['cover', 'original'] as const;
+
+export type MusicKind = (typeof MUSIC_CATEGORIES)[number];
+
+/** ≤ this many minutes counts as a Short even without the `shorts` tag (D6). */
+export const SHORTS_MAX_DURATION_MIN = 1;
+
+/** > this many minutes counts as a karaoke live even without the tag (D5). */
+export const KARAOKE_MIN_DURATION_MIN = 60;
+
+/**
+ * One music video — a lean projection of a `streams` row joined with its latest
+ * `video_stats`. Counts are nullable: uploaders can hide likes/comments, and a
+ * hidden count must render as "—", never 0 (hard gate G8).
+ */
+export interface MusicVideo {
+  id: string;
+  title: string;
+  hostId: string;
+  /** Everyone on the video including the host (deduped, sorted). */
+  participantIds: string[];
+  /** ISO-8601 datetime the video went live. */
+  startedAt: string;
+  durationMin: number;
+  kind: StreamKind;
+  tags: string[];
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+}
+
+/** `original` wins when both category tags are present (ruling D8). */
+export function musicKindOf(tags: readonly string[]): MusicKind | null {
+  if (tags.includes('original')) return 'original';
+  if (tags.includes('cover')) return 'cover';
+  return null;
+}
+
+/** Composite Shorts predicate (ruling D6) — tag OR duration. */
+export function isShorts(video: Pick<MusicVideo, 'tags' | 'durationMin'>): boolean {
+  return video.tags.includes('shorts') || video.durationMin <= SHORTS_MAX_DURATION_MIN;
+}
+
+/** Composite karaoke-live predicate (ruling D5) — tag OR duration. */
+export function isKaraoke(video: Pick<MusicVideo, 'tags' | 'durationMin'>): boolean {
+  return video.tags.includes('singing_stream') || video.durationMin > KARAOKE_MIN_DURATION_MIN;
+}
+
+/**
+ * Normalize text for search matching: NFKC (full/half-width, compatibility
+ * forms), lower-case, katakana → hiragana (U+30A1–U+30F6 shifted down by 0x60),
+ * whitespace collapsed. Applied to both sides of every match.
+ */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Shorts facet: excluded by default, or the only thing shown, or mixed in. */
+export type ShortsFacet = 'exclude' | 'only' | 'include';
+
+/**
+ * The full facet/search state of the catalog — the URL is the single source of
+ * truth for this object; every field optional so `{}` is the default view.
+ */
+export interface MusicFilter {
+  /** Free-text search over title, tags, and participant talent names. */
+  q?: string;
+  type?: MusicKind;
+  mode?: StreamKind;
+  /** Default 'exclude' (D6). */
+  shorts?: ShortsFacet;
+  /** Include karaoke lives (default false — excluded, D5). */
+  karaoke?: boolean;
+  branch?: BranchId;
+}
+
+const branchOfTalent = (talent: Talent | undefined): BranchId | undefined =>
+  talent ? GENERATION_BRANCH[talent.generation] : undefined;
+
+/** Searchable name text for one talent (romanized + JP, pre-normalized). */
+const talentSearchText = (talent: Talent): string =>
+  normalizeForSearch(`${talent.name} ${talent.nameJp ?? ''}`);
+
+/**
+ * Apply the whole facet/search state to the catalog in memory (ruling D1).
+ *
+ * Branch and name matching need the roster; pass the same `Talent[]` the page
+ * already loads. A video whose host is unknown to the roster fails a branch
+ * filter (rather than leaking through) and simply contributes no name text.
+ */
+export function filterMusicItems(
+  videos: readonly MusicVideo[],
+  filter: MusicFilter,
+  roster: readonly Talent[],
+): MusicVideo[] {
+  const byId = new Map(roster.map((talent) => [talent.id, talent]));
+  const query = filter.q ? normalizeForSearch(filter.q) : '';
+  const shorts = filter.shorts ?? 'exclude';
+
+  return videos.filter((video) => {
+    if (filter.type && musicKindOf(video.tags) !== filter.type) return false;
+    if (filter.mode && video.kind !== filter.mode) return false;
+
+    const short = isShorts(video);
+    if (shorts === 'exclude' && short) return false;
+    if (shorts === 'only' && !short) return false;
+
+    if (!filter.karaoke && isKaraoke(video)) return false;
+
+    if (filter.branch) {
+      const branch = branchOfTalent(byId.get(video.hostId));
+      if (branch !== filter.branch) return false;
+    }
+
+    if (query) {
+      const names = video.participantIds
+        .map((id) => byId.get(id))
+        .filter((talent): talent is Talent => talent != null)
+        .map(talentSearchText)
+        .join(' ');
+      const haystack = normalizeForSearch(`${video.title} ${video.tags.join(' ')} ${names}`);
+      if (!haystack.includes(query)) return false;
+    }
+
+    return true;
+  });
+}
+
+/** Catalog page size (UI spec §3.1). */
+export const MUSIC_PAGE_SIZE = 24;
+
+export interface MusicPage {
+  items: MusicVideo[];
+  /** The clamped 1-based page actually shown (GWT 10: `?page=9999` clamps). */
+  page: number;
+  totalPages: number;
+  totalCount: number;
+}
+
+/**
+ * Slice one page out of an already-filtered list. Out-of-range, non-finite, and
+ * sub-1 page numbers clamp into `[1, totalPages]`; an empty list is one empty
+ * page (so the pager renders nothing rather than "page 1 of 0").
+ */
+export function paginate(
+  videos: readonly MusicVideo[],
+  page: number,
+  perPage: number = MUSIC_PAGE_SIZE,
+): MusicPage {
+  const size = Number.isFinite(perPage) ? Math.max(1, Math.trunc(perPage)) : MUSIC_PAGE_SIZE;
+  const totalCount = videos.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / size));
+  const requested = Number.isFinite(page) ? Math.trunc(page) : 1;
+  const clamped = Math.min(Math.max(requested, 1), totalPages);
+  const start = (clamped - 1) * size;
+  return {
+    items: videos.slice(start, start + size),
+    page: clamped,
+    totalPages,
+    totalCount,
+  };
+}
+
+/**
+ * Counts the facet bar shows next to each choice — each figure answers "how
+ * many results if I set *this* dimension to *that value*, keeping everything
+ * else as-is". `karaokeAdditional`/`shortsAdditional` are deltas ("include
+ * karaoke lives (+N)"), matching the toggle copy in the UI spec.
+ */
+export interface MusicFacetCounts {
+  type: Record<MusicKind, number>;
+  mode: Record<StreamKind, number>;
+  branch: Record<BranchId, number>;
+  shortsOnly: number;
+  /** How many more items appear when Shorts are mixed in. */
+  shortsAdditional: number;
+  /** How many more items appear when karaoke lives are included. */
+  karaokeAdditional: number;
+}
+
+export function buildFacetCounts(
+  videos: readonly MusicVideo[],
+  filter: MusicFilter,
+  roster: readonly Talent[],
+): MusicFacetCounts {
+  const count = (patch: Partial<MusicFilter>): number =>
+    filterMusicItems(videos, { ...filter, ...patch }, roster).length;
+
+  return {
+    type: {
+      cover: count({ type: 'cover' }),
+      original: count({ type: 'original' }),
+    },
+    mode: {
+      solo: count({ mode: 'solo' }),
+      collab: count({ mode: 'collab' }),
+    },
+    branch: {
+      JP: count({ branch: 'JP' }),
+      DEV_IS: count({ branch: 'DEV_IS' }),
+      EN: count({ branch: 'EN' }),
+      ID: count({ branch: 'ID' }),
+    },
+    shortsOnly: count({ shorts: 'only' }),
+    shortsAdditional: Math.max(0, count({ shorts: 'include' }) - count({ shorts: 'exclude' })),
+    karaokeAdditional: Math.max(0, count({ karaoke: true }) - count({ karaoke: false })),
+  };
+}
+
+/**
+ * Format/boilerplate tags observed in the music slice that are *not* song
+ * names (measured co-occurrence: 歌ってみた 334, 踊ってみた 205, dance 142,
+ * MV 137…). Category tags are stopped separately via `STREAM_CATEGORIES`-style
+ * entries passed by the caller; this list is the residue the categories miss.
+ */
+export const NON_SONG_FORMAT_TAGS: readonly string[] = [
+  '歌ってみた',
+  '踊ってみた',
+  'dance',
+  'dance cover',
+  'mv',
+  'music video',
+  'original anime mv',
+  'original song',
+  'オリジナル曲',
+  'オリ曲',
+  'カバー',
+  '歌枠',
+  'live',
+  'ライブ',
+  '3dライブ',
+];
+
+/**
+ * Build the normalized stoplist that separates song-name tags from everything
+ * else. Callers supply the category vocabulary (`STREAM_CATEGORIES`), any
+ * series tags (`KNOWN_SERIES` names — passed in so `src/domain` never imports
+ * ingestion code), and the roster; talent display names in either language are
+ * never song names. Comparison is via `normalizeForSearch`, so case and width
+ * variants are stopped too.
+ */
+export function buildSongTagStoplist(options: {
+  categories: readonly string[];
+  roster: readonly Talent[];
+  seriesTags?: readonly string[];
+}): ReadonlySet<string> {
+  const stoplist = new Set<string>();
+  for (const entry of options.categories) stoplist.add(normalizeForSearch(entry));
+  for (const entry of NON_SONG_FORMAT_TAGS) stoplist.add(normalizeForSearch(entry));
+  for (const entry of options.seriesTags ?? []) stoplist.add(normalizeForSearch(entry));
+  for (const talent of options.roster) {
+    stoplist.add(normalizeForSearch(talent.name));
+    if (talent.nameJp) stoplist.add(normalizeForSearch(talent.nameJp));
+    stoplist.add(normalizeForSearch(talent.id));
+  }
+  stoplist.delete('');
+  return stoplist;
+}
+
+/**
+ * The song-name tags of one video: its tags minus the stoplist. Usually 0 or 1
+ * entries (tags cap at 3: up to 2 categories + 1 song name). Empty for the
+ * ~1.8% of music videos with no song tag — those stay in the catalog but get
+ * no "see other covers" hub link (Strict Lead note 6).
+ */
+export function songTagsOf(
+  video: Pick<MusicVideo, 'tags'>,
+  stoplist: ReadonlySet<string>,
+): string[] {
+  return video.tags.filter((tag) => !stoplist.has(normalizeForSearch(tag)));
+}
