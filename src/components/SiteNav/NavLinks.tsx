@@ -5,6 +5,7 @@ import { cn } from '@/utils/cn';
 
 export interface NavLinksLabels {
   orbit: string;
+  music: string;
   analytics: string;
 }
 
@@ -23,9 +24,9 @@ export interface NavLinksProps {
 }
 
 /**
- * The Orbit / Analytics primary links. Pure + presentational (path comes in as a
- * prop) so it renders identically in the desktop bar and the mobile disclosure
- * panel. `aria-current="page"` marks the active section.
+ * The Orbit / Music / Analytics primary links. Pure + presentational (path comes
+ * in as a prop) so it renders identically in the desktop bar and the mobile
+ * disclosure panel. `aria-current="page"` marks the active section.
  */
 export function NavLinks({
   lang,
@@ -37,6 +38,7 @@ export function NavLinks({
   const vertical = orientation === 'vertical';
   const links = [
     { id: 'orbit', href: `/${lang}`, label: labels.orbit },
+    { id: 'music', href: `/${lang}/music`, label: labels.music },
     { id: 'analytics', href: `/${lang}/analytics`, label: labels.analytics },
   ] as const;
 

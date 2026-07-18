@@ -6,7 +6,9 @@
     "analyticsDescription": "ホロライブの配信行動アナリティクス：アクティビティヒートマップ、ブランチ間コラボマトリクス、配信時間ランキング、近日中のお祝い。",
     "talentTitleSuffix": "HoloSphere アナリティクス",
     "talentDescription": "{name}の配信アナリティクス：配信時間、コンテンツの内訳、よく遊ぶゲーム、頻繁なコラボ相手。",
-    "talentNotFound": "タレントが見つかりません"
+    "talentNotFound": "タレントが見つかりません",
+    "musicTitle": "ミュージック",
+    "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。"
   },
   "nav": {
     "orbit": "オービット",
@@ -40,7 +42,57 @@
   },
   "music": {
     "title": "ミュージック",
-    "intro": "ホロライブの歌ってみた・オリジナル曲のカタログ。曲名やタレント名で検索したり、1つの曲がどう歌い継がれてきたかを辿ったり、タレントごとのディスコグラフィを眺められます。歌枠ライブは既定で除外されています。"
+    "intro": "ホロライブの歌ってみた・オリジナル曲のカタログ。曲名やタレント名で検索して、1つの曲がどう歌い継がれてきたかを辿れます。歌枠ライブとShortsは既定で除外されています（フィルタで表示できます）。",
+    "search": {
+      "label": "楽曲を検索",
+      "placeholder": "曲名・タレント名で検索…",
+      "submit": "検索"
+    },
+    "facets": {
+      "filtersAria": "楽曲フィルタ",
+      "typeGroup": "種別",
+      "modeGroup": "形態",
+      "branchGroup": "ブランチ",
+      "extrasGroup": "既定では非表示",
+      "typeCover": "歌ってみた",
+      "typeOriginal": "オリジナル曲",
+      "modeSolo": "ソロ",
+      "modeCollab": "コラボ",
+      "shortsOnly": "Shortsのみ",
+      "shortsInclude": "Shortsも含める (+{count})",
+      "karaokeInclude": "歌枠ライブも含める (+{count})",
+      "withCount": "{label} ({count})",
+      "selectedHint": "選択中 — もう一度選ぶと解除",
+      "clearAll": "すべてクリア"
+    },
+    "card": {
+      "cover": "歌ってみた",
+      "original": "オリジナル曲",
+      "views": "再生数",
+      "likes": "高評価数",
+      "comments": "コメント数",
+      "statHidden": "非公開",
+      "otherCovers": "他のカバーを見る ({count})"
+    },
+    "grid": {
+      "emptyTitle": "この条件に合う楽曲はまだ見つかりません。",
+      "emptyBody": "フィルタを少し広げると、新しい一曲に出会えるかもしれません:",
+      "resetAll": "カタログ全体を見る",
+      "includeShorts": "Shortsも含める",
+      "includeKaraoke": "歌枠ライブも含める",
+      "clearSearch": "検索をクリア"
+    },
+    "pagination": {
+      "aria": "カタログのページ",
+      "previous": "前へ",
+      "next": "次へ",
+      "pageAria": "{page}ページ目",
+      "status": "全{total}ページ中 {page}ページ目 · {count}曲"
+    },
+    "footer": {
+      "dataAsOf": "{date}時点のデータ",
+      "caveat": "「他のカバーを見る」の同曲グルーピングは曲名タグが付与された動画（カタログの約98%）が対象です。タグのない動画もカタログには表示されますが、同曲リンクは付きません。"
+    }
   },
   "analytics": {
     "title": "アナリティクス",

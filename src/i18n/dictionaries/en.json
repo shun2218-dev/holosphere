@@ -6,7 +6,9 @@
     "analyticsDescription": "Streaming-behaviour analytics for Hololive: the activity heatmap, cross-branch collaboration matrix, airtime leaderboard, and upcoming celebrations.",
     "talentTitleSuffix": "HoloSphere Analytics",
     "talentDescription": "Streaming analytics for {name}: airtime, content mix, top games, and frequent collaborators.",
-    "talentNotFound": "Talent not found"
+    "talentNotFound": "Talent not found",
+    "musicTitle": "Music",
+    "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent."
   },
   "nav": {
     "orbit": "Orbit",
@@ -40,7 +42,57 @@
   },
   "music": {
     "title": "Music",
-    "intro": "Covers and original songs from across the roster — search by song or talent, trace how a song was passed on, and browse each talent's discography. Karaoke live archives are excluded by default."
+    "intro": "Covers and original songs from across the roster — search by song or talent and trace how each song is passed on. Karaoke live archives and Shorts are excluded by default; use the filters to bring them in.",
+    "search": {
+      "label": "Search music",
+      "placeholder": "Search by song or talent…",
+      "submit": "Search"
+    },
+    "facets": {
+      "filtersAria": "Music filters",
+      "typeGroup": "Type",
+      "modeGroup": "Format",
+      "branchGroup": "Branch",
+      "extrasGroup": "Usually hidden",
+      "typeCover": "Covers",
+      "typeOriginal": "Originals",
+      "modeSolo": "Solo",
+      "modeCollab": "Collab",
+      "shortsOnly": "Shorts only",
+      "shortsInclude": "Include Shorts (+{count})",
+      "karaokeInclude": "Include karaoke lives (+{count})",
+      "withCount": "{label} ({count})",
+      "selectedHint": "Selected — select again to remove",
+      "clearAll": "Clear all filters"
+    },
+    "card": {
+      "cover": "Cover",
+      "original": "Original song",
+      "views": "Views",
+      "likes": "Likes",
+      "comments": "Comments",
+      "statHidden": "not published",
+      "otherCovers": "See other covers ({count})"
+    },
+    "grid": {
+      "emptyTitle": "No songs match this view — yet.",
+      "emptyBody": "Every filter tells a different story. Try widening the view:",
+      "resetAll": "Show the whole catalog",
+      "includeShorts": "Include Shorts",
+      "includeKaraoke": "Include karaoke lives",
+      "clearSearch": "Clear the search"
+    },
+    "pagination": {
+      "aria": "Catalog pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageAria": "Page {page}",
+      "status": "Page {page} of {total} · {count} songs"
+    },
+    "footer": {
+      "dataAsOf": "Data as of {date}",
+      "caveat": "“See other covers” links group videos by their song-name tag, which covers about 98% of the music catalog — a video without one still appears here, just without the cross-song link."
+    }
   },
   "analytics": {
     "title": "Analytics",

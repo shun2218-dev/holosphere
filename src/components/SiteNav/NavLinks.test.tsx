@@ -3,30 +3,58 @@ import { describe, expect, it } from 'vitest';
 
 import { NavLinks } from './NavLinks';
 
-const labels = { orbit: 'Orbit', analytics: 'Analytics' };
+const labels = { orbit: 'Orbit', music: 'Music', analytics: 'Analytics' };
 
 describe('NavLinks', () => {
+  it('renders the primary links in Orbit → Music → Analytics order', () => {
+    render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Orbit', 'Music', 'Analytics']);
+  });
+
   it('marks Orbit active only on the exact home path', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
     expect(screen.getByTestId('nav-orbit')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('nav-music')).not.toHaveAttribute('aria-current');
     expect(screen.getByTestId('nav-analytics')).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Music active on any nested music path (catalog, song hubs, …)', () => {
+    render(
+      <NavLinks
+        lang="en"
+        labels={labels}
+        pathname="/en/music/songs/%E3%83%95%E3%82%A9%E3%83%8B%E3%82%A4"
+        withTestIds
+      />,
+    );
+    expect(screen.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('nav-orbit')).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('nav-analytics')).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Music active on the catalog itself, including with a query-driven path', () => {
+    render(<NavLinks lang="ja" labels={labels} pathname="/ja/music" withTestIds />);
+    expect(screen.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks Analytics active on any nested analytics path', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en/analytics/fubuki" withTestIds />);
     expect(screen.getByTestId('nav-analytics')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('nav-orbit')).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('nav-music')).not.toHaveAttribute('aria-current');
   });
 
   it('builds locale-prefixed hrefs', () => {
     render(<NavLinks lang="ja" labels={labels} pathname="/ja" withTestIds />);
     expect(screen.getByTestId('nav-orbit')).toHaveAttribute('href', '/ja');
+    expect(screen.getByTestId('nav-music')).toHaveAttribute('href', '/ja/music');
     expect(screen.getByTestId('nav-analytics')).toHaveAttribute('href', '/ja/analytics');
   });
 
   it('omits test ids unless withTestIds is set, keeping ids unique across instances', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en" orientation="vertical" />);
     expect(screen.queryByTestId('nav-orbit')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Orbit' })).toHaveAttribute('href', '/en');
+    expect(screen.getByRole('link', { name: 'Music' })).toHaveAttribute('href', '/en/music');
   });
 });
