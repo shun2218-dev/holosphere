@@ -1,0 +1,88 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { MusicSearchForm } from './MusicSearchForm';
+
+const meta = {
+  title: 'Music/MusicSearchForm',
+  component: MusicSearchForm,
+  decorators: [
+    (Story) => (
+      <div className="bg-[#0b0b14] p-8 text-white">
+        <Story />
+      </div>
+    ),
+  ],
+  args: { lang: 'en' },
+} satisfies Meta<typeof MusicSearchForm>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Populated: active facets ride along as hidden inputs; `page` never does. */
+export const Default: Story = {
+  args: {
+    filter: { q: 'phony', type: 'cover', branch: 'EN', karaoke: true },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const form = canvas.getByTestId('music-search-form');
+    await expect(form).toHaveAttribute('method', 'GET');
+    await expect(form).toHaveAttribute('action', '/en/music');
+    // The visible input owns q; it is labelled for screen readers.
+    const input = canvas.getByRole('searchbox', { name: 'Search music' });
+    await expect(input).toHaveValue('phony');
+    // Facets are preserved as hidden inputs…
+    await expect(form.querySelector('input[type="hidden"][name="type"]')).toHaveValue('cover');
+    await expect(form.querySelector('input[type="hidden"][name="branch"]')).toHaveValue('en');
+    await expect(form.querySelector('input[type="hidden"][name="karaoke"]')).toHaveValue('1');
+    // …but q is not duplicated and page is never preserved (page-reset rule).
+    await expect(form.querySelector('input[type="hidden"][name="q"]')).toBeNull();
+    await expect(form.querySelector('input[name="page"]')).toBeNull();
+  },
+};
+
+/** Empty: the default view — no hidden inputs at all, empty search box. */
+export const Empty: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const form = canvas.getByTestId('music-search-form');
+    await expect(form.querySelectorAll('input[type="hidden"]').length).toBe(0);
+    await expect(canvas.getByTestId('music-search-input')).toHaveValue('');
+  },
+};
+
+/** Edge case: only "default" facet values (shorts=exclude) — still zero hidden inputs. */
+export const EdgeCaseDefaultsOmitted: Story = {
+  args: { filter: { shorts: 'exclude', karaoke: false, q: '   ' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const form = canvas.getByTestId('music-search-form');
+    await expect(form.querySelectorAll('input[type="hidden"]').length).toBe(0);
+  },
+};
+
+/** Japanese labels from the dictionary. */
+export const Localized: Story = {
+  args: { lang: 'ja', labels: ja.music.search, filter: { q: 'フォニイ' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('music-search-form')).toHaveAttribute('action', '/ja/music');
+    await expect(canvas.getByRole('searchbox', { name: '楽曲を検索' })).toHaveValue('フォニイ');
+    await expect(canvas.getByRole('button', { name: '検索' })).toBeInTheDocument();
+  },
+};
+
+/** Talent-page scoping (#157): the GET action targets the scoped base path. */
+export const TalentScoped: Story = {
+  args: { basePath: '/en/music/talents/sora' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('music-search-form')).toHaveAttribute(
+      'action',
+      '/en/music/talents/sora',
+    );
+  },
+};

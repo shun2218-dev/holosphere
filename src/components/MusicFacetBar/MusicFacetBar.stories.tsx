@@ -1,0 +1,142 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import type { MusicFacetCounts } from '@/domain/music';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { MusicFacetBar } from './MusicFacetBar';
+
+const COUNTS: MusicFacetCounts = {
+  type: { cover: 3200, original: 950 },
+  mode: { solo: 3600, collab: 550 },
+  branch: { JP: 2800, DEV_IS: 220, EN: 800, ID: 330 },
+  shortsOnly: 1200,
+  shortsAdditional: 1200,
+  karaokeAdditional: 480,
+};
+
+const meta = {
+  title: 'Music/MusicFacetBar',
+  component: MusicFacetBar,
+  parameters: { nextjs: { appDirectory: true } },
+  decorators: [
+    (Story) => (
+      <div className="bg-[#0b0b14] p-8 text-white">
+        <Story />
+      </div>
+    ),
+  ],
+  args: { lang: 'en', filter: {}, counts: COUNTS, locale: 'en' as const },
+} satisfies Meta<typeof MusicFacetBar>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Populated default view: nothing selected, counts everywhere, +N deltas on the toggles. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Facet links carry no page param (page-reset rule) and toggle their value in.
+    await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute(
+      'href',
+      '/en/music?type=cover',
+    );
+    await expect(canvas.getByTestId('facet-branch-dev_is')).toHaveAttribute(
+      'href',
+      '/en/music?branch=dev_is',
+    );
+    // The normally-hidden slices advertise their +N deltas.
+    await expect(canvas.getByTestId('facet-shorts-include')).toHaveTextContent(
+      'Include Shorts (+1,200)',
+    );
+    await expect(canvas.getByTestId('facet-karaoke')).toHaveTextContent(
+      'Include karaoke lives (+480)',
+    );
+    // Nothing is selected; Clear all is still present.
+    await expect(canvasElement.querySelectorAll('[aria-current="true"]').length).toBe(0);
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute('href', '/en/music');
+  },
+};
+
+/**
+ * Selected state: active chips carry aria-current + a ✓ text marker (never color
+ * alone), clicking them again removes the facet, and other-dimension links keep
+ * the selection while dropping any page.
+ */
+export const SelectedFilters: Story = {
+  args: { filter: { type: 'cover', branch: 'JP', q: 'phony' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const cover = canvas.getByTestId('facet-type-cover');
+    await expect(cover).toHaveAttribute('aria-current', 'true');
+    await expect(cover).toHaveTextContent('✓');
+    // Re-selecting the active chip removes that dimension (q + branch survive).
+    await expect(cover).toHaveAttribute('href', '/en/music?q=phony&branch=jp');
+    // Switching type keeps everything else.
+    await expect(canvas.getByTestId('facet-type-original')).toHaveAttribute(
+      'href',
+      '/en/music?q=phony&type=original&branch=jp',
+    );
+    // Clear all drops the facets but keeps the search text.
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
+      'href',
+      '/en/music?q=phony',
+    );
+  },
+};
+
+/** Edge case: an empty slice — every count 0, "+0" deltas still render honestly. */
+export const EdgeCaseZeroCounts: Story = {
+  args: {
+    counts: {
+      type: { cover: 0, original: 0 },
+      mode: { solo: 0, collab: 0 },
+      branch: { JP: 0, DEV_IS: 0, EN: 0, ID: 0 },
+      shortsOnly: 0,
+      shortsAdditional: 0,
+      karaokeAdditional: 0,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('facet-type-cover')).toHaveTextContent('Covers (0)');
+    await expect(canvas.getByTestId('facet-shorts-include')).toHaveTextContent(
+      'Include Shorts (+0)',
+    );
+  },
+};
+
+/** Japanese labels + ja number formatting. */
+export const Localized: Story = {
+  args: { lang: 'ja', locale: 'ja', labels: ja.music.facets, filter: { karaoke: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const karaoke = canvas.getByTestId('facet-karaoke');
+    await expect(karaoke).toHaveTextContent('歌枠ライブも含める (+480)');
+    await expect(karaoke).toHaveAttribute('aria-current', 'true');
+    // Toggling the active karaoke chip off returns to the bare catalog.
+    await expect(karaoke).toHaveAttribute('href', '/ja/music');
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveTextContent('すべてクリア');
+  },
+};
+
+/**
+ * Talent-page scoping (#157): `basePath` roots every chip href at the talent's
+ * own music page and `showBranch={false}` removes the branch group (noise on a
+ * single-talent page). The URL grammar itself is unchanged.
+ */
+export const TalentScoped: Story = {
+  args: { basePath: '/en/music/talents/sora', showBranch: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute(
+      'href',
+      '/en/music/talents/sora?type=cover',
+    );
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
+      'href',
+      '/en/music/talents/sora',
+    );
+    await expect(canvas.queryByTestId('facet-branch-jp')).not.toBeInTheDocument();
+  },
+};

@@ -13,6 +13,7 @@ import { NavLinks } from './NavLinks';
 
 export interface SiteNavLabels {
   orbit: string;
+  music: string;
   analytics: string;
   language: string;
   /** Accessible name for the mobile hamburger toggle. */
@@ -22,6 +23,7 @@ export interface SiteNavLabels {
 /** English fallbacks so the nav renders standalone (Storybook, tests). */
 const DEFAULT_LABELS: SiteNavLabels = {
   orbit: 'Orbit',
+  music: 'Music',
   analytics: 'Analytics',
   language: 'Language',
   menu: 'Menu',
@@ -75,7 +77,7 @@ function MenuIcon({ open }: { open: boolean }) {
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
   const { open, toggle, menuId } = useHeaderMenu();
-  const navLabels = { orbit: labels.orbit, analytics: labels.analytics };
+  const navLabels = { orbit: labels.orbit, music: labels.music, analytics: labels.analytics };
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">
