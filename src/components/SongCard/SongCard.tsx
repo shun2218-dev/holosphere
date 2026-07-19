@@ -100,10 +100,44 @@ export function formatMusicDate(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
+export type MusicStatIcon = 'views' | 'likes' | 'comments';
+
 /**
- * One 👁/♥/💬 figure. `value: null` renders "—" + a sr-only note — never 0.
- * Exported for the song hub's lineage cards (issue #156) so the null-safe stat
- * rendering has exactly one implementation.
+ * Inline SVG glyphs for the stat row. SVG instead of emoji (👁/♥/💬) so the
+ * icons render consistently across platforms and inherit the muted text color
+ * (`currentColor`) instead of full-color emoji rendering. `aria-hidden` — the
+ * sr-only label next to each glyph carries the meaning.
+ */
+const STAT_ICON_PATHS: Record<MusicStatIcon, string> = {
+  // Eye (views)
+  views:
+    'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  // Heart (likes)
+  likes:
+    'M12 20.5 4.7 13a4.9 4.9 0 0 1 0-6.9 4.7 4.7 0 0 1 6.8 0l.5.6.5-.6a4.7 4.7 0 0 1 6.8 0 4.9 4.9 0 0 1 0 6.9L12 20.5Z',
+  // Speech bubble (comments)
+  comments:
+    'M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-4.2 3.6c-.5.4-.8.2-.8-.4V5.5Z',
+};
+
+function StatGlyph({ icon }: { icon: MusicStatIcon }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-3.5 w-3.5 shrink-0"
+      fill="currentColor"
+      data-testid={`stat-icon-${icon}`}
+    >
+      <path d={STAT_ICON_PATHS[icon]} fillRule="evenodd" clipRule="evenodd" />
+    </svg>
+  );
+}
+
+/**
+ * One views/likes/comments figure. `value: null` renders "—" + a sr-only note —
+ * never 0. Exported for the song hub's lineage cards (issue #156) so the
+ * null-safe stat rendering has exactly one implementation.
  */
 export function MusicStat({
   icon,
@@ -113,7 +147,7 @@ export function MusicStat({
   locale,
   testId,
 }: {
-  icon: string;
+  icon: MusicStatIcon;
   label: string;
   value: number | null;
   hiddenLabel: string;
@@ -122,7 +156,7 @@ export function MusicStat({
 }) {
   return (
     <span className="inline-flex items-center gap-1 tabular-nums" data-testid={testId}>
-      <span aria-hidden="true">{icon}</span>
+      <StatGlyph icon={icon} />
       <VisuallyHidden as="span">{label}</VisuallyHidden>
       {value == null ? (
         <>
@@ -206,7 +240,7 @@ export function SongCard({
 
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/45">
           <MusicStat
-            icon="👁"
+            icon="views"
             label={labels.views}
             value={video.viewCount}
             hiddenLabel={labels.statHidden}
@@ -214,7 +248,7 @@ export function SongCard({
             testId={`song-card-views-${video.id}`}
           />
           <MusicStat
-            icon="♥"
+            icon="likes"
             label={labels.likes}
             value={video.likeCount}
             hiddenLabel={labels.statHidden}
@@ -222,7 +256,7 @@ export function SongCard({
             testId={`song-card-likes-${video.id}`}
           />
           <MusicStat
-            icon="💬"
+            icon="comments"
             label={labels.comments}
             value={video.commentCount}
             hiddenLabel={labels.statHidden}

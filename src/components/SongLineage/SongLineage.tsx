@@ -190,7 +190,7 @@ function LineageCard({
 
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/45">
           <MusicStat
-            icon="👁"
+            icon="views"
             label={cardLabels.views}
             value={card.viewCount}
             hiddenLabel={cardLabels.statHidden}
@@ -198,7 +198,7 @@ function LineageCard({
             testId={`lineage-views-${card.id}`}
           />
           <MusicStat
-            icon="♥"
+            icon="likes"
             label={cardLabels.likes}
             value={card.likeCount}
             hiddenLabel={cardLabels.statHidden}
@@ -206,7 +206,7 @@ function LineageCard({
             testId={`lineage-likes-${card.id}`}
           />
           <MusicStat
-            icon="💬"
+            icon="comments"
             label={cardLabels.comments}
             value={card.commentCount}
             hiddenLabel={cardLabels.statHidden}
