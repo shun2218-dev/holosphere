@@ -124,6 +124,12 @@
         "includeShorts": "Shortsも含める",
         "includeKaraoke": "歌枠ライブも含める"
       },
+      "crossBranch": {
+        "heading": "支部を越えて歌われた曲",
+        "sub": "この曲は複数の支部で歌われています。支部ごとに、歌ったタレントを紹介します。",
+        "listAria": "支部別の歌唱タレント",
+        "versions": "{count}本"
+      },
       "footer": {
         "statsSince": "再生数・高評価数・コメント数は、HoloSphereが計測を開始した時点以降の数値です。",
         "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。"

@@ -124,6 +124,12 @@
         "includeShorts": "Include Shorts",
         "includeKaraoke": "Include karaoke lives"
       },
+      "crossBranch": {
+        "heading": "Sung across branches",
+        "sub": "This song has travelled beyond one branch — here is who has carried it, branch by branch.",
+        "listAria": "Singers by hololive branch",
+        "versions": "{count} versions"
+      },
       "footer": {
         "statsSince": "View, like, and comment figures count from when HoloSphere started measuring — not lifetime totals.",
         "caveat": "This page groups videos by their song-name tag; a different spelling of the same song can occasionally appear as a separate page."
