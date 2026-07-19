@@ -8,6 +8,7 @@ import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
+import { MusicTeaserCard } from '@/components/MusicTeaserCard/MusicTeaserCard';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
@@ -20,12 +21,14 @@ import {
   getDevotionIndex,
   getTalentGrowth,
   getTalentMilestones,
+  getTalentMusicTeaser,
   getTalentPageData,
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildDevotionTrend } from '@/domain/devotion';
+import { musicTalentPath } from '@/domain/music-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
@@ -158,13 +161,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
   // and every component receives pre-aggregated, serializable props — never raw
   // stream rows.
-  const [data, milestones, terms, growth, devotion, replay] = await Promise.all([
+  const [data, milestones, terms, growth, devotion, replay, musicTeaser] = await Promise.all([
     getTalentPageData(talentId, locale),
     getTalentMilestones(talentId),
     getTalentTerms(talentId),
     getTalentGrowth(talentId),
     getDevotionIndex(talentId),
     getTalentReplay(talentId),
+    getTalentMusicTeaser(talentId),
   ]);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
@@ -224,6 +228,22 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           </Card>
         ))}
       </section>
+
+      {/* Music teaser (#159) — a cross-navigation entry point into the music surface for single-oshi
+          fans (P1). Rendered only when the talent has hosted music; its data is a light count + latest
+          row (no heavy per-talent query), so the oshi page's lean payload is preserved. */}
+      {musicTeaser.count > 0 && (
+        <MusicTeaserCard
+          href={musicTalentPath(locale, talentId)}
+          talentName={talent.name}
+          talentColor={talent.color}
+          count={musicTeaser.count}
+          latest={musicTeaser.latest}
+          labels={dict.talent.musicTeaser}
+          locale={locale}
+          className="sm:max-w-sm"
+        />
+      )}
 
       {profile.hostedStreamCount === 0 ? (
         <Card as="p" padding="sm" className="text-sm text-white/60">
