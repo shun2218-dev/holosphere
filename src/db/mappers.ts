@@ -13,6 +13,9 @@ import type {
   ComebackPayload,
   FandomPulsePayload,
   FandomPulsePoint,
+  MusicNewArrivalEntry,
+  MusicRankingEntry,
+  MusicRankingsPayload,
   NowRisingEntry,
   NowRisingPayload,
   PredictionEntry,
@@ -339,6 +342,58 @@ export function toPredictions(row: AnalyticsSnapshotRow | null | undefined): Pre
   return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
 }
 
+/**
+ * Serializable "Music Rankings" view (#158) — the songs-only rising boards + newest arrivals the
+ * dedicated cached read (`getMusicRankings`) returns and the music Should UI renders. `computedAt`
+ * carries the "data as of" provenance; `observationStart` is the "since tracking began" note. An
+ * absent or shape-mismatched row maps to empty boards so the components show their encouraging empty
+ * state rather than crashing.
+ */
+export interface MusicRankingsView {
+  observationStart: string | null;
+  rising7d: MusicRankingEntry[];
+  rising30d: MusicRankingEntry[];
+  newArrivals: MusicNewArrivalEntry[];
+  computedAt: string | null;
+}
+
+/** Empty music rankings (no snapshot yet, or a malformed payload). */
+const EMPTY_MUSIC_RANKINGS: MusicRankingsView = {
+  observationStart: null,
+  rising7d: [],
+  rising30d: [],
+  newArrivals: [],
+  computedAt: null,
+};
+
+/**
+ * Narrow the `music_rankings` snapshot row (the trusted JSONB our own nightly job wrote) to the view.
+ * Validates the `key`/`metric` discriminators and that the three board arrays are arrays before
+ * trusting the payload — a missing/legacy/mismatched row yields empty boards. The inner element
+ * shapes are trusted, exactly as the other macro snapshot mappers trust their `entries` arrays.
+ */
+export function toMusicRankings(row: AnalyticsSnapshotRow | null | undefined): MusicRankingsView {
+  if (row?.key !== 'music_rankings') return EMPTY_MUSIC_RANKINGS;
+  if (row.payload === null || typeof row.payload !== 'object') return EMPTY_MUSIC_RANKINGS;
+  const payload = row.payload as Partial<MusicRankingsPayload>;
+  if (
+    payload.metric !== 'music_rankings' ||
+    !Array.isArray(payload.rising7d) ||
+    !Array.isArray(payload.rising30d) ||
+    !Array.isArray(payload.newArrivals)
+  ) {
+    return EMPTY_MUSIC_RANKINGS;
+  }
+  return {
+    observationStart:
+      typeof payload.observationStart === 'string' ? payload.observationStart : null,
+    rising7d: payload.rising7d,
+    rising30d: payload.rising30d,
+    newArrivals: payload.newArrivals,
+    computedAt: row.computedAt.toISOString(),
+  };
+}
+
 /** Structural shape of a `talent_devotion` row (decoupled from Drizzle). */
 export interface DevotionRow {
   warmth: number | null;
@@ -551,5 +606,90 @@ export function toMusicVideo(row: MusicVideoRow, participantIds: readonly string
     viewCount: row.viewCount,
     likeCount: row.likeCount,
     commentCount: row.commentCount,
+  };
+}
+
+/** One video reference in a song's `videos` JSONB (mirrors `_music.SongVideoRef`). */
+export interface SongVideoRef {
+  videoId: string;
+  hostId: string;
+  /** `'cover' | 'original'` — the music category, not the solo/collab `StreamKind`. */
+  kind: 'cover' | 'original';
+  startedAt: string;
+  viewCount: number | null;
+}
+
+/** Structural shape of a `music_songs` row (decoupled from Drizzle). */
+export interface MusicSongRow {
+  songKey: string;
+  displayName: string;
+  videoCount: number;
+  talentCount: number;
+  totalViews: number | null;
+  originalCount: number;
+  coverCount: number;
+  videos: unknown;
+  computedAt: Date;
+}
+
+/**
+ * Serializable per-song view (#158) — what `getMusicSong` returns for the future "same-song" hub.
+ * `totalViews` stays **nullable** so a song whose videos all hide their view count renders as unknown,
+ * never a fabricated `0`. `computedAt` is the "data as of …" provenance.
+ */
+export interface MusicSongView {
+  songKey: string;
+  displayName: string;
+  videoCount: number;
+  talentCount: number;
+  totalViews: number | null;
+  originalCount: number;
+  coverCount: number;
+  videos: SongVideoRef[];
+  computedAt: string;
+}
+
+/** Validate one trusted `videos` JSONB element; a malformed entry is dropped. */
+function toSongVideoRef(value: unknown): SongVideoRef | null {
+  if (value === null || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (
+    typeof v.videoId !== 'string' ||
+    typeof v.hostId !== 'string' ||
+    (v.kind !== 'cover' && v.kind !== 'original') ||
+    typeof v.startedAt !== 'string' ||
+    (v.viewCount !== null && typeof v.viewCount !== 'number')
+  ) {
+    return null;
+  }
+  return {
+    videoId: v.videoId,
+    hostId: v.hostId,
+    kind: v.kind,
+    startedAt: v.startedAt,
+    viewCount: (v.viewCount as number | null) ?? null,
+  };
+}
+
+/**
+ * Map a `music_songs` row to the serializable view; `null`/undefined (no such song) → `null`, which
+ * the hub page maps to `notFound()`. The trusted `videos` JSONB (our own nightly writer) is validated
+ * element-wise so a legacy/malformed entry is dropped rather than crashing the read.
+ */
+export function toMusicSong(row: MusicSongRow | null | undefined): MusicSongView | null {
+  if (!row) return null;
+  const videos = Array.isArray(row.videos)
+    ? row.videos.map(toSongVideoRef).filter((ref): ref is SongVideoRef => ref !== null)
+    : [];
+  return {
+    songKey: row.songKey,
+    displayName: row.displayName,
+    videoCount: row.videoCount,
+    talentCount: row.talentCount,
+    totalViews: row.totalViews,
+    originalCount: row.originalCount,
+    coverCount: row.coverCount,
+    videos,
+    computedAt: row.computedAt.toISOString(),
   };
 }
