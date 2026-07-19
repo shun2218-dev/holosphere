@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type AnalyticsSnapshotRow,
   type MilestoneRow,
+  type MusicSongRow,
   type MusicVideoRow,
   type StreamRow,
   type TalentReplayRow,
@@ -10,6 +11,8 @@ import {
   type TermRow,
   toComebacks,
   toFandomPulse,
+  toMusicRankings,
+  toMusicSong,
   toMusicVideo,
   toNowRising,
   toPredictions,
@@ -418,5 +421,124 @@ describe('toMusicVideo', () => {
 
   it('rejects an invalid stream kind', () => {
     expect(() => toMusicVideo({ ...musicRow, kind: 'duet' }, [])).toThrow(/Invalid stream kind/);
+  });
+});
+
+describe('toMusicSong', () => {
+  const songVideos = [
+    {
+      videoId: 'v1',
+      hostId: 'suisei',
+      kind: 'cover',
+      startedAt: '2023-01-01T00:00:00Z',
+      viewCount: 3000,
+    },
+    {
+      videoId: 'v2',
+      hostId: 'miko',
+      kind: 'cover',
+      startedAt: '2023-02-01T00:00:00Z',
+      viewCount: null,
+    },
+  ];
+  const songRow: MusicSongRow = {
+    songKey: 'フォニイ',
+    displayName: 'フォニイ',
+    videoCount: 2,
+    talentCount: 3,
+    totalViews: 5000,
+    originalCount: 0,
+    coverCount: 2,
+    videos: songVideos,
+    computedAt: new Date('2026-07-19T05:30:00Z'),
+  };
+
+  it('maps a row into the exact view, with ISO computedAt and nullable totalViews', () => {
+    expect(toMusicSong(songRow)).toEqual({
+      songKey: 'フォニイ',
+      displayName: 'フォニイ',
+      videoCount: 2,
+      talentCount: 3,
+      totalViews: 5000,
+      originalCount: 0,
+      coverCount: 2,
+      videos: songVideos,
+      computedAt: '2026-07-19T05:30:00.000Z',
+    });
+  });
+
+  it('returns null for an absent song (the notFound signal)', () => {
+    expect(toMusicSong(null)).toBeNull();
+    expect(toMusicSong(undefined)).toBeNull();
+  });
+
+  it('drops malformed video refs rather than crashing, and tolerates a non-array', () => {
+    const dirty = toMusicSong({
+      ...songRow,
+      videos: [songVideos[0], { videoId: 'bad' }, 'nope'],
+    });
+    expect(dirty?.videos).toEqual([songVideos[0]]);
+    expect(toMusicSong({ ...songRow, videos: null })?.videos).toEqual([]);
+  });
+});
+
+describe('toMusicRankings', () => {
+  const rising = {
+    songKey: 'idol',
+    displayName: 'アイドル',
+    viewsGained: 12345,
+    latestViews: 999999,
+    videoCount: 4,
+    spanDays: 7,
+  };
+  const arrival = {
+    songKey: 'newsong',
+    displayName: 'New Song',
+    startedAt: '2026-07-15T00:00:00Z',
+    videoCount: 1,
+    latestViews: 100,
+  };
+  const rankingsRow: AnalyticsSnapshotRow = {
+    key: 'music_rankings',
+    payload: {
+      metric: 'music_rankings',
+      observationStart: '2026-06-01T00:00:00Z',
+      rising7d: [rising],
+      rising30d: [rising],
+      newArrivals: [arrival],
+      topN: 20,
+      newArrivalWindowDays: 30,
+    },
+    computedAt: new Date('2026-07-19T05:30:00Z'),
+  };
+
+  it('maps a valid row to the three boards + observationStart + ISO computedAt', () => {
+    const view = toMusicRankings(rankingsRow);
+    expect(view.rising7d).toEqual([rising]);
+    expect(view.rising30d).toEqual([rising]);
+    expect(view.newArrivals).toEqual([arrival]);
+    expect(view.observationStart).toBe('2026-06-01T00:00:00Z');
+    expect(view.computedAt).toBe('2026-07-19T05:30:00.000Z');
+  });
+
+  it('returns empty boards for an absent row', () => {
+    expect(toMusicRankings(null)).toEqual({
+      observationStart: null,
+      rising7d: [],
+      rising30d: [],
+      newArrivals: [],
+      computedAt: null,
+    });
+  });
+
+  it('returns empty boards for a mismatched key, metric, or shape', () => {
+    expect(toMusicRankings({ ...rankingsRow, key: 'now_rising' }).rising7d).toEqual([]);
+    expect(
+      toMusicRankings({ ...rankingsRow, payload: { metric: 'other', rising7d: [] } }).rising7d,
+    ).toEqual([]);
+    expect(
+      toMusicRankings({ ...rankingsRow, payload: { metric: 'music_rankings' } }).newArrivals,
+    ).toEqual([]);
+    expect(toMusicRankings({ ...rankingsRow, payload: null }).rising7d).toEqual([]);
   });
 });

@@ -296,7 +296,8 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
  */
 export function buildSongTagStoplist(options: {
   categories: readonly string[];
-  roster: readonly Talent[];
+  /** Only the identity + names are read, so a lean projection (e.g. the nightly job's) suffices. */
+  roster: readonly Pick<Talent, 'id' | 'name' | 'nameJp'>[];
   seriesTags?: readonly string[];
 }): ReadonlySet<string> {
   const stoplist = new Set<string>();

@@ -410,6 +410,54 @@ export const talentReplay = pgTable('talent_replay', {
 });
 
 /**
+ * Per-song music rollup (epic #153, issue #158) — one row per canonical song key, the derived
+ * basis the future "same-song" hub and the rising boards read instead of re-grouping the whole
+ * `cover`/`original` slice on every request (ARCHITECTURE §3, ruling D2). The nightly analytics job
+ * (`src/scripts/refresh-analytics.ts`) groups the music slice with the **same #01 predicate** the
+ * catalog uses (`songTagsOf` / `songKeyFromTag`, so the two never drift) and UPSERTs one row per key.
+ * The pure grouping (incl. the cover∩original single-count and the display-name tie-break) lives in
+ * the unit-tested `_music.ts`. **Zero YouTube API cost**: it reads only `streams` + `video_stats`.
+ *
+ * Keyed by the canonical `song_key` (the public hub URL segment) — a lossy lower-cased/hyphen-folded
+ * form, so `display_name` carries the actual spelling to render. `videos` is a bounded, denormalized
+ * JSONB ref list (rewritten wholesale each run, no FK) so a removed stream never blocks the rollup.
+ * UPSERT on the `song_key` PK keeps one current row per song (idempotent re-runs), exactly like
+ * `talent_devotion` / `talent_replay`. **NULL-safe**: `total_views` is nullable — `NULL` means no
+ * video in the group exposes a view count, never a fabricated `0`.
+ */
+export const musicSongs = pgTable('music_songs', {
+  /** Canonical song key (NFKC + lower-case + hyphen-folded) — the public hub URL segment. */
+  songKey: text('song_key').primaryKey(),
+  /** Most-frequent original tag spelling across the group (never the lossy key). */
+  displayName: text('display_name').notNull(),
+  /** Distinct videos in the group. */
+  videoCount: integer('video_count').notNull().default(0),
+  /** Distinct talents (hosts + participants) across every version — the song's reach. */
+  talentCount: integer('talent_count').notNull().default(0),
+  /** Σ visible view counts across the group; NULL when no video exposes a view count. */
+  totalViews: bigint('total_views', { mode: 'number' }),
+  /** Original-song versions in the group (provenance). */
+  originalCount: integer('original_count').notNull().default(0),
+  /** Cover versions in the group (provenance). */
+  coverCount: integer('cover_count').notNull().default(0),
+  /** The group's videos (lean refs, chronological) — the bounded ref list for the hub. */
+  videos: jsonb('videos')
+    .notNull()
+    .$type<
+      {
+        videoId: string;
+        hostId: string;
+        kind: 'cover' | 'original';
+        startedAt: string;
+        viewCount: number | null;
+      }[]
+    >()
+    .default([]),
+  /** When the analytics job last (re)computed this row ("data as of" provenance). */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -512,6 +560,7 @@ export const schema = {
   analyticsSnapshots,
   talentDevotion,
   talentReplay,
+  musicSongs,
   streamParticipants,
   tagAliases,
   ingestionFailures,

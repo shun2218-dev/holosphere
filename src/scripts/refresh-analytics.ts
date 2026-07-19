@@ -3,8 +3,9 @@
  * (Phase 1–3).
  *
  * From a single keyset scan of `streams` (plus a few separate windowed `video_stats_history`
- * queries) it derives several rollups and writes them to five tables
- * (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2):
+ * queries and a scoped scan of the music slice) it derives several rollups and writes them to six
+ * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2; music: epic
+ * #153 / issue #158):
  *
  *   - `talent_terms`        — per talent, the top-{@link TOP_N} most frequent title
  *                             words, with a detected language bucket.
@@ -16,15 +17,20 @@
  *                             bar-chart-race frames + comment-velocity event chapters (#133),
  *                             read from a separate per-talent windowed `video_stats_history`
  *                             query, not the keyset scan.
+ *   - `music_songs`         — per canonical song key, the `cover`/`original` slice grouped into the
+ *                             per-song rollup the hub/rankings read (#158), from a separate scoped
+ *                             scan of the music slice (streams ⋈ latest `video_stats` + participants),
+ *                             rebuilt wholesale each run.
  *   - `analytics_snapshots` — whole-dataset curated rollups, one keyed JSONB row each:
  *                             `'tag_engagement'` (tag/game → median engagement density),
  *                             `'activity_heatmap'` (day-of-week/hour → stream activity
  *                             volume), `'now_rising'` (top-N streams by per-talent
  *                             baseline-relative view velocity, #111), `'fandom_pulse'`
- *                             (roster-wide summed view velocity per sweep, #113), and
- *                             `'comebacks'` (older dormant streams surging again, #123) — the
- *                             last three read from separate windowed `video_stats_history`
- *                             queries, not the keyset scan.
+ *                             (roster-wide summed view velocity per sweep, #113),
+ *                             `'comebacks'` (older dormant streams surging again, #123), and
+ *                             `'music_rankings'` (songs — never talents — by 7-/30-day view growth +
+ *                             newest arrivals, #158) — the velocity/growth ones read from separate
+ *                             windowed `video_stats_history` queries, not the keyset scan.
  *
  *   1. SELECT talents             — id + generation (→ branch → Latin language).
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
@@ -54,20 +60,23 @@
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
  * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic lives
  * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_devotion`,
- * `./_now-rising`, `./_fandom-pulse`, `./_comeback`, `./_prediction`, and `./_replay` modules.
+ * `./_now-rising`, `./_fandom-pulse`, `./_comeback`, `./_prediction`, `./_replay`, and `./_music`
+ * modules.
  *
  * Usage:   npx tsx src/scripts/refresh-analytics.ts
  * Env:     POSTGRES_URL  (loaded from .env.local for local runs; provided directly
  *          by the GitHub Actions job in CI). Optional: MAX_DB_FAILED threshold.
  */
 import { config } from 'dotenv';
-import { asc, eq, gt, sql } from 'drizzle-orm';
+import { arrayOverlaps, asc, eq, gt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
 import {
   analyticsSnapshots,
+  musicSongs,
   schema,
+  streamParticipants,
   streams,
   talentDevotion,
   talentMilestones,
@@ -77,7 +86,11 @@ import {
   videoStats,
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
+import type { GrowthSample } from '@/domain/growth';
+import { buildSongTagStoplist, MUSIC_CATEGORIES } from '@/domain/music';
+import { STREAM_CATEGORIES } from '@/domain/tags';
 import { GENERATION_BRANCH, type GenerationId } from '@/domain/types';
+import { KNOWN_SERIES } from '@/ingestion/tags';
 
 import {
   accumulateActivityHeatmap,
@@ -101,6 +114,7 @@ import {
   finalizeMilestones,
   type MilestoneAccumulator,
 } from './_milestones';
+import { buildMusicRankings, groupMusicSongs, type MusicSongVideo } from './_music';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
@@ -193,6 +207,24 @@ const PREDICTION_HISTORY_ROWS = 16;
  * replay tells the *whole* journey, not just what is active now.
  */
 const REPLAY_HISTORY_ROWS_PER_VIDEO = 200;
+/** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
+const MUSIC_RANKINGS_KEY = 'music_rankings';
+/**
+ * Recency window (days) for the music rising boards' history scan. Comfortably covers the widest
+ * ranking window (30 days) plus slack for the carry-forward endpoint to reach back before the
+ * window edge. The observation-start metadata is computed separately (unwindowed), so this only
+ * bounds the *growth* scan, not the "since tracking began" note.
+ */
+const MUSIC_HISTORY_ACTIVE_DAYS = 35;
+/**
+ * Most-recent history rows fetched per music video for the rising boards. Generous relative to the
+ * twice-daily cadence over {@link MUSIC_HISTORY_ACTIVE_DAYS} (delta-on-change keeps real counts far
+ * lower), and `buildGrowthSeries` dedupes to one reading per UTC day regardless. Capped per video so
+ * one prolific song can't blow up memory, mirroring the windowed boards' per-video `row_number` cap.
+ */
+const MUSIC_HISTORY_ROWS_PER_VIDEO = 150;
+/** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
+const MUSIC_SONGS_INSERT_CHUNK = 500;
 /** Abort the best-effort cache-revalidation ping after this long (it must never hang the job). */
 const REVALIDATE_TIMEOUT_MS = 30_000;
 
@@ -250,6 +282,14 @@ interface Counts {
   comebacksFlagged: number;
   /** Streams with a Crystal Ball milestone ETA on the curated board (the top-N kept). */
   predictionsRanked: number;
+  /** `music_songs` rows rebuilt (one per canonical song key, #158). */
+  musicSongsWritten: number;
+  /** Songs on the curated 7-day music rising board (the top-N kept). */
+  musicRising7d: number;
+  /** Songs on the curated 30-day music rising board (the top-N kept). */
+  musicRising30d: number;
+  /** Songs on the curated music new-arrivals board (the top-N kept). */
+  musicNewArrivals: number;
   /** Per-talent term rebuild / milestone UPSERT, or a snapshot UPSERT, that rejected. */
   dbFailed: number;
 }
@@ -622,6 +662,130 @@ async function fetchFandomPulseInputs(db: Db): Promise<FandomPulseVideo[]> {
 }
 
 /**
+ * Fetch the whole `cover`/`original` slice (streams ⋈ latest `video_stats`) plus each video's
+ * participant edges, grouped into {@link MusicSongVideo}s for the per-song rollup ({@link
+ * groupMusicSongs}). The direct analogue of the request-path `getMusicCatalog` read, but run here in
+ * the nightly job so the pages never re-group the slice per request (ARCHITECTURE §3). Reads only the
+ * latest stats (never history) — the rising boards' time-series is a separate scoped query. A hidden
+ * view count stays `null`. Participants are unioned with the host so the talent count spans everyone.
+ */
+async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
+  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]);
+  const [rows, participantRows] = await Promise.all([
+    db
+      .select({
+        id: streams.id,
+        title: streams.title,
+        hostId: streams.hostId,
+        startedAt: streams.startedAt,
+        tags: streams.tags,
+        viewCount: videoStats.viewCount,
+      })
+      .from(streams)
+      .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
+      .where(isMusic),
+    db
+      .select({ streamId: streamParticipants.streamId, talentId: streamParticipants.talentId })
+      .from(streamParticipants)
+      .innerJoin(streams, eq(streams.id, streamParticipants.streamId))
+      .where(isMusic),
+  ]);
+
+  const participantsByStream = new Map<string, string[]>();
+  for (const row of participantRows) {
+    const list = participantsByStream.get(row.streamId);
+    if (list) list.push(row.talentId);
+    else participantsByStream.set(row.streamId, [row.talentId]);
+  }
+
+  return rows.map((row) => ({
+    videoId: row.id,
+    title: row.title,
+    hostId: row.hostId,
+    // Union the host in defensively so the talent count is honest even if an edge is missing.
+    participantIds: [...new Set([row.hostId, ...(participantsByStream.get(row.id) ?? [])])],
+    startedAt: row.startedAt.toISOString(),
+    tags: row.tags,
+    viewCount: row.viewCount,
+  }));
+}
+
+/**
+ * One raw `db.execute` row from the music history query (pg returns int8 as text). No host/title —
+ * the growth builder only needs the per-video counts + capture time.
+ */
+type RawMusicHistoryRow = {
+  video_id: string;
+  captured_at: Date | string;
+  view_count: string | null;
+  like_count: string | null;
+  comment_count: string | null;
+};
+
+/**
+ * Fetch the music slice's last {@link MUSIC_HISTORY_ROWS_PER_VIDEO} history rows per video within
+ * {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per video into {@link GrowthSample} lists for the rising
+ * boards ({@link buildMusicRankings} → `buildGrowthSeries`). Same bounded shape as the other windowed
+ * boards — a per-video `row_number` cap on the `(video_id, captured_at)` PK index — but scoped to the
+ * `cover`/`original` slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays
+ * `null`. The `ARRAY['cover','original']` predicate mirrors {@link MUSIC_CATEGORIES} and the partial
+ * index in migration 0018.
+ */
+async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
+  const result = await db.execute<RawMusicHistoryRow>(sql`
+    WITH music AS (
+      SELECT id FROM streams WHERE tags && ARRAY['cover','original']::text[]
+    ),
+    ranked AS (
+      SELECT
+        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+      FROM video_stats_history h
+      JOIN music m ON m.id = h.video_id
+      WHERE h.captured_at >= now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day')
+    )
+    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
+    FROM ranked r
+    WHERE r.rn <= ${MUSIC_HISTORY_ROWS_PER_VIDEO}
+    ORDER BY r.video_id, r.captured_at ASC
+  `);
+
+  const byVideo = new Map<string, GrowthSample[]>();
+  for (const row of result.rows) {
+    let samples = byVideo.get(row.video_id);
+    if (!samples) {
+      samples = [];
+      byVideo.set(row.video_id, samples);
+    }
+    samples.push({
+      videoId: row.video_id,
+      capturedAt: new Date(row.captured_at).toISOString(),
+      viewCount: toNumber(row.view_count),
+      likeCount: toNumber(row.like_count),
+      commentCount: toNumber(row.comment_count),
+    });
+  }
+  return byVideo;
+}
+
+/**
+ * The earliest `video_stats_history` capture across the whole music slice — the "since tracking
+ * began" date the rising boards annotate themselves with. Unwindowed (unlike {@link
+ * fetchMusicHistoryInputs}) because it marks when observation *started*, not recent activity.
+ * Returns `null` before any music history exists.
+ */
+async function fetchMusicObservationStart(db: Db): Promise<string | null> {
+  const result = await db.execute<{ observation_start: Date | string | null }>(sql`
+    SELECT min(h.captured_at) AS observation_start
+    FROM video_stats_history h
+    JOIN streams s ON s.id = h.video_id
+    WHERE s.tags && ARRAY['cover','original']::text[]
+  `);
+  const value = result.rows[0]?.observation_start ?? null;
+  return value === null ? null : new Date(value).toISOString();
+}
+
+/**
  * Best-effort cache bust (#114): ping the deployed app's revalidation Route Handler so the
  * dashboard reflects tonight's rollups on the next request rather than waiting out the full
  * `cacheLife('hours')` ISR window. `revalidateTag` is a Next.js server primitive that
@@ -684,6 +848,10 @@ async function main(): Promise<void> {
     fandomPulsePoints: 0,
     comebacksFlagged: 0,
     predictionsRanked: 0,
+    musicSongsWritten: 0,
+    musicRising7d: 0,
+    musicRising30d: 0,
+    musicNewArrivals: 0,
     dbFailed: 0,
   };
 
@@ -692,7 +860,12 @@ async function main(): Promise<void> {
     // rebuilt — including those whose streams all vanished — so stale terms are
     // cleared rather than left dangling.
     const roster = await db
-      .select({ id: talents.id, generation: talents.generation })
+      .select({
+        id: talents.id,
+        name: talents.name,
+        nameJp: talents.nameJp,
+        generation: talents.generation,
+      })
       .from(talents);
     counts.talents = roster.length;
     if (roster.length === 0) {
@@ -929,8 +1102,67 @@ async function main(): Promise<void> {
     const predictions = buildPredictions(await fetchPredictionInputs(db));
     counts.predictionsRanked = predictions.entries.length;
 
+    console.log('Rebuilding music_songs (per-song rollup over the cover/original slice)…');
+
+    // Music derivation basis (#158, epic #153): group the whole music slice by canonical song key
+    // using the SAME #01 stoplist predicate the catalog uses (composed here — the domain never
+    // imports ingestion), then rebuild `music_songs`. The rebuild is a wholesale DELETE+INSERT in one
+    // transaction (song keys are a dynamic set, unlike the fixed talent roster, so a plain UPSERT
+    // would leave rows for songs that vanished); it writes only this derived table (the safe path on
+    // the PROD-restored local DB). Zero YouTube API — reads `streams` + `video_stats` only.
+    const stoplist = buildSongTagStoplist({
+      categories: STREAM_CATEGORIES,
+      roster,
+      seriesTags: KNOWN_SERIES.map((series) => series.canonical),
+    });
+    const musicVideos = await fetchMusicInputs(db);
+    const songs = groupMusicSongs(musicVideos, stoplist);
+    const songRows = songs.map((song) => ({
+      songKey: song.songKey,
+      displayName: song.displayName,
+      videoCount: song.videoCount,
+      talentCount: song.talentCount,
+      totalViews: song.totalViews,
+      originalCount: song.originalCount,
+      coverCount: song.coverCount,
+      videos: song.videos,
+    }));
+    try {
+      await db.transaction(async (tx) => {
+        await tx.delete(musicSongs);
+        for (let i = 0; i < songRows.length; i += MUSIC_SONGS_INSERT_CHUNK) {
+          const chunk = songRows.slice(i, i + MUSIC_SONGS_INSERT_CHUNK);
+          if (chunk.length > 0) await tx.insert(musicSongs).values(chunk);
+        }
+      });
+      counts.musicSongsWritten = songRows.length;
+    } catch (error) {
+      counts.dbFailed += 1;
+      console.warn(`! music_songs rebuild failed — ${message(error)}`);
+    }
+
+    console.log('Building music rising boards from recent video_stats_history…');
+
+    // Music rankings (#158): rank SONGS (never talents — no-shaming G3) by 7-/30-day view growth
+    // (carry-forward endpoints, reusing the desktop growth geometry) plus the newest arrivals, with
+    // the observation-start metadata for the "since tracking began" note. Its own scoped history
+    // slice — the per-song reads, not the keyset scan — mirrored on the windowed boards above.
+    const [musicSamplesByVideo, musicObservationStart] = await Promise.all([
+      fetchMusicHistoryInputs(db),
+      fetchMusicObservationStart(db),
+    ]);
+    const musicRankings = buildMusicRankings({
+      songs,
+      samplesByVideo: musicSamplesByVideo,
+      observationStart: musicObservationStart,
+      nowIso: new Date().toISOString(),
+    });
+    counts.musicRising7d = musicRankings.rising7d.length;
+    counts.musicRising30d = musicRankings.rising30d.length;
+    counts.musicNewArrivals = musicRankings.newArrivals.length;
+
     console.log(
-      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse + comebacks + predictions)…',
+      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse + comebacks + predictions + music rankings)…',
     );
 
     // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
@@ -944,6 +1176,7 @@ async function main(): Promise<void> {
       { key: FANDOM_PULSE_KEY, payload: fandomPulse },
       { key: COMEBACKS_KEY, payload: comebacks },
       { key: PREDICTIONS_KEY, payload: predictions },
+      { key: MUSIC_RANKINGS_KEY, payload: musicRankings },
     ];
     for (const snapshot of snapshots) {
       try {
@@ -977,6 +1210,8 @@ async function main(): Promise<void> {
       `replayWritten=${counts.replayWritten} snapshotsWritten=${counts.snapshotsWritten} ` +
       `nowRisingRanked=${counts.nowRisingRanked} fandomPulsePoints=${counts.fandomPulsePoints} ` +
       `comebacksFlagged=${counts.comebacksFlagged} predictionsRanked=${counts.predictionsRanked} ` +
+      `musicSongsWritten=${counts.musicSongsWritten} musicRising7d=${counts.musicRising7d} ` +
+      `musicRising30d=${counts.musicRising30d} musicNewArrivals=${counts.musicNewArrivals} ` +
       `dbFailed=${counts.dbFailed}`,
   );
 
