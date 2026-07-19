@@ -64,9 +64,31 @@ export function musicKindOf(tags: readonly string[]): MusicKind | null {
   return null;
 }
 
-/** Composite Shorts predicate (ruling D6) — tag OR duration. */
-export function isShorts(video: Pick<MusicVideo, 'tags' | 'durationMin'>): boolean {
-  return video.tags.includes('shorts') || video.durationMin <= SHORTS_MAX_DURATION_MIN;
+/**
+ * Platform ceiling for a YouTube Short (3 minutes since 2024-10). A `#shorts`
+ * hashtag on a video at or under this length is authoritative uploader intent;
+ * on anything longer (measured: 85–218-minute vertical karaoke *live streams*
+ * carry the hashtag for feed reach) it cannot mean "this is a Short", because
+ * the platform itself caps Shorts at this duration.
+ */
+export const HASHTAG_SHORTS_MAX_DURATION_MIN = 3;
+
+/** Uploader-declared Shorts marker in the title (`#shorts`, `#Shorts`…). */
+const SHORTS_HASHTAG = /#shorts/i;
+
+/**
+ * Composite Shorts predicate (ruling D6, amended): the `shorts` tag, OR the
+ * ≤1-minute duration heuristic, OR — authoritative uploader intent — a
+ * `#shorts` title hashtag on a video within the platform's 3-minute Shorts
+ * ceiling (the hashtag alone is NOT trusted on longer videos; see
+ * {@link HASHTAG_SHORTS_MAX_DURATION_MIN}).
+ */
+export function isShorts(video: Pick<MusicVideo, 'tags' | 'durationMin' | 'title'>): boolean {
+  return (
+    video.tags.includes('shorts') ||
+    video.durationMin <= SHORTS_MAX_DURATION_MIN ||
+    (SHORTS_HASHTAG.test(video.title) && video.durationMin <= HASHTAG_SHORTS_MAX_DURATION_MIN)
+  );
 }
 
 /** Composite karaoke-live predicate (ruling D5) — tag OR duration. */
