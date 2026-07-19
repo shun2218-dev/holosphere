@@ -168,11 +168,18 @@ async function SongHubContent({ params, searchParams }: PageProps) {
   if (view.shorts) viewFilter.shorts = view.shorts;
   if (view.karaoke) viewFilter.karaoke = true;
 
+  // The view filter applies to the WHOLE group — covers AND the pinned
+  // originals. An uploader-marked #shorts promo clip tagged `original` is
+  // still a Short (#167): pinning it unconditionally would leak Shorts into
+  // the default view, and toggle counts that ignored originals would read
+  // "(+0)" while a toggle actually reveals videos.
+  const group = [...hub.originals, ...hub.covers];
+  const visibleOriginals = filterMusicItems(hub.originals, viewFilter, roster);
   const visibleCovers = filterMusicItems(hub.covers, viewFilter, roster);
-  const hiddenCount = hub.covers.length - visibleCovers.length;
+  const hiddenCount = group.length - visibleOriginals.length - visibleCovers.length;
 
   const countVisible = (patch: Partial<MusicFilter>): number =>
-    filterMusicItems(hub.covers, { ...viewFilter, ...patch }, roster).length;
+    filterMusicItems(group, { ...viewFilter, ...patch }, roster).length;
   const toggleCounts = {
     shortsAdditional: Math.max(
       0,
@@ -222,9 +229,10 @@ async function SongHubContent({ params, searchParams }: PageProps) {
   const entries = buildLineage(visibleCovers, view.sort).map((entry) =>
     toCard(entry.video, entry.video.id === pioneerId, entry.yearLabel),
   );
-  // Originals stay pinned regardless of the Shorts/karaoke view — they are the
-  // song's context, not part of the filtered cover list.
-  const pinned = hub.originals.map((video) => toCard(video, false, null));
+  // Pinned originals respect the same view filter: the full-length original
+  // stays pinned by default, while #shorts promo clips of the song surface
+  // only when the Shorts toggle reveals them.
+  const pinned = visibleOriginals.map((video) => toCard(video, false, null));
 
   // ---- Empty-view shortcuts (encouraging, never a dead end) ---------------
   // Offered only when they actually reveal covers; in the rare case where a

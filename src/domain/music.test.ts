@@ -4,6 +4,7 @@ import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
+  HASHTAG_SHORTS_MAX_DURATION_MIN,
   isKaraoke,
   isShorts,
   KARAOKE_MIN_DURATION_MIN,
@@ -70,18 +71,57 @@ describe('musicKindOf', () => {
   });
 });
 
-describe('isShorts (composite, ruling D6)', () => {
+describe('isShorts (composite, ruling D6 as amended)', () => {
+  const plain = 'Some Song / Cover';
+
   it('is true via the tag even for a long video', () => {
-    expect(isShorts({ tags: ['cover', 'shorts'], durationMin: 5 })).toBe(true);
+    expect(isShorts({ tags: ['cover', 'shorts'], durationMin: 5, title: plain })).toBe(true);
   });
 
   it('is true via duration even without the tag (measured under-coverage)', () => {
-    expect(isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN })).toBe(true);
-    expect(isShorts({ tags: ['cover'], durationMin: 0 })).toBe(true);
+    expect(isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN, title: plain })).toBe(
+      true,
+    );
+    expect(isShorts({ tags: ['cover'], durationMin: 0, title: plain })).toBe(true);
   });
 
-  it('is false just above the duration boundary with no tag', () => {
-    expect(isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN + 1 })).toBe(false);
+  it('is false just above the duration boundary with no tag or hashtag', () => {
+    expect(
+      isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN + 1, title: plain }),
+    ).toBe(false);
+  });
+
+  it('honors an uploader #shorts hashtag on 2–3 minute videos (platform ceiling)', () => {
+    expect(isShorts({ tags: ['original'], durationMin: 2, title: '新曲紹介 #shorts' })).toBe(true);
+    expect(
+      isShorts({
+        tags: ['original'],
+        durationMin: HASHTAG_SHORTS_MAX_DURATION_MIN,
+        title: 'MV #Shorts #dance',
+      }),
+    ).toBe(true);
+  });
+
+  it('does NOT trust the hashtag on videos longer than the Shorts ceiling', () => {
+    // Measured in production: 85–218-minute vertical karaoke lives carry
+    // #shorts for feed reach — a live stream is never a Short.
+    expect(
+      isShorts({ tags: ['singing_stream', 'cover'], durationMin: 132, title: '歌枠 #shorts' }),
+    ).toBe(false);
+    expect(
+      isShorts({
+        tags: ['original'],
+        durationMin: HASHTAG_SHORTS_MAX_DURATION_MIN + 1,
+        title: 'MV #shorts',
+      }),
+    ).toBe(false);
+  });
+
+  it('matches the hashtag case-insensitively, but not bare "shorts" text', () => {
+    expect(isShorts({ tags: ['original'], durationMin: 2, title: 'clip #SHORTS' })).toBe(true);
+    expect(isShorts({ tags: ['original'], durationMin: 2, title: 'shorts collection' })).toBe(
+      false,
+    );
   });
 });
 
