@@ -11,6 +11,61 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-07-19
+
+**The Music pages** (Epic #153) — a dedicated home for Hololive's 歌ってみた
+(covers) and original songs, carved out of data the app already held. The music
+slice (cover/original tagged streams, ~5.5K videos across the roster since 2018)
+was previously only reachable through the general activity views; this release
+gives it three purpose-built, mobile-first, EN/JA surfaces built entirely on the
+existing cached reads — **no new database tables, no migrations, and zero
+additional YouTube API cost.**
+
+The distinguishing asset is the **song-name tag**: because many music videos
+carry the song they perform as a tag, the app can group *the same song across
+talents* — so a cover isn't just one video, it's a lineage. Throughout, the
+existing **no-shaming** principle holds: the one place rank numbers appear is a
+talent measured against their own catalog; the song hub tells its story in
+upload order, never as a leaderboard.
+
+### Added
+
+- **`/music` catalog** (#155, #162) — every cover and original in one searchable,
+  facetable grid. Zero-JS search (a plain GET form), URL-as-state facets
+  (type / solo·collab / branch / Shorts / karaoke), and server pagination — the
+  URL is the single source of truth, so every view is shareable and the back
+  button just works. Karaoke live archives and Shorts are excluded by default,
+  each behind a toggle that shows how many it would add. The only client-side
+  JavaScript is a thumbnail `onError` fallback.
+- **`/music/songs/[songKey]` song hub** (#156, #163) — the cover lineage of one
+  song: every version, in the order they were sung, with the original pinned and
+  the chronological first cover badged "first to cover". A "by views" lens is
+  available opt-in, but never as a ranking — no positions, no comparison bars.
+  Doubles as an SEO landing surface for "&lt;song&gt; hololive cover" searches.
+- **`/music/talents/[talentId]` discography** (#157, #164) — one talent's music,
+  hosted and guested, with an own-history **top 5** (the sole ranked section in
+  the app, measured only against that talent's own songs) above the same
+  searchable grid, scoped to them. Links across to their analytics page.
+- **Music nav entry** (Orbit → Music → Analytics) and a full `music.*` EN/JA
+  dictionary namespace.
+- Pure music domain layer (#154, #161) — `src/domain/music.ts`,
+  `song-key.ts`, `song-lineage.ts`, `oshi-song-top.ts`, `song-hub.ts`,
+  `music-url.ts` — all framework-free and exhaustively unit-tested, with the
+  single cached `getMusicCatalog()` read every page derives from in memory.
+
+### Fixed
+
+- **`#shorts` classification** (#167, #168) — an uploader's `#shorts` title
+  hashtag is now honored as intent, gated by YouTube's 3-minute Shorts ceiling
+  (raised from 60s in Oct 2024). This recovers genuine 2–3-minute Shorts the old
+  duration-only heuristic missed, while refusing to trust the hashtag on
+  multi-hour vertical karaoke lives that use it purely for feed reach. The song
+  hub's pinned originals now respect the same Shorts/karaoke view filter, so a
+  `#shorts` promo clip tagged `original` no longer leaks into the default view.
+- **Stat-row icons** (#165, #166) — the views/likes/comments row now renders
+  inline SVG glyphs (inheriting the muted text color) instead of platform-
+  dependent full-color emoji.
+
 ## [1.12.0] - 2026-07-05
 
 **Collaboration accuracy** (Epic #142) — the Collaboration Orbit and every
@@ -721,7 +776,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.13.0
 [1.12.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.12.0
 [1.11.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.11.0
 [1.10.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.10.0

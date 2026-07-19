@@ -35,6 +35,21 @@ The homepage (`/`) renders the orbit + timeline; the analytics dashboard
 (`/analytics`) composes the four modules above. Both routes share the same
 hourly-cached `getDataset()` read — the dashboards add no new database load.
 
+The **Music pages** (`/music`) are a dedicated home for covers (歌ってみた) and
+original songs, built on the same principle: a single cached `getMusicCatalog()`
+read that every music surface derives from in memory (`src/domain/music*.ts`),
+with **no new tables and no additional YouTube API cost**.
+
+- `/music` — searchable, facetable catalog (type / solo·collab / branch / Shorts
+  / karaoke); the URL is the single source of truth, so search and filters are
+  zero-JS (a GET form + `<Link>` chips) and every view is shareable.
+- `/music/songs/[songKey]` — the **cover lineage** of one song, grouped by its
+  song-name tag and shown in upload order (a "by views" lens is opt-in, never a
+  ranking).
+- `/music/talents/[talentId]` — one talent's discography with an own-history
+  top 5 (the sole ranked section; a talent is only ever measured against their
+  own catalog — the no-shaming rule).
+
 Because all geometry/aggregation is pure and deterministic, it is exhaustively
 unit-tested without snapshot fragility.
 
