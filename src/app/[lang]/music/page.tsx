@@ -19,6 +19,7 @@ import {
   songTagsOf,
 } from '@/domain/music';
 import { musicCatalogHref, parseMusicSearchParams, songHubHref } from '@/domain/music-url';
+import { anniversaryBadges } from '@/domain/song-anniversary';
 import { songKeyFromTag } from '@/domain/song-key';
 import { buildPassedDownRows } from '@/domain/song-ranking';
 import { STREAM_CATEGORIES } from '@/domain/tags';
@@ -160,6 +161,9 @@ async function MusicCatalog({
   }
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
+  // Request-time "today" for the anniversary badges — this catalog body is the
+  // dynamic (Suspense-bound) grid, never a `use cache` read.
+  const now = new Date();
   const cards: SongCardData[] = items.map((video) => {
     const talent = talentsById.get(video.hostId);
     const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
@@ -179,6 +183,7 @@ async function MusicCatalog({
       commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
+      badges: anniversaryBadges(video, now),
     };
   });
 
@@ -318,6 +323,7 @@ async function MusicCatalog({
         locale={locale}
         labels={dict.music.grid}
         cardLabels={dict.music.card}
+        anniversaryLabels={dict.music.anniversary}
         emptyShortcuts={emptyShortcuts}
       />
       <MusicPagination

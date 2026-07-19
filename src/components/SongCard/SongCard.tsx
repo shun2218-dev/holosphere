@@ -1,9 +1,14 @@
 import Link from 'next/link';
 
+import {
+  AnniversaryBadges,
+  type AnniversaryLabels,
+} from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { MusicKind } from '@/domain/music';
 import { musicTalentPath, songHubHref } from '@/domain/music-url';
+import type { AnniversaryBadge } from '@/domain/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -53,6 +58,8 @@ export interface SongCardData {
   songKey: string | null;
   /** Catalog-wide count of videos sharing `songKey` (self included). */
   coverCount: number;
+  /** Celebration badges (issue #175); derived on the page. Absent → none shown. */
+  badges?: readonly AnniversaryBadge[];
 }
 
 export interface SongCardProps {
@@ -61,6 +68,8 @@ export interface SongCardProps {
   locale?: Locale;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: SongCardLabels;
+  /** Anniversary/milestone badge strings (issue #175). */
+  anniversaryLabels?: AnniversaryLabels;
   /** Preload the thumbnail (first grid row only). */
   priority?: boolean;
   className?: string;
@@ -174,6 +183,7 @@ export function SongCard({
   video,
   locale = 'en',
   labels = DEFAULT_LABELS,
+  anniversaryLabels,
   priority = false,
   className,
 }: SongCardProps) {
@@ -218,6 +228,10 @@ export function SongCard({
             {formatMinutes(video.durationMin)}
           </span>
         </p>
+
+        {video.badges && video.badges.length > 0 && (
+          <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
+        )}
 
         <p className="flex items-center gap-1.5 text-xs text-white/55">
           <span

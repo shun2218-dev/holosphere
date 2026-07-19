@@ -77,6 +77,11 @@
       "statHidden": "非公開",
       "otherCovers": "他のカバーを見る ({count})"
     },
+    "anniversary": {
+      "listAria": "記念日・マイルストーン",
+      "anniversary": "{years}周年",
+      "viewMilestone": "{value}+ 再生"
+    },
     "grid": {
       "emptyTitle": "この条件に合う楽曲はまだ見つかりません。",
       "emptyBody": "フィルタを少し広げると、新しい一曲に出会えるかもしれません:",
