@@ -36,6 +36,7 @@ import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { KNOWN_SERIES } from '@/ingestion/tags';
+import { SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -107,18 +108,51 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!resolved) return { title: dict.meta.musicTitle };
   const { key, hub } = resolved;
 
+  const description = fillTemplate(dict.meta.songHubDescription, {
+    name: hub.displayName,
+    covers: coversText(dict, hub.covers.length, locale),
+    talents: talentsText(dict, hub.talentCount, locale),
+  });
+
+  // Bespoke share card (issue #178): the song title + its "N covers · M singers"
+  // reach, rendered by `/api/og/song` (relative — `metadataBase` resolves it).
+  const ogImage = songOgImagePath(hub.displayName, hub.covers.length, hub.talentCount, locale);
+  const brandedTitle = `${hub.displayName} — ${SITE_NAME}`;
+
   // Bare song title — the layout template brands it (`フォニイ — HoloSphere`).
   return {
     title: hub.displayName,
-    description: fillTemplate(dict.meta.songHubDescription, {
-      name: hub.displayName,
-      covers: coversText(dict, hub.covers.length, locale),
-      talents: talentsText(dict, hub.talentCount, locale),
-    }),
+    description,
     // Canonical uses the *canonical* key, so spelling/width variants of the
     // same song all point search engines at one URL.
     alternates: localeAlternates(locale, `/music/songs/${encodeURIComponent(key)}`),
+    openGraph: {
+      title: brandedTitle,
+      description,
+      type: 'website',
+      siteName: SITE_NAME,
+      locale: locale === 'ja' ? 'ja_JP' : 'en_US',
+      url: `/${locale}/music/songs/${encodeURIComponent(key)}`,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: brandedTitle,
+      description,
+      images: [ogImage],
+    },
   };
+}
+
+/** Relative path to the song-hub OG image (`metadataBase` resolves it). */
+function songOgImagePath(title: string, covers: number, talents: number, locale: Locale): string {
+  const sp = new URLSearchParams({
+    title,
+    covers: String(covers),
+    talents: String(talents),
+    lang: locale,
+  });
+  return `/api/og/song?${sp.toString()}`;
 }
 
 /**
