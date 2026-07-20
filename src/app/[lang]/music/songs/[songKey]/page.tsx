@@ -3,6 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import {
+  CrossBranchCovers,
+  type CrossBranchGroupView,
+} from '@/components/CrossBranchCovers/CrossBranchCovers';
 import { SongHubControls } from '@/components/SongHubControls/SongHubControls';
 import {
   type LineageCardData,
@@ -12,6 +16,7 @@ import {
 } from '@/components/SongLineage/SongLineage';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
+import { crossBranchOf } from '@/domain/cross-branch';
 import {
   buildSongTagStoplist,
   filterMusicItems,
@@ -25,6 +30,7 @@ import { collectSongHub, type SongHub } from '@/domain/song-hub';
 import { tagFromSongKey } from '@/domain/song-key';
 import { buildLineage, pioneerOf } from '@/domain/song-lineage';
 import { STREAM_CATEGORIES } from '@/domain/tags';
+import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -239,6 +245,27 @@ async function SongHubContent({ params, searchParams }: PageProps) {
   // only when the Shorts toggle reveals them.
   const pinned = visibleOriginals.map((video) => toCard(video, false, null));
 
+  // ---- Cross-branch discovery (issue #176) --------------------------------
+  // Grouped over the WHOLE song group (every version, view-filter-independent)
+  // — the song's cross-branch reach is a stable fact, not a function of the
+  // current Shorts/karaoke toggle. Empty (single-branch) → the section is absent.
+  const crossBranchGroups: CrossBranchGroupView[] = crossBranchOf(
+    [...hub.originals, ...hub.covers],
+    roster,
+  ).map((group) => ({
+    branch: group.branch,
+    branchLabel: BRANCH_LABELS[group.branch],
+    versionCount: group.versionCount,
+    talents: group.talents.map((entry) => {
+      const talent = talentsById.get(entry.id);
+      return {
+        id: entry.id,
+        name: talent ? localizedTalentName(talent, locale) : entry.id,
+        color: entry.color,
+      };
+    }),
+  }));
+
   // ---- Empty-view shortcuts (encouraging, never a dead end) ---------------
   // Offered only when they actually reveal covers; in the rare case where a
   // cover needs BOTH toggles (e.g. tagged shorts + singing_stream), each chip
@@ -315,6 +342,8 @@ async function SongHubContent({ params, searchParams }: PageProps) {
         cardLabels={dict.music.card}
         anniversaryLabels={dict.music.anniversary}
       />
+
+      <CrossBranchCovers groups={crossBranchGroups} labels={sh.crossBranch} />
 
       <footer className="flex flex-col gap-1 text-xs text-white/40">
         {statsAsOfText && <p data-testid="song-hub-as-of">{statsAsOfText}</p>}
