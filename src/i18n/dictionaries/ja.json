@@ -144,7 +144,19 @@
       "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
       "analyticsLink": "アナリティクスを見る",
       "backToCatalog": "← ミュージック一覧へ",
-      "allSongsHeading": "すべての楽曲"
+      "allSongsHeading": "すべての楽曲",
+      "history": {
+        "heading": "歌のあゆみ",
+        "sub": "{name} の歌の歩みの節目を、時系列で。",
+        "empty": "まだ音楽動画がありません — {name} が歌うとき、最初の節目がここに現れます。",
+        "listAria": "{name} の歌の節目",
+        "milestones": {
+          "debut": "はじめての歌",
+          "first_cover": "はじめてのカバー",
+          "first_original": "はじめてのオリジナル曲",
+          "latest_original": "最新のオリジナル曲"
+        }
+      }
     },
     "oshiTop": {
       "heading": "推しの歌 TOP",

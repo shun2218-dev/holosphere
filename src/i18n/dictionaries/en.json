@@ -144,7 +144,19 @@
       "countsLine": "{covers} covers · {originals} original songs",
       "analyticsLink": "View analytics",
       "backToCatalog": "← All music",
-      "allSongsHeading": "All songs"
+      "allSongsHeading": "All songs",
+      "history": {
+        "heading": "Song history",
+        "sub": "Milestones in {name}'s singing journey, in order.",
+        "empty": "No music yet — when {name} sings, the first milestone appears here.",
+        "listAria": "{name}'s song milestones",
+        "milestones": {
+          "debut": "First song",
+          "first_cover": "First cover",
+          "first_original": "First original",
+          "latest_original": "Latest original"
+        }
+      }
     },
     "oshiTop": {
       "heading": "Their most played songs",
