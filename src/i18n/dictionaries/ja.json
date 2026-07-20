@@ -77,6 +77,11 @@
       "statHidden": "非公開",
       "otherCovers": "他のカバーを見る ({count})"
     },
+    "anniversary": {
+      "listAria": "記念日・マイルストーン",
+      "anniversary": "{years}周年",
+      "viewMilestone": "{value}+ 再生"
+    },
     "grid": {
       "emptyTitle": "この条件に合う楽曲はまだ見つかりません。",
       "emptyBody": "フィルタを少し広げると、新しい一曲に出会えるかもしれません:",
@@ -123,6 +128,12 @@
         "noCovers": "カバーはまだありません。オリジナルがここから歌い継がれていくのを待っています。",
         "includeShorts": "Shortsも含める",
         "includeKaraoke": "歌枠ライブも含める"
+      },
+      "crossBranch": {
+        "heading": "支部を越えて歌われた曲",
+        "sub": "この曲は複数の支部で歌われています。支部ごとに、歌ったタレントを紹介します。",
+        "listAria": "支部別の歌唱タレント",
+        "versions": "{count}本"
       },
       "footer": {
         "statsSince": "再生数・高評価数・コメント数は、HoloSphereが計測を開始した時点以降の数値です。",

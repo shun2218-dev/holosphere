@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import type { AnniversaryLabels } from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { SongCard, type SongCardData, type SongCardLabels } from '@/components/SongCard/SongCard';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -33,6 +34,8 @@ export interface MusicGridProps {
   labels?: MusicGridLabels;
   /** Card strings, forwarded to every `SongCard`. */
   cardLabels?: SongCardLabels;
+  /** Anniversary/milestone badge strings, forwarded to every `SongCard` (issue #175). */
+  anniversaryLabels?: AnniversaryLabels;
   /** Shortcut chips shown in the empty state. */
   emptyShortcuts?: MusicGridShortcut[];
   /** How many leading thumbnails get preload/eager loading. */
@@ -57,6 +60,7 @@ export function MusicGrid({
   locale = 'en',
   labels = DEFAULT_LABELS,
   cardLabels,
+  anniversaryLabels,
   emptyShortcuts = [],
   preloadCount = DEFAULT_PRELOAD_COUNT,
   className,
@@ -98,6 +102,7 @@ export function MusicGrid({
             video={video}
             locale={locale}
             labels={cardLabels}
+            anniversaryLabels={anniversaryLabels}
             priority={index < preloadCount}
             className="w-full"
           />

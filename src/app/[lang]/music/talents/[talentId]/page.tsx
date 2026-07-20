@@ -31,6 +31,7 @@ import {
   parseMusicSearchParams,
 } from '@/domain/music-url';
 import { buildOshiTop } from '@/domain/oshi-song-top';
+import { anniversaryBadges } from '@/domain/song-anniversary';
 import { buildSongHistory } from '@/domain/song-history';
 import { songKeyFromTag } from '@/domain/song-key';
 import { STREAM_CATEGORIES } from '@/domain/tags';
@@ -264,6 +265,10 @@ async function TalentMusicCatalog({
     }
   }
 
+  // Request-time "today" for the anniversary badges — derived here in the
+  // dynamic (Suspense-bound) body, never inside a `use cache` read.
+  const now = new Date();
+
   const cards: SongCardData[] = items.map((video) => {
     const host = talentsById.get(video.hostId);
     const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
@@ -284,6 +289,7 @@ async function TalentMusicCatalog({
       commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
+      badges: anniversaryBadges(video, now),
     };
   });
 
@@ -342,6 +348,7 @@ async function TalentMusicCatalog({
         locale={locale}
         labels={dict.music.grid}
         cardLabels={dict.music.card}
+        anniversaryLabels={dict.music.anniversary}
         emptyShortcuts={emptyShortcuts}
       />
       <MusicPagination
