@@ -77,6 +77,11 @@
       "statHidden": "not published",
       "otherCovers": "See other covers ({count})"
     },
+    "anniversary": {
+      "listAria": "Milestones",
+      "anniversary": "{years}-year anniversary",
+      "viewMilestone": "{value}+ views"
+    },
     "grid": {
       "emptyTitle": "No songs match this view — yet.",
       "emptyBody": "Every filter tells a different story. Try widening the view:",

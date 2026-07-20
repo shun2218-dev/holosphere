@@ -20,6 +20,7 @@ import {
   musicKindOf,
 } from '@/domain/music';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/music-url';
+import { anniversaryBadges } from '@/domain/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song-hub';
 import { tagFromSongKey } from '@/domain/song-key';
 import { buildLineage, pioneerOf } from '@/domain/song-lineage';
@@ -207,6 +208,9 @@ async function SongHubContent({ params, searchParams }: PageProps) {
       };
     });
   };
+  // Request-time "today" for the anniversary badges — derived in this
+  // Suspense-bound body, never inside a `use cache` read.
+  const now = new Date();
   const toCard = (
     video: MusicVideo,
     isPioneer: boolean,
@@ -223,6 +227,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     talents: talentRefsOf(video),
     isPioneer,
     yearLabel,
+    badges: anniversaryBadges(video, now),
   });
 
   const pioneerId = pioneerOf(hub.covers)?.id ?? null;
@@ -308,6 +313,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
         locale={locale}
         labels={sh.lineage}
         cardLabels={dict.music.card}
+        anniversaryLabels={dict.music.anniversary}
       />
 
       <footer className="flex flex-col gap-1 text-xs text-white/40">
