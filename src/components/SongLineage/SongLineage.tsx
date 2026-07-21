@@ -13,6 +13,7 @@ import {
   type SongCardLabels,
 } from '@/components/SongCard/SongCard';
 import { Badge } from '@/components/ui/Badge';
+import { Icon } from '@/components/ui/Icon';
 import type { MusicDisplayKind } from '@/domain/music';
 import type { AnniversaryBadge } from '@/domain/song-anniversary';
 import type { Locale } from '@/i18n/config';
@@ -153,7 +154,7 @@ function LineageCard({
               className="bg-fuchsia-300/15 text-fuchsia-300"
               data-testid="lineage-pioneer"
             >
-              <span aria-hidden="true">🕊️</span>
+              <Icon name="flag" />
               {pioneerLabel}
             </Badge>
           )}

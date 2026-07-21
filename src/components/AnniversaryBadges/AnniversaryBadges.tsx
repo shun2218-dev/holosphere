@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/Badge';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import type { AnniversaryBadge } from '@/domain/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -43,10 +44,10 @@ function badgeText(badge: AnniversaryBadge, locale: Locale, labels: AnniversaryL
   return fillTemplate(labels.viewMilestone, { value: formatThreshold(badge.threshold, locale) });
 }
 
-/** Per-kind emoji + tint (emoji is `aria-hidden`; the text carries the meaning). */
-const BADGE_STYLE: Record<AnniversaryBadge['kind'], { emoji: string; className: string }> = {
-  anniversary: { emoji: '🎂', className: 'bg-rose-300/15 text-rose-200' },
-  view_milestone: { emoji: '🏆', className: 'bg-amber-300/15 text-amber-200' },
+/** Per-kind icon + tint (icon is `aria-hidden`; the text carries the meaning). */
+const BADGE_STYLE: Record<AnniversaryBadge['kind'], { icon: IconName; className: string }> = {
+  anniversary: { icon: 'cake', className: 'bg-rose-300/15 text-rose-200' },
+  view_milestone: { icon: 'trophy', className: 'bg-amber-300/15 text-amber-200' },
 };
 
 export function AnniversaryBadges({
@@ -70,7 +71,7 @@ export function AnniversaryBadges({
         return (
           <li key={key}>
             <Badge size="sm" className={style.className} data-testid={`anniversary-${badge.kind}`}>
-              <span aria-hidden="true">{style.emoji}</span>
+              <Icon name={style.icon} />
               {badgeText(badge, locale, labels)}
             </Badge>
           </li>
