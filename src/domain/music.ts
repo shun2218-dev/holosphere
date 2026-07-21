@@ -97,6 +97,48 @@ export function isKaraoke(video: Pick<MusicVideo, 'tags' | 'durationMin'>): bool
 }
 
 /**
+ * Dance-cover format tags (踊ってみた). A dance video is a **dance** cover, not a song
+ * cover/original — but it typically carries the ambiguous `cover` category tag (the LLM
+ * vocabulary has no dance category), so `musicKindOf` alone would mislabel it 歌ってみた.
+ * `dance` is the canonical tag `踊ってみた` folds to at ingestion; the raw spellings are kept
+ * too so a not-yet-normalized row is still caught. **Measured, the tag is present on only
+ * ~31% of dance covers in the music slice** (most are tagged only `cover` with 踊ってみた in
+ * the title), so {@link isDance} also reads the title — the tag alone is not enough.
+ */
+export const DANCE_FORMAT_TAGS: readonly string[] = ['dance', 'dance cover', '踊ってみた'];
+
+const DANCE_TAG_KEYS: ReadonlySet<string> = new Set(
+  DANCE_FORMAT_TAGS.map((tag) => normalizeForSearch(tag)),
+);
+
+/** Explicit dance-cover declaration in the title — the reliable, high-precision marker. */
+const DANCE_TITLE_MARKER = /踊ってみた/;
+
+/**
+ * A sung-cover marker. A "歌って踊ってみた" is still a 歌ってみた (they sing), so a title
+ * carrying 歌って keeps the video in the catalog even when it also dances — only *pure* dance
+ * covers are excluded. (`踊ってみてね` promos for a talent's own original song never contain
+ * the exact `踊ってみた` phrase, so they are not caught either.)
+ */
+const SUNG_COVER_MARKER = /歌って/;
+
+/**
+ * True when a video is a **pure** dance cover (踊ってみた, no singing) rather than a song
+ * cover/original. Detected from the `dance` tag OR an explicit `踊ってみた` title declaration,
+ * unless the title also shows singing (歌って) — a sung-and-danced cover stays. Used to keep
+ * dance covers OUT of the `/music` catalog list (they are neither 歌ってみた nor オリジナル曲);
+ * the song hub keeps them (with a correct 踊ってみた label), so this predicate is applied by
+ * the catalog page only, never inside {@link filterMusicItems} (which the hub shares).
+ */
+export function isDance(video: Pick<MusicVideo, 'tags' | 'title'>): boolean {
+  if (SUNG_COVER_MARKER.test(video.title)) return false;
+  return (
+    video.tags.some((tag) => DANCE_TAG_KEYS.has(normalizeForSearch(tag))) ||
+    DANCE_TITLE_MARKER.test(video.title)
+  );
+}
+
+/**
  * Normalize text for search matching: NFKC (full/half-width, compatibility
  * forms), lower-case, katakana → hiragana (U+30A1–U+30F6 shifted down by 0x60),
  * whitespace collapsed. Applied to both sides of every match.

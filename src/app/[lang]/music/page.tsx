@@ -14,6 +14,7 @@ import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
+  isDance,
   musicKindOf,
   paginate,
   songTagsOf,
@@ -132,11 +133,19 @@ async function MusicCatalog({
     getMostCoveredSongs(),
   ]);
 
+  // Dance covers (踊ってみた) carry the ambiguous `cover` category tag but are neither
+  // 歌ってみた nor オリジナル曲, so they are excluded from the catalog grid + facet counts
+  // (issue #185). Applied HERE, not inside `filterMusicItems`, because the song hub shares
+  // that helper and must keep dance versions (with a 踊ってみた label). The full slice still
+  // feeds `coverCounts` + the nightly discovery boards below, so the "see other covers (N)"
+  // figure stays consistent with the hub.
+  const catalogVideos = catalog.videos.filter((video) => !isDance(video));
+
   // Filter/counts use the RAW roster: `filterMusicItems` searches both `name`
   // and `nameJp` itself, so pre-localizing here would only *lose* the romanized
   // name from ja-locale search. Display names are localized per card below.
-  const filtered = filterMusicItems(catalog.videos, filter, roster);
-  const counts = buildFacetCounts(catalog.videos, filter, roster);
+  const filtered = filterMusicItems(catalogVideos, filter, roster);
+  const counts = buildFacetCounts(catalogVideos, filter, roster);
   const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
   // Song-name tags = tags minus the stoplist (categories + format markers +
