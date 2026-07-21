@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/Icon';
 import type { GrowthSeries } from '@/domain/growth';
 import type { Locale } from '@/i18n/config';
 
@@ -40,9 +41,7 @@ export function GrowthTrendChart({
           className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-12 text-center"
           data-testid="growth-trend-empty"
         >
-          <span aria-hidden="true" className="text-3xl opacity-70">
-            📈
-          </span>
+          <Icon name="trending-up" className="h-8 w-8 opacity-70" />
           <p className="text-sm font-semibold text-white/80">{labels.emptyTitle}</p>
           <p className="max-w-md text-sm text-white/50">{labels.empty}</p>
         </div>

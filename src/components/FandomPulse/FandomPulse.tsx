@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/Icon';
 import type { FandomPulsePoint } from '@/domain/analytics';
 import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
@@ -91,9 +92,7 @@ export function FandomPulse({
           className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-8"
           data-testid="fandom-pulse-empty"
         >
-          <span aria-hidden="true" className="text-2xl opacity-70">
-            💓
-          </span>
+          <Icon name="heart-pulse" className="h-6 w-6 shrink-0 opacity-70" />
           <p className="text-sm text-white/55">{labels.empty}</p>
         </div>
       </figure>

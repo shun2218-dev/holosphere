@@ -1,5 +1,6 @@
 import { formatMusicDate, KIND_BADGE, type SongCardLabels } from '@/components/SongCard/SongCard';
 import { Badge } from '@/components/ui/Badge';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import type { MusicDisplayKind } from '@/domain/music';
 import type { SongHistoryMilestone } from '@/domain/song-history';
 import type { Locale } from '@/i18n/config';
@@ -64,12 +65,12 @@ const CARD_DEFAULT_LABELS: SongCardLabels = {
   otherCovers: 'See other covers ({count})',
 };
 
-/** Per-milestone emoji + tint (emoji is `aria-hidden`; the label carries meaning). */
-const MILESTONE_STYLE: Record<SongHistoryMilestone, { emoji: string; className: string }> = {
-  debut: { emoji: '🌟', className: 'bg-fuchsia-300/15 text-fuchsia-200' },
-  first_cover: { emoji: '🎤', className: 'bg-sky-300/15 text-sky-200' },
-  first_original: { emoji: '✨', className: 'bg-amber-300/15 text-amber-200' },
-  latest_original: { emoji: '🆕', className: 'bg-emerald-300/15 text-emerald-200' },
+/** Per-milestone icon + tint (icon is `aria-hidden`; the label carries meaning). */
+const MILESTONE_STYLE: Record<SongHistoryMilestone, { icon: IconName; className: string }> = {
+  debut: { icon: 'star', className: 'bg-fuchsia-300/15 text-fuchsia-200' },
+  first_cover: { icon: 'microphone', className: 'bg-sky-300/15 text-sky-200' },
+  first_original: { icon: 'sparkles', className: 'bg-amber-300/15 text-amber-200' },
+  latest_original: { icon: 'sparkle-new', className: 'bg-emerald-300/15 text-emerald-200' },
 };
 
 export function SongHistoryTimeline({
@@ -125,7 +126,7 @@ export function SongHistoryTimeline({
                         className={style.className}
                         data-testid={`song-history-flag-${milestone}`}
                       >
-                        <span aria-hidden="true">{style.emoji}</span>
+                        <Icon name={style.icon} />
                         {labels.milestones[milestone]}
                       </Badge>
                     );

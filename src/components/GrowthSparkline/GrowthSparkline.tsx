@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/Icon';
 import type { GrowthSeries } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
 import type { Locale } from '@/i18n/config';
@@ -82,9 +83,7 @@ export function GrowthSparkline({
           className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-5"
           data-testid="growth-sparkline-empty"
         >
-          <span aria-hidden="true" className="text-2xl opacity-70">
-            📈
-          </span>
+          <Icon name="trending-up" className="h-6 w-6 shrink-0 opacity-70" />
           <p className="text-sm text-white/55">{labels.empty}</p>
         </div>
       </figure>

@@ -37,7 +37,7 @@ export const Default: Story = {
 };
 
 /**
- * Empty: no video id — the brand-gradient ♪ placeholder renders immediately
+ * Empty: no video id — the brand-gradient music-note placeholder renders immediately
  * (the same surface `onError` swaps in for deleted/private videos), still 16:9.
  */
 export const Empty: Story = {
@@ -63,7 +63,7 @@ export const EdgeCaseFallbackSurface: StoryObj = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const fallback = canvas.getByTestId('music-thumbnail-fallback');
-    await expect(fallback).toHaveTextContent('♪');
+    await expect(fallback.querySelector('[data-testid="icon-music-note"]')).toBeInTheDocument();
     await expect(fallback).toHaveAttribute('aria-hidden', 'true');
   },
 };

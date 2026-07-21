@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/Icon';
 import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
 import type { Locale } from '@/i18n/config';
@@ -209,7 +210,7 @@ export function Comeback({
               aria-hidden="true"
               className="flex w-9 shrink-0 items-center justify-center gap-0.5 text-sm font-bold tabular-nums text-amber-300"
             >
-              {row.rank <= 3 ? '💎' : null}
+              {row.rank <= 3 ? <Icon name="gem" /> : null}
               {fill(labels.rank, { rank: row.rank })}
             </span>
 

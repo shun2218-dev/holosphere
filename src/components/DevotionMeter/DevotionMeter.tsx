@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import type { DevotionDirection, DevotionTrend } from '@/domain/devotion';
 import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
@@ -165,7 +166,7 @@ function WarmthTile({
       <div aria-hidden="true" className="absolute inset-0" style={{ background: glow }} />
       <div className="relative flex flex-col gap-0.5">
         <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-rose-200/80">
-          <span aria-hidden="true">💜</span>
+          <Icon name="heart" />
           {labels.warmthLabel}
         </span>
         {value === null ? (
@@ -231,7 +232,7 @@ function ConversationTile({
       )}
       <div className="relative flex flex-col gap-0.5">
         <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-cyan-200/80">
-          <span aria-hidden="true">💬</span>
+          <Icon name="chat" />
           {labels.conversationLabel}
         </span>
         {value === null ? (

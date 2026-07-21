@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import { useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/utils/cn';
 
 /**
  * YouTube video thumbnail for the music pages (epic #153, issue #155) — the
  * **only** client component in the catalog, and only because `onError` needs a
  * browser event handler: when YouTube serves no image (deleted/private video),
- * the broken bitmap is swapped for a brand-gradient ♪ placeholder instead.
+ * the broken bitmap is swapped for a brand-gradient music-note placeholder instead.
  *
  * Layout rules:
  *   - The wrapper is `aspect-video`, reserving the 16:9 box **before** the
@@ -38,7 +39,7 @@ export interface MusicThumbnailProps {
 const DEFAULT_ACCENT = '#e879f9';
 
 /**
- * The zero-image placeholder: brand/talent gradient + ♪. Exported separately so
+ * The zero-image placeholder: brand/talent gradient + a music-note icon. Exported separately so
  * Storybook can exercise the fallback deterministically (no network failure
  * required) — the client wrapper swaps to it via `onError`.
  */
@@ -50,7 +51,7 @@ export function MusicThumbnailFallback({ accentColor = DEFAULT_ACCENT }: { accen
       className="absolute inset-0 flex items-center justify-center"
       style={{ background: `linear-gradient(135deg, ${accentColor}40 0%, #0b0b14 80%)` }}
     >
-      <span className="text-3xl text-white/40 motion-reduce:transition-none">♪</span>
+      <Icon name="music-note" className="h-8 w-8 text-white/40" />
     </span>
   );
 }

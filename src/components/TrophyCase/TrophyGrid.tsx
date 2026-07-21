@@ -3,6 +3,8 @@
 import { domAnimation, LazyMotion, MotionConfig, m, useReducedMotion } from 'framer-motion';
 import { useCallback } from 'react';
 
+import { Icon, type IconName } from '@/components/ui/Icon';
+
 /**
  * The client island of the Trophy Case: framer-motion micro-interactions only
  * (UI_SPEC §3.1 / §4.1). The celebratory content is computed and serialized by the
@@ -25,8 +27,8 @@ import { useCallback } from 'react';
 export interface TrophyCardData {
   /** Stable key (the milestone `kind`). */
   key: string;
-  /** Decorative glyph, e.g. 🏆 / 🎮. */
-  emoji: string;
+  /** Decorative line-art glyph, e.g. `trophy` / `gamepad`. */
+  icon: IconName;
   /** Human-readable celebration, e.g. "100th Minecraft stream" (display-as-is). */
   label: string;
   /** Formatted datum (e.g. "1.2M views"), or `null` when the kind carries none. */
@@ -37,7 +39,7 @@ export interface TrophyCardData {
   href: string | null;
   /** Accessible name for the linked card. */
   linkLabel: string;
-  /** Accent colour for the card's emoji badge + ring. */
+  /** Accent colour for the card's icon badge + ring. */
   accent: string;
 }
 
@@ -142,14 +144,14 @@ function CardBody({ card }: { card: TrophyCardData }) {
     <>
       <span
         aria-hidden="true"
-        className="grid h-11 w-11 place-items-center rounded-full text-2xl ring-1"
+        className="grid h-11 w-11 place-items-center rounded-full ring-1"
         style={{
           backgroundColor: `${card.accent}1f`,
           color: card.accent,
           borderColor: card.accent,
         }}
       >
-        {card.emoji}
+        <Icon name={card.icon} className="h-6 w-6" />
       </span>
       <p className="text-base font-semibold leading-snug text-white">{card.label}</p>
       {card.valueText && (

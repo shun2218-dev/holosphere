@@ -1,3 +1,4 @@
+import type { IconName } from '@/components/ui/Icon';
 import type { TalentMilestone } from '@/db/mappers';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -49,11 +50,11 @@ const DEFAULT_LABELS: TrophyCaseLabels = {
  * (`src/scripts/_milestones.ts`); an unknown/new kind falls back to a neutral
  * style so a future milestone type can never break the page.
  */
-const KIND_STYLE: Record<string, { emoji: string; accent: string }> = {
-  most_viewed_stream: { emoji: '🏆', accent: '#fbbf24' }, // gold
-  nth_game_stream: { emoji: '🎮', accent: '#38bdf8' }, // sky
+const KIND_STYLE: Record<string, { icon: IconName; accent: string }> = {
+  most_viewed_stream: { icon: 'trophy', accent: '#fbbf24' }, // gold
+  nth_game_stream: { icon: 'gamepad', accent: '#38bdf8' }, // sky
 };
-const DEFAULT_STYLE = { emoji: '🏅', accent: '#e879f9' };
+const DEFAULT_STYLE: { icon: IconName; accent: string } = { icon: 'medal', accent: '#e879f9' };
 
 /** Replace `{token}` placeholders in a dictionary string. */
 function fill(template: string, vars: Record<string, string | number>): string {
@@ -91,7 +92,7 @@ function toCard(m: TalentMilestone, labels: TrophyCaseLabels, locale: Locale): T
   const linkLabel = `${m.label}${valueText && valueText !== '—' ? `, ${valueText}` : ''} — ${labels.watchStream}`;
   return {
     key: m.kind,
-    emoji: style.emoji,
+    icon: style.icon,
     label: m.label,
     valueText,
     caption,
