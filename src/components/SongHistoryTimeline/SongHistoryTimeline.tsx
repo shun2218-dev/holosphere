@@ -1,6 +1,6 @@
 import { formatMusicDate, KIND_BADGE, type SongCardLabels } from '@/components/SongCard/SongCard';
 import { Badge } from '@/components/ui/Badge';
-import type { MusicKind } from '@/domain/music';
+import type { MusicDisplayKind } from '@/domain/music';
 import type { SongHistoryMilestone } from '@/domain/song-history';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -25,7 +25,7 @@ export interface SongHistoryEntryView {
   id: string;
   title: string;
   startedAt: string;
-  kind: MusicKind;
+  kind: MusicDisplayKind;
   milestones: SongHistoryMilestone[];
   yearLabel: number | null;
 }
@@ -56,6 +56,7 @@ export const DEFAULT_LABELS: SongHistoryLabels = {
 const CARD_DEFAULT_LABELS: SongCardLabels = {
   cover: 'Cover',
   original: 'Original song',
+  dance: 'Dance cover',
   views: 'Views',
   likes: 'Likes',
   comments: 'Comments',
@@ -135,7 +136,7 @@ export function SongHistoryTimeline({
                       KIND_BADGE[entry.kind],
                     )}
                   >
-                    {entry.kind === 'original' ? cardLabels.original : cardLabels.cover}
+                    {cardLabels[entry.kind]}
                   </span>
                   <span className="text-white/45">{formatMusicDate(entry.startedAt, locale)}</span>
                 </p>

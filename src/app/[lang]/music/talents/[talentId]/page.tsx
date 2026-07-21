@@ -22,6 +22,7 @@ import {
   type MusicVideo,
   musicKindOf,
   paginate,
+  songDisplayKindOf,
   songTagsOf,
 } from '@/domain/music';
 import {
@@ -276,7 +277,8 @@ async function TalentMusicCatalog({
     return {
       id: video.id,
       title: video.title,
-      kind: musicKindOf(video.tags) ?? 'cover',
+      // Badge kind: 踊ってみた reads as dance, else the stored cover/original category (#187).
+      kind: songDisplayKindOf(video),
       talentName: host ? localizedTalentName(host, locale) : video.hostId,
       // Link the host's name only when it is NOT this page's talent (a
       // self-link is noise); collab videos hosted elsewhere stay navigable.

@@ -98,6 +98,53 @@ export const EdgeCases: Story = {
   },
 };
 
+/**
+ * A 踊ってみた debut (#187): the entry badge reads the distinct `dance` label instead of
+ * 歌ってみた, even while carrying the "first song" milestone flag.
+ */
+export const DanceDebut: Story = {
+  args: {
+    entries: [
+      {
+        id: 'dance1',
+        title: '【踊ってみた】モニタリング / DECO*27',
+        startedAt: '2023-02-01T00:00:00Z',
+        kind: 'dance',
+        milestones: ['debut'],
+        yearLabel: 2023,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Dance cover')).toBeVisible();
+    await expect(canvas.getByTestId('song-history-flag-debut')).toBeVisible();
+  },
+};
+
+/** Dance badge in Japanese: reads 踊ってみた, not 歌ってみた. */
+export const DanceLocalized: Story = {
+  args: {
+    locale: 'ja',
+    cardLabels: ja.music.card,
+    entries: [
+      {
+        id: 'jadance',
+        title: '【踊ってみた】モニタリング / DECO*27',
+        startedAt: '2023-02-01T00:00:00Z',
+        kind: 'dance',
+        milestones: ['debut'],
+        yearLabel: 2023,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('踊ってみた')).toBeVisible();
+    await expect(canvas.queryByText('歌ってみた')).not.toBeInTheDocument();
+  },
+};
+
 /** Japanese locale + dictionary labels. */
 export const Localized: Story = {
   args: {

@@ -206,6 +206,54 @@ export const OnlyOriginal: Story = {
   },
 };
 
+/**
+ * A 踊ってみた entry in the lineage (#187): its badge reads the distinct `dance` label
+ * (踊ってみた / Dance cover), never collapsing into 歌ってみた, while sung covers keep theirs.
+ * No-shaming still holds — the dance badge is a kind, never a rank.
+ */
+export const WithDanceCover: Story = {
+  args: {
+    entries: [
+      CHRONO[0],
+      makeCard({
+        id: 'dance001',
+        title: '【踊ってみた】フォニイ / covered by somebody',
+        kind: 'dance',
+        startedAt: '2022-08-01T12:00:00.000Z',
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The dance entry shows its own badge; the sung cover still shows "Cover".
+    await expect(canvas.getByText('Dance cover')).toBeVisible();
+    await expect(canvas.getByText('Cover')).toBeVisible();
+    await expectNoOrdinals(canvasElement);
+  },
+};
+
+/** Dance badge in Japanese: reads 踊ってみた, not 歌ってみた. */
+export const DanceLocalized: Story = {
+  args: {
+    entries: [
+      makeCard({
+        id: 'jadance1',
+        title: '【踊ってみた】フォニイ',
+        kind: 'dance',
+        yearLabel: 2022,
+      }),
+    ],
+    locale: 'ja',
+    labels: ja.music.songHub.lineage,
+    cardLabels: ja.music.card,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('踊ってみた')).toBeVisible();
+    await expect(canvas.queryByText('歌ってみた')).not.toBeInTheDocument();
+  },
+};
+
 /** Japanese locale: dictionary labels + Intl formatting for ja. */
 export const Localized: Story = {
   args: {
