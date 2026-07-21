@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
@@ -16,16 +17,18 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import {
   getAnalyticsSnapshots,
   getComebacks,
-  getDataset,
   getFandomPulse,
   getNowRising,
   getPredictions,
+  getStreams,
+  getTalents,
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
 import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
 import { buildCategoryTrends } from '@/domain/category-trends';
 import { buildActivityHeatmap } from '@/domain/heatmap';
 import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
+import type { Talent } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
@@ -50,27 +53,78 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   };
 }
 
+/**
+ * Placeholder for a board whose data is deferred behind `<Suspense>`. Sized to the
+ * card body so the streamed content lands without layout shift; honors reduced motion.
+ */
+function CardSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      className="h-64 animate-pulse rounded-xl bg-white/[0.03] motion-reduce:animate-none"
+    />
+  );
+}
+
+/**
+ * The three streams-derived boards below each read the whole `streams` slice and run an
+ * O(streams) derivation. Kept OUT of the page's blocking `await` and streamed inside their
+ * own `<Suspense>` so the snapshot-backed boards paint immediately. `getStreams()` is a
+ * shared `use cache` read, so the three (plus the rare heatmap fallback) resolve one read.
+ */
+async function CategoryTrendsContent() {
+  const streams = await getStreams();
+  return (
+    <GameCategoryTrends
+      trendsByGranularity={{
+        week: buildCategoryTrends(streams, 'week'),
+        month: buildCategoryTrends(streams, 'month'),
+        year: buildCategoryTrends(streams, 'year'),
+      }}
+    />
+  );
+}
+
+async function BranchMatrixContent({ talents }: { talents: Talent[] }) {
+  const streams = await getStreams();
+  return <BranchMatrix matrixByYear={buildBranchMatrixByYear(talents, streams)} />;
+}
+
+async function LeaderboardContent({ talents }: { talents: Talent[] }) {
+  const streams = await getStreams();
+  return <AirtimeLeaderboard entries={buildAirtimeLeaderboard(talents, streams)} />;
+}
+
+/**
+ * Defensive fallback for the rare case where the nightly `activity_heatmap` snapshot is
+ * absent — only then do we pay the whole-`streams` read, and it too streams rather than
+ * blocking. The normal path renders the precomputed snapshot inline (see the page body).
+ */
+async function HeatmapFallbackContent() {
+  const streams = await getStreams();
+  return <ActivityHeatmap heatmap={buildActivityHeatmap(streams)} />;
+}
+
 export default async function AnalyticsPage({ params }: PageParams) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const t = dict.analytics;
 
-  // Reuses the same hourly-cached read as the homepage — the dashboards add no
-  // new database load; every aggregation is derived in-memory from this dataset
-  // HERE, on the server. Client components must receive these small prebuilt
-  // aggregates, never the raw stream rows — props to a client component are
-  // serialized into the page payload, and at ~70k streams the raw rows once
-  // bloated this page's prerendered HTML to ~23MB.
-  const [{ talents: roster, streams }, snapshots, nowRising, fandomPulse, comebacks, predictions] =
-    await Promise.all([
-      getDataset(),
-      getAnalyticsSnapshots(),
-      getNowRising(),
-      getFandomPulse(),
-      getComebacks(),
-      getPredictions(),
-    ]);
+  // Only the LIGHT reads gate the page: the talent roster (a small table) plus the
+  // precomputed snapshot rows (a single JSONB read each). The whole-`streams` read and
+  // its O(streams) derivations are deferred into the `<Suspense>` boundaries below, so the
+  // snapshot-backed boards paint without waiting on the ~83k-row scan. Client components
+  // still receive only small prebuilt aggregates, never raw stream rows (at ~70k streams
+  // the raw rows once bloated this page's prerendered HTML to ~23MB).
+  const [snapshots, nowRising, fandomPulse, comebacks, predictions, roster] = await Promise.all([
+    getAnalyticsSnapshots(),
+    getNowRising(),
+    getFandomPulse(),
+    getComebacks(),
+    getPredictions(),
+    getTalents(),
+  ]);
   // Resolve display names for the active locale here, per request and outside the
   // cached read, so the localized name flows through the leaderboard and the
   // celebration calendar without touching the pure builders or client components.
@@ -140,12 +194,6 @@ export default async function AnalyticsPage({ params }: PageParams) {
       },
     ];
   });
-  // The Activity Heatmap now reads the curated `activity_heatmap` snapshot (UI_SPEC
-  // §3.4) — a precomputed JSONB row, not a per-render whole-dataset derivation —
-  // falling back to the in-memory build only if the snapshot is ever absent.
-  const heatmap = snapshots.activityHeatmap
-    ? activityHeatmapFromSnapshot(snapshots.activityHeatmap)
-    : buildActivityHeatmap(streams);
   const engagement = buildEngagementBars(snapshots.tagEngagement);
   const heatmapAsOf =
     snapshots.activityHeatmap && snapshots.computedAt
@@ -157,13 +205,6 @@ export default async function AnalyticsPage({ params }: PageParams) {
           }).format(new Date(snapshots.computedAt)),
         })
       : null;
-  const trendsByGranularity = {
-    week: buildCategoryTrends(streams, 'week'),
-    month: buildCategoryTrends(streams, 'month'),
-    year: buildCategoryTrends(streams, 'year'),
-  };
-  const matrixByYear = buildBranchMatrixByYear(talents, streams);
-  const leaderboard = buildAirtimeLeaderboard(talents, streams);
 
   return (
     <PageContainer>
@@ -299,11 +340,22 @@ export default async function AnalyticsPage({ params }: PageParams) {
             ),
           }}
         >
-          <ActivityHeatmap heatmap={heatmap} />
-          {heatmapAsOf && (
-            <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
-              {heatmapAsOf}
-            </p>
+          {/* Normal path: render the precomputed `activity_heatmap` snapshot inline (UI_SPEC
+              §3.4) — a single JSONB row, no whole-dataset derivation. Only the rare absent
+              snapshot pays the `streams` read, and that streams in rather than blocking. */}
+          {snapshots.activityHeatmap ? (
+            <>
+              <ActivityHeatmap heatmap={activityHeatmapFromSnapshot(snapshots.activityHeatmap)} />
+              {heatmapAsOf && (
+                <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
+                  {heatmapAsOf}
+                </p>
+              )}
+            </>
+          ) : (
+            <Suspense fallback={<CardSkeleton />}>
+              <HeatmapFallbackContent />
+            </Suspense>
           )}
         </DashboardCard>
 
@@ -327,7 +379,9 @@ export default async function AnalyticsPage({ params }: PageParams) {
             ),
           }}
         >
-          <GameCategoryTrends trendsByGranularity={trendsByGranularity} />
+          <Suspense fallback={<CardSkeleton />}>
+            <CategoryTrendsContent />
+          </Suspense>
         </DashboardCard>
 
         <DashboardCard
@@ -375,7 +429,9 @@ export default async function AnalyticsPage({ params }: PageParams) {
             ),
           }}
         >
-          <BranchMatrix matrixByYear={matrixByYear} />
+          <Suspense fallback={<CardSkeleton />}>
+            <BranchMatrixContent talents={talents} />
+          </Suspense>
         </DashboardCard>
 
         <DashboardCard heading={t.celebrations.heading} sub={t.celebrations.sub}>
@@ -391,7 +447,9 @@ export default async function AnalyticsPage({ params }: PageParams) {
           heading={t.leaderboard.heading}
           sub={t.leaderboard.sub}
         >
-          <AirtimeLeaderboard entries={leaderboard} />
+          <Suspense fallback={<CardSkeleton />}>
+            <LeaderboardContent talents={talents} />
+          </Suspense>
         </DashboardCard>
       </section>
     </PageContainer>

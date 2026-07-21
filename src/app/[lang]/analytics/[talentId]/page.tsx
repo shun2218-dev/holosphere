@@ -33,6 +33,7 @@ import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import type { Dictionary } from '@/i18n/types';
 import { SITE_NAME } from '@/site';
 import { formatMinutes } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
@@ -128,6 +129,200 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
 
 const labelClass = 'text-xs uppercase tracking-wide text-white/50';
 
+/** Placeholder for a card whose data streams in behind `<Suspense>`; honors reduced motion. */
+function CardSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      className="h-56 animate-pulse rounded-xl bg-white/[0.04] motion-reduce:animate-none"
+    />
+  );
+}
+
+/*
+ * Streamed board contents. Each reads only its own scoped, cached, per-talent slice and
+ * is mounted inside a `<Suspense>` so the page's header/stats/mix (which need only
+ * `getTalentPageData`) paint immediately instead of waiting on the slowest read
+ * (`getTalentGrowth`, which sorts the unbounded `video_stats_history`). Shared reads
+ * (`getTalentGrowth`, `getDevotionIndex`) are `use cache`, so reading them from two
+ * components resolves one query.
+ */
+
+async function ReplayContent({
+  talentId,
+  talentName,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  talentName: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const replay = await getTalentReplay(talentId);
+  return (
+    <ResonanceReplay
+      replay={replay}
+      talentName={talentName}
+      labels={dict.resonanceReplay}
+      locale={locale}
+    />
+  );
+}
+
+async function TrophyContent({
+  talentId,
+  talentName,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  talentName: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const milestones = await getTalentMilestones(talentId);
+  return (
+    <TrophyCase
+      milestones={milestones}
+      labels={dict.trophyCase}
+      locale={locale}
+      talentName={talentName}
+    />
+  );
+}
+
+async function WordCloudContent({ talentId, dict }: { talentId: string; dict: Dictionary }) {
+  const terms = await getTalentTerms(talentId);
+  // Word-cloud geometry is pure and deterministic — built on the server so no layout math
+  // (or raw terms) crosses into the client.
+  return <WordCloud layout={buildWordCloudLayout(terms)} labels={dict.wordCloud} />;
+}
+
+async function GrowthContent({
+  talentId,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const growth = await getTalentGrowth(talentId);
+  return (
+    <>
+      <div className="lg:hidden">
+        <GrowthSparkline series={growth} labels={dict.growthChart} locale={locale} />
+      </div>
+      <div className="hidden lg:block">
+        <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
+      </div>
+    </>
+  );
+}
+
+async function DevotionMeterContent({
+  talentId,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const [devotion, growth] = await Promise.all([
+    getDevotionIndex(talentId),
+    getTalentGrowth(talentId),
+  ]);
+  // Devotion trend reuses the already-loaded growth series (no extra history read):
+  // combined likes-and-comments density per day, derived on the server, null-safe.
+  const devotionTrend = buildDevotionTrend(growth);
+  return (
+    <DevotionMeter
+      warmth={devotion.warmth}
+      conversation={devotion.conversation}
+      warmthSampleSize={devotion.warmthSampleSize}
+      conversationSampleSize={devotion.conversationSampleSize}
+      videoCount={devotion.videoCount}
+      trend={devotionTrend}
+      computedAt={devotion.computedAt}
+      labels={dict.devotion}
+      locale={locale}
+    />
+  );
+}
+
+async function MostLovedContent({
+  talentId,
+  talentName,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  talentName: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const devotion = await getDevotionIndex(talentId);
+  if (!devotion.topVideo) return null;
+  const t = dict.talent;
+  return (
+    <DashboardCard
+      padding="sm"
+      className="lg:col-span-2"
+      heading={t.mostLovedHeading}
+      sub={fillTemplate(t.mostLovedSub, { name: talentName })}
+    >
+      <DevotionMeter
+        variant="compact"
+        warmth={devotion.topVideo.warmth}
+        conversation={devotion.topVideo.conversation}
+        labels={dict.devotion}
+        locale={locale}
+        caption={
+          <a
+            href={`https://www.youtube.com/watch?v=${devotion.topVideo.videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-semibold text-white/90 hover:text-white hover:underline"
+          >
+            {devotion.topVideo.title}
+          </a>
+        }
+      />
+    </DashboardCard>
+  );
+}
+
+async function MusicTeaserContent({
+  talentId,
+  talentName,
+  talentColor,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  talentName: string;
+  talentColor: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const musicTeaser = await getTalentMusicTeaser(talentId);
+  if (musicTeaser.count === 0) return null;
+  return (
+    <MusicTeaserCard
+      href={musicTalentPath(locale, talentId)}
+      talentName={talentName}
+      talentColor={talentColor}
+      count={musicTeaser.count}
+      latest={musicTeaser.latest}
+      labels={dict.talent.musicTeaser}
+      locale={locale}
+      className="sm:max-w-sm"
+    />
+  );
+}
+
 /**
  * Static shell + streamed content: with no `generateStaticParams`, the params
  * only exist at request time, and Cache Components requires such request-bound
@@ -156,31 +351,17 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const dict = await getDictionary(locale);
   const t = dict.talent;
 
-  // Scoped, cached, per-talent reads run in parallel: the derived profile +
-  // prebuilt trends, the celebratory milestones (Trophy Case), and the top title
-  // terms (Word Cloud). Each is its own `use cache` entry tagged with this talent,
-  // and every component receives pre-aggregated, serializable props — never raw
-  // stream rows.
-  const [data, milestones, terms, growth, devotion, replay, musicTeaser] = await Promise.all([
-    getTalentPageData(talentId, locale),
-    getTalentMilestones(talentId),
-    getTalentTerms(talentId),
-    getTalentGrowth(talentId),
-    getDevotionIndex(talentId),
-    getTalentReplay(talentId),
-    getTalentMusicTeaser(talentId),
-  ]);
+  // Only the primary per-talent read gates the page: the derived profile + prebuilt trends,
+  // which supply the header, key stats, content mix, top games, collaborators, and
+  // celebrations, and signal `notFound()` for an unknown id. Every other board
+  // (Replay, Trophy, Word Cloud, Growth, Devotion, Music teaser) reads its own scoped
+  // `use cache` slice and is streamed via `<Suspense>` below, so the slowest read no longer
+  // gates the header/stats. Every component still receives pre-aggregated, serializable
+  // props — never raw stream rows.
+  const data = await getTalentPageData(talentId, locale);
   if (!data) notFound();
   const { profile, hostedTrends } = data;
   const talent = profile.talent;
-
-  // Word-cloud geometry is pure and deterministic — built on the server so no
-  // layout math (or raw terms) crosses into the client.
-  const wordCloud = buildWordCloudLayout(terms);
-
-  // Devotion trend reuses the already-loaded growth series (no extra history read):
-  // combined likes-and-comments density per day, derived on the server, null-safe.
-  const devotionTrend = buildDevotionTrend(growth);
 
   const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
 
@@ -231,19 +412,17 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
       {/* Music teaser (#159) — a cross-navigation entry point into the music surface for single-oshi
           fans (P1). Rendered only when the talent has hosted music; its data is a light count + latest
-          row (no heavy per-talent query), so the oshi page's lean payload is preserved. */}
-      {musicTeaser.count > 0 && (
-        <MusicTeaserCard
-          href={musicTalentPath(locale, talentId)}
+          row (no heavy per-talent query), so the oshi page's lean payload is preserved. Streamed so it
+          never gates the header — `null` fallback keeps the frame clean until it resolves. */}
+      <Suspense fallback={null}>
+        <MusicTeaserContent
+          talentId={talentId}
           talentName={talent.name}
           talentColor={talent.color}
-          count={musicTeaser.count}
-          latest={musicTeaser.latest}
-          labels={dict.talent.musicTeaser}
+          dict={dict}
           locale={locale}
-          className="sm:max-w-sm"
         />
-      )}
+      </Suspense>
 
       {profile.hostedStreamCount === 0 ? (
         <Card as="p" padding="sm" className="text-sm text-white/60">
@@ -261,12 +440,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             heading={t.replayHeading}
             sub={fillTemplate(t.replaySub, { name: talent.name })}
           >
-            <ResonanceReplay
-              replay={replay}
-              talentName={talent.name}
-              labels={dict.resonanceReplay}
-              locale={locale}
-            />
+            <Suspense fallback={<CardSkeleton />}>
+              <ReplayContent
+                talentId={talentId}
+                talentName={talent.name}
+                dict={dict}
+                locale={locale}
+              />
+            </Suspense>
           </DashboardCard>
 
           <DashboardCard
@@ -275,12 +456,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             heading={t.trophyCaseHeading}
             sub={fillTemplate(t.trophyCaseSub, { name: talent.name })}
           >
-            <TrophyCase
-              milestones={milestones}
-              labels={dict.trophyCase}
-              locale={locale}
-              talentName={talent.name}
-            />
+            <Suspense fallback={<CardSkeleton />}>
+              <TrophyContent
+                talentId={talentId}
+                talentName={talent.name}
+                dict={dict}
+                locale={locale}
+              />
+            </Suspense>
           </DashboardCard>
 
           <DashboardCard
@@ -345,7 +528,9 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             heading={t.wordCloudHeading}
             sub={fillTemplate(t.wordCloudSub, { name: talent.name })}
           >
-            <WordCloud layout={wordCloud} labels={dict.wordCloud} />
+            <Suspense fallback={<CardSkeleton />}>
+              <WordCloudContent talentId={talentId} dict={dict} />
+            </Suspense>
           </DashboardCard>
 
           <DashboardCard
@@ -368,12 +553,9 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             heading={t.growthHeading}
             sub={fillTemplate(t.growthSub, { name: talent.name })}
           >
-            <div className="lg:hidden">
-              <GrowthSparkline series={growth} labels={dict.growthChart} locale={locale} />
-            </div>
-            <div className="hidden lg:block">
-              <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
-            </div>
+            <Suspense fallback={<CardSkeleton />}>
+              <GrowthContent talentId={talentId} dict={dict} locale={locale} />
+            </Suspense>
           </DashboardCard>
 
           {/* Devotion Index (#112) — engagement *density* (likes/views + comments/views),
@@ -386,45 +568,22 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             heading={t.devotionHeading}
             sub={fillTemplate(t.devotionSub, { name: talent.name })}
           >
-            <DevotionMeter
-              warmth={devotion.warmth}
-              conversation={devotion.conversation}
-              warmthSampleSize={devotion.warmthSampleSize}
-              conversationSampleSize={devotion.conversationSampleSize}
-              videoCount={devotion.videoCount}
-              trend={devotionTrend}
-              computedAt={devotion.computedAt}
-              labels={dict.devotion}
-              locale={locale}
-            />
+            <Suspense fallback={<CardSkeleton />}>
+              <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
+            </Suspense>
           </DashboardCard>
 
-          {devotion.topVideo && (
-            <DashboardCard
-              padding="sm"
-              className="lg:col-span-2"
-              heading={t.mostLovedHeading}
-              sub={fillTemplate(t.mostLovedSub, { name: talent.name })}
-            >
-              <DevotionMeter
-                variant="compact"
-                warmth={devotion.topVideo.warmth}
-                conversation={devotion.topVideo.conversation}
-                labels={dict.devotion}
-                locale={locale}
-                caption={
-                  <a
-                    href={`https://www.youtube.com/watch?v=${devotion.topVideo.videoId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm font-semibold text-white/90 hover:text-white hover:underline"
-                  >
-                    {devotion.topVideo.title}
-                  </a>
-                }
-              />
-            </DashboardCard>
-          )}
+          {/* Most-loved single upload — conditional on a qualifying video; streams independently
+              (fallback `null` so nothing renders until it resolves, matching the prior conditional).
+              Reads the same `use cache` devotion slice as the meter above, so no extra query. */}
+          <Suspense fallback={null}>
+            <MostLovedContent
+              talentId={talentId}
+              talentName={talent.name}
+              dict={dict}
+              locale={locale}
+            />
+          </Suspense>
 
           <DashboardCard
             padding="sm"
