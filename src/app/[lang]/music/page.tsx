@@ -15,8 +15,8 @@ import {
   buildSongTagStoplist,
   filterMusicItems,
   isDance,
-  musicKindOf,
   paginate,
+  songDisplayKindOf,
   songTagsOf,
 } from '@/domain/music';
 import { musicCatalogHref, parseMusicSearchParams, songHubHref } from '@/domain/music-url';
@@ -180,8 +180,8 @@ async function MusicCatalog({
     return {
       id: video.id,
       title: video.title,
-      // The catalog read guarantees a music tag; the fallback only guards types.
-      kind: musicKindOf(video.tags) ?? 'cover',
+      // Badge kind: 踊ってみた reads as dance, else the stored cover/original category.
+      kind: songDisplayKindOf(video),
       talentName: talent ? localizedTalentName(talent, locale) : video.hostId,
       talentId: video.hostId,
       talentColor: talent?.color ?? UNKNOWN_TALENT_COLOR,

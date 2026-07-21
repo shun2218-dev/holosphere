@@ -22,7 +22,7 @@ import {
   filterMusicItems,
   type MusicFilter,
   type MusicVideo,
-  musicKindOf,
+  songDisplayKindOf,
 } from '@/domain/music';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/music-url';
 import { anniversaryBadges } from '@/domain/song-anniversary';
@@ -258,7 +258,8 @@ async function SongHubContent({ params, searchParams }: PageProps) {
   ): LineageCardData => ({
     id: video.id,
     title: video.title,
-    kind: musicKindOf(video.tags) ?? 'cover',
+    // Badge kind: a 踊ってみた entry reads as dance (踊ってみた), not 歌ってみた (#187).
+    kind: songDisplayKindOf(video),
     startedAt: video.startedAt,
     durationMin: video.durationMin,
     viewCount: video.viewCount,

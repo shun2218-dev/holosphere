@@ -13,7 +13,7 @@ import {
   type SongCardLabels,
 } from '@/components/SongCard/SongCard';
 import { Badge } from '@/components/ui/Badge';
-import type { MusicKind } from '@/domain/music';
+import type { MusicDisplayKind } from '@/domain/music';
 import type { AnniversaryBadge } from '@/domain/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -54,7 +54,7 @@ export interface LineageCardData {
   /** YouTube video id. */
   id: string;
   title: string;
-  kind: MusicKind;
+  kind: MusicDisplayKind;
   /** ISO-8601 datetime the video went live. */
   startedAt: string;
   durationMin: number;
@@ -163,7 +163,7 @@ function LineageCard({
               KIND_BADGE[card.kind],
             )}
           >
-            {card.kind === 'original' ? cardLabels.original : cardLabels.cover}
+            {cardLabels[card.kind]}
           </span>
           <span className="text-white/45">
             {formatMusicDate(card.startedAt, locale)}

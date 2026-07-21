@@ -16,6 +16,7 @@ import {
   normalizeForSearch,
   paginate,
   SHORTS_MAX_DURATION_MIN,
+  songDisplayKindOf,
   songTagsOf,
 } from './music';
 import type { Talent } from './types';
@@ -70,6 +71,37 @@ describe('musicKindOf', () => {
   it('returns null for non-music tag sets', () => {
     expect(musicKindOf(['game', 'chatting'])).toBeNull();
     expect(musicKindOf([])).toBeNull();
+  });
+});
+
+describe('songDisplayKindOf (badge display kind, issue #187)', () => {
+  it('reads a sung cover as cover and an original as original', () => {
+    expect(songDisplayKindOf({ tags: ['cover', 'フォニイ'], title: 'フォニイ / cover' })).toBe(
+      'cover',
+    );
+    expect(songDisplayKindOf({ tags: ['original'], title: 'Stellar Stellar' })).toBe('original');
+  });
+
+  it('reads a dance cover as dance, overriding the ambiguous cover tag', () => {
+    expect(
+      songDisplayKindOf({
+        tags: ['cover', 'モニタリング'],
+        title: '【踊ってみた】モニタリング / DECO*27',
+      }),
+    ).toBe('dance');
+    expect(songDisplayKindOf({ tags: ['cover', 'dance', 'UNDEAD'], title: 'UNDEAD' })).toBe(
+      'dance',
+    );
+  });
+
+  it('keeps a sung-and-danced cover as cover (singing wins over dance)', () => {
+    expect(songDisplayKindOf({ tags: ['cover', 'dance'], title: 'ray 歌って踊ってみた💖' })).toBe(
+      'cover',
+    );
+  });
+
+  it('defaults a tag-less row to cover', () => {
+    expect(songDisplayKindOf({ tags: [], title: 'x' })).toBe('cover');
   });
 });
 

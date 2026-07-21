@@ -71,6 +71,7 @@
     "card": {
       "cover": "歌ってみた",
       "original": "オリジナル曲",
+      "dance": "踊ってみた",
       "views": "再生数",
       "likes": "高評価数",
       "comments": "コメント数",

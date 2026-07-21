@@ -20,7 +20,13 @@
  *     the same divider vocabulary as the cover lineage.
  */
 
-import { type MusicKind, type MusicVideo, musicKindOf } from './music';
+import {
+  type MusicDisplayKind,
+  type MusicKind,
+  type MusicVideo,
+  musicKindOf,
+  songDisplayKindOf,
+} from './music';
 import { chronoCompare } from './song-lineage';
 
 /** A milestone flag a history entry can carry (a single entry may carry several). */
@@ -29,8 +35,12 @@ export type SongHistoryMilestone = 'debut' | 'first_cover' | 'first_original' | 
 /** One node on the timeline: a milestone video plus its flags and year divider. */
 export interface SongHistoryEntry {
   video: MusicVideo;
-  /** Resolved kind (`musicKindOf`, defaulting to cover for a tag-less row). */
-  kind: MusicKind;
+  /**
+   * Badge kind for display: 踊ってみた reads as `dance`, else the stored cover/original
+   * category ({@link songDisplayKindOf}, #187). The internal milestone detection below still
+   * uses the two-value {@link musicKindOf}, so "first cover"/"first original" are unaffected.
+   */
+  kind: MusicDisplayKind;
   /** Every milestone this video represents, in a stable order. */
   milestones: SongHistoryMilestone[];
   /** Set when this entry opens a new calendar year (UTC); else null. */
@@ -89,7 +99,7 @@ export function buildSongHistory(videos: readonly MusicVideo[]): SongHistoryEntr
     previousYear = year;
     entries.push({
       video,
-      kind: kindOf(video),
+      kind: songDisplayKindOf(video),
       milestones: MILESTONE_ORDER.filter((milestone) => flags.has(milestone)),
       yearLabel,
     });

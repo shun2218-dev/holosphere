@@ -71,6 +71,7 @@
     "card": {
       "cover": "Cover",
       "original": "Original song",
+      "dance": "Dance cover",
       "views": "Views",
       "likes": "Likes",
       "comments": "Comments",

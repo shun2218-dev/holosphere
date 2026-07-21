@@ -112,6 +112,43 @@ export const EdgeCases: Story = {
   },
 };
 
+/**
+ * Dance cover (踊ってみた, #187): the `dance` display kind reads its own badge (rose tint +
+ * distinct label), never collapsing into 歌ってみた. Shown in both locales.
+ */
+export const Dance: Story = {
+  args: {
+    video: {
+      ...COVER,
+      id: 'dance001',
+      title: '【踊ってみた】モニタリング / DECO*27',
+      kind: 'dance',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('song-card-kind-dance001')).toHaveTextContent('Dance cover');
+  },
+};
+
+/** Dance cover, Japanese labels: the badge reads 踊ってみた, not 歌ってみた. */
+export const DanceLocalized: Story = {
+  args: {
+    locale: 'ja',
+    labels: ja.music.card,
+    video: {
+      ...COVER,
+      id: 'jadance1',
+      title: '【踊ってみた】モニタリング / DECO*27',
+      kind: 'dance',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('song-card-kind-jadance1')).toHaveTextContent('踊ってみた');
+  },
+};
+
 /** Japanese locale: dictionary labels + Intl date/number formatting for ja. */
 export const Localized: Story = {
   args: { locale: 'ja', labels: ja.music.card, video: { ...COVER, id: 'jacard01' } },

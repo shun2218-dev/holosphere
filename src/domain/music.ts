@@ -30,6 +30,15 @@ export const MUSIC_CATEGORIES = ['cover', 'original'] as const;
 
 export type MusicKind = (typeof MUSIC_CATEGORIES)[number];
 
+/**
+ * The kind shown on a music card's badge. Extends the two storage categories with `dance`
+ * (踊ってみた) — a **display-only** distinction so a dance cover reads 踊ってみた instead of
+ * being collapsed into 歌ってみた. It is deliberately separate from {@link MusicKind}: filtering,
+ * faceting, and the cover/original counts still work in the two-value storage vocabulary; only
+ * the badge is three-valued. Derived by {@link songDisplayKindOf}.
+ */
+export type MusicDisplayKind = MusicKind | 'dance';
+
 /** ≤ this many minutes counts as a Short even without the `shorts` tag (D6). */
 export const SHORTS_MAX_DURATION_MIN = 1;
 
@@ -136,6 +145,18 @@ export function isDance(video: Pick<MusicVideo, 'tags' | 'title'>): boolean {
     video.tags.some((tag) => DANCE_TAG_KEYS.has(normalizeForSearch(tag))) ||
     DANCE_TITLE_MARKER.test(video.title)
   );
+}
+
+/**
+ * The badge kind to display for a music video. A dance cover (踊ってみた) wins over the ambiguous
+ * `cover`/`original` category tag it also carries, so it reads 踊ってみた rather than 歌ってみた;
+ * everything else falls back to its stored {@link musicKindOf} category (`original` when both
+ * category tags are present, per ruling D8), defaulting to `cover`. Display-only — never used for
+ * membership, faceting, or the cover/original counts, which stay in the two-value vocabulary.
+ */
+export function songDisplayKindOf(video: Pick<MusicVideo, 'tags' | 'title'>): MusicDisplayKind {
+  if (isDance(video)) return 'dance';
+  return musicKindOf(video.tags) ?? 'cover';
 }
 
 /**
