@@ -40,6 +40,12 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('animation\n      works that are not a song release');
   });
 
+  it('excludes BGM/OST compilations but keeps sung medleys (#203)', () => {
+    expect(prompt).toContain('BGM / study-mix / OST compilations');
+    expect(prompt).toContain('作業用BGM');
+    expect(prompt).toContain('A medley the talent actually SINGS');
+  });
+
   it('demands the official song title as the sub-tag — never a lyric (#201)', () => {
     expect(prompt).toContain("the song's OFFICIAL TITLE");
     expect(prompt).toContain('NEVER a lyric line');
