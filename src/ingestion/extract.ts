@@ -149,6 +149,19 @@ Return JSON with two fields:
     * Categorise by ACTUAL content, never by format: a real-world event (horse
       racing, sports, talk, a watch-along) is NOT a game — use "other" plus a
       specific sub-tag, never "game".
+    * "cover" and "original" are SONG-RELEASE categories only: "cover" means a
+      released sung-cover (歌ってみた) video; "original" means a released
+      original-SONG video (MV, official audio, a live cut of that song). Do NOT
+      use them for announcements/告知, anniversary/記念 or milestone celebration
+      streams, chat ABOUT music, making-of / after-talk videos, or animation
+      works that are not a song release — categorise those by what they ARE
+      ("other", "chatting", …) with a specific sub-tag.
+    * For a "cover"/"original" video the sub-tag is the song's OFFICIAL TITLE
+      (e.g. "オドループ", "Stellar Stellar") — the one song, spelled as
+      officially released. NEVER a lyric line or catchphrase from the song,
+      and never a format word ("MV", "animation", "anniversary"). If the
+      official title cannot be determined from the metadata, omit the sub-tag
+      rather than guessing.
     * NEVER include a talent name, "hololive", "VTuber", "ゲーム実況", or any
       generic SEO/format word (e.g. "stream", "live", "gaming_stream", "collab").
 

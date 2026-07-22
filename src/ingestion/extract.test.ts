@@ -31,6 +31,21 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('collab with botan');
   });
 
+  // #201 (epic #198) — the rules that keep the music slice honest. Assert the
+  // load-bearing phrases, not the full wording, so copy edits stay cheap while
+  // a rule silently disappearing still fails the build.
+  it('restricts cover/original to song releases (#201)', () => {
+    expect(prompt).toContain('SONG-RELEASE categories only');
+    expect(prompt).toContain('anniversary/記念');
+    expect(prompt).toContain('animation\n      works that are not a song release');
+  });
+
+  it('demands the official song title as the sub-tag — never a lyric (#201)', () => {
+    expect(prompt).toContain("the song's OFFICIAL TITLE");
+    expect(prompt).toContain('NEVER a lyric line');
+    expect(prompt).toContain('omit the sub-tag');
+  });
+
   it('caps an over-long description', () => {
     const long = buildExtractionPrompt(
       { title: 't', description: 'x'.repeat(10_000) },
