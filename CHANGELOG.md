@@ -11,6 +11,75 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-07-22
+
+**The Music pages, phase 2 (“Should”)** — v1.13.0 shipped the music catalog, song
+hub, and talent music page entirely on data the app already held. This release
+adds the *derived* music surfaces that needed a little precomputation: a nightly
+job rolls the music slice into two purpose-built tables, and the new
+discovery/celebration surfaces read from them. Everything stays on the cached,
+DB-only request path with **zero additional YouTube API cost**, and the
+**no-shaming** principle holds throughout. The release also carries a UI polish
+pass — decorative emoji become a cohesive inline-SVG icon set — and a batch of
+music-catalog and analytics fixes.
+
+> **Deploy note:** this release adds **migration `0018`** (`music_songs`,
+> `music_rankings`, and a partial `streams_music_recent_idx` index). Apply it to
+> production Neon (`npm run db:migrate:prod`) as part of the deploy — the phase-2
+> music surfaces and their nightly derivation job read these tables.
+
+### Added
+
+- **Nightly music-derivation foundation** (#158, #173) — two derived tables
+  (`music_songs`, `music_rankings`) plus a partial `started_at DESC` index over
+  just the cover/original slice (migration `0018`), populated by the existing
+  nightly analytics job. No new cron, no new API cost — the foundation the
+  phase-2 surfaces read from.
+- **Now Rising: Music + 歌い継がれた曲 + analytics teaser** (#159, #174) — a
+  music-scoped “Now Rising” board, a “songs carried on across talents” surface,
+  and an analytics teaser entry point into the music slice.
+- **Anniversary + view-milestone badges** (#175, #179) — song cards celebrate an
+  upload’s n-year anniversary and view-count milestones (e.g. 100K+). A fact
+  about the upload’s own history, never a cross-talent rank.
+- **Cross-branch discovery on the song hub** (#176, #180) — surfaces the same
+  song performed across *different* branches, turning a shared song-name tag into
+  a cross-branch lineage.
+- **Song-history timeline on the talent page** (#177, #181) — a per-talent
+  vertical timeline of singing milestones (first song / first cover / first &
+  latest original), in upload order with fixed spacing (no ranking, no stretched
+  time axis).
+- **Bespoke OG share card for the song hub** (#178, #182) — `/api/og/song`
+  renders a purpose-built Open Graph image for `/music/songs/[songKey]` links.
+
+### Changed
+
+- **Decorative emoji → cohesive inline SVG icons** (#191, #192) — a shared
+  `Icon` component (currentColor line-art, `aria-hidden` by default, sized via
+  `className`) replaces every rendered decorative emoji across the analytics and
+  music surfaces (song-history milestones, anniversary/trophy badges, Devotion
+  Meter, Now Rising, Comeback, Fandom Pulse, growth empty states, song-lineage
+  pioneer, thumbnail placeholder). Glyphs now inherit the surrounding muted text
+  color instead of clashing full-color emoji; accessible labels are unchanged.
+- **InfoTooltip test/story coverage** (#172) — colocated stories
+  (populated / empty / edge / localized) close the last Storybook hard-gate debt.
+
+### Fixed
+
+- **踊ってみた (dance) excluded from the `/music` catalog list** (#186) — dance
+  covers no longer appear alongside sung covers in the catalog grid.
+- **踊ってみた entries labeled correctly on the song hub** (#188) — dance entries
+  are labeled 踊ってみた, not 歌ってみた.
+- **Devotion Meter circles no longer squished** (#193, #194) — the 最近の推移
+  trend endpoint and the ざわめき buzz dots rendered as horizontally-stretched
+  ellipses inside a `preserveAspectRatio="none"` SVG; the circular marks now sit
+  outside the stretched coordinate space and stay true circles at any tile width.
+
+### Performance
+
+- **Streamed heavy analytics boards** (#184) — the dashboard paints without
+  waiting on the whole streams read, so the heavy boards no longer block first
+  paint.
+
 ## [1.13.0] - 2026-07-19
 
 **The Music pages** (Epic #153) — a dedicated home for Hololive's 歌ってみた
@@ -776,7 +845,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.14.0
 [1.13.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.13.0
 [1.12.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.12.0
 [1.11.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.11.0
