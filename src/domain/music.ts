@@ -386,6 +386,49 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   'soraz',
   'regloss',
   'flow glow',
+  // Format/release markers appended by normalize-tags' recurring-bracket-series
+  // step (present in `tags` but not `raw_tags`), which the stoplist could not
+  // see (#209). Only the *format-word* population is stopped — the same step
+  // also appends real song titles (爆ラブ＋ケミストリー, ずうっといっしょ!…),
+  // so a blanket "series tags are never songs" rule would erase legit hubs.
+  // Audit (local PROD-restored DB): stopping all of these strips a song tag
+  // from 31 music rows and orphans exactly one — a 【新曲】 announcement short
+  // with no title tag — so no real song title is ever erased.
+  '手書き',
+  '手描き',
+  '手描きアニメ',
+  'official mv',
+  'cover mv',
+  'アニメmv',
+  'original song+mv',
+  'short cover',
+  'english cover',
+  'official lyric music video',
+  'フルアニメーションmv',
+  'holo*27 mv',
+  '歌って踊ってみた',
+  'アカペラ',
+  'アカペラで',
+  'a cappella',
+  '1st album収録曲',
+  '2nd album 収録曲',
+  'sign収録',
+  '新曲',
+  '一発録り',
+  'ライブ切り抜き',
+  '公式切り抜き',
+  'fancam ver.',
+  'anya fancam ver.',
+  'new cover | フルver.公開中!',
+  // BGM/soundtrack format words (#211) — work-BGM compilations and OSTs in the
+  // song-name slot. 作業用BGM arrives via BOTH routes (LLM raw output and the
+  // bracket-series append); BGM / Original Soundtrack are LLM-raw. Audited like
+  // #209: the one carrier with a real title keeps it as a sibling (感触), the
+  // rest are compilations with no single song. GHOST / Lost my music are real
+  // songs and unaffected (exact match).
+  '作業用bgm',
+  'bgm',
+  'original soundtrack',
 ];
 
 /**
