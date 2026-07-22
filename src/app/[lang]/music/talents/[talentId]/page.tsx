@@ -9,6 +9,10 @@ import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import { OshiSongTop, type OshiSongTopRow } from '@/components/OshiSongTop/OshiSongTop';
 import type { SongCardData } from '@/components/SongCard/SongCard';
+import {
+  type SongHistoryEntryView,
+  SongHistoryTimeline,
+} from '@/components/SongHistoryTimeline/SongHistoryTimeline';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import {
@@ -18,6 +22,7 @@ import {
   type MusicVideo,
   musicKindOf,
   paginate,
+  songDisplayKindOf,
   songTagsOf,
 } from '@/domain/music';
 import {
@@ -27,6 +32,8 @@ import {
   parseMusicSearchParams,
 } from '@/domain/music-url';
 import { buildOshiTop } from '@/domain/oshi-song-top';
+import { anniversaryBadges } from '@/domain/song-anniversary';
+import { buildSongHistory } from '@/domain/song-history';
 import { songKeyFromTag } from '@/domain/song-key';
 import { STREAM_CATEGORIES } from '@/domain/tags';
 import type { Talent } from '@/domain/types';
@@ -103,16 +110,29 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
   const coverCount = talentVideos.filter((video) => musicKindOf(video.tags) === 'cover').length;
   const originalCount = talentVideos.length - coverCount;
 
-  // TOP 5 over the default view (Shorts/karaoke excluded) — own history only.
-  const topRows: OshiSongTopRow[] = buildOshiTop(filterMusicItems(talentVideos, {}, roster)).map(
-    (row) => ({
-      videoId: row.video.id,
-      title: row.video.title,
-      startedAt: row.video.startedAt,
-      rank: row.rank,
-      viewCount: row.video.viewCount,
-    }),
-  );
+  // The default view (Shorts/karaoke excluded) drives both the TOP 5 and the
+  // song-history milestone arc — a #shorts clip should never be the "debut".
+  const defaultView = filterMusicItems(talentVideos, {}, roster);
+
+  // TOP 5 over the default view — own history only.
+  const topRows: OshiSongTopRow[] = buildOshiTop(defaultView).map((row) => ({
+    videoId: row.video.id,
+    title: row.video.title,
+    startedAt: row.video.startedAt,
+    rank: row.rank,
+    viewCount: row.video.viewCount,
+  }));
+
+  // Song-history milestone arc (issue #177) — debut → first cover → first/latest
+  // original. A stable fixture of the page like the TOP 5 (not facet-reactive).
+  const historyEntries: SongHistoryEntryView[] = buildSongHistory(defaultView).map((entry) => ({
+    id: entry.video.id,
+    title: entry.video.title,
+    startedAt: entry.video.startedAt,
+    kind: entry.kind,
+    milestones: entry.milestones,
+    yearLabel: entry.yearLabel,
+  }));
 
   const basePath = musicTalentPath(locale, talentId);
 
@@ -157,6 +177,14 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
         talentColor={talent.color}
         rows={topRows}
         labels={dict.music.oshiTop}
+        locale={locale}
+      />
+
+      <SongHistoryTimeline
+        entries={historyEntries}
+        talentName={name}
+        labels={dict.music.talent.history}
+        cardLabels={dict.music.card}
         locale={locale}
       />
 
@@ -238,6 +266,10 @@ async function TalentMusicCatalog({
     }
   }
 
+  // Request-time "today" for the anniversary badges — derived here in the
+  // dynamic (Suspense-bound) body, never inside a `use cache` read.
+  const now = new Date();
+
   const cards: SongCardData[] = items.map((video) => {
     const host = talentsById.get(video.hostId);
     const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
@@ -245,7 +277,8 @@ async function TalentMusicCatalog({
     return {
       id: video.id,
       title: video.title,
-      kind: musicKindOf(video.tags) ?? 'cover',
+      // Badge kind: 踊ってみた reads as dance, else the stored cover/original category (#187).
+      kind: songDisplayKindOf(video),
       talentName: host ? localizedTalentName(host, locale) : video.hostId,
       // Link the host's name only when it is NOT this page's talent (a
       // self-link is noise); collab videos hosted elsewhere stay navigable.
@@ -258,6 +291,7 @@ async function TalentMusicCatalog({
       commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
+      badges: anniversaryBadges(video, now),
     };
   });
 
@@ -316,6 +350,7 @@ async function TalentMusicCatalog({
         locale={locale}
         labels={dict.music.grid}
         cardLabels={dict.music.card}
+        anniversaryLabels={dict.music.anniversary}
         emptyShortcuts={emptyShortcuts}
       />
       <MusicPagination

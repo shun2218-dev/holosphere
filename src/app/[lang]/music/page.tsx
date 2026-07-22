@@ -6,19 +6,23 @@ import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicG
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import type { SongCardData } from '@/components/SongCard/SongCard';
+import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getMusicCatalog, getTalents } from '@/db/queries';
+import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
-  musicKindOf,
+  isDance,
   paginate,
+  songDisplayKindOf,
   songTagsOf,
 } from '@/domain/music';
-import { musicCatalogHref, parseMusicSearchParams } from '@/domain/music-url';
+import { musicCatalogHref, parseMusicSearchParams, songHubHref } from '@/domain/music-url';
+import { anniversaryBadges } from '@/domain/song-anniversary';
 import { songKeyFromTag } from '@/domain/song-key';
+import { buildPassedDownRows } from '@/domain/song-ranking';
 import { STREAM_CATEGORIES } from '@/domain/tags';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -47,6 +51,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 /** Fallback dot color for a video whose host is missing from the roster. */
 const UNKNOWN_TALENT_COLOR = '#a1a1aa';
+
+/** How many songs each discovery board shows on desktop (mobile shows {@link MOBILE_BOARD_SIZE}). */
+const RISING_BOARD_SIZE = 5;
+/** Rows shown below the `sm` breakpoint on each discovery board (issue #159). */
+const MOBILE_BOARD_SIZE = 3;
+/** Singer names spelled out on a passed-down row before collapsing the rest into "+N". */
+const MAX_VISIBLE_SINGERS = 3;
+
+const formatCompact = (value: number, locale: Locale): string =>
+  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+
+const formatMusicDay = (iso: string, locale: Locale): string =>
+  new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(
+    new Date(iso),
+  );
 
 /**
  * `/music` — the catalog page (epic #153, issue #155). The URL is the single
@@ -105,14 +124,28 @@ async function MusicCatalog({
 }) {
   const { filter, page } = parseMusicSearchParams(await searchParams);
 
-  // The only reads on this path — both cached (`use cache`), both whole-slice.
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
+  // Cached (`use cache`) reads: the whole-slice catalog + roster, plus the two nightly-derived
+  // discovery boards (#159) — the rising snapshot and the most-covered songs. All read the DB only.
+  const [catalog, roster, rankings, coveredSongs] = await Promise.all([
+    getMusicCatalog(),
+    getTalents(),
+    getMusicRankings(),
+    getMostCoveredSongs(),
+  ]);
+
+  // Dance covers (踊ってみた) carry the ambiguous `cover` category tag but are neither
+  // 歌ってみた nor オリジナル曲, so they are excluded from the catalog grid + facet counts
+  // (issue #185). Applied HERE, not inside `filterMusicItems`, because the song hub shares
+  // that helper and must keep dance versions (with a 踊ってみた label). The full slice still
+  // feeds `coverCounts` + the nightly discovery boards below, so the "see other covers (N)"
+  // figure stays consistent with the hub.
+  const catalogVideos = catalog.videos.filter((video) => !isDance(video));
 
   // Filter/counts use the RAW roster: `filterMusicItems` searches both `name`
   // and `nameJp` itself, so pre-localizing here would only *lose* the romanized
   // name from ja-locale search. Display names are localized per card below.
-  const filtered = filterMusicItems(catalog.videos, filter, roster);
-  const counts = buildFacetCounts(catalog.videos, filter, roster);
+  const filtered = filterMusicItems(catalogVideos, filter, roster);
+  const counts = buildFacetCounts(catalogVideos, filter, roster);
   const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
   // Song-name tags = tags minus the stoplist (categories + format markers +
@@ -137,6 +170,9 @@ async function MusicCatalog({
   }
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
+  // Request-time "today" for the anniversary badges — this catalog body is the
+  // dynamic (Suspense-bound) grid, never a `use cache` read.
+  const now = new Date();
   const cards: SongCardData[] = items.map((video) => {
     const talent = talentsById.get(video.hostId);
     const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
@@ -144,8 +180,8 @@ async function MusicCatalog({
     return {
       id: video.id,
       title: video.title,
-      // The catalog read guarantees a music tag; the fallback only guards types.
-      kind: musicKindOf(video.tags) ?? 'cover',
+      // Badge kind: 踊ってみた reads as dance, else the stored cover/original category.
+      kind: songDisplayKindOf(video),
       talentName: talent ? localizedTalentName(talent, locale) : video.hostId,
       talentId: video.hostId,
       talentColor: talent?.color ?? UNKNOWN_TALENT_COLOR,
@@ -156,6 +192,7 @@ async function MusicCatalog({
       commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
+      badges: anniversaryBadges(video, now),
     };
   });
 
@@ -194,9 +231,95 @@ async function MusicCatalog({
       })
     : null;
 
+  // Now Rising: Music (#159) — the top rising songs by recent view growth, each linking to its hub
+  // (play is hub → version, within 3 taps). Metric + provenance notes are localized here so the card
+  // stays a thin renderer; the "since tracking began" note carries the young-history caveat.
+  const risingRows: SongRankingRow[] = rankings.rising7d
+    .slice(0, RISING_BOARD_SIZE)
+    .map((entry) => ({
+      songKey: entry.songKey,
+      displayName: entry.displayName,
+      href: songHubHref(locale, entry.songKey),
+      metric: fillTemplate(dict.music.rising.viewsGained, {
+        count: formatCompact(entry.viewsGained, locale),
+      }),
+    }));
+  const risingSince = rankings.observationStart
+    ? fillTemplate(dict.music.rising.since, {
+        date: formatMusicDay(rankings.observationStart, locale),
+      })
+    : null;
+  const risingAsOf = rankings.computedAt
+    ? fillTemplate(dict.music.footer.dataAsOf, {
+        date: formatMusicDay(rankings.computedAt, locale),
+      })
+    : null;
+
+  // 歌い継がれた曲 / Passed down (#159) — songs ordered only by how widely they've been covered; each
+  // row lists its singers in first-sung order (no rank on any talent, hard gate G3) plus the sample
+  // size (N versions · M singers). The singer count and enumeration both use the distinct hosts, so
+  // the "+N more" overflow stays consistent with the headline figure.
+  const passedRows: SongRankingRow[] = buildPassedDownRows(
+    coveredSongs.map((song) => ({
+      songKey: song.songKey,
+      displayName: song.displayName,
+      videoCount: song.videoCount,
+      talentCount: song.talentCount,
+      versions: song.videos.map((video) => ({ hostId: video.hostId, startedAt: video.startedAt })),
+    })),
+  ).map((row) => {
+    const shown = row.singerIds
+      .slice(0, MAX_VISIBLE_SINGERS)
+      .map((id) => {
+        const singer = talentsById.get(id);
+        return singer ? localizedTalentName(singer, locale) : id;
+      })
+      .join(', ');
+    const overflow = row.singerIds.length - MAX_VISIBLE_SINGERS;
+    return {
+      songKey: row.songKey,
+      displayName: row.displayName,
+      href: songHubHref(locale, row.songKey),
+      metric: `${fillTemplate(dict.music.passedDown.versions, { count: row.videoCount })} · ${fillTemplate(
+        dict.music.passedDown.singers,
+        { count: row.singerIds.length },
+      )}`,
+      detail:
+        overflow > 0
+          ? `${shown} ${fillTemplate(dict.music.passedDown.moreSingers, { count: overflow })}`
+          : shown,
+    };
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+
+      {/* Discovery boards (#159), directly below the search form: rising songs to play + the songs the
+          roster keeps singing. Both read nightly-derived data (never the request path). */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SongRankingCard
+          testId="music-rising"
+          heading={dict.music.rising.heading}
+          sub={dict.music.rising.sub}
+          rows={risingRows}
+          emptyText={dict.music.rising.empty}
+          since={risingSince}
+          dataAsOf={risingAsOf}
+          listAria={dict.music.rising.listAria}
+          mobileVisible={MOBILE_BOARD_SIZE}
+        />
+        <SongRankingCard
+          testId="music-passed-down"
+          heading={dict.music.passedDown.heading}
+          sub={dict.music.passedDown.sub}
+          rows={passedRows}
+          emptyText={dict.music.passedDown.empty}
+          listAria={dict.music.passedDown.listAria}
+          mobileVisible={MOBILE_BOARD_SIZE}
+        />
+      </div>
+
       <MusicFacetBar
         lang={locale}
         filter={filter}
@@ -209,6 +332,7 @@ async function MusicCatalog({
         locale={locale}
         labels={dict.music.grid}
         cardLabels={dict.music.card}
+        anniversaryLabels={dict.music.anniversary}
         emptyShortcuts={emptyShortcuts}
       />
       <MusicPagination

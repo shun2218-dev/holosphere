@@ -71,11 +71,17 @@
     "card": {
       "cover": "歌ってみた",
       "original": "オリジナル曲",
+      "dance": "踊ってみた",
       "views": "再生数",
       "likes": "高評価数",
       "comments": "コメント数",
       "statHidden": "非公開",
       "otherCovers": "他のカバーを見る ({count})"
+    },
+    "anniversary": {
+      "listAria": "記念日・マイルストーン",
+      "anniversary": "{years}周年",
+      "viewMilestone": "{value}+ 再生"
     },
     "grid": {
       "emptyTitle": "この条件に合う楽曲はまだ見つかりません。",
@@ -124,6 +130,12 @@
         "includeShorts": "Shortsも含める",
         "includeKaraoke": "歌枠ライブも含める"
       },
+      "crossBranch": {
+        "heading": "支部を越えて歌われた曲",
+        "sub": "この曲は複数の支部で歌われています。支部ごとに、歌ったタレントを紹介します。",
+        "listAria": "支部別の歌唱タレント",
+        "versions": "{count}本"
+      },
       "footer": {
         "statsSince": "再生数・高評価数・コメント数は、HoloSphereが計測を開始した時点以降の数値です。",
         "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。"
@@ -133,7 +145,19 @@
       "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
       "analyticsLink": "アナリティクスを見る",
       "backToCatalog": "← ミュージック一覧へ",
-      "allSongsHeading": "すべての楽曲"
+      "allSongsHeading": "すべての楽曲",
+      "history": {
+        "heading": "歌のあゆみ",
+        "sub": "{name} の歌の歩みの節目を、時系列で。",
+        "empty": "まだ音楽動画がありません — {name} が歌うとき、最初の節目がここに現れます。",
+        "listAria": "{name} の歌の節目",
+        "milestones": {
+          "debut": "はじめての歌",
+          "first_cover": "はじめてのカバー",
+          "first_original": "はじめてのオリジナル曲",
+          "latest_original": "最新のオリジナル曲"
+        }
+      }
     },
     "oshiTop": {
       "heading": "推しの歌 TOP",
@@ -143,6 +167,23 @@
       "views": "{count} 回再生",
       "viewsHidden": "再生数 非公開",
       "empty": "まだ音楽動画がありません — {name} が歌うとき、ここから物語が始まります。"
+    },
+    "rising": {
+      "heading": "今伸びている歌",
+      "sub": "最近もっとも再生数が伸びている曲 — 計測開始以降、それぞれの曲自身の伸びだけで見ています。",
+      "empty": "まだ動き出した曲はありません — 新しい再生数が集まると、ここに勢いが現れます。",
+      "listAria": "再生数が急上昇している曲",
+      "viewsGained": "▲ {count} 回再生",
+      "since": "{date} から計測"
+    },
+    "passedDown": {
+      "heading": "歌い継がれた曲",
+      "sub": "ホロライブが歌い継いでいる曲 — 誰が歌ったかではなく、どれだけ広くカバーされたかだけで並べています。",
+      "empty": "まだ複数回カバーされた曲はありません — カバーが積み重なると、曲の系譜がここに現れます。",
+      "listAria": "最も多くカバーされた曲",
+      "versions": "{count} 本",
+      "singers": "{count} 名",
+      "moreSingers": "他{count}名"
     }
   },
   "analytics": {
@@ -263,7 +304,13 @@
     "mostLovedHeading": "いちばん愛された配信",
     "mostLovedSub": "{name}のいいね・コメント密度がもっとも高かった配信。",
     "replayHeading": "タイムマシン",
-    "replaySub": "{name}の歩みをリプレイ — 動画たちが再生数を競い合い、ファンが沸いた瞬間がチャプターとして刻まれます。"
+    "replaySub": "{name}の歩みをリプレイ — 動画たちが再生数を競い合い、ファンが沸いた瞬間がチャプターとして刻まれます。",
+    "musicTeaser": {
+      "heading": "ミュージック",
+      "songsSung": "曲を歌唱",
+      "latest": "最新",
+      "cta": "すべての楽曲を見る"
+    }
   },
   "trophyCase": {
     "dataAsOf": "{date}時点のデータ",

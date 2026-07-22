@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { ReplayChapterView, ReplayRacerView } from '@/db/mappers';
 import type { Locale } from '@/i18n/config';
@@ -421,7 +422,7 @@ export function ResonanceReplayPlayer({
                   })}
                   title={chapter.title}
                 >
-                  <span aria-hidden="true">{activeChapter === i ? '🌟' : '✨'}</span>
+                  <Icon name={activeChapter === i ? 'star' : 'sparkles'} className="h-3.5 w-3.5" />
                 </button>
               ))}
             </div>

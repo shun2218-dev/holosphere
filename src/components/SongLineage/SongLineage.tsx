@@ -1,5 +1,9 @@
 import Link from 'next/link';
 
+import {
+  AnniversaryBadges,
+  type AnniversaryLabels,
+} from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
 import {
   DEFAULT_LABELS as CARD_DEFAULT_LABELS,
@@ -9,7 +13,9 @@ import {
   type SongCardLabels,
 } from '@/components/SongCard/SongCard';
 import { Badge } from '@/components/ui/Badge';
-import type { MusicKind } from '@/domain/music';
+import { Icon } from '@/components/ui/Icon';
+import type { MusicDisplayKind } from '@/domain/music';
+import type { AnniversaryBadge } from '@/domain/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -49,7 +55,7 @@ export interface LineageCardData {
   /** YouTube video id. */
   id: string;
   title: string;
-  kind: MusicKind;
+  kind: MusicDisplayKind;
   /** ISO-8601 datetime the video went live. */
   startedAt: string;
   durationMin: number;
@@ -62,6 +68,8 @@ export interface LineageCardData {
   isPioneer: boolean;
   /** Set when this entry opens a new calendar year (chrono sort only). */
   yearLabel: number | null;
+  /** Celebration badges (issue #175); derived on the page. Absent → none shown. */
+  badges?: readonly AnniversaryBadge[];
 }
 
 /** One empty-state shortcut chip, href prebuilt by the page via `songHubHref`. */
@@ -85,6 +93,8 @@ export interface SongLineageProps {
   labels?: SongLineageLabels;
   /** Kind/stat strings, shared with the catalog's `SongCard`. */
   cardLabels?: SongCardLabels;
+  /** Anniversary/milestone badge strings (issue #175). */
+  anniversaryLabels?: AnniversaryLabels;
   className?: string;
 }
 
@@ -113,12 +123,14 @@ function LineageCard({
   card,
   locale,
   cardLabels,
+  anniversaryLabels,
   pioneerLabel,
   testId,
 }: {
   card: LineageCardData;
   locale: Locale;
   cardLabels: SongCardLabels;
+  anniversaryLabels?: AnniversaryLabels;
   pioneerLabel: string;
   testId: string;
 }) {
@@ -142,7 +154,7 @@ function LineageCard({
               className="bg-fuchsia-300/15 text-fuchsia-300"
               data-testid="lineage-pioneer"
             >
-              <span aria-hidden="true">🕊️</span>
+              <Icon name="flag" />
               {pioneerLabel}
             </Badge>
           )}
@@ -152,7 +164,7 @@ function LineageCard({
               KIND_BADGE[card.kind],
             )}
           >
-            {card.kind === 'original' ? cardLabels.original : cardLabels.cover}
+            {cardLabels[card.kind]}
           </span>
           <span className="text-white/45">
             {formatMusicDate(card.startedAt, locale)}
@@ -160,6 +172,10 @@ function LineageCard({
             {formatMinutes(card.durationMin)}
           </span>
         </p>
+
+        {card.badges && card.badges.length > 0 && (
+          <AnniversaryBadges badges={card.badges} locale={locale} labels={anniversaryLabels} />
+        )}
 
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">
           {/* Stretched link: the after-overlay makes the whole card the pointer
@@ -227,6 +243,7 @@ export function SongLineage({
   locale = 'en',
   labels = DEFAULT_LABELS,
   cardLabels = CARD_DEFAULT_LABELS,
+  anniversaryLabels,
   className,
 }: SongLineageProps) {
   return (
@@ -242,6 +259,7 @@ export function SongLineage({
               card={card}
               locale={locale}
               cardLabels={cardLabels}
+              anniversaryLabels={anniversaryLabels}
               pioneerLabel={labels.pioneer}
               testId={`lineage-original-${card.id}`}
             />
@@ -298,6 +316,7 @@ export function SongLineage({
                   card={card}
                   locale={locale}
                   cardLabels={cardLabels}
+                  anniversaryLabels={anniversaryLabels}
                   pioneerLabel={labels.pioneer}
                   testId={`lineage-card-${card.id}`}
                 />

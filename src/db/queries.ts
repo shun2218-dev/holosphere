@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { arrayOverlaps, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
@@ -18,6 +18,8 @@ import {
   type ComebackView,
   type DevotionIndexView,
   type FandomPulseView,
+  type MusicRankingsView,
+  type MusicSongView,
   type NowRisingView,
   type PredictionsView,
   type TalentMilestone,
@@ -27,6 +29,8 @@ import {
   toDevotionIndex,
   toFandomPulse,
   toGrowthSample,
+  toMusicRankings,
+  toMusicSong,
   toMusicVideo,
   toNowRising,
   toPredictions,
@@ -38,6 +42,7 @@ import {
 } from './mappers';
 import {
   analyticsSnapshots,
+  musicSongs,
   streamParticipants,
   streams,
   talentDevotion,
@@ -498,6 +503,147 @@ export async function getTalentReplay(talentId: string): Promise<TalentReplayVie
     where: eq(talentReplay.talentId, talentId),
   });
   return toTalentReplay(row);
+}
+
+/**
+ * One song's precomputed rollup (#158) — the `music_songs` row the nightly job UPSERTs, read for the
+ * future "same-song" hub. A tiny, key-scoped lookup of the derived table — never a per-request
+ * re-grouping of the whole `cover`/`original` slice (ARCHITECTURE §3, ruling D2).
+ *
+ * **Explicit columns** (never `SELECT *`) — the description-prerender lesson (`getStreams` /
+ * `getMusicCatalog`): a scoped read of a derived table only ever pulls the columns it needs.
+ * Tagged with `ANALYTICS_TAG` (the tag the nightly `revalidate-analytics` bust hits, #114) plus the
+ * precise `MUSIC_TAG`. `totalViews` stays nullable so a hidden-view song renders as unknown, never a
+ * fabricated `0`. Returns `null` when the song is absent, which the hub page maps to `notFound()`.
+ */
+export async function getMusicSong(songKey: string): Promise<MusicSongView | null> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
+
+  const rows = await db
+    .select({
+      songKey: musicSongs.songKey,
+      displayName: musicSongs.displayName,
+      videoCount: musicSongs.videoCount,
+      talentCount: musicSongs.talentCount,
+      totalViews: musicSongs.totalViews,
+      originalCount: musicSongs.originalCount,
+      coverCount: musicSongs.coverCount,
+      videos: musicSongs.videos,
+      computedAt: musicSongs.computedAt,
+    })
+    .from(musicSongs)
+    .where(eq(musicSongs.songKey, songKey))
+    .limit(1);
+  return toMusicSong(rows[0]);
+}
+
+/**
+ * The "Music Rankings" boards (#158) — songs (never talents, no-shaming G3) ranked by 7-/30-day view
+ * growth plus the newest arrivals, read from the single `music_rankings` snapshot row the nightly job
+ * UPSERTs. A dedicated read of the precomputed JSONB — never a per-request scan of
+ * `video_stats_history` (ARCHITECTURE §3); only the curated top-N crosses the boundary, never raw
+ * history.
+ *
+ * Tagged with `ANALYTICS_TAG` (the tag the post-job `revalidate-analytics` bust hits, #114) plus the
+ * precise `MUSIC_TAG`. Returns empty boards when the snapshot is absent (the reality until the metrics
+ * sweep populates history), so the components render their encouraging empty state. `observationStart`
+ * carries the "since tracking began" note for the young history window.
+ */
+export async function getMusicRankings(): Promise<MusicRankingsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'music_rankings'),
+  });
+  return toMusicRankings(row);
+}
+
+/** Default size of the "most covered / passed down" board (#159). */
+const MOST_COVERED_LIMIT = 12;
+
+/**
+ * The most-covered songs (#159, "歌い継がれた曲 / Passed down") — the `music_songs` rows with the most
+ * versions, read for the `/music` discovery board. Only songs with a real lineage (≥ 2 versions) are
+ * returned, most-covered first; the page shapes each song's singers (chronological, un-ranked) via
+ * `buildPassedDownRows`.
+ *
+ * **Explicit columns** (never `SELECT *`) — the description-prerender lesson. A small, indexed-enough
+ * top-N over the ~2.7K-row derived table (never a per-request re-group of the whole slice,
+ * ARCHITECTURE §3). Tagged with `ANALYTICS_TAG` (the tag the nightly `revalidate-analytics` bust hits,
+ * #114) plus the precise `MUSIC_TAG`. Returns `[]` before the nightly job has populated `music_songs`,
+ * so the board renders its encouraging empty state.
+ */
+export async function getMostCoveredSongs(limit = MOST_COVERED_LIMIT): Promise<MusicSongView[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
+
+  const rows = await db
+    .select({
+      songKey: musicSongs.songKey,
+      displayName: musicSongs.displayName,
+      videoCount: musicSongs.videoCount,
+      talentCount: musicSongs.talentCount,
+      totalViews: musicSongs.totalViews,
+      originalCount: musicSongs.originalCount,
+      coverCount: musicSongs.coverCount,
+      videos: musicSongs.videos,
+      computedAt: musicSongs.computedAt,
+    })
+    .from(musicSongs)
+    .where(gte(musicSongs.videoCount, 2))
+    .orderBy(desc(musicSongs.videoCount), desc(musicSongs.talentCount), asc(musicSongs.songKey))
+    .limit(limit);
+  return rows.map((row) => toMusicSong(row)).filter((song): song is MusicSongView => song !== null);
+}
+
+/** A talent's music presence for the analytics-page teaser (#159) — a count + their latest song. */
+export interface TalentMusicTeaser {
+  /** How many `cover`/`original` videos this talent **hosted**. `0` → the teaser is hidden. */
+  count: number;
+  /** The talent's most recent hosted music video, or `null` when they've hosted none. */
+  latest: { videoId: string; title: string; startedAt: string } | null;
+}
+
+/**
+ * The analytics-page music teaser (#159) — a **deliberately light** per-talent read: a count of the
+ * talent's hosted `cover`/`original` videos plus their most recent one, for a card that links into
+ * `/music/talents/[id]`. Hosted-only (no participant join) and bounded (a `count(*)` + a `LIMIT 1`),
+ * both served by `streams_host_id_idx` + the `streams_music_recent_idx` partial index (migration
+ * 0018) — so it adds no heavy query to the oshi page (the lean-payload rule). Tagged with `STREAMS_TAG`
+ * + `MUSIC_TAG` + the precise `talentTag(id)`. Returns `{ count: 0, latest: null }` for a talent with
+ * no hosted music, and the page then omits the card entirely.
+ */
+export async function getTalentMusicTeaser(talentId: string): Promise<TalentMusicTeaser> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, MUSIC_TAG, talentTag(talentId));
+
+  const where = and(
+    eq(streams.hostId, talentId),
+    arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]),
+  );
+  const [countRows, latestRows] = await Promise.all([
+    db.select({ n: count() }).from(streams).where(where),
+    db
+      .select({ videoId: streams.id, title: streams.title, startedAt: streams.startedAt })
+      .from(streams)
+      .where(where)
+      .orderBy(desc(streams.startedAt))
+      .limit(1),
+  ]);
+
+  const latest = latestRows[0];
+  return {
+    count: countRows[0]?.n ?? 0,
+    latest: latest
+      ? { videoId: latest.videoId, title: latest.title, startedAt: latest.startedAt.toISOString() }
+      : null,
+  };
 }
 
 /** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */

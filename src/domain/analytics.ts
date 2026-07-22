@@ -274,6 +274,55 @@ export interface PredictionPayload {
   entries: PredictionEntry[];
 }
 
+// --------------------------------------------------------------------------
+// music_rankings (#158) — songs (never talents) by view growth + new arrivals
+// --------------------------------------------------------------------------
+
+/**
+ * One song ranked by windowed view growth (mirrors `_music.MusicRankingEntry`). Growth is the
+ * carry-forward endpoint delta of the song's aggregate view series over the window — a *song*
+ * momentum figure, never a per-talent comparison (no-shaming, G3). `spanDays` may be shorter than the
+ * nominal window when history is young (see `observationStart`).
+ */
+export interface MusicRankingEntry {
+  songKey: string;
+  displayName: string;
+  /** Views the song's aggregate gained across the window (> 0). */
+  viewsGained: number;
+  /** Latest aggregate view total for the song (context); `null` when unknown. */
+  latestViews: number | null;
+  /** Distinct videos that contributed a reading (provenance). */
+  videoCount: number;
+  /** Days the series actually spanned — may be < the window when history is short. */
+  spanDays: number;
+}
+
+/** One newly-debuted song (mirrors `_music.MusicNewArrivalEntry`) — recency by first upload. */
+export interface MusicNewArrivalEntry {
+  songKey: string;
+  displayName: string;
+  /** The song's earliest video start — the "new" moment. */
+  startedAt: string;
+  videoCount: number;
+  /** Latest aggregate view total for the song (context); `null` when unknown. */
+  latestViews: number | null;
+}
+
+/** The `'music_rankings'` snapshot payload (mirrors `_music.MusicRankingsPayload`). */
+export interface MusicRankingsPayload {
+  metric: 'music_rankings';
+  /** Earliest music history capture — the "since tracking began" note; `null` before any history. */
+  observationStart: string | null;
+  /** Songs by 7-day view growth, descending; top-N. */
+  rising7d: MusicRankingEntry[];
+  /** Songs by 30-day view growth, descending; top-N. */
+  rising30d: MusicRankingEntry[];
+  /** Newest-debuted songs, most recent first; top-N. */
+  newArrivals: MusicNewArrivalEntry[];
+  topN: number;
+  newArrivalWindowDays: number;
+}
+
 /**
  * Adapt the snapshot payload to the existing `ActivityHeatmap` view-model so the
  * dashboard heatmap renders from the curated snapshot instead of deriving over the

@@ -1,5 +1,6 @@
 import { memo } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import type { ReplayChapterView, ReplayRacerView } from '@/db/mappers';
 import type { Locale } from '@/i18n/config';
 import { fillTemplate } from '@/utils/template';
@@ -131,9 +132,7 @@ export const ReplayChapters = memo(function ReplayChapters({
         const active = activeIndex === i;
         const body = (
           <>
-            <span className="mt-0.5 text-lg leading-none" aria-hidden="true">
-              ✨
-            </span>
+            <Icon name="sparkles" className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-medium uppercase tracking-wide text-fuchsia-300/80">
                 {date}

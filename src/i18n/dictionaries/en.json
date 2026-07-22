@@ -71,11 +71,17 @@
     "card": {
       "cover": "Cover",
       "original": "Original song",
+      "dance": "Dance cover",
       "views": "Views",
       "likes": "Likes",
       "comments": "Comments",
       "statHidden": "not published",
       "otherCovers": "See other covers ({count})"
+    },
+    "anniversary": {
+      "listAria": "Milestones",
+      "anniversary": "{years}-year anniversary",
+      "viewMilestone": "{value}+ views"
     },
     "grid": {
       "emptyTitle": "No songs match this view — yet.",
@@ -124,6 +130,12 @@
         "includeShorts": "Include Shorts",
         "includeKaraoke": "Include karaoke lives"
       },
+      "crossBranch": {
+        "heading": "Sung across branches",
+        "sub": "This song has travelled beyond one branch — here is who has carried it, branch by branch.",
+        "listAria": "Singers by hololive branch",
+        "versions": "{count} versions"
+      },
       "footer": {
         "statsSince": "View, like, and comment figures count from when HoloSphere started measuring — not lifetime totals.",
         "caveat": "This page groups videos by their song-name tag; a different spelling of the same song can occasionally appear as a separate page."
@@ -133,7 +145,19 @@
       "countsLine": "{covers} covers · {originals} original songs",
       "analyticsLink": "View analytics",
       "backToCatalog": "← All music",
-      "allSongsHeading": "All songs"
+      "allSongsHeading": "All songs",
+      "history": {
+        "heading": "Song history",
+        "sub": "Milestones in {name}'s singing journey, in order.",
+        "empty": "No music yet — when {name} sings, the first milestone appears here.",
+        "listAria": "{name}'s song milestones",
+        "milestones": {
+          "debut": "First song",
+          "first_cover": "First cover",
+          "first_original": "First original",
+          "latest_original": "Latest original"
+        }
+      }
     },
     "oshiTop": {
       "heading": "Their most played songs",
@@ -143,6 +167,23 @@
       "views": "{count} views",
       "viewsHidden": "view count not published",
       "empty": "No music videos yet — when {name} sings, their story starts here."
+    },
+    "rising": {
+      "heading": "Now Rising: Music",
+      "sub": "Songs gaining the most views lately — measured only against themselves, since tracking began.",
+      "empty": "Nothing’s taking off just yet — momentum appears here as fresh view counts roll in.",
+      "listAria": "Songs rising fastest in views",
+      "viewsGained": "▲ {count} views",
+      "since": "Tracking since {date}"
+    },
+    "passedDown": {
+      "heading": "Passed down",
+      "sub": "The songs hololive keeps singing — ordered only by how widely they’ve been covered, never by who sang them.",
+      "empty": "No song has been covered more than once yet — a song’s lineage appears here as covers accumulate.",
+      "listAria": "The most-covered songs",
+      "versions": "{count} versions",
+      "singers": "{count} singers",
+      "moreSingers": "+{count}"
     }
   },
   "analytics": {
@@ -263,7 +304,13 @@
     "mostLovedHeading": "Most-loved upload",
     "mostLovedSub": "The one stream with {name}'s richest likes-and-comments density.",
     "replayHeading": "The Time Machine",
-    "replaySub": "Replay {name}'s journey — their uploads racing for views, with the moments the fandom showed up marked as chapters."
+    "replaySub": "Replay {name}'s journey — their uploads racing for views, with the moments the fandom showed up marked as chapters.",
+    "musicTeaser": {
+      "heading": "Music",
+      "songsSung": "songs sung",
+      "latest": "Latest",
+      "cta": "See all their music"
+    }
   },
   "trophyCase": {
     "dataAsOf": "Data as of {date}",

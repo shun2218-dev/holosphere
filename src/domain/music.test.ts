@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
+  DANCE_FORMAT_TAGS,
   filterMusicItems,
   HASHTAG_SHORTS_MAX_DURATION_MIN,
+  isDance,
   isKaraoke,
   isShorts,
   KARAOKE_MIN_DURATION_MIN,
@@ -14,6 +16,7 @@ import {
   normalizeForSearch,
   paginate,
   SHORTS_MAX_DURATION_MIN,
+  songDisplayKindOf,
   songTagsOf,
 } from './music';
 import type { Talent } from './types';
@@ -68,6 +71,37 @@ describe('musicKindOf', () => {
   it('returns null for non-music tag sets', () => {
     expect(musicKindOf(['game', 'chatting'])).toBeNull();
     expect(musicKindOf([])).toBeNull();
+  });
+});
+
+describe('songDisplayKindOf (badge display kind, issue #187)', () => {
+  it('reads a sung cover as cover and an original as original', () => {
+    expect(songDisplayKindOf({ tags: ['cover', 'フォニイ'], title: 'フォニイ / cover' })).toBe(
+      'cover',
+    );
+    expect(songDisplayKindOf({ tags: ['original'], title: 'Stellar Stellar' })).toBe('original');
+  });
+
+  it('reads a dance cover as dance, overriding the ambiguous cover tag', () => {
+    expect(
+      songDisplayKindOf({
+        tags: ['cover', 'モニタリング'],
+        title: '【踊ってみた】モニタリング / DECO*27',
+      }),
+    ).toBe('dance');
+    expect(songDisplayKindOf({ tags: ['cover', 'dance', 'UNDEAD'], title: 'UNDEAD' })).toBe(
+      'dance',
+    );
+  });
+
+  it('keeps a sung-and-danced cover as cover (singing wins over dance)', () => {
+    expect(songDisplayKindOf({ tags: ['cover', 'dance'], title: 'ray 歌って踊ってみた💖' })).toBe(
+      'cover',
+    );
+  });
+
+  it('defaults a tag-less row to cover', () => {
+    expect(songDisplayKindOf({ tags: [], title: 'x' })).toBe('cover');
   });
 });
 
@@ -133,6 +167,58 @@ describe('isKaraoke (composite, ruling D5)', () => {
   it('is true strictly above the duration threshold, false at it', () => {
     expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN + 1 })).toBe(true);
     expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN })).toBe(false);
+  });
+});
+
+describe('isDance (踊ってみた exclusion, issue #185)', () => {
+  it('is true via the canonical dance tag (folded from 踊ってみた)', () => {
+    expect(isDance({ tags: ['cover', 'dance', 'モニタリング'], title: 'モニタリング' })).toBe(true);
+  });
+
+  it('is true for a not-yet-normalized raw 踊ってみた or "dance cover" tag', () => {
+    expect(isDance({ tags: ['cover', '踊ってみた'], title: 'x' })).toBe(true);
+    expect(isDance({ tags: ['cover', 'dance cover'], title: 'x' })).toBe(true);
+  });
+
+  it('matches the dance tag case/width-insensitively (normalizeForSearch)', () => {
+    expect(isDance({ tags: ['cover', 'Dance'], title: 'x' })).toBe(true);
+  });
+
+  // The tag is present on only ~31% of dance covers; the title 踊ってみた phrase is the
+  // reliable signal for the rest (tagged only `cover`).
+  it('is true via a 踊ってみた title even when only the cover tag is present', () => {
+    expect(
+      isDance({ tags: ['cover', 'モニタリング'], title: '【踊ってみた】モニタリング / DECO*27' }),
+    ).toBe(true);
+    expect(isDance({ tags: ['cover', 'UNDEAD'], title: 'UNDEAD 踊ってみた😸 #dance' })).toBe(true);
+  });
+
+  it('keeps a sung-and-danced cover (歌って踊ってみた) — singing makes it a 歌ってみた', () => {
+    expect(isDance({ tags: ['cover', 'dance', 'ray'], title: 'ray 歌って踊ってみた💖' })).toBe(
+      false,
+    );
+    expect(
+      isDance({ tags: ['cover'], title: 'アイドル - Dance Song Cover 【踊って歌ってみた】' }),
+    ).toBe(false);
+  });
+
+  it('does not catch a 踊ってみてね promo for an original song (no 踊ってみた phrase)', () => {
+    expect(
+      isDance({ tags: ['original'], title: 'サビを一緒に踊ってみてね【風真いろはオリジナル曲】' }),
+    ).toBe(false);
+  });
+
+  it('is false for a plain song cover or original (no dance marker)', () => {
+    expect(isDance({ tags: ['cover', 'フォニイ'], title: 'フォニイ / cover' })).toBe(false);
+    expect(isDance({ tags: ['original', 'Stellar Stellar'], title: 'Stellar Stellar' })).toBe(
+      false,
+    );
+    expect(isDance({ tags: [], title: 'x' })).toBe(false);
+  });
+
+  it('exposes the dance markers it keys on', () => {
+    expect(DANCE_FORMAT_TAGS).toContain('dance');
+    expect(DANCE_FORMAT_TAGS).toContain('踊ってみた');
   });
 });
 

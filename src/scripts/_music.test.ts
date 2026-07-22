@@ -1,0 +1,309 @@
+import { describe, expect, it } from 'vitest';
+
+import type { GrowthSample } from '@/domain/growth';
+import { normalizeForSearch } from '@/domain/music';
+
+import {
+  buildMusicRankings,
+  DEFAULT_NEW_ARRIVAL_DAYS,
+  DEFAULT_TOP_N,
+  groupMusicSongs,
+  type MusicSong,
+  type MusicSongVideo,
+} from './_music';
+
+/** The category tags are always stoplisted (they are formats, not song names) — plus any extra. */
+function stoplistOf(...extra: string[]): ReadonlySet<string> {
+  return new Set(['cover', 'original', ...extra].map(normalizeForSearch));
+}
+
+/** Build a music video with sensible defaults; `participantIds` defaults to just the host. */
+function video(
+  overrides: Partial<MusicSongVideo> & Pick<MusicSongVideo, 'videoId'>,
+): MusicSongVideo {
+  return {
+    title: `title-${overrides.videoId}`,
+    hostId: 'pekora',
+    participantIds: overrides.participantIds ?? [overrides.hostId ?? 'pekora'],
+    startedAt: '2026-01-01T00:00:00.000Z',
+    tags: ['cover', 'フォニイ'],
+    viewCount: 1000,
+    ...overrides,
+  };
+}
+
+describe('groupMusicSongs', () => {
+  it('groups by canonical song key, reusing the #01 stoplist predicate', () => {
+    const songs = groupMusicSongs(
+      [
+        video({ videoId: 'a', hostId: 'pekora', tags: ['cover', 'フォニイ'], viewCount: 100 }),
+        // Same song, different width/case spelling → same canonical key.
+        video({ videoId: 'b', hostId: 'marine', tags: ['cover', 'ﾌｫﾆｲ'], viewCount: 200 }),
+      ],
+      stoplistOf(),
+    );
+
+    expect(songs).toHaveLength(1);
+    expect(songs[0].songKey).toBe('フォニイ'.normalize('NFKC').toLowerCase());
+    expect(songs[0].videoCount).toBe(2);
+    expect(songs[0].talentCount).toBe(2);
+    expect(songs[0].totalViews).toBe(300);
+  });
+
+  it('produces no group for a video whose only extra tag is stoplisted', () => {
+    const songs = groupMusicSongs(
+      [video({ videoId: 'a', tags: ['cover', '歌ってみた'] })],
+      stoplistOf('歌ってみた'),
+    );
+    expect(songs).toEqual([]);
+  });
+
+  it('counts a cover∩original video once, as an original (ruling D8)', () => {
+    const songs = groupMusicSongs(
+      [video({ videoId: 'a', tags: ['cover', 'original', 'アイドル'], viewCount: 500 })],
+      stoplistOf(),
+    );
+    expect(songs).toHaveLength(1);
+    expect(songs[0].videoCount).toBe(1);
+    expect(songs[0].originalCount).toBe(1);
+    expect(songs[0].coverCount).toBe(0);
+    expect(songs[0].totalViews).toBe(500);
+    expect(songs[0].videos[0].kind).toBe('original');
+  });
+
+  it('sums only visible view counts; totalViews is null when every count is hidden', () => {
+    const mixed = groupMusicSongs(
+      [
+        video({ videoId: 'a', tags: ['cover', 'キング'], viewCount: 100 }),
+        video({ videoId: 'b', tags: ['cover', 'キング'], viewCount: null }),
+      ],
+      stoplistOf(),
+    );
+    expect(mixed[0].totalViews).toBe(100); // hidden excluded, never coerced to 0
+
+    const allHidden = groupMusicSongs(
+      [video({ videoId: 'a', tags: ['cover', 'キング'], viewCount: null })],
+      stoplistOf(),
+    );
+    expect(allHidden[0].totalViews).toBeNull();
+  });
+
+  it('counts distinct talents across all versions (hosts + participants, deduped)', () => {
+    const songs = groupMusicSongs(
+      [
+        video({
+          videoId: 'a',
+          hostId: 'pekora',
+          participantIds: ['pekora', 'marine'],
+          tags: ['cover', 'ロキ'],
+        }),
+        video({
+          videoId: 'b',
+          hostId: 'marine',
+          participantIds: ['marine', 'noel'],
+          tags: ['cover', 'ロキ'],
+        }),
+      ],
+      stoplistOf(),
+    );
+    // pekora, marine, noel = 3 distinct (marine appears in both, counted once).
+    expect(songs[0].talentCount).toBe(3);
+  });
+
+  it('picks the most frequent spelling as the display name', () => {
+    const songs = groupMusicSongs(
+      [
+        video({ videoId: 'a', startedAt: '2026-01-01T00:00:00Z', tags: ['cover', 'Phony'] }),
+        video({ videoId: 'b', startedAt: '2026-02-01T00:00:00Z', tags: ['cover', 'phony'] }),
+        video({ videoId: 'c', startedAt: '2026-03-01T00:00:00Z', tags: ['cover', 'phony'] }),
+      ],
+      stoplistOf(),
+    );
+    // 'phony' (×2) beats 'Phony' (×1) — same canonical key, most-frequent original spelling wins.
+    expect(songs[0].displayName).toBe('phony');
+  });
+
+  it('breaks a display-name frequency tie toward the earliest carrier', () => {
+    const songs = groupMusicSongs(
+      [
+        video({ videoId: 'a', startedAt: '2026-01-01T00:00:00Z', tags: ['cover', 'KING'] }),
+        video({ videoId: 'b', startedAt: '2026-02-01T00:00:00Z', tags: ['cover', 'king'] }),
+      ],
+      stoplistOf(),
+    );
+    // 1–1 tie → the spelling on the chronologically earliest video ('KING') wins.
+    expect(songs[0].displayName).toBe('KING');
+  });
+
+  it('lets a video with two distinct song tags join both groups (matches the catalog)', () => {
+    const songs = groupMusicSongs(
+      [video({ videoId: 'a', tags: ['cover', 'メドレーA', 'メドレーB'], viewCount: 50 })],
+      stoplistOf(),
+    );
+    expect(songs.map((s) => s.songKey).sort()).toEqual(
+      ['メドレーA', 'メドレーB'].map((t) => t.normalize('NFKC').toLowerCase()).sort(),
+    );
+    // The one video contributes to each group once (no intra-group double count).
+    for (const song of songs) {
+      expect(song.videoCount).toBe(1);
+      expect(song.totalViews).toBe(50);
+    }
+  });
+
+  it('orders groups by descending video count then key (deterministic, idempotent writes)', () => {
+    const songs = groupMusicSongs(
+      [
+        video({ videoId: 'a', tags: ['cover', 'zebra'] }),
+        video({ videoId: 'b', tags: ['cover', 'alpha'] }),
+        video({ videoId: 'c', tags: ['cover', 'alpha'] }),
+      ],
+      stoplistOf(),
+    );
+    expect(songs.map((s) => s.songKey)).toEqual(['alpha', 'zebra']); // alpha(2) before zebra(1)
+    expect(songs[0].videos.map((v) => v.videoId)).toEqual(['b', 'c']); // chronological within a group
+  });
+
+  it('returns an empty list for no videos', () => {
+    expect(groupMusicSongs([], stoplistOf())).toEqual([]);
+  });
+});
+
+/** Two history readings `days` apart for one video, gaining `gain` views. */
+function series(
+  videoId: string,
+  day0: string,
+  day1: string,
+  v0: number,
+  v1: number,
+): GrowthSample[] {
+  return [
+    { videoId, capturedAt: day0, viewCount: v0, likeCount: null, commentCount: null },
+    { videoId, capturedAt: day1, viewCount: v1, likeCount: null, commentCount: null },
+  ];
+}
+
+/** A minimal grouped song for ranking tests. */
+function song(songKey: string, videoIds: string[], startedAt: string): MusicSong {
+  return {
+    songKey,
+    displayName: songKey,
+    videoCount: videoIds.length,
+    talentCount: 1,
+    totalViews: 1000,
+    originalCount: 0,
+    coverCount: videoIds.length,
+    videos: videoIds.map((videoId) => ({
+      videoId,
+      hostId: 'pekora',
+      kind: 'cover' as const,
+      startedAt,
+      viewCount: 1000,
+    })),
+  };
+}
+
+describe('buildMusicRankings', () => {
+  const NOW = '2026-07-19T00:00:00.000Z';
+
+  it('ranks songs (never talents) by 7-day view growth, descending', () => {
+    const songs = [
+      song('big', ['b1'], '2026-01-01T00:00:00Z'),
+      song('small', ['s1'], '2026-01-01T00:00:00Z'),
+    ];
+    const samplesByVideo = new Map<string, GrowthSample[]>([
+      ['b1', series('b1', '2026-07-12T00:00:00Z', '2026-07-19T00:00:00Z', 1000, 6000)], // +5000
+      ['s1', series('s1', '2026-07-12T00:00:00Z', '2026-07-19T00:00:00Z', 1000, 1500)], // +500
+    ]);
+
+    const { rising7d } = buildMusicRankings({
+      songs,
+      samplesByVideo,
+      observationStart: '2026-06-01T00:00:00Z',
+      nowIso: NOW,
+    });
+
+    expect(rising7d.map((e) => e.songKey)).toEqual(['big', 'small']);
+    expect(rising7d[0].viewsGained).toBe(5000);
+    // Songs-only: no talent identifier is present on a ranking entry.
+    expect(rising7d[0]).not.toHaveProperty('talentId');
+  });
+
+  it('excludes songs with no honest growth (no history, or a non-positive delta)', () => {
+    const songs = [
+      song('nohist', ['n1'], '2026-01-01T00:00:00Z'),
+      song('flat', ['f1'], '2026-01-01T00:00:00Z'),
+    ];
+    const samplesByVideo = new Map<string, GrowthSample[]>([
+      // No entry for n1 → no history at all.
+      ['f1', series('f1', '2026-07-12T00:00:00Z', '2026-07-19T00:00:00Z', 1000, 1000)], // +0
+    ]);
+
+    const { rising7d, rising30d } = buildMusicRankings({
+      songs,
+      samplesByVideo,
+      observationStart: null,
+      nowIso: NOW,
+    });
+    expect(rising7d).toEqual([]);
+    expect(rising30d).toEqual([]);
+  });
+
+  it('surfaces new arrivals by debut recency, newest first, and carries observationStart', () => {
+    const songs = [
+      song('fresh', ['fr1'], '2026-07-15T00:00:00Z'), // within 30d of NOW
+      song('recent', ['rc1'], '2026-07-01T00:00:00Z'), // within 30d
+      song('old', ['ol1'], '2026-01-01T00:00:00Z'), // > 30d ago
+    ];
+
+    const { newArrivals, observationStart } = buildMusicRankings({
+      songs,
+      samplesByVideo: new Map(),
+      observationStart: '2026-06-02T12:00:00Z',
+      nowIso: NOW,
+    });
+
+    expect(newArrivals.map((e) => e.songKey)).toEqual(['fresh', 'recent']); // 'old' excluded
+    expect(observationStart).toBe('2026-06-02T12:00:00Z');
+  });
+
+  it('uses the earliest version as a song debut (chronological refs)', () => {
+    const s = song('multi', ['v1', 'v2'], '2026-07-16T00:00:00Z');
+    // Refs are chrono-sorted by the grouper; debut = videos[0].startedAt.
+    const { newArrivals } = buildMusicRankings({
+      songs: [s],
+      samplesByVideo: new Map(),
+      observationStart: null,
+      nowIso: NOW,
+    });
+    expect(newArrivals[0].startedAt).toBe('2026-07-16T00:00:00Z');
+  });
+
+  it('caps each board at the top-N', () => {
+    const songs = Array.from({ length: DEFAULT_TOP_N + 5 }, (_, i) =>
+      song(`s${String(i).padStart(2, '0')}`, [`v${i}`], '2026-07-18T00:00:00Z'),
+    );
+    const { newArrivals } = buildMusicRankings(
+      { songs, samplesByVideo: new Map(), observationStart: null, nowIso: NOW },
+      { topN: DEFAULT_TOP_N },
+    );
+    expect(newArrivals).toHaveLength(DEFAULT_TOP_N);
+  });
+
+  it('returns empty boards for empty inputs (the pre-history reality)', () => {
+    const payload = buildMusicRankings({
+      songs: [],
+      samplesByVideo: new Map(),
+      observationStart: null,
+      nowIso: NOW,
+    });
+    expect(payload).toMatchObject({
+      metric: 'music_rankings',
+      rising7d: [],
+      rising30d: [],
+      newArrivals: [],
+      observationStart: null,
+      topN: DEFAULT_TOP_N,
+      newArrivalWindowDays: DEFAULT_NEW_ARRIVAL_DAYS,
+    });
+  });
+});

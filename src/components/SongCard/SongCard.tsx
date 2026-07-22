@@ -1,9 +1,14 @@
 import Link from 'next/link';
 
+import {
+  AnniversaryBadges,
+  type AnniversaryLabels,
+} from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
-import type { MusicKind } from '@/domain/music';
+import type { MusicDisplayKind } from '@/domain/music';
 import { musicTalentPath, songHubHref } from '@/domain/music-url';
+import type { AnniversaryBadge } from '@/domain/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -32,7 +37,7 @@ export interface SongCardData {
   /** YouTube video id. */
   id: string;
   title: string;
-  kind: MusicKind;
+  kind: MusicDisplayKind;
   /** Locale-resolved host display name. */
   talentName: string;
   /**
@@ -53,6 +58,8 @@ export interface SongCardData {
   songKey: string | null;
   /** Catalog-wide count of videos sharing `songKey` (self included). */
   coverCount: number;
+  /** Celebration badges (issue #175); derived on the page. Absent → none shown. */
+  badges?: readonly AnniversaryBadge[];
 }
 
 export interface SongCardProps {
@@ -61,6 +68,8 @@ export interface SongCardProps {
   locale?: Locale;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: SongCardLabels;
+  /** Anniversary/milestone badge strings (issue #175). */
+  anniversaryLabels?: AnniversaryLabels;
   /** Preload the thumbnail (first grid row only). */
   priority?: boolean;
   className?: string;
@@ -69,6 +78,7 @@ export interface SongCardProps {
 export const DEFAULT_LABELS: SongCardLabels = {
   cover: 'Cover',
   original: 'Original song',
+  dance: 'Dance cover',
   views: 'Views',
   likes: 'Likes',
   comments: 'Comments',
@@ -77,12 +87,14 @@ export const DEFAULT_LABELS: SongCardLabels = {
 };
 
 /**
- * Kind-badge tints (cover=sky, original=amber) — shared with the song hub's
- * lineage cards (issue #156) so the two surfaces can never drift apart.
+ * Kind-badge tints (cover=sky, original=amber, dance=rose) — shared with the song
+ * hub's lineage cards (issue #156) so the two surfaces can never drift apart. `dance`
+ * (踊ってみた, #187) is tinted distinctly so it reads apart from a sung cover.
  */
-export const KIND_BADGE: Record<MusicKind, string> = {
+export const KIND_BADGE: Record<MusicDisplayKind, string> = {
   cover: 'bg-sky-300/15 text-sky-300',
   original: 'bg-amber-300/15 text-amber-300',
+  dance: 'bg-rose-300/15 text-rose-300',
 };
 
 function formatCount(value: number, locale: Locale): string {
@@ -174,6 +186,7 @@ export function SongCard({
   video,
   locale = 'en',
   labels = DEFAULT_LABELS,
+  anniversaryLabels,
   priority = false,
   className,
 }: SongCardProps) {
@@ -210,7 +223,7 @@ export function SongCard({
             )}
             data-testid={`song-card-kind-${video.id}`}
           >
-            {video.kind === 'original' ? labels.original : labels.cover}
+            {labels[video.kind]}
           </span>
           <span className="text-white/45">
             {formatMusicDate(video.startedAt, locale)}
@@ -218,6 +231,10 @@ export function SongCard({
             {formatMinutes(video.durationMin)}
           </span>
         </p>
+
+        {video.badges && video.badges.length > 0 && (
+          <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
+        )}
 
         <p className="flex items-center gap-1.5 text-xs text-white/55">
           <span
