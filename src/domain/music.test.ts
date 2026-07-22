@@ -395,6 +395,11 @@ describe('song-tag stoplist', () => {
       songTagsOf(makeVideo({ tags: ['original', 'animation', 'Outfit Reveal'] }), stoplist),
     ).toEqual([]);
     expect(songTagsOf(makeVideo({ tags: ['original', 'anniversary'] }), stoplist)).toEqual([]);
+    // Announcement shorts: "【新MV公開中！】…『LOAD』" — with the unit name and
+    // the announcement word both stopped, the real title survives alone.
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'FLOW GLOW', 'LOAD', '新MV公開中!'] }), stoplist),
+    ).toEqual(['LOAD']);
     // FUWAMOCO is a duo name — the roster only carries Fuwawa/Mococo, so the
     // stoplist itself must stop it. The sibling tag is the real title.
     expect(

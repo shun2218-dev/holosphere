@@ -377,6 +377,8 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   'anniversary',
   '推しカメラ',
   '歌番組',
+  '新mv公開中!',
+  '歌ってみたショート',
   // Unit/group names: the roster stoplist covers individual talents only
   // (FUWAMOCO's roster rows are Fuwawa/Mococo), so duo and generation names
   // fall through to the song-name slot and mint fake hubs (#199).
