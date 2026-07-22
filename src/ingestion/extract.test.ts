@@ -40,6 +40,12 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('animation\n      works that are not a song release');
   });
 
+  it('excludes reveal/announcement streams that merely premiere a song (#216)', () => {
+    expect(prompt).toContain('outfit/costume reveal (お披露目)');
+    expect(prompt).toContain('PREMIERED or played during the stream');
+    expect(prompt).toContain('the stream itself is not the release');
+  });
+
   it('excludes BGM/OST compilations but keeps sung medleys (#203)', () => {
     expect(prompt).toContain('BGM / study-mix / OST compilations');
     expect(prompt).toContain('作業用BGM');
