@@ -373,4 +373,37 @@ describe('song-tag stoplist', () => {
   it('stops romanized and JP talent names alike', () => {
     expect(songTagsOf(makeVideo({ tags: ['Gawr Gura', '星街すいせい'] }), stoplist)).toEqual([]);
   });
+
+  // #199 — the fake "animation" hub: format words in the song-name slot must
+  // be stopped so the sibling tag (the real title) wins the grouping.
+  it('stops release-format markers, leaving the sibling song title (#199)', () => {
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'animation', 'Smol Adventures'] }), stoplist),
+    ).toEqual(['Smol Adventures']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'ファッションビート', 'Animation MV'] }), stoplist),
+    ).toEqual(['ファッションビート']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Way 2 U', 'Original Song MV'] }), stoplist),
+    ).toEqual(['Way 2 U']);
+  });
+
+  it('stops occasion words and unit names that are not in the roster (#199)', () => {
+    // A video whose only non-category tags are format words becomes songless —
+    // catalog-listed, no hub link — rather than grouping under a fake title.
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'animation', 'Outfit Reveal'] }), stoplist),
+    ).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'anniversary'] }), stoplist)).toEqual([]);
+    // FUWAMOCO is a duo name — the roster only carries Fuwawa/Mococo, so the
+    // stoplist itself must stop it. The sibling tag is the real title.
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Lifetime Showtime', 'FUWAMOCO'] }), stoplist),
+    ).toEqual(['Lifetime Showtime']);
+  });
+
+  it('does not stop real titles that resemble format words (exact match only)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'ANIMA'] }), stoplist)).toEqual(['ANIMA']);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'Animal'] }), stoplist)).toEqual(['Animal']);
+  });
 });

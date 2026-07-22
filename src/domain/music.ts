@@ -330,6 +330,13 @@ export function buildFacetCounts(
  * names (measured co-occurrence: 歌ってみた 334, 踊ってみた 205, dance 142,
  * MV 137…). Category tags are stopped separately via `STREAM_CATEGORIES`-style
  * entries passed by the caller; this list is the residue the categories miss.
+ *
+ * Every entry is verified against the local PROD-restored DB before joining
+ * the list: on each carrying video the *real* song name is a different tag
+ * (or there is genuinely no single song), so stopping the entry can only
+ * improve grouping — it never erases a legitimate title (issue #199 records
+ * the audit). Matching is exact (via `normalizeForSearch`), so near-misses
+ * like the real songs "ANIMA" or "Animal" are unaffected by "anime".
  */
 export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   '歌ってみた',
@@ -347,6 +354,36 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   'live',
   'ライブ',
   '3dライブ',
+  // Release-format markers that leaked into the song-name slot (#199): the
+  // measured uses all carry the actual title as a sibling tag ("【Animation MV】
+  // ファッションビート" → tags ["original","ファッションビート","Animation MV"]).
+  'animation',
+  'animation mv',
+  'anime mv',
+  'anime',
+  'アニメ',
+  'anime song',
+  'anime songs',
+  'official music video',
+  'original mv',
+  'original song mv',
+  'オリジナルmv',
+  'オリジナルソング',
+  'オリジナル楽曲',
+  'ときのそらオリジナル楽曲',
+  // Occasion/format words the classifier used as sub-tags on music-adjacent
+  // videos — descriptions of the video, never titles of a song (#199).
+  'outfit reveal',
+  'anniversary',
+  '推しカメラ',
+  '歌番組',
+  // Unit/group names: the roster stoplist covers individual talents only
+  // (FUWAMOCO's roster rows are Fuwawa/Mococo), so duo and generation names
+  // fall through to the song-name slot and mint fake hubs (#199).
+  'fuwamoco',
+  'soraz',
+  'regloss',
+  'flow glow',
 ];
 
 /**
