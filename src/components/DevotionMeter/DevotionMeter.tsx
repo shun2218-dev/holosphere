@@ -94,20 +94,26 @@ const CONVERSATION_HEX = '#22d3ee';
 const WARMTH_FULL = 0.08;
 const CONVERSATION_FULL = 0.015;
 
-/** Deterministic spark positions for the buzz texture (viewBox 100×44); no RNG → stable SSR. */
-const SPARKS: ReadonlyArray<{ cx: number; cy: number; r: number }> = [
-  { cx: 12, cy: 30, r: 1.6 },
-  { cx: 22, cy: 14, r: 2.4 },
-  { cx: 30, cy: 34, r: 1.8 },
-  { cx: 39, cy: 20, r: 2.8 },
-  { cx: 47, cy: 9, r: 1.5 },
-  { cx: 50, cy: 32, r: 2.2 },
-  { cx: 58, cy: 22, r: 3 },
-  { cx: 66, cy: 12, r: 1.7 },
-  { cx: 69, cy: 34, r: 2.3 },
-  { cx: 77, cy: 25, r: 2.6 },
-  { cx: 85, cy: 15, r: 1.9 },
-  { cx: 90, cy: 33, r: 2.1 },
+/**
+ * Deterministic spark positions for the buzz texture; no RNG → stable SSR.
+ * `x`/`y` are percentages of the tile (so the scatter fills any tile size), and `d`
+ * is the dot diameter in px — rendered as absolutely-positioned round divs so the
+ * dots stay **perfectly circular** regardless of the tile's aspect ratio (a stretched
+ * SVG would squash them into ellipses).
+ */
+const SPARKS: ReadonlyArray<{ x: number; y: number; d: number }> = [
+  { x: 12, y: 68, d: 10 },
+  { x: 22, y: 32, d: 15 },
+  { x: 30, y: 77, d: 11 },
+  { x: 39, y: 45, d: 17 },
+  { x: 47, y: 20, d: 9 },
+  { x: 50, y: 73, d: 14 },
+  { x: 58, y: 50, d: 18 },
+  { x: 66, y: 27, d: 11 },
+  { x: 69, y: 77, d: 14 },
+  { x: 77, y: 57, d: 16 },
+  { x: 85, y: 34, d: 12 },
+  { x: 90, y: 75, d: 13 },
 ];
 
 /** Replace `{token}` placeholders in a dictionary string. */
@@ -212,23 +218,23 @@ function ConversationTile({
       data-testid="devotion-conversation"
     >
       {value !== null && (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 44"
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full"
-        >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           {SPARKS.map((s, i) => (
-            <circle
-              key={`${s.cx}-${s.cy}`}
-              cx={s.cx}
-              cy={s.cy}
-              r={s.r}
-              fill={CONVERSATION_HEX}
-              opacity={i < litCount ? 0.55 : 0.12}
+            <span
+              key={`${s.x}-${s.y}`}
+              className="absolute rounded-full"
+              style={{
+                left: `${s.x}%`,
+                top: `${s.y}%`,
+                width: `${s.d}px`,
+                height: `${s.d}px`,
+                transform: 'translate(-50%, -50%)',
+                backgroundColor: CONVERSATION_HEX,
+                opacity: i < litCount ? 0.55 : 0.12,
+              }}
             />
           ))}
-        </svg>
+        </div>
       )}
       <div className="relative flex flex-col gap-0.5">
         <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-cyan-200/80">
@@ -290,33 +296,46 @@ function TrendSparkline({ trend, labels }: { trend: DevotionTrend; labels: Devot
           </span>
         )}
       </div>
-      <svg
-        role="img"
-        aria-label={ariaLabel}
-        viewBox={`0 0 ${geo.width} ${geo.height}`}
-        preserveAspectRatio="none"
-        className="block h-12 w-full"
-        data-testid="devotion-trend-svg"
-      >
-        {geo.areas.map((d) => (
-          <path key={`a-${d}`} d={d} fill="rgba(232, 121, 249, 0.18)" stroke="none" />
-        ))}
-        {geo.lines.map((d) => (
-          <path
-            key={`l-${d}`}
-            d={d}
-            fill="none"
-            stroke="#e879f9"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
+      {/* The line/area fill the full width (a sparkline is meant to stretch), but the
+          endpoint marker is an absolutely-positioned round div so it stays a true circle
+          instead of being squashed into an ellipse by the horizontal stretch. */}
+      <div className="relative h-12 w-full">
+        <svg
+          role="img"
+          aria-label={ariaLabel}
+          viewBox={`0 0 ${geo.width} ${geo.height}`}
+          preserveAspectRatio="none"
+          className="block h-full w-full"
+          data-testid="devotion-trend-svg"
+        >
+          {geo.areas.map((d) => (
+            <path key={`a-${d}`} d={d} fill="rgba(232, 121, 249, 0.18)" stroke="none" />
+          ))}
+          {geo.lines.map((d) => (
+            <path
+              key={`l-${d}`}
+              d={d}
+              fill="none"
+              stroke="#e879f9"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
         {geo.endPoint && (
-          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill="#e879f9" stroke="#0b0b14" />
+          <span
+            aria-hidden="true"
+            className="absolute h-2 w-2 rounded-full bg-[#e879f9] ring-2 ring-[#0b0b14]"
+            style={{
+              left: `${(geo.endPoint.x / geo.width) * 100}%`,
+              top: `${(geo.endPoint.y / geo.height) * 100}%`,
+              transform: 'translate(-50%, -50%)',
+            }}
+          />
         )}
-      </svg>
+      </div>
     </div>
   );
 }
