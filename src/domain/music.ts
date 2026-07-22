@@ -420,6 +420,15 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   'fancam ver.',
   'anya fancam ver.',
   'new cover | フルver.公開中!',
+  // BGM/soundtrack format words (#211) — work-BGM compilations and OSTs in the
+  // song-name slot. 作業用BGM arrives via BOTH routes (LLM raw output and the
+  // bracket-series append); BGM / Original Soundtrack are LLM-raw. Audited like
+  // #209: the one carrier with a real title keeps it as a sibling (感触), the
+  // rest are compilations with no single song. GHOST / Lost my music are real
+  // songs and unaffected (exact match).
+  '作業用bgm',
+  'bgm',
+  'original soundtrack',
 ];
 
 /**

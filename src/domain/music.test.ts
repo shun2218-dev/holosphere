@@ -452,4 +452,23 @@ describe('song-tag stoplist', () => {
     ]);
     expect(songTagsOf(makeVideo({ tags: ['cover', 'アイドル'] }), stoplist)).toEqual(['アイドル']);
   });
+
+  // #211 — the fake "作業用BGM" hub: work-BGM / OST format words in the
+  // song-name slot (via LLM raw output AND the bracket-series append alike).
+  it('stops BGM/OST format words, leaving the sibling title (#211)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['original', '感触', '作業用BGM'] }), stoplist)).toEqual([
+      '感触',
+    ]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'BGM'] }), stoplist)).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'Original Soundtrack'] }), stoplist)).toEqual(
+      [],
+    );
+  });
+
+  it('does not stop real titles containing BGM-adjacent words (#211 exact match)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'GHOST'] }), stoplist)).toEqual(['GHOST']);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'Lost my music'] }), stoplist)).toEqual([
+      'Lost my music',
+    ]);
+  });
 });
