@@ -53,6 +53,8 @@
  * no amount of normalisation can bridge (`マイクラ` ≡ `マインクラフト`).
  */
 
+import { songKeyFromTag } from '@/domain/song-key';
+
 /** 【…】 and ［…］ — the two Japanese bracket pairs that fence event/series names. */
 const BRACKET_PATTERNS: readonly RegExp[] = [/【(.*?)】/g, /［(.*?)］/g];
 
@@ -256,6 +258,41 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     canonical: 'Cooking',
     aliases: ['クッキング', '料理'],
   },
+  // ---- Song titles (epic #198, issue #200) --------------------------------
+  // The same folding serves song-name tags: the extraction model sometimes
+  // romanizes a title, drifts between kana spellings, or tags a song by its
+  // hook lyric instead of its official name — splitting one song's hub into
+  // several. Curated, high-confidence clusters only; every alias below was
+  // verified against the corpus (each alias's videos are the same song as the
+  // canonical's). None carry version tokens, so `isSafeToMerge` never vetoes.
+  {
+    // フレデリック「オドループ」。「踊ってない夜を知らない」はサビの歌詞であって
+    // 曲名ではない(#198 のユーザー報告の実例)。
+    canonical: 'オドループ',
+    aliases: ['Odorupu', 'Oddloop', '踊ってない夜を知らない'],
+  },
+  {
+    // ツミキ「フォニイ」。小書きィの表記ゆれ+英題ローマ字化。
+    canonical: 'フォニイ',
+    aliases: ['フォニィ', 'Phony'],
+  },
+  {
+    canonical: 'ビビデバ',
+    aliases: ['Bibideba'],
+  },
+  {
+    canonical: '強風オールバック',
+    aliases: ['Kyoufuu All Back'],
+  },
+  {
+    // YOASOBI「アイドル」— corpus-measured: every `IDOL` tag use is this song.
+    canonical: 'アイドル',
+    aliases: ['IDOL'],
+  },
+  {
+    canonical: 'きゅうくらりん',
+    aliases: ['Kyu-kurarin'],
+  },
 ];
 
 /** normalizeTagKey(alias|canonical) → canonical spelling. */
@@ -264,6 +301,22 @@ for (const group of SYNONYM_GROUPS) {
   SYNONYM_LOOKUP.set(normalizeTagKey(group.canonical), group.canonical);
   for (const alias of group.aliases) {
     SYNONYM_LOOKUP.set(normalizeTagKey(alias), group.canonical);
+  }
+}
+
+/**
+ * songKeyFromTag(alias|canonical) → canonical spelling. A parallel lookup in
+ * *song-key* space (#200): a song-hub URL segment has already been through
+ * `songKeyFromTag`, which folds spaces to hyphens — so a multi-word alias like
+ * `Kyoufuu All Back` arrives as `kyoufuu-all-back` and can never match the
+ * whitespace-stripped `normalizeTagKey` form. Keying by the URL codec itself
+ * makes previously shared alias URLs resolvable.
+ */
+const SONG_KEY_SYNONYM_LOOKUP = new Map<string, string>();
+for (const group of SYNONYM_GROUPS) {
+  SONG_KEY_SYNONYM_LOOKUP.set(songKeyFromTag(group.canonical), group.canonical);
+  for (const alias of group.aliases) {
+    SONG_KEY_SYNONYM_LOOKUP.set(songKeyFromTag(alias), group.canonical);
   }
 }
 
@@ -277,6 +330,17 @@ for (const group of SYNONYM_GROUPS) {
 export function canonicalizeTag(tag: string): string {
   const cleaned = tag.normalize('NFKC').trim();
   return SYNONYM_LOOKUP.get(normalizeTagKey(cleaned)) ?? cleaned;
+}
+
+/**
+ * Resolve a decoded song-hub URL segment (or tag) through the synonym seed in
+ * song-key space (#200). Unlike {@link canonicalizeTag}, this matches even when
+ * the input already went through `songKeyFromTag`'s space→hyphen folding
+ * (`kyoufuu-all-back` → `強風オールバック`). Falls back to the tag-space lookup,
+ * then to the input unchanged — a no-op for anything outside the seed.
+ */
+export function canonicalTagForSongKey(tag: string): string {
+  return SONG_KEY_SYNONYM_LOOKUP.get(songKeyFromTag(tag)) ?? canonicalizeTag(tag);
 }
 
 /**
