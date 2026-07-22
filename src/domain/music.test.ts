@@ -411,4 +411,45 @@ describe('song-tag stoplist', () => {
     expect(songTagsOf(makeVideo({ tags: ['cover', 'ANIMA'] }), stoplist)).toEqual(['ANIMA']);
     expect(songTagsOf(makeVideo({ tags: ['cover', 'Animal'] }), stoplist)).toEqual(['Animal']);
   });
+
+  // #209 — the fake "手書き" hub: bracket-series strings appended by
+  // normalize-tags (【手書き】, 【Official MV】…) reach the song-name slot on
+  // music-category videos; the format-word population must be stopped.
+  it('stops normalization-added format markers, leaving the sibling title (#209)', () => {
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'さよならを言わなきゃ', '手書き'] }), stoplist),
+    ).toEqual(['さよならを言わなきゃ']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Ring my name', 'Official MV'] }), stoplist),
+    ).toEqual(['Ring my name']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['cover', 'Suki Suki Daisuki', 'Cover MV'] }), stoplist),
+    ).toEqual(['Suki Suki Daisuki']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'ブタサンダー', 'アニメMV'] }), stoplist),
+    ).toEqual(['ブタサンダー']);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'プロポーズ', 'アカペラ'] }), stoplist)).toEqual([
+      'プロポーズ',
+    ]);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Reflection', '1st ALBUM収録曲'] }), stoplist),
+    ).toEqual(['Reflection']);
+  });
+
+  it('leaves a video songless rather than minting a fake-format hub (#209)', () => {
+    // 【新曲】 announcement short with no title tag — catalog-listed, no hub.
+    expect(songTagsOf(makeVideo({ tags: ['original', '新曲'] }), stoplist)).toEqual([]);
+    expect(
+      songTagsOf(makeVideo({ tags: ['shorts', 'cover', '歌って踊ってみた'] }), stoplist),
+    ).toEqual([]);
+  });
+
+  it('does not stop bracket-discovered REAL song titles (#209 non-goal)', () => {
+    // The same normalize-tags step also appends genuine titles — they must
+    // keep minting hubs (the whole point of the series machinery).
+    expect(songTagsOf(makeVideo({ tags: ['cover', '爆ラブ+ケミストリー'] }), stoplist)).toEqual([
+      '爆ラブ+ケミストリー',
+    ]);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'アイドル'] }), stoplist)).toEqual(['アイドル']);
+  });
 });
