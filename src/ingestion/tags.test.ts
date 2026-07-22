@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { songKeyFromTag, tagFromSongKey } from '@/domain/song-key';
 import { STREAM_CATEGORIES } from '@/domain/tags';
 
 import {
   applyNormalization,
   buildAliasMap,
   canonicalizeTag,
+  canonicalTagForSongKey,
   extractBracketTags,
   extractVersionTokens,
   isAddableSeries,
@@ -163,6 +165,45 @@ describe('canonicalizeTag', () => {
       expect(canonicalizeTag(alias)).toBe(canonical);
       expect(canonicalizeTag(canonical)).toBe(canonical);
     }
+  });
+
+  it('folds song-title aliases — romanizations, kana drift, and lyric mis-titles (#200)', () => {
+    const cases: [string, string][] = [
+      ['Odorupu', 'オドループ'],
+      ['Oddloop', 'オドループ'],
+      // The hook lyric the model used as a title (user-reported split).
+      ['踊ってない夜を知らない', 'オドループ'],
+      ['フォニィ', 'フォニイ'],
+      ['Phony', 'フォニイ'],
+      ['Bibideba', 'ビビデバ'],
+      ['Kyoufuu All Back', '強風オールバック'],
+      ['IDOL', 'アイドル'],
+      ['Kyu-kurarin', 'きゅうくらりん'],
+    ];
+    for (const [alias, canonical] of cases) {
+      expect(canonicalizeTag(alias)).toBe(canonical);
+      expect(canonicalizeTag(canonical)).toBe(canonical);
+      // No song cluster carries version tokens, so the merge guard never vetoes.
+      expect(isSafeToMerge(alias, canonical)).toBe(true);
+    }
+  });
+
+  it('resolves alias song-hub URL segments to the canonical key (#200)', () => {
+    // Mirrors the hub page's composition: decode the URL segment, canonicalize,
+    // re-key. Old links shared under an alias spelling land on the canonical hub.
+    const resolve = (segment: string): string | null => {
+      const requested = tagFromSongKey(segment);
+      return requested === null ? null : songKeyFromTag(canonicalTagForSongKey(requested));
+    };
+    expect(resolve(encodeURIComponent('踊ってない夜を知らない'))).toBe('オドループ');
+    expect(resolve('odorupu')).toBe('オドループ');
+    expect(resolve('phony')).toBe('フォニイ');
+    // Multi-word alias: the segment is already space→hyphen folded, which the
+    // tag-space lookup can't match — the key-space lookup must.
+    expect(resolve('kyoufuu-all-back')).toBe('強風オールバック');
+    // Non-alias keys are fixed points — no redirect loop.
+    expect(resolve(encodeURIComponent('オドループ'))).toBe('オドループ');
+    expect(resolve('stellar-stellar')).toBe('stellar-stellar');
   });
 
   it('keeps the abbreviated モンハンワールド unmapped (distinct from the full katakana)', () => {
