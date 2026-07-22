@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import {
@@ -27,7 +27,7 @@ import {
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/music-url';
 import { anniversaryBadges } from '@/domain/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song-hub';
-import { tagFromSongKey } from '@/domain/song-key';
+import { songKeyFromTag, tagFromSongKey } from '@/domain/song-key';
 import { buildLineage, pioneerOf } from '@/domain/song-lineage';
 import { STREAM_CATEGORIES } from '@/domain/tags';
 import { BRANCH_LABELS } from '@/domain/types';
@@ -35,7 +35,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
@@ -57,11 +57,21 @@ const UNKNOWN_TALENT_COLOR = '#a1a1aa';
  */
 async function resolveSongHub(rawSongKey: string): Promise<{
   key: string;
+  /** The key as requested — differs from `key` when the URL used an alias spelling. */
+  requestedKey: string;
   hub: SongHub;
   roster: Awaited<ReturnType<typeof getTalents>>;
   statsAsOf: string | null;
 } | null> {
-  const key = tagFromSongKey(rawSongKey);
+  const requestedKey = tagFromSongKey(rawSongKey);
+  if (!requestedKey) return null;
+  // Alias-aware resolution (#200): a key derived from a known alias spelling
+  // (romanization `odorupu`, kana drift `フォニィ`, a lyric mis-title
+  // `踊ってない夜を知らない`) resolves to the canonical song's hub, so URLs
+  // shared before the DB-level fold keep working. `canonicalTagForSongKey`
+  // matches in song-key space (hyphenated multi-word aliases included) and is
+  // a no-op for anything outside the curated synonym seed.
+  const key = songKeyFromTag(canonicalTagForSongKey(requestedKey));
   if (!key) return null;
 
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
@@ -77,7 +87,7 @@ async function resolveSongHub(rawSongKey: string): Promise<{
 
   const hub = collectSongHub(catalog.videos, stoplist, key);
   if (!hub) return null;
-  return { key, hub, roster, statsAsOf: catalog.statsAsOf };
+  return { key, requestedKey, hub, roster, statsAsOf: catalog.statsAsOf };
 }
 
 /** "1 cover" / "{n} covers" — the dictionary's own singular/plural pair. */
@@ -198,9 +208,16 @@ async function SongHubContent({ params, searchParams }: PageProps) {
 
   const resolved = await resolveSongHub(songKey);
   if (!resolved) notFound();
-  const { key, hub, roster, statsAsOf } = resolved;
+  const { key, requestedKey, hub, roster, statsAsOf } = resolved;
 
   const view = parseSongHubSearchParams(await searchParams);
+
+  // An alias URL is served at its canonical address instead (#200): one hub,
+  // one public URL — search engines and shared links converge on the
+  // canonical key. 308 keeps the view params via `songHubHref`.
+  if (key !== requestedKey) {
+    permanentRedirect(songHubHref(locale, key, view));
+  }
 
   // ---- Visibility (Shorts/karaoke, catalog semantics) --------------------
   // The key's *existence* is filter-independent (an all-Shorts song is a valid
