@@ -153,7 +153,10 @@ Return JSON with two fields:
       released sung-cover (歌ってみた) video; "original" means a released
       original-SONG video (MV, official audio, a live cut of that song). Do NOT
       use them for announcements/告知, anniversary/記念 or milestone celebration
-      streams, chat ABOUT music, making-of / after-talk videos, animation
+      streams, outfit/costume reveal (お披露目) or announcement streams — even
+      when a new song or 歌ってみた is PREMIERED or played during the stream,
+      the stream itself is not the release — chat ABOUT music, making-of /
+      after-talk videos, animation
       works that are not a song release, or BGM / study-mix / OST compilations
       that just play existing tracks (作業用BGM etc. — even of the talent's own
       songs) — categorise those by what they ARE ("other", "chatting", …) with
