@@ -11,6 +11,33 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-07-22
+
+**Music tagging accuracy — fake-hub hotfix.** Two same-day user reports of song
+hubs minted from format words. A new leak route was identified: the
+`normalize-tags` recurring-bracket-series step appends title-bracket strings
+(【手書き】, 【Official MV】…) to `tags` — invisible to the song-tag stoplist,
+which only knew the curated `KNOWN_SERIES`. On `cover`/`original` videos those
+strings fell into the song-name slot and minted fake hubs. Data-only fix at the
+domain layer; no migration. The pre-#206 *category* misclassifications surfaced
+by the same reports (chat streams tagged `cover`, compilations tagged
+`original`) are out of scope here and tracked for the phase-2 re-extraction
+harness (#203).
+
+### Fixed
+
+- **Fake song hubs from format words** (#209 → #210, #211 → #212) — 29 audited
+  entries added to `NON_SONG_FORMAT_TAGS`: the reported 手書き family and
+  作業用BGM/BGM/OST words, plus the recurring bracket-series markers
+  (Official MV, Cover MV, アニメMV, ORIGINAL SONG+MV, Short Cover, アカペラ
+  family, ALBUM収録曲 family, 新曲, FANCAM VER., 歌って踊ってみた, …), which
+  also retires the `Official MV` leak carried over from v1.15.0. Every entry
+  was machine-verified against a PROD-restored DB: 31+ music rows lose only a
+  bogus song tag, and no real song title is erased (near-misses like GHOST,
+  Lost my music, and bracket-discovered genuine titles such as
+  爆ラブ＋ケミストリー keep their hubs). Fake hubs disappear on the next
+  nightly `refresh-analytics` run after deploy.
+
 ## [1.15.0] - 2026-07-22
 
 **Music tagging accuracy, phase 1** (epic #198) — three user-reported data-quality
@@ -888,7 +915,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.15.1...HEAD
+[1.15.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.1
 [1.15.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.0
 [1.14.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.14.0
 [1.13.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.13.0
