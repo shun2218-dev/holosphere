@@ -11,6 +11,49 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-07-22
+
+**Music tagging accuracy, phase 1** (epic #198) — three user-reported data-quality
+defects on the music pages traced to one root cause: both music-page membership
+and song-hub grouping trust the ingestion-time classifier's tags unverified. This
+release ships the deterministic half of the fix (the classification-rerun
+backfill follows as phase 2, #189/#203). No migration; the companion data
+operations (`normalize-tags` fold + a 4-row spot fix) were already applied to
+production directly (#202).
+
+### Added
+
+- **Song-title alias folding** (#200) — curated song clusters in the existing
+  synonym seed merge hubs the classifier had split across spellings: オドループ
+  absorbs its romanizations *and* the lyric mis-title 「踊ってない夜を知らない」;
+  フォニイ, ビビデバ, 強風オールバック, アイドル (`IDOL`), きゅうくらりん fold
+  likewise. A new song-key-space lookup (`canonicalTagForSongKey`) resolves
+  alias URL segments — including hyphenated multi-word keys like
+  `kyoufuu-all-back` that the whitespace-stripped tag lookup structurally
+  misses — and the song hub 308-redirects them to the canonical URL, so
+  previously shared links keep working.
+
+### Changed
+
+- **Extraction prompt hardened for music** (#201) — `cover`/`original` are now
+  spelled out as *song-release* categories only (never announcements,
+  anniversary streams, chat about music, making-of videos, or animation works),
+  and the music sub-tag must be the song's *official title* — never a lyric
+  line or a format word, omitted when undeterminable. Validated against the
+  four reported mis-classifications (all corrected) with positive controls
+  preserved.
+
+### Fixed
+
+- **Fake song hubs from format words and unit names** (#199) — the song-tag
+  stoplist now stops release-format markers (`animation`, `Animation MV`,
+  `Official Music Video`, `オリジナルソング`…), occasion words (`anniversary`,
+  `推しカメラ`, `歌番組`…), and duo/generation names the talent roster cannot
+  cover (`FUWAMOCO`, `SorAZ`, `ReGLOSS`, `FLOW GLOW`). Every entry was audited
+  against the corpus: the real title is always a sibling tag, so grouping only
+  improves — the phantom `/music/songs/animation` hub 404s and its videos
+  regroup under their actual titles.
+
 ## [1.14.0] - 2026-07-22
 
 **The Music pages, phase 2 (“Should”)** — v1.13.0 shipped the music catalog, song
@@ -845,7 +888,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.0
 [1.14.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.14.0
 [1.13.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.13.0
 [1.12.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.12.0
