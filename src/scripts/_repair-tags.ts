@@ -20,34 +20,14 @@ import { STREAM_CATEGORIES } from '@/domain/tags';
 // Candidate population (Tier 1 signals)
 // --------------------------------------------------------------------------
 
-/**
- * Title phrases that self-announce a *song release* (not merely music-adjacent
- * content — dance/`MV`/`cover` alone match ホロライブ boilerplate and COVER Corp
- * credits and would balloon the candidate set ~10×). Shared literal list so the
- * SQL `~*` pattern and the unit-tested JS regex can never drift: both are the
- * same alternation of literals, a dialect-neutral regex subset.
- * Measured on the PROD-restored DB: 132 non-music rows carry one of these.
- */
-export const TITLE_MUSIC_SIGNALS: readonly string[] = [
-  '歌ってみた',
-  'うたってみた',
-  '歌みた',
-  'オリジナル曲',
-  'オリ曲',
-  'original song',
-  'official mv',
-  'official music video',
-];
-
-/** The shared alternation source — used verbatim by SQL `~*` and the JS regex. */
-export const TITLE_MUSIC_SIGNAL_PATTERN = TITLE_MUSIC_SIGNALS.join('|');
-
-const TITLE_MUSIC_SIGNAL_RE = new RegExp(TITLE_MUSIC_SIGNAL_PATTERN, 'i');
-
-/** True when a title self-announces a song release (false-negative candidate). */
-export function hasTitleMusicSignal(title: string): boolean {
-  return TITLE_MUSIC_SIGNAL_RE.test(title);
-}
+// The title release-signal vocabulary moved to `@/domain/music` so ingestion's
+// duration guard can share it (#218); re-exported here for the existing
+// harness/test import surface.
+export {
+  hasTitleMusicSignal,
+  TITLE_MUSIC_SIGNAL_PATTERN,
+  TITLE_MUSIC_SIGNALS,
+} from '@/domain/music';
 
 /**
  * Sub-tags that self-declare the video as a song release even though the

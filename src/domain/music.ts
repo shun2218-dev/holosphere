@@ -22,6 +22,7 @@
  *     (ruling D1).
  */
 
+import { STREAM_CATEGORIES } from './tags';
 import type { StreamKind } from './types';
 import { type BranchId, GENERATION_BRANCH, type Talent } from './types';
 
@@ -157,6 +158,72 @@ export function isDance(video: Pick<MusicVideo, 'tags' | 'title'>): boolean {
 export function songDisplayKindOf(video: Pick<MusicVideo, 'tags' | 'title'>): MusicDisplayKind {
   if (isDance(video)) return 'dance';
   return musicKindOf(video.tags) ?? 'cover';
+}
+
+/**
+ * Longest plausible runtime (minutes) for a released cover/original song video.
+ * Measured on the full corpus (#218): genuine single-song releases top out at
+ * 13 minutes, while every cover/original row at 15+ minutes is a karaoke live
+ * whose title carries an explicit release signal (歌ってみた …). A longer video
+ * WITHOUT such a signal is a stream ABOUT a song — typically betrayed only by
+ * the promo 楽曲配信リンク boilerplate in its description — never the release.
+ */
+export const SONG_RELEASE_MAX_DURATION_MIN = 14;
+
+/**
+ * Title phrases that self-announce a *song release* (not merely music-adjacent
+ * content — dance/`MV`/`cover` alone match ホロライブ boilerplate and COVER Corp
+ * credits and would over-match ~10×). Shared literal list so the repair
+ * harness's SQL `~*` pattern and the unit-tested JS regex can never drift: both
+ * are the same alternation of literals, a dialect-neutral regex subset.
+ * Measured on the PROD-restored DB: 132 non-music rows carry one of these.
+ * (Moved here from `scripts/_repair-tags` so ingestion can share it, #218.)
+ */
+export const TITLE_MUSIC_SIGNALS: readonly string[] = [
+  '歌ってみた',
+  'うたってみた',
+  '歌みた',
+  'オリジナル曲',
+  'オリ曲',
+  'original song',
+  'official mv',
+  'official music video',
+];
+
+/** The shared alternation source — used verbatim by SQL `~*` and the JS regex. */
+export const TITLE_MUSIC_SIGNAL_PATTERN = TITLE_MUSIC_SIGNALS.join('|');
+
+const TITLE_MUSIC_SIGNAL_RE = new RegExp(TITLE_MUSIC_SIGNAL_PATTERN, 'i');
+
+/** True when a title self-announces a song release. */
+export function hasTitleMusicSignal(title: string): boolean {
+  return TITLE_MUSIC_SIGNAL_RE.test(title);
+}
+
+const MUSIC_CATEGORY_SET: ReadonlySet<string> = new Set(MUSIC_CATEGORIES);
+const STREAM_CATEGORY_SET: ReadonlySet<string> = new Set(STREAM_CATEGORIES);
+
+/**
+ * Deterministic backstop for the LLM classifier (#218): a video longer than
+ * {@link SONG_RELEASE_MAX_DURATION_MIN} whose title does NOT self-announce a
+ * release cannot be a `cover`/`original` — the classifier latches onto song
+ * streaming-service links in description boilerplate and mislabels ordinary
+ * live streams. Strips the music categories from such a tag set (leaving all
+ * other tags intact) and falls back to `other` when no main category remains,
+ * so the result is always a valid tag set. Everything else passes through
+ * unchanged — short videos and title-signalled long karaoke are never touched.
+ */
+export function stripImplausibleMusicCategories(
+  tags: readonly string[],
+  video: { title: string; durationMin: number },
+): string[] {
+  if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
+  if (video.durationMin <= SONG_RELEASE_MAX_DURATION_MIN) return [...tags];
+  if (hasTitleMusicSignal(video.title)) return [...tags];
+
+  const stripped = tags.filter((tag) => !MUSIC_CATEGORY_SET.has(tag));
+  if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(tag))) stripped.push('other');
+  return stripped;
 }
 
 /**

@@ -11,6 +11,7 @@
  * Deliberately free of `server-only`/`@/db/client` so it runs in any context —
  * the Next.js server graph and standalone Node scripts (tsx) alike.
  */
+import { SONG_RELEASE_MAX_DURATION_MIN, stripImplausibleMusicCategories } from '@/domain/music';
 import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tags';
 
 import { HttpError, withRetry } from './retry';
@@ -34,10 +35,16 @@ const MAX_DESCRIPTION_CHARS = 4000;
  */
 const HARD_CAP_RETRY_SECONDS = 300;
 
-/** The video fields the prompt needs. Deterministic fields are not asked of the LLM. */
+/**
+ * The video fields the prompt needs. Deterministic fields are not asked of the
+ * LLM — but `durationMin` is HANDED TO it as structural evidence: without it the
+ * classifier has only title+description and mislabels ordinary long live streams
+ * as `cover`/`original` off the 楽曲配信リンク description boilerplate (#218).
+ */
 export interface ExtractInput {
   title: string;
   description: string;
+  durationMin: number;
 }
 
 /** The fuzzy metadata Gemini is responsible for. */
@@ -162,6 +169,12 @@ Return JSON with two fields:
       songs) — categorise those by what they ARE ("other", "chatting", …) with
       a specific sub-tag. (A medley the talent actually SINGS is still a
       "cover"/"original" release.)
+    * A released "cover"/"original" is a SHORT video — one song, at most
+      ~${SONG_RELEASE_MAX_DURATION_MIN} minutes. A LONGER video is practically never the release
+      itself: song streaming-service links in the description
+      (楽曲各配信サービスリンク, lnk.to, …) are promotional BOILERPLATE, not
+      evidence — use the video length below and classify the stream by what
+      actually happens in it.
     * For a "cover"/"original" video the sub-tag is the song's OFFICIAL TITLE
       (e.g. "オドループ", "Stellar Stellar") — the one song, spelled as
       officially released. NEVER a lyric line or catchphrase from the song,
@@ -172,6 +185,7 @@ Return JSON with two fields:
       generic SEO/format word (e.g. "stream", "live", "gaming_stream", "collab").
 
 Video title: ${video.title}
+Video length: ${video.durationMin} minutes
 Video description:
 ${description}`;
 }
@@ -285,11 +299,7 @@ export async function extractStreamMetadata(
   { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
   const fullPrompt = buildExtractionPrompt(video, hostId, roster);
-  const strippedPrompt = buildExtractionPrompt(
-    { title: video.title, description: '' },
-    hostId,
-    roster,
-  );
+  const strippedPrompt = buildExtractionPrompt({ ...video, description: '' }, hostId, roster);
   const attempts = [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
 
   let blockReason: string | undefined;
@@ -302,7 +312,11 @@ export async function extractStreamMetadata(
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     // Empty for a non-block reason: not retryable, so don't burn more attempts.
     if (!text) throw new HttpError(422, 'Gemini returned no text content');
-    return parseExtractedMetadata(text);
+    const meta = parseExtractedMetadata(text);
+    // Deterministic backstop (#218): the prompt-level rule alone is not a
+    // guarantee — a long video without a title release signal can never leave
+    // this choke point tagged cover/original, on any ingestion or repair path.
+    return { ...meta, tags: stripImplausibleMusicCategories(meta.tags, video) };
   }
 
   throw new HttpError(422, `Gemini blocked the prompt (${blockReason})`);
