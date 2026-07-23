@@ -7,8 +7,8 @@
  * hubs) and left some real releases without a music category (false
  * negatives). #201/#206 hardened the prompt for NEW ingests only; this script
  * re-runs that hardened prompt over the candidate population using ONLY
- * persisted metadata (title + stored description — **no YouTube API calls**)
- * and applies the conservative diff policy of `_repair-tags.ts`.
+ * persisted metadata (title + stored description + duration — **no YouTube API
+ * calls**) and applies the conservative diff policy of `_repair-tags.ts`.
  *
  * PERMANENCE (the #203 ruling): `--apply` writes the corrected tag set to BOTH
  * `tags` and `raw_tags`. `raw_tags` remains "the latest LLM extraction's raw
@@ -183,6 +183,7 @@ interface CandidateRow {
   id: string;
   title: string;
   description: string | null;
+  duration_min: number;
   host_id: string;
   tags: string[];
   raw_tags: string[];
@@ -232,7 +233,7 @@ async function main(): Promise<void> {
     // alternation the unit-tested JS regex uses (dialect-neutral subset).
     const selfTags = MUSIC_SELF_TAGS.map((t) => t.toLowerCase());
     const base = `
-      SELECT s.id, s.title, s.description, s.host_id, s.tags, s.raw_tags,
+      SELECT s.id, s.title, s.description, s.duration_min, s.host_id, s.tags, s.raw_tags,
              array_remove(array_agg(sp.talent_id), NULL) AS participant_ids
         FROM streams s
         LEFT JOIN stream_participants sp ON sp.stream_id = s.id`;
@@ -275,7 +276,7 @@ async function main(): Promise<void> {
       let meta: ExtractedMetadata;
       try {
         meta = await extractStreamMetadata(
-          { title: row.title, description: row.description ?? '' },
+          { title: row.title, description: row.description ?? '', durationMin: row.duration_min },
           row.host_id,
           roster,
           { apiKey: geminiApiKey, model },

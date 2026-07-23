@@ -16,8 +16,10 @@ import {
   normalizeForSearch,
   paginate,
   SHORTS_MAX_DURATION_MIN,
+  SONG_RELEASE_MAX_DURATION_MIN,
   songDisplayKindOf,
   songTagsOf,
+  stripImplausibleMusicCategories,
 } from './music';
 import type { Talent } from './types';
 
@@ -71,6 +73,58 @@ describe('musicKindOf', () => {
   it('returns null for non-music tag sets', () => {
     expect(musicKindOf(['game', 'chatting'])).toBeNull();
     expect(musicKindOf([])).toBeNull();
+  });
+});
+
+// #218 — the deterministic backstop for the classifier's 楽曲配信リンク failure
+// class: a long stream whose description carries a song streaming-service link
+// gets tagged cover/original even by the hardened prompt. Corpus-measured
+// boundary: genuine single-song releases top out at 13 minutes; every legit
+// 15+-minute cover/original is a karaoke live with a title release signal.
+describe('stripImplausibleMusicCategories (#218)', () => {
+  const longNoSignal = { title: '【#生スバル】沈黙のスバおか', durationMin: 57 };
+
+  it('strips cover/original from a long stream without a title release signal', () => {
+    expect(stripImplausibleMusicCategories(['cover'], longNoSignal)).toEqual(['other']);
+    expect(stripImplausibleMusicCategories(['original'], longNoSignal)).toEqual(['other']);
+  });
+
+  it('keeps the non-music remainder and only falls back to other when none is left', () => {
+    expect(
+      stripImplausibleMusicCategories(['cover', 'chatting', 'スバおか'], longNoSignal),
+    ).toEqual(['chatting', 'スバおか']);
+    expect(stripImplausibleMusicCategories(['cover', 'スバおか'], longNoSignal)).toEqual([
+      'スバおか',
+      'other',
+    ]);
+  });
+
+  it('never touches a release-length video', () => {
+    expect(
+      stripImplausibleMusicCategories(['cover', 'フォニイ'], { title: 'フォニイ', durationMin: 4 }),
+    ).toEqual(['cover', 'フォニイ']);
+    expect(
+      stripImplausibleMusicCategories(['original'], {
+        title: 'MV',
+        durationMin: SONG_RELEASE_MAX_DURATION_MIN,
+      }),
+    ).toEqual(['original']);
+  });
+
+  it('never touches a long video whose title announces the release (karaoke 歌ってみた)', () => {
+    expect(
+      stripImplausibleMusicCategories(['cover', 'singing_stream'], {
+        title: '【歌ってみた】アニソンメドレー',
+        durationMin: 180,
+      }),
+    ).toEqual(['cover', 'singing_stream']);
+  });
+
+  it('passes non-music tag sets through unchanged', () => {
+    expect(stripImplausibleMusicCategories(['game', 'Minecraft'], longNoSignal)).toEqual([
+      'game',
+      'Minecraft',
+    ]);
   });
 });
 
