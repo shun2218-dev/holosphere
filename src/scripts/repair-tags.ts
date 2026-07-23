@@ -7,8 +7,8 @@
  * hubs) and left some real releases without a music category (false
  * negatives). #201/#206 hardened the prompt for NEW ingests only; this script
  * re-runs that hardened prompt over the candidate population using ONLY
- * persisted metadata (title + stored description — **no YouTube API calls**)
- * and applies the conservative diff policy of `_repair-tags.ts`.
+ * persisted metadata (title + stored description + duration — **no YouTube API
+ * calls**) and applies the conservative diff policy of `_repair-tags.ts`.
  *
  * PERMANENCE (the #203 ruling): `--apply` writes the corrected tag set to BOTH
  * `tags` and `raw_tags`. `raw_tags` remains "the latest LLM extraction's raw
