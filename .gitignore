@@ -57,3 +57,4 @@ storybook-static
 
 # Audit plans emitted by repair-collab.ts (operator artifact, not source)
 collab-repair-plan.*.json
+tag-repair-plan.*.json

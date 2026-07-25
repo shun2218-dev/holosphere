@@ -11,7 +11,7 @@ const roster = new Map([
 
 describe('buildExtractionPrompt', () => {
   const prompt = buildExtractionPrompt(
-    { title: '【Minecraft】building', description: 'collab with botan' },
+    { title: '【Minecraft】building', description: 'collab with botan', durationMin: 57 },
     'pekora',
     roster,
   );
@@ -40,6 +40,24 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('animation\n      works that are not a song release');
   });
 
+  it('excludes reveal/announcement streams that merely premiere a song (#216)', () => {
+    expect(prompt).toContain('outfit/costume reveal (お披露目)');
+    expect(prompt).toContain('PREMIERED or played during the stream');
+    expect(prompt).toContain('the stream itself is not the release');
+  });
+
+  it('excludes BGM/OST compilations but keeps sung medleys (#203)', () => {
+    expect(prompt).toContain('BGM / study-mix / OST compilations');
+    expect(prompt).toContain('作業用BGM');
+    expect(prompt).toContain('A medley the talent actually SINGS');
+  });
+
+  it('hands the runtime to the model and rules out long videos as releases (#218)', () => {
+    expect(prompt).toContain('Video length: 57 minutes');
+    expect(prompt).toContain('is a SHORT video');
+    expect(prompt).toContain('promotional BOILERPLATE, not');
+  });
+
   it('demands the official song title as the sub-tag — never a lyric (#201)', () => {
     expect(prompt).toContain("the song's OFFICIAL TITLE");
     expect(prompt).toContain('NEVER a lyric line');
@@ -48,7 +66,7 @@ describe('buildExtractionPrompt', () => {
 
   it('caps an over-long description', () => {
     const long = buildExtractionPrompt(
-      { title: 't', description: 'x'.repeat(10_000) },
+      { title: 't', description: 'x'.repeat(10_000), durationMin: 1 },
       'pekora',
       roster,
     );
@@ -90,7 +108,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
   // Distinctive marker only present when the description is sent — lets us assert
   // the fallback retry actually stripped it.
   const DESCRIPTION = 'PROHIBITED_BOILERPLATE_MARKER';
-  const video = { title: '【Karaoke】singing', description: DESCRIPTION };
+  const video = { title: '【Karaoke】singing', description: DESCRIPTION, durationMin: 5 };
   const opts = { apiKey: 'test-key' };
 
   const geminiOk = (payload: unknown) => ({ ok: true, json: async () => payload });
@@ -235,6 +253,47 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
       tags: ['other'],
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // #218 — the deterministic duration guard runs at this choke point so every
+  // ingestion/repair path shares it: a long video without a title release
+  // signal can never come out tagged cover/original, whatever the model says.
+  it('strips an implausible cover tag from a long stream (楽曲リンク boilerplate class, #218)', async () => {
+    const coverReply = geminiOk({
+      candidates: [{ content: { parts: [{ text: '{"participantIds":["x"],"tags":["cover"]}' }] } }],
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(coverReply);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractStreamMetadata(
+      {
+        title: '【#生スバル】沈黙のスバおか',
+        description: '楽曲各配信サービスリンク',
+        durationMin: 57,
+      },
+      'pekora',
+      roster,
+      opts,
+    );
+
+    expect(result.tags).toEqual(['other']);
+  });
+
+  it('keeps cover on a long stream whose title itself announces the release (#218)', async () => {
+    const coverReply = geminiOk({
+      candidates: [{ content: { parts: [{ text: '{"participantIds":["x"],"tags":["cover"]}' }] } }],
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(coverReply);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractStreamMetadata(
+      { title: '【歌ってみた】アニソンメドレー', description: '', durationMin: 57 },
+      'pekora',
+      roster,
+      opts,
+    );
+
+    expect(result.tags).toEqual(['cover']);
   });
 
   it('propagates a transport error without a title-only fallback', async () => {

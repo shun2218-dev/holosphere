@@ -1,0 +1,275 @@
+/**
+ * Pure logic for the tag-repair harness (`repair-tags.ts`) — issue #203.
+ *
+ * The historical backfill classified ~90k rows with the pre-#206 prompt, which
+ * let announcement/after-talk/chat streams into `cover`/`original` (false
+ * positives polluting the music slice and its song hubs) and left some real
+ * releases without a music category (false negatives). The harness re-runs the
+ * *hardened* extraction prompt over a candidate population and applies a
+ * CONSERVATIVE diff: only category-level corrections (and pure sub-tag gains)
+ * are written; everything else keeps its current tags, so LLM output churn can
+ * never degrade rows that are already right.
+ *
+ * Everything here is deterministic and unit-tested; the CLI owns all I/O
+ * (population query, Gemini calls, audit file, writes).
+ */
+import { isDance, musicKindOf } from '@/domain/music';
+import { STREAM_CATEGORIES } from '@/domain/tags';
+
+// --------------------------------------------------------------------------
+// Candidate population (Tier 1 signals)
+// --------------------------------------------------------------------------
+
+// The title release-signal vocabulary moved to `@/domain/music` so ingestion's
+// duration guard can share it (#218); re-exported here for the existing
+// harness/test import surface.
+export {
+  hasTitleMusicSignal,
+  TITLE_MUSIC_SIGNAL_PATTERN,
+  TITLE_MUSIC_SIGNALS,
+} from '@/domain/music';
+
+/**
+ * Sub-tags that self-declare the video as a song release even though the
+ * classifier forgot the `cover`/`original` category (measured: 42 rows).
+ * Compared lowercase to tolerate the corpus's casing drift.
+ */
+export const MUSIC_SELF_TAGS: readonly string[] = [
+  'オリジナル曲',
+  'オリ曲',
+  'original song',
+  '歌ってみた',
+  'カバー',
+  '歌みた',
+  'cover song',
+  'オリジナルソング',
+  'オリジナル楽曲',
+];
+
+// --------------------------------------------------------------------------
+// Diff planning
+// --------------------------------------------------------------------------
+
+/** The row snapshot the planner reads (all persisted — no re-fetching). */
+export interface RepairCandidate {
+  id: string;
+  title: string;
+  /** Current canonical tags (may include normalize-tags aliases/series adds). */
+  tags: readonly string[];
+  /** Current raw tags (empty until the first normalize-tags snapshot). */
+  rawTags: readonly string[];
+}
+
+/** Why a row is (or is not) being changed. */
+export type RepairChange =
+  /** Was cover/original, re-extraction says it is not a song release. */
+  | 'category-removed'
+  /** Was not music, re-extraction says it IS a song release (false negative). */
+  | 'category-added'
+  /** cover ↔ original flavor corrected. */
+  | 'category-changed'
+  /** Same music flavor; the row had no sub-tag and the re-extraction adds one. */
+  | 'sub-tag-gained'
+  /** Same music flavor and the row already has sub-tags — kept as-is. */
+  | 'music-kept-conservative'
+  /**
+   * A dance cover (踊ってみた) the re-roll would de-categorize. Dance videos are
+   * a supported music display kind that lives in the slice VIA the `cover` tag,
+   * so stripping it would silently drop the whole dance facet — their vocabulary
+   * migration is #189's scope and is deferred, not applied here.
+   */
+  | 'dance-deferred'
+  /** Both old and new are non-music — out of scope, kept as-is. */
+  | 'non-music-unchanged'
+  /** Old and new tag sets are identical. */
+  | 'unchanged';
+
+export interface RepairDecision {
+  id: string;
+  title: string;
+  action: 'apply' | 'keep';
+  change: RepairChange;
+  /** Current DB state, preserved for the audit trail / reversal. */
+  before: { tags: string[]; rawTags: string[] };
+  /** The re-extraction output (already boundary-normalized by the caller). */
+  extracted: string[];
+  /** The tag set to write (tags AND raw_tags) when `action === 'apply'`. */
+  after?: string[];
+  reason: string;
+}
+
+const CATEGORY_SET = new Set<string>(STREAM_CATEGORIES);
+
+/**
+ * Repair-side dance signal — deliberately BROADER than the display-layer
+ * `isDance` (which needs the exact 踊ってみた phrase): the smoke run showed
+ * dance shorts titled with just ダンス / "Dance Cover" escaping the guard and
+ * losing their category. Over-matching only defers a row (keep, no change), so
+ * breadth is safe; precision is #189's job.
+ */
+const REPAIR_DANCE_RE = /踊ってみた|ダンス|dance/i;
+
+function looksLikeDance(row: RepairCandidate): boolean {
+  return (
+    isDance({ tags: [...row.tags], title: row.title }) ||
+    REPAIR_DANCE_RE.test(row.title) ||
+    row.tags.some((tag) => REPAIR_DANCE_RE.test(tag))
+  );
+}
+
+/** The topical (non-category) portion of a tag set, order-preserving. */
+export function subTagsOf(tags: readonly string[]): string[] {
+  return tags.filter((tag) => !CATEGORY_SET.has(tag));
+}
+
+const setEquals = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && new Set(a).size === new Set([...a, ...b]).size;
+
+/**
+ * Decide what to do with one row given its fresh extraction.
+ *
+ * The music-axis policy (#203): trust the hardened prompt for *category*
+ * decisions in every direction, but never let it churn the sub-tags of a row
+ * whose category it agrees with — those sub-tags survived #199/#200's
+ * deterministic cleanup and are more trustworthy than a re-roll.
+ */
+export function planTagRepair(row: RepairCandidate, extracted: readonly string[]): RepairDecision {
+  const before = { tags: [...row.tags], rawTags: [...row.rawTags] };
+  const base = {
+    id: row.id,
+    title: row.title,
+    before,
+    extracted: [...extracted],
+  };
+
+  const oldKind = musicKindOf(row.tags);
+  const newKind = musicKindOf(extracted);
+
+  if (oldKind === null && newKind === null) {
+    return {
+      ...base,
+      action: 'keep',
+      change: 'non-music-unchanged',
+      reason: 'both classifications agree the video is not a song release',
+    };
+  }
+
+  if (oldKind !== null && newKind === null) {
+    // The hardened prompt only knows SUNG releases, so it always strips `cover`
+    // from a dance video — but dance is a real music display kind whose slice
+    // membership rides on that tag. Guard it here; #189 migrates the vocabulary.
+    if (looksLikeDance(row)) {
+      return {
+        ...base,
+        action: 'keep',
+        change: 'dance-deferred',
+        reason: 'dance cover — de-categorizing would drop the dance facet; deferred to #189',
+      };
+    }
+    return {
+      ...base,
+      action: 'apply',
+      change: 'category-removed',
+      after: [...extracted],
+      reason: `re-extraction removed "${oldKind}" — not a song release under the #206 rules`,
+    };
+  }
+
+  if (oldKind === null && newKind !== null) {
+    return {
+      ...base,
+      action: 'apply',
+      change: 'category-added',
+      after: [...extracted],
+      reason: `re-extraction classified the video as "${newKind}" — false negative recovered`,
+    };
+  }
+
+  // Both music from here on.
+  if (setEquals(row.tags, extracted)) {
+    return {
+      ...base,
+      action: 'keep',
+      change: 'unchanged',
+      reason: 'the re-extraction reproduced the current tags exactly',
+    };
+  }
+
+  if (oldKind !== newKind) {
+    // Only the cover → original direction is auto-applied. The reverse
+    // (original → cover) is the suspicious one: ruling D8 already prefers
+    // `original` on doubles, and the smoke run's sole downgrade was a re-roll
+    // error (a talent performing her OWN song flipped to cover). Keep those
+    // for the operator's plan review instead.
+    if (oldKind === 'original' && newKind === 'cover') {
+      return {
+        ...base,
+        action: 'keep',
+        change: 'music-kept-conservative',
+        reason: 'original → cover downgrade — suspicious re-roll direction, kept (D8)',
+      };
+    }
+    return {
+      ...base,
+      action: 'apply',
+      change: 'category-changed',
+      after: [...extracted],
+      reason: `music flavor corrected: ${oldKind} → ${newKind}`,
+    };
+  }
+
+  if (subTagsOf(row.rawTags.length > 0 ? row.rawTags : row.tags).length === 0) {
+    const gained = subTagsOf(extracted);
+    if (gained.length > 0) {
+      return {
+        ...base,
+        action: 'apply',
+        change: 'sub-tag-gained',
+        after: [...extracted],
+        reason: `row had no sub-tag; gained [${gained.join(', ')}]`,
+      };
+    }
+  }
+
+  return {
+    ...base,
+    action: 'keep',
+    change: 'music-kept-conservative',
+    reason: 'category agrees — existing sub-tags kept over the re-roll',
+  };
+}
+
+// --------------------------------------------------------------------------
+// Audit aggregation
+// --------------------------------------------------------------------------
+
+export interface RepairSummary {
+  scanned: number;
+  applied: number;
+  kept: number;
+  byChange: Record<RepairChange, number>;
+}
+
+export function summarizeRepairPlan(decisions: readonly RepairDecision[]): RepairSummary {
+  const byChange: Record<RepairChange, number> = {
+    'category-removed': 0,
+    'category-added': 0,
+    'category-changed': 0,
+    'sub-tag-gained': 0,
+    'music-kept-conservative': 0,
+    'dance-deferred': 0,
+    'non-music-unchanged': 0,
+    unchanged: 0,
+  };
+  let applied = 0;
+  for (const decision of decisions) {
+    byChange[decision.change] += 1;
+    if (decision.action === 'apply') applied += 1;
+  }
+  return {
+    scanned: decisions.length,
+    applied,
+    kept: decisions.length - applied,
+    byChange,
+  };
+}
