@@ -11,6 +11,54 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-07-25
+
+**Music tagging accuracy — the re-classification harness and two classifier
+failure classes closed.** Phase 2 of the tagging-accuracy epic (#198): the
+pre-#206 backfill left announcement/after-talk/chat streams inside the
+`cover`/`original` music slice. This release ships the operator harness that
+re-ran the hardened prompt over the whole Tier-1 candidate population (already
+applied to production: 1,118 rows + a 41-row delta, `music_songs`
+2,760 → 2,521), plus two prompt/guard hardenings for failure classes the
+original rules could not catch.
+
+### Added
+
+- **`repair-tags` re-classification harness** (#203 → #215) —
+  `src/scripts/repair-tags.ts` + pure, unit-tested `_repair-tags.ts`. Re-runs
+  the hardened extraction prompt over a candidate population using only
+  persisted metadata (title + stored description + duration — no YouTube API
+  calls) and applies a conservative diff: category removals/additions,
+  cover→original promotions, and pure sub-tag gains are written; sub-tags of
+  agreeing rows are never churned; `original`→`cover` downgrades and all dance
+  rows (deferred to #189) are kept. Dry-run by default with a timestamped JSON
+  audit plan; `--apply` writes `tags` AND `raw_tags` in one transaction (the
+  repair *is* the latest extraction, so a later `normalize-tags` rebuild
+  preserves it). Gemini hard-cap 429s abort the sweep; `--max-calls` caps
+  spend.
+
+### Fixed
+
+- **Reveal/announcement streams premiering a song are not the release**
+  (#216 → #217) — a song being premiered or played *during* an
+  お披露目/announcement stream no longer makes the stream itself a
+  `cover`/`original` release (the trap that kept a "new-hairstyle reveal +
+  歌みた公開" stream in the music slice).
+- **Long streams with 楽曲リンク description boilerplate are not song
+  releases** (#218 → #219) — a 57-minute variety live stream was tagged
+  `cover` off nothing but the standard 楽曲各配信サービスリンク (lnk.to) promo
+  block in its description, and the misclassification was deterministic (the
+  hardened prompt reproduced it, so the repair harness planned
+  `keep/unchanged`). The extraction prompt now receives the video runtime
+  (`ExtractInput.durationMin`) with an explicit rule that release videos are
+  short and streaming-service links are promotional boilerplate, and a
+  deterministic backstop (`stripImplausibleMusicCategories`, corpus-measured
+  15-minute boundary) strips `cover`/`original` from any longer video whose
+  title carries no release signal — applied inside `extractStreamMetadata`,
+  the choke point shared by the poll route, the backfill CLI, and the repair
+  harness. The reported production row was repaired ahead of this release via
+  the harness (`cover` → `chatting`).
+
 ## [1.15.1] - 2026-07-22
 
 **Music tagging accuracy — fake-hub hotfix.** Two same-day user reports of song
@@ -915,7 +963,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.15.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.16.0
 [1.15.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.1
 [1.15.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.0
 [1.14.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.14.0
