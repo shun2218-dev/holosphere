@@ -28,6 +28,8 @@ const STATIC_PAGES: readonly PageDef[] = [
   { path: '', changeFrequency: 'weekly', priority: 1 },
   // Dashboards are recomputed by the nightly analytics job.
   { path: '/analytics', changeFrequency: 'daily', priority: 0.8 },
+  // The roster directory changes only when a talent joins or graduates.
+  { path: '/talents', changeFrequency: 'weekly', priority: 0.8 },
 ];
 
 /** Per-talent detail page defaults. */

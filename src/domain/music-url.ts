@@ -20,9 +20,9 @@
  * already-awaited `searchParams` record, never a Next.js request object.
  */
 
+import { BRANCH_PARAM, parseBranchParam } from './branch-param';
 import type { MusicFilter, ShortsFacet } from './music';
 import type { LineageSort } from './song-lineage';
-import { BRANCHES, type BranchId } from './types';
 
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawMusicSearchParams = Record<string, string | string[] | undefined>;
@@ -33,18 +33,6 @@ export interface MusicCatalogQuery {
   /** ≥ 1; malformed/absent input parses to 1 (final clamping is `paginate`'s job). */
   page: number;
 }
-
-/** `?branch=` URL values (lowercase) ↔ canonical {@link BranchId}. */
-const BRANCH_PARAM: Record<BranchId, string> = {
-  JP: 'jp',
-  DEV_IS: 'dev_is',
-  EN: 'en',
-  ID: 'id',
-};
-
-const BRANCH_BY_PARAM = new Map<string, BranchId>(
-  BRANCHES.map((branch) => [BRANCH_PARAM[branch], branch]),
-);
 
 /** A repeated param (`?type=a&type=b`) keeps its first value, matching URLSearchParams.get. */
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -84,8 +72,7 @@ export function parseMusicSearchParams(searchParams: RawMusicSearchParams): Musi
 
   if (parseKaraokeParam(first(searchParams.karaoke))) filter.karaoke = true;
 
-  const branch = first(searchParams.branch)?.toLowerCase();
-  const branchId = branch ? BRANCH_BY_PARAM.get(branch) : undefined;
+  const branchId = parseBranchParam(first(searchParams.branch));
   if (branchId) filter.branch = branchId;
 
   const rawPage = Number(first(searchParams.page));
