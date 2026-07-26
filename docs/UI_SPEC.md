@@ -73,7 +73,7 @@ Full detail in [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md) §2–3; the recap that
 - **Context:** mobile-first, low patience for slow loads, deep on **1–3 talents**.
 - **Goal:** "Show me everything about *my* oshi" — how much they stream, favourite themes,
   collaborators, milestones, growth.
-- **Primary surface:** the **Talent Detail** page (`/[lang]/analytics/[talentId]`).
+- **Primary surface:** the **Talent Detail** page (`/[lang]/talents/[talentId]`).
 - **"Wow" moment:** the page loads instantly and feels like a **personalized trophy case**.
 - **What this demands of the UI:** fast (scoped cache), localized (EN/JA), celebratory,
   glanceable, and **light on the wire** — no heavy chart-library JS shipped to mobile.
@@ -112,7 +112,7 @@ serves, the **rendering approach** (see §4 for the hybrid-charting rationale), 
 
 | Field | Value |
 | --- | --- |
-| **Serves** | Persona A · Talent Detail (`/[lang]/analytics/[talentId]`) |
+| **Serves** | Persona A · Talent Detail (`/[lang]/talents/[talentId]`) |
 | **Consumes** | `talent_milestones` — `kind`, `label`, `streamId`, `value`, `achievedAt`, `computedAt` |
 | **Kinds shipped** | `most_viewed_stream`, `nth_game_stream` (the "safe first two", `_milestones.ts`) |
 | **Render** | Custom markup + Tailwind (card grid of "trophies"); framer-motion entrance (Phase 4) |

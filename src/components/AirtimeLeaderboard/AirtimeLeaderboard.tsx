@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import type { AirtimeEntry } from '@/domain/leaderboard';
+import { talentPathBare } from '@/domain/talent-url';
 
 export interface AirtimeLeaderboardProps {
   /**
@@ -87,7 +88,7 @@ export function AirtimeLeaderboard({
               style={{ backgroundColor: entry.color }}
             />
             <Link
-              href={`/analytics/${entry.talentId}`}
+              href={talentPathBare(entry.talentId)}
               data-testid={`leaderboard-link-${entry.talentId}`}
               className="w-20 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 sm:w-28"
               title={entry.name}

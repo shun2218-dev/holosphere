@@ -122,7 +122,7 @@ export interface TalentHostedTrends {
   year: CategoryTrends;
 }
 
-/** Everything the `/analytics/[talentId]` page needs, already derived and small. */
+/** Everything the `/talents/[talentId]` page needs, already derived and small. */
 export interface TalentPageData {
   profile: TalentProfile;
   hostedTrends: TalentHostedTrends;

@@ -45,7 +45,7 @@ function languagesFor(base: string, path: string): Record<string, string> {
 export interface SitemapInput {
   /** Absolute site origin, e.g. `https://holosphere.app` (trailing slash ok). */
   siteUrl: string;
-  /** Talent ids (kebab-case handles) → `/analytics/<id>` pages. */
+  /** Talent ids (kebab-case handles) → `/talents/<id>` pages. */
   talentIds: readonly string[];
   /** Optional `lastModified` applied to every entry. */
   lastModified?: string | Date;
@@ -60,7 +60,7 @@ export function buildSitemapEntries({
   const pages: PageDef[] = [
     ...STATIC_PAGES,
     ...talentIds.map((id) => ({
-      path: `/analytics/${id}`,
+      path: `/talents/${id}`,
       changeFrequency: TALENT_CHANGE_FREQUENCY,
       priority: TALENT_PRIORITY,
     })),

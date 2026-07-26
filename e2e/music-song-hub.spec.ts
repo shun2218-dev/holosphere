@@ -32,7 +32,7 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
   // NOT covered here: a path containing an invalid percent sequence (e.g.
   // `/songs/%E0%A4%A` — even double-encoded) is rejected by the framework
   // ("failed to decode param" → 500) *before* any page code runs — the same
-  // pre-existing behavior as `/analytics/%E0%A4%A`. `tagFromSongKey`'s
+  // pre-existing behavior as `/talents/%E0%A4%A`. `tagFromSongKey`'s
   // malformed-decode branch is pinned by its unit tests instead.
   test('a key that canonicalizes to nothing (hyphens only) not-founds', async ({ page }) => {
     // `songKeyFromTag('---')` → '' → tagFromSongKey → null → notFound().

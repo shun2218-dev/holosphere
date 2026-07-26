@@ -28,14 +28,14 @@ describe('buildSitemapEntries', () => {
     });
   });
 
-  it('maps talent ids to locale-prefixed analytics URLs', () => {
+  it('maps talent ids to locale-prefixed talent-detail URLs', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora'] });
     const urls = entries.map((e) => e.url);
-    expect(urls).toContain(`${BASE}/en/analytics/pekora`);
-    expect(urls).toContain(`${BASE}/ja/analytics/pekora`);
-    const talent = entries.find((e) => e.url === `${BASE}/ja/analytics/pekora`);
+    expect(urls).toContain(`${BASE}/en/talents/pekora`);
+    expect(urls).toContain(`${BASE}/ja/talents/pekora`);
+    const talent = entries.find((e) => e.url === `${BASE}/ja/talents/pekora`);
     expect(talent?.priority).toBe(0.6);
-    expect(talent?.alternates?.languages?.['x-default']).toBe(`${BASE}/en/analytics/pekora`);
+    expect(talent?.alternates?.languages?.['x-default']).toBe(`${BASE}/en/talents/pekora`);
   });
 
   it('strips a trailing slash from the site URL', () => {

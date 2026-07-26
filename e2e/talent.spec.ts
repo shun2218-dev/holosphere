@@ -9,7 +9,7 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     await expect(link).toBeVisible();
     await link.click();
 
-    await expect(page).toHaveURL(/\/analytics\/.+/);
+    await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     // The seeded DB carries no milestones/terms, so these may show their empty
@@ -35,7 +35,7 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     await expect(link).toBeVisible();
     await link.click();
 
-    await expect(page).toHaveURL(/\/analytics\/.+/);
+    await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByTestId('growth-trend')).toBeVisible();
     await expect(page.getByTestId('growth-trend-empty')).toBeVisible();
   });

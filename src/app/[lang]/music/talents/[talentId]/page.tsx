@@ -36,6 +36,7 @@ import { anniversaryBadges } from '@/domain/song-anniversary';
 import { buildSongHistory } from '@/domain/song-history';
 import { songKeyFromTag } from '@/domain/song-key';
 import { STREAM_CATEGORIES } from '@/domain/tags';
+import { talentPath } from '@/domain/talent-url';
 import type { Talent } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -163,7 +164,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
           })}
           <span aria-hidden="true"> · </span>
           <Link
-            href={`/${locale}/analytics/${encodeURIComponent(talentId)}`}
+            href={talentPath(locale, talentId)}
             className="text-fuchsia-300 underline-offset-2 transition hover:text-fuchsia-200 hover:underline motion-reduce:transition-none"
             data-testid="talent-music-analytics-link"
           >

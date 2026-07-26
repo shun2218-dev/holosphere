@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { buildCelebrationCalendar, type Celebration } from '@/domain/calendar';
+import { talentPath } from '@/domain/talent-url';
 import type { Talent } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -199,7 +200,7 @@ function CelebrationRow({
       <Avatar c={c} size="h-6 w-6" />
       <span className="flex-1 text-sm text-white/90">
         <Link
-          href={`/${locale}/analytics/${c.talentId}`}
+          href={talentPath(locale, c.talentId)}
           className="rounded font-medium transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
         >
           {c.name}

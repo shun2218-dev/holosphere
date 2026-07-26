@@ -33,7 +33,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Cached read layer** | `src/db/queries.ts` | `getTalents()`, `getStreams()`, `getDataset()` — all `use cache` entry points. |
 | **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
-| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`), dashboard (`/[lang]/analytics`), talent detail (`/[lang]/analytics/[talentId]`). |
+| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`), dashboard (`/[lang]/analytics`), talent detail (`/[lang]/talents/[talentId]`). |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). Today: locale negotiation/redirect only. |
 | **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` + `normalize-tags.yml` nightly/weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
@@ -52,7 +52,7 @@ Key configuration facts:
 ## 2. Talent Detail page — current data flow
 
 **Route:** `/{lang}/analytics/{talentId}` —
-[`src/app/[lang]/analytics/[talentId]/page.tsx`](../src/app/%5Blang%5D/analytics/%5BtalentId%5D/page.tsx)
+[`src/app/[lang]/talents/[talentId]/page.tsx`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx)
 
 ```
 GET /en/analytics/pekora
@@ -83,7 +83,7 @@ GET /en/analytics/pekora
 
 Notable existing decisions (all correct, and **preserved** by this proposal):
 
-- **No `generateStaticParams`** ([`page.tsx:25–31`](../src/app/%5Blang%5D/analytics/%5BtalentId%5D/page.tsx)).
+- **No `generateStaticParams`** ([`page.tsx:25–31`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx)).
   Prerendering ~150 param paths (roster × locales) re-derived aggregates over every
   stream per path and **overflowed V8's string limit** on Vercel's single-worker
   build. Dropping SSG cut per-talent build time (~100s → ~13s; see `CHANGELOG` 1.0.1).

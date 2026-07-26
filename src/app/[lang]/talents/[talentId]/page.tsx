@@ -29,6 +29,7 @@ import {
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildDevotionTrend } from '@/domain/devotion';
 import { musicTalentPath } from '@/domain/music-url';
+import { talentPath } from '@/domain/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
@@ -108,14 +109,14 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
   return {
     title: pageTitle,
     description,
-    alternates: localeAlternates(locale, `/analytics/${talentId}`),
+    alternates: localeAlternates(locale, `/talents/${talentId}`),
     openGraph: {
       title: brandedTitle,
       description,
       type: 'website',
       siteName: SITE_NAME,
       locale: locale === 'ja' ? 'ja_JP' : 'en_US',
-      url: `/${locale}/analytics/${talentId}`,
+      url: talentPath(locale, talentId),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }] : undefined,
     },
     twitter: {
@@ -597,7 +598,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 {profile.collaborators.map((c) => (
                   <li key={c.talentId}>
                     <Link
-                      href={`/${locale}/analytics/${c.talentId}`}
+                      href={talentPath(locale, c.talentId)}
                       data-testid={`collaborator-${c.talentId}`}
                       className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-white/5"
                     >
