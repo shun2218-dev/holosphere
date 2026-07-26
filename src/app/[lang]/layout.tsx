@@ -135,7 +135,7 @@ export default async function RootLayout({
             <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">
               <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
                 <div className="flex items-center justify-between gap-3 py-3">
-                  <NavBrand />
+                  <NavBrand lang={lang} homeLabel={dict.nav.home} />
                 </div>
               </div>
             </header>

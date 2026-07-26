@@ -46,7 +46,8 @@ test.describe('Analytics dashboard', () => {
 
   test('the shared nav switches between Orbit and Analytics', async ({ page }) => {
     await page.getByTestId('nav-orbit').click();
-    await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/orbit$/);
+    await expect(page.getByTestId('collaboration-graph')).toBeVisible();
 
     await page.getByTestId('nav-analytics').click();
     await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();

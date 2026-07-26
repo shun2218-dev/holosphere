@@ -12,6 +12,8 @@ import { NavBrand } from './NavBrand';
 import { NavLinks } from './NavLinks';
 
 export interface SiteNavLabels {
+  /** Accessible name for the brand mark, which links to the home hub. */
+  home: string;
   orbit: string;
   talents: string;
   music: string;
@@ -23,6 +25,7 @@ export interface SiteNavLabels {
 
 /** English fallbacks so the nav renders standalone (Storybook, tests). */
 const DEFAULT_LABELS: SiteNavLabels = {
+  home: 'HoloSphere home',
   orbit: 'Orbit',
   talents: 'Talents',
   music: 'Music',
@@ -90,7 +93,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">
       <nav aria-label="Primary" className="mx-auto w-full max-w-6xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 py-3">
-          <NavBrand />
+          <NavBrand lang={lang} homeLabel={labels.home} />
 
           {/* Desktop: inline links + language switcher (md and up). */}
           <div className="hidden items-center gap-6 md:flex">

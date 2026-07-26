@@ -25,9 +25,12 @@ export interface NavLinksProps {
 }
 
 /**
- * The Orbit / Talents / Music / Analytics primary links. Pure + presentational
+ * The Talents / Music / Analytics / Orbit primary links. Pure + presentational
  * (path comes in as a prop) so it renders identically in the desktop bar and the
  * mobile disclosure panel. `aria-current="page"` marks the active section.
+ *
+ * Home is not a link here — the brand mark on the left is the way back to the
+ * hub, the usual convention, and repeating it would spend nav width twice.
  */
 export function NavLinks({
   lang,
@@ -38,18 +41,18 @@ export function NavLinks({
 }: NavLinksProps) {
   const vertical = orientation === 'vertical';
   const links = [
-    { id: 'orbit', href: `/${lang}`, label: labels.orbit },
     { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
     { id: 'music', href: `/${lang}/music`, label: labels.music },
     { id: 'analytics', href: `/${lang}/analytics`, label: labels.analytics },
+    { id: 'orbit', href: `/${lang}/orbit`, label: labels.orbit },
   ] as const;
 
   return (
     <ul className={cn('flex items-center gap-1', vertical && 'flex-col items-stretch')}>
       {links.map((link) => {
-        // Orbit matches exactly (its href is a prefix of every analytics path).
-        const active =
-          link.id === 'orbit' ? pathname === link.href : pathname.startsWith(link.href);
+        // Every section owns a path prefix now (the hub sits at `/${lang}` and is
+        // reached via the brand mark), so prefix matching is right for all of them.
+        const active = pathname.startsWith(link.href);
         return (
           <li key={link.id}>
             <Link

@@ -1,7 +1,9 @@
 {
   "meta": {
     "rootTitle": "HoloSphere — Hololive fandom data, visualized",
-    "rootDescription": "Interactive collaboration network and stream activity timeline for Hololive VTuber fandom data.",
+    "rootDescription": "Explore Hololive fandom data: every talent, their songs and covers, streaming-behaviour analytics, and the collaboration network as an orbital map.",
+    "orbitTitle": "Collaboration Orbit",
+    "orbitDescription": "The Hololive collaboration network as an orbital map, plus the stream-activity timeline — who streams with whom, and when.",
     "analyticsTitle": "Analytics",
     "analyticsDescription": "Streaming-behaviour analytics for Hololive: the activity heatmap, cross-branch collaboration matrix, airtime leaderboard, and upcoming celebrations.",
     "talentTitleSuffix": "HoloSphere Analytics",
@@ -16,6 +18,7 @@
     "talentsDescription": "Browse every Hololive talent HoloSphere tracks — filter by branch or search by name, then jump into their analytics or their music."
   },
   "nav": {
+    "home": "HoloSphere home",
     "orbit": "Orbit",
     "music": "Music",
     "analytics": "Analytics",
@@ -24,6 +27,21 @@
     "talents": "Talents"
   },
   "home": {
+    "tagline": "Hololive fandom data, made explorable — every talent, every song, and the patterns behind thousands of streams.",
+    "sectionsAria": "Explore HoloSphere",
+    "cards": {
+      "talentsTitle": "Talents",
+      "talentsBody": "Browse the whole roster by branch, then open a talent for their recent videos, milestones and collaborators.",
+      "musicTitle": "Music",
+      "musicBody": "Every cover and original, searchable — plus which songs get passed down between talents.",
+      "analyticsTitle": "Analytics",
+      "analyticsBody": "The big picture: when everyone streams, which branches collaborate, and what the fandom is watching now.",
+      "orbitTitle": "Collaboration Orbit",
+      "orbitBody": "The collaboration network as an orbital map, with the stream-activity timeline underneath."
+    }
+  },
+  "orbit": {
+    "pageTitle": "Orbit",
     "tagline": "An interactive view of Hololive fandom data — the collaboration network as an orbital map, and stream activity over time. Hover or select a talent to trace their collaborations.",
     "orbit": {
       "heading": "Collaboration Orbit",

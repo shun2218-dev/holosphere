@@ -1,39 +1,74 @@
-import { CollaborationGraph } from '@/components/CollaborationGraph/CollaborationGraph';
-import { StreamTimeline } from '@/components/StreamTimeline/StreamTimeline';
-import { Card } from '@/components/ui/Card';
-import { DashboardCard } from '@/components/ui/DashboardCard';
+import { SectionCard } from '@/components/SectionCard/SectionCard';
+import type { IconName } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getDataset } from '@/db/queries';
-import { buildCollaborationGraph } from '@/domain/graph';
-import { packTimelineStreams } from '@/domain/timeline-wire';
-import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
+import { musicCatalogHref } from '@/domain/music-url';
+import { talentsHref } from '@/domain/talent-url';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizeTalentNames } from '@/i18n/talent-name';
+import type { Dictionary } from '@/i18n/types';
 
 interface PageParams {
   params: Promise<{ lang: string }>;
 }
 
+/**
+ * The four sections, in the order the hub presents them: people first (the most
+ * common reason to visit), then their work, then the analysis, then the map.
+ * Metadata stays out of the JSX so the ordering is one readable list.
+ */
+interface HubSection {
+  icon: IconName;
+  href: string;
+  title: string;
+  body: string;
+}
+
+function sections(locale: Locale, cards: Dictionary['home']['cards']): HubSection[] {
+  return [
+    {
+      icon: 'star',
+      href: talentsHref(locale),
+      title: cards.talentsTitle,
+      body: cards.talentsBody,
+    },
+    {
+      icon: 'music-note',
+      href: musicCatalogHref(locale),
+      title: cards.musicTitle,
+      body: cards.musicBody,
+    },
+    {
+      icon: 'trending-up',
+      href: `/${locale}/analytics`,
+      title: cards.analyticsTitle,
+      body: cards.analyticsBody,
+    },
+    {
+      icon: 'sparkles',
+      href: `/${locale}/orbit`,
+      title: cards.orbitTitle,
+      body: cards.orbitBody,
+    },
+  ];
+}
+
+/**
+ * `/` — the home hub (epic #222, issue #225). HoloSphere has four surfaces, and
+ * before this the home page was one of them (the collaboration orbit, now at
+ * `/orbit`), which left the others reachable only through the nav. The hub is a
+ * signpost instead: every section is one click away with a sentence saying what
+ * is in it.
+ *
+ * Deliberately data-free — it reads no tables at all, so it prerenders
+ * statically from the layout's `generateStaticParams` and is the cheapest page
+ * on the site to serve.
+ */
 export default async function Home({ params }: PageParams) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const t = dict.home;
-  const b = t.orbit.bullets;
-
-  // Fetched on the server from Vercel Postgres via cached (`use cache`) reads.
-  // Client components must receive AGGREGATES (or the packed timeline
-  // projection), never the raw stream rows — props to a client component are
-  // serialized into the page payload, and at ~70k streams the raw rows once
-  // bloated this page's prerendered HTML to ~26MB (and tripped V8's string
-  // limit during the build's single-worker prerender).
-  const { talents: roster, streams } = await getDataset();
-  // Resolve display names for the active locale here, per request and outside the
-  // cached read, so the localized name flows through the graph automatically.
-  const talents = localizeTalentNames(roster, locale);
-  const graph = buildCollaborationGraph(talents, streams);
-  const timelineWire = packTimelineStreams(streams);
 
   return (
     <PageContainer>
@@ -46,64 +81,19 @@ export default async function Home({ params }: PageParams) {
         intro={t.tagline}
       />
 
-      <section className="flex flex-col gap-6 sm:gap-8" aria-label="Visualizations">
-        {/* Hero: the collaboration orbit is the primary view, so it gets the full
-            width and the largest footprint, centered and capped so the square
-            graph stays a comfortable size on wide screens. */}
-        <DashboardCard
-          heading={t.orbit.heading}
-          tooltip={{
-            label: t.orbit.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">{t.orbit.tooltipTitle}</p>
-                <ul className="space-y-1.5">
-                  <li>
-                    <span className="text-white/90">{b.ringsTerm}</span>
-                    {b.ringsText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.dotSizeTerm}</span>
-                    {b.dotSizeText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.dotColorTerm}</span>
-                    {b.dotColorText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.linesTerm}</span>
-                    {b.linesText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.hoverTerm}</span>
-                    {b.hoverText}
-                  </li>
-                  <li>{b.filters}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <CollaborationGraph
-            graph={graph}
-            labels={dict.collaborationGraph}
-            className="mx-auto w-full max-w-3xl text-white"
-          />
-          {/* Honesty note: collab/solo is auto-inferred from stream metadata, so
-              the network is approximate. Rendered inline (not hover-gated) so the
-              caveat is always visible and reachable by assistive tech. */}
-          <p className="mx-auto mt-3 max-w-3xl text-center text-xs text-white/40">
-            {t.orbit.estimateNote}
-          </p>
-        </DashboardCard>
-
-        {/* Secondary: stream activity + tag filter, below the hero. */}
-        <Card as="article" padding="md">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-white/60">
-            {t.streamActivity}
-          </h2>
-          <StreamTimeline wire={timelineWire} initialGranularity="month" />
-        </Card>
+      <section aria-label={t.sectionsAria}>
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {sections(locale, t.cards).map((section) => (
+            <li key={section.href}>
+              <SectionCard
+                href={section.href}
+                title={section.title}
+                body={section.body}
+                icon={section.icon}
+              />
+            </li>
+          ))}
+        </ul>
       </section>
     </PageContainer>
   );
