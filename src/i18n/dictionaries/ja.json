@@ -275,7 +275,7 @@
     }
   },
   "talent": {
-    "backToAnalytics": "アナリティクスに戻る",
+    "backToTalents": "タレント一覧に戻る",
     "debuted": "{date} デビュー",
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",

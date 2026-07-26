@@ -22,17 +22,20 @@ test.describe('Analytics dashboard', () => {
     await expect(minutes).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('drills down from the leaderboard to a talent page and back', async ({ page }) => {
+  test('drills down from the leaderboard to a talent page and back to the directory', async ({
+    page,
+  }) => {
     const link = page.getByTestId(/^leaderboard-link-/).first();
     await expect(link).toBeVisible();
     await link.click();
 
     await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByTestId('back-to-analytics')).toBeVisible();
+    await expect(page.getByTestId('back-to-talents')).toBeVisible();
 
-    await page.getByTestId('back-to-analytics').click();
-    await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
+    // The parent of a talent page is the Talents directory, not this dashboard.
+    await page.getByTestId('back-to-talents').click();
+    await expect(page.getByRole('heading', { name: 'Talents', level: 1 })).toBeVisible();
   });
 
   // The dashboard heatmap is now backed by the `activity_heatmap` snapshot (UI_SPEC

@@ -29,7 +29,7 @@ import {
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildDevotionTrend } from '@/domain/devotion';
 import { musicTalentPath } from '@/domain/music-url';
-import { talentPath } from '@/domain/talent-url';
+import { talentPath, talentsHref } from '@/domain/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
@@ -376,12 +376,15 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   return (
     <PageContainer gap="md">
       <nav aria-label="Breadcrumb">
+        {/* The parent of a talent page is the Talents directory (epic #222),
+            not the analytics dashboard — going "back" must return to the list
+            the visitor came from. */}
         <Link
-          href={`/${locale}/analytics`}
-          data-testid="back-to-analytics"
+          href={talentsHref(locale)}
+          data-testid="back-to-talents"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
         >
-          <span aria-hidden="true">←</span> {t.backToAnalytics}
+          <span aria-hidden="true">←</span> {t.backToTalents}
         </Link>
       </nav>
 

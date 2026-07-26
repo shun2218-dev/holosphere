@@ -275,7 +275,7 @@
     }
   },
   "talent": {
-    "backToAnalytics": "Back to analytics",
+    "backToTalents": "Back to talents",
     "debuted": "Debuted {date}",
     "statHostedStreams": "Hosted streams",
     "statTotalAirtime": "Total airtime",
