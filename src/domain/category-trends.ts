@@ -54,8 +54,12 @@ export const CATEGORY_LABELS: Record<StreamCategory, string> = {
  * The primary category of a stream: the first tag that is a known category
  * (canonicalised to lower-case), else `other`. The category vocabulary is
  * lower-case, so `toLowerCase()` yields the canonical id.
+ *
+ * Takes only the `tags` slice, so callers holding a lean projection of a stream
+ * (e.g. the talent page's recent-uploads rows) can use it without inventing the
+ * columns they don't have.
  */
-export function primaryCategory(stream: Stream): StreamCategory {
+export function primaryCategory(stream: Pick<Stream, 'tags'>): StreamCategory {
   for (const tag of stream.tags) {
     if (isStreamCategory(tag)) return tag.toLowerCase() as StreamCategory;
   }

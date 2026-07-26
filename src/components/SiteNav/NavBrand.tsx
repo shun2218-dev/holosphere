@@ -1,7 +1,14 @@
+import Link from 'next/link';
+
 import { Logo } from '@/components/ui/Logo';
+import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
 
 export interface NavBrandProps {
+  /** Active locale; the brand links to that locale's hub. */
+  lang?: Locale;
+  /** Accessible name for the link (defaults to English so the nav stands alone). */
+  homeLabel?: string;
   className?: string;
 }
 
@@ -10,7 +17,24 @@ export interface NavBrandProps {
  * (the page's own `<h1>` remains the real heading). Shared by the live `SiteNav`
  * and the layout's `<Suspense>` fallback so the two header frames never drift.
  * `shrink-0` keeps it intact while other row items collapse on narrow viewports.
+ *
+ * Since the home hub landed (epic #222, issue #225) the brand is also the way
+ * back to it — the usual convention, and it keeps Home out of the nav's link
+ * row, which would otherwise spend width naming the same destination twice.
  */
-export function NavBrand({ className }: NavBrandProps) {
-  return <Logo className={cn('shrink-0 text-sm', className)} />;
+export function NavBrand({
+  lang = DEFAULT_LOCALE,
+  homeLabel = 'HoloSphere home',
+  className,
+}: NavBrandProps) {
+  return (
+    <Link
+      href={`/${lang}`}
+      aria-label={homeLabel}
+      data-testid="nav-brand"
+      className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+    >
+      <Logo className={cn('shrink-0 text-sm', className)} />
+    </Link>
+  );
 }

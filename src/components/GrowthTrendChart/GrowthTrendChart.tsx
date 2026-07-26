@@ -41,7 +41,7 @@ export function GrowthTrendChart({
           className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-12 text-center"
           data-testid="growth-trend-empty"
         >
-          <Icon name="trending-up" className="h-8 w-8 opacity-70" />
+          <Icon name="trending-up" size="xl" className="opacity-70" />
           <p className="text-sm font-semibold text-white/80">{labels.emptyTitle}</p>
           <p className="max-w-md text-sm text-white/50">{labels.empty}</p>
         </div>

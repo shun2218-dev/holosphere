@@ -23,7 +23,8 @@ export const English: Story = {
   args: { lang: 'en', labels: en.nav },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('nav-orbit')).toHaveAttribute('href', '/en');
+    await expect(canvas.getByTestId('nav-orbit')).toHaveAttribute('href', '/en/orbit');
+    await expect(canvas.getByTestId('nav-talents')).toHaveAttribute('href', '/en/talents');
     await expect(canvas.getByTestId('nav-music')).toHaveAttribute('href', '/en/music');
     await expect(canvas.getByTestId('nav-analytics')).toHaveAttribute('href', '/en/analytics');
     // The analytics tab is current on an analytics path; music is not.
@@ -40,6 +41,7 @@ export const Japanese: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('nav-orbit')).toHaveTextContent(ja.nav.orbit);
+    await expect(canvas.getByTestId('nav-talents')).toHaveTextContent(ja.nav.talents);
     await expect(canvas.getByTestId('nav-music')).toHaveTextContent(ja.nav.music);
     await expect(canvas.getByTestId('nav-analytics')).toHaveTextContent(ja.nav.analytics);
     await expect(canvas.getByTestId('lang-en')).toHaveAttribute('href', '/en/analytics');

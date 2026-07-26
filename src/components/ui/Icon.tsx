@@ -36,7 +36,13 @@ export type IconName =
   | 'gem' // comeback top ranks
   | 'heart-pulse' // fandom pulse
   | 'flag' // song-lineage pioneer (first to cover)
-  | 'music-note'; // thumbnail placeholder
+  | 'music-note' // thumbnail placeholder
+  | 'arrow-right' // "go to this section" affordance on link cards
+  | 'arrow-left' // "back to the parent" breadcrumb
+  | 'check' // selected facet / filter chip
+  | 'caret-up' // trend rising
+  | 'caret-down' // trend falling
+  | 'dash'; // trend flat / unchanged
 
 /**
  * Inner SVG geometry per icon, drawn on a 24×24 grid as line art (stroked with
@@ -142,10 +148,71 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <circle cx="16" cy="16" r="3" />
     </>
   ),
+  // Drawn on the same 24×24 grid as the rest, but on the text baseline's optical
+  // centre (y=12) with a shorter shaft than a typographic arrow — at 1em next to
+  // a label it reads as an affordance, not as punctuation.
+  'arrow-right': (
+    <>
+      <path d="M5 12h13" />
+      <path d="M13 7l5 5-5 5" />
+    </>
+  ),
+  'arrow-left': (
+    <>
+      <path d="M19 12H6" />
+      <path d="M11 7l-5 5 5 5" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  // The trend trio. `caret-up` and `caret-down` are exact mirrors (y → 24−y) and
+  // both are stroked, unlike the ▲/▽ pair they replace — a filled up-triangle
+  // against a hollow down-triangle gave "rising" more visual weight than
+  // "falling", which is editorialising a neutral fact.
+  // Ink spans y 8–16 (a third of the box), matching `check` and the arrow heads.
+  // A shallower caret shrinks to a ~3px hairline beside 12px text and reads as
+  // weaker than the ▲ it replaces.
+  'caret-up': <path d="M4 16l8-8 8 8" />,
+  'caret-down': <path d="M4 8l8 8 8-8" />,
+  dash: <path d="M5 12h14" />,
 };
+
+/**
+ * The icon's rendered box. Exactly **one** of these classes is ever emitted, which
+ * is the whole point of the prop (issue #233): sizing used to be an ad-hoc
+ * `className="h-6 w-6"`, but `cn` is a plain join with no `tailwind-merge`, so the
+ * default `h-[1em]` and the caller's `h-6` both landed in the class attribute and
+ * Tailwind's stylesheet order — not the attribute order — silently handed the win
+ * to the arbitrary-value default. Every such override across the app was dead.
+ *
+ * `text` (the default) keeps an inline icon locked to the surrounding font size,
+ * which is what an affordance beside a label wants. The fixed steps are for
+ * standalone glyphs: empty-state marks, badge tiles, thumbnail placeholders.
+ */
+const ICON_SIZE = {
+  /** 1em — tracks the surrounding text. */
+  text: 'h-[1em] w-[1em]',
+  /** 14px */
+  xs: 'h-3.5 w-3.5',
+  /** 16px */
+  sm: 'h-4 w-4',
+  /** 20px */
+  md: 'h-5 w-5',
+  /** 24px */
+  lg: 'h-6 w-6',
+  /** 32px */
+  xl: 'h-8 w-8',
+} as const;
+
+export type IconSize = keyof typeof ICON_SIZE;
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
+  /**
+   * Rendered box; defaults to `text` (1em). **Size the icon with this prop, never
+   * with `h-*`/`w-*` in `className`** — a size utility passed that way is silently
+   * ignored (see {@link ICON_SIZE}), and a test guards against it.
+   */
+  size?: IconSize;
   /**
    * Accessible name. Omit (the default) for a decorative icon paired with visible
    * or sr-only text — it renders `aria-hidden`. Provide only when the icon alone
@@ -157,14 +224,15 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
 
 /**
  * Render one line-art icon from {@link IconName}. Decorative by default
- * (`aria-hidden`); pass `title` to give it an accessible name.
+ * (`aria-hidden`); pass `title` to give it an accessible name, `size` to give it
+ * a fixed box.
  */
-export function Icon({ name, title, className, ...rest }: IconProps) {
+export function Icon({ name, size = 'text', title, className, ...rest }: IconProps) {
   const decorative = title === undefined;
   return (
     <svg
       viewBox="0 0 24 24"
-      className={cn('inline-block h-[1em] w-[1em] shrink-0', className)}
+      className={cn('inline-block shrink-0', ICON_SIZE[size], className)}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.75}

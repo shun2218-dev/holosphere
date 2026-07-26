@@ -9,7 +9,7 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     await expect(link).toBeVisible();
     await link.click();
 
-    await expect(page).toHaveURL(/\/analytics\/.+/);
+    await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     // The seeded DB carries no milestones/terms, so these may show their empty
@@ -21,6 +21,13 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     // shows its encouraging empty state — and ships no canvas/player JS on that path.
     await expect(page.getByTestId('resonance-replay')).toBeVisible();
     await expect(page.getByTestId('resonance-replay-empty')).toBeVisible();
+
+    // Recent videos (#226). Data-independent: the talent was reached via the
+    // leaderboard, so they have hosted streams — but assert grid-or-empty anyway,
+    // since the section renders either way.
+    await expect(
+      page.getByTestId('recent-videos').or(page.getByTestId('recent-videos-empty')),
+    ).toBeVisible();
   });
 
   test('renders the desktop Growth & trends section (empty state until history exists)', async ({
@@ -35,7 +42,7 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     await expect(link).toBeVisible();
     await link.click();
 
-    await expect(page).toHaveURL(/\/analytics\/.+/);
+    await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByTestId('growth-trend')).toBeVisible();
     await expect(page.getByTestId('growth-trend-empty')).toBeVisible();
   });

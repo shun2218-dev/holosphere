@@ -29,10 +29,29 @@ describe('Icon', () => {
     expect(svg.querySelector('title')).toHaveTextContent('Loved');
   });
 
-  it('merges a className over the inline-size default', () => {
-    render(<Icon name="gem" className="h-8 w-8" />);
+  it('defaults to the 1em inline box', () => {
+    render(<Icon name="gem" />);
+    expect(screen.getByTestId('icon-gem')).toHaveClass('h-[1em]', 'w-[1em]', 'inline-block');
+  });
+
+  it('emits exactly one height utility per size, so nothing can shadow it', () => {
+    // The #233 bug shape: the default `h-[1em]` and a caller's `h-6` both landed in
+    // the class attribute and the stylesheet order silently picked the default.
+    // Asserting the *count* — not just presence — is what catches a regression;
+    // `toHaveClass('h-6')` passed happily while the icon rendered at 1em.
+    for (const size of ['text', 'xs', 'sm', 'md', 'lg', 'xl'] as const) {
+      const { unmount } = render(<Icon name="gem" size={size} />);
+      const classes = screen.getByTestId('icon-gem').getAttribute('class')?.split(/\s+/) ?? [];
+      expect(classes.filter((c) => /^h-/.test(c))).toHaveLength(1);
+      expect(classes.filter((c) => /^w-/.test(c))).toHaveLength(1);
+      unmount();
+    }
+  });
+
+  it('keeps a non-size className alongside the size class', () => {
+    render(<Icon name="gem" size="lg" className="opacity-70" />);
     const svg = screen.getByTestId('icon-gem');
-    expect(svg).toHaveClass('h-8', 'w-8', 'inline-block');
+    expect(svg).toHaveClass('h-6', 'w-6', 'opacity-70', 'inline-block');
   });
 
   it('every registered name renders without throwing', () => {

@@ -63,7 +63,7 @@ describe('<NowRising />', () => {
   it('shows the talent name and the honest "over the last 24h" framing (no live counter)', () => {
     render(<NowRising rows={rows} />);
     expect(screen.getAllByText('Tiny Oshi').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('▲ rising over the last 24h').length).toBe(rows.length);
+    expect(screen.getAllByText('rising over the last 24h').length).toBe(rows.length);
     expect(screen.getByTestId('now-rising-footnote')).toHaveTextContent(/any oshi can rise/i);
   });
 

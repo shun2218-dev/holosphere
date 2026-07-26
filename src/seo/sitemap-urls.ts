@@ -28,6 +28,10 @@ const STATIC_PAGES: readonly PageDef[] = [
   { path: '', changeFrequency: 'weekly', priority: 1 },
   // Dashboards are recomputed by the nightly analytics job.
   { path: '/analytics', changeFrequency: 'daily', priority: 0.8 },
+  // The roster directory changes only when a talent joins or graduates.
+  { path: '/talents', changeFrequency: 'weekly', priority: 0.8 },
+  // The collaboration map + activity timeline, redrawn as streams are ingested.
+  { path: '/orbit', changeFrequency: 'weekly', priority: 0.8 },
 ];
 
 /** Per-talent detail page defaults. */
@@ -45,7 +49,7 @@ function languagesFor(base: string, path: string): Record<string, string> {
 export interface SitemapInput {
   /** Absolute site origin, e.g. `https://holosphere.app` (trailing slash ok). */
   siteUrl: string;
-  /** Talent ids (kebab-case handles) → `/analytics/<id>` pages. */
+  /** Talent ids (kebab-case handles) → `/talents/<id>` pages. */
   talentIds: readonly string[];
   /** Optional `lastModified` applied to every entry. */
   lastModified?: string | Date;
@@ -60,7 +64,7 @@ export function buildSitemapEntries({
   const pages: PageDef[] = [
     ...STATIC_PAGES,
     ...talentIds.map((id) => ({
-      path: `/analytics/${id}`,
+      path: `/talents/${id}`,
       changeFrequency: TALENT_CHANGE_FREQUENCY,
       priority: TALENT_PRIORITY,
     })),

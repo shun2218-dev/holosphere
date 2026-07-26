@@ -9,11 +9,13 @@ import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategory
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { MusicTeaserCard } from '@/components/MusicTeaserCard/MusicTeaserCard';
+import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
+import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
 import type { TalentMilestone } from '@/db/mappers';
@@ -23,12 +25,14 @@ import {
   getTalentMilestones,
   getTalentMusicTeaser,
   getTalentPageData,
+  getTalentRecentStreams,
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
 import { buildDevotionTrend } from '@/domain/devotion';
 import { musicTalentPath } from '@/domain/music-url';
+import { talentPath, talentsHref } from '@/domain/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
@@ -108,14 +112,14 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
   return {
     title: pageTitle,
     description,
-    alternates: localeAlternates(locale, `/analytics/${talentId}`),
+    alternates: localeAlternates(locale, `/talents/${talentId}`),
     openGraph: {
       title: brandedTitle,
       description,
       type: 'website',
       siteName: SITE_NAME,
       locale: locale === 'ja' ? 'ja_JP' : 'en_US',
-      url: `/${locale}/analytics/${talentId}`,
+      url: talentPath(locale, talentId),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }] : undefined,
     },
     twitter: {
@@ -324,6 +328,33 @@ async function MusicTeaserContent({
 }
 
 /**
+ * The Recent Videos strip (#226). A light, bounded per-talent read
+ * (`getTalentRecentStreams`) whose thumbnails are derived from the video ids —
+ * no YouTube API quota and no request-path fetching.
+ */
+async function RecentVideosContent({
+  talentId,
+  talentColor,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  talentColor: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const videos = await getTalentRecentStreams(talentId);
+  return (
+    <RecentVideos
+      videos={videos}
+      talentColor={talentColor}
+      labels={dict.talent.recentVideos}
+      locale={locale}
+    />
+  );
+}
+
+/**
  * Static shell + streamed content: with no `generateStaticParams`, the params
  * only exist at request time, and Cache Components requires such request-bound
  * work to live under a `<Suspense>` boundary (see the "blocking-route" build
@@ -375,12 +406,16 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   return (
     <PageContainer gap="md">
       <nav aria-label="Breadcrumb">
+        {/* The parent of a talent page is the Talents directory (epic #222),
+            not the analytics dashboard — going "back" must return to the list
+            the visitor came from. */}
         <Link
-          href={`/${locale}/analytics`}
-          data-testid="back-to-analytics"
+          href={talentsHref(locale)}
+          data-testid="back-to-talents"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
         >
-          <span aria-hidden="true">←</span> {t.backToAnalytics}
+          <Icon name="arrow-left" />
+          {t.backToTalents}
         </Link>
       </nav>
 
@@ -423,6 +458,26 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           locale={locale}
         />
       </Suspense>
+
+      {/* Recent videos (#226) — what the talent actually made, with thumbnails,
+          so the page opens on content rather than only aggregate charts. Sits
+          high on the page and streams like every other params-bound section. */}
+      {profile.hostedStreamCount > 0 && (
+        <DashboardCard
+          padding="sm"
+          heading={t.recentVideos.heading}
+          sub={fillTemplate(t.recentVideos.sub, { name: talent.name })}
+        >
+          <Suspense fallback={<CardSkeleton />}>
+            <RecentVideosContent
+              talentId={talentId}
+              talentColor={talent.color}
+              dict={dict}
+              locale={locale}
+            />
+          </Suspense>
+        </DashboardCard>
+      )}
 
       {profile.hostedStreamCount === 0 ? (
         <Card as="p" padding="sm" className="text-sm text-white/60">
@@ -597,7 +652,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 {profile.collaborators.map((c) => (
                   <li key={c.talentId}>
                     <Link
-                      href={`/${locale}/analytics/${c.talentId}`}
+                      href={talentPath(locale, c.talentId)}
                       data-testid={`collaborator-${c.talentId}`}
                       className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-white/5"
                     >

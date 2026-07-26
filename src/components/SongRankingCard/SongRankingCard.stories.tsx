@@ -29,6 +29,8 @@ const risingRow = (songKey: string, displayName: string, metric: string): SongRa
   songKey,
   displayName,
   href: `/en/music/songs/${songKey}`,
+  // The rising board's caret is an icon prop, never concatenated into the metric text.
+  metricIcon: 'caret-up',
   metric,
 });
 
@@ -41,9 +43,9 @@ export const Rising: Story = {
   args: {
     sub: 'Songs gaining views fastest across the roster — since tracking began.',
     rows: [
-      risingRow('idol', 'アイドル', '▲ 1.2M views · 4 versions'),
-      risingRow('phony', 'フォニイ', '▲ 340K views · 3 versions'),
-      risingRow('king', 'KING', '▲ 88K views · 6 versions'),
+      risingRow('idol', 'アイドル', '1.2M views · 4 versions'),
+      risingRow('phony', 'フォニイ', '340K views · 3 versions'),
+      risingRow('king', 'KING', '88K views · 6 versions'),
     ],
     since: 'Tracking since Jun 14, 2026',
     dataAsOf: 'Data as of Jul 19, 2026',
@@ -55,7 +57,11 @@ export const Rising: Story = {
       'href',
       '/en/music/songs/idol',
     );
-    await expect(canvas.getByTestId('song-ranking-metric-idol')).toHaveTextContent('1.2M views');
+    const metric = canvas.getByTestId('song-ranking-metric-idol');
+    await expect(metric).toHaveTextContent('1.2M views');
+    // The rising caret is an SVG from `metricIcon`, not a ▲ concatenated into the
+    // translated metric string (#234).
+    await expect(metric.querySelector('[data-testid="icon-caret-up"]')).toBeInTheDocument();
     await expect(canvas.getByTestId('song-ranking-since')).toHaveTextContent(/tracking since/i);
     await expect(canvas.getByTestId('song-ranking-as-of')).toHaveTextContent(/data as of/i);
     // No numeric rank badge anywhere — order + metric carry the ranking, nobody is "#1".
@@ -117,8 +123,8 @@ export const Empty: Story = {
 export const TieEdgeCase: Story = {
   args: {
     rows: [
-      risingRow('song-a', 'Song A', '▲ 50K views · 2 versions'),
-      risingRow('song-b', 'Song B', '▲ 50K views · 2 versions'),
+      risingRow('song-a', 'Song A', '50K views · 2 versions'),
+      risingRow('song-b', 'Song B', '50K views · 2 versions'),
     ],
     listAria: 'Songs rising fastest',
   },
@@ -138,8 +144,8 @@ export const Localized: Story = {
     heading: '今伸びている歌',
     sub: '観測開始以降、最も視聴が伸びている曲。',
     rows: [
-      risingRow('idol', 'アイドル', '▲ 120万 再生 · 4本'),
-      risingRow('phony', 'フォニイ', '▲ 34万 再生 · 3本'),
+      risingRow('idol', 'アイドル', '120万 再生 · 4本'),
+      risingRow('phony', 'フォニイ', '34万 再生 · 3本'),
     ],
     since: '2026年6月14日から計測',
     dataAsOf: '2026年7月19日 時点',

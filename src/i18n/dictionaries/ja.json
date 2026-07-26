@@ -1,7 +1,9 @@
 {
   "meta": {
     "rootTitle": "HoloSphere — ホロライブのファンダムデータを可視化",
-    "rootDescription": "ホロライブVTuberファンダムデータのインタラクティブなコラボネットワークと配信アクティビティのタイムライン。",
+    "rootDescription": "ホロライブのファンダムデータを探索:全タレント、歌ってみた・オリジナル曲、配信行動アナリティクス、そして軌道マップで見るコラボネットワーク。",
+    "orbitTitle": "コラボレーションオービット",
+    "orbitDescription": "ホロライブのコラボネットワークを軌道マップで、配信アクティビティのタイムラインとともに — 誰が誰と、いつ配信しているか。",
     "analyticsTitle": "アナリティクス",
     "analyticsDescription": "ホロライブの配信行動アナリティクス：アクティビティヒートマップ、ブランチ間コラボマトリクス、配信時間ランキング、近日中のお祝い。",
     "talentTitleSuffix": "HoloSphere アナリティクス",
@@ -11,16 +13,35 @@
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」のカバー系譜 — {covers}・{talents}が歌い継いだ記録を、投稿された順にたどれます。",
     "talentMusicTitle": "{name} — ミュージック",
-    "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。"
+    "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。",
+    "talentsTitle": "タレント",
+    "talentsDescription": "HoloSphereが追跡しているホロライブの全タレントを一覧。支部で絞り込み、名前で検索して、アナリティクスやミュージックのページへ。"
   },
   "nav": {
+    "home": "HoloSphere ホーム",
     "orbit": "オービット",
     "music": "ミュージック",
     "analytics": "アナリティクス",
     "language": "言語",
-    "menu": "メニュー"
+    "menu": "メニュー",
+    "talents": "タレント"
   },
   "home": {
+    "tagline": "ホロライブのファンダムデータを探索可能に — すべてのタレント、すべての楽曲、そして何千もの配信から見えてくる傾向。",
+    "sectionsAria": "HoloSphereを探索",
+    "cards": {
+      "talentsTitle": "タレント",
+      "talentsBody": "支部ごとに全メンバーを一覧。タレントを開けば最近の動画、マイルストーン、コラボ相手が見られます。",
+      "musicTitle": "ミュージック",
+      "musicBody": "カバーとオリジナルのすべてを検索。どの曲がタレント間で歌い継がれているかも。",
+      "analyticsTitle": "アナリティクス",
+      "analyticsBody": "全体像:みんながいつ配信しているか、どの支部同士がコラボしているか、いまファンダムが見ているものは何か。",
+      "orbitTitle": "コラボレーションオービット",
+      "orbitBody": "コラボネットワークを軌道マップとして表示。下には配信アクティビティのタイムライン。"
+    }
+  },
+  "orbit": {
+    "pageTitle": "オービット",
     "tagline": "ホロライブのファンダムデータをインタラクティブに表示 — コラボネットワークをオービットマップとして、配信アクティビティを時系列で。タレントにホバーまたは選択すると、そのコラボをたどれます。",
     "orbit": {
       "heading": "コラボレーション・オービット",
@@ -144,7 +165,7 @@
     "talent": {
       "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
       "analyticsLink": "アナリティクスを見る",
-      "backToCatalog": "← ミュージック一覧へ",
+      "backToCatalog": "ミュージック一覧へ",
       "allSongsHeading": "すべての楽曲",
       "history": {
         "heading": "歌のあゆみ",
@@ -173,7 +194,7 @@
       "sub": "最近もっとも再生数が伸びている曲 — 計測開始以降、それぞれの曲自身の伸びだけで見ています。",
       "empty": "まだ動き出した曲はありません — 新しい再生数が集まると、ここに勢いが現れます。",
       "listAria": "再生数が急上昇している曲",
-      "viewsGained": "▲ {count} 回再生",
+      "viewsGained": "{count} 回再生",
       "since": "{date} から計測"
     },
     "passedDown": {
@@ -203,7 +224,7 @@
       "tooltipLabel": "「いま伸びている」の見方",
       "tooltipTitle": "勢いが出ているのは？",
       "bullet1": "各配信はロスター全体ではなく、そのタレント自身の最近の再生ペースと比べてスコア化されます — だから規模の小さい推しでもトップに立てます。",
-      "bullet2": "「▲ 直近24時間で上昇」は1日2回の最新メトリクス取得を反映したもので、リアルタイムのカウンターではありません。",
+      "bullet2": "「直近24時間で上昇」は1日2回の最新メトリクス取得を反映したもので、リアルタイムのカウンターではありません。",
       "bullet3": "タイトルをタップするとYouTubeで配信を視聴できます。",
       "sub": "各タレント自身の最近のペースと比べて、最も速く再生数を伸ばしている配信。"
     },
@@ -272,7 +293,13 @@
     }
   },
   "talent": {
-    "backToAnalytics": "アナリティクスに戻る",
+    "backToTalents": "タレント一覧に戻る",
+    "recentVideos": {
+      "heading": "最近の動画",
+      "sub": "{name}の新着アップロード。",
+      "empty": "まだアップロードが記録されていません。データが揃うまでお待ちください。",
+      "watchAria": "「{title}」をYouTubeで見る"
+    },
     "debuted": "{date} デビュー",
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",
@@ -310,6 +337,27 @@
       "songsSung": "曲を歌唱",
       "latest": "最新",
       "cta": "すべての楽曲を見る"
+    }
+  },
+  "talents": {
+    "heading": "タレント",
+    "intro": "HoloSphereが追跡している全タレントを支部ごとに掲載。名前を選ぶとアナリティクス、ミュージックのリンクからは楽曲ページへ移動します。並び順は支部ごと、その中はデビュー順で、ランキングではありません。",
+    "countLine": "{total}人中{count}人を表示",
+    "empty": "該当するタレントが見つかりませんでした。別の名前で検索するか、絞り込みを解除してください。",
+    "card": {
+      "debuted": "{date} デビュー",
+      "musicLink": "ミュージック",
+      "musicLinkAria": "{name}の楽曲"
+    },
+    "filters": {
+      "searchLabel": "タレントを検索",
+      "searchPlaceholder": "名前で検索…",
+      "searchSubmit": "検索",
+      "branchGroup": "支部",
+      "allBranches": "すべて",
+      "withCount": "{label}({count})",
+      "selectedHint": "選択中 — もう一度選ぶと解除",
+      "clearAll": "絞り込みを解除"
     }
   },
   "trophyCase": {
@@ -357,7 +405,7 @@
   "nowRising": {
     "empty": "まだ勢いづいている配信はありません — 次回以降の取得で新しい再生数が集まると、ここに表示されます。",
     "listAria": "各タレント自身の最近のペースと比べて最も速く伸びている配信",
-    "rising": "▲ 直近24時間で上昇",
+    "rising": "直近24時間で上昇",
     "viewsPerDay": "{count} 再生/日",
     "rank": "#{rank}",
     "sparklineAria": "{title} の最近の再生数の推移",

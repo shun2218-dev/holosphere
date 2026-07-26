@@ -1,20 +1,38 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('HoloSphere dashboard', () => {
-  test.beforeEach(async ({ page }) => {
-    // Visit the locale-prefixed home directly so the suite doesn't depend on
-    // Accept-Language negotiation in the proxy.
-    await page.goto('/en');
-  });
-
+test.describe('Home hub', () => {
   test('redirects a locale-less path to a prefixed locale', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/(en|ja)$/);
     await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
   });
 
+  test('signposts every section, and the brand returns here', async ({ page }) => {
+    await page.goto('/en');
+    await expect(page.getByTestId('section-card-star')).toHaveAttribute('href', '/en/talents');
+    await expect(page.getByTestId('section-card-music-note')).toHaveAttribute('href', '/en/music');
+    await expect(page.getByTestId('section-card-trending-up')).toHaveAttribute(
+      'href',
+      '/en/analytics',
+    );
+    await expect(page.getByTestId('section-card-sparkles')).toHaveAttribute('href', '/en/orbit');
+
+    await page.getByTestId('section-card-sparkles').click();
+    await expect(page).toHaveURL(/\/en\/orbit$/);
+    await page.getByTestId('nav-brand').click();
+    await expect(page).toHaveURL(/\/en$/);
+  });
+});
+
+test.describe('Collaboration Orbit', () => {
+  test.beforeEach(async ({ page }) => {
+    // Visit the locale-prefixed path directly so the suite doesn't depend on
+    // Accept-Language negotiation in the proxy.
+    await page.goto('/en/orbit');
+  });
+
   test('renders the header and both visualizations', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('collaboration-graph')).toBeVisible();
     await expect(page.getByTestId('stream-timeline')).toBeVisible();
   });

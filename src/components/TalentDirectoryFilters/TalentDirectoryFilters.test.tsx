@@ -1,0 +1,62 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { TalentDirectoryFilter } from '@/domain/talent-directory';
+
+import { TalentDirectoryFilters } from './TalentDirectoryFilters';
+
+const COUNTS = { JP: 42, DEV_IS: 10, EN: 20, ID: 9 };
+
+const renderFilters = (filter: TalentDirectoryFilter = {}) =>
+  render(<TalentDirectoryFilters lang="en" filter={filter} counts={COUNTS} />);
+
+describe('<TalentDirectoryFilters />', () => {
+  it('marks "All" current and offers no clear-all when nothing is filtered', () => {
+    renderFilters();
+    expect(screen.getByTestId('talent-branch-all')).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByTestId('talent-clear-filters')).toBeNull();
+  });
+
+  it('sums the branch counts into the "All" chip', () => {
+    renderFilters();
+    expect(screen.getByTestId('talent-branch-all')).toHaveTextContent('All (81)');
+  });
+
+  it('toggles: the active chip links back to the unfiltered view', () => {
+    renderFilters({ branch: 'EN' });
+    const chip = screen.getByTestId('talent-branch-EN');
+    expect(chip).toHaveAttribute('aria-current', 'true');
+    expect(chip).toHaveAttribute('href', '/en/talents');
+    expect(screen.getByTestId('talent-branch-JP')).toHaveAttribute('href', '/en/talents?branch=jp');
+  });
+
+  it('preserves the query when switching branches', () => {
+    renderFilters({ q: 'fubu' });
+    expect(screen.getByTestId('talent-branch-JP')).toHaveAttribute(
+      'href',
+      '/en/talents?q=fubu&branch=jp',
+    );
+  });
+
+  it('carries the branch as a hidden input so searching does not clear it', () => {
+    const { container } = renderFilters({ q: 'fubu', branch: 'JP' });
+    expect(screen.getByTestId('talent-search-input')).toHaveValue('fubu');
+    expect(container.querySelector('input[type="hidden"][name="branch"]')).toHaveValue('jp');
+    // `q` is the form's own field — it must not be duplicated as a hidden input.
+    expect(container.querySelector('input[type="hidden"][name="q"]')).toBeNull();
+  });
+
+  it('does not convey selection by color alone', () => {
+    renderFilters({ branch: 'JP' });
+    const chip = screen.getByTestId('talent-branch-JP');
+    expect(chip).toHaveAttribute('aria-current', 'true');
+    // A check icon (decorative) plus an sr-only hint — three channels, not just color.
+    expect(chip.querySelector('[data-testid="icon-check"]')).toBeInTheDocument();
+    expect(chip).toHaveTextContent(/Selected/);
+  });
+
+  it('shows the clear-all link once anything is filtered', () => {
+    renderFilters({ q: 'fubu' });
+    expect(screen.getByTestId('talent-clear-filters')).toHaveAttribute('href', '/en/talents');
+  });
+});

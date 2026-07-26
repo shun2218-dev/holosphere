@@ -14,7 +14,7 @@ import {
   BRANCHES,
   type BranchId,
   GENERATION_BRANCH,
-  type GenerationId,
+  GENERATION_LABELS,
 } from '@/domain/types';
 
 /**
@@ -26,27 +26,6 @@ import {
  * `toFixed` is spec-deterministic, so both sides format the rounded value the same.
  */
 const svgCoord = (n: number): string => n.toFixed(2);
-
-/** Human-friendly generation labels for the explainer card. */
-const GENERATION_LABELS: Record<GenerationId, string> = {
-  gen0: 'Gen 0',
-  gen1: 'Gen 1',
-  gen2: 'Gen 2',
-  gamers: 'Gamers',
-  gen3: 'Gen 3',
-  gen4: 'Gen 4',
-  gen5: 'Gen 5',
-  holox: 'holoX',
-  regloss: 'ReGLOSS',
-  flowglow: 'FLOW GLOW',
-  en_myth: 'EN Myth',
-  en_promise: 'EN Promise',
-  en_advent: 'EN Advent',
-  en_justice: 'EN Justice',
-  id_gen1: 'ID Gen 1',
-  id_gen2: 'ID Gen 2',
-  id_gen3: 'ID Gen 3',
-};
 
 /**
  * Localizable strings for the graph's chrome. `graphAria`/`nodeAria` are
