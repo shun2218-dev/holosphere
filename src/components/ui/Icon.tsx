@@ -168,8 +168,11 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   // both are stroked, unlike the ▲/▽ pair they replace — a filled up-triangle
   // against a hollow down-triangle gave "rising" more visual weight than
   // "falling", which is editorialising a neutral fact.
-  'caret-up': <path d="M6 15l6-6 6 6" />,
-  'caret-down': <path d="M6 9l6 6 6-6" />,
+  // Ink spans y 8–16 (a third of the box), matching `check` and the arrow heads.
+  // A shallower caret shrinks to a ~3px hairline beside 12px text and reads as
+  // weaker than the ▲ it replaces.
+  'caret-up': <path d="M4 16l8-8 8 8" />,
+  'caret-down': <path d="M4 8l8 8 8-8" />,
   dash: <path d="M5 12h14" />,
 };
 
