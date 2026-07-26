@@ -20,10 +20,23 @@ import { describe, expect, it } from 'vitest';
 
 const UI_ROOTS = ['src/components', 'src/app'];
 
-/** `<Icon … />` including a multi-line prop list; `[^>]` never crosses the tag. */
+/**
+ * `<Icon … />` including a multi-line prop list.
+ *
+ * Known limitation: `[^>]*` stops at the first `>`, so an arrow function in a
+ * prop (`onClick={() => …}`) would truncate the match and could hide a later
+ * `className`. Icon is presentational and no call site passes a handler or a
+ * `{...spread}` (checked), so this has no blind spot today — but widen the
+ * matcher rather than trusting it if that ever changes.
+ */
 const ICON_TAG = /<Icon\b[^>]*\/?>/g;
-/** A Tailwind width/height utility, with or without a responsive/state prefix. */
-const SIZE_UTILITY = /(?:^|["'\s:])(?:h|w|size)-(?:\d|\[)/;
+/**
+ * Any Tailwind width/height utility, with or without a responsive/state prefix.
+ * Deliberately not limited to numeric steps: `h-full` and `h-auto` collide with
+ * the base size class exactly as `h-6` does. On an Icon every `h-*`/`w-*` is a
+ * size utility, so matching the whole prefix cannot over-report.
+ */
+const SIZE_UTILITY = /(?:^|["'\s:])(?:h|w|size)-/;
 
 /** Every `.tsx` under `dir`. Tests and stories are included: the rule holds there too. */
 function tsxFiles(dir: string): string[] {
