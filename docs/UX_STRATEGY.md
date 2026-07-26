@@ -45,7 +45,7 @@ Contents:
 | **Fandom depth** | Deep on **1–3 talents**, shallow on the rest of the roster |
 | **Primary goal** | "Show me everything about *my* oshi — how much they stream, what they play, who they collab with, and when their next celebration is." |
 | **Secondary goals** | Feel proud of their oshi's activity; not miss birthdays/anniversaries; find recent collab partners to watch next |
-| **Key pages** | Talent Detail (`/[lang]/analytics/[talentId]`), Celebration calendar |
+| **Key pages** | Talent Detail (`/[lang]/talents/[talentId]`), Celebration calendar |
 | **Emotional drivers** | Affection, pride, belonging, fear-of-missing-out |
 | **Frustrations** | Slow talent pages (the exact prod issue in `ARCHITECTURE.md` §3); stats that feel cold or judgmental; stale/missing data; English-only when they read Japanese (note: i18n EN/JA exists) |
 | **"Wow" moment** | Their oshi's content-mix bar + top games + collaborator list loads instantly and feels like a personalized trophy case |
