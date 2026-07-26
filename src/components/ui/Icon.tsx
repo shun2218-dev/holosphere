@@ -36,7 +36,9 @@ export type IconName =
   | 'gem' // comeback top ranks
   | 'heart-pulse' // fandom pulse
   | 'flag' // song-lineage pioneer (first to cover)
-  | 'music-note'; // thumbnail placeholder
+  | 'music-note' // thumbnail placeholder
+  | 'arrow-right' // "go to this section" affordance on link cards
+  | 'arrow-left'; // "back to the parent" breadcrumb
 
 /**
  * Inner SVG geometry per icon, drawn on a 24×24 grid as line art (stroked with
@@ -140,6 +142,21 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M9 18V6l10-2v10" />
       <circle cx="6" cy="18" r="3" />
       <circle cx="16" cy="16" r="3" />
+    </>
+  ),
+  // Drawn on the same 24×24 grid as the rest, but on the text baseline's optical
+  // centre (y=12) with a shorter shaft than a typographic arrow — at 1em next to
+  // a label it reads as an affordance, not as punctuation.
+  'arrow-right': (
+    <>
+      <path d="M5 12h13" />
+      <path d="M13 7l5 5-5 5" />
+    </>
+  ),
+  'arrow-left': (
+    <>
+      <path d="M19 12H6" />
+      <path d="M11 7l-5 5 5 5" />
     </>
   ),
 };

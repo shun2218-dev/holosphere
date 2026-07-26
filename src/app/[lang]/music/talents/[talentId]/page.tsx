@@ -13,6 +13,7 @@ import {
   type SongHistoryEntryView,
   SongHistoryTimeline,
 } from '@/components/SongHistoryTimeline/SongHistoryTimeline';
+import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import {
@@ -143,9 +144,10 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
         <p className="text-sm">
           <Link
             href={musicCatalogHref(locale)}
-            className="text-white/45 underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
+            className="inline-flex items-center gap-1 text-white/45 underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
             data-testid="talent-music-back"
           >
+            <Icon name="arrow-left" className="h-3.5 w-3.5" />
             {dict.music.talent.backToCatalog}
           </Link>
         </p>

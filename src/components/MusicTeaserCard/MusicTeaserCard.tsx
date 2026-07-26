@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Icon } from '@/components/ui/Icon';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -99,8 +100,9 @@ export function MusicTeaserCard({
         </span>
       )}
 
-      <span className="mt-auto font-medium text-fuchsia-300 text-sm group-hover:text-fuchsia-200">
-        {labels.cta} <span aria-hidden="true">→</span>
+      <span className="mt-auto inline-flex items-center gap-1 font-medium text-fuchsia-300 text-sm group-hover:text-fuchsia-200">
+        {labels.cta}
+        <Icon name="arrow-right" className="h-4 w-4" />
       </span>
     </Link>
   );

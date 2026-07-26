@@ -37,12 +37,10 @@ export function SectionCard({ href, title, body, icon, className }: SectionCardP
         {title}
       </span>
       <span className="text-sm text-white/55 leading-relaxed">{body}</span>
-      <span
-        aria-hidden="true"
-        className="mt-auto pt-2 text-fuchsia-300/80 text-sm transition group-hover:translate-x-0.5 motion-reduce:transition-none"
-      >
-        →
-      </span>
+      <Icon
+        name="arrow-right"
+        className="mt-auto h-4 w-4 text-fuchsia-300/80 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
+      />
     </Link>
   );
 }

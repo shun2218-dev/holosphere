@@ -165,7 +165,7 @@
     "talent": {
       "countsLine": "{covers} covers · {originals} original songs",
       "analyticsLink": "View analytics",
-      "backToCatalog": "← All music",
+      "backToCatalog": "All music",
       "allSongsHeading": "All songs",
       "history": {
         "heading": "Song history",

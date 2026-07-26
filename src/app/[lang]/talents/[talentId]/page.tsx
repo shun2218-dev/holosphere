@@ -15,6 +15,7 @@ import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
+import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
 import type { TalentMilestone } from '@/db/mappers';
@@ -413,7 +414,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           data-testid="back-to-talents"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
         >
-          <span aria-hidden="true">←</span> {t.backToTalents}
+          <Icon name="arrow-left" className="h-4 w-4" />
+          {t.backToTalents}
         </Link>
       </nav>
 

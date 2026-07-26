@@ -14,6 +14,7 @@ import {
   SongLineage,
   type SongLineageShortcut,
 } from '@/components/SongLineage/SongLineage';
+import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { crossBranchOf } from '@/domain/cross-branch';
@@ -360,7 +361,8 @@ async function SongHubContent({ params, searchParams }: PageProps) {
           data-testid="back-to-music"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white motion-reduce:transition-none"
         >
-          <span aria-hidden="true">←</span> {sh.backToMusic}
+          <Icon name="arrow-left" className="h-4 w-4" />
+          {sh.backToMusic}
         </Link>
       </nav>
 
