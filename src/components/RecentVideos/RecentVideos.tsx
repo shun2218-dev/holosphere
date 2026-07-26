@@ -91,7 +91,7 @@ export function RecentVideos({
       data-testid="recent-videos"
       className={cn('grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4', className)}
     >
-      {videos.map((video, index) => {
+      {videos.map((video) => {
         const category = primaryCategory(video);
         return (
           <li key={video.id}>
@@ -103,8 +103,12 @@ export function RecentVideos({
               data-testid={`recent-video-${video.id}`}
               className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:border-white/20 hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 motion-reduce:transition-none"
             >
-              {/* Only the first row is above the fold on a typical viewport. */}
-              <MusicThumbnail videoId={video.id} accentColor={talentColor} priority={index < 2} />
+              {/* No `priority` here, unlike the music catalog's grid: that grid is
+                  the first thing on its page, while this strip sits below the
+                  breadcrumb, header, stat tiles and music teaser — off-screen on
+                  load even at 1280×900. Preloading it would only compete with the
+                  real LCP element for bandwidth. */}
+              <MusicThumbnail videoId={video.id} accentColor={talentColor} />
               <span className="flex flex-1 flex-col gap-1.5 p-3">
                 <span className="line-clamp-2 font-medium text-sm text-white/90 leading-snug group-hover:text-white">
                   {video.title}
