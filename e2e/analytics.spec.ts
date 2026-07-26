@@ -27,7 +27,7 @@ test.describe('Analytics dashboard', () => {
     await expect(link).toBeVisible();
     await link.click();
 
-    await expect(page).toHaveURL(/\/analytics\/.+/);
+    await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('back-to-analytics')).toBeVisible();
 

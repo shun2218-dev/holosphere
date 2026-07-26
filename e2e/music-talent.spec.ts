@@ -33,7 +33,7 @@ test.describe('Talent music page', () => {
     await expect(page.getByTestId('talent-music-counts')).toBeVisible();
     await expect(page.getByTestId('talent-music-analytics-link')).toHaveAttribute(
       'href',
-      '/en/analytics/sora',
+      '/en/talents/sora',
     );
     await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/music');
 
