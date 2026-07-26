@@ -414,7 +414,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           data-testid="back-to-talents"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
         >
-          <Icon name="arrow-left" className="h-4 w-4" />
+          <Icon name="arrow-left" />
           {t.backToTalents}
         </Link>
       </nav>

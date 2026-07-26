@@ -130,7 +130,7 @@ export function TalentCard({
           className="inline-flex items-center gap-1 rounded text-fuchsia-300 text-xs underline-offset-2 transition hover:text-fuchsia-200 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 motion-reduce:transition-none"
         >
           {labels.musicLink}
-          <Icon name="arrow-right" className="h-3.5 w-3.5" />
+          <Icon name="arrow-right" />
         </Link>
       </p>
     </article>

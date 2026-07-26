@@ -147,7 +147,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
             className="inline-flex items-center gap-1 text-white/45 underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
             data-testid="talent-music-back"
           >
-            <Icon name="arrow-left" className="h-3.5 w-3.5" />
+            <Icon name="arrow-left" />
             {dict.music.talent.backToCatalog}
           </Link>
         </p>

@@ -102,7 +102,7 @@ export function MusicTeaserCard({
 
       <span className="mt-auto inline-flex items-center gap-1 font-medium text-fuchsia-300 text-sm group-hover:text-fuchsia-200">
         {labels.cta}
-        <Icon name="arrow-right" className="h-4 w-4" />
+        <Icon name="arrow-right" />
       </span>
     </Link>
   );

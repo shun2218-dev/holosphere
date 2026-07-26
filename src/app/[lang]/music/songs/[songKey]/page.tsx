@@ -361,7 +361,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
           data-testid="back-to-music"
           className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white motion-reduce:transition-none"
         >
-          <Icon name="arrow-left" className="h-4 w-4" />
+          <Icon name="arrow-left" />
           {sh.backToMusic}
         </Link>
       </nav>
