@@ -151,7 +151,7 @@ function CardBody({ card }: { card: TrophyCardData }) {
           borderColor: card.accent,
         }}
       >
-        <Icon name={card.icon} className="h-6 w-6" />
+        <Icon name={card.icon} size="lg" />
       </span>
       <p className="text-base font-semibold leading-snug text-white">{card.label}</p>
       {card.valueText && (

@@ -83,7 +83,7 @@ export function GrowthSparkline({
           className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-5"
           data-testid="growth-sparkline-empty"
         >
-          <Icon name="trending-up" className="h-6 w-6 shrink-0 opacity-70" />
+          <Icon name="trending-up" size="lg" className="opacity-70" />
           <p className="text-sm text-white/55">{labels.empty}</p>
         </div>
       </figure>

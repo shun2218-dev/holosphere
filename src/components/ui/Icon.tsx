@@ -176,8 +176,43 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   dash: <path d="M5 12h14" />,
 };
 
+/**
+ * The icon's rendered box. Exactly **one** of these classes is ever emitted, which
+ * is the whole point of the prop (issue #233): sizing used to be an ad-hoc
+ * `className="h-6 w-6"`, but `cn` is a plain join with no `tailwind-merge`, so the
+ * default `h-[1em]` and the caller's `h-6` both landed in the class attribute and
+ * Tailwind's stylesheet order — not the attribute order — silently handed the win
+ * to the arbitrary-value default. Every such override across the app was dead.
+ *
+ * `text` (the default) keeps an inline icon locked to the surrounding font size,
+ * which is what an affordance beside a label wants. The fixed steps are for
+ * standalone glyphs: empty-state marks, badge tiles, thumbnail placeholders.
+ */
+const ICON_SIZE = {
+  /** 1em — tracks the surrounding text. */
+  text: 'h-[1em] w-[1em]',
+  /** 14px */
+  xs: 'h-3.5 w-3.5',
+  /** 16px */
+  sm: 'h-4 w-4',
+  /** 20px */
+  md: 'h-5 w-5',
+  /** 24px */
+  lg: 'h-6 w-6',
+  /** 32px */
+  xl: 'h-8 w-8',
+} as const;
+
+export type IconSize = keyof typeof ICON_SIZE;
+
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
+  /**
+   * Rendered box; defaults to `text` (1em). **Size the icon with this prop, never
+   * with `h-*`/`w-*` in `className`** — a size utility passed that way is silently
+   * ignored (see {@link ICON_SIZE}), and a test guards against it.
+   */
+  size?: IconSize;
   /**
    * Accessible name. Omit (the default) for a decorative icon paired with visible
    * or sr-only text — it renders `aria-hidden`. Provide only when the icon alone
@@ -189,14 +224,15 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
 
 /**
  * Render one line-art icon from {@link IconName}. Decorative by default
- * (`aria-hidden`); pass `title` to give it an accessible name.
+ * (`aria-hidden`); pass `title` to give it an accessible name, `size` to give it
+ * a fixed box.
  */
-export function Icon({ name, title, className, ...rest }: IconProps) {
+export function Icon({ name, size = 'text', title, className, ...rest }: IconProps) {
   const decorative = title === undefined;
   return (
     <svg
       viewBox="0 0 24 24"
-      className={cn('inline-block h-[1em] w-[1em] shrink-0', className)}
+      className={cn('inline-block shrink-0', ICON_SIZE[size], className)}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.75}
