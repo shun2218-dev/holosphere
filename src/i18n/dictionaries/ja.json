@@ -11,14 +11,17 @@
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」のカバー系譜 — {covers}・{talents}が歌い継いだ記録を、投稿された順にたどれます。",
     "talentMusicTitle": "{name} — ミュージック",
-    "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。"
+    "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。",
+    "talentsTitle": "タレント",
+    "talentsDescription": "HoloSphereが追跡しているホロライブの全タレントを一覧。支部で絞り込み、名前で検索して、アナリティクスやミュージックのページへ。"
   },
   "nav": {
     "orbit": "オービット",
     "music": "ミュージック",
     "analytics": "アナリティクス",
     "language": "言語",
-    "menu": "メニュー"
+    "menu": "メニュー",
+    "talents": "タレント"
   },
   "home": {
     "tagline": "ホロライブのファンダムデータをインタラクティブに表示 — コラボネットワークをオービットマップとして、配信アクティビティを時系列で。タレントにホバーまたは選択すると、そのコラボをたどれます。",
@@ -272,7 +275,7 @@
     }
   },
   "talent": {
-    "backToAnalytics": "アナリティクスに戻る",
+    "backToTalents": "タレント一覧に戻る",
     "debuted": "{date} デビュー",
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",
@@ -310,6 +313,27 @@
       "songsSung": "曲を歌唱",
       "latest": "最新",
       "cta": "すべての楽曲を見る"
+    }
+  },
+  "talents": {
+    "heading": "タレント",
+    "intro": "HoloSphereが追跡している全タレントを支部ごとに掲載。名前を選ぶとアナリティクス、ミュージックのリンクからは楽曲ページへ移動します。並び順は支部→デビュー順で、ランキングではありません。",
+    "countLine": "{total}人中{count}人を表示",
+    "empty": "該当するタレントが見つかりませんでした。別の名前で検索するか、絞り込みを解除してください。",
+    "card": {
+      "debuted": "{date} デビュー",
+      "musicLink": "ミュージック",
+      "musicLinkAria": "{name}の楽曲"
+    },
+    "filters": {
+      "searchLabel": "タレントを検索",
+      "searchPlaceholder": "名前で検索…",
+      "searchSubmit": "検索",
+      "branchGroup": "支部",
+      "allBranches": "すべて",
+      "withCount": "{label}({count})",
+      "selectedHint": "選択中 — もう一度選ぶと解除",
+      "clearAll": "絞り込みを解除"
     }
   },
   "trophyCase": {
