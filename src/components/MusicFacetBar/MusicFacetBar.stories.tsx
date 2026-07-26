@@ -59,7 +59,7 @@ export const Default: Story = {
 };
 
 /**
- * Selected state: active chips carry aria-current + a ✓ text marker (never color
+ * Selected state: active chips carry aria-current + a check icon (never color
  * alone), clicking them again removes the facet, and other-dimension links keep
  * the selection while dropping any page.
  */
@@ -69,7 +69,7 @@ export const SelectedFilters: Story = {
     const canvas = within(canvasElement);
     const cover = canvas.getByTestId('facet-type-cover');
     await expect(cover).toHaveAttribute('aria-current', 'true');
-    await expect(cover).toHaveTextContent('✓');
+    await expect(cover.querySelector('[data-testid="icon-check"]')).toBeInTheDocument();
     // Re-selecting the active chip removes that dimension (q + branch survive).
     await expect(cover).toHaveAttribute('href', '/en/music?q=phony&branch=jp');
     // Switching type keeps everything else.

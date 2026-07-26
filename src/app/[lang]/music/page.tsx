@@ -240,6 +240,7 @@ async function MusicCatalog({
       songKey: entry.songKey,
       displayName: entry.displayName,
       href: songHubHref(locale, entry.songKey),
+      metricIcon: 'caret-up',
       metric: fillTemplate(dict.music.rising.viewsGained, {
         count: formatCompact(entry.viewsGained, locale),
       }),

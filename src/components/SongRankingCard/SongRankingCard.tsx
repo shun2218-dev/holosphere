@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { cn } from '@/utils/cn';
 
 /**
@@ -28,10 +29,18 @@ export interface SongRankingRow {
   /** Href to the song hub (`songHubHref(locale, songKey)`), built by the page. */
   href: string;
   /**
-   * Primary metric line, prebuilt + localized by the page — e.g. "▲ 66K views · 5 versions" (rising)
-   * or "12 versions · 8 singers" (passed down). Carries any glyph itself; the component adds none.
+   * Primary metric line, prebuilt + localized by the page — e.g. "66K views · 5 versions"
+   * (rising) or "12 versions · 8 singers" (passed down). Text only: a decorative glyph
+   * belongs in {@link SongRankingRow.metricIcon}, never concatenated into a translated
+   * string (issue #234).
    */
   metric: string;
+  /**
+   * Optional decorative icon shown before {@link SongRankingRow.metric} — e.g. a
+   * `caret-up` on the rising board. `aria-hidden` like every Icon; the metric text
+   * carries the meaning.
+   */
+  metricIcon?: IconName;
   /**
    * Optional secondary line — e.g. the passed-down board's singers in first-sung order ("Pekora,
    * Marine, Noel +5"). Plain text, never ranked.
@@ -116,9 +125,10 @@ export function SongRankingCard({
                     {row.displayName}
                   </span>
                   <span
-                    className="shrink-0 text-fuchsia-300 text-xs tabular-nums"
+                    className="inline-flex shrink-0 items-center gap-0.5 text-fuchsia-300 text-xs tabular-nums"
                     data-testid={`${testId}-metric-${row.songKey}`}
                   >
+                    {row.metricIcon && <Icon name={row.metricIcon} />}
                     {row.metric}
                   </span>
                 </span>

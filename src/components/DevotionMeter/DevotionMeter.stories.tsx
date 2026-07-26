@@ -44,6 +44,10 @@ export const Default: Story = {
     await expect(canvas.getByTestId('devotion-conversation')).toHaveTextContent('1.2%');
     await expect(canvas.getByTestId('devotion-trend-svg')).toBeInTheDocument();
     await expect(canvas.getByText('warming')).toBeInTheDocument();
+    // The direction is an SVG caret next to the word, not a ▲/▽ text glyph (#234).
+    await expect(
+      canvas.getByTestId('devotion-trend').querySelector('[data-testid="icon-caret-up"]'),
+    ).toBeInTheDocument();
     await expect(canvas.getByTestId('devotion-meter')).toHaveTextContent('across 42 uploads');
   },
 };

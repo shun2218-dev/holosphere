@@ -17,7 +17,7 @@ import type { Dictionary } from '@/i18n/types';
  *     oshi can top the board. The score itself is not shown (it isn't a cross-talent
  *     stat); only the rank, the per-day rate, and the trend are surfaced, with a footnote
  *     stating the basis explicitly.
- *   - **No "live counter" copy.** The rate is framed "▲ rising over the last 24h" and a
+ *   - **No "live counter" copy.** The rate is framed "rising over the last 24h" and a
  *     "data as of …" line carries provenance — it reflects the twice-daily sweep, not a
  *     ticking realtime figure.
  *   - **Gaps over zeros (R6).** A `null` reading in the sparkline series breaks the line;
@@ -58,7 +58,7 @@ const DEFAULT_LABELS: NowRisingLabels = {
   empty:
     "Nothing's taking off just yet — momentum appears here as fresh view counts roll in over the next sweeps.",
   listAria: "Streams rising fastest relative to each talent's own recent pace",
-  rising: '▲ rising over the last 24h',
+  rising: 'rising over the last 24h',
   viewsPerDay: '{count} views/day',
   rank: '#{rank}',
   sparklineAria: 'Recent view trend for {title}',
@@ -208,7 +208,10 @@ export function NowRising({
                 <span className="font-semibold text-fuchsia-300 tabular-nums">
                   {fill(labels.viewsPerDay, { count: formatCount(row.viewsPerDay, locale) })}
                 </span>
-                <span className="text-white/45">{labels.rising}</span>
+                <span className="inline-flex items-center gap-0.5 text-white/45">
+                  <Icon name="caret-up" />
+                  {labels.rising}
+                </span>
               </span>
             </div>
 
