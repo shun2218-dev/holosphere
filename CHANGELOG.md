@@ -11,6 +11,92 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-07-26
+
+**A Talents section, a hub home, and one icon vocabulary.** Before this release
+the site had four bodies of work but an information architecture that only
+exposed three: a talent's own page lived under `/analytics/[talentId]` and had
+**no directory at all** — the only way in was drilling down from a dashboard
+board. This release gives talents their own section with a proper entry point,
+turns the home page into a signpost for all four surfaces, and adds the content
+view the talent page was missing (recent videos, with thumbnails). It also
+finishes the icon-unification started in v1.14.0 (#191): the last text glyphs
+become SVGs, and a long-standing bug that silently ignored every icon size is
+fixed.
+
+No schema changes and **no additional YouTube API quota** — the new thumbnails
+are derived from video ids already in the database.
+
+### Added
+
+- **`/talents` roster directory** (#224 → #228) — cards grouped by branch with a
+  name search and branch chips. The URL is the only view state (`?q=` `?branch=`),
+  so the whole surface is a GET form plus `<Link>`s: **zero client JS**, correct
+  back-button, shareable. Names match in either script, so "Fubuki" and "フブキ"
+  find the same person regardless of locale. Ordering is editorial (branch →
+  generation → debut) and the cards carry no metric — the directory is a finding
+  aid, not a leaderboard (the no-shaming rule).
+- **Recent Videos on the talent page** (#226 → #229) — the newest uploads with
+  their thumbnails, so the page opens on what the talent actually made rather
+  than only aggregate charts. Thumbnail URLs are derived from the video id
+  (`i.ytimg.com/vi/<id>/…`), so this costs **zero YouTube API quota** and adds no
+  request-path fetching; deleted/private videos fall back to a brand-tinted
+  placeholder. Deliberately shows no view counts — it is a "what's new" strip,
+  not a ranking.
+- **Home hub** (#225 → #230) — `/` is now a signpost with one card per section
+  (Talents, Music, Analytics, Orbit), each stating what is actually there. It
+  reads no tables at all, so it prerenders statically and is the cheapest page on
+  the site to serve.
+- **`Icon` `size` prop** (#233 → #236) — `text` (1em, the default) plus fixed
+  steps `xs`–`xl`, emitting exactly one size class.
+
+### Changed
+
+- **Talent pages moved to `/talents/[talentId]`** (#223 → #227). Old
+  `/[lang]/analytics/[talentId]` URLs **308-redirect**, so shared links and search
+  results keep working; the sitemap, hreflang alternates and OG urls all follow.
+  Path building is centralised in a pure `talent-url.ts` helper. The talent
+  page's breadcrumb now returns to the directory, which is its real parent.
+- **Orbit moved to `/orbit`** (#225 → #230) — the collaboration map and activity
+  timeline are unchanged, they simply have their own URL now that home is a hub.
+  The brand mark in the nav became the link back to the hub, and the nav is
+  Talents → Music → Analytics → Orbit.
+- **Every UI symbol is now an SVG from the shared `Icon` set** (#231 → #232,
+  #234 → #235) — link arrows (`→`/`←`), the selected-facet check (`✓`), and the
+  trend direction marks (`▲`/`▽`/`—`). Text glyphs render in whatever the
+  viewer's font supplies, so their weight and baseline drifted per platform and
+  clashed with the surrounding line art. Two side effects worth naming: decorative
+  glyphs no longer sit **inside translated strings** (`backToCatalog` carried a
+  `←`; two `nowRising` labels carried a `▲`), and the trend pair is now
+  symmetrical — the old filled-`▲`-against-hollow-`▽` gave "rising" more visual
+  weight than "falling", editorialising a neutral fact.
+
+### Fixed
+
+- **Icon size overrides were silently ignored** (#233 → #236) — `cn` is a plain
+  join with no `tailwind-merge`, so `<Icon className="h-6 w-6" />` left both the
+  component's `h-[1em]` default and the caller's `h-6` in the class attribute,
+  and Tailwind's **stylesheet order** — not the attribute order — handed the win
+  to the default. All eight size overrides in the app were dead, silently
+  rendering at 1em, as was the icon gallery itself. Fixed with the `size` prop
+  rather than switching `cn` to `tailwind-merge`, which would have changed class
+  resolution app-wide to fix one component. `cn`'s doc comment, which claimed
+  later arguments win by source order, was wrong and is corrected.
+
+### Internal
+
+- Source-level guard tests: no text glyphs in rendered UI or in the locale
+  dictionaries, and no `h-*`/`w-*` sizing passed to `Icon` via `className`. Both
+  were verified to fail on a deliberately reintroduced violation rather than
+  passing vacuously.
+- `Icon.test` now asserts that exactly **one** height utility is emitted per
+  size. Counting is what catches this bug shape — the previous
+  `toHaveClass('h-8')` passed happily while the icon rendered at 1em — and a
+  `Sizes` story measures the real rendered boxes in a browser.
+- Shared `?branch=` URL codec (`branch-param.ts`) between the music catalog and
+  the talent directory, so the two grammars cannot drift; `GENERATION_LABELS`
+  promoted out of `CollaborationGraph` into `domain/types`.
+
 ## [1.16.0] - 2026-07-25
 
 **Music tagging accuracy — the re-classification harness and two classifier
@@ -963,7 +1049,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.17.0
 [1.16.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.16.0
 [1.15.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.1
 [1.15.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.0
