@@ -17,28 +17,35 @@ interface PageParams {
  * common reason to visit), then their work, then the analysis, then the map.
  * Metadata stays out of the JSX so the ordering is one readable list.
  */
-function sections(locale: Locale, cards: Dictionary['home']['cards']) {
+interface HubSection {
+  icon: IconName;
+  href: string;
+  title: string;
+  body: string;
+}
+
+function sections(locale: Locale, cards: Dictionary['home']['cards']): HubSection[] {
   return [
     {
-      icon: 'star' satisfies IconName,
+      icon: 'star',
       href: talentsHref(locale),
       title: cards.talentsTitle,
       body: cards.talentsBody,
     },
     {
-      icon: 'music-note' satisfies IconName,
+      icon: 'music-note',
       href: musicCatalogHref(locale),
       title: cards.musicTitle,
       body: cards.musicBody,
     },
     {
-      icon: 'trending-up' satisfies IconName,
+      icon: 'trending-up',
       href: `/${locale}/analytics`,
       title: cards.analyticsTitle,
       body: cards.analyticsBody,
     },
     {
-      icon: 'sparkles' satisfies IconName,
+      icon: 'sparkles',
       href: `/${locale}/orbit`,
       title: cards.orbitTitle,
       body: cards.orbitBody,
