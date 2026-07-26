@@ -30,6 +30,8 @@ const STATIC_PAGES: readonly PageDef[] = [
   { path: '/analytics', changeFrequency: 'daily', priority: 0.8 },
   // The roster directory changes only when a talent joins or graduates.
   { path: '/talents', changeFrequency: 'weekly', priority: 0.8 },
+  // The collaboration map + activity timeline, redrawn as streams are ingested.
+  { path: '/orbit', changeFrequency: 'weekly', priority: 0.8 },
 ];
 
 /** Per-talent detail page defaults. */

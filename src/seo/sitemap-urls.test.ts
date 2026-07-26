@@ -7,8 +7,8 @@ const BASE = 'https://holosphere.app';
 describe('buildSitemapEntries', () => {
   it('emits every static + talent page once per locale', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
-    // (3 static + 2 talents) × 2 locales (en, ja).
-    expect(entries).toHaveLength(10);
+    // (4 static + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(12);
   });
 
   it('builds the home entry with full hreflang alternates', () => {

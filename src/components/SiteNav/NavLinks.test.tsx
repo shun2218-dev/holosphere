@@ -6,23 +6,28 @@ import { NavLinks } from './NavLinks';
 const labels = { orbit: 'Orbit', talents: 'Talents', music: 'Music', analytics: 'Analytics' };
 
 describe('NavLinks', () => {
-  it('renders the primary links in Orbit → Talents → Music → Analytics order', () => {
+  it('renders the primary links in Talents → Music → Analytics → Orbit order', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
-      'Orbit',
       'Talents',
       'Music',
       'Analytics',
+      'Orbit',
     ]);
   });
 
-  it('marks Orbit active only on the exact home path', () => {
+  it('marks nothing active on the home hub — no nav link points at it', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
+    for (const id of ['orbit', 'talents', 'music', 'analytics']) {
+      expect(screen.getByTestId(`nav-${id}`)).not.toHaveAttribute('aria-current');
+    }
+  });
+
+  it('marks Orbit active on its own section', () => {
+    render(<NavLinks lang="en" labels={labels} pathname="/en/orbit" withTestIds />);
     expect(screen.getByTestId('nav-orbit')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('nav-talents')).not.toHaveAttribute('aria-current');
-    expect(screen.getByTestId('nav-music')).not.toHaveAttribute('aria-current');
-    expect(screen.getByTestId('nav-analytics')).not.toHaveAttribute('aria-current');
   });
 
   it('marks Talents active on the directory and on a talent detail path', () => {
@@ -66,7 +71,7 @@ describe('NavLinks', () => {
 
   it('builds locale-prefixed hrefs', () => {
     render(<NavLinks lang="ja" labels={labels} pathname="/ja" withTestIds />);
-    expect(screen.getByTestId('nav-orbit')).toHaveAttribute('href', '/ja');
+    expect(screen.getByTestId('nav-orbit')).toHaveAttribute('href', '/ja/orbit');
     expect(screen.getByTestId('nav-talents')).toHaveAttribute('href', '/ja/talents');
     expect(screen.getByTestId('nav-music')).toHaveAttribute('href', '/ja/music');
     expect(screen.getByTestId('nav-analytics')).toHaveAttribute('href', '/ja/analytics');
