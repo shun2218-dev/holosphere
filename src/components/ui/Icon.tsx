@@ -38,7 +38,11 @@ export type IconName =
   | 'flag' // song-lineage pioneer (first to cover)
   | 'music-note' // thumbnail placeholder
   | 'arrow-right' // "go to this section" affordance on link cards
-  | 'arrow-left'; // "back to the parent" breadcrumb
+  | 'arrow-left' // "back to the parent" breadcrumb
+  | 'check' // selected facet / filter chip
+  | 'caret-up' // trend rising
+  | 'caret-down' // trend falling
+  | 'dash'; // trend flat / unchanged
 
 /**
  * Inner SVG geometry per icon, drawn on a 24×24 grid as line art (stroked with
@@ -159,6 +163,17 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M11 7l-5 5 5 5" />
     </>
   ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  // The trend trio. `caret-up` and `caret-down` are exact mirrors (y → 24−y) and
+  // both are stroked, unlike the ▲/▽ pair they replace — a filled up-triangle
+  // against a hollow down-triangle gave "rising" more visual weight than
+  // "falling", which is editorialising a neutral fact.
+  // Ink spans y 8–16 (a third of the box), matching `check` and the arrow heads.
+  // A shallower caret shrinks to a ~3px hairline beside 12px text and reads as
+  // weaker than the ▲ it replaces.
+  'caret-up': <path d="M4 16l8-8 8 8" />,
+  'caret-down': <path d="M4 8l8 8 8-8" />,
+  dash: <path d="M5 12h14" />,
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

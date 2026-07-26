@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Icon } from '@/components/ui/Icon';
 import type { TalentDirectoryFilter } from '@/domain/talent-directory';
 import { talentHiddenFormParams, talentsHref } from '@/domain/talent-url';
 import { BRANCH_LABELS, BRANCHES, type BranchId } from '@/domain/types';
@@ -18,7 +19,7 @@ import { cn } from '@/utils/cn';
  *   - Searching preserves the selected branch (it rides along as a hidden input).
  *   - A chip *toggles*: selecting the active branch again clears it.
  *   - Selection is never conveyed by color alone — the active chip also gets
- *     `aria-current="true"`, a ✓ prefix, and an sr-only hint.
+ *     `aria-current="true"`, a check icon, and an sr-only hint.
  *   - Counts are how many talents choosing that chip would show, given the
  *     current query.
  */
@@ -111,7 +112,7 @@ export function TalentDirectoryFilters({
           data-testid="talent-branch-all"
           className={chipClass(!filter.branch)}
         >
-          {!filter.branch && <span aria-hidden="true">✓</span>}
+          {!filter.branch && <Icon name="check" />}
           {withCount(labels.allBranches, total)}
         </Link>
 
@@ -126,7 +127,7 @@ export function TalentDirectoryFilters({
               data-testid={`talent-branch-${branch}`}
               className={chipClass(active)}
             >
-              {active && <span aria-hidden="true">✓</span>}
+              {active && <Icon name="check" />}
               {withCount(BRANCH_LABELS[branch], counts[branch])}
               {active && <span className="sr-only"> — {labels.selectedHint}</span>}
             </Link>

@@ -50,7 +50,8 @@ describe('<TalentDirectoryFilters />', () => {
     renderFilters({ branch: 'JP' });
     const chip = screen.getByTestId('talent-branch-JP');
     expect(chip).toHaveAttribute('aria-current', 'true');
-    expect(chip).toHaveTextContent('✓');
+    // A check icon (decorative) plus an sr-only hint — three channels, not just color.
+    expect(chip.querySelector('[data-testid="icon-check"]')).toBeInTheDocument();
     expect(chip).toHaveTextContent(/Selected/);
   });
 

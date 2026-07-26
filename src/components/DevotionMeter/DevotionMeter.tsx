@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import type { DevotionDirection, DevotionTrend } from '@/domain/devotion';
 import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
@@ -142,8 +142,12 @@ function formatDate(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
-/** Arrow glyph for a trend direction (decorative; the word carries the meaning). */
-const DIRECTION_GLYPH: Record<DevotionDirection, string> = { up: '▲', down: '▽', flat: '—' };
+/** Icon for a trend direction (decorative; the adjacent word carries the meaning). */
+const DIRECTION_ICON: Record<DevotionDirection, IconName> = {
+  up: 'caret-up',
+  down: 'caret-down',
+  flat: 'dash',
+};
 
 /** Warmth tile — a soft radial glow (CSS gradient) over the real percentage. */
 function WarmthTile({
@@ -291,7 +295,7 @@ function TrendSparkline({ trend, labels }: { trend: DevotionTrend; labels: Devot
         <span>{labels.trendLabel}</span>
         {trend.direction && (
           <span className="flex items-center gap-1 font-medium text-fuchsia-200">
-            <span aria-hidden="true">{DIRECTION_GLYPH[trend.direction]}</span>
+            <Icon name={DIRECTION_ICON[trend.direction]} />
             {directionWord}
           </span>
         )}

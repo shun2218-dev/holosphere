@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import type { MusicFacetCounts, MusicFilter } from '@/domain/music';
 import { musicHrefAt } from '@/domain/music-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
@@ -19,7 +20,7 @@ import { fillTemplate } from '@/utils/template';
  *     selecting the active chip again removes it.
  *   - Every chip href is built by `musicCatalogHref` **without a page argument**
  *     — changing a facet always resets to page 1 (the page-reset rule).
- *   - A selected chip gets `aria-current="true"`, a ✓ prefix, and an sr-only
+ *   - A selected chip gets `aria-current="true"`, a check icon, and an sr-only
  *     hint — selection is never conveyed by color alone.
  *   - Counts come precomputed from `buildFacetCounts`: type/mode/branch chips
  *     show "(N)" result counts; the Shorts/karaoke inclusion toggles show the
@@ -78,7 +79,7 @@ interface ChipSpec {
 
 /**
  * One toggle chip — a plain `<Link>` whose selected state is conveyed by
- * `aria-current`, a ✓ prefix, and an sr-only hint (never color alone).
+ * `aria-current`, a check icon, and an sr-only hint (never color alone).
  * Exported for the song hub's controls (issue #156) so both surfaces share one
  * chip implementation.
  */
@@ -109,7 +110,7 @@ export function FacetChip({
     >
       {selected && (
         <>
-          <span aria-hidden="true">✓</span>
+          <Icon name="check" />
           <span className="sr-only">{selectedHint}</span>
         </>
       )}

@@ -68,6 +68,8 @@ export const Default: Story = {
     await expect(links[1]).toHaveAttribute('href', expect.stringContaining('big1'));
     await expect(canvas.getByTestId('now-rising-footnote')).toBeInTheDocument();
     await expect(canvas.getByTestId('now-rising-as-of')).toBeInTheDocument();
+    // "rising" is marked with an SVG caret per row, not a ▲ in the label string (#234).
+    await expect(canvasElement.querySelectorAll('[data-testid="icon-caret-up"]').length).toBe(3);
   },
 };
 
