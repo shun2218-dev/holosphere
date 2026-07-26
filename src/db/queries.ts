@@ -646,6 +646,66 @@ export async function getTalentMusicTeaser(talentId: string): Promise<TalentMusi
   };
 }
 
+/** One recent upload on a talent's page — everything the card needs, nothing more. */
+export interface RecentStream {
+  /** YouTube video id; the thumbnail URL is derived from it (zero API quota). */
+  id: string;
+  title: string;
+  /** ISO-8601. */
+  startedAt: string;
+  durationMin: number;
+  /** Canonical tags, for the category badge. */
+  tags: string[];
+}
+
+/** How many recent uploads the talent page shows when it doesn't ask for a specific number. */
+const RECENT_STREAMS_LIMIT = 8;
+
+/**
+ * A talent's most recent hosted streams (epic #222, issue #226) — a **light**,
+ * bounded per-talent read for the detail page's Recent Videos strip: five lean
+ * columns, `ORDER BY started_at DESC LIMIT n`, served by `streams_host_id_idx`.
+ * No participant join (this is "what they uploaded", not "what they appeared
+ * on") and no `video_stats` join — the strip shows no metrics, so it needs none.
+ *
+ * Thumbnails are derived client-side from `id` (`i.ytimg.com/vi/<id>/…`), so
+ * this adds **zero YouTube API quota** and no request-path fetching: the page
+ * still reads the database only.
+ *
+ * Tagged `STREAMS_TAG` + the precise `talentTag(id)`, like the other per-talent
+ * reads, so an ingest for one talent doesn't bust every talent's entry.
+ */
+export async function getTalentRecentStreams(
+  talentId: string,
+  limit: number = RECENT_STREAMS_LIMIT,
+): Promise<RecentStream[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(talentId));
+
+  const rows = await db
+    .select({
+      id: streams.id,
+      title: streams.title,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+      tags: streams.tags,
+    })
+    .from(streams)
+    .where(eq(streams.hostId, talentId))
+    // `id` breaks ties deterministically when two uploads share a timestamp.
+    .orderBy(desc(streams.startedAt), asc(streams.id))
+    .limit(limit);
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    startedAt: row.startedAt.toISOString(),
+    durationMin: row.durationMin,
+    tags: row.tags,
+  }));
+}
+
 /** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */
 export interface MusicCatalog {
   /** Every cover/original video, newest first (`started_at DESC, id ASC`). */

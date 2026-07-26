@@ -9,6 +9,7 @@ import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategory
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { MusicTeaserCard } from '@/components/MusicTeaserCard/MusicTeaserCard';
+import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +24,7 @@ import {
   getTalentMilestones,
   getTalentMusicTeaser,
   getTalentPageData,
+  getTalentRecentStreams,
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
@@ -325,6 +327,33 @@ async function MusicTeaserContent({
 }
 
 /**
+ * The Recent Videos strip (#226). A light, bounded per-talent read
+ * (`getTalentRecentStreams`) whose thumbnails are derived from the video ids —
+ * no YouTube API quota and no request-path fetching.
+ */
+async function RecentVideosContent({
+  talentId,
+  talentColor,
+  dict,
+  locale,
+}: {
+  talentId: string;
+  talentColor: string;
+  dict: Dictionary;
+  locale: Locale;
+}) {
+  const videos = await getTalentRecentStreams(talentId);
+  return (
+    <RecentVideos
+      videos={videos}
+      talentColor={talentColor}
+      labels={dict.talent.recentVideos}
+      locale={locale}
+    />
+  );
+}
+
+/**
  * Static shell + streamed content: with no `generateStaticParams`, the params
  * only exist at request time, and Cache Components requires such request-bound
  * work to live under a `<Suspense>` boundary (see the "blocking-route" build
@@ -427,6 +456,26 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           locale={locale}
         />
       </Suspense>
+
+      {/* Recent videos (#226) — what the talent actually made, with thumbnails,
+          so the page opens on content rather than only aggregate charts. Sits
+          high on the page and streams like every other params-bound section. */}
+      {profile.hostedStreamCount > 0 && (
+        <DashboardCard
+          padding="sm"
+          heading={t.recentVideos.heading}
+          sub={fillTemplate(t.recentVideos.sub, { name: talent.name })}
+        >
+          <Suspense fallback={<CardSkeleton />}>
+            <RecentVideosContent
+              talentId={talentId}
+              talentColor={talent.color}
+              dict={dict}
+              locale={locale}
+            />
+          </Suspense>
+        </DashboardCard>
+      )}
 
       {profile.hostedStreamCount === 0 ? (
         <Card as="p" padding="sm" className="text-sm text-white/60">

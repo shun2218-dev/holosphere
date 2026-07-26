@@ -276,6 +276,12 @@
   },
   "talent": {
     "backToTalents": "タレント一覧に戻る",
+    "recentVideos": {
+      "heading": "最近の動画",
+      "sub": "{name}の新着アップロード。",
+      "empty": "まだアップロードが記録されていません。データが揃うまでお待ちください。",
+      "watchAria": "「{title}」をYouTubeで見る"
+    },
     "debuted": "{date} デビュー",
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",

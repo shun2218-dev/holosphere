@@ -33,7 +33,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Cached read layer** | `src/db/queries.ts` | `getTalents()`, `getStreams()`, `getDataset()` — all `use cache` entry points. |
 | **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
-| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`), dashboard (`/[lang]/analytics`), talent detail (`/[lang]/talents/[talentId]`). |
+| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`), talent directory (`/[lang]/talents`), talent detail (`/[lang]/talents/[talentId]`), music (`/[lang]/music`), dashboard (`/[lang]/analytics`). |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). Today: locale negotiation/redirect only. |
 | **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` + `normalize-tags.yml` nightly/weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
 

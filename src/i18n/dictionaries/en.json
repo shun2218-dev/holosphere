@@ -276,6 +276,12 @@
   },
   "talent": {
     "backToTalents": "Back to talents",
+    "recentVideos": {
+      "heading": "Recent videos",
+      "sub": "{name}'s newest uploads.",
+      "empty": "No uploads recorded yet — check back as the dataset fills in.",
+      "watchAria": "Watch “{title}” on YouTube"
+    },
     "debuted": "Debuted {date}",
     "statHostedStreams": "Hosted streams",
     "statTotalAirtime": "Total airtime",
