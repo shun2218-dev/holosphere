@@ -31,9 +31,22 @@ Key domain modules:
 - `leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
 - `calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
 
-The homepage (`/`) renders the orbit + timeline; the analytics dashboard
-(`/analytics`) composes the four modules above. Both routes share the same
-hourly-cached `getDataset()` read — the dashboards add no new database load.
+The site is organised around four surfaces, signposted from the home hub (`/`),
+which is deliberately data-free and prerenders statically:
+
+- `/talents` — the roster **directory**: cards grouped by branch, with a name
+  search and branch chips. Like the music catalog the URL is the single source
+  of truth (`?q=` `?branch=`), so filtering is zero-JS and shareable. Ordering is
+  editorial (branch → generation → debut) and carries no metric.
+- `/talents/[talentId]` — one talent's page: recent videos with thumbnails,
+  Resonance Replay, Trophy Case, growth, devotion and collaborators. (Moved here
+  from `/analytics/[talentId]` in v1.17.0; the old URLs 308-redirect.)
+- `/analytics` — the cross-roster dashboard, composing the four modules above.
+- `/orbit` — the collaboration orbit + activity timeline.
+
+`/orbit` and `/analytics` share the same hourly-cached `getDataset()` read — the
+dashboards add no new database load — and the talent page's boards each read
+their own small, `talentTag`-scoped cache entry.
 
 The **Music pages** (`/music`) are a dedicated home for covers (歌ってみた) and
 original songs, built on the same principle: a single cached `getMusicCatalog()`
