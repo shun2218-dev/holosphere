@@ -422,7 +422,7 @@ export function ResonanceReplayPlayer({
                   })}
                   title={chapter.title}
                 >
-                  <Icon name={activeChapter === i ? 'star' : 'sparkles'} className="h-3.5 w-3.5" />
+                  <Icon name={activeChapter === i ? 'star' : 'sparkles'} size="xs" />
                 </button>
               ))}
             </div>

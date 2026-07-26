@@ -51,7 +51,7 @@ export function MusicThumbnailFallback({ accentColor = DEFAULT_ACCENT }: { accen
       className="absolute inset-0 flex items-center justify-center"
       style={{ background: `linear-gradient(135deg, ${accentColor}40 0%, #0b0b14 80%)` }}
     >
-      <Icon name="music-note" className="h-8 w-8 text-white/40" />
+      <Icon name="music-note" size="xl" className="text-white/40" />
     </span>
   );
 }

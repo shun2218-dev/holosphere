@@ -33,13 +33,11 @@ export function SectionCard({ href, title, body, icon, className }: SectionCardP
       )}
     >
       <span className="flex items-center gap-2 font-semibold text-base text-white/90 group-hover:text-white">
-        <Icon name={icon} className="h-5 w-5 text-fuchsia-300" />
+        <Icon name={icon} size="md" className="text-fuchsia-300" />
         {title}
       </span>
       <span className="text-sm text-white/55 leading-relaxed">{body}</span>
-      {/* No size class: Icon defaults to 1em, so the arrow tracks the card's
-          text size. A `h-4`-style override would be dead anyway — `cn` does not
-          merge conflicting utilities and the 1em default wins (see #233). */}
+      {/* No `size`: the default 1em keeps the arrow tracking the card's text. */}
       <Icon
         name="arrow-right"
         className="mt-auto text-fuchsia-300/80 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
