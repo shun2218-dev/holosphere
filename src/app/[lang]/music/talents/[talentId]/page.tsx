@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
@@ -13,7 +12,7 @@ import {
   type SongHistoryEntryView,
   SongHistoryTimeline,
 } from '@/components/SongHistoryTimeline/SongHistoryTimeline';
-import { Icon } from '@/components/ui/Icon';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import {
@@ -141,16 +140,11 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
   return (
     <PageContainer gap="md">
       <header className="flex flex-col gap-2">
-        <p className="text-sm">
-          <Link
-            href={musicCatalogHref(locale)}
-            className="inline-flex items-center gap-1 text-white/45 underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
-            data-testid="talent-music-back"
-          >
-            <Icon name="arrow-left" />
-            {dict.music.talent.backToCatalog}
-          </Link>
-        </p>
+        <Breadcrumb
+          href={musicCatalogHref(locale)}
+          label={dict.music.talent.backToCatalog}
+          testId="talent-music-back"
+        />
         <h1 className="flex items-center gap-3 font-bold text-3xl tracking-tight">
           <span
             aria-hidden="true"

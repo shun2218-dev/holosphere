@@ -101,6 +101,7 @@ export default async function OrbitPage({ params }: PageParams) {
           <CollaborationGraph
             graph={graph}
             labels={dict.collaborationGraph}
+            lang={locale}
             className="mx-auto w-full max-w-3xl text-white"
           />
           {/* Honesty note: collab/solo is auto-inferred from stream metadata, so

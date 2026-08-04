@@ -1,4 +1,6 @@
+import { TalentChip } from '@/components/TalentChip/TalentChip';
 import type { BranchId } from '@/domain/types';
+import type { TalentRef } from '@/domain/view/refs';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -18,12 +20,11 @@ import { fillTemplate } from '@/utils/template';
  */
 export type CrossBranchLabels = Dictionary['music']['songHub']['crossBranch'];
 
-/** One singer chip in a branch row — name resolved by the page. */
-export interface CrossBranchTalentView {
-  id: string;
-  name: string;
-  color: string;
-}
+/**
+ * One singer chip in a branch row — a {@link TalentRef}, so the name is resolved
+ * and the link is built by the page (the only layer that knows the locale).
+ */
+export type CrossBranchTalentView = TalentRef;
 
 /** One branch's row: the branch's display code + its singers. */
 export interface CrossBranchGroupView {
@@ -80,16 +81,9 @@ export function CrossBranchCovers({
                 {fillTemplate(labels.versions, { count: group.versionCount })}
               </span>
             </span>
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/70">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {group.talents.map((talent) => (
-                <span key={talent.id} className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: talent.color }}
-                  />
-                  {talent.name}
-                </span>
+                <TalentChip key={talent.id} talent={talent} size="sm" />
               ))}
             </span>
           </li>

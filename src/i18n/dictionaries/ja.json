@@ -533,6 +533,7 @@
     "collaborators": "コラボ相手",
     "collabStreams": "コラボ配信",
     "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
+    "openTalent": "{name} のページを開く",
     "nodeAria": "{name} — コラボ相手{degree}名・{streams}配信"
   }
 }

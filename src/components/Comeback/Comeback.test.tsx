@@ -83,3 +83,28 @@ describe('<Comeback />', () => {
     expect(screen.getByTestId('comeback-as-of')).toBeInTheDocument();
   });
 });
+
+describe('<Comeback /> object navigation', () => {
+  it('links each talent to their own page', () => {
+    const linked: ComebackRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
+    }));
+    render(<Comeback rows={linked} />);
+    expect(screen.getByRole('link', { name: 'Houshou Marine' })).toHaveAttribute(
+      'href',
+      '/en/talents/marine',
+    );
+  });
+
+  it('keeps the "first aired" note out of the talent link', () => {
+    const linked: ComebackRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
+    }));
+    render(<Comeback rows={linked} />);
+    expect(screen.getByRole('link', { name: 'Houshou Marine' })).not.toHaveTextContent(
+      'first aired',
+    );
+  });
+});

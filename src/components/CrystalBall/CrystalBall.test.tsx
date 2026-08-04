@@ -92,3 +92,20 @@ describe('<CrystalBall />', () => {
     expect(screen.getByTestId('crystal-ball-as-of')).toBeInTheDocument();
   });
 });
+
+describe('<CrystalBall /> object navigation', () => {
+  it('links each talent to their own page', () => {
+    const linked: CrystalBallRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
+    }));
+    render(<CrystalBall rows={linked} />);
+    for (const link of screen.getAllByRole('link')) {
+      // Every in-app link on this board points at a talent page; the titles go to YouTube.
+      const href = link.getAttribute('href') ?? '';
+      expect(href.startsWith('/en/talents/') || href.startsWith('https://www.youtube.com/')).toBe(
+        true,
+      );
+    }
+  });
+});

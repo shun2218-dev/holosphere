@@ -533,6 +533,7 @@
     "collaborators": "Collaborators",
     "collabStreams": "Collab streams",
     "graphAria": "Hololive collaboration network — {count} talents",
+    "openTalent": "Open {name}’s page",
     "nodeAria": "{name} — {degree} collaborators across {streams} streams"
   }
 }

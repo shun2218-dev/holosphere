@@ -71,3 +71,27 @@ describe('<NowRising />', () => {
     expect(screen.getByTestId('now-rising-as-of')).toBeInTheDocument();
   });
 });
+
+describe('<NowRising /> object navigation', () => {
+  it('links each talent to their own page', () => {
+    const linked: NowRisingRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/ja/talents/${r.talent.id}` },
+    }));
+    render(<NowRising rows={linked} />);
+    // The same talent legitimately appears in more than one row.
+    for (const link of screen.getAllByRole('link', { name: 'Tiny Oshi' })) {
+      expect(link).toHaveAttribute('href', '/ja/talents/tiny');
+    }
+    expect(screen.getByRole('link', { name: 'Mega Oshi' })).toHaveAttribute(
+      'href',
+      '/ja/talents/mega',
+    );
+  });
+
+  it('still renders the talent as text when no href is supplied', () => {
+    render(<NowRising rows={rows} />);
+    expect(screen.queryByRole('link', { name: 'Tiny Oshi' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Tiny Oshi').length).toBeGreaterThan(0);
+  });
+});
