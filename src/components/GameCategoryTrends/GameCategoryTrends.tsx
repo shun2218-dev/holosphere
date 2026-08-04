@@ -11,7 +11,7 @@ import {
   type CategoryMetric,
   type CategoryTrends,
   type Granularity,
-} from '@/domain/category-trends';
+} from '@/domain/tag/category-trends';
 
 /** The granularities the toggle offers — one prebuilt trend set per entry. */
 export type TrendsGranularity = 'week' | 'month' | 'year';

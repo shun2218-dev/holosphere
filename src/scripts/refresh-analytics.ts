@@ -86,10 +86,10 @@ import {
   videoStats,
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
-import type { GrowthSample } from '@/domain/growth';
-import { buildSongTagStoplist, MUSIC_CATEGORIES } from '@/domain/music';
-import { STREAM_CATEGORIES } from '@/domain/tags';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import type { GrowthSample } from '@/domain/talent/growth';
 import { GENERATION_BRANCH, type GenerationId } from '@/domain/types';
+import { buildSongTagStoplist, MUSIC_CATEGORIES } from '@/domain/video/music';
 import { KNOWN_SERIES } from '@/ingestion/tags';
 
 import {

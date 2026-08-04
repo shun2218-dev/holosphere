@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { songKeyFromTag, tagFromSongKey } from '@/domain/song-key';
-import { STREAM_CATEGORIES } from '@/domain/tags';
+import { songKeyFromTag, tagFromSongKey } from '@/domain/song/song-key';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 
 import {
   applyNormalization,

@@ -24,11 +24,11 @@ import {
   getTalents,
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot, buildEngagementBars } from '@/domain/analytics';
-import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
-import { buildCategoryTrends } from '@/domain/category-trends';
+import { buildBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildActivityHeatmap } from '@/domain/heatmap';
-import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
-import { talentPath } from '@/domain/talent-url';
+import { buildCategoryTrends } from '@/domain/tag/category-trends';
+import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
+import { talentPath } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import { withObjectRefs } from '@/domain/view/board-rows';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';

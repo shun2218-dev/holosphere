@@ -13,8 +13,9 @@
  * Everything here is deterministic and unit-tested; the CLI owns all I/O
  * (population query, Gemini calls, audit file, writes).
  */
-import { isDance, musicKindOf } from '@/domain/music';
-import { STREAM_CATEGORIES } from '@/domain/tags';
+
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { isDance, musicKindOf } from '@/domain/video/music';
 
 // --------------------------------------------------------------------------
 // Candidate population (Tier 1 signals)
@@ -27,7 +28,7 @@ export {
   hasTitleMusicSignal,
   TITLE_MUSIC_SIGNAL_PATTERN,
   TITLE_MUSIC_SIGNALS,
-} from '@/domain/music';
+} from '@/domain/video/music';
 
 /**
  * Sub-tags that self-declare the video as a song release even though the

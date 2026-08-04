@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
-import type { AirtimeEntry } from '@/domain/leaderboard';
-import { talentPath, talentPathBare } from '@/domain/talent-url';
+import type { AirtimeEntry } from '@/domain/talent/leaderboard';
+import { talentPath, talentPathBare } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
 
 export interface AirtimeLeaderboardProps {

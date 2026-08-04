@@ -3,12 +3,16 @@ import 'server-only';
 import { and, arrayOverlaps, asc, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
-import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
-import { buildGrowthSeries, type GrowthSeries, type GrowthSeriesOptions } from '@/domain/growth';
-import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/music';
-import { buildTalentProfile, type TalentProfile } from '@/domain/talent-profile';
+import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
+import {
+  buildGrowthSeries,
+  type GrowthSeries,
+  type GrowthSeriesOptions,
+} from '@/domain/talent/growth';
+import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
+import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
-import type { TermFrequency } from '@/domain/word-cloud';
+import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { localizeTalentNames } from '@/i18n/talent-name';
 

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
-import type { DevotionDirection, DevotionTrend } from '@/domain/devotion';
-import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
+import type { DevotionDirection, DevotionTrend } from '@/domain/talent/devotion';
+import type { GrowthPoint } from '@/domain/talent/growth';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';

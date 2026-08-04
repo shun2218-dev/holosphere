@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import { buildWordCloudLayout, type TermFrequency } from '@/domain/word-cloud';
+import { buildWordCloudLayout, type TermFrequency } from '@/domain/talent/word-cloud';
 
 import { WordCloud } from './WordCloud';
 

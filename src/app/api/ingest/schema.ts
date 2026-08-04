@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 
-import { normalizeTags } from '@/domain/tags';
+import { normalizeTags } from '@/domain/tag/tags';
 import type { Stream } from '@/domain/types';
 
 export const streamIngestSchema = z

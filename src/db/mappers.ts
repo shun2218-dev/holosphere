@@ -22,8 +22,8 @@ import type {
   PredictionPayload,
   TagEngagementPayload,
 } from '@/domain/analytics';
-import type { GrowthSample } from '@/domain/growth';
-import type { MusicVideo } from '@/domain/music';
+import type { GrowthSample } from '@/domain/talent/growth';
+import type { TermFrequency, TermLang } from '@/domain/talent/word-cloud';
 import {
   GENERATIONS,
   type GenerationId,
@@ -31,7 +31,7 @@ import {
   type StreamKind,
   type Talent,
 } from '@/domain/types';
-import type { TermFrequency, TermLang } from '@/domain/word-cloud';
+import type { MusicVideo } from '@/domain/video/music';
 
 const TERM_LANGS: ReadonlySet<string> = new Set<TermLang>(['ja', 'en', 'id', 'other']);
 

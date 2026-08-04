@@ -18,7 +18,7 @@
  *     compares across talents (no-shaming guardrail, UI_SPEC principle 1).
  */
 
-import type { GrowthPoint } from './growth';
+import type { GrowthPoint } from './talent/growth';
 
 export interface SparklineOptions {
   /** viewBox width. Default 240. */

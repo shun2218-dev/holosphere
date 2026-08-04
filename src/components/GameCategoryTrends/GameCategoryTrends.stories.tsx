@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
-import { buildCategoryTrends } from '@/domain/category-trends';
+import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import type { Stream } from '@/domain/types';
 
 import { GameCategoryTrends } from './GameCategoryTrends';

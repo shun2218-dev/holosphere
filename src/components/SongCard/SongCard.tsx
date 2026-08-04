@@ -6,9 +6,10 @@ import {
 } from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
-import type { MusicDisplayKind } from '@/domain/music';
-import { musicTalentPath, songHubHref } from '@/domain/music-url';
-import type { AnniversaryBadge } from '@/domain/song-anniversary';
+import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
+import { songHubHref } from '@/domain/song/song-url';
+import { musicTalentPath } from '@/domain/talent/talent-url';
+import type { MusicDisplayKind } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';

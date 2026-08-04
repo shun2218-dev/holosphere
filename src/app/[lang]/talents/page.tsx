@@ -6,14 +6,13 @@ import { TalentDirectoryFilters } from '@/components/TalentDirectoryFilters/Tale
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getTalents } from '@/db/queries';
-import { musicTalentPath } from '@/domain/music-url';
 import {
   branchCounts,
   branchOf,
   filterTalents,
   groupTalentsByBranch,
-} from '@/domain/talent-directory';
-import { parseTalentSearchParams, talentPath } from '@/domain/talent-url';
+} from '@/domain/talent/talent-directory';
+import { musicTalentPath, parseTalentSearchParams, talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { GrowthPoint, GrowthSeries } from '@/domain/growth';
+import type { GrowthPoint, GrowthSeries } from '@/domain/talent/growth';
 
 import { GrowthSparkline } from './GrowthSparkline';
 
