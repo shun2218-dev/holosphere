@@ -278,12 +278,16 @@ The OOUI layering, outermost to innermost. Each layer may import only from the l
 ```
 route          src/app/[lang]/…            composition + URL state; no derivation logic
   └─ object views  src/components/…        components named after objects (TalentCard, VideoCard, TalentChip)
-       └─ view models  src/domain/view/…   TalentRef / SongRef / VideoRef — the serializable
+       └─ view models  src/domain/view/…   TalentRef / VideoRef — the serializable
             │                              shape of an object on screen
             └─ domain   src/domain/{talent,song,video,branch,tag}/
                  │                         pure derivation, organized per object
                  └─ db   src/db/queries.ts cached reads
 ```
+
+Song has no ref yet: its first real caller is the Song collection view (§3.2,
+Phase 4), and a view model with no user only turns out to be the wrong shape
+when one finally arrives.
 
 The view models live at **`src/domain/view/`**, not a sibling `src/view/`: they are pure,
 framework-free, and serializable exactly like the rest of `src/domain`, and keeping them
