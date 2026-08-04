@@ -1,0 +1,89 @@
+import type { Stream, Talent } from '../types';
+
+/** One stream on the tag view, reduced to what the page renders. */
+export interface TaggedStream {
+  id: string;
+  title: string;
+  hostId: string;
+  startedAt: string;
+  durationMin: number;
+}
+
+/** A talent who has streamed this tag, with how often. */
+export interface TagTalent {
+  talentId: string;
+  /** Streams by this talent carrying the tag. Shown as context, never as a rank. */
+  streamCount: number;
+}
+
+export interface TagView {
+  /** The tag, as matched. */
+  tag: string;
+  /** Total streams carrying it, before the `limit` below is applied. */
+  streamCount: number;
+  /** Most recent first, capped at `limit`. */
+  recent: TaggedStream[];
+  /** Everyone who has streamed it, in **roster order** — see the ordering note. */
+  talents: TagTalent[];
+}
+
+export interface TagViewOptions {
+  /** How many recent streams to keep. Default 24. */
+  limit?: number;
+}
+
+const DEFAULT_LIMIT = 24;
+
+/** Tag matching is case-insensitive and width-insensitive, like the rest of the tag vocabulary. */
+const normalize = (value: string): string => value.normalize('NFKC').toLowerCase().trim();
+
+/**
+ * Everything one tag's view shows: the streams carrying it and the talents who
+ * have streamed it.
+ *
+ * **Ordering is deliberate and load-bearing.** Streams are newest-first — recency
+ * is a fact, not a judgement. Talents are returned in **roster order** (the order
+ * `getTalents()` yields: debut date, then id), *not* by how often they stream the
+ * tag. Sorting them by count would turn every tag page into a cross-talent
+ * leaderboard, which is exactly what the no-shaming rule forbids
+ * (`docs/OOUI_MODEL.md` §6.1: "A Branch or Tag single view may not rank the
+ * talents inside it"). The per-talent count is still shown, as context.
+ *
+ * Pure and framework-free: the page passes the cached `getStreams()` /
+ * `getTalents()` slices and this filters them in memory. No new query, no
+ * request-path fetching.
+ */
+export function buildTagView(
+  streams: readonly Stream[],
+  talents: readonly Talent[],
+  tag: string,
+  options: TagViewOptions = {},
+): TagView {
+  const limit = options.limit ?? DEFAULT_LIMIT;
+  const wanted = normalize(tag);
+
+  const matching = streams.filter((stream) => stream.tags.some((t) => normalize(t) === wanted));
+
+  const countByTalent = new Map<string, number>();
+  for (const stream of matching) {
+    countByTalent.set(stream.hostId, (countByTalent.get(stream.hostId) ?? 0) + 1);
+  }
+
+  const recent = [...matching]
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
+    .slice(0, limit)
+    .map((stream) => ({
+      id: stream.id,
+      title: stream.title,
+      hostId: stream.hostId,
+      startedAt: stream.startedAt,
+      durationMin: stream.durationMin,
+    }));
+
+  // Roster order, not count order — see the ordering note above.
+  const talentRows = talents
+    .filter((talent) => countByTalent.has(talent.id))
+    .map((talent) => ({ talentId: talent.id, streamCount: countByTalent.get(talent.id) ?? 0 }));
+
+  return { tag, streamCount: matching.length, recent, talents: talentRows };
+}

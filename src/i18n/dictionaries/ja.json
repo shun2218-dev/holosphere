@@ -535,5 +535,18 @@
     "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
     "openTalent": "{name} のページを開く",
     "nodeAria": "{name} — コラボ相手{degree}名・{streams}配信"
+  },
+  "tag": {
+    "heading": "#{tag}",
+    "intro": "{tag} タグが付いた配信。",
+    "streamCount": "{count} 本の配信",
+    "recentHeading": "最近の配信",
+    "recentAria": "{tag} タグの最近の配信",
+    "talentsHeading": "配信しているタレント",
+    "talentsSub": "ロスター順に並んでいます — 順位ではありません。",
+    "talentsAria": "{tag} を配信したタレント",
+    "talentStreams": "{count} 本",
+    "empty": "このタグが付いた配信はまだありません。",
+    "backToTalents": "タレント一覧に戻る"
   }
 }

@@ -30,6 +30,7 @@ import {
   getTalentTerms,
 } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
+import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
 import { buildDevotionTrend } from '@/domain/talent/devotion';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
@@ -558,10 +559,18 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               <ul className="flex flex-wrap gap-2">
                 {profile.topGames.map((g) => (
                   <li key={g.tag}>
-                    <Badge>
-                      <span>{g.tag}</span>
-                      <span className="tabular-nums text-white/50">×{g.count}</span>
-                    </Badge>
+                    {/* A game a talent streams is a tag you can open (#253): the
+                        obvious next question is "who else streams this?". */}
+                    <Link
+                      href={tagPath(locale, g.tag)}
+                      data-testid={`top-game-${g.tag}`}
+                      className="rounded-full transition hover:brightness-125 motion-reduce:transition-none"
+                    >
+                      <Badge>
+                        <span>{g.tag}</span>
+                        <span className="tabular-nums text-white/50">×{g.count}</span>
+                      </Badge>
+                    </Link>
                   </li>
                 ))}
               </ul>
