@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { Comeback, type ComebackRow } from './Comeback';
 
 // Older, dormant streams climbing again. Each spark tells its own story: long flat
@@ -9,11 +11,8 @@ import { Comeback, type ComebackRow } from './Comeback';
 const ROWS: ComebackRow[] = [
   {
     rank: 1,
-    videoId: 'karaoke21',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: '2021 karaoke, somehow trending again',
+    video: videoRef('karaoke21', '2021 karaoke, somehow trending again'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     viewsPerDay: 6_000,
     surgeRatio: 60.4, // → "60×" (whole number for big surges)
     ageDays: 885, // ~2.4 years
@@ -21,11 +20,8 @@ const ROWS: ComebackRow[] = [
   },
   {
     rank: 2,
-    videoId: 'oldcollab',
-    talentId: 'marine',
-    talentName: 'Houshou Marine',
-    talentColor: '#ff5f8c',
-    title: 'a forgotten collab back in the feed',
+    video: videoRef('oldcollab', 'a forgotten collab back in the feed'),
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
     viewsPerDay: 2_400,
     surgeRatio: 3.4, // → "3.4×" (one decimal for modest surges)
     ageDays: 400, // ~1.1 years
@@ -33,11 +29,8 @@ const ROWS: ComebackRow[] = [
   },
   {
     rank: 3,
-    videoId: 'memeclip',
-    talentId: 'tiny',
-    talentName: 'Tiny Oshi',
-    talentColor: '#ff5fa2',
-    title: 'an old clip a meme dragged back up',
+    video: videoRef('memeclip', 'an old clip a meme dragged back up'),
+    talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
     viewsPerDay: 1_500,
     surgeRatio: 12,
     ageDays: 220, // ~7 months
@@ -99,11 +92,8 @@ export const EdgeCases: Story = {
     rows: [
       {
         rank: 1,
-        videoId: 'lonepoint',
-        talentId: 'pekora',
-        talentName: 'Usada Pekora',
-        talentColor: '#5fd0ff',
-        title: 'resurfacing, but only one reading so far',
+        video: videoRef('lonepoint', 'resurfacing, but only one reading so far'),
+        talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
         viewsPerDay: 1_500,
         surgeRatio: 30,
         ageDays: 60, // ~2 months

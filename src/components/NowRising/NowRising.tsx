@@ -1,8 +1,11 @@
 import { Icon } from '@/components/ui/Icon';
-import type { GrowthPoint } from '@/domain/growth';
-import { buildSparkline } from '@/domain/sparkline';
+import { RankingBoard } from '@/components/ui/RankingBoard/RankingBoard';
+import { SparklineGradient, TrendSparkline } from '@/components/VideoRow/TrendSparkline';
+import { VideoRow } from '@/components/VideoRow/VideoRow';
+import type { TalentRef, VideoRef } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { fillTemplate } from '@/utils/template';
 
 /**
  * "Now Rising" board (#111) — a ranked list of the streams gaining views fastest
@@ -22,20 +25,21 @@ import type { Dictionary } from '@/i18n/types';
  *     ticking realtime figure.
  *   - **Gaps over zeros (R6).** A `null` reading in the sparkline series breaks the line;
  *     the builder never plots it as `0`.
+ *
+ * The shell, the row, and the sparkline are the shared object-view components
+ * (`RankingBoard` / `VideoRow` / `TrendSparkline`); what remains here is what is
+ * genuinely Now Rising's own — the fire-marked rank and the rising-rate line.
  */
 export type NowRisingLabels = Dictionary['nowRising'];
 
-/** One board row — a `now_rising` entry enriched with its talent's display fields. */
+/** One board row — a `now_rising` entry paired with the refs it is displayed through. */
 export interface NowRisingRow {
   /** 1-based rank (the entries are pre-sorted by the builder). */
   rank: number;
-  videoId: string;
-  talentId: string;
-  /** Locale-resolved talent display name. */
-  talentName: string;
-  /** Talent brand/oshi-mark color (hex), for the leading dot. */
-  talentColor: string;
-  title: string;
+  /** The rising video. */
+  video: VideoRef;
+  /** Who made it. */
+  talent: TalentRef;
   /** Views gained per day between the two most recent samples. */
   viewsPerDay: number;
   /** Bounded recent view-count series; a `null` reading renders as a gap. */
@@ -69,14 +73,6 @@ const DEFAULT_LABELS: NowRisingLabels = {
 
 const ACCENT = '#e879f9'; // fuchsia-400, the brand accent
 const GRADIENT_ID = 'now-rising-spark-fill';
-const SPARK_W = 96;
-const SPARK_H = 28;
-const YOUTUBE_WATCH = 'https://www.youtube.com/watch?v=';
-
-/** Replace `{token}` placeholders in a dictionary string. */
-function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
-}
 
 function formatCount(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
@@ -92,53 +88,6 @@ function formatDate(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
-/** Adapt the bounded view-count series to the sparkline builder's `GrowthPoint` input. */
-function sparkToPoints(spark: (number | null)[]): GrowthPoint[] {
-  return spark.map((views, i) => ({
-    date: String(i),
-    views,
-    likes: null,
-    comments: null,
-    viewVelocity: null,
-  }));
-}
-
-/** A single stream's inline trend sparkline (zero-JS, reuses the shared geometry builder). */
-function RowSparkline({ row, ariaLabel }: { row: NowRisingRow; ariaLabel: string }) {
-  const geo = buildSparkline(sparkToPoints(row.spark), { width: SPARK_W, height: SPARK_H });
-  if (!geo.hasLine) return null; // < 2 known points — the rate text carries the signal alone
-
-  return (
-    <svg
-      role="img"
-      aria-label={ariaLabel}
-      viewBox={`0 0 ${geo.width} ${geo.height}`}
-      preserveAspectRatio="none"
-      className="h-7 w-24 shrink-0"
-      data-testid={`now-rising-spark-${row.videoId}`}
-    >
-      {geo.areas.map((d) => (
-        <path key={`a-${d}`} d={d} fill={`url(#${GRADIENT_ID})`} stroke="none" />
-      ))}
-      {geo.lines.map((d) => (
-        <path
-          key={`l-${d}`}
-          d={d}
-          fill="none"
-          stroke={ACCENT}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
-      {geo.endPoint && (
-        <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill={ACCENT} stroke="#0b0b14" />
-      )}
-    </svg>
-  );
-}
-
 export function NowRising({
   rows,
   computedAt,
@@ -146,84 +95,56 @@ export function NowRising({
   locale = 'en',
   className,
 }: NowRisingProps) {
-  if (rows.length === 0) {
-    return (
-      <div className={className} data-testid="now-rising">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="now-rising-empty">
-          {labels.empty}
-        </p>
-      </div>
-    );
-  }
-
   const asOf =
-    computedAt != null ? fill(labels.dataAsOf, { date: formatDate(computedAt, locale) }) : null;
+    computedAt != null
+      ? fillTemplate(labels.dataAsOf, { date: formatDate(computedAt, locale) })
+      : null;
 
   return (
-    <div className={className} data-testid="now-rising">
-      {/* One shared gradient def, referenced by every row's sparkline (avoids duplicate ids). */}
-      <svg width="0" height="0" aria-hidden="true" className="absolute">
-        <defs>
-          <linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={ACCENT} stopOpacity="0.35" />
-            <stop offset="100%" stopColor={ACCENT} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      <ol className="flex flex-col divide-y divide-white/5" aria-label={labels.listAria}>
-        {rows.map((row) => (
-          <li
-            key={row.videoId}
-            className="flex items-center gap-3 py-3 sm:gap-4"
-            data-testid={`now-rising-row-${row.videoId}`}
-          >
+    <RankingBoard
+      testId="now-rising"
+      className={className}
+      empty={rows.length === 0}
+      emptyText={labels.empty}
+      listAria={labels.listAria}
+      footnote={labels.footnote}
+      dataAsOf={asOf}
+      defs={<SparklineGradient id={GRADIENT_ID} accent={ACCENT} />}
+    >
+      {rows.map((row) => (
+        <VideoRow
+          key={row.video.id}
+          testIdPrefix="now-rising"
+          video={row.video}
+          talent={row.talent}
+          leading={
             <span
               aria-hidden="true"
               className="flex w-9 shrink-0 items-center justify-center gap-0.5 text-sm font-bold tabular-nums text-fuchsia-300"
             >
               {row.rank <= 3 ? <Icon name="fire" /> : null}
-              {fill(labels.rank, { rank: row.rank })}
+              {fillTemplate(labels.rank, { rank: row.rank })}
             </span>
-
-            <div className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-xs text-white/55">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: row.talentColor }}
-                />
-                <span className="truncate">{row.talentName}</span>
-              </span>
-              <a
-                href={`${YOUTUBE_WATCH}${row.videoId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block truncate text-sm font-semibold text-white/90 hover:text-white hover:underline"
-                data-testid={`now-rising-link-${row.videoId}`}
-              >
-                {row.title}
-              </a>
-              <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs">
-                <span className="font-semibold text-fuchsia-300 tabular-nums">
-                  {fill(labels.viewsPerDay, { count: formatCount(row.viewsPerDay, locale) })}
-                </span>
-                <span className="inline-flex items-center gap-0.5 text-white/45">
-                  <Icon name="caret-up" />
-                  {labels.rising}
-                </span>
-              </span>
-            </div>
-
-            <RowSparkline row={row} ariaLabel={fill(labels.sparklineAria, { title: row.title })} />
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-4 flex flex-col gap-1 text-xs text-white/40">
-        <p data-testid="now-rising-footnote">{labels.footnote}</p>
-        {asOf && <p data-testid="now-rising-as-of">{asOf}</p>}
-      </div>
-    </div>
+          }
+          trailing={
+            <TrendSparkline
+              spark={row.spark}
+              gradientId={GRADIENT_ID}
+              accent={ACCENT}
+              testId={`now-rising-spark-${row.video.id}`}
+              ariaLabel={fillTemplate(labels.sparklineAria, { title: row.video.title })}
+            />
+          }
+        >
+          <span className="font-semibold text-fuchsia-300 tabular-nums">
+            {fillTemplate(labels.viewsPerDay, { count: formatCount(row.viewsPerDay, locale) })}
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-white/45">
+            <Icon name="caret-up" />
+            {labels.rising}
+          </span>
+        </VideoRow>
+      ))}
+    </RankingBoard>
   );
 }

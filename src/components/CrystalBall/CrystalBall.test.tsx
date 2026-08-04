@@ -1,15 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { CrystalBall, type CrystalBallRow } from './CrystalBall';
 
 const rows: CrystalBallRow[] = [
   {
-    videoId: 'cusp1m',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: 'almost a million',
+    video: videoRef('cusp1m', 'almost a million'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     currentViews: 990_000,
     targetMilestone: 1_000_000,
     progress: 0.99,
@@ -18,11 +17,8 @@ const rows: CrystalBallRow[] = [
     etaDaysLatest: 3, // near → days
   },
   {
-    videoId: 'road5m',
-    talentId: 'marine',
-    talentName: 'Houshou Marine',
-    talentColor: '#ff5f8c',
-    title: 'climbing to five million',
+    video: videoRef('road5m', 'climbing to five million'),
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
     currentViews: 4_200_000,
     targetMilestone: 5_000_000,
     progress: 0.84,
@@ -31,11 +27,8 @@ const rows: CrystalBallRow[] = [
     etaDaysLatest: 40, // mid → weeks
   },
   {
-    videoId: 'road10m',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: 'the long road to ten million',
+    video: videoRef('road10m', 'the long road to ten million'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     currentViews: 8_500_000,
     targetMilestone: 10_000_000,
     progress: 0.85,
