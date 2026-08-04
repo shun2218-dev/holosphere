@@ -1,6 +1,8 @@
 /**
- * URL codec for the `/music` catalog (epic #153, issue #155) — the single place
- * where the catalog's URL state is parsed and generated. The URL is the *only*
+ * URL codec for the `/music` video catalog (epic #153, issue #155) — the single
+ * place where the catalog's URL state is parsed and generated. The song hub's
+ * codec lives in `../song/song-url.ts` and reuses the shared `?shorts=` /
+ * `?karaoke=` parsers exported below. The URL is the *only*
  * source of truth for the catalog view (`?q= ?type= ?mode= ?shorts= ?karaoke=
  * ?branch= ?page=`), so every component builds its links through these helpers
  * instead of hand-assembling query strings.
@@ -20,9 +22,8 @@
  * already-awaited `searchParams` record, never a Next.js request object.
  */
 
-import { BRANCH_PARAM, parseBranchParam } from './branch/branch-param';
-import type { LineageSort } from './song/song-lineage';
-import type { MusicFilter, ShortsFacet } from './video/music';
+import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
+import type { MusicFilter, ShortsFacet } from './music';
 
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawMusicSearchParams = Record<string, string | string[] | undefined>;
@@ -35,7 +36,7 @@ export interface MusicCatalogQuery {
 }
 
 /** A repeated param (`?type=a&type=b`) keeps its first value, matching URLSearchParams.get. */
-const first = (value: string | string[] | undefined): string | undefined =>
+export const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
 /**
@@ -43,10 +44,10 @@ const first = (value: string | string[] | undefined): string | undefined =>
  * hub (issue #156: "same parameters as the catalog"), so both parsers go
  * through these two helpers — the default (excluded) is expressed by absence.
  */
-const parseShortsParam = (value: string | undefined): ShortsFacet | undefined =>
+export const parseShortsParam = (value: string | undefined): ShortsFacet | undefined =>
   value === 'only' || value === 'include' ? value : undefined;
 
-const parseKaraokeParam = (value: string | undefined): true | undefined =>
+export const parseKaraokeParam = (value: string | undefined): true | undefined =>
   value === '1' ? true : undefined;
 
 /**
@@ -126,60 +127,6 @@ export function musicHrefAt(basePath: string, filter: MusicFilter = {}, page = 1
 /** Canonical catalog href — see {@link musicHrefAt} for the grammar rules. */
 export function musicCatalogHref(lang: string, filter: MusicFilter = {}, page = 1): string {
   return musicHrefAt(`/${lang}/music`, filter, page);
-}
-
-/** Base path of one talent's music page (`/music/talents/[talentId]`, #157). */
-export function musicTalentPath(lang: string, talentId: string): string {
-  return `/${lang}/music/talents/${encodeURIComponent(talentId)}`;
-}
-
-/**
- * The song hub's URL state (issue #156). Like {@link MusicFilter}, every
- * default is expressed by absence so the canonical hub URL stays bare:
- * chronological sort, Shorts excluded, karaoke lives excluded.
- */
-export interface SongHubView {
-  /** `'chrono'` is the default; `'views'` is the `?sort=views` opt-in. */
-  sort: LineageSort;
-  /** Same grammar as the catalog's `?shorts=` (absent = excluded). */
-  shorts?: ShortsFacet;
-  /** Same grammar as the catalog's `?karaoke=1` (absent = excluded). */
-  karaoke?: boolean;
-}
-
-/**
- * Parse the hub's `searchParams` (`?sort= ?shorts= ?karaoke=`). Unknown or
- * malformed values fall back to the default view rather than throwing — a
- * typo'd sort still renders the chronological lineage.
- */
-export function parseSongHubSearchParams(searchParams: RawMusicSearchParams): SongHubView {
-  const view: SongHubView = { sort: first(searchParams.sort) === 'views' ? 'views' : 'chrono' };
-
-  const shorts = parseShortsParam(first(searchParams.shorts));
-  if (shorts) view.shorts = shorts;
-
-  if (parseKaraokeParam(first(searchParams.karaoke))) view.karaoke = true;
-
-  return view;
-}
-
-/**
- * Href of a song hub (`/music/songs/[songKey]`, issue #156). The key must be a
- * non-empty canonical `songKeyFromTag` value — callers gate on that before
- * rendering the link (an empty key means "no hub", never a link to `/songs/`).
- *
- * With no `view` (or the default view) this serializes to the bare canonical
- * path — the same invariant as {@link musicCatalogHref}: defaults are absent.
- */
-export function songHubHref(lang: string, songKey: string, view?: Partial<SongHubView>): string {
-  const params: [string, string][] = [];
-  if (view?.sort === 'views') params.push(['sort', 'views']);
-  if (view?.shorts === 'only' || view?.shorts === 'include') {
-    params.push(['shorts', view.shorts]);
-  }
-  if (view?.karaoke) params.push(['karaoke', '1']);
-  const query = new URLSearchParams(params).toString();
-  return `/${lang}/music/songs/${encodeURIComponent(songKey)}${query ? `?${query}` : ''}`;
 }
 
 /** One pagination slot: a page number or a gap between non-adjacent numbers. */

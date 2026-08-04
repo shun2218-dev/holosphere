@@ -16,12 +16,12 @@ import {
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
-import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/music-url';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
 import { songKeyFromTag, tagFromSongKey } from '@/domain/song/song-key';
 import { buildLineage, pioneerOf } from '@/domain/song/song-lineage';
+import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';

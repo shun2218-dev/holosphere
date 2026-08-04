@@ -29,6 +29,17 @@ export function talentPath(lang: string, talentId: string): string {
 }
 
 /**
+ * Base path of one talent's music page (`/music/talents/[talentId]`, #157).
+ *
+ * Lives with the talent URLs rather than the video catalog's because it
+ * addresses a **talent** — and Phase 4 turns it into `/{lang}/talents/{id}/music`,
+ * a sub-view of the talent's own page.
+ */
+export function musicTalentPath(lang: string, talentId: string): string {
+  return `/${lang}/music/talents/${encodeURIComponent(talentId)}`;
+}
+
+/**
  * Locale-less variant for contexts that deliberately let the proxy negotiate
  * the locale (cookie → `Accept-Language`) via its prefix redirect.
  */

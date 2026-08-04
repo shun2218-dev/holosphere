@@ -29,10 +29,9 @@ import {
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
-import { musicTalentPath } from '@/domain/music-url';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { buildDevotionTrend } from '@/domain/talent/devotion';
-import { talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
 import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';

@@ -1,8 +1,7 @@
 import Link from 'next/link';
 
 import { FacetChip } from '@/components/MusicFacetBar/MusicFacetBar';
-import type { SongHubView } from '@/domain/music-url';
-import { songHubHref } from '@/domain/music-url';
+import { type SongHubView, songHubHref } from '@/domain/song/song-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
