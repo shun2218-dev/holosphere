@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import type { AirtimeEntry } from '@/domain/leaderboard';
-import { talentPathBare } from '@/domain/talent-url';
+import { talentPath, talentPathBare } from '@/domain/talent-url';
+import type { Locale } from '@/i18n/config';
 
 export interface AirtimeLeaderboardProps {
   /**
@@ -15,12 +16,16 @@ export interface AirtimeLeaderboardProps {
    */
   entries: AirtimeEntry[];
   /**
-   * Builds the path to a talent's page. Supplied by the page so the link keeps
-   * the locale the visitor is reading in; without it the link falls back to the
-   * locale-less path and lets the proxy re-negotiate (which can bounce a `ja`
-   * reader to `en` when no locale cookie is set).
+   * Active locale, so each link keeps the language the visitor is reading in.
+   * Omitted (Storybook, tests) the links fall back to the locale-less path and
+   * let the proxy re-negotiate — which can bounce a `ja` reader to `en` when no
+   * locale cookie is set, so pages should always pass it.
+   *
+   * A `Locale` rather than an href builder: this is a Client Component, and a
+   * function prop cannot cross the server/client boundary. Only `next build`
+   * catches that — it prerenders; the dev server and the unit tests do not.
    */
-  talentHref?: (talentId: string) => string;
+  lang?: Locale;
   /** How many rows to show before the "show all" toggle. */
   defaultLimit?: number;
   className?: string;
@@ -41,10 +46,12 @@ function formatMinutes(min: number): string {
  */
 export function AirtimeLeaderboard({
   entries: all,
-  talentHref = talentPathBare,
+  lang,
   defaultLimit = 15,
   className,
 }: AirtimeLeaderboardProps) {
+  const talentHref = (talentId: string): string =>
+    lang ? talentPath(lang, talentId) : talentPathBare(talentId);
   const [showAll, setShowAll] = useState(false);
 
   const entries = showAll ? all : all.slice(0, defaultLimit);

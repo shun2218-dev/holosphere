@@ -99,7 +99,7 @@ describe('<CollaborationGraph />', () => {
 
 describe('<CollaborationGraph /> drill-in', () => {
   it('offers a link to the selected talent', () => {
-    render(<CollaborationGraph graph={graph} talentHref={(id) => `/ja/talents/${id}`} />);
+    render(<CollaborationGraph graph={graph} lang="ja" />);
     expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('graph-node-pekora'));
@@ -107,20 +107,20 @@ describe('<CollaborationGraph /> drill-in', () => {
   });
 
   it('does not offer it on hover — a link under the cursor is unreachable by keyboard', () => {
-    render(<CollaborationGraph graph={graph} talentHref={(id) => `/ja/talents/${id}`} />);
+    render(<CollaborationGraph graph={graph} lang="ja" />);
     fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
     expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
   });
 
   it('clears the link when the selection is toggled off', () => {
-    render(<CollaborationGraph graph={graph} talentHref={(id) => `/ja/talents/${id}`} />);
+    render(<CollaborationGraph graph={graph} lang="ja" />);
     const node = screen.getByTestId('graph-node-pekora');
     fireEvent.click(node);
     fireEvent.click(node);
     expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
   });
 
-  it('stays a pure filter surface when no talentHref is supplied', () => {
+  it('stays a pure filter surface when no locale is supplied', () => {
     render(<CollaborationGraph graph={graph} />);
     fireEvent.click(screen.getByTestId('graph-node-pekora'));
     expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();

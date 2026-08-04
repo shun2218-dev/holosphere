@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-
 import {
   type CollaborationGraph as CollaborationGraphModel,
   filterGraph,
@@ -12,6 +11,7 @@ import {
   neighborsOf,
 } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
+import { talentPath } from '@/domain/talent-url';
 import {
   BRANCH_LABELS,
   BRANCHES,
@@ -19,6 +19,7 @@ import {
   GENERATION_BRANCH,
   GENERATION_LABELS,
 } from '@/domain/types';
+import type { Locale } from '@/i18n/config';
 
 /**
  * Round a layout coordinate to 2 dp for SVG output. Node/edge positions come
@@ -86,11 +87,14 @@ export interface CollaborationGraphProps {
   /** Notifies when the selected talent changes (id or null when cleared). */
   onSelect?: (talentId: string | null) => void;
   /**
-   * Builds the path to a talent's page. Supplied by the page (the URL needs the
-   * request locale). Without it the graph stays a pure filter surface, which is
-   * what it was before — and why a screen full of talents led nowhere.
+   * Active locale. Supplied by the page, it turns the selected talent into a
+   * link to their page; without it the graph stays a pure filter surface, which
+   * is what it was before — and why a screen full of talents led nowhere.
+   *
+   * A `Locale` rather than an href builder: this is a Client Component, and a
+   * function prop cannot cross the server/client boundary.
    */
-  talentHref?: (talentId: string) => string;
+  lang?: Locale;
   /** Localized chrome strings; falls back to English when omitted. */
   labels?: CollaborationGraphLabels;
   className?: string;
@@ -106,7 +110,7 @@ export function CollaborationGraph({
   graph,
   layout,
   onSelect,
-  talentHref,
+  lang,
   labels = DEFAULT_LABELS,
   className,
 }: CollaborationGraphProps) {
@@ -440,10 +444,10 @@ export function CollaborationGraph({
           its existing meaning — scoping the highlight — and this is a separate,
           explicit affordance rather than a click-through, so filtering the graph
           never navigates away by accident. */}
-      {selectedNode && talentHref && (
+      {selectedNode && lang && (
         <p className="mt-3">
           <Link
-            href={talentHref(selectedNode.id)}
+            href={talentPath(lang, selectedNode.id)}
             data-testid="graph-open-talent"
             className="inline-flex items-center gap-1 text-sm font-medium text-fuchsia-300 transition hover:text-fuchsia-200 motion-reduce:transition-none"
           >

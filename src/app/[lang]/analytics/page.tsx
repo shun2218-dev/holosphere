@@ -94,12 +94,7 @@ async function BranchMatrixContent({ talents }: { talents: Talent[] }) {
 
 async function LeaderboardContent({ talents, locale }: { talents: Talent[]; locale: Locale }) {
   const streams = await getStreams();
-  return (
-    <AirtimeLeaderboard
-      entries={buildAirtimeLeaderboard(talents, streams)}
-      talentHref={(talentId) => talentPath(locale, talentId)}
-    />
-  );
+  return <AirtimeLeaderboard entries={buildAirtimeLeaderboard(talents, streams)} lang={locale} />;
 }
 
 /**
