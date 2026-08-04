@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-
+import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { SongCard } from '@/components/SongCard/SongCard';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
@@ -8,6 +8,8 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getSongCatalog } from '@/db/queries';
 import { songHubHref } from '@/domain/song/song-url';
+import { paginate } from '@/domain/video/music';
+import { parseMusicSearchParams } from '@/domain/video/video-url';
 import { songRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -15,6 +17,7 @@ import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
   params: Promise<{ lang: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -43,7 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * Reads the nightly-derived `music_songs` summary (no `videos` JSONB, so the
  * payload stays small) through one cached query.
  */
-export default async function SongsPage({ params }: PageProps) {
+export default async function SongsPage({ params, searchParams }: PageProps) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
@@ -65,17 +68,31 @@ export default async function SongsPage({ params }: PageProps) {
           </div>
         }
       >
-        <SongCollection lang={locale} />
+        <SongCollection lang={locale} searchParams={searchParams} />
       </Suspense>
     </PageContainer>
   );
 }
 
-async function SongCollection({ lang }: { lang: string }) {
+async function SongCollection({
+  lang,
+  searchParams,
+}: {
+  lang: string;
+  searchParams: PageProps['searchParams'];
+}) {
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const t = dict.songs;
-  const songs = await getSongCatalog();
+  const [songs, { page: requestedPage }] = await Promise.all([
+    getSongCatalog(),
+    searchParams.then(parseMusicSearchParams),
+  ]);
+
+  // Paged in memory over one cached read, exactly like the video catalog: a
+  // server-side LIMIT/OFFSET would mint a cache entry per page for a slice
+  // small enough to hold whole.
+  const { items, page, totalPages, totalCount } = paginate(songs, requestedPage);
 
   if (songs.length === 0) {
     return (
@@ -88,10 +105,10 @@ async function SongCollection({ lang }: { lang: string }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-white/50" data-testid="songs-count">
-        {fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(songs.length) })}
+        {fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
       </p>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {songs.map((song) => (
+        {items.map((song) => (
           <li key={song.songKey}>
             <SongCard
               song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
@@ -102,6 +119,16 @@ async function SongCollection({ lang }: { lang: string }) {
           </li>
         ))}
       </ul>
+      <MusicPagination
+        lang={locale}
+        filter={{}}
+        basePath={`/${locale}/music/songs`}
+        page={page}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        labels={dict.music.pagination}
+        locale={locale}
+      />
     </div>
   );
 }
