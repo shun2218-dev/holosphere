@@ -548,5 +548,17 @@
     "talentStreams": "{count} 本",
     "empty": "このタグが付いた配信はまだありません。",
     "backToTalents": "タレント一覧に戻る"
+  },
+  "branch": {
+    "intro": "{branch} に所属するタレントと、支部全体の配信量。",
+    "membersHeading": "所属タレント",
+    "membersSub": "ロスター順に並んでいます — 順位ではありません。",
+    "membersAria": "{branch} 所属のタレント",
+    "activityHeading": "支部の活動",
+    "statStreams": "配信数",
+    "statAirtime": "合計配信時間",
+    "statMembers": "所属人数",
+    "empty": "この支部に登録されているタレントはまだいません。",
+    "backToTalents": "タレント一覧に戻る"
   }
 }

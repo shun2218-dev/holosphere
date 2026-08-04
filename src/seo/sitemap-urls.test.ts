@@ -7,8 +7,21 @@ const BASE = 'https://holosphere.app';
 describe('buildSitemapEntries', () => {
   it('emits every static + talent page once per locale', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
-    // (4 static + 2 talents) × 2 locales (en, ja).
-    expect(entries).toHaveLength(12);
+    // (4 static + 4 branches + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(20);
+  });
+
+  it('emits one entry per branch — a closed vocabulary, so they are enumerable', () => {
+    const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [] }).map((e) => e.url);
+    for (const branch of ['jp', 'dev_is', 'en', 'id']) {
+      expect(urls).toContain(`${BASE}/en/branches/${branch}`);
+      expect(urls).toContain(`${BASE}/ja/branches/${branch}`);
+    }
+  });
+
+  it('does NOT enumerate tags — their vocabulary is unbounded', () => {
+    const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [] }).map((e) => e.url);
+    expect(urls.some((url) => url.includes('/tags/'))).toBe(false);
   });
 
   it('builds the home entry with full hreflang alternates', () => {

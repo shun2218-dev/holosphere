@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
 
+import { BRANCH_PARAM } from '@/domain/branch/branch-param';
+import { BRANCHES } from '@/domain/types';
 import { DEFAULT_LOCALE, LOCALES } from '@/i18n/config';
 
 /**
@@ -32,6 +34,14 @@ const STATIC_PAGES: readonly PageDef[] = [
   { path: '/talents', changeFrequency: 'weekly', priority: 0.8 },
   // The collaboration map + activity timeline, redrawn as streams are ingested.
   { path: '/orbit', changeFrequency: 'weekly', priority: 0.8 },
+  // One page per branch. A closed vocabulary of four, so these are enumerable
+  // here rather than derived — unlike tags, whose vocabulary is unbounded and
+  // therefore deliberately absent from the sitemap.
+  ...BRANCHES.map((branch) => ({
+    path: `/branches/${BRANCH_PARAM[branch]}`,
+    changeFrequency: 'weekly' as ChangeFrequency,
+    priority: 0.5,
+  })),
 ];
 
 /** Per-talent detail page defaults. */
