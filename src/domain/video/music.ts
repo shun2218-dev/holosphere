@@ -314,24 +314,31 @@ export function filterMusicItems(
 /** Catalog page size (UI spec §3.1). */
 export const MUSIC_PAGE_SIZE = 24;
 
-export interface MusicPage {
-  items: MusicVideo[];
+export interface Paged<T> {
+  items: T[];
   /** The clamped 1-based page actually shown (GWT 10: `?page=9999` clamps). */
   page: number;
   totalPages: number;
   totalCount: number;
 }
 
+/** One page of the video catalog. */
+export type MusicPage = Paged<MusicVideo>;
+
 /**
  * Slice one page out of an already-filtered list. Out-of-range, non-finite, and
  * sub-1 page numbers clamp into `[1, totalPages]`; an empty list is one empty
  * page (so the pager renders nothing rather than "page 1 of 0").
+ *
+ * Generic in the item type: the song collection pages the same way over a
+ * different object, and the clamping rules are a property of paging, not of
+ * videos.
  */
-export function paginate(
-  videos: readonly MusicVideo[],
+export function paginate<T>(
+  videos: readonly T[],
   page: number,
   perPage: number = MUSIC_PAGE_SIZE,
-): MusicPage {
+): Paged<T> {
   const size = Number.isFinite(perPage) ? Math.max(1, Math.trunc(perPage)) : MUSIC_PAGE_SIZE;
   const totalCount = videos.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / size));

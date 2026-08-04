@@ -581,6 +581,44 @@ const MOST_COVERED_LIMIT = 12;
  * #114) plus the precise `MUSIC_TAG`. Returns `[]` before the nightly job has populated `music_songs`,
  * so the board renders its encouraging empty state.
  */
+/** One row of the song catalog — the summary columns only, never the `videos` JSONB. */
+export interface SongCatalogEntry {
+  songKey: string;
+  displayName: string;
+  videoCount: number;
+  talentCount: number;
+}
+
+/**
+ * The whole song catalog for `/music/songs` (#256) — every song the nightly job
+ * has derived, ordered most-covered first.
+ *
+ * **Explicit columns, and deliberately NOT the `videos` JSONB**: that column holds every
+ * version of every song and is what makes `music_songs` big on the wire. The collection
+ * needs a name and two counts per row, so ~2.7K of those is a small payload the page can
+ * filter and page in memory — the same shape as the video catalog (`getMusicCatalog`),
+ * and no per-request re-grouping of the whole slice (ARCHITECTURE §3).
+ *
+ * Unlike {@link getMostCoveredSongs} there is no `videoCount >= 2` floor: a song only one
+ * talent has sung is still a song, and hiding it from the catalog would make the
+ * collection disagree with the hubs it links to.
+ */
+export async function getSongCatalog(): Promise<SongCatalogEntry[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
+
+  return db
+    .select({
+      songKey: musicSongs.songKey,
+      displayName: musicSongs.displayName,
+      videoCount: musicSongs.videoCount,
+      talentCount: musicSongs.talentCount,
+    })
+    .from(musicSongs)
+    .orderBy(desc(musicSongs.videoCount), desc(musicSongs.talentCount), asc(musicSongs.songKey));
+}
+
 export async function getMostCoveredSongs(limit = MOST_COVERED_LIMIT): Promise<MusicSongView[]> {
   'use cache';
   cacheLife('hours');

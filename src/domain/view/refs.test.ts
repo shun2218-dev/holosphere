@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { talentRef, UNKNOWN_TALENT_COLOR, videoRef, watchUrl } from './refs';
+import { songRef, talentRef, UNKNOWN_TALENT_COLOR, videoRef, watchUrl } from './refs';
 
 describe('talentRef', () => {
   it('carries the roster row through', () => {
@@ -53,5 +53,23 @@ describe('videoRef', () => {
       title: 'A stream title',
       watchUrl: 'https://www.youtube.com/watch?v=vid1',
     });
+  });
+});
+
+describe('songRef', () => {
+  it('pairs the canonical key with the spelling to print', () => {
+    expect(songRef('phony', 'フォニイ')).toEqual({ key: 'phony', displayName: 'フォニイ' });
+  });
+
+  it('carries the hub path when one is supplied', () => {
+    expect(songRef('phony', 'フォニイ', '/ja/music/songs/phony')).toEqual({
+      key: 'phony',
+      displayName: 'フォニイ',
+      href: '/ja/music/songs/phony',
+    });
+  });
+
+  it('omits href entirely rather than storing undefined', () => {
+    expect('href' in songRef('phony', 'フォニイ')).toBe(false);
   });
 });

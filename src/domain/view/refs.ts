@@ -9,9 +9,7 @@
  * differently, or not at all — depending on which board you were looking at.
  *
  * A *Ref* is the minimum an object needs to be **shown and reached**: identity,
- * display name, and how to open it. Song has no ref yet — its first real caller
- * is the Song collection view (Phase 4), and a type with no user only ends up
- * being the wrong shape when one arrives. Boards compose refs instead of restating
+ * display name, and how to open it. Boards compose refs instead of restating
  * their fields, so adding navigation (Phase 2) or changing a URL (Phase 4)
  * happens in one place.
  *
@@ -58,6 +56,18 @@ export interface VideoRef {
   watchUrl: string;
 }
 
+/**
+ * A song as shown on screen. `key` is the canonical, alias-folded song key its
+ * hub is addressed by; `displayName` is the spelling to print, which is not
+ * derivable from the key (the key is lowercased and hyphenated).
+ */
+export interface SongRef {
+  key: string;
+  displayName: string;
+  /** Internal path to this song's hub. Absent means "render as plain text" (see {@link TalentRef.href}). */
+  href?: string;
+}
+
 /** The source fields a roster row contributes to a {@link TalentRef} (a `Talent`, or a localized projection of one). */
 export interface TalentRefSource {
   name?: string | null;
@@ -91,4 +101,9 @@ export function watchUrl(videoId: string): string {
 /** Build a {@link VideoRef}, deriving the watch URL so no caller assembles it. */
 export function videoRef(id: string, title: string): VideoRef {
   return { id, title, watchUrl: watchUrl(id) };
+}
+
+/** Build a {@link SongRef}. */
+export function songRef(key: string, displayName: string, href?: string): SongRef {
+  return { key, displayName, ...(href ? { href } : {}) };
 }

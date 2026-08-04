@@ -560,5 +560,14 @@
     "statMembers": "Members",
     "empty": "No talents are listed in this branch yet.",
     "backToTalents": "Back to talents"
+  },
+  "songs": {
+    "title": "Songs",
+    "intro": "Every song the roster has sung, most widely covered first.",
+    "versions": "{count} versions",
+    "singers": "{count} singers",
+    "countLine": "{count} songs",
+    "empty": "No songs derived yet — they appear here after the nightly job runs.",
+    "backToMusic": "Back to Music"
   }
 }

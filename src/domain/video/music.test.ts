@@ -525,3 +525,17 @@ describe('song-tag stoplist', () => {
     ]);
   });
 });
+
+describe('paginate (generic)', () => {
+  it('pages any object, not just videos — the song collection uses the same rules', () => {
+    const songs = Array.from({ length: 7 }, (_, i) => ({ songKey: `s${i}` }));
+    const { items, page, totalPages, totalCount } = paginate(songs, 2, 3);
+    expect(items.map((s) => s.songKey)).toEqual(['s3', 's4', 's5']);
+    expect({ page, totalPages, totalCount }).toEqual({ page: 2, totalPages: 3, totalCount: 7 });
+  });
+
+  it('clamps an out-of-range page for a non-video list too', () => {
+    const songs = [{ songKey: 'only' }];
+    expect(paginate(songs, 9999, 3).page).toBe(1);
+  });
+});

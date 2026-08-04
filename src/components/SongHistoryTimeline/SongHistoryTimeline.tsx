@@ -1,6 +1,10 @@
-import { formatMusicDate, KIND_BADGE, type SongCardLabels } from '@/components/SongCard/SongCard';
 import { Badge } from '@/components/ui/Badge';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import {
+  formatMusicDate,
+  KIND_BADGE,
+  type VideoCardLabels,
+} from '@/components/VideoCard/VideoCard';
 import type { SongHistoryMilestone } from '@/domain/song/song-history';
 import type { MusicDisplayKind } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
@@ -36,7 +40,7 @@ export interface SongHistoryTimelineProps {
   /** Talent display name — fills the heading/sub/empty templates. */
   talentName: string;
   labels?: SongHistoryLabels;
-  cardLabels?: SongCardLabels;
+  cardLabels?: VideoCardLabels;
   locale?: Locale;
   className?: string;
 }
@@ -54,7 +58,7 @@ export const DEFAULT_LABELS: SongHistoryLabels = {
   },
 };
 
-const CARD_DEFAULT_LABELS: SongCardLabels = {
+const CARD_DEFAULT_LABELS: VideoCardLabels = {
   cover: 'Cover',
   original: 'Original song',
   dance: 'Dance cover',

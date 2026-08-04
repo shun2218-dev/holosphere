@@ -10,7 +10,7 @@ import { cn } from '@/utils/cn';
  * fonts and clash with the site's muted, monochrome line-art design. These icons
  * are **line art on `currentColor`** — they inherit the surrounding text color and
  * per-badge tint, exactly like the existing `StatGlyph`/`ShareIcon` convention
- * documented in `SongCard.tsx`.
+ * documented in `VideoCard.tsx`.
  *
  * a11y: every icon is `aria-hidden` by default — the meaning is always carried by
  * an adjacent visible label or an sr-only note, never by the glyph alone. Pass a
