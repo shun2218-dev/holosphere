@@ -43,8 +43,13 @@ the tree before Phase 1:
 - The same talent is represented by three near-identical row types
   (`NowRisingRow`, `ComebackRow`, `CrystalBallRow`), each re-declaring
   `talentId` / `talentName` / `talentColor`.
-- Eleven board components carry `talentId` or `videoId` in their data and render **no link at
-  all** — the object is on screen but is a dead end.
+- Eight board components render a talent's identity (id + name + brand color) and offer **no
+  way to open that talent** — `NowRising`, `Comeback`, `CrystalBall`, `OshiSongTop`,
+  `SongHistoryTimeline`, `TrophyCase`, `CollaborationGraph`, `CrossBranchCovers`. Several of
+  them do link the *video* out to YouTube, so the only navigation offered by a page full of
+  talents is off-site.
+- Four more (`BranchMatrix`, `EngagementByTag`, `WordCloud`, `GameCategoryTrends`) are built
+  entirely on axes — branches, tags, categories — that have no view to navigate to at all.
 - Two routes render the same object's single view (`/talents/[id]` and `/music/talents/[id]`).
 - Two routes (`/analytics`, `/orbit`) are named after a purpose or a visualization rather
   than an object.
