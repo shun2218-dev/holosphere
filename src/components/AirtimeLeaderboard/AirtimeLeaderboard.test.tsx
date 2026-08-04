@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
+import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
 import type { Stream, Talent } from '@/domain/types';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';
@@ -60,5 +60,25 @@ describe('<AirtimeLeaderboard />', () => {
     expect(screen.getAllByTestId(/^leaderboard-row-/)).toHaveLength(2);
     await user.click(screen.getByTestId('leaderboard-toggle'));
     expect(screen.getAllByTestId(/^leaderboard-row-/)).toHaveLength(5);
+  });
+});
+
+describe('<AirtimeLeaderboard /> navigation', () => {
+  const entries = entriesOf([talent('pekora')], [hosted('s1', 'pekora', 60)]);
+
+  it('uses the locale-aware path the page supplies, so the link keeps the language', () => {
+    render(<AirtimeLeaderboard entries={entries} lang="ja" />);
+    expect(screen.getByTestId('leaderboard-link-pekora')).toHaveAttribute(
+      'href',
+      '/ja/talents/pekora',
+    );
+  });
+
+  it('falls back to the locale-less path so the component stands alone', () => {
+    render(<AirtimeLeaderboard entries={entries} />);
+    expect(screen.getByTestId('leaderboard-link-pekora')).toHaveAttribute(
+      'href',
+      '/talents/pekora',
+    );
   });
 });

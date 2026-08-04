@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 import { Icon } from '@/components/ui/Icon';
-import type { TalentDirectoryFilter } from '@/domain/talent-directory';
-import { talentHiddenFormParams, talentsHref } from '@/domain/talent-url';
+import type { TalentDirectoryFilter } from '@/domain/talent/talent-directory';
+import { talentHiddenFormParams, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES, type BranchId } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';

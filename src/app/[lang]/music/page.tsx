@@ -1,15 +1,21 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
-import type { SongCardData } from '@/components/SongCard/SongCard';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
+import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
+import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { buildPassedDownRows } from '@/domain/song/song-ranking';
+import { songHubHref } from '@/domain/song/song-url';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
@@ -17,13 +23,8 @@ import {
   isDance,
   paginate,
   songDisplayKindOf,
-  songTagsOf,
-} from '@/domain/music';
-import { musicCatalogHref, parseMusicSearchParams, songHubHref } from '@/domain/music-url';
-import { anniversaryBadges } from '@/domain/song-anniversary';
-import { songKeyFromTag } from '@/domain/song-key';
-import { buildPassedDownRows } from '@/domain/song-ranking';
-import { STREAM_CATEGORIES } from '@/domain/tags';
+} from '@/domain/video/music';
+import { musicCatalogHref, parseMusicSearchParams } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -160,23 +161,15 @@ async function MusicCatalog({
   // Catalog-wide cover count per canonical song key (self included) — the (N)
   // behind "see other covers". Built over the *whole* slice, not the current
   // filter, so the count is stable across views.
-  const coverCounts = new Map<string, number>();
-  for (const video of catalog.videos) {
-    for (const tag of songTagsOf(video, stoplist)) {
-      const key = songKeyFromTag(tag);
-      if (key === '') continue;
-      coverCounts.set(key, (coverCounts.get(key) ?? 0) + 1);
-    }
-  }
+  const coverCounts = coverCountsBySongKey(catalog.videos, stoplist);
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
   // Request-time "today" for the anniversary badges — this catalog body is the
   // dynamic (Suspense-bound) grid, never a `use cache` read.
   const now = new Date();
-  const cards: SongCardData[] = items.map((video) => {
+  const cards: VideoCardData[] = items.map((video) => {
     const talent = talentsById.get(video.hostId);
-    const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
-    const songKey = songTag ? songKeyFromTag(songTag) : null;
+    const songKey = primarySongKeyOf(video, stoplist);
     return {
       id: video.id,
       title: video.title,
@@ -294,7 +287,18 @@ async function MusicCatalog({
 
   return (
     <div className="flex flex-col gap-6">
-      <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+        {/* The sibling collection: this page lists videos, that one lists the
+            songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
+        <Link
+          href={`/${locale}/music/songs`}
+          data-testid="music-songs-link"
+          className="text-sm text-fuchsia-300 underline-offset-2 transition hover:text-fuchsia-200 hover:underline motion-reduce:transition-none"
+        >
+          {dict.songs.title}
+        </Link>
+      </div>
 
       {/* Discovery boards (#159), directly below the search form: rising songs to play + the songs the
           roster keeps singing. Both read nightly-derived data (never the request path). */}

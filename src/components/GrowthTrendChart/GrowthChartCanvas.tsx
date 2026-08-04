@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
-import type { GrowthPoint, GrowthSeries } from '@/domain/growth';
+import type { GrowthPoint, GrowthSeries } from '@/domain/talent/growth';
 import type { Locale } from '@/i18n/config';
 
 import type { GrowthChartLabels } from './labels';

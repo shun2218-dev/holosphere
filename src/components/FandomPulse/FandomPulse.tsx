@@ -1,7 +1,7 @@
 import { Icon } from '@/components/ui/Icon';
 import type { FandomPulsePoint } from '@/domain/analytics';
-import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
+import type { GrowthPoint } from '@/domain/talent/growth';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 

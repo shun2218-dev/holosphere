@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
-import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
+import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';
 

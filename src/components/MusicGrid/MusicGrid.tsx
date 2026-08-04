@@ -1,7 +1,11 @@
 import Link from 'next/link';
 
 import type { AnniversaryLabels } from '@/components/AnniversaryBadges/AnniversaryBadges';
-import { SongCard, type SongCardData, type SongCardLabels } from '@/components/SongCard/SongCard';
+import {
+  VideoCard,
+  type VideoCardData,
+  type VideoCardLabels,
+} from '@/components/VideoCard/VideoCard';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -27,14 +31,14 @@ export interface MusicGridShortcut {
 }
 
 export interface MusicGridProps {
-  videos: SongCardData[];
+  videos: VideoCardData[];
   /** Active locale — forwarded to each card for hrefs + `Intl` formatting. */
   locale?: Locale;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicGridLabels;
-  /** Card strings, forwarded to every `SongCard`. */
-  cardLabels?: SongCardLabels;
-  /** Anniversary/milestone badge strings, forwarded to every `SongCard` (issue #175). */
+  /** Card strings, forwarded to every `VideoCard`. */
+  cardLabels?: VideoCardLabels;
+  /** Anniversary/milestone badge strings, forwarded to every `VideoCard` (issue #175). */
   anniversaryLabels?: AnniversaryLabels;
   /** Shortcut chips shown in the empty state. */
   emptyShortcuts?: MusicGridShortcut[];
@@ -98,7 +102,7 @@ export function MusicGrid({
     >
       {videos.map((video, index) => (
         <li key={video.id} className="flex">
-          <SongCard
+          <VideoCard
             video={video}
             locale={locale}
             labels={cardLabels}

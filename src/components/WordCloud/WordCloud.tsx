@@ -1,5 +1,5 @@
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
-import type { PlacedWord, TermLang, WordCloudLayout } from '@/domain/word-cloud';
+import type { PlacedWord, TermLang, WordCloudLayout } from '@/domain/talent/word-cloud';
 import type { Dictionary } from '@/i18n/types';
 
 /**

@@ -8,6 +8,9 @@ Vercel Postgres + Drizzle ORM, and TypeScript.
 
 > **New to the visualizations?** See [`docs/visualizations.md`](docs/visualizations.md)
 > for a developer spec of the collaboration graph and the activity timeline.
+>
+> **New to the UI structure?** See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) — the
+> objects the product is made of, the views each one gets, and how they link together.
 
 ## Architecture
 
@@ -21,47 +24,80 @@ The guiding rule is a hard split between **domain logic** and **presentation**:
 | Components | `src/components/` | Thin, accessible SVG/DOM rendering over domain output | Vitest RTL + Storybook play tests |
 | Page | `src/app/` | Server-composed dashboard (async RSC fetching from Postgres) | Playwright E2E |
 
+`src/domain/` is grouped by the **object** each builder describes —
+`talent/`, `song/`, `video/`, `branch/`, `tag/` — with the modules that
+describe a *relationship, a time series or geometry* rather than an object
+staying at the root. See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) §7.
+
 Key domain modules:
 
 - `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
 - `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
 - `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
 - `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
-- `branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
-- `leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
-- `calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
+- `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
+- `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
+- `talent/calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
 
-The site is organised around four surfaces, signposted from the home hub (`/`),
-which is deliberately data-free and prerenders statically:
+The site is organised around its **objects** — Talent, Song, Video, Branch, Tag
+— rather than around tasks or visualizations; [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
+is the canon (objects, view matrix, navigation graph, vocabulary). Every object
+that can be seen can be opened, and every object has one canonical URL. The home
+hub (`/`) signposts the surfaces and is deliberately data-free, so it prerenders
+statically.
+
+**Talents**
 
 - `/talents` — the roster **directory**: cards grouped by branch, with a name
   search and branch chips. Like the music catalog the URL is the single source
   of truth (`?q=` `?branch=`), so filtering is zero-JS and shareable. Ordering is
   editorial (branch → generation → debut) and carries no metric.
+- `/talents?view=collab` — the collaboration orbit + activity timeline.
+- `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
+  matrix, rising / resurfacing streams, milestone countdowns, fandom pulse,
+  weekly rhythm, celebrations).
 - `/talents/[talentId]` — one talent's page: recent videos with thumbnails,
-  Resonance Replay, Trophy Case, growth, devotion and collaborators. (Moved here
-  from `/analytics/[talentId]` in v1.17.0; the old URLs 308-redirect.)
-- `/analytics` — the cross-roster dashboard, composing the four modules above.
-- `/orbit` — the collaboration orbit + activity timeline.
+  Resonance Replay, Trophy Case, growth, devotion and collaborators.
+- `/talents/[talentId]/music` — that talent's discography with an own-history
+  top 5 (the sole ranked section; a talent is only ever measured against their
+  own catalog — the no-shaming rule).
 
-`/orbit` and `/analytics` share the same hourly-cached `getDataset()` read — the
-dashboards add no new database load — and the talent page's boards each read
-their own small, `talentTag`-scoped cache entry.
+**Branches and tags**
+
+- `/branches/[branch]` — one branch: its members (roster order, no per-talent
+  metric) and how much the branch has streamed. There is deliberately no branch
+  *collection* view — there are four, permanently.
+- `/tags` — the tag overview: engagement by tag and category trends, i.e. the
+  boards whose axis is the tag rather than the talent.
+- `/tags/[tag]` — one tag: the streams carrying it, newest first, and the
+  talents who stream it (roster order — a tag page is not a leaderboard).
+
+A presentation is never its own route: `?view=` selects one, and the default
+serializes to the bare collection URL. `/analytics`, `/orbit` and
+`/music/talents/[id]` were routes before v1.18.0 and now **308-redirect** to
+their object-oriented addresses (the last one carrying its query string).
+
+The talent presentations share the same hourly-cached `getDataset()` read — they
+add no new database load — and the talent page's boards each read their own
+small, `talentTag`-scoped cache entry.
 
 The **Music pages** (`/music`) are a dedicated home for covers (歌ってみた) and
 original songs, built on the same principle: a single cached `getMusicCatalog()`
-read that every music surface derives from in memory (`src/domain/music*.ts`),
+read that every music surface derives from in memory (`src/domain/{video,song}/`),
 with **no new tables and no additional YouTube API cost**.
 
 - `/music` — searchable, facetable catalog (type / solo·collab / branch / Shorts
   / karaoke); the URL is the single source of truth, so search and filters are
   zero-JS (a GET form + `<Link>` chips) and every view is shareable.
+- `/music/songs` — the **Song** collection, ordered by how widely each song has
+  been covered. That ranks a *work*, not a person; no singer is named or ordered
+  there (the hub does that, in first-sung order).
 - `/music/songs/[songKey]` — the **cover lineage** of one song, grouped by its
   song-name tag and shown in upload order (a "by views" lens is opt-in, never a
   ranking).
-- `/music/talents/[talentId]` — one talent's discography with an own-history
-  top 5 (the sole ranked section; a talent is only ever measured against their
-  own catalog — the no-shaming rule).
+
+A talent's own discography lives with the talent, at
+`/talents/[talentId]/music`.
 
 Because all geometry/aggregation is pure and deterministic, it is exhaustively
 unit-tested without snapshot fragility.

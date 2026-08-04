@@ -2,8 +2,9 @@ import { SectionCard } from '@/components/SectionCard/SectionCard';
 import type { IconName } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { musicCatalogHref } from '@/domain/music-url';
-import { talentsHref } from '@/domain/talent-url';
+import { talentsHref } from '@/domain/talent/talent-url';
+import { talentViewHref } from '@/domain/talent/talent-view';
+import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';
@@ -13,8 +14,15 @@ interface PageParams {
 }
 
 /**
- * The four sections, in the order the hub presents them: people first (the most
- * common reason to visit), then their work, then the analysis, then the map.
+ * The hub's signposts, in the order it presents them: people first (the most
+ * common reason to visit), then their work, then two ways of looking at the
+ * roster, then what they stream.
+ *
+ * Two of these are now **presentations of the talent collection** rather than
+ * sections of their own (`?view=activity`, `?view=collab`) — the hub still
+ * signposts them because they are what a visitor is looking for, even though
+ * the IA underneath no longer gives them their own routes.
+ *
  * Metadata stays out of the JSX so the ordering is one readable list.
  */
 interface HubSection {
@@ -40,15 +48,21 @@ function sections(locale: Locale, cards: Dictionary['home']['cards']): HubSectio
     },
     {
       icon: 'trending-up',
-      href: `/${locale}/analytics`,
+      href: talentViewHref(locale, 'activity'),
       title: cards.analyticsTitle,
       body: cards.analyticsBody,
     },
     {
       icon: 'sparkles',
-      href: `/${locale}/orbit`,
+      href: talentViewHref(locale, 'collab'),
       title: cards.orbitTitle,
       body: cards.orbitBody,
+    },
+    {
+      icon: 'gamepad',
+      href: `/${locale}/tags`,
+      title: cards.tagsTitle,
+      body: cards.tagsBody,
     },
   ];
 }

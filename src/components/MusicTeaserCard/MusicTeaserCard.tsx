@@ -9,7 +9,7 @@ import { fillTemplate } from '@/utils/template';
 /**
  * Music teaser card (epic #153, issue #159) — a small cross-navigation card on the analytics oshi
  * page that points single-oshi fans (Persona P1) into the music surface. A pure Server Component; the
- * whole card is one link to `/music/talents/[id]`.
+ * whole card is one link to `/talents/[id]/music`.
  *
  * Its data is a **light** read (`getTalentMusicTeaser` — a `count(*)` + one latest row, both indexed),
  * so it honors the oshi page's lean-payload rule: it never adds a heavy per-talent query. The page

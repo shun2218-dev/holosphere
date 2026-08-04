@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
-import type { BranchMatrixByYear } from '@/domain/branch-matrix';
+import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { BRANCH_LABELS } from '@/domain/types';
 
 export interface BranchMatrixProps {

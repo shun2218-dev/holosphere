@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -14,24 +13,26 @@ import {
   SongLineage,
   type SongLineageShortcut,
 } from '@/components/SongLineage/SongLineage';
-import { Icon } from '@/components/ui/Icon';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
-import { crossBranchOf } from '@/domain/cross-branch';
+import { crossBranchOf } from '@/domain/song/cross-branch';
+import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
+import { songKeyFromTag, tagFromSongKey } from '@/domain/song/song-key';
+import { buildLineage, pioneerOf } from '@/domain/song/song-lineage';
+import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { talentPath } from '@/domain/talent/talent-url';
+import { BRANCH_LABELS } from '@/domain/types';
 import {
   buildSongTagStoplist,
   filterMusicItems,
   type MusicFilter,
   type MusicVideo,
   songDisplayKindOf,
-} from '@/domain/music';
-import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/music-url';
-import { anniversaryBadges } from '@/domain/song-anniversary';
-import { collectSongHub, type SongHub } from '@/domain/song-hub';
-import { songKeyFromTag, tagFromSongKey } from '@/domain/song-key';
-import { buildLineage, pioneerOf } from '@/domain/song-lineage';
-import { STREAM_CATEGORIES } from '@/domain/tags';
-import { BRANCH_LABELS } from '@/domain/types';
+} from '@/domain/video/music';
+import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -311,11 +312,11 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     versionCount: group.versionCount,
     talents: group.talents.map((entry) => {
       const talent = talentsById.get(entry.id);
-      return {
-        id: entry.id,
-        name: talent ? localizedTalentName(talent, locale) : entry.id,
-        color: entry.color,
-      };
+      return talentRef(
+        entry.id,
+        { name: talent ? localizedTalentName(talent, locale) : entry.id, color: entry.color },
+        talentPath(locale, entry.id),
+      );
     }),
   }));
 
@@ -355,16 +356,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
 
   return (
     <PageContainer gap="md">
-      <nav aria-label="Breadcrumb">
-        <Link
-          href={`/${locale}/music`}
-          data-testid="back-to-music"
-          className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white motion-reduce:transition-none"
-        >
-          <Icon name="arrow-left" />
-          {sh.backToMusic}
-        </Link>
-      </nav>
+      <Breadcrumb href={`/${locale}/music`} label={sh.backToMusic} testId="back-to-music" />
 
       <header className="space-y-1">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl" data-testid="song-hub-title">

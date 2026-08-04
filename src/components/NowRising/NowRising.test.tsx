@@ -1,36 +1,29 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { NowRising, type NowRisingRow } from './NowRising';
 
 const rows: NowRisingRow[] = [
   {
     rank: 1,
-    videoId: 'small1',
-    talentId: 'tiny',
-    talentName: 'Tiny Oshi',
-    talentColor: '#ff5fa2',
-    title: 'small channel breakout',
+    video: videoRef('small1', 'small channel breakout'),
+    talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
     viewsPerDay: 50,
     spark: [100, 200, 400],
   },
   {
     rank: 2,
-    videoId: 'big1',
-    talentId: 'mega',
-    talentName: 'Mega Oshi',
-    talentColor: '#5f8cff',
-    title: 'megastar routine day',
+    video: videoRef('big1', 'megastar routine day'),
+    talent: { id: 'mega', name: 'Mega Oshi', color: '#5f8cff' },
     viewsPerDay: 11000,
     spark: [900000, 911000],
   },
   {
     rank: 3,
-    videoId: 'lone1',
-    talentId: 'tiny',
-    talentName: 'Tiny Oshi',
-    talentColor: '#ff5fa2',
-    title: 'single-point stream',
+    video: videoRef('lone1', 'single-point stream'),
+    talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
     viewsPerDay: 80,
     spark: [500], // < 2 known points → no drawable sparkline
   },
@@ -76,5 +69,29 @@ describe('<NowRising />', () => {
   it('surfaces the snapshot compute time as provenance when provided', () => {
     render(<NowRising rows={rows} computedAt="2026-06-17T05:30:00Z" />);
     expect(screen.getByTestId('now-rising-as-of')).toBeInTheDocument();
+  });
+});
+
+describe('<NowRising /> object navigation', () => {
+  it('links each talent to their own page', () => {
+    const linked: NowRisingRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/ja/talents/${r.talent.id}` },
+    }));
+    render(<NowRising rows={linked} />);
+    // The same talent legitimately appears in more than one row.
+    for (const link of screen.getAllByRole('link', { name: 'Tiny Oshi' })) {
+      expect(link).toHaveAttribute('href', '/ja/talents/tiny');
+    }
+    expect(screen.getByRole('link', { name: 'Mega Oshi' })).toHaveAttribute(
+      'href',
+      '/ja/talents/mega',
+    );
+  });
+
+  it('still renders the talent as text when no href is supplied', () => {
+    render(<NowRising rows={rows} />);
+    expect(screen.queryByRole('link', { name: 'Tiny Oshi' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Tiny Oshi').length).toBeGreaterThan(0);
   });
 });

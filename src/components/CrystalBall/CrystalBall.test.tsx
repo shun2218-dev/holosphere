@@ -1,16 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { CrystalBall, type CrystalBallRow } from './CrystalBall';
 
 const rows: CrystalBallRow[] = [
   {
-    videoId: 'cusp1m',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: 'almost a million',
-    currentViews: 990_000,
+    video: videoRef('cusp1m', 'almost a million'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     targetMilestone: 1_000_000,
     progress: 0.99,
     viewsPerDay: 5000,
@@ -18,12 +16,8 @@ const rows: CrystalBallRow[] = [
     etaDaysLatest: 3, // near → days
   },
   {
-    videoId: 'road5m',
-    talentId: 'marine',
-    talentName: 'Houshou Marine',
-    talentColor: '#ff5f8c',
-    title: 'climbing to five million',
-    currentViews: 4_200_000,
+    video: videoRef('road5m', 'climbing to five million'),
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
     targetMilestone: 5_000_000,
     progress: 0.84,
     viewsPerDay: 30_000,
@@ -31,12 +25,8 @@ const rows: CrystalBallRow[] = [
     etaDaysLatest: 40, // mid → weeks
   },
   {
-    videoId: 'road10m',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: 'the long road to ten million',
-    currentViews: 8_500_000,
+    video: videoRef('road10m', 'the long road to ten million'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     targetMilestone: 10_000_000,
     progress: 0.85,
     viewsPerDay: 12_000,
@@ -100,5 +90,22 @@ describe('<CrystalBall />', () => {
   it('surfaces the snapshot compute time as provenance when provided', () => {
     render(<CrystalBall rows={rows} computedAt="2026-06-21T05:30:00Z" />);
     expect(screen.getByTestId('crystal-ball-as-of')).toBeInTheDocument();
+  });
+});
+
+describe('<CrystalBall /> object navigation', () => {
+  it('links each talent to their own page', () => {
+    const linked: CrystalBallRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
+    }));
+    render(<CrystalBall rows={linked} />);
+    for (const link of screen.getAllByRole('link')) {
+      // Every in-app link on this board points at a talent page; the titles go to YouTube.
+      const href = link.getAttribute('href') ?? '';
+      expect(href.startsWith('/en/talents/') || href.startsWith('https://www.youtube.com/')).toBe(
+        true,
+      );
+    }
   });
 });

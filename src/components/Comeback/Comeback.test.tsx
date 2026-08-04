@@ -1,16 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { Comeback, type ComebackRow } from './Comeback';
 
 const rows: ComebackRow[] = [
   {
     rank: 1,
-    videoId: 'karaoke21',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: '2021 karaoke, somehow trending again',
+    video: videoRef('karaoke21', '2021 karaoke, somehow trending again'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     viewsPerDay: 6000,
     surgeRatio: 60.4,
     ageDays: 885, // ~2.4 years
@@ -18,11 +17,8 @@ const rows: ComebackRow[] = [
   },
   {
     rank: 2,
-    videoId: 'oldcollab',
-    talentId: 'marine',
-    talentName: 'Houshou Marine',
-    talentColor: '#ff5f8c',
-    title: 'forgotten collab back in the feed',
+    video: videoRef('oldcollab', 'forgotten collab back in the feed'),
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
     viewsPerDay: 2400,
     surgeRatio: 3.4,
     ageDays: 400, // ~1.1 years
@@ -30,11 +26,8 @@ const rows: ComebackRow[] = [
   },
   {
     rank: 3,
-    videoId: 'lonepoint',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: 'single-point stream',
+    video: videoRef('lonepoint', 'single-point stream'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     viewsPerDay: 1500,
     surgeRatio: 30,
     ageDays: 60, // ~2 months
@@ -88,5 +81,30 @@ describe('<Comeback />', () => {
   it('surfaces the snapshot compute time as provenance when provided', () => {
     render(<Comeback rows={rows} computedAt="2026-06-17T05:30:00Z" />);
     expect(screen.getByTestId('comeback-as-of')).toBeInTheDocument();
+  });
+});
+
+describe('<Comeback /> object navigation', () => {
+  it('links each talent to their own page', () => {
+    const linked: ComebackRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
+    }));
+    render(<Comeback rows={linked} />);
+    expect(screen.getByRole('link', { name: 'Houshou Marine' })).toHaveAttribute(
+      'href',
+      '/en/talents/marine',
+    );
+  });
+
+  it('keeps the "first aired" note out of the talent link', () => {
+    const linked: ComebackRow[] = rows.map((r) => ({
+      ...r,
+      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
+    }));
+    render(<Comeback rows={linked} />);
+    expect(screen.getByRole('link', { name: 'Houshou Marine' })).not.toHaveTextContent(
+      'first aired',
+    );
   });
 });

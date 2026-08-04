@@ -3,12 +3,16 @@ import 'server-only';
 import { and, arrayOverlaps, asc, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
-import { buildCategoryTrends, type CategoryTrends } from '@/domain/category-trends';
-import { buildGrowthSeries, type GrowthSeries, type GrowthSeriesOptions } from '@/domain/growth';
-import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/music';
-import { buildTalentProfile, type TalentProfile } from '@/domain/talent-profile';
+import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
+import {
+  buildGrowthSeries,
+  type GrowthSeries,
+  type GrowthSeriesOptions,
+} from '@/domain/talent/growth';
+import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
+import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
-import type { TermFrequency } from '@/domain/word-cloud';
+import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
@@ -577,6 +581,44 @@ const MOST_COVERED_LIMIT = 12;
  * #114) plus the precise `MUSIC_TAG`. Returns `[]` before the nightly job has populated `music_songs`,
  * so the board renders its encouraging empty state.
  */
+/** One row of the song catalog — the summary columns only, never the `videos` JSONB. */
+export interface SongCatalogEntry {
+  songKey: string;
+  displayName: string;
+  videoCount: number;
+  talentCount: number;
+}
+
+/**
+ * The whole song catalog for `/music/songs` (#256) — every song the nightly job
+ * has derived, ordered most-covered first.
+ *
+ * **Explicit columns, and deliberately NOT the `videos` JSONB**: that column holds every
+ * version of every song and is what makes `music_songs` big on the wire. The collection
+ * needs a name and two counts per row, so ~2.7K of those is a small payload the page can
+ * filter and page in memory — the same shape as the video catalog (`getMusicCatalog`),
+ * and no per-request re-grouping of the whole slice (ARCHITECTURE §3).
+ *
+ * Unlike {@link getMostCoveredSongs} there is no `videoCount >= 2` floor: a song only one
+ * talent has sung is still a song, and hiding it from the catalog would make the
+ * collection disagree with the hubs it links to.
+ */
+export async function getSongCatalog(): Promise<SongCatalogEntry[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
+
+  return db
+    .select({
+      songKey: musicSongs.songKey,
+      displayName: musicSongs.displayName,
+      videoCount: musicSongs.videoCount,
+      talentCount: musicSongs.talentCount,
+    })
+    .from(musicSongs)
+    .orderBy(desc(musicSongs.videoCount), desc(musicSongs.talentCount), asc(musicSongs.songKey));
+}
+
 export async function getMostCoveredSongs(limit = MOST_COVERED_LIMIT): Promise<MusicSongView[]> {
   'use cache';
   cacheLife('hours');
@@ -612,7 +654,7 @@ export interface TalentMusicTeaser {
 /**
  * The analytics-page music teaser (#159) — a **deliberately light** per-talent read: a count of the
  * talent's hosted `cover`/`original` videos plus their most recent one, for a card that links into
- * `/music/talents/[id]`. Hosted-only (no participant join) and bounded (a `count(*)` + a `LIMIT 1`),
+ * `/talents/[id]/music`. Hosted-only (no participant join) and bounded (a `count(*)` + a `LIMIT 1`),
  * both served by `streams_host_id_idx` + the `streams_music_recent_idx` partial index (migration
  * 0018) — so it adds no heavy query to the oshi page (the lean-payload rule). Tagged with `STREAMS_TAG`
  * + `MUSIC_TAG` + the precise `talentTag(id)`. Returns `{ count: 0, latest: null }` for a talent with

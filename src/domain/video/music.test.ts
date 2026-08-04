@@ -1,0 +1,541 @@
+import { describe, expect, it } from 'vitest';
+import type { Talent } from '../types';
+import {
+  buildFacetCounts,
+  buildSongTagStoplist,
+  DANCE_FORMAT_TAGS,
+  filterMusicItems,
+  HASHTAG_SHORTS_MAX_DURATION_MIN,
+  isDance,
+  isKaraoke,
+  isShorts,
+  KARAOKE_MIN_DURATION_MIN,
+  MUSIC_PAGE_SIZE,
+  type MusicVideo,
+  musicKindOf,
+  normalizeForSearch,
+  paginate,
+  SHORTS_MAX_DURATION_MIN,
+  SONG_RELEASE_MAX_DURATION_MIN,
+  songDisplayKindOf,
+  songTagsOf,
+  stripImplausibleMusicCategories,
+} from './music';
+
+const makeTalent = (overrides: Partial<Talent> & Pick<Talent, 'id'>): Talent => ({
+  name: overrides.id,
+  nameJp: null,
+  generation: 'gen0',
+  debutDate: '2018-01-01',
+  birthday: null,
+  color: '#ffffff',
+  youtubeChannelId: null,
+  ...overrides,
+});
+
+const suisei = makeTalent({
+  id: 'hoshimachi-suisei',
+  name: 'Hoshimachi Suisei',
+  nameJp: '星街すいせい',
+  generation: 'gen0',
+});
+const gura = makeTalent({ id: 'gawr-gura', name: 'Gawr Gura', generation: 'en_myth' });
+const moona = makeTalent({ id: 'moona', name: 'Moona Hoshinova', generation: 'id_gen1' });
+const roster = [suisei, gura, moona];
+
+let nextId = 0;
+const makeVideo = (overrides: Partial<MusicVideo> = {}): MusicVideo => ({
+  id: `video-${(++nextId).toString().padStart(3, '0')}`,
+  title: 'Some Song / Cover',
+  hostId: suisei.id,
+  participantIds: [suisei.id],
+  startedAt: '2024-01-01T12:00:00.000Z',
+  durationMin: 4,
+  kind: 'solo',
+  tags: ['cover', 'フォニイ'],
+  viewCount: 1000,
+  likeCount: 100,
+  commentCount: 10,
+  ...overrides,
+});
+
+describe('musicKindOf', () => {
+  it('classifies cover and original', () => {
+    expect(musicKindOf(['cover', 'フォニイ'])).toBe('cover');
+    expect(musicKindOf(['original'])).toBe('original');
+  });
+
+  it('counts a cover∩original double-tag once, as original (ruling D8)', () => {
+    expect(musicKindOf(['cover', 'original'])).toBe('original');
+  });
+
+  it('returns null for non-music tag sets', () => {
+    expect(musicKindOf(['game', 'chatting'])).toBeNull();
+    expect(musicKindOf([])).toBeNull();
+  });
+});
+
+// #218 — the deterministic backstop for the classifier's 楽曲配信リンク failure
+// class: a long stream whose description carries a song streaming-service link
+// gets tagged cover/original even by the hardened prompt. Corpus-measured
+// boundary: genuine single-song releases top out at 13 minutes; every legit
+// 15+-minute cover/original is a karaoke live with a title release signal.
+describe('stripImplausibleMusicCategories (#218)', () => {
+  const longNoSignal = { title: '【#生スバル】沈黙のスバおか', durationMin: 57 };
+
+  it('strips cover/original from a long stream without a title release signal', () => {
+    expect(stripImplausibleMusicCategories(['cover'], longNoSignal)).toEqual(['other']);
+    expect(stripImplausibleMusicCategories(['original'], longNoSignal)).toEqual(['other']);
+  });
+
+  it('keeps the non-music remainder and only falls back to other when none is left', () => {
+    expect(
+      stripImplausibleMusicCategories(['cover', 'chatting', 'スバおか'], longNoSignal),
+    ).toEqual(['chatting', 'スバおか']);
+    expect(stripImplausibleMusicCategories(['cover', 'スバおか'], longNoSignal)).toEqual([
+      'スバおか',
+      'other',
+    ]);
+  });
+
+  it('never touches a release-length video', () => {
+    expect(
+      stripImplausibleMusicCategories(['cover', 'フォニイ'], { title: 'フォニイ', durationMin: 4 }),
+    ).toEqual(['cover', 'フォニイ']);
+    expect(
+      stripImplausibleMusicCategories(['original'], {
+        title: 'MV',
+        durationMin: SONG_RELEASE_MAX_DURATION_MIN,
+      }),
+    ).toEqual(['original']);
+  });
+
+  it('never touches a long video whose title announces the release (karaoke 歌ってみた)', () => {
+    expect(
+      stripImplausibleMusicCategories(['cover', 'singing_stream'], {
+        title: '【歌ってみた】アニソンメドレー',
+        durationMin: 180,
+      }),
+    ).toEqual(['cover', 'singing_stream']);
+  });
+
+  it('passes non-music tag sets through unchanged', () => {
+    expect(stripImplausibleMusicCategories(['game', 'Minecraft'], longNoSignal)).toEqual([
+      'game',
+      'Minecraft',
+    ]);
+  });
+});
+
+describe('songDisplayKindOf (badge display kind, issue #187)', () => {
+  it('reads a sung cover as cover and an original as original', () => {
+    expect(songDisplayKindOf({ tags: ['cover', 'フォニイ'], title: 'フォニイ / cover' })).toBe(
+      'cover',
+    );
+    expect(songDisplayKindOf({ tags: ['original'], title: 'Stellar Stellar' })).toBe('original');
+  });
+
+  it('reads a dance cover as dance, overriding the ambiguous cover tag', () => {
+    expect(
+      songDisplayKindOf({
+        tags: ['cover', 'モニタリング'],
+        title: '【踊ってみた】モニタリング / DECO*27',
+      }),
+    ).toBe('dance');
+    expect(songDisplayKindOf({ tags: ['cover', 'dance', 'UNDEAD'], title: 'UNDEAD' })).toBe(
+      'dance',
+    );
+  });
+
+  it('keeps a sung-and-danced cover as cover (singing wins over dance)', () => {
+    expect(songDisplayKindOf({ tags: ['cover', 'dance'], title: 'ray 歌って踊ってみた💖' })).toBe(
+      'cover',
+    );
+  });
+
+  it('defaults a tag-less row to cover', () => {
+    expect(songDisplayKindOf({ tags: [], title: 'x' })).toBe('cover');
+  });
+});
+
+describe('isShorts (composite, ruling D6 as amended)', () => {
+  const plain = 'Some Song / Cover';
+
+  it('is true via the tag even for a long video', () => {
+    expect(isShorts({ tags: ['cover', 'shorts'], durationMin: 5, title: plain })).toBe(true);
+  });
+
+  it('is true via duration even without the tag (measured under-coverage)', () => {
+    expect(isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN, title: plain })).toBe(
+      true,
+    );
+    expect(isShorts({ tags: ['cover'], durationMin: 0, title: plain })).toBe(true);
+  });
+
+  it('is false just above the duration boundary with no tag or hashtag', () => {
+    expect(
+      isShorts({ tags: ['cover'], durationMin: SHORTS_MAX_DURATION_MIN + 1, title: plain }),
+    ).toBe(false);
+  });
+
+  it('honors an uploader #shorts hashtag on 2–3 minute videos (platform ceiling)', () => {
+    expect(isShorts({ tags: ['original'], durationMin: 2, title: '新曲紹介 #shorts' })).toBe(true);
+    expect(
+      isShorts({
+        tags: ['original'],
+        durationMin: HASHTAG_SHORTS_MAX_DURATION_MIN,
+        title: 'MV #Shorts #dance',
+      }),
+    ).toBe(true);
+  });
+
+  it('does NOT trust the hashtag on videos longer than the Shorts ceiling', () => {
+    // Measured in production: 85–218-minute vertical karaoke lives carry
+    // #shorts for feed reach — a live stream is never a Short.
+    expect(
+      isShorts({ tags: ['singing_stream', 'cover'], durationMin: 132, title: '歌枠 #shorts' }),
+    ).toBe(false);
+    expect(
+      isShorts({
+        tags: ['original'],
+        durationMin: HASHTAG_SHORTS_MAX_DURATION_MIN + 1,
+        title: 'MV #shorts',
+      }),
+    ).toBe(false);
+  });
+
+  it('matches the hashtag case-insensitively, but not bare "shorts" text', () => {
+    expect(isShorts({ tags: ['original'], durationMin: 2, title: 'clip #SHORTS' })).toBe(true);
+    expect(isShorts({ tags: ['original'], durationMin: 2, title: 'shorts collection' })).toBe(
+      false,
+    );
+  });
+});
+
+describe('isKaraoke (composite, ruling D5)', () => {
+  it('is true via the singing_stream tag regardless of duration', () => {
+    expect(isKaraoke({ tags: ['cover', 'singing_stream'], durationMin: 4 })).toBe(true);
+  });
+
+  it('is true strictly above the duration threshold, false at it', () => {
+    expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN + 1 })).toBe(true);
+    expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN })).toBe(false);
+  });
+});
+
+describe('isDance (踊ってみた exclusion, issue #185)', () => {
+  it('is true via the canonical dance tag (folded from 踊ってみた)', () => {
+    expect(isDance({ tags: ['cover', 'dance', 'モニタリング'], title: 'モニタリング' })).toBe(true);
+  });
+
+  it('is true for a not-yet-normalized raw 踊ってみた or "dance cover" tag', () => {
+    expect(isDance({ tags: ['cover', '踊ってみた'], title: 'x' })).toBe(true);
+    expect(isDance({ tags: ['cover', 'dance cover'], title: 'x' })).toBe(true);
+  });
+
+  it('matches the dance tag case/width-insensitively (normalizeForSearch)', () => {
+    expect(isDance({ tags: ['cover', 'Dance'], title: 'x' })).toBe(true);
+  });
+
+  // The tag is present on only ~31% of dance covers; the title 踊ってみた phrase is the
+  // reliable signal for the rest (tagged only `cover`).
+  it('is true via a 踊ってみた title even when only the cover tag is present', () => {
+    expect(
+      isDance({ tags: ['cover', 'モニタリング'], title: '【踊ってみた】モニタリング / DECO*27' }),
+    ).toBe(true);
+    expect(isDance({ tags: ['cover', 'UNDEAD'], title: 'UNDEAD 踊ってみた😸 #dance' })).toBe(true);
+  });
+
+  it('keeps a sung-and-danced cover (歌って踊ってみた) — singing makes it a 歌ってみた', () => {
+    expect(isDance({ tags: ['cover', 'dance', 'ray'], title: 'ray 歌って踊ってみた💖' })).toBe(
+      false,
+    );
+    expect(
+      isDance({ tags: ['cover'], title: 'アイドル - Dance Song Cover 【踊って歌ってみた】' }),
+    ).toBe(false);
+  });
+
+  it('does not catch a 踊ってみてね promo for an original song (no 踊ってみた phrase)', () => {
+    expect(
+      isDance({ tags: ['original'], title: 'サビを一緒に踊ってみてね【風真いろはオリジナル曲】' }),
+    ).toBe(false);
+  });
+
+  it('is false for a plain song cover or original (no dance marker)', () => {
+    expect(isDance({ tags: ['cover', 'フォニイ'], title: 'フォニイ / cover' })).toBe(false);
+    expect(isDance({ tags: ['original', 'Stellar Stellar'], title: 'Stellar Stellar' })).toBe(
+      false,
+    );
+    expect(isDance({ tags: [], title: 'x' })).toBe(false);
+  });
+
+  it('exposes the dance markers it keys on', () => {
+    expect(DANCE_FORMAT_TAGS).toContain('dance');
+    expect(DANCE_FORMAT_TAGS).toContain('踊ってみた');
+  });
+});
+
+describe('normalizeForSearch', () => {
+  it('folds NFKC width, case, and katakana → hiragana', () => {
+    expect(normalizeForSearch('ＫＩＮＧ')).toBe('king');
+    expect(normalizeForSearch('フォニイ')).toBe('ふぉにい');
+    expect(normalizeForSearch('  Stellar   Stellar  ')).toBe('stellar stellar');
+  });
+});
+
+describe('filterMusicItems', () => {
+  const cover = makeVideo({ tags: ['cover', 'フォニイ'] });
+  const original = makeVideo({ tags: ['original', 'Stellar Stellar'] });
+  const short = makeVideo({ tags: ['cover', 'shorts'], durationMin: 1 });
+  const karaoke = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 90 });
+  const collab = makeVideo({
+    tags: ['cover', 'KING'],
+    kind: 'collab',
+    hostId: gura.id,
+    participantIds: [gura.id, moona.id],
+  });
+  const all = [cover, original, short, karaoke, collab];
+
+  it('excludes shorts and karaoke by default (rulings D5/D6)', () => {
+    expect(filterMusicItems(all, {}, roster)).toEqual([cover, original, collab]);
+  });
+
+  it('supports shorts=only and shorts=include', () => {
+    expect(filterMusicItems(all, { shorts: 'only' }, roster)).toEqual([short]);
+    expect(filterMusicItems(all, { shorts: 'include' }, roster)).toEqual([
+      cover,
+      original,
+      short,
+      collab,
+    ]);
+  });
+
+  it('includes karaoke lives only when asked', () => {
+    expect(filterMusicItems(all, { karaoke: true }, roster)).toContain(karaoke);
+  });
+
+  it('filters by type and mode', () => {
+    expect(filterMusicItems(all, { type: 'original' }, roster)).toEqual([original]);
+    expect(filterMusicItems(all, { mode: 'collab' }, roster)).toEqual([collab]);
+  });
+
+  it('filters by host branch via the roster', () => {
+    expect(filterMusicItems(all, { branch: 'EN' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { branch: 'JP' }, roster)).toEqual([cover, original]);
+  });
+
+  it('does not leak unknown hosts through a branch filter', () => {
+    const stray = makeVideo({ hostId: 'not-in-roster', participantIds: ['not-in-roster'] });
+    expect(filterMusicItems([stray], { branch: 'JP' }, roster)).toEqual([]);
+  });
+
+  it('matches search against title, tags, and talent names in either language', () => {
+    expect(filterMusicItems(all, { q: 'KING' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { q: '星街' }, roster)).toEqual([cover, original]);
+    expect(filterMusicItems(all, { q: 'moona' }, roster)).toEqual([collab]);
+  });
+
+  it('matches hiragana queries against katakana tags (kana folding)', () => {
+    expect(filterMusicItems(all, { q: 'ふぉにい' }, roster)).toEqual([cover]);
+  });
+
+  it('matches full-width queries via NFKC', () => {
+    expect(filterMusicItems(all, { q: 'ＫＩＮＧ' }, roster)).toEqual([collab]);
+  });
+});
+
+describe('paginate', () => {
+  const videos = Array.from({ length: 25 }, () => makeVideo());
+
+  it('slices pages of MUSIC_PAGE_SIZE by default', () => {
+    const page1 = paginate(videos, 1);
+    expect(page1.items).toHaveLength(MUSIC_PAGE_SIZE);
+    expect(page1.totalPages).toBe(2);
+    expect(page1.totalCount).toBe(25);
+    expect(paginate(videos, 2).items).toHaveLength(1);
+  });
+
+  it('clamps out-of-range and malformed page numbers (GWT 10)', () => {
+    expect(paginate(videos, 9999).page).toBe(2);
+    expect(paginate(videos, 0).page).toBe(1);
+    expect(paginate(videos, -3).page).toBe(1);
+    expect(paginate(videos, Number.NaN).page).toBe(1);
+    expect(paginate(videos, 1.7).page).toBe(1);
+  });
+
+  it('treats an empty list as one empty page', () => {
+    expect(paginate([], 5)).toEqual({ items: [], page: 1, totalPages: 1, totalCount: 0 });
+  });
+
+  it('guards degenerate perPage values instead of dividing by zero', () => {
+    expect(paginate(videos, 1, 0).items).toHaveLength(1);
+    expect(paginate(videos, 1, -5).totalPages).toBe(25);
+    expect(paginate(videos, 1, Number.NaN).items).toHaveLength(MUSIC_PAGE_SIZE);
+  });
+
+  it('shows exactly one page at the boundary count', () => {
+    expect(paginate(videos.slice(0, MUSIC_PAGE_SIZE), 1).totalPages).toBe(1);
+  });
+});
+
+describe('buildFacetCounts', () => {
+  const cover = makeVideo({ tags: ['cover', 'フォニイ'] });
+  const original = makeVideo({ tags: ['original', 'Stellar Stellar'] });
+  const short = makeVideo({ tags: ['cover', 'shorts'], durationMin: 1 });
+  const karaoke = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 90 });
+  const all = [cover, original, short, karaoke];
+
+  it('reports additive deltas for the shorts/karaoke toggles', () => {
+    const counts = buildFacetCounts(all, {}, roster);
+    expect(counts.shortsAdditional).toBe(1);
+    expect(counts.shortsOnly).toBe(1);
+    expect(counts.karaokeAdditional).toBe(1);
+  });
+
+  it('keeps the other active facets applied while counting one dimension', () => {
+    const counts = buildFacetCounts(all, { type: 'cover' }, roster);
+    // With type=cover held, the original video never enters any count.
+    expect(counts.mode.solo).toBe(1);
+    expect(counts.type.original).toBe(1); // ...except when re-counting `type` itself.
+  });
+});
+
+describe('song-tag stoplist', () => {
+  const stoplist = buildSongTagStoplist({
+    categories: ['cover', 'original', 'singing_stream', 'shorts', '3d', 'chatting'],
+    roster,
+    seriesTags: ['わためぇ Night Fever!!'],
+  });
+
+  it('stops categories, format tags, series tags, and talent names', () => {
+    const video = makeVideo({
+      tags: ['cover', '踊ってみた', 'MV', '星街すいせい', 'わためぇ Night Fever!!'],
+    });
+    expect(songTagsOf(video, stoplist)).toEqual([]);
+  });
+
+  it('is case- and width-insensitive (Dance ≡ dance, ＭＶ ≡ mv)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['Dance', 'ＭＶ'] }), stoplist)).toEqual([]);
+  });
+
+  it('lets real song names through', () => {
+    const video = makeVideo({ tags: ['cover', 'ビビデバ'] });
+    expect(songTagsOf(video, stoplist)).toEqual(['ビビデバ']);
+  });
+
+  it('stops romanized and JP talent names alike', () => {
+    expect(songTagsOf(makeVideo({ tags: ['Gawr Gura', '星街すいせい'] }), stoplist)).toEqual([]);
+  });
+
+  // #199 — the fake "animation" hub: format words in the song-name slot must
+  // be stopped so the sibling tag (the real title) wins the grouping.
+  it('stops release-format markers, leaving the sibling song title (#199)', () => {
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'animation', 'Smol Adventures'] }), stoplist),
+    ).toEqual(['Smol Adventures']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'ファッションビート', 'Animation MV'] }), stoplist),
+    ).toEqual(['ファッションビート']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Way 2 U', 'Original Song MV'] }), stoplist),
+    ).toEqual(['Way 2 U']);
+  });
+
+  it('stops occasion words and unit names that are not in the roster (#199)', () => {
+    // A video whose only non-category tags are format words becomes songless —
+    // catalog-listed, no hub link — rather than grouping under a fake title.
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'animation', 'Outfit Reveal'] }), stoplist),
+    ).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'anniversary'] }), stoplist)).toEqual([]);
+    // Announcement shorts: "【新MV公開中！】…『LOAD』" — with the unit name and
+    // the announcement word both stopped, the real title survives alone.
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'FLOW GLOW', 'LOAD', '新MV公開中!'] }), stoplist),
+    ).toEqual(['LOAD']);
+    // FUWAMOCO is a duo name — the roster only carries Fuwawa/Mococo, so the
+    // stoplist itself must stop it. The sibling tag is the real title.
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Lifetime Showtime', 'FUWAMOCO'] }), stoplist),
+    ).toEqual(['Lifetime Showtime']);
+  });
+
+  it('does not stop real titles that resemble format words (exact match only)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'ANIMA'] }), stoplist)).toEqual(['ANIMA']);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'Animal'] }), stoplist)).toEqual(['Animal']);
+  });
+
+  // #209 — the fake "手書き" hub: bracket-series strings appended by
+  // normalize-tags (【手書き】, 【Official MV】…) reach the song-name slot on
+  // music-category videos; the format-word population must be stopped.
+  it('stops normalization-added format markers, leaving the sibling title (#209)', () => {
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'さよならを言わなきゃ', '手書き'] }), stoplist),
+    ).toEqual(['さよならを言わなきゃ']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Ring my name', 'Official MV'] }), stoplist),
+    ).toEqual(['Ring my name']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['cover', 'Suki Suki Daisuki', 'Cover MV'] }), stoplist),
+    ).toEqual(['Suki Suki Daisuki']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'ブタサンダー', 'アニメMV'] }), stoplist),
+    ).toEqual(['ブタサンダー']);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'プロポーズ', 'アカペラ'] }), stoplist)).toEqual([
+      'プロポーズ',
+    ]);
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'Reflection', '1st ALBUM収録曲'] }), stoplist),
+    ).toEqual(['Reflection']);
+  });
+
+  it('leaves a video songless rather than minting a fake-format hub (#209)', () => {
+    // 【新曲】 announcement short with no title tag — catalog-listed, no hub.
+    expect(songTagsOf(makeVideo({ tags: ['original', '新曲'] }), stoplist)).toEqual([]);
+    expect(
+      songTagsOf(makeVideo({ tags: ['shorts', 'cover', '歌って踊ってみた'] }), stoplist),
+    ).toEqual([]);
+  });
+
+  it('does not stop bracket-discovered REAL song titles (#209 non-goal)', () => {
+    // The same normalize-tags step also appends genuine titles — they must
+    // keep minting hubs (the whole point of the series machinery).
+    expect(songTagsOf(makeVideo({ tags: ['cover', '爆ラブ+ケミストリー'] }), stoplist)).toEqual([
+      '爆ラブ+ケミストリー',
+    ]);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'アイドル'] }), stoplist)).toEqual(['アイドル']);
+  });
+
+  // #211 — the fake "作業用BGM" hub: work-BGM / OST format words in the
+  // song-name slot (via LLM raw output AND the bracket-series append alike).
+  it('stops BGM/OST format words, leaving the sibling title (#211)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['original', '感触', '作業用BGM'] }), stoplist)).toEqual([
+      '感触',
+    ]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'BGM'] }), stoplist)).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'Original Soundtrack'] }), stoplist)).toEqual(
+      [],
+    );
+  });
+
+  it('does not stop real titles containing BGM-adjacent words (#211 exact match)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'GHOST'] }), stoplist)).toEqual(['GHOST']);
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'Lost my music'] }), stoplist)).toEqual([
+      'Lost my music',
+    ]);
+  });
+});
+
+describe('paginate (generic)', () => {
+  it('pages any object, not just videos — the song collection uses the same rules', () => {
+    const songs = Array.from({ length: 7 }, (_, i) => ({ songKey: `s${i}` }));
+    const { items, page, totalPages, totalCount } = paginate(songs, 2, 3);
+    expect(items.map((s) => s.songKey)).toEqual(['s3', 's4', 's5']);
+    expect({ page, totalPages, totalCount }).toEqual({ page: 2, totalPages: 3, totalCount: 7 });
+  });
+
+  it('clamps an out-of-range page for a non-video list too', () => {
+    const songs = [{ songKey: 'only' }];
+    expect(paginate(songs, 9999, 3).page).toBe(1);
+  });
+});

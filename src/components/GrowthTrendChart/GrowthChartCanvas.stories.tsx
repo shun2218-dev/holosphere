@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
-import { buildGrowthSeries, type GrowthSample } from '@/domain/growth';
+import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
 
 import { GrowthChartCanvas } from './GrowthChartCanvas';
 

@@ -50,7 +50,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 import { Pool } from 'pg';
 
-import { normalizeTags } from '@/domain/tags';
+import { normalizeTags } from '@/domain/tag/tags';
 import {
   DEFAULT_GEMINI_MODEL,
   type ExtractedMetadata,

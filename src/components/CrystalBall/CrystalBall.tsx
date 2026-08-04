@@ -1,5 +1,9 @@
+import { RankingBoard } from '@/components/ui/RankingBoard/RankingBoard';
+import { VideoRow } from '@/components/VideoRow/VideoRow';
+import type { TalentRef, VideoRef } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { fillTemplate } from '@/utils/template';
 
 /**
  * "Crystal Ball" board (#124) — per-video countdowns to the next round-number view milestone
@@ -25,20 +29,15 @@ import type { Dictionary } from '@/i18n/types';
  */
 export type CrystalBallLabels = Dictionary['crystalBall'];
 
-/** One board row — a `predictions` entry enriched with its talent's display fields. */
+/** One board row — a `predictions` entry paired with the refs it is displayed through. */
 export interface CrystalBallRow {
-  videoId: string;
-  talentId: string;
-  /** Locale-resolved talent display name. */
-  talentName: string;
-  /** Talent brand/oshi-mark color (hex), for the leading dot. */
-  talentColor: string;
-  title: string;
-  /** Current view count — the ring's "you are here" anchor. */
-  currentViews: number;
+  /** The video chasing the milestone. */
+  video: VideoRef;
+  /** Who made it. */
+  talent: TalentRef;
   /** The next round-number milestone being chased. */
   targetMilestone: number;
-  /** `currentViews / targetMilestone`, in (0, 1) — the ring fill fraction. */
+  /** The entry's `currentViews / targetMilestone`, in (0, 1) — the ring fill fraction. */
   progress: number;
   /** Fitted trend rate (views/day) — shown as quiet context, not a promise. */
   viewsPerDay: number;
@@ -85,18 +84,12 @@ const STROKE = 5;
 const RADIUS = (RING - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const CENTER = RING / 2;
-const YOUTUBE_WATCH = 'https://www.youtube.com/watch?v=';
 
 // ETA unit thresholds (days): keep the number small and the unit legible.
 const DAYS_MAX = 14; // ≤ 2 weeks → speak in days
 const WEEKS_MAX = 84; // ≤ 12 weeks → speak in weeks; beyond → months
 const DAYS_PER_WEEK = 7;
 const DAYS_PER_MONTH = 30;
-
-/** Replace `{token}` placeholders in a dictionary string. */
-function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
-}
 
 /** Compact view counts — "1M", "950K", locale-aware ("100万" in ja). */
 function formatCompact(value: number, locale: Locale): string {
@@ -136,8 +129,8 @@ function formatEta(soonest: number, latest: number, labels: CrystalBallLabels): 
     high = Math.max(low, Math.ceil(latest / DAYS_PER_MONTH));
   }
   return low === high
-    ? fill(labels.etaSingle, { value: high, unit })
-    : fill(labels.etaRange, { low, high, unit });
+    ? fillTemplate(labels.etaSingle, { value: high, unit })
+    : fillTemplate(labels.etaRange, { low, high, unit });
 }
 
 /** The radial progress ring: a faint full track + a violet arc filled to `progress`, from the top. */
@@ -204,19 +197,9 @@ export function CrystalBall({
   locale = 'en',
   className,
 }: CrystalBallProps) {
-  if (rows.length === 0) {
-    return (
-      <div className={className} data-testid="crystal-ball">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="crystal-ball-empty">
-          {labels.empty}
-        </p>
-      </div>
-    );
-  }
-
   const asOf =
     computedAt != null
-      ? fill(labels.dataAsOf, {
+      ? fillTemplate(labels.dataAsOf, {
           date: new Intl.DateTimeFormat(locale, {
             year: 'numeric',
             month: 'short',
@@ -226,77 +209,64 @@ export function CrystalBall({
       : null;
 
   return (
-    <div className={className} data-testid="crystal-ball">
-      {/* One shared gradient def, referenced by every ring's arc (avoids duplicate ids). */}
-      <svg width="0" height="0" aria-hidden="true" className="absolute">
-        <defs>
-          <linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#c4b5fd" />
-            <stop offset="100%" stopColor={ACCENT} />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      <ol className="flex flex-col divide-y divide-white/5" aria-label={labels.listAria}>
-        {rows.map((row) => {
-          const target = formatCompact(row.targetMilestone, locale);
-          const percent = formatPercent(row.progress, locale);
-          const eta = formatEta(row.etaDaysSoonest, row.etaDaysLatest, labels);
-          return (
-            <li
-              key={row.videoId}
-              className="flex items-center gap-3 py-3 sm:gap-4"
-              data-testid={`crystal-row-${row.videoId}`}
-            >
+    <RankingBoard
+      testId="crystal-ball"
+      className={className}
+      empty={rows.length === 0}
+      emptyText={labels.empty}
+      listAria={labels.listAria}
+      footnote={labels.footnote}
+      dataAsOf={asOf}
+      defs={
+        /* One shared gradient def, referenced by every ring's arc (avoids duplicate ids). */
+        <svg width="0" height="0" aria-hidden="true" className="absolute">
+          <defs>
+            <linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#c4b5fd" />
+              <stop offset="100%" stopColor={ACCENT} />
+            </linearGradient>
+          </defs>
+        </svg>
+      }
+    >
+      {rows.map((row) => {
+        const target = formatCompact(row.targetMilestone, locale);
+        const percent = formatPercent(row.progress, locale);
+        const eta = formatEta(row.etaDaysSoonest, row.etaDaysLatest, labels);
+        return (
+          <VideoRow
+            key={row.video.id}
+            testIdPrefix="crystal"
+            video={row.video}
+            talent={row.talent}
+            leading={
               <ProgressRing
                 progress={row.progress}
                 centerLabel={percent}
-                ariaLabel={fill(labels.ringAria, { title: row.title, percent, target })}
-                videoId={row.videoId}
+                ariaLabel={fillTemplate(labels.ringAria, {
+                  title: row.video.title,
+                  percent,
+                  target,
+                })}
+                videoId={row.video.id}
               />
-
-              <div className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-xs text-white/55">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: row.talentColor }}
-                  />
-                  <span className="truncate">{row.talentName}</span>
-                </span>
-                <a
-                  href={`${YOUTUBE_WATCH}${row.videoId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block truncate text-sm font-semibold text-white/90 hover:text-white hover:underline"
-                  data-testid={`crystal-link-${row.videoId}`}
-                >
-                  {row.title}
-                </a>
-                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs">
-                  <span className="font-semibold text-violet-300">
-                    {fill(labels.roadTo, { target })}
-                  </span>
-                  <span
-                    className="font-semibold text-violet-200 tabular-nums"
-                    data-testid={`crystal-eta-${row.videoId}`}
-                  >
-                    {fill(labels.tMinus, { eta })}
-                  </span>
-                  <span className="text-white/40 tabular-nums">
-                    {fill(labels.perDayNow, { count: formatCompact(row.viewsPerDay, locale) })}
-                  </span>
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="mt-4 flex flex-col gap-1 text-xs text-white/40">
-        <p data-testid="crystal-ball-footnote">{labels.footnote}</p>
-        {asOf && <p data-testid="crystal-ball-as-of">{asOf}</p>}
-      </div>
-    </div>
+            }
+          >
+            <span className="font-semibold text-violet-300">
+              {fillTemplate(labels.roadTo, { target })}
+            </span>
+            <span
+              className="font-semibold text-violet-200 tabular-nums"
+              data-testid={`crystal-eta-${row.video.id}`}
+            >
+              {fillTemplate(labels.tMinus, { eta })}
+            </span>
+            <span className="text-white/40 tabular-nums">
+              {fillTemplate(labels.perDayNow, { count: formatCompact(row.viewsPerDay, locale) })}
+            </span>
+          </VideoRow>
+        );
+      })}
+    </RankingBoard>
   );
 }

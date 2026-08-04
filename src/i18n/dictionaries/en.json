@@ -19,12 +19,11 @@
   },
   "nav": {
     "home": "HoloSphere home",
-    "orbit": "Orbit",
     "music": "Music",
-    "analytics": "Analytics",
     "language": "Language",
     "menu": "Menu",
-    "talents": "Talents"
+    "talents": "Talents",
+    "tags": "Tags"
   },
   "home": {
     "tagline": "Hololive fandom data, made explorable — every talent, every song, and the patterns behind thousands of streams.",
@@ -37,7 +36,9 @@
       "analyticsTitle": "Analytics",
       "analyticsBody": "The big picture: when everyone streams, which branches collaborate, and what the fandom is watching now.",
       "orbitTitle": "Collaboration Orbit",
-      "orbitBody": "The collaboration network as an orbital map, with the stream-activity timeline underneath."
+      "orbitBody": "The collaboration network as an orbital map, with the stream-activity timeline underneath.",
+      "tagsTitle": "Tags",
+      "tagsBody": "What the roster streams, and how audiences respond to it — by tag."
     }
   },
   "orbit": {
@@ -164,8 +165,8 @@
     },
     "talent": {
       "countsLine": "{covers} covers · {originals} original songs",
-      "analyticsLink": "View analytics",
-      "backToCatalog": "All music",
+      "backToTalent": "Back to {name}",
+      "catalogLink": "All music",
       "allSongsHeading": "All songs",
       "history": {
         "heading": "Song history",
@@ -358,6 +359,12 @@
       "withCount": "{label} ({count})",
       "selectedHint": "Selected — select again to remove",
       "clearAll": "Clear all filters"
+    },
+    "viewSwitchAria": "Choose how to view the roster",
+    "views": {
+      "roster": "Directory",
+      "collab": "Collaborations",
+      "activity": "Activity"
     }
   },
   "trophyCase": {
@@ -533,6 +540,46 @@
     "collaborators": "Collaborators",
     "collabStreams": "Collab streams",
     "graphAria": "Hololive collaboration network — {count} talents",
+    "openTalent": "Open {name}’s page",
     "nodeAria": "{name} — {degree} collaborators across {streams} streams"
+  },
+  "tag": {
+    "heading": "#{tag}",
+    "intro": "Streams tagged {tag} across the roster.",
+    "streamCount": "{count} streams",
+    "recentHeading": "Recent streams",
+    "recentAria": "Recent streams tagged {tag}",
+    "talentsHeading": "Who streams this",
+    "talentsSub": "In roster order — this is not a ranking.",
+    "talentsAria": "Talents who have streamed {tag}",
+    "talentStreams": "{count} streams",
+    "empty": "No streams carry this tag yet.",
+    "backToTalents": "Back to talents"
+  },
+  "branch": {
+    "intro": "Everyone in {branch}, in roster order, and how much the branch has streamed.",
+    "membersHeading": "Members",
+    "membersSub": "In roster order — this is not a ranking.",
+    "membersAria": "Talents in {branch}",
+    "activityHeading": "Branch activity",
+    "statStreams": "Streams",
+    "statAirtime": "Total airtime",
+    "statMembers": "Members",
+    "empty": "No talents are listed in this branch yet.",
+    "backToTalents": "Back to talents"
+  },
+  "songs": {
+    "title": "Songs",
+    "intro": "Every song the roster has sung, most widely covered first.",
+    "versions": "{count} versions",
+    "singers": "{count} singers",
+    "countLine": "{count} songs",
+    "empty": "No songs derived yet — they appear here after the nightly job runs.",
+    "backToMusic": "Back to Music"
+  },
+  "tags": {
+    "title": "Tags",
+    "intro": "What the roster streams, and how audiences respond to it — by tag, not by talent.",
+    "backToTalents": "Back to talents"
   }
 }

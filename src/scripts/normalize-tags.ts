@@ -51,7 +51,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
 import { schema, streams, tagAliases, talents } from '@/db/schema';
-import { STREAM_CATEGORIES } from '@/domain/tags';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   type AliasDecision,
   applyNormalization,

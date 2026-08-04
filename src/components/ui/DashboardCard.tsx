@@ -23,6 +23,12 @@ export interface DashboardCardProps {
   padding?: CardPadding;
   className?: string;
   children?: ReactNode;
+  /**
+   * Forwarded to the `<article>`. Without it a `data-testid` passed by a page
+   * was silently dropped — the attribute looked applied in the source and did
+   * not exist in the DOM, which is worse than not offering it at all.
+   */
+  'data-testid'?: string;
 }
 
 /**
@@ -38,9 +44,10 @@ export function DashboardCard({
   padding = 'lg',
   className,
   children,
+  'data-testid': testId,
 }: DashboardCardProps) {
   return (
-    <Card as="article" padding={padding} className={className}>
+    <Card as="article" padding={padding} className={className} data-testid={testId}>
       <div className={cn('flex items-center gap-2', sub != null ? 'mb-1' : 'mb-4')}>
         <h2 className="text-xl font-semibold">{heading}</h2>
         {tooltip != null ? (

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
-import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
+import { buildBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 
 import { BranchMatrix } from './BranchMatrix';
 

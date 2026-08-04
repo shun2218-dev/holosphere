@@ -17,7 +17,7 @@ const meta = {
     ),
   ],
   args: {
-    href: '/en/music/talents/hoshimachi-suisei',
+    href: '/en/talents/hoshimachi-suisei/music',
     talentName: 'Hoshimachi Suisei',
     talentColor: '#5EB0E5',
     count: 0,
@@ -38,7 +38,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('music-teaser')).toHaveAttribute(
       'href',
-      '/en/music/talents/hoshimachi-suisei',
+      '/en/talents/hoshimachi-suisei/music',
     );
     await expect(canvas.getByTestId('music-teaser-count')).toHaveTextContent('128');
     await expect(canvas.getByTestId('music-teaser-latest')).toHaveTextContent('ビビデバ (Cover)');

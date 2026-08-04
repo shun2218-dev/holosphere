@@ -11,6 +11,111 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-08-04
+
+**An object-oriented information architecture.** The site had grown board by
+board, and it showed: the same talent appeared in three near-identical row
+shapes, eight boards rendered a talent's full identity while offering **no way
+to open that talent** (their only link went off-site to YouTube), a talent had
+*two* single views at different URLs, and two routes — `/analytics` and `/orbit`
+— were named after a purpose and a visualization rather than after anything a
+visitor would name.
+
+This release reorganizes the product around its **objects**: Talent, Song,
+Video, Branch, Tag. Every object that can be seen can now be opened, every
+object has one canonical URL, and the views that were routes-by-accident became
+presentations of the collection they were always about. Every old URL
+308-redirects, so shared links and search results keep working.
+
+No schema changes, **no new queries**, and **no additional YouTube API quota** —
+the new surfaces are compositions of the cached reads the app already shared.
+
+### Added
+
+- **`docs/OOUI_MODEL.md`** (#242 → #247) — the canon the refactor is measured
+  against: the objects, the view matrix with each one's current and target URL,
+  the navigation graph, the vocabulary, and the guards the refactor must not
+  relax. Two modelling decisions are recorded rather than left implicit —
+  Collaboration stays a *relationship* (no URL: n² pairs, already expressed on
+  both talents' pages), and Video deliberately gets **no single view** (the
+  intent behind selecting a video is to watch it on YouTube).
+- **A shared object-view layer** (#243 → #248) — `TalentRef` / `VideoRef` view
+  models plus `TalentChip`, `VideoRow`, `TrendSparkline` and `RankingBoard`.
+  This is the single definition site for the YouTube watch URL (ten hand-written
+  copies before) and the unknown-talent fallback color (five), and the three
+  snapshot boards now share one enrichment instead of three copies of the same
+  `flatMap`.
+- **`/tags/[tag]`** (#253 → #254) — one tag's view: the streams carrying it and
+  the talents who stream it. Tags were the axis of three boards with nowhere to
+  go; you could see that a talent streams a game and never find out who else
+  does. A talent's top-game badges link here.
+- **`/tags`** (#257 → #260) — the tag overview, carrying the two boards whose
+  axis is the tag rather than the talent (engagement by tag, category trends).
+- **`/branches/[branch]`** (#255 → #258) — one branch: who is in it, and how much
+  it streams. A branch had a param codec, display labels and an entire
+  collaboration matrix built on it, yet no view of its own.
+- **`/music/songs`** (#256 → #259) — the Song collection, ordered most widely
+  covered first. Song had a single view (its cover lineage) and no collection at
+  all: the only way to reach one was to notice a cross-link on a video card.
+- **A view switch on `/talents`** (#257 → #261) — the directory (default), the
+  collaboration map, and the activity dashboard, as `?view=` presentations. The
+  switch is `<Link>`s, so changing view stays zero-JS and shareable, and the
+  default serializes to the bare collection URL.
+- **A shared `Breadcrumb`** (#244 → #249) — three pages had grown their own copy
+  with three different markups, one not even wrapped in a `<nav>`.
+
+### Changed
+
+- **Every object on screen can now be opened** (#244 → #249). `NowRising`,
+  `Comeback`, `CrystalBall` and `CrossBranchCovers` link each talent to their
+  page, and the collaboration graph gains an explicit drill-in for the selected
+  talent. Selection keeps its existing meaning — scoping the highlight — because
+  a graph that navigates when you filter it is a trap.
+- **A talent's music page moved beneath the talent**: `/{lang}/music/talents/{id}`
+  → **`/{lang}/talents/{id}/music`** (#251 → #252). One object, one canonical
+  URL, with its other views hanging off it. Its breadcrumb now leads back to the
+  talent — the list the visitor actually came from — rather than to the catalog.
+- **`/analytics` and `/orbit` became presentations of the talent collection**
+  (#257 → #261): `/{lang}/talents?view=activity` and `?view=collab`. Metadata
+  branches on `?view=` so each keeps its own title and description, and the
+  sitemap lists the collection once rather than the presentations.
+- **`SongCard` → `VideoCard`** (#256 → #259). The card carries a video id, a
+  duration and a view count and links to one upload; a *song* is the work
+  several of those are versions of, and it now has the name.
+- **The nav is one link per object with a collection**: Talents, Music, Tags.
+  `Analytics` and `Orbit` named a purpose and a visualization, and both are
+  reached from the view switch now.
+- **`src/domain/` is grouped by the object each builder describes** (#245 →
+  #250) — `talent/`, `song/`, `video/`, `branch/`, `tag/`. The modules that
+  describe a relationship, a time series or geometry (`graph`, `timeline`,
+  `heatmap`, `sparkline`, `layout`, `buckets`) stay at the root, because forcing
+  them under an object would produce a tree that contradicts the dependencies.
+- **The URL codecs are split per object** (#245 → #250): `music-url.ts` carried
+  three objects' URLs at once and becomes `video/video-url.ts`,
+  `song/song-url.ts` and a talent entry in `talent/talent-url.ts`, with the
+  `?shorts=` / `?karaoke=` grammar they share in `domain/search-params.ts`.
+- **Two page-level derivations moved into tested builders** (#245 → #250): the
+  catalog's cover counts (which had derived a card's song key and its displayed
+  count with two different expressions) and the talent page's content-mix bar.
+
+### Fixed
+
+- **`DashboardCard` silently dropped `data-testid`** (#257 → #260) — a page could
+  pass one and it would not exist in the DOM, which is worse than not offering
+  the prop at all. Two such dead attributes were already in the tree.
+- **The airtime leaderboard handed out locale-less links** (#244 → #249), which
+  the proxy could re-negotiate back to `en` for a reader browsing `ja`.
+- **`CrystalBall` sent an unused `currentViews` to the client** on every row.
+
+### Removed
+
+- **`/analytics` and `/orbit` as pages** — both now 308 to their presentations.
+- **`/music/talents/[talentId]` as a page** — 308s to the talent's music
+  sub-view, **carrying its query string**, so a shared filtered view does not
+  silently reset.
+- The `analyticsLink` / `backToCatalog` dictionary keys, whose UI they replaced.
+
+
 ## [1.17.0] - 2026-07-26
 
 **A Talents section, a hub home, and one icon vocabulary.** Before this release
@@ -1049,7 +1154,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.0
 [1.17.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.17.0
 [1.16.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.16.0
 [1.15.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.15.1

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import type { DevotionTrend } from '@/domain/devotion';
+import type { DevotionTrend } from '@/domain/talent/devotion';
 
 import { DevotionMeter } from './DevotionMeter';
 

@@ -24,6 +24,8 @@ It is governed by — and must not contradict — these normative documents:
   render; use the per-talent scoped cache.
 - [`docs/visualizations.md`](./visualizations.md) — the existing **pure `src/domain/`
   builder + thin component** pattern every new visualization extends.
+- [`docs/OOUI_MODEL.md`](./OOUI_MODEL.md) — the **object model and view matrix**: which
+  objects exist, which views each gets, and the naming every component follows.
 
 Contents:
 
@@ -130,7 +132,7 @@ come"), never a zero or a deficit. Surface `computedAt` as "data as of".
 | --- | --- |
 | **Serves** | Persona A · Talent Detail |
 | **Consumes** | `talent_terms` — `term`, `lang` (`'ja' \| 'en' \| 'id' \| 'other'`), `count` (top ~50) |
-| **Builder** | New pure `src/domain/word-cloud.ts` — `buildWordCloudLayout(terms, options)` (size scale + collision-free placement, deterministic, no time/random — mirrors `computeOrbitalLayout`) |
+| **Builder** | New pure `src/domain/talent/word-cloud.ts` — `buildWordCloudLayout(terms, options)` (size scale + collision-free placement, deterministic, no time/random — mirrors `computeOrbitalLayout`) |
 | **Render** | Custom SVG (consistent with existing viz; no chart-library dependency) |
 | **a11y** | **Table fallback** (term + count), keyboard-focusable terms, `prefers-reduced-motion` honoured, mobile degradation (`YOUTUBE_ANALYTICS_SPEC.md` §3.4) |
 
@@ -147,7 +149,7 @@ threshold. **Guardrails:** within one talent only — terms are not compared acr
 | **Serves** | Persona A (glanceable, on Talent Detail) · Persona B (detailed, see §3.6) |
 | **Consumes** | `video_stats_history` — `(video_id, captured_at)`, `view_count`, `like_count`, `comment_count` |
 | **Derived** | **View Velocity** = `(view_count[t] − view_count[t−window]) / days(window)` (`YOUTUBE_ANALYTICS_SPEC.md` §3.2) |
-| **Builder** | New pure `src/domain/growth.ts` — `buildGrowthSeries(history, window)` (null-safe deltas, plateau-aware) |
+| **Builder** | New pure `src/domain/talent/growth.ts` — `buildGrowthSeries(history, window)` (null-safe deltas, plateau-aware) |
 | **Render** | Custom SVG sparkline (tiny, inline, no axes) for the glanceable A view |
 | **Scope** | **Per-talent scoped read only** — never scan whole `video_stats_history` on render (`ARCHITECTURE.md` §3) |
 

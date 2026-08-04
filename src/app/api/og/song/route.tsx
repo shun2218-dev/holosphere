@@ -30,7 +30,7 @@ const ACCENT = '#e879f9'; // fuchsia brand accent
 // independent of the dynamic title/subtitle. Keep in sync with the literals below.
 const STATIC_GLYPHS = 'HoloSphere holosphere Hololive activity & analytics SONG';
 
-function SongCard({ params }: { params: SongOgParams }) {
+function VideoCard({ params }: { params: SongOgParams }) {
   const subtitle = songOgSubtitle(params);
   return (
     <div
@@ -163,7 +163,7 @@ export async function GET(request: Request): Promise<Response> {
     const text = `${STATIC_GLYPHS}${params.title}${songOgSubtitle(params)}`;
     const fonts = await loadOgFonts(text);
 
-    return new ImageResponse(<SongCard params={params} />, {
+    return new ImageResponse(<VideoCard params={params} />, {
       ...SONG_OG_SIZE,
       fonts,
     });

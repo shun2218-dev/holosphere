@@ -13,9 +13,9 @@ import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
-import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
 import type { TalentMilestone } from '@/db/mappers';
@@ -29,12 +29,14 @@ import {
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
-import { buildDevotionTrend } from '@/domain/devotion';
-import { musicTalentPath } from '@/domain/music-url';
-import { talentPath, talentsHref } from '@/domain/talent-url';
+import { branchPath } from '@/domain/branch/branch-param';
+import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
+import { tagPath } from '@/domain/tag/tag-url';
+import { buildContentMix } from '@/domain/talent/content-mix';
+import { buildDevotionTrend } from '@/domain/talent/devotion';
+import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
 import { BRANCH_LABELS } from '@/domain/types';
-import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';
@@ -394,7 +396,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const { profile, hostedTrends } = data;
   const talent = profile.talent;
 
-  const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
+  const contentMix = buildContentMix(profile.categories);
 
   const stats: { label: string; value: string }[] = [
     { label: t.statHostedStreams, value: `${profile.hostedStreamCount}` },
@@ -405,19 +407,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   return (
     <PageContainer gap="md">
-      <nav aria-label="Breadcrumb">
-        {/* The parent of a talent page is the Talents directory (epic #222),
-            not the analytics dashboard — going "back" must return to the list
-            the visitor came from. */}
-        <Link
-          href={talentsHref(locale)}
-          data-testid="back-to-talents"
-          className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
-        >
-          <Icon name="arrow-left" />
-          {t.backToTalents}
-        </Link>
-      </nav>
+      {/* The parent of a talent page is the Talents directory (epic #222), not the
+          analytics dashboard — going "back" must return to the list the visitor
+          came from. */}
+      <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
 
       <header className="flex flex-wrap items-center gap-4">
         <span
@@ -428,7 +421,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{talent.name}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
-            <Badge size="sm">{BRANCH_LABELS[profile.branch]}</Badge>
+            {/* The branch is an object you can open (#255): its members and
+                its activity are the obvious next question from a talent. */}
+            <Link href={branchPath(locale, profile.branch)} data-testid="talent-branch-link">
+              <Badge size="sm" className="transition hover:brightness-125">
+                {BRANCH_LABELS[profile.branch]}
+              </Badge>
+            </Link>
             <span>{talent.generation}</span>
             <span aria-hidden="true">·</span>
             <span>{fillTemplate(t.debuted, { date: talent.debutDate })}</span>
@@ -529,22 +528,22 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             <div
               className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
               role="img"
-              aria-label={`Content mix: ${profile.categories
+              aria-label={`Content mix: ${contentMix
                 .map((c) => `${CATEGORY_LABELS[c.category]} ${c.count}`)
                 .join(', ')}`}
             >
-              {profile.categories.map((c) => (
+              {contentMix.map((c) => (
                 <div
                   key={c.category}
                   style={{
-                    width: `${categoryTotal === 0 ? 0 : (c.count / categoryTotal) * 100}%`,
+                    width: `${c.percent}%`,
                     backgroundColor: CATEGORY_COLORS[c.category],
                   }}
                 />
               ))}
             </div>
             <ul className="mt-4 flex flex-col gap-2">
-              {profile.categories.map((c) => (
+              {contentMix.map((c) => (
                 <li key={c.category} className="flex items-center gap-2 text-sm">
                   <span
                     aria-hidden="true"
@@ -567,10 +566,18 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               <ul className="flex flex-wrap gap-2">
                 {profile.topGames.map((g) => (
                   <li key={g.tag}>
-                    <Badge>
-                      <span>{g.tag}</span>
-                      <span className="tabular-nums text-white/50">×{g.count}</span>
-                    </Badge>
+                    {/* A game a talent streams is a tag you can open (#253): the
+                        obvious next question is "who else streams this?". */}
+                    <Link
+                      href={tagPath(locale, g.tag)}
+                      data-testid={`top-game-${g.tag}`}
+                      className="rounded-full transition hover:brightness-125 motion-reduce:transition-none"
+                    >
+                      <Badge>
+                        <span>{g.tag}</span>
+                        <span className="tabular-nums text-white/50">×{g.count}</span>
+                      </Badge>
+                    </Link>
                   </li>
                 ))}
               </ul>

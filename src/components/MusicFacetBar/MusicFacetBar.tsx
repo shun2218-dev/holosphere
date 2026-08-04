@@ -2,9 +2,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-import type { MusicFacetCounts, MusicFilter } from '@/domain/music';
-import { musicHrefAt } from '@/domain/music-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
+import type { MusicFacetCounts, MusicFilter } from '@/domain/video/music';
+import { musicHrefAt } from '@/domain/video/video-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 
-import { STREAM_CATEGORIES } from '@/domain/tags';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   buildTimeline,
   collectTags,

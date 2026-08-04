@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
+import { buildBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import type { Stream, Talent } from '@/domain/types';
 
 import { BranchMatrix } from './BranchMatrix';

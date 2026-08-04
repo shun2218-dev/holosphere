@@ -1,6 +1,6 @@
 import { Icon } from '@/components/ui/Icon';
-import type { GrowthSeries } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
+import type { GrowthSeries } from '@/domain/talent/growth';
 import type { Locale } from '@/i18n/config';
 
 import { DEFAULT_GROWTH_LABELS, type GrowthChartLabels } from '../GrowthTrendChart/labels';

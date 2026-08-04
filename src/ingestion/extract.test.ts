@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { STREAM_CATEGORIES } from '@/domain/tags';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 
 import { buildExtractionPrompt, extractStreamMetadata, parseExtractedMetadata } from './extract';
 

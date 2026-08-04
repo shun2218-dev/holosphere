@@ -19,12 +19,11 @@
   },
   "nav": {
     "home": "HoloSphere ホーム",
-    "orbit": "オービット",
     "music": "ミュージック",
-    "analytics": "アナリティクス",
     "language": "言語",
     "menu": "メニュー",
-    "talents": "タレント"
+    "talents": "タレント",
+    "tags": "タグ"
   },
   "home": {
     "tagline": "ホロライブのファンダムデータを探索可能に — すべてのタレント、すべての楽曲、そして何千もの配信から見えてくる傾向。",
@@ -37,7 +36,9 @@
       "analyticsTitle": "アナリティクス",
       "analyticsBody": "全体像:みんながいつ配信しているか、どの支部同士がコラボしているか、いまファンダムが見ているものは何か。",
       "orbitTitle": "コラボレーションオービット",
-      "orbitBody": "コラボネットワークを軌道マップとして表示。下には配信アクティビティのタイムライン。"
+      "orbitBody": "コラボネットワークを軌道マップとして表示。下には配信アクティビティのタイムライン。",
+      "tagsTitle": "タグ",
+      "tagsBody": "ロスターが何を配信し、それにどう反応が集まっているか — タグ単位で。"
     }
   },
   "orbit": {
@@ -164,8 +165,8 @@
     },
     "talent": {
       "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
-      "analyticsLink": "アナリティクスを見る",
-      "backToCatalog": "ミュージック一覧へ",
+      "backToTalent": "{name} のページに戻る",
+      "catalogLink": "ミュージック一覧へ",
       "allSongsHeading": "すべての楽曲",
       "history": {
         "heading": "歌のあゆみ",
@@ -358,6 +359,12 @@
       "withCount": "{label}({count})",
       "selectedHint": "選択中 — もう一度選ぶと解除",
       "clearAll": "絞り込みを解除"
+    },
+    "viewSwitchAria": "ロスターの表示を選ぶ",
+    "views": {
+      "roster": "一覧",
+      "collab": "コラボ",
+      "activity": "アクティビティ"
     }
   },
   "trophyCase": {
@@ -533,6 +540,46 @@
     "collaborators": "コラボ相手",
     "collabStreams": "コラボ配信",
     "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
+    "openTalent": "{name} のページを開く",
     "nodeAria": "{name} — コラボ相手{degree}名・{streams}配信"
+  },
+  "tag": {
+    "heading": "#{tag}",
+    "intro": "{tag} タグが付いた配信。",
+    "streamCount": "{count} 本の配信",
+    "recentHeading": "最近の配信",
+    "recentAria": "{tag} タグの最近の配信",
+    "talentsHeading": "配信しているタレント",
+    "talentsSub": "ロスター順に並んでいます — 順位ではありません。",
+    "talentsAria": "{tag} を配信したタレント",
+    "talentStreams": "{count} 本",
+    "empty": "このタグが付いた配信はまだありません。",
+    "backToTalents": "タレント一覧に戻る"
+  },
+  "branch": {
+    "intro": "{branch} に所属するタレントと、支部全体の配信量。",
+    "membersHeading": "所属タレント",
+    "membersSub": "ロスター順に並んでいます — 順位ではありません。",
+    "membersAria": "{branch} 所属のタレント",
+    "activityHeading": "支部の活動",
+    "statStreams": "配信数",
+    "statAirtime": "合計配信時間",
+    "statMembers": "所属人数",
+    "empty": "この支部に登録されているタレントはまだいません。",
+    "backToTalents": "タレント一覧に戻る"
+  },
+  "songs": {
+    "title": "楽曲",
+    "intro": "ロスターが歌ってきた楽曲を、広く歌い継がれた順に。",
+    "versions": "{count} バージョン",
+    "singers": "{count} 人",
+    "countLine": "{count} 曲",
+    "empty": "まだ楽曲が集計されていません — 夜間ジョブの実行後にここに現れます。",
+    "backToMusic": "ミュージックに戻る"
+  },
+  "tags": {
+    "title": "タグ",
+    "intro": "ロスターが何を配信し、それにどう反応が集まっているか — タレント単位ではなくタグ単位で。",
+    "backToTalents": "タレント一覧に戻る"
   }
 }
