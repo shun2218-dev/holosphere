@@ -30,6 +30,7 @@ import {
   getTalentTerms,
 } from '@/db/queries';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
+import { buildContentMix } from '@/domain/talent/content-mix';
 import { buildDevotionTrend } from '@/domain/talent/devotion';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
@@ -393,7 +394,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const { profile, hostedTrends } = data;
   const talent = profile.talent;
 
-  const categoryTotal = profile.categories.reduce((sum, c) => sum + c.count, 0);
+  const contentMix = buildContentMix(profile.categories);
 
   const stats: { label: string; value: string }[] = [
     { label: t.statHostedStreams, value: `${profile.hostedStreamCount}` },
@@ -519,22 +520,22 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             <div
               className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
               role="img"
-              aria-label={`Content mix: ${profile.categories
+              aria-label={`Content mix: ${contentMix
                 .map((c) => `${CATEGORY_LABELS[c.category]} ${c.count}`)
                 .join(', ')}`}
             >
-              {profile.categories.map((c) => (
+              {contentMix.map((c) => (
                 <div
                   key={c.category}
                   style={{
-                    width: `${categoryTotal === 0 ? 0 : (c.count / categoryTotal) * 100}%`,
+                    width: `${c.percent}%`,
                     backgroundColor: CATEGORY_COLORS[c.category],
                   }}
                 />
               ))}
             </div>
             <ul className="mt-4 flex flex-col gap-2">
-              {profile.categories.map((c) => (
+              {contentMix.map((c) => (
                 <li key={c.category} className="flex items-center gap-2 text-sm">
                   <span
                     aria-hidden="true"

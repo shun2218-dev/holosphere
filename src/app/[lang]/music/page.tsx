@@ -10,8 +10,8 @@ import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCa
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { songKeyFromTag } from '@/domain/song/song-key';
 import { buildPassedDownRows } from '@/domain/song/song-ranking';
 import { songHubHref } from '@/domain/song/song-url';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
@@ -22,7 +22,6 @@ import {
   isDance,
   paginate,
   songDisplayKindOf,
-  songTagsOf,
 } from '@/domain/video/music';
 import { musicCatalogHref, parseMusicSearchParams } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
@@ -161,14 +160,7 @@ async function MusicCatalog({
   // Catalog-wide cover count per canonical song key (self included) — the (N)
   // behind "see other covers". Built over the *whole* slice, not the current
   // filter, so the count is stable across views.
-  const coverCounts = new Map<string, number>();
-  for (const video of catalog.videos) {
-    for (const tag of songTagsOf(video, stoplist)) {
-      const key = songKeyFromTag(tag);
-      if (key === '') continue;
-      coverCounts.set(key, (coverCounts.get(key) ?? 0) + 1);
-    }
-  }
+  const coverCounts = coverCountsBySongKey(catalog.videos, stoplist);
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
   // Request-time "today" for the anniversary badges — this catalog body is the
@@ -176,8 +168,7 @@ async function MusicCatalog({
   const now = new Date();
   const cards: SongCardData[] = items.map((video) => {
     const talent = talentsById.get(video.hostId);
-    const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
-    const songKey = songTag ? songKeyFromTag(songTag) : null;
+    const songKey = primarySongKeyOf(video, stoplist);
     return {
       id: video.id,
       title: video.title,
