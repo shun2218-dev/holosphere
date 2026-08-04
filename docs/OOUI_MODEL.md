@@ -110,6 +110,14 @@ Legend: ✅ exists · 🔁 exists but must move · ➕ to be added · — not ap
 The default ordering of the Talent collection is **branch → generation → debut date**, never a
 metric (§6).
 
+**Metadata under `?view=`.** `/orbit` and `/analytics` each own a `generateMetadata`, a
+`localeAlternates` entry, and a sitemap row today. Folding them into presentations of one
+route collapses that, so Phase 4 must: (a) keep the old paths serving a **308** to the new
+URL, so shared links and search results survive; (b) branch `generateMetadata` on the
+`?view=` value, so each presentation keeps its own title/description rather than inheriting
+the collection's; and (c) list **only the default presentation** in `sitemap.ts` — the
+alternates of a presentation point at the same canonical collection URL.
+
 ### 3.2 Song
 
 | View | Current URL | Target URL | Status |
@@ -121,7 +129,7 @@ metric (§6).
 
 | View | Current URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection (music only) | `/{lang}/music` | `/{lang}/music` | ✅ (renamed internals) |
+| Collection (music only) | `/{lang}/music` | `/{lang}/music` | ✅ (`SongCard` → `VideoCard`) |
 | Single | — | **none — links out to YouTube** | decided, see below |
 
 **Decision: Video has no single view.** The product owns metadata and derived metrics, not the
@@ -133,13 +141,26 @@ the collections and on its owners' single views (Talent, Song).
 This is the one deliberate exception to "every first-class object gets a single view", and it
 is why `VideoRef` (Phase 1) carries an external `watchUrl` rather than an internal `href`.
 
+**Known gap: there is no general Video collection.** `/music` lists only music videos; the
+~83k archived streams are reachable only as aggregates (the activity timeline, a talent's
+Recent Videos strip) and never as a browsable, filterable list. That is a real hole in this
+model, and it is **out of scope for [#241](https://github.com/shun2218-dev/holosphere/issues/241)**:
+a collection over the full `streams` slice needs a paging/read strategy of its own (the
+whole-slice read is what the cached aggregates exist to avoid), which is a data-layer design
+task, not an IA one. Recorded here so it is not mistaken for solved.
+
 ### 3.4 Branch
 
 | View | Current URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | `/{lang}/branches` | ➕ (Phase 4, optional — the nav may link the four singles directly) |
+| Collection | — | **none — the four singles are linked directly** | decided, see below |
 | Single | — | `/{lang}/branches/{branch}` | ➕ (Phase 4) |
 | As a filter value | `?branch=` on Talent/Video collections | unchanged | ✅ |
+
+**Decision: Branch has no collection view.** There are exactly four branches and the set is
+effectively fixed, so a collection view would be a page containing four links — navigation
+furniture, not a view of data. The four singles are reached from the branch chips that
+already exist on the Talent collection and from a Talent's own header.
 
 A Branch single view is a *scoped composition*: its members (Talent collection scoped to the
 branch), its history (Stream activity scoped to the branch), and its cross-branch covers.
@@ -250,12 +271,18 @@ phase of #241 adds a YouTube API call, and none adds a DB migration.
 The OOUI layering, outermost to innermost. Each layer may import only from the layers below it.
 
 ```
-route (app/[lang]/…)      composition + URL state; no derivation logic
-  └─ object views         components named after objects (TalentCard, SongCard, VideoRow)
-       └─ view models     TalentRef / SongRef / VideoRef — the serializable shape of an object on screen
-            └─ domain     pure derivation, organized per object (src/domain/{talent,song,video,branch,tag})
-                 └─ db    cached reads (src/db/queries.ts)
+route          src/app/[lang]/…            composition + URL state; no derivation logic
+  └─ object views  src/components/…        components named after objects (TalentCard, VideoCard, TalentChip)
+       └─ view models  src/domain/view/…   TalentRef / SongRef / VideoRef — the serializable
+            │                              shape of an object on screen
+            └─ domain   src/domain/{talent,song,video,branch,tag}/
+                 │                         pure derivation, organized per object
+                 └─ db   src/db/queries.ts cached reads
 ```
+
+The view models live at **`src/domain/view/`**, not a sibling `src/view/`: they are pure,
+framework-free, and serializable exactly like the rest of `src/domain`, and keeping them
+inside it means the Phase 3 reorganization moves one tree rather than reconciling two.
 
 - **A component is named after the object it presents**, not the board it appears on. Boards
   are compositions: `RankingBoard` + `TalentRef[]` rather than a bespoke `NowRising`.
