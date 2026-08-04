@@ -35,11 +35,9 @@ export interface CrystalBallRow {
   video: VideoRef;
   /** Who made it. */
   talent: TalentRef;
-  /** Current view count — the ring's "you are here" anchor. */
-  currentViews: number;
   /** The next round-number milestone being chased. */
   targetMilestone: number;
-  /** `currentViews / targetMilestone`, in (0, 1) — the ring fill fraction. */
+  /** The entry's `currentViews / targetMilestone`, in (0, 1) — the ring fill fraction. */
   progress: number;
   /** Fitted trend rate (views/day) — shown as quiet context, not a promise. */
   viewsPerDay: number;

@@ -9,7 +9,6 @@ const rows: CrystalBallRow[] = [
   {
     video: videoRef('cusp1m', 'almost a million'),
     talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
-    currentViews: 990_000,
     targetMilestone: 1_000_000,
     progress: 0.99,
     viewsPerDay: 5000,
@@ -19,7 +18,6 @@ const rows: CrystalBallRow[] = [
   {
     video: videoRef('road5m', 'climbing to five million'),
     talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
-    currentViews: 4_200_000,
     targetMilestone: 5_000_000,
     progress: 0.84,
     viewsPerDay: 30_000,
@@ -29,7 +27,6 @@ const rows: CrystalBallRow[] = [
   {
     video: videoRef('road10m', 'the long road to ten million'),
     talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
-    currentViews: 8_500_000,
     targetMilestone: 10_000_000,
     progress: 0.85,
     viewsPerDay: 12_000,

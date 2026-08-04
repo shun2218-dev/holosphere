@@ -166,7 +166,6 @@ export default async function AnalyticsPage({ params }: PageParams) {
     ({ entry, talent, video }) => ({
       video,
       talent,
-      currentViews: entry.currentViews,
       targetMilestone: entry.targetMilestone,
       progress: entry.progress,
       viewsPerDay: entry.viewsPerDay,

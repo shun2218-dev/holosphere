@@ -12,7 +12,6 @@ const ROWS: CrystalBallRow[] = [
   {
     video: videoRef('cusp1m', 'almost a million — the cover that nearly got there'),
     talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
-    currentViews: 990_000,
     targetMilestone: 1_000_000,
     progress: 0.99,
     viewsPerDay: 5_000,
@@ -22,7 +21,6 @@ const ROWS: CrystalBallRow[] = [
   {
     video: videoRef('road5m', 'climbing to five million'),
     talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
-    currentViews: 4_200_000,
     targetMilestone: 5_000_000,
     progress: 0.84,
     viewsPerDay: 30_000,
@@ -32,7 +30,6 @@ const ROWS: CrystalBallRow[] = [
   {
     video: videoRef('road10m', 'the long road to ten million'),
     talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
-    currentViews: 8_500_000,
     targetMilestone: 10_000_000,
     progress: 0.85,
     viewsPerDay: 12_000,
@@ -95,7 +92,6 @@ export const OnTheCusp: Story = {
       {
         video: videoRef('imminent', 'hours away from its first 100K'),
         talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
-        currentViews: 99_400,
         targetMilestone: 100_000,
         progress: 0.994,
         viewsPerDay: 1_800,
