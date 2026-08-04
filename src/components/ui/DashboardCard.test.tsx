@@ -29,3 +29,15 @@ describe('DashboardCard', () => {
     expect(screen.getByRole('button', { name: 'About activity' })).toBeInTheDocument();
   });
 });
+
+describe('<DashboardCard /> test id', () => {
+  it('forwards data-testid to the article', () => {
+    render(<DashboardCard heading="H" data-testid="board" />);
+    expect(screen.getByTestId('board').tagName).toBe('ARTICLE');
+  });
+
+  it('renders no data-testid when none is given', () => {
+    render(<DashboardCard heading="H" />);
+    expect(screen.getByRole('article')).not.toHaveAttribute('data-testid');
+  });
+});

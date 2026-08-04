@@ -7,8 +7,8 @@ const BASE = 'https://holosphere.app';
 describe('buildSitemapEntries', () => {
   it('emits every static + talent page once per locale', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
-    // (4 static + 4 branches + 2 talents) × 2 locales (en, ja).
-    expect(entries).toHaveLength(20);
+    // (5 static + 4 branches + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(22);
   });
 
   it('emits one entry per branch — a closed vocabulary, so they are enumerable', () => {
@@ -19,8 +19,9 @@ describe('buildSitemapEntries', () => {
     }
   });
 
-  it('does NOT enumerate tags — their vocabulary is unbounded', () => {
+  it('lists the tag overview but NOT individual tags — that vocabulary is unbounded', () => {
     const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [] }).map((e) => e.url);
+    expect(urls).toContain(`${BASE}/en/tags`);
     expect(urls.some((url) => url.includes('/tags/'))).toBe(false);
   });
 

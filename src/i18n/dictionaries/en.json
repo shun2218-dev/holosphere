@@ -569,5 +569,10 @@
     "countLine": "{count} songs",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
     "backToMusic": "Back to Music"
+  },
+  "tags": {
+    "title": "Tags",
+    "intro": "What the roster streams, and how audiences respond to it — by tag, not by talent.",
+    "backToTalents": "Back to talents"
   }
 }

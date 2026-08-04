@@ -174,11 +174,19 @@ branch), its history (Stream activity scoped to the branch), and its cross-branc
 
 | View | Current URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | not planned (tags surface inside other views) | — |
+| Collection | — | `/{lang}/tags` | ➕ (Phase 4) |
 | Single | — | `/{lang}/tags/{tag}` | ➕ (Phase 4) |
 
 A Tag single view lists the Videos carrying it and the Talents who stream it. It is what
-`topGames`, `WordCloud`, and `EngagementByTag` link into (A-6).
+`topGames` and `EngagementByTag` link into (A-6). **Not** `WordCloud`: those are terms
+extracted from stream titles, not tags, so most of them have no tag view to reach.
+
+**Revised in Phase 4: Tag does get a collection view.** The original decision here was that
+tags would only ever surface inside other views. Retiring `/analytics` forced the question,
+because two of its boards — engagement by tag and category trends — have the *tag* as their
+axis, not the talent. They are not views of the roster and could not move to
+`/talents?view=…` without recreating the same category error one level down. `/tags` is
+where they belong: the collection view of the object they are actually about.
 
 ---
 
