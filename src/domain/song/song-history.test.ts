@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MusicVideo } from './music';
+import type { MusicVideo } from '../video/music';
 import { buildSongHistory } from './song-history';
 
 const video = (id: string, startedAt: string, kind: 'cover' | 'original'): MusicVideo => ({

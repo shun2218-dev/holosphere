@@ -10,6 +10,11 @@ import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCa
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import { musicCatalogHref, parseMusicSearchParams, songHubHref } from '@/domain/music-url';
+import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { songKeyFromTag } from '@/domain/song/song-key';
+import { buildPassedDownRows } from '@/domain/song/song-ranking';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
@@ -18,12 +23,7 @@ import {
   paginate,
   songDisplayKindOf,
   songTagsOf,
-} from '@/domain/music';
-import { musicCatalogHref, parseMusicSearchParams, songHubHref } from '@/domain/music-url';
-import { anniversaryBadges } from '@/domain/song-anniversary';
-import { songKeyFromTag } from '@/domain/song-key';
-import { buildPassedDownRows } from '@/domain/song-ranking';
-import { STREAM_CATEGORIES } from '@/domain/tags';
+} from '@/domain/video/music';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';

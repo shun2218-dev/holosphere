@@ -53,7 +53,7 @@
  * no amount of normalisation can bridge (`マイクラ` ≡ `マインクラフト`).
  */
 
-import { songKeyFromTag } from '@/domain/song-key';
+import { songKeyFromTag } from '@/domain/song/song-key';
 
 /** 【…】 and ［…］ — the two Japanese bracket pairs that fence event/series names. */
 const BRACKET_PATTERNS: readonly RegExp[] = [/【(.*?)】/g, /［(.*?)］/g];

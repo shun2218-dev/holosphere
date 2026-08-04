@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-
-import { buildSongTagStoplist, type MusicVideo } from './music';
+import type { Talent } from '../types';
+import { buildSongTagStoplist, type MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
 import { songKeyFromTag } from './song-key';
-import type { Talent } from './types';
 
 const makeTalent = (overrides: Partial<Talent> & Pick<Talent, 'id'>): Talent => ({
   name: overrides.id,

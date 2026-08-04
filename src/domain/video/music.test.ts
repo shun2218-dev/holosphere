@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
+import type { Talent } from '../types';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
@@ -21,7 +21,6 @@ import {
   songTagsOf,
   stripImplausibleMusicCategories,
 } from './music';
-import type { Talent } from './types';
 
 const makeTalent = (overrides: Partial<Talent> & Pick<Talent, 'id'>): Talent => ({
   name: overrides.id,

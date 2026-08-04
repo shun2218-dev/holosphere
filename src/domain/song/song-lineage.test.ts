@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MusicVideo } from './music';
+import type { MusicVideo } from '../video/music';
 import { buildLineage, pioneerOf } from './song-lineage';
 
 const makeVideo = (id: string, startedAt: string, viewCount: number | null = 1000): MusicVideo => ({

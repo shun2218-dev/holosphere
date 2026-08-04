@@ -29,12 +29,12 @@ import {
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/category-trends';
-import { buildDevotionTrend } from '@/domain/devotion';
 import { musicTalentPath } from '@/domain/music-url';
-import { talentPath, talentsHref } from '@/domain/talent-url';
+import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
+import { buildDevotionTrend } from '@/domain/talent/devotion';
+import { talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
 import { BRANCH_LABELS } from '@/domain/types';
-import { buildWordCloudLayout } from '@/domain/word-cloud';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';

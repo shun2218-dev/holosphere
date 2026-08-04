@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
-import type { GrowthPoint } from './growth';
 import { buildSparkline } from './sparkline';
+import type { GrowthPoint } from './talent/growth';
 
 /** Terse point builder — only `views` matters to the sparkline. */
 const p = (date: string, views: number | null): GrowthPoint => ({

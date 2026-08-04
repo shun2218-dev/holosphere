@@ -32,9 +32,10 @@
  * invented momentum). A `cover ∩ original` video (both category tags) counts **once**, as an original
  * ({@link musicKindOf}, ruling D8), so `videoCount` / `totalViews` never double-count it.
  */
-import { buildGrowthSeries, type GrowthSample } from '@/domain/growth';
-import { type MusicKind, musicKindOf, songTagsOf } from '@/domain/music';
-import { songKeyFromTag } from '@/domain/song-key';
+
+import { songKeyFromTag } from '@/domain/song/song-key';
+import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
+import { type MusicKind, musicKindOf, songTagsOf } from '@/domain/video/music';
 
 /**
  * One music video the grouping consumes — a lean projection of a `streams` row joined with its

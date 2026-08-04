@@ -4,7 +4,7 @@
  * means the same thing everywhere and the two codecs cannot drift apart.
  */
 
-import { BRANCHES, type BranchId } from './types';
+import { BRANCHES, type BranchId } from '../types';
 
 /** Canonical {@link BranchId} → its lowercase URL value. */
 export const BRANCH_PARAM: Record<BranchId, string> = {

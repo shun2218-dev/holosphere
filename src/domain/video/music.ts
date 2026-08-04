@@ -22,9 +22,9 @@
  *     (ruling D1).
  */
 
-import { STREAM_CATEGORIES } from './tags';
-import type { StreamKind } from './types';
-import { type BranchId, GENERATION_BRANCH, type Talent } from './types';
+import { STREAM_CATEGORIES } from '../tag/tags';
+import type { StreamKind } from '../types';
+import { type BranchId, GENERATION_BRANCH, type Talent } from '../types';
 
 /** The two music category tags; membership in either makes a stream "music". */
 export const MUSIC_CATEGORIES = ['cover', 'original'] as const;

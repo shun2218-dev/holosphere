@@ -19,7 +19,7 @@
  *     count is never treated as zero (hard gate G8).
  */
 
-import type { MusicVideo } from './music';
+import type { MusicVideo } from '../video/music';
 
 /**
  * Round view-count thresholds, ascending. A video wears the badge for the

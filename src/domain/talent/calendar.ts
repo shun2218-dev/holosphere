@@ -8,7 +8,7 @@
  * Leap-day handling: a Feb-29 occurrence in a non-leap year rolls forward to
  * Mar-1 (via the native `Date` rollover), so it is never silently dropped.
  */
-import type { Talent } from './types';
+import type { Talent } from '../types';
 
 export type CelebrationKind = 'birthday' | 'debut-anniversary';
 

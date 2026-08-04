@@ -21,7 +21,7 @@
  *     view's.
  */
 
-import { type MusicVideo, musicKindOf, songTagsOf } from './music';
+import { type MusicVideo, musicKindOf, songTagsOf } from '../video/music';
 import { matchesSongKey } from './song-key';
 import { chronoCompare } from './song-lineage';
 

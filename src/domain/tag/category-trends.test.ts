@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
+import type { Stream } from '../types';
 import { buildCategoryTrends, primaryCategory } from './category-trends';
-import type { Stream } from './types';
 
 const make = (
   id: string,

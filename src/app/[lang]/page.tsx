@@ -3,7 +3,7 @@ import type { IconName } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { musicCatalogHref } from '@/domain/music-url';
-import { talentsHref } from '@/domain/talent-url';
+import { talentsHref } from '@/domain/talent/talent-url';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';

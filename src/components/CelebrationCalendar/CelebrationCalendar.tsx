@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { buildCelebrationCalendar, type Celebration } from '@/domain/calendar';
-import { talentPath } from '@/domain/talent-url';
+import { buildCelebrationCalendar, type Celebration } from '@/domain/talent/calendar';
+import { talentPath } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import type { MusicFacetCounts } from '@/domain/music';
+import type { MusicFacetCounts } from '@/domain/video/music';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { MusicFacetBar } from './MusicFacetBar';

@@ -12,9 +12,9 @@
  * `startedAt` are skipped; buckets come back sorted ascending and empty
  * intervals are omitted (the chart shows observed activity, not a dense axis).
  */
-import { bucketKey, bucketStart, type Granularity } from './buckets';
+import { bucketKey, bucketStart, type Granularity } from '../buckets';
+import type { Stream } from '../types';
 import { isStreamCategory, STREAM_CATEGORIES, type StreamCategory } from './tags';
-import type { Stream } from './types';
 
 export type { Granularity };
 

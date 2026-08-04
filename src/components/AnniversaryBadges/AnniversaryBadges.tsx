@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/Badge';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import type { AnniversaryBadge } from '@/domain/song-anniversary';
+import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';

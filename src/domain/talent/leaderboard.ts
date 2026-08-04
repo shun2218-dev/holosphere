@@ -10,7 +10,7 @@
  * Pure and deterministic; results are sorted by live-minutes, then stream count,
  * then name, so ties are stable.
  */
-import type { GenerationId, Stream, Talent } from './types';
+import type { GenerationId, Stream, Talent } from '../types';
 
 export interface AirtimeEntry {
   talentId: string;

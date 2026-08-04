@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { GenerationId, Talent } from '../types';
+import type { MusicVideo } from '../video/music';
 import { crossBranchOf } from './cross-branch';
-import type { MusicVideo } from './music';
-import type { GenerationId, Talent } from './types';
 
 const talent = (id: string, generation: GenerationId, color = '#fff'): Talent => ({
   id,

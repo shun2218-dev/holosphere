@@ -1,5 +1,5 @@
-import type { GrowthPoint } from '@/domain/growth';
 import { buildSparkline } from '@/domain/sparkline';
+import type { GrowthPoint } from '@/domain/talent/growth';
 
 const SPARK_W = 96;
 const SPARK_H = 28;

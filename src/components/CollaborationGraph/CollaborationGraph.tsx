@@ -11,7 +11,7 @@ import {
   neighborsOf,
 } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
-import { talentPath } from '@/domain/talent-url';
+import { talentPath } from '@/domain/talent/talent-url';
 import {
   BRANCH_LABELS,
   BRANCHES,

@@ -16,6 +16,19 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import {
+  musicCatalogHref,
+  musicHrefAt,
+  musicTalentPath,
+  parseMusicSearchParams,
+} from '@/domain/music-url';
+import { buildOshiTop } from '@/domain/song/oshi-song-top';
+import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { buildSongHistory } from '@/domain/song/song-history';
+import { songKeyFromTag } from '@/domain/song/song-key';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { talentPath } from '@/domain/talent/talent-url';
+import type { Talent } from '@/domain/types';
+import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
@@ -24,20 +37,7 @@ import {
   paginate,
   songDisplayKindOf,
   songTagsOf,
-} from '@/domain/music';
-import {
-  musicCatalogHref,
-  musicHrefAt,
-  musicTalentPath,
-  parseMusicSearchParams,
-} from '@/domain/music-url';
-import { buildOshiTop } from '@/domain/oshi-song-top';
-import { anniversaryBadges } from '@/domain/song-anniversary';
-import { buildSongHistory } from '@/domain/song-history';
-import { songKeyFromTag } from '@/domain/song-key';
-import { STREAM_CATEGORIES } from '@/domain/tags';
-import { talentPath } from '@/domain/talent-url';
-import type { Talent } from '@/domain/types';
+} from '@/domain/video/music';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';

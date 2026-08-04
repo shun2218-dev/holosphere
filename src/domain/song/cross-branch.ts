@@ -19,9 +19,9 @@
  *     has no attributable branch, so it is skipped rather than guessed.
  */
 
-import type { MusicVideo } from './music';
+import { BRANCHES, type BranchId, GENERATION_BRANCH, type Talent } from '../types';
+import type { MusicVideo } from '../video/music';
 import { chronoCompare } from './song-lineage';
-import { BRANCHES, type BranchId, GENERATION_BRANCH, type Talent } from './types';
 
 /** One singer within a branch group — id + brand colour; the page resolves the name. */
 export interface CrossBranchTalent {

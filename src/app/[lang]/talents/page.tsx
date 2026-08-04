@@ -12,8 +12,8 @@ import {
   branchOf,
   filterTalents,
   groupTalentsByBranch,
-} from '@/domain/talent-directory';
-import { parseTalentSearchParams, talentPath } from '@/domain/talent-url';
+} from '@/domain/talent/talent-directory';
+import { parseTalentSearchParams, talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';

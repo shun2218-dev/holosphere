@@ -18,7 +18,7 @@ import {
   GENERATIONS,
   type GenerationId,
   type Talent,
-} from './types';
+} from '../types';
 
 /** URL-expressible directory state. Absent keys mean "no constraint". */
 export interface TalentDirectoryFilter {

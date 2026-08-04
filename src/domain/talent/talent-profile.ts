@@ -11,9 +11,9 @@
  * (host or guest). Airtime is credited to hosted streams only, matching the
  * leaderboard's host-only convention so the two views agree.
  */
-import { primaryCategory } from './category-trends';
-import { isStreamCategory, type StreamCategory } from './tags';
-import { type BranchId, GENERATION_BRANCH, type Stream, type Talent } from './types';
+import { primaryCategory } from '../tag/category-trends';
+import { isStreamCategory, type StreamCategory } from '../tag/tags';
+import { type BranchId, GENERATION_BRANCH, type Stream, type Talent } from '../types';
 
 export interface CategoryCount {
   category: StreamCategory;

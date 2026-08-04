@@ -16,7 +16,7 @@
  *     would imply an ordered axis that sort doesn't have.
  */
 
-import type { MusicVideo } from './music';
+import type { MusicVideo } from '../video/music';
 
 export type LineageSort = 'chrono' | 'views';
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
+import type { Stream, Talent } from '../types';
 import { buildAirtimeLeaderboard } from './leaderboard';
-import type { Stream, Talent } from './types';
 
 const talent = (id: string): Talent => ({
   id,

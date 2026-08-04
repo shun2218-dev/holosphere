@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MusicVideo } from './music';
+import type { MusicVideo } from '../video/music';
 import { buildOshiTop, OSHI_TOP_SIZE } from './oshi-song-top';
 
 const makeVideo = (

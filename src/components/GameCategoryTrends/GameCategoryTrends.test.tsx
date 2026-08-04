@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { buildCategoryTrends } from '@/domain/category-trends';
+import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import type { Stream } from '@/domain/types';
 
 import { GameCategoryTrends } from './GameCategoryTrends';

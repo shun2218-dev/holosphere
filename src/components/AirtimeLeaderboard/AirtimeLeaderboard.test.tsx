@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
+import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
 import type { Stream, Talent } from '@/domain/types';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';

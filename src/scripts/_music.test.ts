@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GrowthSample } from '@/domain/growth';
-import { normalizeForSearch } from '@/domain/music';
+import type { GrowthSample } from '@/domain/talent/growth';
+import { normalizeForSearch } from '@/domain/video/music';
 
 import {
   buildMusicRankings,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
+import type { BranchId, Stream, Talent } from '../types';
 import { type BranchCollabMatrix, buildBranchCollabMatrix } from './branch-matrix';
-import type { BranchId, Stream, Talent } from './types';
 
 const talent = (id: string, generation: Talent['generation']): Talent => ({
   id,

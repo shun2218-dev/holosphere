@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { DevotionTrend } from '@/domain/devotion';
+import type { DevotionTrend } from '@/domain/talent/devotion';
 
 import { DevotionMeter } from './DevotionMeter';
 

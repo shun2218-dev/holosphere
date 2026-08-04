@@ -13,7 +13,7 @@
  * Pure and framework-free, like every `src/domain` module.
  */
 
-import { BRANCH_PARAM, parseBranchParam } from './branch-param';
+import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
 import type { TalentDirectoryFilter } from './talent-directory';
 
 /** The shape Next.js delivers after `await searchParams`. */

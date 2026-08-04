@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
+import type { Talent } from '../types';
 import { buildCelebrationCalendar } from './calendar';
-import type { Talent } from './types';
 
 const talent = (id: string, debutDate: string, birthday: string | null): Talent => ({
   id,

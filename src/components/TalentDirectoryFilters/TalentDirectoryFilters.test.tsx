@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { TalentDirectoryFilter } from '@/domain/talent-directory';
+import type { TalentDirectoryFilter } from '@/domain/talent/talent-directory';
 
 import { TalentDirectoryFilters } from './TalentDirectoryFilters';
 

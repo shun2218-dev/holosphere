@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { buildWordCloudLayout, type TermFrequency } from '@/domain/word-cloud';
+import { buildWordCloudLayout, type TermFrequency } from '@/domain/talent/word-cloud';
 
 import { WordCloud } from './WordCloud';
 

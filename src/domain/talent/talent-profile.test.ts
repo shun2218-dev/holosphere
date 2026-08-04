@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
+import type { Stream, Talent } from '../types';
 import { buildTalentProfile } from './talent-profile';
-import type { Stream, Talent } from './types';
 
 const talent = (id: string, generation: Talent['generation'] = 'gen1'): Talent => ({
   id,

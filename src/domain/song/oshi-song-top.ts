@@ -10,7 +10,7 @@
  * instead of an empty box.
  */
 
-import type { MusicVideo } from './music';
+import type { MusicVideo } from '../video/music';
 
 export interface OshiSongRow {
   video: MusicVideo;

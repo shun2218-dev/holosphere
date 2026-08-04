@@ -1,7 +1,6 @@
 import Link from 'next/link';
-
-import type { MusicFilter } from '@/domain/music';
 import { musicHrefAt, paginationItems } from '@/domain/music-url';
+import type { MusicFilter } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';

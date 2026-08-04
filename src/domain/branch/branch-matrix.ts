@@ -11,7 +11,7 @@
  * don't resolve to a known talent are ignored rather than throwing, so one dirty
  * row can't blank the matrix.
  */
-import { BRANCHES, type BranchId, GENERATION_BRANCH, type Stream, type Talent } from './types';
+import { BRANCHES, type BranchId, GENERATION_BRANCH, type Stream, type Talent } from '../types';
 
 export interface BranchMatrixCell {
   source: BranchId;

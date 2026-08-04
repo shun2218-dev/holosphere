@@ -26,7 +26,7 @@ import {
   type MusicVideo,
   musicKindOf,
   songDisplayKindOf,
-} from './music';
+} from '../video/music';
 import { chronoCompare } from './song-lineage';
 
 /** A milestone flag a history entry can carry (a single entry may carry several). */

@@ -1,5 +1,5 @@
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
-import { CATEGORY_COLORS, CATEGORY_LABELS, primaryCategory } from '@/domain/category-trends';
+import { CATEGORY_COLORS, CATEGORY_LABELS, primaryCategory } from '@/domain/tag/category-trends';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';

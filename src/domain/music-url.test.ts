@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
-import type { MusicFilter } from './music';
 import {
   musicCatalogHref,
   musicFilterParams,
@@ -10,6 +8,7 @@ import {
   parseSongHubSearchParams,
   songHubHref,
 } from './music-url';
+import type { MusicFilter } from './video/music';
 
 describe('parseMusicSearchParams', () => {
   it('parses the empty record to the default view (page 1, no facets)', () => {

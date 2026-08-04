@@ -20,9 +20,9 @@
  * already-awaited `searchParams` record, never a Next.js request object.
  */
 
-import { BRANCH_PARAM, parseBranchParam } from './branch-param';
-import type { MusicFilter, ShortsFacet } from './music';
-import type { LineageSort } from './song-lineage';
+import { BRANCH_PARAM, parseBranchParam } from './branch/branch-param';
+import type { LineageSort } from './song/song-lineage';
+import type { MusicFilter, ShortsFacet } from './video/music';
 
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawMusicSearchParams = Record<string, string | string[] | undefined>;

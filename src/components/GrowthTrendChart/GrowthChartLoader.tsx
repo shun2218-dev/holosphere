@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 
-import type { GrowthSeries } from '@/domain/growth';
+import type { GrowthSeries } from '@/domain/talent/growth';
 import type { Locale } from '@/i18n/config';
 
 import type { GrowthChartLabels } from './labels';

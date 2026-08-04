@@ -11,8 +11,12 @@
  * Deliberately free of `server-only`/`@/db/client` so it runs in any context —
  * the Next.js server graph and standalone Node scripts (tsx) alike.
  */
-import { SONG_RELEASE_MAX_DURATION_MIN, stripImplausibleMusicCategories } from '@/domain/music';
-import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tags';
+
+import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tag/tags';
+import {
+  SONG_RELEASE_MAX_DURATION_MIN,
+  stripImplausibleMusicCategories,
+} from '@/domain/video/music';
 
 import { HttpError, withRetry } from './retry';
 
