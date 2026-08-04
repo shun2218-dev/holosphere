@@ -4,10 +4,9 @@ import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
 
 export interface NavLinksLabels {
-  orbit: string;
   talents: string;
   music: string;
-  analytics: string;
+  tags: string;
 }
 
 export interface NavLinksProps {
@@ -25,7 +24,10 @@ export interface NavLinksProps {
 }
 
 /**
- * The Talents / Music / Analytics / Orbit primary links. Pure + presentational
+ * The Talents / Music / Tags primary links — one per object with a collection
+ * (`docs/OOUI_MODEL.md` §3). `Analytics` and `Orbit` are gone: they named a
+ * purpose and a visualization, and both are now presentations of the talent
+ * collection reached from the view switch on `/talents`. Pure + presentational
  * (path comes in as a prop) so it renders identically in the desktop bar and the
  * mobile disclosure panel. `aria-current="page"` marks the active section.
  *
@@ -43,8 +45,7 @@ export function NavLinks({
   const links = [
     { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
     { id: 'music', href: `/${lang}/music`, label: labels.music },
-    { id: 'analytics', href: `/${lang}/analytics`, label: labels.analytics },
-    { id: 'orbit', href: `/${lang}/orbit`, label: labels.orbit },
+    { id: 'tags', href: `/${lang}/tags`, label: labels.tags },
   ] as const;
 
   return (

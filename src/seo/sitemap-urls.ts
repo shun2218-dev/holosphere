@@ -28,12 +28,11 @@ interface PageDef {
 /** Static, always-present pages. */
 const STATIC_PAGES: readonly PageDef[] = [
   { path: '', changeFrequency: 'weekly', priority: 1 },
-  // Dashboards are recomputed by the nightly analytics job.
-  { path: '/analytics', changeFrequency: 'daily', priority: 0.8 },
-  // The roster directory changes only when a talent joins or graduates.
-  { path: '/talents', changeFrequency: 'weekly', priority: 0.8 },
-  // The collaboration map + activity timeline, redrawn as streams are ingested.
-  { path: '/orbit', changeFrequency: 'weekly', priority: 0.8 },
+  // The roster directory. Its `?view=collab` / `?view=activity` presentations
+  // are deliberately absent: a presentation is not a separate page, and listing
+  // it would compete with the collection's own canonical URL. `/analytics` and
+  // `/orbit` used to be listed here and now 308 to those presentations.
+  { path: '/talents', changeFrequency: 'daily', priority: 0.8 },
   // The tag overview. Individual tag views are NOT enumerated — that vocabulary
   // is unbounded and grows with every ingest.
   { path: '/tags', changeFrequency: 'daily', priority: 0.7 },
