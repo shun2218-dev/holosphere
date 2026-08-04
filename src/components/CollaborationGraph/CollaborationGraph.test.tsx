@@ -96,3 +96,33 @@ describe('<CollaborationGraph />', () => {
     expect(screen.getByRole('button', { name: /Usada Pekora/ })).toBeInTheDocument();
   });
 });
+
+describe('<CollaborationGraph /> drill-in', () => {
+  it('offers a link to the selected talent', () => {
+    render(<CollaborationGraph graph={graph} talentHref={(id) => `/ja/talents/${id}`} />);
+    expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('graph-node-pekora'));
+    expect(screen.getByTestId('graph-open-talent')).toHaveAttribute('href', '/ja/talents/pekora');
+  });
+
+  it('does not offer it on hover — a link under the cursor is unreachable by keyboard', () => {
+    render(<CollaborationGraph graph={graph} talentHref={(id) => `/ja/talents/${id}`} />);
+    fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
+    expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
+  });
+
+  it('clears the link when the selection is toggled off', () => {
+    render(<CollaborationGraph graph={graph} talentHref={(id) => `/ja/talents/${id}`} />);
+    const node = screen.getByTestId('graph-node-pekora');
+    fireEvent.click(node);
+    fireEvent.click(node);
+    expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
+  });
+
+  it('stays a pure filter surface when no talentHref is supplied', () => {
+    render(<CollaborationGraph graph={graph} />);
+    fireEvent.click(screen.getByTestId('graph-node-pekora'));
+    expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
+  });
+});

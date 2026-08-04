@@ -20,9 +20,36 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The ordinary case: a roster talent with a brand color. */
+/** The ordinary case: a roster talent with a brand color, linking to their page. */
 export const Populated: Story = {
+  args: {
+    talent: talentRef('pekora', { name: '兎田ぺこら', color: '#65c3e8' }, '/ja/talents/pekora'),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('link', { name: '兎田ぺこら' })).toHaveAttribute(
+      'href',
+      '/ja/talents/pekora',
+    );
+  },
+};
+
+/**
+ * No href: plain text, not a dead link. Correct on a talent's own page — linking
+ * to the page you are already on is noise.
+ */
+export const NotLinked: Story = {
   args: { talent: talentRef('pekora', { name: '兎田ぺこら', color: '#65c3e8' }) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('link')).not.toBeInTheDocument();
+  },
+};
+
+/** The prose size, used where the talent is the content rather than a caption. */
+export const ProseSize: Story = {
+  args: {
+    talent: talentRef('marine', { name: '宝鐘マリン', color: '#e0304f' }, '/ja/talents/marine'),
+    size: 'sm',
+  },
 };
 
 /**

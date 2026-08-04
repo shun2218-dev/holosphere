@@ -8,6 +8,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getDataset } from '@/db/queries';
 import { buildCollaborationGraph } from '@/domain/graph';
+import { talentPath } from '@/domain/talent-url';
 import { packTimelineStreams } from '@/domain/timeline-wire';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -101,6 +102,7 @@ export default async function OrbitPage({ params }: PageParams) {
           <CollaborationGraph
             graph={graph}
             labels={dict.collaborationGraph}
+            talentHref={(talentId) => talentPath(locale, talentId)}
             className="mx-auto w-full max-w-3xl text-white"
           />
           {/* Honesty note: collab/solo is auto-inferred from stream metadata, so

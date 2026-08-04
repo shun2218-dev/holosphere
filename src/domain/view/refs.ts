@@ -21,7 +21,7 @@
 /** Dot color for a video whose host is not in the roster (an ingested id we have no talent row for). */
 export const UNKNOWN_TALENT_COLOR = '#a1a1aa';
 
-/** A talent as shown on screen: brand dot, display name, and the id its view is addressed by. */
+/** A talent as shown on screen: brand dot, display name, and how to open their page. */
 export interface TalentRef {
   /** Roster slug (`pekora`) — the id every talent URL is built from. */
   id: string;
@@ -29,6 +29,18 @@ export interface TalentRef {
   name: string;
   /** Brand/oshi-mark color (hex) for the leading dot. */
   color: string;
+  /**
+   * Internal path to this talent's page. Absent means "render as plain text" —
+   * which is correct in exactly one place: a talent's *own* page, where linking
+   * to the page you are on is noise. Everywhere else it must be set, because a
+   * talent you can see but cannot open is the dead end this refactor exists to
+   * remove (`docs/OOUI_MODEL.md` §4).
+   *
+   * It is a **field, not a component concern**: building it needs the request
+   * locale, and letting each board assemble its own URL is how ten copies of the
+   * YouTube watch URL happened.
+   */
+  href?: string;
 }
 
 /**
@@ -48,6 +60,8 @@ export interface VideoRef {
 export interface SongRef {
   key: string;
   displayName: string;
+  /** Internal path to this song's hub. Absent means "render as plain text" (see {@link TalentRef.href}). */
+  href?: string;
 }
 
 /** The source fields a roster row contributes to a {@link TalentRef} (a `Talent`, or a localized projection of one). */
@@ -66,11 +80,12 @@ export interface TalentRefSource {
  * **locale-resolved** source, because name localization needs the request's
  * locale and this module is deliberately locale-free.
  */
-export function talentRef(id: string, source?: TalentRefSource | null): TalentRef {
+export function talentRef(id: string, source?: TalentRefSource | null, href?: string): TalentRef {
   return {
     id,
     name: source?.name || id,
     color: source?.color || UNKNOWN_TALENT_COLOR,
+    ...(href ? { href } : {}),
   };
 }
 
@@ -85,6 +100,6 @@ export function videoRef(id: string, title: string): VideoRef {
 }
 
 /** Build a {@link SongRef}. */
-export function songRef(key: string, displayName: string): SongRef {
-  return { key, displayName };
+export function songRef(key: string, displayName: string, href?: string): SongRef {
+  return { key, displayName, ...(href ? { href } : {}) };
 }

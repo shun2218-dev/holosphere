@@ -14,6 +14,13 @@ export interface AirtimeLeaderboardProps {
    * per talent.
    */
   entries: AirtimeEntry[];
+  /**
+   * Builds the path to a talent's page. Supplied by the page so the link keeps
+   * the locale the visitor is reading in; without it the link falls back to the
+   * locale-less path and lets the proxy re-negotiate (which can bounce a `ja`
+   * reader to `en` when no locale cookie is set).
+   */
+  talentHref?: (talentId: string) => string;
   /** How many rows to show before the "show all" toggle. */
   defaultLimit?: number;
   className?: string;
@@ -34,6 +41,7 @@ function formatMinutes(min: number): string {
  */
 export function AirtimeLeaderboard({
   entries: all,
+  talentHref = talentPathBare,
   defaultLimit = 15,
   className,
 }: AirtimeLeaderboardProps) {
@@ -88,7 +96,7 @@ export function AirtimeLeaderboard({
               style={{ backgroundColor: entry.color }}
             />
             <Link
-              href={talentPathBare(entry.talentId)}
+              href={talentHref(entry.talentId)}
               data-testid={`leaderboard-link-${entry.talentId}`}
               className="w-20 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 sm:w-28"
               title={entry.name}

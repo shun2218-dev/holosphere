@@ -28,9 +28,10 @@ import { buildBranchMatrixByYear } from '@/domain/branch-matrix';
 import { buildCategoryTrends } from '@/domain/category-trends';
 import { buildActivityHeatmap } from '@/domain/heatmap';
 import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
+import { talentPath } from '@/domain/talent-url';
 import type { Talent } from '@/domain/types';
 import { withObjectRefs } from '@/domain/view/board-rows';
-import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
@@ -91,9 +92,14 @@ async function BranchMatrixContent({ talents }: { talents: Talent[] }) {
   return <BranchMatrix matrixByYear={buildBranchMatrixByYear(talents, streams)} />;
 }
 
-async function LeaderboardContent({ talents }: { talents: Talent[] }) {
+async function LeaderboardContent({ talents, locale }: { talents: Talent[]; locale: Locale }) {
   const streams = await getStreams();
-  return <AirtimeLeaderboard entries={buildAirtimeLeaderboard(talents, streams)} />;
+  return (
+    <AirtimeLeaderboard
+      entries={buildAirtimeLeaderboard(talents, streams)}
+      talentHref={(talentId) => talentPath(locale, talentId)}
+    />
+  );
 }
 
 /**
@@ -141,38 +147,47 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // all three boards share one enrichment instead of three hand-written copies. Only these
   // curated, bounded lists — never raw history — reach the client.
   const talentsById = new Map(talents.map((talent) => [talent.id, talent]));
-  const nowRisingRows: NowRisingRow[] = withObjectRefs(nowRising.entries, talentsById).map(
-    ({ entry, index, talent, video }) => ({
-      rank: index + 1,
-      video,
-      talent,
-      viewsPerDay: entry.viewsPerDay,
-      spark: entry.spark,
-    }),
-  );
-  const comebackRows: ComebackRow[] = withObjectRefs(comebacks.entries, talentsById).map(
-    ({ entry, index, talent, video }) => ({
-      rank: index + 1,
-      video,
-      talent,
-      viewsPerDay: entry.viewsPerDay,
-      surgeRatio: entry.surgeRatio,
-      ageDays: entry.ageDays,
-      spark: entry.spark,
-    }),
-  );
+  // Every talent named on this dashboard links to their own page — the drill-in
+  // UI_SPEC principle 4 asks for, and what these boards were missing entirely.
+  const talentLink = { talentHref: (talentId: string) => talentPath(locale, talentId) };
+  const nowRisingRows: NowRisingRow[] = withObjectRefs(
+    nowRising.entries,
+    talentsById,
+    talentLink,
+  ).map(({ entry, index, talent, video }) => ({
+    rank: index + 1,
+    video,
+    talent,
+    viewsPerDay: entry.viewsPerDay,
+    spark: entry.spark,
+  }));
+  const comebackRows: ComebackRow[] = withObjectRefs(
+    comebacks.entries,
+    talentsById,
+    talentLink,
+  ).map(({ entry, index, talent, video }) => ({
+    rank: index + 1,
+    video,
+    talent,
+    viewsPerDay: entry.viewsPerDay,
+    surgeRatio: entry.surgeRatio,
+    ageDays: entry.ageDays,
+    spark: entry.spark,
+  }));
   // The ETA stays the honest range the nightly job computed (never an exact date).
-  const crystalBallRows: CrystalBallRow[] = withObjectRefs(predictions.entries, talentsById).map(
-    ({ entry, talent, video }) => ({
-      video,
-      talent,
-      targetMilestone: entry.targetMilestone,
-      progress: entry.progress,
-      viewsPerDay: entry.viewsPerDay,
-      etaDaysSoonest: entry.etaDaysSoonest,
-      etaDaysLatest: entry.etaDaysLatest,
-    }),
-  );
+  const crystalBallRows: CrystalBallRow[] = withObjectRefs(
+    predictions.entries,
+    talentsById,
+    talentLink,
+  ).map(({ entry, talent, video }) => ({
+    video,
+    talent,
+    targetMilestone: entry.targetMilestone,
+    progress: entry.progress,
+    viewsPerDay: entry.viewsPerDay,
+    etaDaysSoonest: entry.etaDaysSoonest,
+    etaDaysLatest: entry.etaDaysLatest,
+  }));
   const engagement = buildEngagementBars(snapshots.tagEngagement);
   const heatmapAsOf =
     snapshots.activityHeatmap && snapshots.computedAt
@@ -427,7 +442,7 @@ export default async function AnalyticsPage({ params }: PageParams) {
           sub={t.leaderboard.sub}
         >
           <Suspense fallback={<CardSkeleton />}>
-            <LeaderboardContent talents={talents} />
+            <LeaderboardContent talents={talents} locale={locale} />
           </Suspense>
         </DashboardCard>
       </section>

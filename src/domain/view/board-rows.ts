@@ -24,6 +24,16 @@ export interface BoardRow<E> {
   video: VideoRef;
 }
 
+export interface WithObjectRefsOptions {
+  /**
+   * Builds the path to a talent's page. Supplied by the caller because the URL
+   * needs the request locale and this module is deliberately locale-free.
+   * Omitting it renders talents as plain text — correct only where there is
+   * nowhere to go.
+   */
+  talentHref?: (talentId: string) => string;
+}
+
 /**
  * Resolve snapshot entries into {@link BoardRow}s, dropping any whose talent is
  * not in the roster.
@@ -42,6 +52,7 @@ export interface BoardRow<E> {
 export function withObjectRefs<E extends BoardEntry>(
   entries: readonly E[],
   talentsById: ReadonlyMap<string, TalentRefSource>,
+  options: WithObjectRefsOptions = {},
 ): BoardRow<E>[] {
   return entries.flatMap((entry, index) => {
     const talent = talentsById.get(entry.talentId);
@@ -50,7 +61,7 @@ export function withObjectRefs<E extends BoardEntry>(
       {
         entry,
         index,
-        talent: talentRef(entry.talentId, talent),
+        talent: talentRef(entry.talentId, talent, options.talentHref?.(entry.talentId)),
         video: videoRef(entry.videoId, entry.title),
       },
     ];

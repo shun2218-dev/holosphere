@@ -41,3 +41,38 @@ describe('<TalentChip />', () => {
     expect(screen.getByText('first aired 2 years ago')).toBeInTheDocument();
   });
 });
+
+describe('<TalentChip /> navigation', () => {
+  it('links to the talent page when the ref carries an href', () => {
+    render(<TalentChip talent={talentRef('pekora', { name: 'Pekora' }, '/ja/talents/pekora')} />);
+    const link = screen.getByRole('link', { name: 'Pekora' });
+    expect(link).toHaveAttribute('href', '/ja/talents/pekora');
+  });
+
+  it('renders plain text when there is no href — a talent on their own page, or an unknown host', () => {
+    render(<TalentChip talent={talentRef('pekora', { name: 'Pekora' })} />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText('Pekora')).toBeInTheDocument();
+  });
+
+  it('keeps trailing content OUTSIDE the link — only the talent is the target', () => {
+    render(
+      <TalentChip talent={talentRef('marine', { name: 'Marine' }, '/en/talents/marine')}>
+        <span>first aired 2 years ago</span>
+      </TalentChip>,
+    );
+    expect(screen.getByRole('link', { name: 'Marine' })).not.toHaveTextContent('first aired');
+  });
+
+  it('applies the size variant instead of relying on className precedence', () => {
+    // `cn` does not resolve conflicting Tailwind classes by argument order, so
+    // the sizes have to be named variants — see the component's doc block.
+    const { container: xs } = render(<TalentChip talent={talentRef('a', { name: 'A' })} />);
+    const { container: sm } = render(
+      <TalentChip talent={talentRef('b', { name: 'B' })} size="sm" />,
+    );
+    expect(xs.firstElementChild?.className).toContain('text-xs');
+    expect(sm.firstElementChild?.className).toContain('text-sm');
+    expect(sm.firstElementChild?.className).not.toContain('text-xs');
+  });
+});

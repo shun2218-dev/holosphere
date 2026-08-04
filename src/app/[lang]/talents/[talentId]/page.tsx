@@ -13,9 +13,9 @@ import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
-import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
 import type { TalentMilestone } from '@/db/mappers';
@@ -405,19 +405,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   return (
     <PageContainer gap="md">
-      <nav aria-label="Breadcrumb">
-        {/* The parent of a talent page is the Talents directory (epic #222),
-            not the analytics dashboard — going "back" must return to the list
-            the visitor came from. */}
-        <Link
-          href={talentsHref(locale)}
-          data-testid="back-to-talents"
-          className="inline-flex items-center gap-1 text-sm text-white/60 transition hover:text-white"
-        >
-          <Icon name="arrow-left" />
-          {t.backToTalents}
-        </Link>
-      </nav>
+      {/* The parent of a talent page is the Talents directory (epic #222), not the
+          analytics dashboard — going "back" must return to the list the visitor
+          came from. */}
+      <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
 
       <header className="flex flex-wrap items-center gap-4">
         <span

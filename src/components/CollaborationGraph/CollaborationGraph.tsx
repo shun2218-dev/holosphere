@@ -1,6 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
+
+import { Icon } from '@/components/ui/Icon';
 
 import {
   type CollaborationGraph as CollaborationGraphModel,
@@ -47,6 +50,8 @@ export interface CollaborationGraphLabels {
   collabStreams: string;
   graphAria: string;
   nodeAria: string;
+  /** Drill-in link for the selected talent; `{name}` is their display name. */
+  openTalent: string;
 }
 
 const DEFAULT_LABELS: CollaborationGraphLabels = {
@@ -63,6 +68,7 @@ const DEFAULT_LABELS: CollaborationGraphLabels = {
   collabStreams: 'Collab streams',
   graphAria: 'Hololive collaboration network — {count} talents',
   nodeAria: '{name} — {degree} collaborators across {streams} streams',
+  openTalent: 'Open {name}’s page',
 };
 
 /** Replace `{token}` placeholders in a label template. */
@@ -79,6 +85,12 @@ export interface CollaborationGraphProps {
   layout?: OrbitalLayoutOptions;
   /** Notifies when the selected talent changes (id or null when cleared). */
   onSelect?: (talentId: string | null) => void;
+  /**
+   * Builds the path to a talent's page. Supplied by the page (the URL needs the
+   * request locale). Without it the graph stays a pure filter surface, which is
+   * what it was before — and why a screen full of talents led nowhere.
+   */
+  talentHref?: (talentId: string) => string;
   /** Localized chrome strings; falls back to English when omitted. */
   labels?: CollaborationGraphLabels;
   className?: string;
@@ -94,6 +106,7 @@ export function CollaborationGraph({
   graph,
   layout,
   onSelect,
+  talentHref,
   labels = DEFAULT_LABELS,
   className,
 }: CollaborationGraphProps) {
@@ -182,6 +195,15 @@ export function CollaborationGraph({
   const hideAll = () => setHiddenIds(new Set(graph.nodes.map((node) => node.id)));
 
   const activeNode = activeId ? (graph.nodes.find((node) => node.id === activeId) ?? null) : null;
+  // The drill-in is driven by *selection*, never hover: the info card above is
+  // decorative (aria-hidden, pointer-events-none) so it cannot hold a link, and
+  // a link that appeared under the cursor would be unreachable by keyboard.
+  // Selecting a node is deliberate and works from the keyboard, so the link
+  // lives in normal flow below the graph where it can be tabbed to.
+  const selectedNode =
+    selectedId && visibleIds.has(selectedId)
+      ? (graph.nodes.find((node) => node.id === selectedId) ?? null)
+      : null;
 
   return (
     <div className={className}>
@@ -413,6 +435,23 @@ export function CollaborationGraph({
           </div>
         )}
       </div>
+
+      {/* Drill-in for the selected talent (UI_SPEC principle 4). Selection keeps
+          its existing meaning — scoping the highlight — and this is a separate,
+          explicit affordance rather than a click-through, so filtering the graph
+          never navigates away by accident. */}
+      {selectedNode && talentHref && (
+        <p className="mt-3">
+          <Link
+            href={talentHref(selectedNode.id)}
+            data-testid="graph-open-talent"
+            className="inline-flex items-center gap-1 text-sm font-medium text-fuchsia-300 transition hover:text-fuchsia-200 motion-reduce:transition-none"
+          >
+            {fill(labels.openTalent, { name: selectedNode.label })}
+            <Icon name="arrow-right" />
+          </Link>
+        </p>
+      )}
 
       {/* Static legend in normal flow — always visible, never overlaps the graph.
           Hover/select a talent for its details in the card above. */}
