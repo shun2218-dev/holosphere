@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { NowRising, type NowRisingRow } from './NowRising';
 
 // A truthful-by-construction roster: a tiny oshi's genuine breakout outranks a
@@ -9,31 +11,22 @@ import { NowRising, type NowRisingRow } from './NowRising';
 const ROWS: NowRisingRow[] = [
   {
     rank: 1,
-    videoId: 'small1',
-    talentId: 'tiny',
-    talentName: 'Tiny Oshi',
-    talentColor: '#ff5fa2',
-    title: 'first karaoke in months — and it took off',
+    video: videoRef('small1', 'first karaoke in months — and it took off'),
+    talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
     viewsPerDay: 520,
     spark: [80, 140, 240, 410, 680],
   },
   {
     rank: 2,
-    videoId: 'big1',
-    talentId: 'mega',
-    talentName: 'Mega Oshi',
-    talentColor: '#5f8cff',
-    title: 'just another routine zatsudan',
+    video: videoRef('big1', 'just another routine zatsudan'),
+    talent: { id: 'mega', name: 'Mega Oshi', color: '#5f8cff' },
     viewsPerDay: 18_000,
     spark: [902_000, 908_000, 915_000, 924_000],
   },
   {
     rank: 3,
-    videoId: 'gap1',
-    talentId: 'pekora',
-    talentName: 'Usada Pekora',
-    talentColor: '#5fd0ff',
-    title: 'totsumachi marathon (a sweep was missed mid-run)',
+    video: videoRef('gap1', 'totsumachi marathon (a sweep was missed mid-run)'),
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
     viewsPerDay: 9_400,
     // A null reading is a gap, never a 0 — the line breaks across it.
     spark: [210_000, null, 226_000, 240_000],
@@ -92,22 +85,18 @@ export const EdgeCases: Story = {
     rows: [
       {
         rank: 1,
-        videoId: 'lone1',
-        talentId: 'marine',
-        talentName: 'Houshou Marine',
-        talentColor: '#ff5f8c',
-        title: 'brand-new upload with only one reading so far',
+        video: videoRef('lone1', 'brand-new upload with only one reading so far'),
+        talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
         viewsPerDay: 1_200,
         spark: [5_000], // < 2 known points → sparkline omitted
       },
       {
         rank: 2,
-        videoId: 'long1',
-        talentId: 'tiny',
-        talentName: 'Tiny Oshi',
-        talentColor: '#ff5fa2',
-        title:
+        video: videoRef(
+          'long1',
           'an absurdly long stream title that goes on and on to prove the row truncates gracefully instead of wrapping into chaos and shoving the sparkline off-screen',
+        ),
+        talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
         viewsPerDay: 340,
         spark: [120, 180, 250],
       },

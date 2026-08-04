@@ -1,36 +1,29 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { videoRef } from '@/domain/view/refs';
+
 import { NowRising, type NowRisingRow } from './NowRising';
 
 const rows: NowRisingRow[] = [
   {
     rank: 1,
-    videoId: 'small1',
-    talentId: 'tiny',
-    talentName: 'Tiny Oshi',
-    talentColor: '#ff5fa2',
-    title: 'small channel breakout',
+    video: videoRef('small1', 'small channel breakout'),
+    talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
     viewsPerDay: 50,
     spark: [100, 200, 400],
   },
   {
     rank: 2,
-    videoId: 'big1',
-    talentId: 'mega',
-    talentName: 'Mega Oshi',
-    talentColor: '#5f8cff',
-    title: 'megastar routine day',
+    video: videoRef('big1', 'megastar routine day'),
+    talent: { id: 'mega', name: 'Mega Oshi', color: '#5f8cff' },
     viewsPerDay: 11000,
     spark: [900000, 911000],
   },
   {
     rank: 3,
-    videoId: 'lone1',
-    talentId: 'tiny',
-    talentName: 'Tiny Oshi',
-    talentColor: '#ff5fa2',
-    title: 'single-point stream',
+    video: videoRef('lone1', 'single-point stream'),
+    talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
     viewsPerDay: 80,
     spark: [500], // < 2 known points → no drawable sparkline
   },

@@ -29,6 +29,7 @@ import { buildCategoryTrends } from '@/domain/category-trends';
 import { buildActivityHeatmap } from '@/domain/heatmap';
 import { buildAirtimeLeaderboard } from '@/domain/leaderboard';
 import type { Talent } from '@/domain/types';
+import { withObjectRefs } from '@/domain/view/board-rows';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
@@ -134,66 +135,44 @@ export default async function AnalyticsPage({ params }: PageParams) {
   // rank is the entry's position in the z-ranked top-N; a missing talent is dropped
   // (flatMap) without shifting the remaining ranks. Only this curated, bounded list —
   // never raw history — reaches the client.
+  // Resolve the curated snapshot entries — which store only object *ids*, never stale display
+  // fields — into the refs the boards render through. `withObjectRefs` drops an entry whose talent
+  // is missing from the roster without shifting the ranks below it, and derives the watch URL, so
+  // all three boards share one enrichment instead of three hand-written copies. Only these
+  // curated, bounded lists — never raw history — reach the client.
   const talentsById = new Map(talents.map((talent) => [talent.id, talent]));
-  const nowRisingRows: NowRisingRow[] = nowRising.entries.flatMap((entry, index) => {
-    const talent = talentsById.get(entry.talentId);
-    if (!talent) return [];
-    return [
-      {
-        rank: index + 1,
-        videoId: entry.videoId,
-        talentId: entry.talentId,
-        talentName: talent.name,
-        talentColor: talent.color,
-        title: entry.title,
-        viewsPerDay: entry.viewsPerDay,
-        spark: entry.spark,
-      },
-    ];
-  });
-  // Enrich the curated Comeback entries the same way (the snapshot stores only the talent id). A
-  // missing talent is dropped (flatMap) without shifting the remaining ranks; only this curated,
-  // bounded list — never raw history — reaches the client.
-  const comebackRows: ComebackRow[] = comebacks.entries.flatMap((entry, index) => {
-    const talent = talentsById.get(entry.talentId);
-    if (!talent) return [];
-    return [
-      {
-        rank: index + 1,
-        videoId: entry.videoId,
-        talentId: entry.talentId,
-        talentName: talent.name,
-        talentColor: talent.color,
-        title: entry.title,
-        viewsPerDay: entry.viewsPerDay,
-        surgeRatio: entry.surgeRatio,
-        ageDays: entry.ageDays,
-        spark: entry.spark,
-      },
-    ];
-  });
-  // Enrich the curated Crystal Ball entries the same way (the snapshot stores only the talent id).
-  // A missing talent is dropped (flatMap); only this curated, bounded board — never raw history —
-  // reaches the client. The ETA stays the honest range the nightly job computed (never an exact date).
-  const crystalBallRows: CrystalBallRow[] = predictions.entries.flatMap((entry) => {
-    const talent = talentsById.get(entry.talentId);
-    if (!talent) return [];
-    return [
-      {
-        videoId: entry.videoId,
-        talentId: entry.talentId,
-        talentName: talent.name,
-        talentColor: talent.color,
-        title: entry.title,
-        currentViews: entry.currentViews,
-        targetMilestone: entry.targetMilestone,
-        progress: entry.progress,
-        viewsPerDay: entry.viewsPerDay,
-        etaDaysSoonest: entry.etaDaysSoonest,
-        etaDaysLatest: entry.etaDaysLatest,
-      },
-    ];
-  });
+  const nowRisingRows: NowRisingRow[] = withObjectRefs(nowRising.entries, talentsById).map(
+    ({ entry, index, talent, video }) => ({
+      rank: index + 1,
+      video,
+      talent,
+      viewsPerDay: entry.viewsPerDay,
+      spark: entry.spark,
+    }),
+  );
+  const comebackRows: ComebackRow[] = withObjectRefs(comebacks.entries, talentsById).map(
+    ({ entry, index, talent, video }) => ({
+      rank: index + 1,
+      video,
+      talent,
+      viewsPerDay: entry.viewsPerDay,
+      surgeRatio: entry.surgeRatio,
+      ageDays: entry.ageDays,
+      spark: entry.spark,
+    }),
+  );
+  // The ETA stays the honest range the nightly job computed (never an exact date).
+  const crystalBallRows: CrystalBallRow[] = withObjectRefs(predictions.entries, talentsById).map(
+    ({ entry, talent, video }) => ({
+      video,
+      talent,
+      targetMilestone: entry.targetMilestone,
+      progress: entry.progress,
+      viewsPerDay: entry.viewsPerDay,
+      etaDaysSoonest: entry.etaDaysSoonest,
+      etaDaysLatest: entry.etaDaysLatest,
+    }),
+  );
   const engagement = buildEngagementBars(snapshots.tagEngagement);
   const heatmapAsOf =
     snapshots.activityHeatmap && snapshots.computedAt
