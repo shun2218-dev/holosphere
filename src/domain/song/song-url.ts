@@ -5,20 +5,15 @@
  * Split out of `music-url.ts`, which had grown to carry three objects' URLs at
  * once (the video catalog, the song hub, and a talent's music page). The hub
  * shares the catalog's `?shorts=` / `?karaoke=` grammar deliberately (issue
- * #156: "same parameters as the catalog"), so those two parsers are imported
- * from the video codec rather than re-implemented — one grammar, one place.
+ * #156: "same parameters as the catalog"), so both codecs import those parsers
+ * from `../search-params` — neither object's codec depends on the other's.
  *
  * Pure and framework-free like every `src/domain` module: it takes the
  * already-awaited `searchParams` record, never a Next.js request object.
  */
 
+import { first, parseKaraokeParam, parseShortsParam, type RawSearchParams } from '../search-params';
 import type { ShortsFacet } from '../video/music';
-import {
-  first,
-  parseKaraokeParam,
-  parseShortsParam,
-  type RawMusicSearchParams,
-} from '../video/video-url';
 import type { LineageSort } from './song-lineage';
 
 /**
@@ -40,7 +35,7 @@ export interface SongHubView {
  * malformed values fall back to the default view rather than throwing — a
  * typo'd sort still renders the chronological lineage.
  */
-export function parseSongHubSearchParams(searchParams: RawMusicSearchParams): SongHubView {
+export function parseSongHubSearchParams(searchParams: RawSearchParams): SongHubView {
   const view: SongHubView = { sort: first(searchParams.sort) === 'views' ? 'views' : 'chrono' };
 
   const shorts = parseShortsParam(first(searchParams.shorts));

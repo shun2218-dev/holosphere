@@ -24,15 +24,20 @@ The guiding rule is a hard split between **domain logic** and **presentation**:
 | Components | `src/components/` | Thin, accessible SVG/DOM rendering over domain output | Vitest RTL + Storybook play tests |
 | Page | `src/app/` | Server-composed dashboard (async RSC fetching from Postgres) | Playwright E2E |
 
+`src/domain/` is grouped by the **object** each builder describes —
+`talent/`, `song/`, `video/`, `branch/`, `tag/` — with the modules that
+describe a *relationship, a time series or geometry* rather than an object
+staying at the root. See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) §7.
+
 Key domain modules:
 
 - `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
 - `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
 - `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
 - `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
-- `branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
-- `leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
-- `calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
+- `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
+- `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
+- `talent/calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
 
 The site is organised around four surfaces, signposted from the home hub (`/`),
 which is deliberately data-free and prerenders statically:

@@ -1,8 +1,8 @@
 /**
  * URL codec for the `/music` video catalog (epic #153, issue #155) — the single
- * place where the catalog's URL state is parsed and generated. The song hub's
- * codec lives in `../song/song-url.ts` and reuses the shared `?shorts=` /
- * `?karaoke=` parsers exported below. The URL is the *only*
+ * place where the catalog's URL state is parsed and generated. The song hub has
+ * its own codec (`../song/song-url.ts`); the `?shorts=` / `?karaoke=` grammar
+ * both share lives in `../search-params.ts`. The URL is the *only*
  * source of truth for the catalog view (`?q= ?type= ?mode= ?shorts= ?karaoke=
  * ?branch= ?page=`), so every component builds its links through these helpers
  * instead of hand-assembling query strings.
@@ -23,10 +23,8 @@
  */
 
 import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
-import type { MusicFilter, ShortsFacet } from './music';
-
-/** The shape Next.js delivers after `await searchParams`. */
-export type RawMusicSearchParams = Record<string, string | string[] | undefined>;
+import { first, parseKaraokeParam, parseShortsParam, type RawSearchParams } from '../search-params';
+import type { MusicFilter } from './music';
 
 /** Parsed URL state: the facet/search filter plus the requested 1-based page. */
 export interface MusicCatalogQuery {
@@ -35,27 +33,12 @@ export interface MusicCatalogQuery {
   page: number;
 }
 
-/** A repeated param (`?type=a&type=b`) keeps its first value, matching URLSearchParams.get. */
-export const first = (value: string | string[] | undefined): string | undefined =>
-  Array.isArray(value) ? value[0] : value;
-
-/**
- * `?shorts=` / `?karaoke=` share one grammar between the catalog and the song
- * hub (issue #156: "same parameters as the catalog"), so both parsers go
- * through these two helpers — the default (excluded) is expressed by absence.
- */
-export const parseShortsParam = (value: string | undefined): ShortsFacet | undefined =>
-  value === 'only' || value === 'include' ? value : undefined;
-
-export const parseKaraokeParam = (value: string | undefined): true | undefined =>
-  value === '1' ? true : undefined;
-
 /**
  * Parse the raw `searchParams` record into the catalog's canonical state.
  * Unknown or malformed values fall back to the default view rather than
  * throwing — a shared URL with a typo'd facet still renders the catalog.
  */
-export function parseMusicSearchParams(searchParams: RawMusicSearchParams): MusicCatalogQuery {
+export function parseMusicSearchParams(searchParams: RawSearchParams): MusicCatalogQuery {
   const filter: MusicFilter = {};
 
   const q = first(searchParams.q)?.trim();
