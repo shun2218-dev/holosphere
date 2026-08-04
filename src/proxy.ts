@@ -23,6 +23,13 @@ import { isStorybookAuthorized, STORYBOOK_BASIC_AUTH_REALM } from '@/security/st
 const LOCALE_COOKIE = 'NEXT_LOCALE';
 
 /**
+ * `/{lang}/music/talents/{talentId}` — the pre-v1.18.0 address of a talent's
+ * music page. The id is captured raw (still percent-encoded) so it is re-emitted
+ * exactly as it arrived.
+ */
+const LEGACY_TALENT_MUSIC = /^\/([a-z]{2})\/music\/talents\/([^/]+)\/?$/;
+
+/**
  * Pick the best supported locale from an `Accept-Language` header. A tiny
  * hand-rolled negotiator (no extra runtime deps): split on commas, read the
  * `;q=` quality weights, sort, and match on the primary subtag (`en-US` -> `en`).
@@ -75,7 +82,26 @@ export function proxy(request: NextRequest) {
     return; // authorized → fall through to the static file in public/storybook
   }
 
-  // 2. Locale routing. Already locale-prefixed (`/en`, `/ja/analytics`, …)? Pass through.
+  // 2. Retired URL with a dynamic segment. `/{lang}/music/talents/{id}` moved to
+  //    `/{lang}/talents/{id}/music` (#251) and its route file calls
+  //    `permanentRedirect`. That is enough for a browser, but NOT at the HTTP
+  //    level: the segment is dynamic and has no `generateStaticParams`, so the
+  //    request is served a prerendered shell with **200** and the redirect only
+  //    lands once the streamed payload arrives. Crawlers and non-JS clients see
+  //    the 200 — which defeats the point of a permanent redirect. Emitting it
+  //    here, before rendering, makes it a real 308.
+  //
+  //    The sibling redirects (`/analytics`, `/orbit`) do not need this: their
+  //    paths are static, so Next resolves them fully at request time.
+  const legacyTalentMusic = LEGACY_TALENT_MUSIC.exec(pathname);
+  if (legacyTalentMusic) {
+    const [, lang, talentId] = legacyTalentMusic;
+    request.nextUrl.pathname = `/${lang}/talents/${talentId}/music`;
+    // Search params ride along on `nextUrl`, so a shared filtered view survives.
+    return NextResponse.redirect(request.nextUrl, 308);
+  }
+
+  // 3. Locale routing. Already locale-prefixed (`/en`, `/ja/talents`, …)? Pass through.
   const hasLocale = LOCALES.some(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );
