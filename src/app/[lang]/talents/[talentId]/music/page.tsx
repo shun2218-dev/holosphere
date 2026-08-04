@@ -7,13 +7,13 @@ import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicG
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import { OshiSongTop, type OshiSongTopRow } from '@/components/OshiSongTop/OshiSongTop';
-import type { SongCardData } from '@/components/SongCard/SongCard';
 import {
   type SongHistoryEntryView,
   SongHistoryTimeline,
 } from '@/components/SongHistoryTimeline/SongHistoryTimeline';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
+import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { buildOshiTop } from '@/domain/song/oshi-song-top';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
@@ -270,7 +270,7 @@ async function TalentMusicCatalog({
   // dynamic (Suspense-bound) body, never inside a `use cache` read.
   const now = new Date();
 
-  const cards: SongCardData[] = items.map((video) => {
+  const cards: VideoCardData[] = items.map((video) => {
     const host = talentsById.get(video.hostId);
     const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
     const songKey = songTag ? songKeyFromTag(songTag) : null;

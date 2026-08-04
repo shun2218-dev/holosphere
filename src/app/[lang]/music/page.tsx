@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
-import type { SongCardData } from '@/components/SongCard/SongCard';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
+import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
@@ -166,7 +167,7 @@ async function MusicCatalog({
   // Request-time "today" for the anniversary badges — this catalog body is the
   // dynamic (Suspense-bound) grid, never a `use cache` read.
   const now = new Date();
-  const cards: SongCardData[] = items.map((video) => {
+  const cards: VideoCardData[] = items.map((video) => {
     const talent = talentsById.get(video.hostId);
     const songKey = primarySongKeyOf(video, stoplist);
     return {
@@ -286,7 +287,18 @@ async function MusicCatalog({
 
   return (
     <div className="flex flex-col gap-6">
-      <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+        {/* The sibling collection: this page lists videos, that one lists the
+            songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
+        <Link
+          href={`/${locale}/music/songs`}
+          data-testid="music-songs-link"
+          className="text-sm text-fuchsia-300 underline-offset-2 transition hover:text-fuchsia-200 hover:underline motion-reduce:transition-none"
+        >
+          {dict.songs.title}
+        </Link>
+      </div>
 
       {/* Discovery boards (#159), directly below the search form: rising songs to play + the songs the
           roster keeps singing. Both read nightly-derived data (never the request path). */}

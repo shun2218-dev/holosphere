@@ -560,5 +560,14 @@
     "statMembers": "所属人数",
     "empty": "この支部に登録されているタレントはまだいません。",
     "backToTalents": "タレント一覧に戻る"
+  },
+  "songs": {
+    "title": "楽曲",
+    "intro": "ロスターが歌ってきた楽曲を、広く歌い継がれた順に。",
+    "versions": "{count} バージョン",
+    "singers": "{count} 人",
+    "countLine": "{count} 曲",
+    "empty": "まだ楽曲が集計されていません — 夜間ジョブの実行後にここに現れます。",
+    "backToMusic": "ミュージックに戻る"
   }
 }

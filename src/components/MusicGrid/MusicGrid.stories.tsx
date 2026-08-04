@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import type { SongCardData } from '@/components/SongCard/SongCard';
+import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { MusicGrid } from './MusicGrid';
 
 let seq = 0;
-const makeVideo = (overrides: Partial<SongCardData> = {}): SongCardData => ({
+const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
   id: `vid${(++seq).toString().padStart(4, '0')}`,
   title: `Song #${seq} / covered with love`,
   kind: 'cover',
@@ -23,7 +23,7 @@ const makeVideo = (overrides: Partial<SongCardData> = {}): SongCardData => ({
   ...overrides,
 });
 
-const VIDEOS: SongCardData[] = [
+const VIDEOS: VideoCardData[] = [
   makeVideo({ id: 'grid0001', songKey: 'フォニイ', coverCount: 4 }),
   makeVideo({ id: 'grid0002', kind: 'original', talentName: 'Gawr Gura', talentColor: '#5f8cff' }),
   makeVideo({ id: 'grid0003', likeCount: null, commentCount: null }),
@@ -61,7 +61,7 @@ export const Default: Story = {
     // No ranking UI: no element renders a "#1"-style position marker.
     await expect(canvas.queryByText(/^#\d+$/)).not.toBeInTheDocument();
     // The hidden-count card renders "—" for withheld likes (never 0).
-    await expect(canvas.getByTestId('song-card-likes-grid0003')).toHaveTextContent('—');
+    await expect(canvas.getByTestId('video-card-likes-grid0003')).toHaveTextContent('—');
   },
 };
 
@@ -90,7 +90,7 @@ export const EdgeCaseSingleCard: Story = {
   args: { videos: [makeVideo({ id: 'lone0001' })] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('song-card-lone0001')).toBeInTheDocument();
+    await expect(canvas.getByTestId('video-card-lone0001')).toBeInTheDocument();
     await expect(canvas.queryByTestId('music-grid-empty')).not.toBeInTheDocument();
   },
 };

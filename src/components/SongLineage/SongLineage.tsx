@@ -5,15 +5,15 @@ import {
   type AnniversaryLabels,
 } from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
+import { Badge } from '@/components/ui/Badge';
+import { Icon } from '@/components/ui/Icon';
 import {
   DEFAULT_LABELS as CARD_DEFAULT_LABELS,
   formatMusicDate,
   KIND_BADGE,
   MusicStat,
-  type SongCardLabels,
-} from '@/components/SongCard/SongCard';
-import { Badge } from '@/components/ui/Badge';
-import { Icon } from '@/components/ui/Icon';
+  type VideoCardLabels,
+} from '@/components/VideoCard/VideoCard';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import type { MusicDisplayKind } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
@@ -91,8 +91,8 @@ export interface SongLineageProps {
   locale?: Locale;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: SongLineageLabels;
-  /** Kind/stat strings, shared with the catalog's `SongCard`. */
-  cardLabels?: SongCardLabels;
+  /** Kind/stat strings, shared with the catalog's `VideoCard`. */
+  cardLabels?: VideoCardLabels;
   /** Anniversary/milestone badge strings (issue #175). */
   anniversaryLabels?: AnniversaryLabels;
   className?: string;
@@ -129,7 +129,7 @@ function LineageCard({
 }: {
   card: LineageCardData;
   locale: Locale;
-  cardLabels: SongCardLabels;
+  cardLabels: VideoCardLabels;
   anniversaryLabels?: AnniversaryLabels;
   pioneerLabel: string;
   testId: string;
