@@ -92,4 +92,3 @@ export function watchUrl(videoId: string): string {
 export function videoRef(id: string, title: string): VideoRef {
   return { id, title, watchUrl: watchUrl(id) };
 }
-
