@@ -17,9 +17,13 @@ interface PageProps {
  * (`docs/OOUI_MODEL.md` §3.1) — so the discography moved under the talent
  * rather than living inside the music section.
  *
- * The redirect is permanent because the new address *is* the canonical one now:
- * shared links, search results, and the OG cards that were unfurled from this
- * path all keep working, and crawlers consolidate on the new URL.
+ * **The HTTP 308 is emitted by `src/proxy.ts`, not here.** This segment is
+ * dynamic and has no `generateStaticParams`, so a request is served a
+ * prerendered shell with **200** and this redirect only lands once the streamed
+ * payload arrives — fine for a browser, useless to a crawler. The proxy matches
+ * the path before rendering and emits a real 308. This file remains as the
+ * belt-and-braces fallback for any request that reaches it (and as the thing
+ * that keeps the route from 404ing if the proxy matcher ever changes).
  *
  * Query state travels with it. The music sub-view has the same `?q= ?type= …`
  * grammar it always had, so dropping the query here would silently reset a
