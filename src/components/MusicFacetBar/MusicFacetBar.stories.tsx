@@ -126,16 +126,16 @@ export const Localized: Story = {
  * single-talent page). The URL grammar itself is unchanged.
  */
 export const TalentScoped: Story = {
-  args: { basePath: '/en/music/talents/sora', showBranch: false },
+  args: { basePath: '/en/talents/sora/music', showBranch: false },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute(
       'href',
-      '/en/music/talents/sora?type=cover',
+      '/en/talents/sora/music?type=cover',
     );
     await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
       'href',
-      '/en/music/talents/sora',
+      '/en/talents/sora/music',
     );
     await expect(canvas.queryByTestId('facet-branch-jp')).not.toBeInTheDocument();
   },

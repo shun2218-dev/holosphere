@@ -616,7 +616,7 @@ export interface TalentMusicTeaser {
 /**
  * The analytics-page music teaser (#159) — a **deliberately light** per-talent read: a count of the
  * talent's hosted `cover`/`original` videos plus their most recent one, for a card that links into
- * `/music/talents/[id]`. Hosted-only (no participant join) and bounded (a `count(*)` + a `LIMIT 1`),
+ * `/talents/[id]/music`. Hosted-only (no participant join) and bounded (a `count(*)` + a `LIMIT 1`),
  * both served by `streams_host_id_idx` + the `streams_music_recent_idx` partial index (migration
  * 0018) — so it adds no heavy query to the oshi page (the lean-payload rule). Tagged with `STREAMS_TAG`
  * + `MUSIC_TAG` + the precise `talentTag(id)`. Returns `{ count: 0, latest: null }` for a talent with

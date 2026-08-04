@@ -1,11 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * Smoke journeys for the talent-music page `/music/talents/[talentId]` (epic
- * #153, issue #157). Thin smoke layer per the requirements: the ranking /
- * attribution matrix lives in Vitest (`oshi-song-top.test.ts`, `music.test.ts`)
- * and the Storybook play tests (`OshiSongTop`, the TalentScoped stories of the
- * shared catalog components).
+ * Smoke journeys for a talent's music sub-view `/talents/[talentId]/music`
+ * (epic #153, issue #157; moved beneath the talent in #251). Thin smoke layer
+ * per the requirements: the ranking / attribution matrix lives in Vitest
+ * (`oshi-song-top.test.ts`, `music.test.ts`) and the Storybook play tests
+ * (`OshiSongTop`, the TalentScoped stories of the shared catalog components).
  *
  * Data-independence: CI seeds the demo dataset (`HOLOLIVE_DATASET`) — real
  * talents (e.g. `sora`) but NO cover/original streams. So on CI every talent
@@ -19,23 +19,24 @@ async function expectNotFound(page: Page) {
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
 }
 
-test.describe('Talent music page', () => {
+test.describe('Talent music sub-view', () => {
   test('an unknown talent id not-founds', async ({ page }) => {
-    await page.goto('/en/music/talents/zz-no-such-talent');
+    await page.goto('/en/talents/zz-no-such-talent/music');
     await expectNotFound(page);
   });
 
   test('renders the header, own-history TOP section, and scoped controls', async ({ page }) => {
-    await page.goto('/en/music/talents/sora');
+    await page.goto('/en/talents/sora/music');
 
-    // Header: name, discography fact line, analytics cross-link, catalog backlink.
+    // Header: name, discography fact line, catalog cross-link, talent backlink.
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
     await expect(page.getByTestId('talent-music-counts')).toBeVisible();
-    await expect(page.getByTestId('talent-music-analytics-link')).toHaveAttribute(
+    await expect(page.getByTestId('talent-music-catalog-link')).toHaveAttribute(
       'href',
-      '/en/talents/sora',
+      '/en/music',
     );
-    await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/music');
+    // The parent of a sub-view is its object, not the section it used to live in.
+    await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/talents/sora');
 
     // The one ranked section renders (empty-encouraging on the CI seed).
     await expect(page.getByTestId('oshi-song-top')).toBeVisible();
@@ -43,11 +44,11 @@ test.describe('Talent music page', () => {
     // Shared controls are scoped to this page's base path, branch group hidden.
     await expect(page.getByTestId('music-search-form')).toHaveAttribute(
       'action',
-      '/en/music/talents/sora',
+      '/en/talents/sora/music',
     );
     await expect(page.getByTestId('facet-type-cover')).toHaveAttribute(
       'href',
-      '/en/music/talents/sora?type=cover',
+      '/en/talents/sora/music?type=cover',
     );
     await expect(page.getByTestId('facet-branch-jp')).not.toBeAttached();
 
@@ -58,9 +59,19 @@ test.describe('Talent music page', () => {
   });
 
   test('facet selection round-trips through the scoped URL', async ({ page }) => {
-    await page.goto('/en/music/talents/sora');
+    await page.goto('/en/talents/sora/music');
     await page.getByTestId('facet-type-cover').click();
-    await expect(page).toHaveURL(/\/en\/music\/talents\/sora\?type=cover$/);
+    await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?type=cover$/);
     await expect(page.getByTestId('facet-type-cover')).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('the old /music/talents/[id] address still resolves, keeping its view state', async ({
+    page,
+  }) => {
+    // Links shared before the move must keep working — that is the whole point
+    // of the 308, and the query has to survive or a shared filtered view resets.
+    await page.goto('/en/music/talents/sora?type=cover');
+    await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?type=cover$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
   });
 });

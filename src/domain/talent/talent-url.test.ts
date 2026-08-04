@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  musicTalentPath,
   parseTalentSearchParams,
   talentHiddenFormParams,
   talentPath,
@@ -74,5 +75,19 @@ describe('talentHiddenFormParams', () => {
 
   it('is empty for an unfiltered view', () => {
     expect(talentHiddenFormParams({})).toEqual([]);
+  });
+});
+
+describe('musicTalentPath', () => {
+  it('addresses the music sub-view of the talent, not a page inside /music', () => {
+    expect(musicTalentPath('ja', 'pekora')).toBe('/ja/talents/pekora/music');
+  });
+
+  it('hangs off the talent path, so the two can never disagree', () => {
+    expect(musicTalentPath('en', 'marine')).toBe(`${talentPath('en', 'marine')}/music`);
+  });
+
+  it('encodes an id with characters that are unsafe in a path segment', () => {
+    expect(musicTalentPath('ja', 'a b')).toBe('/ja/talents/a%20b/music');
   });
 });
