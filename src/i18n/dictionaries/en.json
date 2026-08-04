@@ -535,5 +535,18 @@
     "graphAria": "Hololive collaboration network — {count} talents",
     "openTalent": "Open {name}’s page",
     "nodeAria": "{name} — {degree} collaborators across {streams} streams"
+  },
+  "tag": {
+    "heading": "#{tag}",
+    "intro": "Streams tagged {tag} across the roster.",
+    "streamCount": "{count} streams",
+    "recentHeading": "Recent streams",
+    "recentAria": "Recent streams tagged {tag}",
+    "talentsHeading": "Who streams this",
+    "talentsSub": "In roster order — this is not a ranking.",
+    "talentsAria": "Talents who have streamed {tag}",
+    "talentStreams": "{count} streams",
+    "empty": "No streams carry this tag yet.",
+    "backToTalents": "Back to talents"
   }
 }
