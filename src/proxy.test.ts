@@ -84,3 +84,35 @@ describe('proxy — locale routing is unchanged', () => {
     expect(proxy(request('/ja/analytics'))).toBeUndefined();
   });
 });
+
+describe('retired /{lang}/music/talents/{id}', () => {
+  it('308s to the talent’s music sub-view at the HTTP level', () => {
+    const res = proxy(request('/en/music/talents/sora'));
+    expect(res?.status).toBe(308);
+    expect(res?.headers.get('location')).toBe('http://localhost/en/talents/sora/music');
+  });
+
+  it('keeps the query string — a shared filtered view must not reset', () => {
+    const res = proxy(request('/ja/music/talents/sora?type=cover&page=2'));
+    expect(res?.headers.get('location')).toBe(
+      'http://localhost/ja/talents/sora/music?type=cover&page=2',
+    );
+  });
+
+  it('re-emits a percent-encoded id exactly as it arrived', () => {
+    const res = proxy(request('/en/music/talents/a%20b'));
+    expect(res?.headers.get('location')).toBe('http://localhost/en/talents/a%20b/music');
+  });
+
+  it('tolerates a trailing slash', () => {
+    expect(proxy(request('/en/music/talents/sora/'))?.status).toBe(308);
+  });
+
+  it('leaves the surviving music routes alone', () => {
+    expect(proxy(request('/en/music'))).toBeUndefined();
+    expect(proxy(request('/en/music/songs'))).toBeUndefined();
+    expect(proxy(request('/en/music/songs/phony'))).toBeUndefined();
+    // Not the retired shape: an extra segment below the talent.
+    expect(proxy(request('/en/music/talents/sora/extra'))).toBeUndefined();
+  });
+});
