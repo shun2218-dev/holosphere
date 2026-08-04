@@ -24,6 +24,8 @@ It is governed by — and must not contradict — these normative documents:
   render; use the per-talent scoped cache.
 - [`docs/visualizations.md`](./visualizations.md) — the existing **pure `src/domain/`
   builder + thin component** pattern every new visualization extends.
+- [`docs/OOUI_MODEL.md`](./OOUI_MODEL.md) — the **object model and view matrix**: which
+  objects exist, which views each gets, and the naming every component follows.
 
 Contents:
 
