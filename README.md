@@ -8,6 +8,9 @@ Vercel Postgres + Drizzle ORM, and TypeScript.
 
 > **New to the visualizations?** See [`docs/visualizations.md`](docs/visualizations.md)
 > for a developer spec of the collaboration graph and the activity timeline.
+>
+> **New to the UI structure?** See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) — the
+> objects the product is made of, the views each one gets, and how they link together.
 
 ## Architecture
 
