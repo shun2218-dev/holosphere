@@ -13,14 +13,28 @@ test.describe('Home hub', () => {
     await expect(page.getByTestId('section-card-music-note')).toHaveAttribute('href', '/en/music');
     await expect(page.getByTestId('section-card-trending-up')).toHaveAttribute(
       'href',
-      '/en/analytics',
+      '/en/talents?view=activity',
     );
-    await expect(page.getByTestId('section-card-sparkles')).toHaveAttribute('href', '/en/orbit');
+    await expect(page.getByTestId('section-card-sparkles')).toHaveAttribute(
+      'href',
+      '/en/talents?view=collab',
+    );
 
     await page.getByTestId('section-card-sparkles').click();
-    await expect(page).toHaveURL(/\/en\/orbit$/);
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab$/);
     await page.getByTestId('nav-brand').click();
     await expect(page).toHaveURL(/\/en$/);
+  });
+});
+
+test.describe('Retired routes', () => {
+  // The two routes the OOUI restructure removed. Links shared before it must
+  // still land somewhere sensible — that is the whole point of the 308.
+  test('/orbit and /analytics resolve to their presentations', async ({ page }) => {
+    await page.goto('/en/orbit');
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab$/);
+    await page.goto('/en/analytics');
+    await expect(page).toHaveURL(/\/en\/talents\?view=activity$/);
   });
 });
 
@@ -28,7 +42,7 @@ test.describe('Collaboration Orbit', () => {
   test.beforeEach(async ({ page }) => {
     // Visit the locale-prefixed path directly so the suite doesn't depend on
     // Accept-Language negotiation in the proxy.
-    await page.goto('/en/orbit');
+    await page.goto('/en/talents?view=collab');
   });
 
   test('renders the header and both visualizations', async ({ page }) => {

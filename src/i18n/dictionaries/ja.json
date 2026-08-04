@@ -19,12 +19,11 @@
   },
   "nav": {
     "home": "HoloSphere ホーム",
-    "orbit": "オービット",
     "music": "ミュージック",
-    "analytics": "アナリティクス",
     "language": "言語",
     "menu": "メニュー",
-    "talents": "タレント"
+    "talents": "タレント",
+    "tags": "タグ"
   },
   "home": {
     "tagline": "ホロライブのファンダムデータを探索可能に — すべてのタレント、すべての楽曲、そして何千もの配信から見えてくる傾向。",
@@ -37,7 +36,9 @@
       "analyticsTitle": "アナリティクス",
       "analyticsBody": "全体像:みんながいつ配信しているか、どの支部同士がコラボしているか、いまファンダムが見ているものは何か。",
       "orbitTitle": "コラボレーションオービット",
-      "orbitBody": "コラボネットワークを軌道マップとして表示。下には配信アクティビティのタイムライン。"
+      "orbitBody": "コラボネットワークを軌道マップとして表示。下には配信アクティビティのタイムライン。",
+      "tagsTitle": "タグ",
+      "tagsBody": "ロスターが何を配信し、それにどう反応が集まっているか — タグ単位で。"
     }
   },
   "orbit": {
@@ -358,6 +359,12 @@
       "withCount": "{label}({count})",
       "selectedHint": "選択中 — もう一度選ぶと解除",
       "clearAll": "絞り込みを解除"
+    },
+    "viewSwitchAria": "ロスターの表示を選ぶ",
+    "views": {
+      "roster": "一覧",
+      "collab": "コラボ",
+      "activity": "アクティビティ"
     }
   },
   "trophyCase": {

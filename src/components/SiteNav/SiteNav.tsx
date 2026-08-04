@@ -14,10 +14,9 @@ import { NavLinks } from './NavLinks';
 export interface SiteNavLabels {
   /** Accessible name for the brand mark, which links to the home hub. */
   home: string;
-  orbit: string;
   talents: string;
   music: string;
-  analytics: string;
+  tags: string;
   language: string;
   /** Accessible name for the mobile hamburger toggle. */
   menu: string;
@@ -26,10 +25,9 @@ export interface SiteNavLabels {
 /** English fallbacks so the nav renders standalone (Storybook, tests). */
 const DEFAULT_LABELS: SiteNavLabels = {
   home: 'HoloSphere home',
-  orbit: 'Orbit',
   talents: 'Talents',
   music: 'Music',
-  analytics: 'Analytics',
+  tags: 'Tags',
   language: 'Language',
   menu: 'Menu',
 };
@@ -82,12 +80,7 @@ function MenuIcon({ open }: { open: boolean }) {
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
   const { open, toggle, menuId } = useHeaderMenu();
-  const navLabels = {
-    orbit: labels.orbit,
-    talents: labels.talents,
-    music: labels.music,
-    analytics: labels.analytics,
-  };
+  const navLabels = { talents: labels.talents, music: labels.music, tags: labels.tags };
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">

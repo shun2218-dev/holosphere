@@ -7,8 +7,8 @@ const BASE = 'https://holosphere.app';
 describe('buildSitemapEntries', () => {
   it('emits every static + talent page once per locale', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
-    // (5 static + 4 branches + 2 talents) × 2 locales (en, ja).
-    expect(entries).toHaveLength(22);
+    // (3 static + 4 branches + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(18);
   });
 
   it('emits one entry per branch — a closed vocabulary, so they are enumerable', () => {
@@ -17,6 +17,14 @@ describe('buildSitemapEntries', () => {
       expect(urls).toContain(`${BASE}/en/branches/${branch}`);
       expect(urls).toContain(`${BASE}/ja/branches/${branch}`);
     }
+  });
+
+  it('lists neither the retired routes nor the presentations that replaced them', () => {
+    const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [] }).map((e) => e.url);
+    expect(urls.some((url) => url.endsWith('/analytics') || url.endsWith('/orbit'))).toBe(false);
+    // A presentation is not a separate page; the collection's bare URL is canonical.
+    expect(urls.some((url) => url.includes('view='))).toBe(false);
+    expect(urls).toContain(`${BASE}/en/talents`);
   });
 
   it('lists the tag overview but NOT individual tags — that vocabulary is unbounded', () => {

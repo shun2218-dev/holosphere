@@ -19,12 +19,11 @@
   },
   "nav": {
     "home": "HoloSphere home",
-    "orbit": "Orbit",
     "music": "Music",
-    "analytics": "Analytics",
     "language": "Language",
     "menu": "Menu",
-    "talents": "Talents"
+    "talents": "Talents",
+    "tags": "Tags"
   },
   "home": {
     "tagline": "Hololive fandom data, made explorable — every talent, every song, and the patterns behind thousands of streams.",
@@ -37,7 +36,9 @@
       "analyticsTitle": "Analytics",
       "analyticsBody": "The big picture: when everyone streams, which branches collaborate, and what the fandom is watching now.",
       "orbitTitle": "Collaboration Orbit",
-      "orbitBody": "The collaboration network as an orbital map, with the stream-activity timeline underneath."
+      "orbitBody": "The collaboration network as an orbital map, with the stream-activity timeline underneath.",
+      "tagsTitle": "Tags",
+      "tagsBody": "What the roster streams, and how audiences respond to it — by tag."
     }
   },
   "orbit": {
@@ -358,6 +359,12 @@
       "withCount": "{label} ({count})",
       "selectedHint": "Selected — select again to remove",
       "clearAll": "Clear all filters"
+    },
+    "viewSwitchAria": "Choose how to view the roster",
+    "views": {
+      "roster": "Directory",
+      "collab": "Collaborations",
+      "activity": "Activity"
     }
   },
   "trophyCase": {
