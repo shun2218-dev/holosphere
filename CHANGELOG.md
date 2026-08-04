@@ -11,6 +11,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.18.1] - 2026-08-04
+
+### Fixed
+
+- **The retired `/{lang}/music/talents/{id}` returned 200, not 308** (#264).
+  Found by checking production's raw responses after the v1.18.0 deploy: the
+  sibling redirects (`/analytics`, `/orbit`) are static paths and resolve fully
+  at request time, but this one has a dynamic segment and no
+  `generateStaticParams`, so the request was served a prerendered shell
+  (`x-nextjs-prerender: 1`) and the route's `permanentRedirect` only landed once
+  the streamed payload arrived. A browser followed it — which is why the e2e
+  passed — but a crawler or any non-JS client saw the 200, leaving the old URL
+  competing with the new one in search results. The proxy now matches the path
+  before rendering and emits a real 308, carrying the query string and
+  re-emitting a percent-encoded id exactly as it arrived.
+
+
 ## [1.18.0] - 2026-08-04
 
 **An object-oriented information architecture.** The site had grown board by
@@ -1154,7 +1171,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.18.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.18.1...HEAD
+[1.18.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.1
 [1.18.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.0
 [1.17.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.17.0
 [1.16.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.16.0
