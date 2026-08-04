@@ -164,8 +164,8 @@
     },
     "talent": {
       "countsLine": "{covers} covers · {originals} original songs",
-      "analyticsLink": "View analytics",
-      "backToCatalog": "All music",
+      "backToTalent": "Back to {name}",
+      "catalogLink": "All music",
       "allSongsHeading": "All songs",
       "history": {
         "heading": "Song history",

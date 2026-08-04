@@ -164,8 +164,8 @@
     },
     "talent": {
       "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
-      "analyticsLink": "アナリティクスを見る",
-      "backToCatalog": "ミュージック一覧へ",
+      "backToTalent": "{name} のページに戻る",
+      "catalogLink": "ミュージック一覧へ",
       "allSongsHeading": "すべての楽曲",
       "history": {
         "heading": "歌のあゆみ",

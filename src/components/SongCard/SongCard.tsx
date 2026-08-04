@@ -43,7 +43,7 @@ export interface SongCardData {
   talentName: string;
   /**
    * Host talent id — when present the name links to the talent's music page
-   * (`/music/talents/[talentId]`, #157). Optional so pre-#157 callers and the
+   * (`/talents/[talentId]/music`, #157). Optional so pre-#157 callers and the
    * talent page itself (a self-link is noise) can omit it.
    */
   talentId?: string;

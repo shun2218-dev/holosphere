@@ -29,14 +29,14 @@ export function talentPath(lang: string, talentId: string): string {
 }
 
 /**
- * Base path of one talent's music page (`/music/talents/[talentId]`, #157).
+ * Base path of one talent's music sub-view (`/talents/[talentId]/music`).
  *
- * Lives with the talent URLs rather than the video catalog's because it
- * addresses a **talent** — and Phase 4 turns it into `/{lang}/talents/{id}/music`,
- * a sub-view of the talent's own page.
+ * Introduced at `/music/talents/[talentId]` (#157) and moved beneath the talent
+ * in the OOUI restructure: one object, one canonical URL, with its other views
+ * hanging off it (`docs/OOUI_MODEL.md` §3.1). The old path 308s here.
  */
 export function musicTalentPath(lang: string, talentId: string): string {
-  return `/${lang}/music/talents/${encodeURIComponent(talentId)}`;
+  return `${talentPath(lang, talentId)}/music`;
 }
 
 /**

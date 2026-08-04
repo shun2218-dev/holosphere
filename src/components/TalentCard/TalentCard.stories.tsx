@@ -26,7 +26,7 @@ const meta = {
       color: '#5EB0E5',
     },
     href: '/en/talents/hoshimachi-suisei',
-    musicHref: '/en/music/talents/hoshimachi-suisei',
+    musicHref: '/en/talents/hoshimachi-suisei/music',
     locale: 'en' as const,
   },
 } satisfies Meta<typeof TalentCard>;
@@ -44,7 +44,7 @@ export const Populated: Story = {
     );
     await expect(canvas.getByTestId('talent-card-music-hoshimachi-suisei')).toHaveAttribute(
       'href',
-      '/en/music/talents/hoshimachi-suisei',
+      '/en/talents/hoshimachi-suisei/music',
     );
   },
 };
@@ -64,7 +64,7 @@ export const Japanese: Story = {
       color: '#7ED8E8',
     },
     href: '/ja/talents/shirakami-fubuki',
-    musicHref: '/ja/music/talents/shirakami-fubuki',
+    musicHref: '/ja/talents/shirakami-fubuki/music',
     labels: ja.talents.card,
     locale: 'ja' as const,
   },
@@ -85,7 +85,7 @@ export const LongName: Story = {
       color: '#8FD6A9',
     },
     href: '/en/talents/long-name-talent',
-    musicHref: '/en/music/talents/long-name-talent',
+    musicHref: '/en/talents/long-name-talent/music',
   },
 };
 
@@ -104,7 +104,7 @@ export const UnparseableDebutDate: Story = {
       color: '#E8A0BF',
     },
     href: '/en/talents/unknown-debut',
-    musicHref: '/en/music/talents/unknown-debut',
+    musicHref: '/en/talents/unknown-debut/music',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

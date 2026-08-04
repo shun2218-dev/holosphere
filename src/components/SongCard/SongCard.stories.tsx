@@ -181,7 +181,7 @@ export const TalentLink: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId(`song-card-talent-${COVER.id}`)).toHaveAttribute(
       'href',
-      '/en/music/talents/hoshimachi-suisei',
+      '/en/talents/hoshimachi-suisei/music',
     );
   },
 };

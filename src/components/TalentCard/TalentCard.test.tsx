@@ -17,7 +17,7 @@ const renderCard = (talent: TalentCardData = TALENT) =>
     <TalentCard
       talent={talent}
       href={`/en/talents/${talent.id}`}
-      musicHref={`/en/music/talents/${talent.id}`}
+      musicHref={`/en/talents/${talent.id}/music`}
     />,
   );
 
@@ -30,7 +30,7 @@ describe('<TalentCard />', () => {
     );
     expect(screen.getByTestId('talent-card-music-pekora')).toHaveAttribute(
       'href',
-      '/en/music/talents/pekora',
+      '/en/talents/pekora/music',
     );
     // Exactly two links — nested anchors would be invalid HTML.
     expect(screen.getAllByRole('link')).toHaveLength(2);
