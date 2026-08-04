@@ -1,0 +1,162 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+
+import { TalentChip } from '@/components/TalentChip/TalentChip';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { Card } from '@/components/ui/Card';
+import { DashboardCard } from '@/components/ui/DashboardCard';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { getStreams, getTalents } from '@/db/queries';
+import { BRANCH_PARAM, parseBranchParam } from '@/domain/branch/branch-param';
+import { buildBranchView } from '@/domain/branch/branch-view';
+import { talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { BRANCH_LABELS, BRANCHES, GENERATION_LABELS } from '@/domain/types';
+import { talentRef } from '@/domain/view/refs';
+import { DEFAULT_LOCALE, isLocale, LOCALES, localeAlternates } from '@/i18n/config';
+import { getDictionary } from '@/i18n/get-dictionary';
+import { localizedTalentName } from '@/i18n/talent-name';
+import { formatMinutes } from '@/utils/format';
+import { fillTemplate } from '@/utils/template';
+
+interface PageProps {
+  params: Promise<{ lang: string; branch: string }>;
+}
+
+/**
+ * Branches are a **closed vocabulary** of four, so unlike tags every path is
+ * known ahead of time and worth prerendering — one per branch per locale, 8
+ * pages, which is bounded no matter how the roster grows.
+ */
+export function generateStaticParams() {
+  return LOCALES.flatMap((lang) =>
+    BRANCHES.map((branch) => ({ lang, branch: BRANCH_PARAM[branch] })),
+  );
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { lang, branch: rawBranch } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
+  const branch = parseBranchParam(rawBranch);
+  if (!branch) return { title: dict.talents.heading };
+
+  const label = BRANCH_LABELS[branch];
+  return {
+    title: `hololive ${label}`,
+    description: fillTemplate(dict.branch.intro, { branch: label }),
+    alternates: localeAlternates(locale, `/branches/${BRANCH_PARAM[branch]}`),
+  };
+}
+
+/**
+ * `/branches/[branch]` — one branch: who is in it, and how much it streams.
+ *
+ * A branch had `BRANCHES`, `BRANCH_LABELS`, a URL param codec and a whole
+ * collaboration matrix built on it, yet no view of its own — it existed only as
+ * a filter value (`docs/OOUI_MODEL.md` §3.4). There is deliberately **no branch
+ * collection view**: there are four, permanently, so a page listing them would
+ * be navigation furniture rather than a view of data.
+ *
+ * An unknown segment is a 404, unlike the tag view's empty state: branches are
+ * a closed vocabulary, so an id outside it is a wrong URL, not an unused value.
+ *
+ * **No-shaming:** members are listed in roster order and carry no per-talent
+ * metric at all. See `buildBranchView`'s ordering note.
+ */
+export default function BranchPage({ params }: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <PageContainer gap="md" aria-busy="true">
+          <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
+          <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
+        </PageContainer>
+      }
+    >
+      <BranchContent params={params} />
+    </Suspense>
+  );
+}
+
+async function BranchContent({ params }: PageProps) {
+  const { lang, branch: rawBranch } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
+  const t = dict.branch;
+
+  const branch = parseBranchParam(rawBranch);
+  if (!branch) notFound();
+
+  const [roster, streams] = await Promise.all([getTalents(), getStreams()]);
+  const view = buildBranchView(roster, streams, branch);
+  const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
+  const label = BRANCH_LABELS[branch];
+
+  const stats: { label: string; value: string }[] = [
+    { label: t.statMembers, value: new Intl.NumberFormat(locale).format(view.members.length) },
+    { label: t.statStreams, value: new Intl.NumberFormat(locale).format(view.streamCount) },
+    { label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
+  ];
+
+  return (
+    <PageContainer gap="md">
+      <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
+
+      <PageHeader title={`hololive ${label}`} intro={fillTemplate(t.intro, { branch: label })} />
+
+      {view.members.length === 0 ? (
+        <Card as="p" padding="sm" className="text-sm text-white/60" data-testid="branch-empty">
+          {t.empty}
+        </Card>
+      ) : (
+        <>
+          <section
+            className="grid grid-cols-3 gap-4"
+            aria-label={t.activityHeading}
+            data-testid="branch-stats"
+          >
+            {stats.map((stat) => (
+              <Card key={stat.label} padding="sm">
+                <p className="text-xs uppercase tracking-wide text-white/50">{stat.label}</p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
+              </Card>
+            ))}
+          </section>
+
+          <DashboardCard padding="sm" heading={t.membersHeading} sub={t.membersSub}>
+            <ul
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
+              aria-label={fillTemplate(t.membersAria, { branch: label })}
+              data-testid="branch-members"
+            >
+              {view.members.map((member) => {
+                const talent = talentsById.get(member.talentId);
+                return (
+                  <li key={member.talentId} className="flex items-center gap-2">
+                    <TalentChip
+                      size="sm"
+                      className="flex-1"
+                      talent={talentRef(
+                        member.talentId,
+                        talent
+                          ? { name: localizedTalentName(talent, locale), color: talent.color }
+                          : null,
+                        talentPath(locale, member.talentId),
+                      )}
+                    />
+                    <span className="shrink-0 text-xs text-white/40">
+                      {GENERATION_LABELS[member.generation]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </DashboardCard>
+        </>
+      )}
+    </PageContainer>
+  );
+}

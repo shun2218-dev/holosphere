@@ -548,5 +548,17 @@
     "talentStreams": "{count} streams",
     "empty": "No streams carry this tag yet.",
     "backToTalents": "Back to talents"
+  },
+  "branch": {
+    "intro": "Everyone in {branch}, in roster order, and how much the branch has streamed.",
+    "membersHeading": "Members",
+    "membersSub": "In roster order — this is not a ranking.",
+    "membersAria": "Talents in {branch}",
+    "activityHeading": "Branch activity",
+    "statStreams": "Streams",
+    "statAirtime": "Total airtime",
+    "statMembers": "Members",
+    "empty": "No talents are listed in this branch yet.",
+    "backToTalents": "Back to talents"
   }
 }

@@ -29,6 +29,7 @@ import {
   getTalentReplay,
   getTalentTerms,
 } from '@/db/queries';
+import { branchPath } from '@/domain/branch/branch-param';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
@@ -420,7 +421,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{talent.name}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
-            <Badge size="sm">{BRANCH_LABELS[profile.branch]}</Badge>
+            {/* The branch is an object you can open (#255): its members and
+                its activity are the obvious next question from a talent. */}
+            <Link href={branchPath(locale, profile.branch)} data-testid="talent-branch-link">
+              <Badge size="sm" className="transition hover:brightness-125">
+                {BRANCH_LABELS[profile.branch]}
+              </Badge>
+            </Link>
             <span>{talent.generation}</span>
             <span aria-hidden="true">·</span>
             <span>{fillTemplate(t.debuted, { date: talent.debutDate })}</span>

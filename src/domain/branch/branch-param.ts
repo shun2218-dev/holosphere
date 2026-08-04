@@ -22,3 +22,12 @@ const BRANCH_BY_PARAM = new Map<string, BranchId>(
 export function parseBranchParam(value: string | undefined): BranchId | undefined {
   return value ? BRANCH_BY_PARAM.get(value.toLowerCase()) : undefined;
 }
+
+/**
+ * Locale-prefixed path to one branch's view. Built from {@link BRANCH_PARAM} so
+ * the path segment and the `?branch=` filter value are always the same token —
+ * one branch, one spelling.
+ */
+export function branchPath(lang: string, branch: BranchId): string {
+  return `/${lang}/branches/${BRANCH_PARAM[branch]}`;
+}
