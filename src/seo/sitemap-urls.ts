@@ -34,6 +34,9 @@ const STATIC_PAGES: readonly PageDef[] = [
   { path: '/talents', changeFrequency: 'weekly', priority: 0.8 },
   // The collaboration map + activity timeline, redrawn as streams are ingested.
   { path: '/orbit', changeFrequency: 'weekly', priority: 0.8 },
+  // The tag overview. Individual tag views are NOT enumerated — that vocabulary
+  // is unbounded and grows with every ingest.
+  { path: '/tags', changeFrequency: 'daily', priority: 0.7 },
   // One page per branch. A closed vocabulary of four, so these are enumerable
   // here rather than derived — unlike tags, whose vocabulary is unbounded and
   // therefore deliberately absent from the sitemap.
