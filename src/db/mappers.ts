@@ -9,6 +9,9 @@
 
 import type {
   ActivityHeatmapPayload,
+  AirtimeLeaderboardPayload,
+  BranchMatrixPayload,
+  CategoryTrendsPayload,
   ComebackEntry,
   ComebackPayload,
   FandomPulsePayload,
@@ -22,7 +25,9 @@ import type {
   PredictionPayload,
   TagEngagementPayload,
 } from '@/domain/analytics';
+import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import type { GrowthSample } from '@/domain/talent/growth';
+import type { AirtimeTotals } from '@/domain/talent/leaderboard';
 import type { TermFrequency, TermLang } from '@/domain/talent/word-cloud';
 import {
   GENERATIONS,
@@ -230,6 +235,74 @@ export function toAnalyticsSnapshots(
   }
 
   return { tagEngagement, activityHeatmap, computedAt: latest ? latest.toISOString() : null };
+}
+
+/**
+ * Serializable category-trends view (#190) — the three prebuilt granularities the
+ * dedicated cached read (`getCategoryTrends`) returns and `/tags` renders. `computedAt`
+ * carries the "data as of" provenance. An absent or shape-mismatched row maps to `null`
+ * trends so the board shows its empty state rather than crashing.
+ */
+export interface CategoryTrendsView {
+  trends: CategoryTrendsPayload | null;
+  computedAt: string | null;
+}
+
+/** Narrow the `category_trends` snapshot row (the trusted JSONB our nightly job wrote). */
+export function toCategoryTrends(row: AnalyticsSnapshotRow | null | undefined): CategoryTrendsView {
+  if (row?.key !== 'category_trends') return { trends: null, computedAt: null };
+  if (row.payload === null || typeof row.payload !== 'object')
+    return { trends: null, computedAt: null };
+  const payload = row.payload as Partial<CategoryTrendsPayload>;
+  if (payload.metric !== 'category_trends' || !payload.week || !payload.month || !payload.year) {
+    return { trends: null, computedAt: null };
+  }
+  return { trends: payload as CategoryTrendsPayload, computedAt: row.computedAt.toISOString() };
+}
+
+/**
+ * Serializable branch-matrix view (#190) — the all-time + per-year collaboration matrices
+ * the dedicated cached read (`getBranchMatrix`) returns. An absent or shape-mismatched row
+ * maps to `null` so the board shows its empty state.
+ */
+export interface BranchMatrixView {
+  matrixByYear: BranchMatrixByYear | null;
+  computedAt: string | null;
+}
+
+/** Narrow the `branch_matrix` snapshot row (the trusted JSONB our nightly job wrote). */
+export function toBranchMatrix(row: AnalyticsSnapshotRow | null | undefined): BranchMatrixView {
+  if (row?.key !== 'branch_matrix') return { matrixByYear: null, computedAt: null };
+  if (row.payload === null || typeof row.payload !== 'object') {
+    return { matrixByYear: null, computedAt: null };
+  }
+  const payload = row.payload as Partial<BranchMatrixPayload>;
+  if (payload.metric !== 'branch_matrix' || !payload.matrixByYear) {
+    return { matrixByYear: null, computedAt: null };
+  }
+  return { matrixByYear: payload.matrixByYear, computedAt: row.computedAt.toISOString() };
+}
+
+/**
+ * Serializable airtime view (#190) — per-talent hosted totals (**ids only**, no display
+ * fields) which the page ranks against the live localized roster. An absent or
+ * shape-mismatched row maps to an empty list so the board shows its empty state.
+ */
+export interface AirtimeTotalsView {
+  entries: AirtimeTotals[];
+  computedAt: string | null;
+}
+
+/** Narrow the `airtime_leaderboard` snapshot row (the trusted JSONB our nightly job wrote). */
+export function toAirtimeTotals(row: AnalyticsSnapshotRow | null | undefined): AirtimeTotalsView {
+  if (row?.key !== 'airtime_leaderboard') return { entries: [], computedAt: null };
+  if (row.payload === null || typeof row.payload !== 'object')
+    return { entries: [], computedAt: null };
+  const payload = row.payload as Partial<AirtimeLeaderboardPayload>;
+  if (payload.metric !== 'airtime_leaderboard' || !Array.isArray(payload.entries)) {
+    return { entries: [], computedAt: null };
+  }
+  return { entries: payload.entries, computedAt: row.computedAt.toISOString() };
 }
 
 /**

@@ -1,5 +1,3 @@
-import { Suspense } from 'react';
-
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
@@ -11,64 +9,25 @@ import { NowRising, type NowRisingRow } from '@/components/NowRising/NowRising';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import {
+  getAirtimeTotals,
   getAnalyticsSnapshots,
+  getBranchMatrix,
   getComebacks,
   getFandomPulse,
   getNowRising,
   getPredictions,
-  getStreams,
   getTalents,
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot } from '@/domain/analytics';
-import { buildBranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildActivityHeatmap } from '@/domain/heatmap';
-import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
+import { airtimeLeaderboardFromTotals } from '@/domain/talent/leaderboard';
 import { talentPath } from '@/domain/talent/talent-url';
-import type { Talent } from '@/domain/types';
 import { withObjectRefs } from '@/domain/view/board-rows';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
-
-/**
- * Placeholder for a board whose data is deferred behind `<Suspense>`. Sized to the
- * card body so the streamed content lands without layout shift; honors reduced motion.
- */
-function CardSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      className="h-64 animate-pulse rounded-xl bg-white/[0.03] motion-reduce:animate-none"
-    />
-  );
-}
-
-/**
- * The three streams-derived boards below each read the whole `streams` slice and run an
- * O(streams) derivation. Kept OUT of the page's blocking `await` and streamed inside their
- * own `<Suspense>` so the snapshot-backed boards paint immediately. `getStreams()` is a
- * shared `use cache` read, so the three (plus the rare heatmap fallback) resolve one read.
- */
-async function BranchMatrixContent({ talents }: { talents: Talent[] }) {
-  const streams = await getStreams();
-  return <BranchMatrix matrixByYear={buildBranchMatrixByYear(talents, streams)} />;
-}
-
-async function LeaderboardContent({ talents, locale }: { talents: Talent[]; locale: Locale }) {
-  const streams = await getStreams();
-  return <AirtimeLeaderboard entries={buildAirtimeLeaderboard(talents, streams)} lang={locale} />;
-}
-
-/**
- * Defensive fallback for the rare case where the nightly `activity_heatmap` snapshot is
- * absent — only then do we pay the whole-`streams` read, and it too streams rather than
- * blocking. The normal path renders the precomputed snapshot inline (see the page body).
- */
-async function HeatmapFallbackContent() {
-  const streams = await getStreams();
-  return <ActivityHeatmap heatmap={buildActivityHeatmap(streams)} />;
-}
 
 /**
  * The **activity** presentation of the talent collection: how the roster is
@@ -87,20 +46,25 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   const dict = await getDictionary(locale);
   const t = dict.analytics;
 
-  // Only the LIGHT reads gate the page: the talent roster (a small table) plus the
-  // precomputed snapshot rows (a single JSONB read each). The whole-`streams` read and
-  // its O(streams) derivations are deferred into the `<Suspense>` boundaries below, so the
-  // snapshot-backed boards paint without waiting on the ~83k-row scan. Client components
+  // Every read on this page is now LIGHT: the talent roster (a small table) plus one
+  // precomputed JSONB row per board. The cross-branch matrix and the airtime leaderboard
+  // used to derive themselves from the whole ~83k-row `streams` table on every request —
+  // streamed behind `<Suspense>` so they did not block, but still paid in full on each
+  // cold serverless instance, since `use cache` does not survive between invocations
+  // (ARCHITECTURE §3.2). The nightly job precomputes them now (#190). Client components
   // still receive only small prebuilt aggregates, never raw stream rows (at ~70k streams
   // the raw rows once bloated this page's prerendered HTML to ~23MB).
-  const [snapshots, nowRising, fandomPulse, comebacks, predictions, roster] = await Promise.all([
-    getAnalyticsSnapshots(),
-    getNowRising(),
-    getFandomPulse(),
-    getComebacks(),
-    getPredictions(),
-    getTalents(),
-  ]);
+  const [snapshots, branchMatrix, airtime, nowRising, fandomPulse, comebacks, predictions, roster] =
+    await Promise.all([
+      getAnalyticsSnapshots(),
+      getBranchMatrix(),
+      getAirtimeTotals(),
+      getNowRising(),
+      getFandomPulse(),
+      getComebacks(),
+      getPredictions(),
+      getTalents(),
+    ]);
   // Resolve display names for the active locale here, per request and outside the
   // cached read, so the localized name flows through the leaderboard and the
   // celebration calendar without touching the pure builders or client components.
@@ -302,22 +266,21 @@ export async function ActivityView({ locale }: { locale: Locale }) {
             ),
           }}
         >
-          {/* Normal path: render the precomputed `activity_heatmap` snapshot inline (UI_SPEC
-              §3.4) — a single JSONB row, no whole-dataset derivation. Only the rare absent
-              snapshot pays the `streams` read, and that streams in rather than blocking. */}
-          {snapshots.activityHeatmap ? (
-            <>
-              <ActivityHeatmap heatmap={activityHeatmapFromSnapshot(snapshots.activityHeatmap)} />
-              {heatmapAsOf && (
-                <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
-                  {heatmapAsOf}
-                </p>
-              )}
-            </>
-          ) : (
-            <Suspense fallback={<CardSkeleton />}>
-              <HeatmapFallbackContent />
-            </Suspense>
+          {/* The precomputed `activity_heatmap` snapshot (UI_SPEC §3.4) — a single JSONB
+              row, no whole-dataset derivation. An absent snapshot renders the heatmap's own
+              empty grid rather than re-deriving from `streams`: this page no longer reads
+              the raw table at all (#190). */}
+          <ActivityHeatmap
+            heatmap={
+              snapshots.activityHeatmap
+                ? activityHeatmapFromSnapshot(snapshots.activityHeatmap)
+                : buildActivityHeatmap([])
+            }
+          />
+          {heatmapAsOf && (
+            <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
+              {heatmapAsOf}
+            </p>
           )}
         </DashboardCard>
 
@@ -340,9 +303,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
             ),
           }}
         >
-          <Suspense fallback={<CardSkeleton />}>
-            <BranchMatrixContent talents={talents} />
-          </Suspense>
+          <BranchMatrix matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()} />
         </DashboardCard>
 
         <DashboardCard heading={t.celebrations.heading} sub={t.celebrations.sub}>
@@ -358,9 +319,10 @@ export async function ActivityView({ locale }: { locale: Locale }) {
           heading={t.leaderboard.heading}
           sub={t.leaderboard.sub}
         >
-          <Suspense fallback={<CardSkeleton />}>
-            <LeaderboardContent talents={talents} locale={locale} />
-          </Suspense>
+          <AirtimeLeaderboard
+            entries={airtimeLeaderboardFromTotals(talents, airtime.entries)}
+            lang={locale}
+          />
         </DashboardCard>
       </section>
     </>

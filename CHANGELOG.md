@@ -13,6 +13,27 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **The collection dashboards no longer read the whole `streams` table on every
+  request** (#190). The category trends (`/tags`), the cross-branch collaboration
+  matrix and the airtime leaderboard (`/talents?view=activity`) each derived
+  themselves from all ~90,000 stream rows per render. Streaming them behind
+  `<Suspense>` (#184) stopped them blocking the page but not the cost: `use cache`
+  does not persist between Vercel serverless invocations, so every cold instance
+  paid the full scan and re-derivation again. The nightly analytics job now folds
+  all three from the keyset scan it already runs and stores them as
+  `analytics_snapshots` rows (`category_trends`, `branch_matrix`,
+  `airtime_leaderboard`) — **no migration**, since that keyed-JSONB table already
+  exists — and each page reads one small row instead. The accumulators are held to
+  their builders by equivalence tests (`_dashboard.test.ts`), and the whole rollup
+  was checked against the real 90k-row dataset before shipping: identical output for
+  all three boards.
+  The airtime snapshot deliberately stores **talent ids and totals only** — no names
+  or colors. Those are resolved per request from the live roster, so a rename or a
+  locale switch is never served from a nightly-frozen copy (the leaderboard's
+  tiebreak sorts on the localized name).
+  CI now runs the analytics job after seeding, so a rollup that throws — or writes a
+  payload the read layer would reject — fails the build instead of quietly emptying
+  a dashboard in production.
 - **The release flow now applies production migrations and smoke-checks the
   deploy** (#197). v1.14.0 shipped `music_songs` without applying migration
   0018 to production Neon, and the Music page threw `relation "music_songs" does
