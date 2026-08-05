@@ -247,6 +247,10 @@ const STREAM_CATEGORY_SET: ReadonlySet<string> = new Set(STREAM_CATEGORIES);
  * other tags intact) and falls back to `other` when no main category remains,
  * so the result is always a valid tag set. Everything else passes through
  * unchanged — short videos and title-signalled long karaoke are never touched.
+ *
+ * Exported for its own tests and to document the rule in isolation. An ingestion
+ * or repair path must call {@link applyMusicCategoryGuards} instead, which runs
+ * every guard — calling this one directly silently skips the others.
  */
 export function stripImplausibleMusicCategories(
   tags: readonly string[],
@@ -290,6 +294,9 @@ function stripMusicCategories(tags: readonly string[]): string[] {
  *
  * The fragment declaration **outranks a release declaration**: 「#SUPER DUPER サビだけ
  * 歌ってみた！」 claims both, and 「サビだけ」 is the more specific fact.
+ *
+ * Same caveat as the guard above: ingestion paths call
+ * {@link applyMusicCategoryGuards}, never this directly.
  */
 export function stripFragmentMusicCategories(
   tags: readonly string[],
