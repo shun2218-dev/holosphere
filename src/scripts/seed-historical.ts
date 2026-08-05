@@ -49,7 +49,7 @@ import {
   type ExtractedMetadata,
   extractStreamMetadata,
 } from '@/ingestion/extract';
-import { HttpError } from '@/ingestion/retry';
+import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 import {
   fetchVideoDetails,
   listPlaylistVideoIds,
@@ -302,11 +302,14 @@ interface Counts {
   dbFailed: number;
   /** Gemini 429s with no `retryAfterMs` — i.e. a hard cap (daily quota/billing). */
   quotaExhausted: number;
+  /** Which of the two that hard cap was, as far as the response body said (#276). */
+  hardCapReason: HardCapReason | null;
 }
 
 /**
- * After this many hard-cap Gemini 429s we conclude the daily quota is gone and
- * abort the whole sweep rather than churning every remaining video through it.
+ * After this many hard-cap Gemini 429s we conclude the run cannot continue (the
+ * per-day quota is gone, or the credits are — see `describeHardCap`) and abort
+ * the whole sweep rather than churning every remaining video through it.
  * Set high enough to ride out a transient burst of hard-cap 429s (which can show
  * up under load even with quota left) and only stop on genuine exhaustion — each
  * hard-cap 429 fails fast (non-retryable), so a higher bar costs little.
@@ -323,7 +326,7 @@ interface BackfillContext {
   limit: number | undefined;
   options: CliOptions;
   counts: Counts;
-  /** Flipped to true once the daily quota looks exhausted — stops the sweep. */
+  /** Flipped to true once Gemini hard-caps us (quota or credits) — stops the sweep. */
   aborted: boolean;
 }
 
@@ -419,11 +422,14 @@ async function processChannel(
       // Once enough pile up, stop the whole sweep instead of burning the rest.
       if (error instanceof HttpError && error.status === 429 && error.retryAfterMs === undefined) {
         counts.quotaExhausted += 1;
+        // First diagnosis wins — a later `unknown` must not overwrite a specific one.
+        counts.hardCapReason ??= hardCapReasonOf(error);
         if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !ctx.aborted) {
           ctx.aborted = true;
           console.error(
-            `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — the daily quota looks exhausted. ` +
-              'Stopping. Re-run after it resets; the dedup gate resumes from what is already saved.',
+            `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — ` +
+              `${describeHardCap(counts.hardCapReason ?? 'unknown')}. ` +
+              'Stopping; the dedup gate resumes from what is already saved.',
           );
         }
       }
@@ -507,6 +513,7 @@ async function main(): Promise<void> {
     invalid: 0,
     dbFailed: 0,
     quotaExhausted: 0,
+    hardCapReason: null,
   };
 
   try {
@@ -592,7 +599,7 @@ async function main(): Promise<void> {
 
   const wasAborted = counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD;
   console.log(
-    `\n${wasAborted ? 'ABORTED (daily quota looks exhausted). ' : 'Done. '}` +
+    `\n${wasAborted ? `ABORTED — ${describeHardCap(counts.hardCapReason ?? 'unknown')}. ` : 'Done. '}` +
       `fetched=${counts.fetched} upserted=${counts.upserted} ` +
       `skippedExisting=${counts.skippedExisting} skippedPreGemini=${counts.skippedPreGemini} ` +
       `geminiFailed=${counts.geminiFailed} quotaExhausted=${counts.quotaExhausted} ` +

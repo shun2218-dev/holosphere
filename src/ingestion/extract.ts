@@ -18,7 +18,7 @@ import {
   stripImplausibleMusicCategories,
 } from '@/domain/video/music';
 
-import { HttpError, withRetry } from './retry';
+import { classifyHardCap, HttpError, withRetry } from './retry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -277,6 +277,9 @@ async function requestExtraction(
           res.status,
           `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 200)}`,
           retryAfterMs,
+          // Classify here, where the WHOLE body is still in hand — the message
+          // only carries its first 200 chars (#276).
+          res.status === 429 && retryAfterMs === undefined ? classifyHardCap(body) : undefined,
         );
       }
       return (await res.json()) as GeminiResponse;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 
 import { buildExtractionPrompt, extractStreamMetadata, parseExtractedMetadata } from './extract';
+import { HttpError } from './retry';
 
 const roster = new Map([
   ['pekora', 'Usada Pekora'],
@@ -312,5 +313,42 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
       /Gemini HTTP 429/,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('tags a hard-cap 429 with WHY it happened, from the full body (#276)', async () => {
+    // The depleted-credits sentence sits past the 200 chars the error message
+    // keeps, so classifying it has to happen where the whole body is in hand.
+    const body = `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","padding":"${'x'.repeat(250)}","message":"Your prepayment credits are depleted. Please go to AI Studio to manage your project and billing."}}`;
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      text: async () => body,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).hardCapReason).toBe('billing-depleted');
+    // Behaviour is unchanged: still a hard cap, still not retried.
+    expect((error as HttpError).retryAfterMs).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a transient throttle unclassified — it is not a hard cap', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        statusText: 'Too Many Requests',
+        text: async () => '{"error":{"details":[{"retryDelay":"0.001s"}]}}',
+      })
+      .mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).resolves.toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
