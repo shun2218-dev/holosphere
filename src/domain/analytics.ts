@@ -11,7 +11,10 @@
  * read side keeps its own copy of the contract. Keep the two in lock-step — a
  * change to a payload shape touches both.
  */
+import type { BranchMatrixByYear } from './branch/branch-matrix';
 import type { ActivityHeatmap, HeatmapCell } from './heatmap';
+import type { CategoryTrends } from './tag/category-trends';
+import type { AirtimeTotals } from './talent/leaderboard';
 
 const DAYS_PER_WEEK = 7;
 const HOURS_PER_DAY = 24;
@@ -111,6 +114,45 @@ export interface ActivityHeatmapPayload {
   byHour: number[];
   /** The full `grid[dayOfWeek][hour]` (7×24) of stream counts, Sunday-indexed. */
   grid: number[][];
+}
+
+// --------------------------------------------------------------------------
+// category_trends / branch_matrix / airtime_leaderboard (#190) — the boards that
+// used to re-derive themselves from the whole `streams` table on every request
+// --------------------------------------------------------------------------
+
+/**
+ * The `'category_trends'` snapshot payload (mirrors `_dashboard.CategoryTrendsPayload`) —
+ * all three granularities the chart offers, prebuilt nightly. The bucket shape is the
+ * *same* `CategoryTrends` the pure builder returns, so the component renders the snapshot
+ * verbatim and a granularity toggle costs nothing.
+ */
+export interface CategoryTrendsPayload {
+  metric: 'category_trends';
+  week: CategoryTrends;
+  month: CategoryTrends;
+  year: CategoryTrends;
+}
+
+/**
+ * The `'branch_matrix'` snapshot payload (mirrors `_dashboard.BranchMatrixPayload`) — the
+ * all-time matrix plus one per observed year. Cell counts only: no talent is named, which
+ * is what keeps this a *branch* view rather than a per-talent ranking.
+ */
+export interface BranchMatrixPayload {
+  metric: 'branch_matrix';
+  matrixByYear: BranchMatrixByYear;
+}
+
+/**
+ * The `'airtime_leaderboard'` snapshot payload (mirrors `_dashboard.AirtimeLeaderboardPayload`).
+ * Stores hosted totals keyed by **talent id only** — names are localized per request and
+ * colors live on the roster, so the page re-ranks these against the live roster
+ * (`airtimeLeaderboardFromTotals`) instead of rendering a nightly-frozen order.
+ */
+export interface AirtimeLeaderboardPayload {
+  metric: 'airtime_leaderboard';
+  entries: AirtimeTotals[];
 }
 
 // --------------------------------------------------------------------------

@@ -88,7 +88,7 @@ import {
 import { ANALYTICS_TAG } from '@/db/tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import type { GrowthSample } from '@/domain/talent/growth';
-import { GENERATION_BRANCH, type GenerationId } from '@/domain/types';
+import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
 import { buildSongTagStoplist, MUSIC_CATEGORIES } from '@/domain/video/music';
 import { KNOWN_SERIES } from '@/ingestion/tags';
 
@@ -101,6 +101,19 @@ import {
   finalizeTagEngagement,
 } from './_associations';
 import { buildComebacks, type ComebackVideo } from './_comeback';
+import {
+  accumulateAirtime,
+  accumulateBranchMatrix,
+  accumulateCategoryTrends,
+  type CategoryTrendsAccumulator,
+  createAirtimeAccumulator,
+  createBranchMatrixAccumulator,
+  createCategoryTrendsAccumulator,
+  type DashboardStream,
+  finalizeAirtime,
+  finalizeBranchMatrix,
+  finalizeCategoryTrends,
+} from './_dashboard';
 import {
   accumulateDevotion,
   createDevotionAccumulator,
@@ -138,6 +151,12 @@ const MIN_TAG_SAMPLE = 5;
 const TAG_ENGAGEMENT_KEY = 'tag_engagement';
 /** `analytics_snapshots.key` for the day-of-week/hour → activity-volume association. */
 const ACTIVITY_HEATMAP_KEY = 'activity_heatmap';
+/** `analytics_snapshots.key` for the prebuilt stream-mix trends (#190, `/tags`). */
+const CATEGORY_TRENDS_KEY = 'category_trends';
+/** `analytics_snapshots.key` for the prebuilt cross-branch collaboration matrix (#190). */
+const BRANCH_MATRIX_KEY = 'branch_matrix';
+/** `analytics_snapshots.key` for the prebuilt per-talent hosted-airtime totals (#190). */
+const AIRTIME_LEADERBOARD_KEY = 'airtime_leaderboard';
 /** `analytics_snapshots.key` for the "Now Rising" baseline-relative velocity board (#111). */
 const NOW_RISING_KEY = 'now_rising';
 /**
@@ -294,13 +313,19 @@ interface Counts {
   dbFailed: number;
 }
 
-/** One scanned stream: the columns the term, milestone, and association passes consume. */
+/** One scanned stream: the columns the term, milestone, association, and dashboard passes consume. */
 interface ScanRow {
   id: string;
   title: string;
   hostId: string;
   startedAt: Date;
   tags: string[];
+  /** Live minutes — airtime and the trends' "minutes" metric (#190). */
+  durationMin: number;
+  /** `solo` | `collab` — only collabs count into the branch matrix (#190). */
+  kind: StreamKind;
+  /** Everyone on the stream, including the host; `[]` when the join table has no rows (#190). */
+  participantIds: string[];
   /** Latest `video_stats.view_count`; `null` when hidden/absent or not yet swept. */
   viewCount: number | null;
   /** Latest `video_stats.like_count`; `null` when the uploader hid likes. */
@@ -316,6 +341,11 @@ interface ScanRow {
  * `video_stats` carries each stream's latest view/like/comment counts for the
  * milestone and engagement-density passes — left, not inner, so a stream not yet
  * swept (no stats row) is still scanned with `null` counts rather than dropped.
+ *
+ * The participant ids come from a correlated `array_agg` rather than a join, so one row
+ * per stream comes back regardless of collaborator count (a join would multiply every
+ * other pass's rows). It reads `stream_participants` through its `(stream_id, talent_id)`
+ * primary key, and `coalesce` turns "no rows" into `[]` instead of `NULL` (#190).
  */
 async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<number> {
   let cursor = '';
@@ -328,6 +358,13 @@ async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<
         hostId: streams.hostId,
         startedAt: streams.startedAt,
         tags: streams.tags,
+        durationMin: streams.durationMin,
+        kind: streams.kind,
+        participantIds: sql<string[]>`coalesce((
+          select array_agg(sp.talent_id)
+          from stream_participants sp
+          where sp.stream_id = ${streams.id}
+        ), '{}')`.as('participant_ids'),
         viewCount: videoStats.viewCount,
         likeCount: videoStats.likeCount,
         commentCount: videoStats.commentCount,
@@ -884,8 +921,35 @@ async function main(): Promise<void> {
     const devotionByTalent = new Map<string, DevotionAccumulator>();
     const tagEngagement = createTagEngagementAccumulator();
     const activityHeatmap = createActivityHeatmapAccumulator();
+    // Dashboard rollups (#190): the three boards that used to re-derive themselves from
+    // the whole `streams` table on every request. All three fold per stream, so they ride
+    // along on this same scan and their state stays table-size-agnostic (a bucket table
+    // per granularity, a 4×4 matrix per year, two integers per talent).
+    const categoryTrends: CategoryTrendsAccumulator[] = [
+      createCategoryTrendsAccumulator('week'),
+      createCategoryTrendsAccumulator('month'),
+      createCategoryTrendsAccumulator('year'),
+    ];
+    const branchMatrix = createBranchMatrixAccumulator(roster);
+    const airtime = createAirtimeAccumulator();
     counts.streamsScanned = await scanStreams(db, (rows) => {
       for (const row of rows) {
+        // Dashboard rollups first, and outside the roster guard below: the request-time
+        // builders they replace count every stream (the airtime one drops unknown hosts
+        // when it ranks, not when it counts), so folding them here keeps the precomputed
+        // numbers identical to what the page used to derive.
+        const dashboardStream: DashboardStream = {
+          hostId: row.hostId,
+          startedAt: row.startedAt,
+          durationMin: row.durationMin,
+          kind: row.kind,
+          tags: row.tags,
+          participantIds: row.participantIds,
+        };
+        for (const acc of categoryTrends) accumulateCategoryTrends(acc, dashboardStream);
+        accumulateBranchMatrix(branchMatrix, dashboardStream);
+        accumulateAirtime(airtime, dashboardStream);
+
         const latinLang = latinLangById.get(row.hostId);
         if (latinLang === undefined) continue; // host not in roster (shouldn't happen via FK)
 
@@ -1162,7 +1226,7 @@ async function main(): Promise<void> {
     counts.musicNewArrivals = musicRankings.newArrivals.length;
 
     console.log(
-      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse + comebacks + predictions + music rankings)…',
+      'Refreshing analytics_snapshots (tag engagement + activity heatmap + category trends + branch matrix + airtime + now rising + fandom pulse + comebacks + predictions + music rankings)…',
     );
 
     // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
@@ -1172,6 +1236,23 @@ async function main(): Promise<void> {
     const snapshots: { key: string; payload: Record<string, unknown> }[] = [
       { key: TAG_ENGAGEMENT_KEY, payload: finalizeTagEngagement(tagEngagement, MIN_TAG_SAMPLE) },
       { key: ACTIVITY_HEATMAP_KEY, payload: finalizeActivityHeatmap(activityHeatmap) },
+      {
+        key: CATEGORY_TRENDS_KEY,
+        payload: {
+          metric: 'category_trends',
+          week: finalizeCategoryTrends(categoryTrends[0]),
+          month: finalizeCategoryTrends(categoryTrends[1]),
+          year: finalizeCategoryTrends(categoryTrends[2]),
+        },
+      },
+      {
+        key: BRANCH_MATRIX_KEY,
+        payload: { metric: 'branch_matrix', matrixByYear: finalizeBranchMatrix(branchMatrix) },
+      },
+      {
+        key: AIRTIME_LEADERBOARD_KEY,
+        payload: { metric: 'airtime_leaderboard', entries: finalizeAirtime(airtime) },
+      },
       { key: NOW_RISING_KEY, payload: nowRising },
       { key: FANDOM_PULSE_KEY, payload: fandomPulse },
       { key: COMEBACKS_KEY, payload: comebacks },

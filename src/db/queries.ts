@@ -18,7 +18,10 @@ import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { db } from './client';
 import {
+  type AirtimeTotalsView,
   type AnalyticsSnapshotsView,
+  type BranchMatrixView,
+  type CategoryTrendsView,
   type ComebackView,
   type DevotionIndexView,
   type FandomPulseView,
@@ -28,7 +31,10 @@ import {
   type PredictionsView,
   type TalentMilestone,
   type TalentReplayView,
+  toAirtimeTotals,
   toAnalyticsSnapshots,
+  toBranchMatrix,
+  toCategoryTrends,
   toComebacks,
   toDevotionIndex,
   toFandomPulse,
@@ -358,6 +364,68 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
 
   const rows = await db.query.analyticsSnapshots.findMany();
   return toAnalyticsSnapshots(rows);
+}
+
+/**
+ * The category trends (#190) — the stream mix over time at all three granularities, read
+ * from the single `category_trends` snapshot row the nightly job UPSERTs.
+ *
+ * Before this read, `/tags` called `getStreams()` and ran three O(streams) aggregations
+ * **per request**; `use cache` does not survive between Vercel serverless invocations
+ * (ARCHITECTURE §3.2), so every cold instance paid the whole-table scan again. A dedicated
+ * read (not folded into {@link getAnalyticsSnapshots}) keeps the three-granularity payload
+ * off the pages that don't render trends. Returns `null` trends when the snapshot is
+ * absent — the reality until the nightly job has run once — so the board shows its empty
+ * state rather than silently re-deriving from the whole table.
+ */
+export async function getCategoryTrends(): Promise<CategoryTrendsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'category_trends'),
+  });
+  return toCategoryTrends(row);
+}
+
+/**
+ * The cross-branch collaboration matrix (#190) — all-time plus one matrix per observed
+ * year, read from the single `branch_matrix` snapshot row the nightly job UPSERTs. Same
+ * rationale as {@link getCategoryTrends}: this replaced a per-request
+ * `buildBranchMatrixByYear` over every stream. Cell counts only — the payload names no
+ * talent.
+ */
+export async function getBranchMatrix(): Promise<BranchMatrixView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'branch_matrix'),
+  });
+  return toBranchMatrix(row);
+}
+
+/**
+ * Per-talent hosted airtime totals (#190), read from the single `airtime_leaderboard`
+ * snapshot row the nightly job UPSERTs — replacing a per-request `buildAirtimeLeaderboard`
+ * over every stream.
+ *
+ * The snapshot stores **ids and totals only**. The caller ranks them against the live,
+ * locale-resolved roster (`airtimeLeaderboardFromTotals`), so a renamed talent, a
+ * re-colored brand, or a different locale never renders from a nightly-frozen copy — and
+ * the name-based tiebreak stays locale-correct.
+ */
+export async function getAirtimeTotals(): Promise<AirtimeTotalsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'airtime_leaderboard'),
+  });
+  return toAirtimeTotals(row);
 }
 
 /**

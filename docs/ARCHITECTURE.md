@@ -236,6 +236,29 @@ function instances. Trade-offs to weigh in the implementation issue: a network r
 per cache check + platform storage fees. **This is a secondary lever** — the per-talent
 scoping (Lever 1) is what fixes the Talent Detail page.
 
+### 4.5.1 Lever 5b (shipped, #190) — precompute the dataset-level boards nightly
+
+Rather than reach for a remote cache, the **collection** boards stopped needing the
+dataset at request time at all. Three aggregations that ran over every stream on every
+render — the category trends (`/tags`), the cross-branch matrix and the airtime
+leaderboard (`/talents?view=activity`) — are now folded by the nightly job
+(`src/scripts/_dashboard.ts`, riding the keyset scan it already performs) and stored as
+`analytics_snapshots` rows. Each page read is a single small JSONB row
+(`getCategoryTrends` / `getBranchMatrix` / `getAirtimeTotals`), so §3.2's
+"cold instance re-reads the whole table" cost disappears for them entirely.
+
+Two properties made this safe rather than a re-implementation risk:
+
+- **Equivalence is tested** (`_dashboard.test.ts`): each accumulator must return exactly
+  what its pure request-time builder returns for the same streams.
+- **No display fields are stored.** The airtime payload holds talent *ids* and totals; the
+  page ranks them against the live, locale-resolved roster, so a rename, a re-color, or a
+  different locale is never served from a nightly-frozen copy.
+
+Still reading the whole table at request time, deliberately: `/tags/{tag}`,
+`/branches/{branch}` (per-object views whose population differs per object) and
+`/talents?view=collab` (the orbit graph). Those are their own problem, not this one.
+
 ### 4.6 Build-time guarantee
 
 None of the levers add prerendered paths or call `generateStaticParams`, so **Vercel

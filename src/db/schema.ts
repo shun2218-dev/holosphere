@@ -316,6 +316,16 @@ export const talentMilestones = pgTable(
  *   - `'tag_engagement'`  — tag/game → median engagement density across that tag's
  *                           qualifying streams (spec §3.6, density per §3.1).
  *   - `'activity_heatmap'`— day-of-week / hour → stream activity volume.
+ *   - `'category_trends'` — the stream mix over time at week/month/year granularity (#190).
+ *   - `'branch_matrix'`   — cross-branch collaboration counts, all-time + per year (#190).
+ *   - `'airtime_leaderboard'` — hosted stream count + live-minutes per talent id (#190).
+ *                           Ids and totals only: names/colors are resolved per request.
+ *
+ * The last three replaced per-request derivations over the whole `streams` table
+ * (`buildCategoryTrends` / `buildBranchMatrixByYear` / `buildAirtimeLeaderboard`), which a
+ * cold serverless instance paid in full on every render — `use cache` does not persist
+ * between invocations (see `docs/ARCHITECTURE.md` §3.2). The nightly job folds them from
+ * the same keyset scan it already runs (`src/scripts/_dashboard.ts`).
  *
  * Heterogeneous, low-row, and read-whole, so a single keyed-JSONB table beats many
  * bespoke ones (spec §4.5). UPSERT on the `key` PK keeps **one current row per key**,

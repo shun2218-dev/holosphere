@@ -93,6 +93,16 @@ export interface CategoryTrends {
   maxTotalMinutes: number;
 }
 
+/**
+ * A trend set with no observations — what the page renders while the nightly
+ * `category_trends` snapshot is absent (#190). The chart already shows its
+ * "not enough data" state for fewer than two buckets, so this is the honest
+ * stand-in for "not computed yet", never a fabricated flat line.
+ */
+export function emptyCategoryTrends(granularity: Granularity): CategoryTrends {
+  return { granularity, categories: [], buckets: [], maxTotalStreams: 0, maxTotalMinutes: 0 };
+}
+
 function zeroRecord(): Record<StreamCategory, number> {
   return Object.fromEntries(STREAM_CATEGORIES.map((c) => [c, 0])) as Record<StreamCategory, number>;
 }

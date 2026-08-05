@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
@@ -7,9 +6,9 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getAnalyticsSnapshots, getStreams } from '@/db/queries';
+import { getAnalyticsSnapshots, getCategoryTrends } from '@/db/queries';
 import { buildEngagementBars } from '@/domain/analytics';
-import { buildCategoryTrends } from '@/domain/tag/category-trends';
+import { emptyCategoryTrends } from '@/domain/tag/category-trends';
 import { talentsHref } from '@/domain/talent/talent-url';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -29,30 +28,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** Placeholder for a board whose data streams in behind `<Suspense>`. */
-function CardSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      className="h-64 animate-pulse rounded-xl bg-white/[0.03] motion-reduce:animate-none"
-    />
-  );
-}
-
-/** The category trends read the whole `streams` slice, so they stream rather than block. */
-async function CategoryTrendsContent() {
-  const streams = await getStreams();
-  return (
-    <GameCategoryTrends
-      trendsByGranularity={{
-        week: buildCategoryTrends(streams, 'week'),
-        month: buildCategoryTrends(streams, 'month'),
-        year: buildCategoryTrends(streams, 'year'),
-      }}
-    />
-  );
-}
-
 /**
  * `/tags` — the tag overview: what the roster streams and how audiences respond
  * to it, aggregated by tag rather than by talent.
@@ -63,8 +38,10 @@ async function CategoryTrendsContent() {
  * surface their own object owns (`docs/OOUI_MODEL.md` §3.5), and each bar links
  * onward to that tag's own view.
  *
- * Reads the same cached slices as before: one snapshot row for engagement, and
- * the shared `getStreams()` for trends (deferred behind `<Suspense>`).
+ * Both boards now read a **single precomputed snapshot row** each. The trends used to
+ * call `getStreams()` and run three O(streams) aggregations per request, which a cold
+ * serverless instance paid in full every time (`use cache` does not survive between
+ * invocations); the nightly job builds them instead (#190).
  */
 export default async function TagsPage({ params }: PageProps) {
   const { lang } = await params;
@@ -72,8 +49,19 @@ export default async function TagsPage({ params }: PageProps) {
   const dict = await getDictionary(locale);
   const t = dict.analytics;
 
-  const snapshots = await getAnalyticsSnapshots();
+  const [snapshots, categoryTrends] = await Promise.all([
+    getAnalyticsSnapshots(),
+    getCategoryTrends(),
+  ]);
   const engagement = buildEngagementBars(snapshots.tagEngagement);
+  // Absent snapshot (a fresh DB, or the nightly job has not run yet) → empty trend sets,
+  // so the chart shows its "not enough data" state rather than re-deriving from the
+  // whole table behind the reader's back.
+  const trendsByGranularity = {
+    week: categoryTrends.trends?.week ?? emptyCategoryTrends('week'),
+    month: categoryTrends.trends?.month ?? emptyCategoryTrends('month'),
+    year: categoryTrends.trends?.year ?? emptyCategoryTrends('year'),
+  };
 
   return (
     <PageContainer gap="md">
@@ -103,9 +91,7 @@ export default async function TagsPage({ params }: PageProps) {
           sub={t.categoryTrends.sub}
           data-testid="tags-category-trends"
         >
-          <Suspense fallback={<CardSkeleton />}>
-            <CategoryTrendsContent />
-          </Suspense>
+          <GameCategoryTrends trendsByGranularity={trendsByGranularity} />
         </DashboardCard>
       </section>
     </PageContainer>
