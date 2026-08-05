@@ -42,7 +42,17 @@ export class HttpError extends Error {
  * way); it only decides what we tell the operator.
  */
 export function classifyHardCap(body: string): HardCapReason {
-  if (/prepayment credits are depleted|billing account|check your (plan and )?billing/i.test(body))
+  // Deliberately NARROW: only wording that names the balance or the billing
+  // account itself. Gemini's ordinary quota 429 carries "please check your plan
+  // and billing details" — matching that would relabel a per-day quota (which
+  // DOES come back at midnight) as a billing outage, sending the operator to
+  // audit a balance that is fine. Reproducing this issue's mistake in the
+  // opposite direction is worse than falling through to `unknown`.
+  if (
+    /prepayment credits are depleted|billing account (is )?(disabled|closed|not found)|billing is not enabled/i.test(
+      body,
+    )
+  )
     return 'billing-depleted';
   if (/per[_-]?day|PerDay|daily limit/i.test(body)) return 'daily-quota';
   return 'unknown';

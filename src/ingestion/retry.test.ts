@@ -29,6 +29,28 @@ const DAILY_QUOTA_BODY = JSON.stringify({
   },
 });
 
+/**
+ * Gemini's *ordinary* quota 429. Its message tells you to "check your plan and
+ * billing details" even though nothing is wrong with the balance — reading that
+ * as a billing outage would send the operator to audit a healthy account instead
+ * of waiting out a window that really does reopen.
+ */
+const FREE_TIER_DAILY_BODY = JSON.stringify({
+  error: {
+    code: 429,
+    message:
+      'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.',
+    status: 'RESOURCE_EXHAUSTED',
+    details: [
+      {
+        '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+        violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel' }],
+      },
+      { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '25452s' },
+    ],
+  },
+});
+
 describe('isRetryableError', () => {
   it('retries a 429 only when it carries a server-advised delay (transient throttle)', () => {
     expect(isRetryableError(new HttpError(429, 'throttled', 30_000))).toBe(true);
@@ -55,6 +77,11 @@ describe('classifyHardCap', () => {
 
   it('reads a per-day quota out of the body', () => {
     expect(classifyHardCap(DAILY_QUOTA_BODY)).toBe('daily-quota');
+  });
+
+  it('does not read the boilerplate "check your billing details" as a billing outage', () => {
+    // Every Gemini quota 429 says this; only the quota window is real news.
+    expect(classifyHardCap(FREE_TIER_DAILY_BODY)).toBe('daily-quota');
   });
 
   it('stays neutral when the body says neither', () => {

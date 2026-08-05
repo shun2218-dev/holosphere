@@ -29,7 +29,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   single source for the operator-facing sentence — "does NOT reset at midnight;
   top up billing" versus "resets at midnight Pacific". A body that says neither
   falls back to neutral wording rather than guessing: a confident wrong diagnosis
-  is the failure being fixed here. The `/api/ingestion/poll` summary gained
+  is the failure being fixed here. That is also why the billing match is narrow —
+  it names the balance or the billing account, and ignores the "please check your
+  plan and billing details" boilerplate that rides along on *every* Gemini quota
+  429, which would relabel a per-day quota (that really does reopen at midnight)
+  as an outage that never heals. The `/api/ingestion/poll` summary gained
   `quotaReason` so the GitHub Actions failure line can name it; `quotaExhausted`
   and its threshold gate are unchanged.
 
