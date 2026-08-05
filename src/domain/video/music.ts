@@ -445,7 +445,15 @@ export function buildFacetCounts(
  * (or there is genuinely no single song), so stopping the entry can only
  * improve grouping — it never erases a legitimate title (issue #199 records
  * the audit). Matching is exact (via `normalizeForSearch`), so near-misses
- * like the real songs "ANIMA" or "Animal" are unaffected by "anime".
+ * like the real songs "ANIMA" or "Animal" are unaffected by "anime" — and the
+ * "…ソング"/"…DANCE" families stay intact even though the list stops several
+ * entries containing those words (#278).
+ *
+ * Some carriers have no other tag, so stopping the entry leaves them with no
+ * song hub at all. That is the honest outcome, not a regression: a video whose
+ * only "song name" was `Teaser` never had a hub to lose, and one filed under a
+ * *work* name was in the wrong hub — no hub beats a hub that merges six
+ * different songs.
  */
 export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   '歌ってみた',
@@ -538,6 +546,42 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   '作業用bgm',
   'bgm',
   'original soundtrack',
+  // WORK / SERIES names (#278) — the most harmful class, because they do not
+  // merely fail to be a song: they merge *different* songs into one hub and so
+  // destroy the very thing a song hub means. `Love Live!` carried 愛♡スクリ〜ム！,
+  // 輝夜の城で踊りたい, それは僕たちの奇跡, START:DASH!!, Hello,星を数えて and
+  // もぎゅっと"love"で接近中! as one "song"; `ニコニコ動画組曲メドレー` is a cover
+  // series whose entries are エアーマンが倒せない, 鳥の詩, アンインストール…
+  'love live!',
+  'ラブライブ!',
+  'ニコニコ動画組曲メドレー',
+  '儒烏風亭らでん #shorts',
+  // Release-format markers, the same class as #199's — the real title rides
+  // along as a sibling tag (MUSE / Escalate for `Original Song 3D MV`,
+  // MOON PRIDE / 色彩のブルース for `3D LIVE映像`, Departure for `Teaser`).
+  // A medley is not a song either: it has no single title to be a hub for.
+  'original song 3d mv',
+  '3d live映像',
+  'teaser',
+  'ep trailer',
+  'medley',
+  'noefure medley',
+  'area15 original song medley',
+  'ホロオリ曲メドレーver.2',
+  'ホロオリ曲メドレーver.3',
+  'ホロライブメドレー',
+  'theme song',
+  'my new song',
+  'アニメソング',
+  // Occasion / event names — descriptions of *when* a video happened.
+  '1周年記念',
+  '2周年記念',
+  '5周年',
+  'holox3周年',
+  'regloss 3d live',
+  'ホロライブ大運動会',
+  'ホロライブ歌うま大賞',
+  '有馬記念',
 ];
 
 /**
