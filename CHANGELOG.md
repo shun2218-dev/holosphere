@@ -11,6 +11,75 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-08-06
+
+### Fixed
+
+- **A song fragment is not a release — and everything else about a clip is**
+  (#280). Since the #203 sweep, an unratified rule had been applied by hand:
+  "casual clips (サビだけ / 生歌 / MIXなし / 切り抜き / FanCam / 推しカメラ /
+  一発撮り) should not be `cover`/`original`". Measured against production before
+  formalising it, that rule was far too wide: 推しカメラ and FanCam (72 + 24
+  videos) are one performer's camera angle on a live, 生歌 (56) is the 「◯日後に
+  3D化」 shorts singing the whole song unmixed, 一発撮り (13) is the THE FIRST
+  TAKE format, and 公式切り抜き (14) is an official cut of a live performance —
+  **~150 real performances**, differing only in how the audio was finished or
+  which camera shot it. The catalog already separates all of them by the Shorts
+  facet, since they are ≤1 minute.
+  So the ruling is now "did they perform the **whole song**", not "is it a
+  polished release", and only 「サビだけ」/「サビのみ」 says out loud that they did
+  not. The prompt states **both** halves — writing only the exclusion makes the
+  model sweep in the neighbours — and a deterministic guard
+  (`stripFragmentMusicCategories`) enforces the fragment half, because the
+  failure that started this was the classifier labelling videos *of the same
+  series* inconsistently, which a prompt cannot fix. The fragment declaration
+  outranks a release declaration: 「サビだけ歌ってみた」 claims both, and the
+  fragment is the more specific fact. Both deterministic guards now run from one
+  entry point (`applyMusicCategoryGuards`) so a future ingestion path cannot pick
+  up one and miss the other.
+
+- **Work names, medleys and event names stop posing as songs** (#278, the fourth
+  song-stoplist wave after #199/#209/#211). A *work* name is the worst kind of
+  fake hub: it does not merely fail to be a song, it merges different songs into
+  one. `Love Live!` (10 videos) held 愛♡スクリ〜ム！, 輝夜の城で踊りたい,
+  それは僕たちの奇跡, START:DASH!!, Hello,星を数えて and もぎゅっと"love"で接近中!
+  as a single "song"; `ニコニコ動画組曲メドレー` (9) held 鳥の詩, アンインストール,
+  ハレ晴レユカイ and the rest of a cover series. Stopped alongside them: the
+  release-format leftovers (`Original Song 3D MV`, `3D LIVE映像`, `Teaser`,
+  `EP Trailer`, `儒烏風亭らでん #shorts`), medleys — which have no single title to
+  be a hub for — and occasion names (`1周年記念`, `holoX3周年`, `ReGLOSS 3D LIVE`,
+  `ホロライブ大運動会`, `有馬記念`). Audited against production: 58 videos lose a
+  bogus song tag and 32 end up with no hub at all, every one of them a video whose
+  real title exists only in its YouTube title — no hub beats a hub that merges six
+  different songs. Matching stays **exact**, which is what keeps the real
+  `ENDLESS FES`, `Live Again`, `POKÉDANCE`, `SUNNY DAY SONG` and the whole
+  「…ソング」 family intact despite the list stopping entries that contain those
+  same words.
+
+- **A hard-cap Gemini 429 now says WHICH hard cap it is** (#276). Both the
+  scheduler's failure line and the backfill harnesses reported every
+  non-retryable 429 as "the Gemini daily quota looks exhausted". On 2026-08-05 the
+  real cause was `Your prepayment credits are depleted` — a **billing** outage,
+  which does not come back at midnight Pacific. The wording sent the operator off
+  to wait for a reset that was never going to happen: production ingestion sat
+  degraded (`ingested: 0`, new videos unclassified) and the #189 dance backfill
+  was parked on "re-run after the quota resets". The retry *behaviour* was right
+  all along — a 429 without a server-advised `retryDelay` is failed fast either
+  way — so only the diagnosis was broken, which is precisely why it was able to
+  mislead quietly. `classifyHardCap` now reads the cause out of the response body
+  at the point where the whole body is still in hand (the error message keeps only
+  its first 200 characters), `HttpError` carries it, and `describeHardCap` is the
+  single source for the operator-facing sentence — "does NOT reset at midnight;
+  top up billing" versus "resets at midnight Pacific". A body that says neither
+  falls back to neutral wording rather than guessing: a confident wrong diagnosis
+  is the failure being fixed here. That is also why the billing match is narrow —
+  it names the balance or the billing account, and ignores the "please check your
+  plan and billing details" boilerplate that rides along on *every* Gemini quota
+  429, which would relabel a per-day quota (that really does reopen at midnight)
+  as an outage that never heals. The `/api/ingestion/poll` summary gained
+  `quotaReason` so the GitHub Actions failure line can name it; `quotaExhausted`
+  and its threshold gate are unchanged.
+
 ## [1.19.0] - 2026-08-05
 
 ### Changed
@@ -1270,7 +1339,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1
 [1.19.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.0
 [1.18.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.1
 [1.18.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.0

@@ -15,6 +15,7 @@ import {
   isQuarantined,
   isQuotaExhausted,
 } from '@/ingestion/quarantine';
+import { type HardCapReason, hardCapReasonOf } from '@/ingestion/retry';
 import { fetchChannelRssVideoIds, fetchVideoDetails } from '@/ingestion/youtube';
 
 import { streamIngestSchema } from '../../ingest/schema';
@@ -155,6 +156,13 @@ export async function POST(request: Request): Promise<Response> {
     skippedNotFinished: 0,
     geminiFailed: 0,
     quotaExhausted: 0,
+    /**
+     * Why the hard-cap 429s happened, when there were any (#276). `quotaExhausted`
+     * alone cannot tell "credits ran out" (never heals) from "per-day quota spent"
+     * (heals at midnight Pacific), and the scheduler's failure line has to say
+     * which — see `describeHardCap`.
+     */
+    quotaReason: null as HardCapReason | null,
     invalid: 0,
     dbFailed: 0,
     ingestedIds: [] as string[],
@@ -182,7 +190,12 @@ export async function POST(request: Request): Promise<Response> {
       });
     } catch (error) {
       summary.geminiFailed += 1;
-      if (isQuotaExhausted(error)) summary.quotaExhausted += 1;
+      if (isQuotaExhausted(error)) {
+        summary.quotaExhausted += 1;
+        // First diagnosis wins: a run stops at the first hard cap anyway, and a
+        // later `unknown` must not overwrite a specific one.
+        summary.quotaReason ??= hardCapReasonOf(error);
+      }
       console.warn(`[ingestion/poll] extraction failed for ${video.id}: ${message(error)}`);
       // Only a content-level failure marks the *video* as doomed; transport/quota
       // errors are environmental and must not push it toward quarantine. The

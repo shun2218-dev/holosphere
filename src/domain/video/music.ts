@@ -247,6 +247,10 @@ const STREAM_CATEGORY_SET: ReadonlySet<string> = new Set(STREAM_CATEGORIES);
  * other tags intact) and falls back to `other` when no main category remains,
  * so the result is always a valid tag set. Everything else passes through
  * unchanged — short videos and title-signalled long karaoke are never touched.
+ *
+ * Exported for its own tests and to document the rule in isolation. An ingestion
+ * or repair path must call {@link applyMusicCategoryGuards} instead, which runs
+ * every guard — calling this one directly silently skips the others.
  */
 export function stripImplausibleMusicCategories(
   tags: readonly string[],
@@ -256,9 +260,63 @@ export function stripImplausibleMusicCategories(
   if (video.durationMin <= SONG_RELEASE_MAX_DURATION_MIN) return [...tags];
   if (hasTitleReleaseSignal(video.title)) return [...tags];
 
+  return stripMusicCategories(tags);
+}
+
+/**
+ * A title that declares the video performs only PART of a song — the ruling of #280.
+ *
+ * DELIBERATELY NARROW. The policy this replaces was "casual clips are not releases",
+ * which would have swept in 生歌 (unmixed vocals), 一発撮り (one take), MIXなし,
+ * 推しカメラ/FanCam (an alternate camera angle on a live) and 公式切り抜き — measured
+ * on production, ~150 videos that are **real performances of the whole song**, differing
+ * only in how the audio was finished or which camera shot it. The line that actually
+ * matters is not "is it a polished release" but "did they perform the whole song", and
+ * only 「サビだけ」/「サビのみ」 says out loud that they did not. The catalog's separation
+ * of this material is the Shorts facet's job (they are all ≤1 minute), not the
+ * classifier's.
+ */
+const FRAGMENT_TITLE_MARKER = /サビだけ|サビのみ/;
+
+/** Drop the music categories, keeping the tag set valid (`other` when nothing remains). */
+function stripMusicCategories(tags: readonly string[]): string[] {
   const stripped = tags.filter((tag) => !MUSIC_CATEGORY_SET.has(tag));
   if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(tag))) stripped.push('other');
   return stripped;
+}
+
+/**
+ * Deterministic backstop #2 (#280): a video whose title declares it performs only a
+ * FRAGMENT of a song is not a release of that song, so it must not mint or join a song
+ * hub. Prompt-level wording alone could not settle this — the failure that started it
+ * was the classifier labelling videos *of the same series* inconsistently, which is
+ * exactly what a deterministic rule fixes and a prompt does not.
+ *
+ * The fragment declaration **outranks a release declaration**: 「#SUPER DUPER サビだけ
+ * 歌ってみた！」 claims both, and 「サビだけ」 is the more specific fact.
+ *
+ * Same caveat as the guard above: ingestion paths call
+ * {@link applyMusicCategoryGuards}, never this directly.
+ */
+export function stripFragmentMusicCategories(
+  tags: readonly string[],
+  video: { title: string },
+): string[] {
+  if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
+  if (!FRAGMENT_TITLE_MARKER.test(video.title)) return [...tags];
+  return stripMusicCategories(tags);
+}
+
+/**
+ * Every deterministic music-category guard, in one call — the single choke point every
+ * ingestion and repair path goes through (`extractStreamMetadata`). Composed here rather
+ * than at the call site so a future path cannot pick up one guard and miss the other.
+ */
+export function applyMusicCategoryGuards(
+  tags: readonly string[],
+  video: { title: string; durationMin: number },
+): string[] {
+  return stripFragmentMusicCategories(stripImplausibleMusicCategories(tags, video), video);
 }
 
 /**
@@ -445,7 +503,15 @@ export function buildFacetCounts(
  * (or there is genuinely no single song), so stopping the entry can only
  * improve grouping — it never erases a legitimate title (issue #199 records
  * the audit). Matching is exact (via `normalizeForSearch`), so near-misses
- * like the real songs "ANIMA" or "Animal" are unaffected by "anime".
+ * like the real songs "ANIMA" or "Animal" are unaffected by "anime" — and the
+ * "…ソング"/"…DANCE" families stay intact even though the list stops several
+ * entries containing those words (#278).
+ *
+ * Some carriers have no other tag, so stopping the entry leaves them with no
+ * song hub at all. That is the honest outcome, not a regression: a video whose
+ * only "song name" was `Teaser` never had a hub to lose, and one filed under a
+ * *work* name was in the wrong hub — no hub beats a hub that merges six
+ * different songs.
  */
 export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   '歌ってみた',
@@ -538,6 +604,42 @@ export const NON_SONG_FORMAT_TAGS: readonly string[] = [
   '作業用bgm',
   'bgm',
   'original soundtrack',
+  // WORK / SERIES names (#278) — the most harmful class, because they do not
+  // merely fail to be a song: they merge *different* songs into one hub and so
+  // destroy the very thing a song hub means. `Love Live!` carried 愛♡スクリ〜ム！,
+  // 輝夜の城で踊りたい, それは僕たちの奇跡, START:DASH!!, Hello,星を数えて and
+  // もぎゅっと"love"で接近中! as one "song"; `ニコニコ動画組曲メドレー` is a cover
+  // series whose entries are エアーマンが倒せない, 鳥の詩, アンインストール…
+  'love live!',
+  'ラブライブ!',
+  'ニコニコ動画組曲メドレー',
+  '儒烏風亭らでん #shorts',
+  // Release-format markers, the same class as #199's — the real title rides
+  // along as a sibling tag (MUSE / Escalate for `Original Song 3D MV`,
+  // MOON PRIDE / 色彩のブルース for `3D LIVE映像`, Departure for `Teaser`).
+  // A medley is not a song either: it has no single title to be a hub for.
+  'original song 3d mv',
+  '3d live映像',
+  'teaser',
+  'ep trailer',
+  'medley',
+  'noefure medley',
+  'area15 original song medley',
+  'ホロオリ曲メドレーver.2',
+  'ホロオリ曲メドレーver.3',
+  'ホロライブメドレー',
+  'theme song',
+  'my new song',
+  'アニメソング',
+  // Occasion / event names — descriptions of *when* a video happened.
+  '1周年記念',
+  '2周年記念',
+  '5周年',
+  'holox3周年',
+  'regloss 3d live',
+  'ホロライブ大運動会',
+  'ホロライブ歌うま大賞',
+  '有馬記念',
 ];
 
 /**
