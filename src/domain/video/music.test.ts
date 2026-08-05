@@ -129,6 +129,34 @@ describe('stripImplausibleMusicCategories (#218)', () => {
   });
 });
 
+describe('stripImplausibleMusicCategories — dance (#189)', () => {
+  it('strips `dance` from a long video with no release declaration', () => {
+    const stripped = stripImplausibleMusicCategories(['dance', 'ビビデバ'], {
+      title: '【雑談】ダンス練習しながら喋る',
+      durationMin: SONG_RELEASE_MAX_DURATION_MIN + 1,
+    });
+    expect(stripped).not.toContain('dance');
+    expect(stripped).toContain('other');
+    expect(stripped).toContain('ビビデバ');
+  });
+
+  it('keeps `dance` on a long video whose title declares 踊ってみた', () => {
+    const kept = stripImplausibleMusicCategories(['dance', 'ビビデバ'], {
+      title: '【踊ってみた】ビビデバ',
+      durationMin: SONG_RELEASE_MAX_DURATION_MIN + 30,
+    });
+    expect(kept).toEqual(['dance', 'ビビデバ']);
+  });
+
+  it('keeps `dance` on a normal-length dance cover', () => {
+    const kept = stripImplausibleMusicCategories(['dance', 'ビビデバ'], {
+      title: 'ビビデバ',
+      durationMin: SONG_RELEASE_MAX_DURATION_MIN,
+    });
+    expect(kept).toEqual(['dance', 'ビビデバ']);
+  });
+});
+
 describe('MUSIC_SLICE_CATEGORIES (#189)', () => {
   it('is the sung categories plus dance — the population every music surface reads', () => {
     expect([...MUSIC_SLICE_CATEGORIES]).toEqual(['cover', 'original', 'dance']);
