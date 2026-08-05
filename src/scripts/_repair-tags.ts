@@ -14,8 +14,8 @@
  * (population query, Gemini calls, audit file, writes).
  */
 
-import { STREAM_CATEGORIES } from '@/domain/tag/tags';
-import { isDance, musicKindOf } from '@/domain/video/music';
+import { normalizeTags, STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { musicKindOf } from '@/domain/video/music';
 
 // --------------------------------------------------------------------------
 // Candidate population (Tier 1 signals)
@@ -74,12 +74,17 @@ export type RepairChange =
   /** Same music flavor and the row already has sub-tags — kept as-is. */
   | 'music-kept-conservative'
   /**
-   * A dance cover (踊ってみた) the re-roll would de-categorize. Dance videos are
-   * a supported music display kind that lives in the slice VIA the `cover` tag,
-   * so stripping it would silently drop the whole dance facet — their vocabulary
-   * migration is #189's scope and is deferred, not applied here.
+   * A dance cover the re-extraction relabelled with the `dance` category (#189) —
+   * the sung category it wrongly carried is replaced rather than simply stripped.
    */
-  | 'dance-deferred'
+  | 'dance-recategorized'
+  /**
+   * A dance cover the re-extraction de-categorized WITHOUT emitting `dance`. The
+   * title declares 踊ってみた (and no singing), so the repair is applied
+   * deterministically instead of trusting the re-roll to have said so — otherwise
+   * the row would silently lose its place in the music slice entirely (#189).
+   */
+  | 'dance-deterministic'
   /** Both old and new are non-music — out of scope, kept as-is. */
   | 'non-music-unchanged'
   /** Old and new tag sets are identical. */
@@ -102,20 +107,28 @@ export interface RepairDecision {
 const CATEGORY_SET = new Set<string>(STREAM_CATEGORIES);
 
 /**
- * Repair-side dance signal — deliberately BROADER than the display-layer
- * `isDance` (which needs the exact 踊ってみた phrase): the smoke run showed
- * dance shorts titled with just ダンス / "Dance Cover" escaping the guard and
- * losing their category. Over-matching only defers a row (keep, no change), so
- * breadth is safe; precision is #189's job.
+ * An explicit 踊ってみた declaration in the title, with no sign of singing.
+ *
+ * Deliberately NARROW — the opposite of the broad signal this used to defer rows
+ * with. A broad match was safe when its only effect was "keep the row untouched";
+ * here the match *writes*, so it must be the high-precision phrase. 歌って(踊って)みた
+ * is a sung cover that also dances and keeps its sung category, so it is excluded.
  */
-const REPAIR_DANCE_RE = /踊ってみた|ダンス|dance/i;
+const PURE_DANCE_TITLE_RE = /踊ってみた/;
+const SUNG_TITLE_RE = /歌って/;
 
-function looksLikeDance(row: RepairCandidate): boolean {
-  return (
-    isDance({ tags: [...row.tags], title: row.title }) ||
-    REPAIR_DANCE_RE.test(row.title) ||
-    row.tags.some((tag) => REPAIR_DANCE_RE.test(tag))
-  );
+function declaresPureDance(row: RepairCandidate): boolean {
+  return PURE_DANCE_TITLE_RE.test(row.title) && !SUNG_TITLE_RE.test(row.title);
+}
+
+/**
+ * The tag set to carry sub-tags over from: `raw_tags` when the row has them (the
+ * classifier's own output), else the canonical `tags`. Mirrors the sub-tag rule
+ * further down, so a deterministic dance repair keeps the song name the row
+ * already had instead of inheriting the re-roll's.
+ */
+function preferredTagsOf(row: RepairCandidate): readonly string[] {
+  return row.rawTags.length > 0 ? row.rawTags : row.tags;
 }
 
 /** The topical (non-category) portion of a tag set, order-preserving. */
@@ -156,15 +169,29 @@ export function planTagRepair(row: RepairCandidate, extracted: readonly string[]
   }
 
   if (oldKind !== null && newKind === null) {
-    // The hardened prompt only knows SUNG releases, so it always strips `cover`
-    // from a dance video — but dance is a real music display kind whose slice
-    // membership rides on that tag. Guard it here; #189 migrates the vocabulary.
-    if (looksLikeDance(row)) {
+    // #189: the prompt now has a `dance` category, so a 踊ってみた comes back
+    // labelled rather than merely stripped of its (wrong) sung category.
+    if (extracted.includes('dance')) {
       return {
         ...base,
-        action: 'keep',
-        change: 'dance-deferred',
-        reason: 'dance cover — de-categorizing would drop the dance facet; deferred to #189',
+        action: 'apply',
+        change: 'dance-recategorized',
+        after: [...extracted],
+        reason: `re-extraction reclassified a dance cover: "${oldKind}" → "dance"`,
+      };
+    }
+    // The re-roll dropped the category without saying "dance". When the TITLE
+    // declares 踊ってみた and shows no singing, that is not a judgement call —
+    // apply the relabel deterministically rather than letting the row fall out
+    // of the music slice on an LLM omission.
+    if (declaresPureDance(row)) {
+      const after = normalizeTags(['dance', ...subTagsOf(preferredTagsOf(row))]);
+      return {
+        ...base,
+        action: 'apply',
+        change: 'dance-deterministic',
+        after,
+        reason: `title declares 踊ってみた with no singing — "${oldKind}" replaced by "dance"`,
       };
     }
     return {
@@ -258,7 +285,8 @@ export function summarizeRepairPlan(decisions: readonly RepairDecision[]): Repai
     'category-changed': 0,
     'sub-tag-gained': 0,
     'music-kept-conservative': 0,
-    'dance-deferred': 0,
+    'dance-recategorized': 0,
+    'dance-deterministic': 0,
     'non-music-unchanged': 0,
     unchanged: 0,
   };
@@ -273,4 +301,71 @@ export function summarizeRepairPlan(decisions: readonly RepairDecision[]): Repai
     kept: decisions.length - applied,
     byChange,
   };
+}
+
+// --------------------------------------------------------------------------
+// Replaying an audited plan
+// --------------------------------------------------------------------------
+
+/** One row to write, taken from an audited plan file. */
+export interface PlannedWrite {
+  id: string;
+  tags: string[];
+}
+
+export interface PlanSelection {
+  writes: PlannedWrite[];
+  /** Ids the operator excluded after auditing (kept for the run log). */
+  excluded: string[];
+  /** Entries that were not applicable (kept, or malformed) — counted, never written. */
+  skipped: number;
+}
+
+/**
+ * Select the writes from an audited plan file.
+ *
+ * Replaying a stored plan — rather than re-running the classifier at apply time — is what
+ * makes the audit meaningful: the rows written are **exactly** the ones reviewed, not a
+ * fresh re-roll that may have drifted. It is also the only way to finish a sweep whose
+ * planning run hit the daily Gemini quota, since replay costs zero API calls.
+ *
+ * Malformed entries are skipped rather than trusted: this reads a file, and a plan that has
+ * been hand-edited into the wrong shape must not write anything.
+ */
+export function selectPlannedWrites(
+  decisions: readonly unknown[],
+  options: { excludeIds?: readonly string[] } = {},
+): PlanSelection {
+  const exclude = new Set(options.excludeIds ?? []);
+  const writes: PlannedWrite[] = [];
+  const excluded: string[] = [];
+  let skipped = 0;
+
+  for (const entry of decisions) {
+    if (entry === null || typeof entry !== 'object') {
+      skipped += 1;
+      continue;
+    }
+    const decision = entry as Partial<RepairDecision>;
+    if (decision.action !== 'apply') {
+      skipped += 1;
+      continue;
+    }
+    if (
+      typeof decision.id !== 'string' ||
+      !Array.isArray(decision.after) ||
+      decision.after.length === 0 ||
+      !decision.after.every((tag): tag is string => typeof tag === 'string')
+    ) {
+      skipped += 1;
+      continue;
+    }
+    if (exclude.has(decision.id)) {
+      excluded.push(decision.id);
+      continue;
+    }
+    writes.push({ id: decision.id, tags: [...decision.after] });
+  }
+
+  return { writes, excluded, skipped };
 }

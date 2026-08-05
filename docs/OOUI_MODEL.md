@@ -247,7 +247,7 @@ user-facing copy use them and nothing else.
 | --- | --- | --- |
 | **Talent** | oshi, singer, host, member | `oshi` may appear in *copy* addressed to the fan ("your oshi"), never as an identifier. `hostId` stays in the DB/ingestion layer. |
 | **Video** | stream, upload, clip | `Stream` remains the DB table and ingestion type name only. A UI symbol named `Stream*` is a bug after Phase 3. |
-| **Song** | track, music, cover | A *cover* is a Video that belongs to a Song, not a separate object. `music` survives only as the URL segment and section name. |
+| **Song** | track, music, cover | A *cover* is a Video that belongs to a Song, not a separate object. `music` survives only as the URL segment and section name. A **dance cover** (踊ってみた) belongs to the Song too — it is a performance *of* it — so it appears in the Song's lineage with its own badge, while `/music`'s catalog list (songs *as sung*) leaves it out (#189). |
 | **Branch** | region, group | `Generation` is the sub-unit and is a label, not an object. |
 | **Tag** | game, category, theme | Tags have kinds (game / category / theme); the object is `Tag`. |
 

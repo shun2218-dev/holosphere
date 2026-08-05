@@ -13,6 +13,26 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **The tag-repair harness relabels existing 踊ってみた rows** (#189, part 2 of 2).
+  With `dance` in the vocabulary, the re-classification harness stops deferring
+  dance covers (the #203 sweep parked them under a `dance-deferred` verdict) and
+  now writes the correction: the re-extraction's `dance` category replaces the
+  sung one it wrongly carried. When the re-roll drops the sung category *without*
+  saying "dance", but the title declares 踊ってみた with no sign of singing, the
+  relabel is applied **deterministically** — otherwise an LLM omission would drop
+  the row out of the music slice entirely. That deterministic rule is narrow on
+  purpose: the old broad dance signal (ダンス, "dance cover", any dance-ish tag)
+  was safe only while its outcome was "change nothing"; a rule that writes has to
+  be high-precision, so it requires the exact 踊ってみた phrase. A new
+  `--tier dance` population targets the sweep at rows that declare a dance rather
+  than re-running the whole ~5.7k tier-1 population the #203 sweep already settled.
+  The harness also gained **`--apply-plan <file>`**, which writes an audited plan
+  verbatim with zero classifier calls. Until now `--apply` re-ran the
+  classification, so what landed was a fresh re-roll rather than the rows that
+  were reviewed — and a sweep that exhausted the daily Gemini quota mid-run could
+  not be applied at all. Replaying the audited file fixes both, and
+  `--exclude-ids` carries the audit's veto list.
+
 - **`dance` is a stream category, and 踊ってみた stops claiming to be a sung cover**
   (#189, part 1 of 2). The classifier's vocabulary had no dance category, so a
   踊ってみた was labelled `cover` — measured on the corpus, **1,034 of the music

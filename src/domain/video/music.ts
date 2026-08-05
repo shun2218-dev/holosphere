@@ -220,13 +220,28 @@ export function hasTitleMusicSignal(title: string): boolean {
   return TITLE_MUSIC_SIGNAL_RE.test(title);
 }
 
-const MUSIC_CATEGORY_SET: ReadonlySet<string> = new Set(MUSIC_CATEGORIES);
+/**
+ * True when a title self-announces a *released performance* — a sung release (above) or an
+ * explicit 踊ってみた. Used by the duration guard so a long video that plainly declares what
+ * it is keeps its category, while a long one that only smells musical does not (#189).
+ */
+function hasTitleReleaseSignal(title: string): boolean {
+  return hasTitleMusicSignal(title) || DANCE_TITLE_MARKER.test(title);
+}
+
+/**
+ * The categories the duration guard polices. `dance` joins the sung pair (#189): a released
+ * dance cover is a single song's worth of video too, so a long one is a *stream* about dancing
+ * rather than a release, and letting it in would mint song hubs out of dance streams. Its
+ * release signal is the 踊ってみた declaration, added to the title-signal check below.
+ */
+const MUSIC_CATEGORY_SET: ReadonlySet<string> = new Set([...MUSIC_SLICE_CATEGORIES]);
 const STREAM_CATEGORY_SET: ReadonlySet<string> = new Set(STREAM_CATEGORIES);
 
 /**
  * Deterministic backstop for the LLM classifier (#218): a video longer than
  * {@link SONG_RELEASE_MAX_DURATION_MIN} whose title does NOT self-announce a
- * release cannot be a `cover`/`original` — the classifier latches onto song
+ * release cannot be a `cover`/`original`/`dance` — the classifier latches onto song
  * streaming-service links in description boilerplate and mislabels ordinary
  * live streams. Strips the music categories from such a tag set (leaving all
  * other tags intact) and falls back to `other` when no main category remains,
@@ -239,7 +254,7 @@ export function stripImplausibleMusicCategories(
 ): string[] {
   if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
   if (video.durationMin <= SONG_RELEASE_MAX_DURATION_MIN) return [...tags];
-  if (hasTitleMusicSignal(video.title)) return [...tags];
+  if (hasTitleReleaseSignal(video.title)) return [...tags];
 
   const stripped = tags.filter((tag) => !MUSIC_CATEGORY_SET.has(tag));
   if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(tag))) stripped.push('other');
