@@ -44,11 +44,13 @@ test.describe('Talents — activity view', () => {
     await expect(page.getByTestId('talent-view-switch')).toBeVisible();
   });
 
-  // The dashboard heatmap is now backed by the `activity_heatmap` snapshot (UI_SPEC
-  // §3.4), which is stream-volume only, so it has no live-minutes toggle when the
-  // snapshot is present. The toggle (in-memory fallback path) stays covered by the
-  // component unit test + Storybook story, which are deterministic regardless of
-  // whether the analytics snapshot exists in the environment's database.
+  // Every board here is snapshot-backed (#190): the heatmap, the branch matrix and the
+  // leaderboard all read precomputed rows, and none of them derives from `streams` at
+  // request time any more — so this page never shows the heatmap's live-minutes toggle,
+  // which only exists for a stream-derived grid. That toggle stays covered by the
+  // component unit test + its Storybook story, which are deterministic regardless of what
+  // the environment's database contains. CI runs `refresh-analytics.ts` after seeding, so
+  // the boards below are populated rather than showing their empty states.
 
   test('the view switch moves between presentations without leaving the collection', async ({
     page,
