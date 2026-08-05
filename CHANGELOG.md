@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-08-06
+
 ### Fixed
 
 - **A song fragment is not a release — and everything else about a clip is**
@@ -1337,7 +1339,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1
 [1.19.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.0
 [1.18.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.1
 [1.18.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.0
