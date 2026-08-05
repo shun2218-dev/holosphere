@@ -59,6 +59,15 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('promotional BOILERPLATE, not');
   });
 
+  it('rules out song fragments while keeping raw/alternate-angle takes (#280)', () => {
+    expect(prompt).toContain('whether they perform the WHOLE song');
+    expect(prompt).toContain('サビだけ');
+    // Both halves matter: stating only the exclusion makes the model sweep in
+    // the neighbouring formats, which are ~150 real performances.
+    expect(prompt).toContain('do NOT make it a fragment');
+    expect(prompt).toContain('推しカメラ / FanCam');
+  });
+
   it('demands the official song title as the sub-tag — never a lyric (#201)', () => {
     expect(prompt).toContain("the song's OFFICIAL TITLE");
     expect(prompt).toContain('NEVER a lyric line');

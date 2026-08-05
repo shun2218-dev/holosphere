@@ -13,6 +13,29 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **A song fragment is not a release — and everything else about a clip is**
+  (#280). Since the #203 sweep, an unratified rule had been applied by hand:
+  "casual clips (サビだけ / 生歌 / MIXなし / 切り抜き / FanCam / 推しカメラ /
+  一発撮り) should not be `cover`/`original`". Measured against production before
+  formalising it, that rule was far too wide: 推しカメラ and FanCam (72 + 24
+  videos) are one performer's camera angle on a live, 生歌 (56) is the 「◯日後に
+  3D化」 shorts singing the whole song unmixed, 一発撮り (13) is the THE FIRST
+  TAKE format, and 公式切り抜き (14) is an official cut of a live performance —
+  **~150 real performances**, differing only in how the audio was finished or
+  which camera shot it. The catalog already separates all of them by the Shorts
+  facet, since they are ≤1 minute.
+  So the ruling is now "did they perform the **whole song**", not "is it a
+  polished release", and only 「サビだけ」/「サビのみ」 says out loud that they did
+  not. The prompt states **both** halves — writing only the exclusion makes the
+  model sweep in the neighbours — and a deterministic guard
+  (`stripFragmentMusicCategories`) enforces the fragment half, because the
+  failure that started this was the classifier labelling videos *of the same
+  series* inconsistently, which a prompt cannot fix. The fragment declaration
+  outranks a release declaration: 「サビだけ歌ってみた」 claims both, and the
+  fragment is the more specific fact. Both deterministic guards now run from one
+  entry point (`applyMusicCategoryGuards`) so a future ingestion path cannot pick
+  up one and miss the other.
+
 - **Work names, medleys and event names stop posing as songs** (#278, the fourth
   song-stoplist wave after #199/#209/#211). A *work* name is the worst kind of
   fake hub: it does not merely fail to be a song, it merges different songs into
