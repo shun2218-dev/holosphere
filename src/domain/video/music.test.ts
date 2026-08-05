@@ -575,6 +575,71 @@ describe('song-tag stoplist', () => {
       'Lost my music',
     ]);
   });
+
+  // #278 — a WORK name is the worst kind of fake hub: it does not merely fail
+  // to be a song, it merges different songs into one "song".
+  it('stops work and series names, leaving the sibling title (#278)', () => {
+    expect(
+      songTagsOf(makeVideo({ tags: ['cover', 'Love Live!', '愛♡スクリ〜ム!'] }), stoplist),
+    ).toEqual(['愛♡スクリ〜ム!']);
+    expect(songTagsOf(makeVideo({ tags: ['dance', 'ラブライブ!'] }), stoplist)).toEqual([]);
+    expect(
+      songTagsOf(makeVideo({ tags: ['cover', '鳥の詩', 'ニコニコ動画組曲メドレー'] }), stoplist),
+    ).toEqual(['鳥の詩']);
+    expect(
+      songTagsOf(
+        makeVideo({ tags: ['cover', 'すみれSeptemberLove', '儒烏風亭らでん #shorts'] }),
+        stoplist,
+      ),
+    ).toEqual(['すみれSeptemberLove']);
+  });
+
+  it('stops the remaining release-format and medley markers (#278)', () => {
+    expect(
+      songTagsOf(makeVideo({ tags: ['original', 'MUSE', 'Original Song 3D MV'] }), stoplist),
+    ).toEqual(['MUSE']);
+    expect(
+      songTagsOf(makeVideo({ tags: ['cover', '色彩のブルース', '3D LIVE映像'] }), stoplist),
+    ).toEqual(['色彩のブルース']);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'Way 2 U', 'Teaser'] }), stoplist)).toEqual([
+      'Way 2 U',
+    ]);
+    // A medley has no single title, so it mints no hub — songless is correct.
+    expect(songTagsOf(makeVideo({ tags: ['original', 'medley'] }), stoplist)).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'NoeFure Medley'] }), stoplist)).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['dance', 'ホロライブメドレー'] }), stoplist)).toEqual([]);
+  });
+
+  it('stops occasion and event names (#278)', () => {
+    expect(songTagsOf(makeVideo({ tags: ['original', '1周年記念'] }), stoplist)).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['original', 'holoX3周年', 'アニメ'] }), stoplist)).toEqual(
+      [],
+    );
+    expect(songTagsOf(makeVideo({ tags: ['cover', 'ReGLOSS 3D LIVE'] }), stoplist)).toEqual([]);
+    expect(songTagsOf(makeVideo({ tags: ['dance', '有馬記念'] }), stoplist)).toEqual([]);
+  });
+
+  it('does not stop the real songs those words resemble (#278 exact match)', () => {
+    // Every one of these is a genuine release audited against the corpus; the
+    // list stops entries containing "SONG"/"DANCE"/"FES"/"LIVE", so exactness
+    // is what keeps them intact.
+    for (const song of [
+      'ENDLESS FES',
+      'Live Again',
+      'Midnight Song',
+      'Dance Past Midnight',
+      'POKÉDANCE',
+      'YONA YONA DANCE',
+      'SUNNY DAY SONG',
+      'HAACHAMA COOKING SONG',
+      'やる気出ないソング',
+      'シュガーソングとビターステップ',
+      'ハンマーソングと痛みの塔',
+      'ラムのラブソング',
+    ]) {
+      expect(songTagsOf(makeVideo({ tags: ['cover', song] }), stoplist)).toEqual([song]);
+    }
+  });
 });
 
 describe('paginate (generic)', () => {

@@ -13,6 +13,24 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **Work names, medleys and event names stop posing as songs** (#278, the fourth
+  song-stoplist wave after #199/#209/#211). A *work* name is the worst kind of
+  fake hub: it does not merely fail to be a song, it merges different songs into
+  one. `Love Live!` (10 videos) held 愛♡スクリ〜ム！, 輝夜の城で踊りたい,
+  それは僕たちの奇跡, START:DASH!!, Hello,星を数えて and もぎゅっと"love"で接近中!
+  as a single "song"; `ニコニコ動画組曲メドレー` (9) held 鳥の詩, アンインストール,
+  ハレ晴レユカイ and the rest of a cover series. Stopped alongside them: the
+  release-format leftovers (`Original Song 3D MV`, `3D LIVE映像`, `Teaser`,
+  `EP Trailer`, `儒烏風亭らでん #shorts`), medleys — which have no single title to
+  be a hub for — and occasion names (`1周年記念`, `holoX3周年`, `ReGLOSS 3D LIVE`,
+  `ホロライブ大運動会`, `有馬記念`). Audited against production: 58 videos lose a
+  bogus song tag and 32 end up with no hub at all, every one of them a video whose
+  real title exists only in its YouTube title — no hub beats a hub that merges six
+  different songs. Matching stays **exact**, which is what keeps the real
+  `ENDLESS FES`, `Live Again`, `POKÉDANCE`, `SUNNY DAY SONG` and the whole
+  「…ソング」 family intact despite the list stopping entries that contain those
+  same words.
+
 - **A hard-cap Gemini 429 now says WHICH hard cap it is** (#276). Both the
   scheduler's failure line and the backfill harnesses reported every
   non-retryable 429 as "the Gemini daily quota looks exhausted". On 2026-08-05 the
