@@ -297,11 +297,19 @@ through a release branch:
 2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated
    **Unreleased** entries in [`CHANGELOG.md`](CHANGELOG.md) under the new
    version heading. Commit as `chore(release): vX.Y.Z`.
-3. PR `release/vX.Y.Z` → `main`; merge once CI is green. Vercel deploys
-   production from the merge.
-4. Tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes come
+3. PR `release/vX.Y.Z` → `main`.
+4. **If the release carries migrations** (`git diff --name-only main...release/vX.Y.Z
+   -- drizzle/` is non-empty): with the release branch checked out and CI green,
+   apply them to production Neon with `npm run db:migrate:prod` **before**
+   merging. The merge deploys immediately, so a schema applied afterwards leaves
+   a window where the new code meets the old schema.
+5. Merge once CI is green. Vercel deploys production from the merge; then
+   smoke-check it — load each new surface, and `curl -I` any new or retired route
+   (a browser follows redirects, so it cannot tell you a 308 came back as a 200).
+   Derived tables filled by a nightly job are empty until that job runs.
+6. Tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes come
    from the changelog section.
-5. After confirming production is healthy, PR the release branch back into
+7. After confirming production is healthy, PR the release branch back into
    `develop` so the version bump and changelog land there too.
 
 Day to day, every PR into `develop` that changes behavior should add a line

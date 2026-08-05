@@ -34,6 +34,21 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   CI now runs the analytics job after seeding, so a rollup that throws — or writes a
   payload the read layer would reject — fails the build instead of quietly emptying
   a dashboard in production.
+- **The release flow now applies production migrations and smoke-checks the
+  deploy** (#197). v1.14.0 shipped `music_songs` without applying migration
+  0018 to production Neon, and the Music page threw `relation "music_songs" does
+  not exist` — because `docs/WORKFLOW_RULES.md` §3 had no step that applied
+  migrations; it relied on a hand-written note in each release's summary. §3 now
+  inventories the release's migrations (`git diff --name-only main...release/… --
+  drizzle/`), applies them with `npm run db:migrate:prod` **before** the merge
+  (additive schema is backward compatible with the code already deployed, so
+  applying first removes the window where new code meets an old schema; a
+  destructive change gets the two-release expand/contract treatment instead),
+  and requires a production smoke check afterwards — including a raw `curl -I`
+  for new or retired routes, the check that caught the v1.18.1 redirect bug.
+  Derived tables that a nightly job fills are called out explicitly: they are
+  empty right after the migration, so the generating script is run once or the
+  next cron run is awaited, and the release notes say which.
 
 ## [1.18.1] - 2026-08-04
 

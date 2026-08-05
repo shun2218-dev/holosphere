@@ -208,23 +208,87 @@ Make the documentation match the **current implementation** before shipping:
 - Update `CHANGELOG.md` with the notable changes for this version.
 - Update `README.md` (and any affected docs) so they reflect reality.
 
-### 3.3 Open the release PR into `main`
+### 3.3 Inventory the migrations in this release
+
+List the migrations that this release adds on top of what is already on `main`:
+
+```bash
+git diff --name-only main...release/vX.Y.Z -- drizzle/
+```
+
+If the list is non-empty, the release **carries a schema change** and §3.5 is
+mandatory. Note the migration numbers and the objects they create in the release
+PR body (e.g. "0018 — `music_songs`, `streams_music_recent_idx`"), and say which
+of them are **derived tables** that a nightly job fills (see §3.6).
+
+### 3.4 Open the release PR into `main`
 
 ```bash
 gh pr create \
   --base main \
   --head release/vX.Y.Z \
   --title "chore(release): vX.Y.Z" \
-  --body "Release vX.Y.Z. See CHANGELOG.md for details."
+  --body "Release vX.Y.Z. See CHANGELOG.md for details.
+
+## Migrations
+<the §3.3 inventory, or 'none'>"
 ```
 
-### 3.4 Merge once CI passes
+### 3.5 Apply the migrations to production Neon — **before merging**
 
-- Wait for **CI / tests to pass** (the `verify` workflow is the real gate).
-- Thorough review already happened during the feature phase, so the release PR
-  is primarily a gate for CI and the docs/version bump — merge it once green.
+> **Mandatory when §3.3 found any migration.** Vercel deploys `main`, so the
+> moment the release PR merges the new code is live. If the schema is not there
+> yet, production throws `relation "…" does not exist` (Postgres 42P01) — this is
+> exactly how v1.14.0 broke the Music page.
 
-### 3.5 Tag & publish the GitHub Release
+Wait for CI to go green, then apply **with `release/vX.Y.Z` checked out** —
+drizzle-kit reads the migration files from the working tree, so applying from
+`develop` or `main` would run a different set:
+
+```bash
+git switch release/vX.Y.Z
+npm run db:migrate:prod   # ENV_FILE=.env.production drizzle-kit migrate
+```
+
+- drizzle-kit tracks what is already applied, so only the unapplied migrations run.
+- **Apply before the merge, not after.** Our migrations are additive (new tables,
+  new columns, new indexes), and additive schema is backward compatible with the
+  code currently deployed — applying first removes the window in which new code
+  meets an old schema.
+- A **destructive** change (drop / rename / narrowing type change) must NOT be
+  applied this way. Split it across two releases (expand → migrate → contract) so
+  neither the old nor the new code ever sees a schema it cannot read.
+- Production DB writes are **not** a standing permission: the operator runs this
+  command, or approves it explicitly, for each release.
+
+### 3.6 Merge, then smoke-check production
+
+- Merge once **CI is green** and §3.5 is done. Thorough review already happened
+  during the feature phase, so the release PR is primarily a gate for CI, the
+  docs/version bump, and the migration.
+- After the Vercel deploy finishes, **hit production once for every new surface**
+  and confirm the schema and routing are real — do not trust the preview or a
+  local run:
+
+```bash
+# New table / column: load the page that reads it and check for 42P01.
+curl -sS -o /dev/null -w '%{http_code}\n' https://<prod-host>/ja/music
+
+# New or retired route: check the RAW response, not the browser's final page —
+# a browser follows a redirect, so a prerendered 200 that should have been a 308
+# is invisible to it (and to e2e). See the v1.18.1 entry in CHANGELOG.md.
+curl -sSI https://<prod-host>/<retired-path> | head -3
+```
+
+- **Derived tables** — the ones a nightly job fills (`music_songs`,
+  `analytics_snapshots`, `talent_*` rollups) — are **empty right after the
+  migration**. Either run the generating script once against production
+  (e.g. `ENV_FILE=.env.production npx tsx src/scripts/refresh-analytics.ts`) or
+  wait for the next scheduled GitHub Actions run, and say which you chose in the
+  release notes. A page reading an empty derived table renders as "no data", not
+  as an error — so an empty smoke check is **not** proof that the job ran.
+
+### 3.7 Tag & publish the GitHub Release
 
 ```bash
 git tag vX.Y.Z
@@ -235,7 +299,7 @@ gh release create vX.Y.Z \
   --notes "<release notes — typically the CHANGELOG section for this version>"
 ```
 
-### 3.6 Sync `develop` and clean up
+### 3.8 Sync `develop` and clean up
 
 - Merge the release branch **back into `develop`** so the version bump and any
   release-time fixes are not lost.
@@ -258,6 +322,10 @@ git branch -d <merged-branch>              # delete local
 - [ ] Every new/changed UI component has a `*.stories.tsx` covering populated, empty, and edge-case states (CI `test:stories` gate)
 - [ ] Strict Lead Engineer self-review passed (≤ 3 iterations, else ask the operator)
 - [ ] Release: version bumped, `CHANGELOG.md` / `README.md` updated
+- [ ] Release: migrations inventoried (`git diff --name-only main...release/… -- drizzle/`) and listed in the PR body
+- [ ] Release: `npm run db:migrate:prod` applied to production Neon **before** the merge (or "no migrations" confirmed)
 - [ ] Release PR into `main` merged after CI passes
+- [ ] Release: production smoke-checked after deploy (new surfaces load; raw `curl -I` for new/retired routes)
+- [ ] Release: derived tables populated (generating script run once, or next cron run awaited — stated in the notes)
 - [ ] Tag pushed and GitHub Release published
 - [ ] `develop` re-synced and merged branches deleted
