@@ -107,9 +107,13 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
   const name = localizedTalentName(talent, locale);
   const talentVideos = talentMusicOf(catalog.videos, talentId);
 
-  // Discography facts (all attributed videos, before any view filtering).
+  // Discography facts (all attributed videos, before any view filtering). Counted explicitly
+  // per kind rather than as "everything else is an original": since #189 the slice also holds
+  // 踊ってみた, which is neither, and subtracting would have silently inflated the originals.
   const coverCount = talentVideos.filter((video) => musicKindOf(video.tags) === 'cover').length;
-  const originalCount = talentVideos.length - coverCount;
+  const originalCount = talentVideos.filter(
+    (video) => musicKindOf(video.tags) === 'original',
+  ).length;
 
   // The default view (Shorts/karaoke excluded) drives both the TOP 5 and the
   // song-history milestone arc — a #shorts clip should never be the "debut".

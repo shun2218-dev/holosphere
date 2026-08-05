@@ -8,7 +8,7 @@ import type { GrowthSeries } from '@/domain/talent/growth';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
-import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/video/music';
+import { MUSIC_SLICE_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
@@ -709,7 +709,7 @@ export async function getTalentMusicTeaser(talentId: string): Promise<TalentMusi
 
   const where = and(
     eq(streams.hostId, talentId),
-    arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]),
+    arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]),
   );
   const [countRows, latestRows] = await Promise.all([
     db.select({ n: count() }).from(streams).where(where),
@@ -820,7 +820,7 @@ export async function getMusicCatalog(): Promise<MusicCatalog> {
   cacheLife('hours');
   cacheTag(STREAMS_TAG, MUSIC_TAG);
 
-  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]);
+  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]);
 
   const [rows, participantRows] = await Promise.all([
     db

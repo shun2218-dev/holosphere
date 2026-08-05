@@ -13,6 +13,27 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **`dance` is a stream category, and 踊ってみた stops claiming to be a sung cover**
+  (#189, part 1 of 2). The classifier's vocabulary had no dance category, so a
+  踊ってみた was labelled `cover` — measured on the corpus, **1,034 of the music
+  slice's 4,629 videos (22%) are dance covers**, and only a third of them carried
+  even a `dance` sub-tag. The display layer papered over it with a title
+  heuristic (#185/#187). Now `dance` is a first-class category: a pure dance
+  cover is `dance` alone, and a video where the talent sings *and* dances
+  (歌って踊ってみた) carries both `cover` and `dance`.
+  The music **slice** — the population `/music`, the song hub and the nightly
+  `music_songs` rollup read — widens to `cover ∪ original ∪ dance`
+  (`MUSIC_SLICE_CATEGORIES`, **migration 0020** widens the matching partial
+  index), so a dance cover stays in its song's lineage with a 踊ってみた badge
+  while `/music`'s catalog list still excludes it: the list is about songs as
+  sung. The per-song counters now describe sung versions only, and a talent's
+  discography counts originals explicitly rather than as "everything that isn't
+  a cover" — which would have counted dance videos as originals.
+  Existing rows are unchanged by this half; the backfill that relabels them
+  follows.
+
+### Changed
+
 - **The talent growth chart reads a precomputed rollup instead of sorting the
   unbounded history table** (#190). `getTalentGrowth` ran
   `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`

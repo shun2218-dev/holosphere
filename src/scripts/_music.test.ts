@@ -14,7 +14,7 @@ import {
 
 /** The category tags are always stoplisted (they are formats, not song names) — plus any extra. */
 function stoplistOf(...extra: string[]): ReadonlySet<string> {
-  return new Set(['cover', 'original', ...extra].map(normalizeForSearch));
+  return new Set(['cover', 'original', 'dance', ...extra].map(normalizeForSearch));
 }
 
 /** Build a music video with sensible defaults; `participantIds` defaults to just the host. */
@@ -201,6 +201,36 @@ function song(songKey: string, videoIds: string[], startedAt: string): MusicSong
     })),
   };
 }
+
+describe('groupMusicSongs — dance versions (#189)', () => {
+  it('counts a dance version in the group without calling it a sung cover', () => {
+    const [song] = groupMusicSongs(
+      [
+        video({ videoId: 'sung', tags: ['cover', 'フォニイ'] }),
+        video({ videoId: 'danced', hostId: 'marine', tags: ['dance', 'フォニイ'] }),
+      ],
+      stoplistOf(),
+    );
+
+    // The dance version is part of the song's lineage…
+    expect(song.videoCount).toBe(2);
+    expect(song.talentCount).toBe(2);
+    expect(song.videos.map((ref) => ref.kind).sort()).toEqual(['cover', 'dance']);
+    // …but the sung counters describe SUNG versions only, so it is in neither.
+    expect(song.coverCount).toBe(1);
+    expect(song.originalCount).toBe(0);
+  });
+
+  it('counts a sung-and-danced version (cover + dance) as the sung cover it is', () => {
+    const [song] = groupMusicSongs(
+      [video({ videoId: 'both', tags: ['cover', 'dance', 'フォニイ'] })],
+      stoplistOf(),
+    );
+
+    expect(song.coverCount).toBe(1);
+    expect(song.videos[0].kind).toBe('cover');
+  });
+});
 
 describe('buildMusicRankings', () => {
   const NOW = '2026-07-19T00:00:00.000Z';

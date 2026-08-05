@@ -34,6 +34,11 @@ describe('normalizeTags', () => {
     expect(normalizeTags(['Minecraft', 'minecraft', 'MINECRAFT'])).toEqual(['other', 'Minecraft']);
   });
 
+  it('keeps `dance` as a category and pairs it with `cover` for 歌って踊ってみた (#189)', () => {
+    expect(normalizeTags(['dance', 'オドループ'])).toEqual(['dance', 'オドループ']);
+    expect(normalizeTags(['cover', 'dance', 'ray'])).toEqual(['cover', 'dance', 'ray']);
+  });
+
   it('strips a talent’s own id passed via selfIds', () => {
     expect(normalizeTags(['game', 'pekora'], ['pekora'])).toEqual(['game']);
   });
