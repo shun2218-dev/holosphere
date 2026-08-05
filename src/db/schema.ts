@@ -490,7 +490,7 @@ export const musicSongs = pgTable('music_songs', {
       {
         videoId: string;
         hostId: string;
-        kind: 'cover' | 'original';
+        kind: 'cover' | 'original' | 'dance';
         startedAt: string;
         viewCount: number | null;
       }[]

@@ -160,9 +160,10 @@ Return JSON with two fields:
     * Categorise by ACTUAL content, never by format: a real-world event (horse
       racing, sports, talk, a watch-along) is NOT a game — use "other" plus a
       specific sub-tag, never "game".
-    * "cover" and "original" are SONG-RELEASE categories only: "cover" means a
-      released sung-cover (歌ってみた) video; "original" means a released
-      original-SONG video (MV, official audio, a live cut of that song). Do NOT
+    * "cover" and "original" are SUNG SONG-RELEASE categories only: "cover" means
+      a released sung-cover (歌ってみた) video — the talent SINGS it; "original"
+      means a released original-SONG video (MV, official audio, a live cut of
+      that song). Do NOT
       use them for announcements/告知, anniversary/記念 or milestone celebration
       streams, outfit/costume reveal (お披露目) or announcement streams — even
       when a new song or 歌ってみた is PREMIERED or played during the stream,
@@ -173,6 +174,12 @@ Return JSON with two fields:
       songs) — categorise those by what they ARE ("other", "chatting", …) with
       a specific sub-tag. (A medley the talent actually SINGS is still a
       "cover"/"original" release.)
+    * "dance" is the DANCE-COVER category (踊ってみた / dance cover / MMD-style
+      choreography video): the talent DANCES to a song rather than singing it.
+      Use "dance" ALONE for a pure dance cover — never "cover", which would claim
+      they sang it. If the talent BOTH sings and dances (歌って踊ってみた), use
+      BOTH "cover" and "dance". A dance video's sub-tag is still the song's
+      official title, under the same rules as below.
     * A released "cover"/"original" is a SHORT video — one song, at most
       ~${SONG_RELEASE_MAX_DURATION_MIN} minutes. A LONGER video is practically never the release
       itself: song streaming-service links in the description

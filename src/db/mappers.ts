@@ -36,7 +36,7 @@ import {
   type StreamKind,
   type Talent,
 } from '@/domain/types';
-import type { MusicVideo } from '@/domain/video/music';
+import type { MusicDisplayKind, MusicVideo } from '@/domain/video/music';
 
 const TERM_LANGS: ReadonlySet<string> = new Set<TermLang>(['ja', 'en', 'id', 'other']);
 
@@ -719,8 +719,8 @@ export function toMusicVideo(row: MusicVideoRow, participantIds: readonly string
 export interface SongVideoRef {
   videoId: string;
   hostId: string;
-  /** `'cover' | 'original'` — the music category, not the solo/collab `StreamKind`. */
-  kind: 'cover' | 'original';
+  /** `'cover' | 'original' | 'dance'` — the music display kind, not the solo/collab `StreamKind`. */
+  kind: MusicDisplayKind;
   startedAt: string;
   viewCount: number | null;
 }
@@ -762,7 +762,7 @@ function toSongVideoRef(value: unknown): SongVideoRef | null {
   if (
     typeof v.videoId !== 'string' ||
     typeof v.hostId !== 'string' ||
-    (v.kind !== 'cover' && v.kind !== 'original') ||
+    (v.kind !== 'cover' && v.kind !== 'original' && v.kind !== 'dance') ||
     typeof v.startedAt !== 'string' ||
     (v.viewCount !== null && typeof v.viewCount !== 'number')
   ) {

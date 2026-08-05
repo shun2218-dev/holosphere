@@ -90,7 +90,7 @@ import { ANALYTICS_TAG } from '@/db/tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
 import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
-import { buildSongTagStoplist, MUSIC_CATEGORIES } from '@/domain/video/music';
+import { buildSongTagStoplist, MUSIC_SLICE_CATEGORIES } from '@/domain/video/music';
 import { KNOWN_SERIES } from '@/ingestion/tags';
 
 import {
@@ -735,7 +735,7 @@ async function fetchFandomPulseInputs(db: Db): Promise<FandomPulseVideo[]> {
  * view count stays `null`. Participants are unioned with the host so the talent count spans everyone.
  */
 async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
-  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]);
+  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]);
   const [rows, participantRows] = await Promise.all([
     db
       .select({
@@ -792,14 +792,14 @@ type RawMusicHistoryRow = {
  * {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per video into {@link GrowthSample} lists for the rising
  * boards ({@link buildMusicRankings} → `buildGrowthSeries`). Same bounded shape as the other windowed
  * boards — a per-video `row_number` cap on the `(video_id, captured_at)` PK index — but scoped to the
- * `cover`/`original` slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays
- * `null`. The `ARRAY['cover','original']` predicate mirrors {@link MUSIC_CATEGORIES} and the partial
- * index in migration 0018.
+ * music slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
+ * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
+ * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
  */
 async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
     WITH music AS (
-      SELECT id FROM streams WHERE tags && ARRAY['cover','original']::text[]
+      SELECT id FROM streams WHERE tags && ARRAY['cover','original','dance']::text[]
     ),
     ranked AS (
       SELECT
@@ -844,7 +844,7 @@ async function fetchMusicObservationStart(db: Db): Promise<string | null> {
     SELECT min(h.captured_at) AS observation_start
     FROM video_stats_history h
     JOIN streams s ON s.id = h.video_id
-    WHERE s.tags && ARRAY['cover','original']::text[]
+    WHERE s.tags && ARRAY['cover','original','dance']::text[]
   `);
   const value = result.rows[0]?.observation_start ?? null;
   return value === null ? null : new Date(value).toISOString();
