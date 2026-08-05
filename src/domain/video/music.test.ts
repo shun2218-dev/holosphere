@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Talent } from '../types';
 import {
+  applyMusicCategoryGuards,
   buildFacetCounts,
   buildSongTagStoplist,
   DANCE_FORMAT_TAGS,
@@ -21,6 +22,7 @@ import {
   SONG_RELEASE_MAX_DURATION_MIN,
   songDisplayKindOf,
   songTagsOf,
+  stripFragmentMusicCategories,
   stripImplausibleMusicCategories,
 } from './music';
 
@@ -154,6 +156,72 @@ describe('stripImplausibleMusicCategories — dance (#189)', () => {
       durationMin: SONG_RELEASE_MAX_DURATION_MIN,
     });
     expect(kept).toEqual(['dance', 'ビビデバ']);
+  });
+});
+
+describe('stripFragmentMusicCategories (#280)', () => {
+  it('strips the music categories from a declared chorus-only fragment', () => {
+    expect(
+      stripFragmentMusicCategories(['cover', '3d', 'SUPER DUPER'], {
+        title: '#SUPER DUPER サビだけ歌ってみた！ #shorts',
+      }),
+    ).toEqual(['3d', 'SUPER DUPER']);
+    expect(stripFragmentMusicCategories(['dance'], { title: 'サビのみ踊ってみた' })).toEqual([
+      'other',
+    ]);
+  });
+
+  it('lets the fragment declaration outrank a release declaration', () => {
+    // The title claims BOTH 歌ってみた and サビだけ; the fragment is the more
+    // specific fact, so it wins — otherwise every fragment escapes via 歌ってみた.
+    const stripped = stripFragmentMusicCategories(['cover'], {
+      title: '#bvdiz サビだけ歌ってみた！ #shorts',
+    });
+    expect(stripped).toEqual(['other']);
+  });
+
+  // The ruling: the line is "did they perform the WHOLE song", not "is it a
+  // polished release". These ~150 production videos are real performances.
+  it('keeps releases whose audio or camera is merely unusual', () => {
+    const keeps: string[] = [
+      '【一発撮りで歌ってみた】MIXなし!!シンメトリー #Shorts',
+      '【40日後に3D化の夢を叶えたい🎶】マリーゴールド 生歌で歌ってみた',
+      '「My Soul, Your Beats!」歌って踊ってみた🪽推しカメラver',
+      '【公式切り抜き】POLKATIC FINALE／Live Cover Clip Ver.【ねぽらぼ】',
+      'Vtuberの生歌⁉️#オーバーライド MIX前晒してみた😇#shorts',
+    ];
+    for (const title of keeps) {
+      expect(stripFragmentMusicCategories(['cover', 'シンメトリー'], { title })).toEqual([
+        'cover',
+        'シンメトリー',
+      ]);
+    }
+  });
+
+  it('passes non-music tag sets through unchanged', () => {
+    expect(stripFragmentMusicCategories(['chatting'], { title: 'サビだけ歌う雑談' })).toEqual([
+      'chatting',
+    ]);
+  });
+});
+
+describe('applyMusicCategoryGuards (#280)', () => {
+  it('applies both deterministic guards at the single choke point', () => {
+    // Long + no release signal → the #218 guard fires.
+    expect(
+      applyMusicCategoryGuards(['cover', 'chatting'], { title: '【雑談】', durationMin: 60 }),
+    ).toEqual(['chatting']);
+    // Short + fragment declaration → the #280 guard fires.
+    expect(
+      applyMusicCategoryGuards(['cover', 'shorts'], {
+        title: 'サビだけ歌ってみた',
+        durationMin: 1,
+      }),
+    ).toEqual(['shorts']);
+    // Neither → untouched.
+    expect(
+      applyMusicCategoryGuards(['cover', 'フォニイ'], { title: 'フォニイ', durationMin: 4 }),
+    ).toEqual(['cover', 'フォニイ']);
   });
 });
 

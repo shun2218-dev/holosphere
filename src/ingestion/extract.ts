@@ -13,10 +13,7 @@
  */
 
 import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tag/tags';
-import {
-  SONG_RELEASE_MAX_DURATION_MIN,
-  stripImplausibleMusicCategories,
-} from '@/domain/video/music';
+import { applyMusicCategoryGuards, SONG_RELEASE_MAX_DURATION_MIN } from '@/domain/video/music';
 
 import { classifyHardCap, HttpError, withRetry } from './retry';
 
@@ -180,6 +177,14 @@ Return JSON with two fields:
       they sang it. If the talent BOTH sings and dances (歌って踊ってみた), use
       BOTH "cover" and "dance". A dance video's sub-tag is still the song's
       official title, under the same rules as below.
+    * The test is whether they perform the WHOLE song. A video whose title says
+      it does only part of one (「サビだけ」/「サビのみ」 — chorus only) is a
+      fragment: categorise it by what it is, not as a release. But raw or
+      unfinished audio and unusual camera work do NOT make it a fragment —
+      生歌 (live/unmixed vocals), 一発撮り / 一発録り (one take), MIXなし,
+      推しカメラ / FanCam (one performer's camera angle on a live) and a
+      公式切り抜き of a live performance all cover the whole song, so they ARE
+      "cover"/"original" (or "dance") releases.
     * A released "cover"/"original" is a SHORT video — one song, at most
       ~${SONG_RELEASE_MAX_DURATION_MIN} minutes. A LONGER video is practically never the release
       itself: song streaming-service links in the description
@@ -327,10 +332,11 @@ export async function extractStreamMetadata(
     // Empty for a non-block reason: not retryable, so don't burn more attempts.
     if (!text) throw new HttpError(422, 'Gemini returned no text content');
     const meta = parseExtractedMetadata(text);
-    // Deterministic backstop (#218): the prompt-level rule alone is not a
-    // guarantee — a long video without a title release signal can never leave
-    // this choke point tagged cover/original, on any ingestion or repair path.
-    return { ...meta, tags: stripImplausibleMusicCategories(meta.tags, video) };
+    // Deterministic backstops (#218, #280): the prompt-level rules alone are not
+    // a guarantee — neither a long video without a title release signal nor a
+    // declared song fragment can leave this choke point tagged cover/original,
+    // on any ingestion or repair path.
+    return { ...meta, tags: applyMusicCategoryGuards(meta.tags, video) };
   }
 
   throw new HttpError(422, `Gemini blocked the prompt (${blockReason})`);

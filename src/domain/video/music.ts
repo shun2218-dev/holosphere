@@ -256,9 +256,60 @@ export function stripImplausibleMusicCategories(
   if (video.durationMin <= SONG_RELEASE_MAX_DURATION_MIN) return [...tags];
   if (hasTitleReleaseSignal(video.title)) return [...tags];
 
+  return stripMusicCategories(tags);
+}
+
+/**
+ * A title that declares the video performs only PART of a song — the ruling of #280.
+ *
+ * DELIBERATELY NARROW. The policy this replaces was "casual clips are not releases",
+ * which would have swept in 生歌 (unmixed vocals), 一発撮り (one take), MIXなし,
+ * 推しカメラ/FanCam (an alternate camera angle on a live) and 公式切り抜き — measured
+ * on production, ~150 videos that are **real performances of the whole song**, differing
+ * only in how the audio was finished or which camera shot it. The line that actually
+ * matters is not "is it a polished release" but "did they perform the whole song", and
+ * only 「サビだけ」/「サビのみ」 says out loud that they did not. The catalog's separation
+ * of this material is the Shorts facet's job (they are all ≤1 minute), not the
+ * classifier's.
+ */
+const FRAGMENT_TITLE_MARKER = /サビだけ|サビのみ/;
+
+/** Drop the music categories, keeping the tag set valid (`other` when nothing remains). */
+function stripMusicCategories(tags: readonly string[]): string[] {
   const stripped = tags.filter((tag) => !MUSIC_CATEGORY_SET.has(tag));
   if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(tag))) stripped.push('other');
   return stripped;
+}
+
+/**
+ * Deterministic backstop #2 (#280): a video whose title declares it performs only a
+ * FRAGMENT of a song is not a release of that song, so it must not mint or join a song
+ * hub. Prompt-level wording alone could not settle this — the failure that started it
+ * was the classifier labelling videos *of the same series* inconsistently, which is
+ * exactly what a deterministic rule fixes and a prompt does not.
+ *
+ * The fragment declaration **outranks a release declaration**: 「#SUPER DUPER サビだけ
+ * 歌ってみた！」 claims both, and 「サビだけ」 is the more specific fact.
+ */
+export function stripFragmentMusicCategories(
+  tags: readonly string[],
+  video: { title: string },
+): string[] {
+  if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
+  if (!FRAGMENT_TITLE_MARKER.test(video.title)) return [...tags];
+  return stripMusicCategories(tags);
+}
+
+/**
+ * Every deterministic music-category guard, in one call — the single choke point every
+ * ingestion and repair path goes through (`extractStreamMetadata`). Composed here rather
+ * than at the call site so a future path cannot pick up one guard and miss the other.
+ */
+export function applyMusicCategoryGuards(
+  tags: readonly string[],
+  video: { title: string; durationMin: number },
+): string[] {
+  return stripFragmentMusicCategories(stripImplausibleMusicCategories(tags, video), video);
 }
 
 /**
