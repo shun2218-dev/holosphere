@@ -61,6 +61,14 @@ jobs:
       - name: Seed database
         run: npm run db:seed
 
+      # The dashboards read precomputed rollups rather than deriving from `streams` on
+      # each request (#190), so the boards are empty until the nightly job has run once.
+      # Running it here keeps the e2e suite exercising populated boards AND makes the job
+      # itself a CI gate: a rollup that throws, or writes a payload the read layer rejects,
+      # now fails the build instead of quietly emptying a dashboard in production.
+      - name: Build analytics rollups
+        run: npx tsx src/scripts/refresh-analytics.ts
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 

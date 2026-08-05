@@ -55,6 +55,10 @@ storybook-static
 /skills-lock.json
 /.claude/skills
 
-# Audit plans emitted by repair-collab.ts (operator artifact, not source)
+# Audit trails emitted by the repair / normalize operator runs (repair-collab.ts,
+# repair-tags.ts, normalize-tags.ts). Kept locally as the record of a PROD write,
+# never committed — they are operator artifacts, not source.
 collab-repair-plan.*.json
 tag-repair-plan.*.json
+tag-repair-*.txt
+normalize-*.log

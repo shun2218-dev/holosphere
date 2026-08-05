@@ -79,6 +79,7 @@ import {
   streamParticipants,
   streams,
   talentDevotion,
+  talentGrowth,
   talentMilestones,
   talentReplay,
   talents,
@@ -87,9 +88,9 @@ import {
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
-import type { GrowthSample } from '@/domain/talent/growth';
-import { GENERATION_BRANCH, type GenerationId } from '@/domain/types';
-import { buildSongTagStoplist, MUSIC_CATEGORIES } from '@/domain/video/music';
+import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
+import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
+import { buildSongTagStoplist, MUSIC_SLICE_CATEGORIES } from '@/domain/video/music';
 import { KNOWN_SERIES } from '@/ingestion/tags';
 
 import {
@@ -101,6 +102,19 @@ import {
   finalizeTagEngagement,
 } from './_associations';
 import { buildComebacks, type ComebackVideo } from './_comeback';
+import {
+  accumulateAirtime,
+  accumulateBranchMatrix,
+  accumulateCategoryTrends,
+  type CategoryTrendsAccumulator,
+  createAirtimeAccumulator,
+  createBranchMatrixAccumulator,
+  createCategoryTrendsAccumulator,
+  type DashboardStream,
+  finalizeAirtime,
+  finalizeBranchMatrix,
+  finalizeCategoryTrends,
+} from './_dashboard';
 import {
   accumulateDevotion,
   createDevotionAccumulator,
@@ -138,6 +152,12 @@ const MIN_TAG_SAMPLE = 5;
 const TAG_ENGAGEMENT_KEY = 'tag_engagement';
 /** `analytics_snapshots.key` for the day-of-week/hour → activity-volume association. */
 const ACTIVITY_HEATMAP_KEY = 'activity_heatmap';
+/** `analytics_snapshots.key` for the prebuilt stream-mix trends (#190, `/tags`). */
+const CATEGORY_TRENDS_KEY = 'category_trends';
+/** `analytics_snapshots.key` for the prebuilt cross-branch collaboration matrix (#190). */
+const BRANCH_MATRIX_KEY = 'branch_matrix';
+/** `analytics_snapshots.key` for the prebuilt per-talent hosted-airtime totals (#190). */
+const AIRTIME_LEADERBOARD_KEY = 'airtime_leaderboard';
 /** `analytics_snapshots.key` for the "Now Rising" baseline-relative velocity board (#111). */
 const NOW_RISING_KEY = 'now_rising';
 /**
@@ -199,14 +219,16 @@ const PREDICTION_ACTIVE_DAYS = 7;
  */
 const PREDICTION_HISTORY_ROWS = 16;
 /**
- * Most-recent history rows fetched **per video** for a talent's Resonance Replay (#133). The replay
- * downsamples to ≤ `MAX_FRAMES` keyframes regardless, so this only bounds how far back each video's
- * race track and its comment-velocity series reach — and with delta-on-change history that span is
- * most of a video's tracked life. Capped per video (not per talent) so one prolific catalogue can't
- * blow up memory, mirroring the windowed boards' per-video `row_number` cap. No recency filter: the
- * replay tells the *whole* journey, not just what is active now.
+ * Most-recent history rows fetched **per video** for the two per-talent rollups that read a
+ * talent's whole catalogue: the Resonance Replay (#133) and the growth series (#190). The replay
+ * downsamples to ≤ `MAX_FRAMES` keyframes and the growth series windows to its display range, so
+ * this only bounds how far back each video's series can reach — and with delta-on-change history
+ * that span is most of a video's tracked life (at daily sweeps, ~200 days). Capped per video (not
+ * per talent) so one prolific catalogue can't blow up memory, mirroring the windowed boards'
+ * per-video `row_number` cap. No recency filter: both rollups tell the *whole* journey, not just
+ * what is active now.
  */
-const REPLAY_HISTORY_ROWS_PER_VIDEO = 200;
+const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
 /**
@@ -272,6 +294,8 @@ interface Counts {
   devotionWritten: number;
   /** `talent_replay` rows UPSERTed (talents with enough history to animate). */
   replayWritten: number;
+  /** Talents whose growth series had enough points to store (#190). */
+  growthWritten: number;
   /** `analytics_snapshots` rows UPSERTed (the curated macro associations + Now Rising). */
   snapshotsWritten: number;
   /** Streams ranked onto the curated Now Rising board (the top-N kept). */
@@ -294,13 +318,19 @@ interface Counts {
   dbFailed: number;
 }
 
-/** One scanned stream: the columns the term, milestone, and association passes consume. */
+/** One scanned stream: the columns the term, milestone, association, and dashboard passes consume. */
 interface ScanRow {
   id: string;
   title: string;
   hostId: string;
   startedAt: Date;
   tags: string[];
+  /** Live minutes — airtime and the trends' "minutes" metric (#190). */
+  durationMin: number;
+  /** `solo` | `collab` — only collabs count into the branch matrix (#190). */
+  kind: StreamKind;
+  /** Everyone on the stream, including the host; `[]` when the join table has no rows (#190). */
+  participantIds: string[];
   /** Latest `video_stats.view_count`; `null` when hidden/absent or not yet swept. */
   viewCount: number | null;
   /** Latest `video_stats.like_count`; `null` when the uploader hid likes. */
@@ -316,6 +346,11 @@ interface ScanRow {
  * `video_stats` carries each stream's latest view/like/comment counts for the
  * milestone and engagement-density passes — left, not inner, so a stream not yet
  * swept (no stats row) is still scanned with `null` counts rather than dropped.
+ *
+ * The participant ids come from a correlated `array_agg` rather than a join, so one row
+ * per stream comes back regardless of collaborator count (a join would multiply every
+ * other pass's rows). It reads `stream_participants` through its `(stream_id, talent_id)`
+ * primary key, and `coalesce` turns "no rows" into `[]` instead of `NULL` (#190).
  */
 async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<number> {
   let cursor = '';
@@ -328,6 +363,13 @@ async function scanStreams(db: Db, onChunk: (rows: ScanRow[]) => void): Promise<
         hostId: streams.hostId,
         startedAt: streams.startedAt,
         tags: streams.tags,
+        durationMin: streams.durationMin,
+        kind: streams.kind,
+        participantIds: sql<string[]>`coalesce((
+          select array_agg(sp.talent_id)
+          from stream_participants sp
+          where sp.stream_id = ${streams.id}
+        ), '{}')`.as('participant_ids'),
         viewCount: videoStats.viewCount,
         likeCount: videoStats.likeCount,
         commentCount: videoStats.commentCount,
@@ -552,17 +594,22 @@ type RawReplayRow = {
 };
 
 /**
- * Fetch one talent's hosted videos' recent history (≤ {@link REPLAY_HISTORY_ROWS_PER_VIDEO} rows per
- * video), grouped into {@link ReplayVideo}s for the Resonance Replay engine ({@link buildReplay}).
+ * Fetch one talent's hosted videos' recent history (≤ {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows per
+ * video), grouped into {@link ReplayVideo}s.
+ *
+ * **Two rollups share this one read**: the Resonance Replay engine ({@link buildReplay}) and the
+ * growth series ({@link buildGrowthSeries}, #190) want the same rows — one talent's whole hosted
+ * catalogue, newest-capped per video — so fetching twice would double the job's heaviest query for
+ * nothing.
  *
  * Same bounded shape as the windowed boards — a per-video `row_number` cap on the
  * `(video_id, captured_at)` PK index — but scoped to a single talent (`host_id`) and with **no
- * recency filter**, because the replay tells the *whole* journey rather than what is active now.
- * Counts arrive as int8 text and are coerced; a hidden like/comment stays `null` (the engine is
- * NULL-safe). Rows arrive grouped by `video_id` (ORDER BY `video_id, captured_at`), so consecutive
- * rows fold into one video's ascending sample list.
+ * recency filter**, because both rollups tell the *whole* journey rather than what is active now.
+ * Counts arrive as int8 text and are coerced; a hidden like/comment stays `null` (both consumers
+ * are NULL-safe). Rows arrive grouped by `video_id` (ORDER BY `video_id, captured_at`), so
+ * consecutive rows fold into one video's ascending sample list.
  */
-async function fetchReplayInputsForTalent(db: Db, talentId: string): Promise<ReplayVideo[]> {
+async function fetchTalentHistory(db: Db, talentId: string): Promise<ReplayVideo[]> {
   const result = await db.execute<RawReplayRow>(sql`
     WITH videos AS (
       SELECT id, title FROM streams WHERE host_id = ${talentId}
@@ -577,7 +624,7 @@ async function fetchReplayInputsForTalent(db: Db, talentId: string): Promise<Rep
     SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title
     FROM ranked r
     JOIN videos v ON v.id = r.video_id
-    WHERE r.rn <= ${REPLAY_HISTORY_ROWS_PER_VIDEO}
+    WHERE r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO}
     ORDER BY r.video_id, r.captured_at ASC
   `);
 
@@ -596,6 +643,24 @@ async function fetchReplayInputsForTalent(db: Db, talentId: string): Promise<Rep
     });
   }
   return [...byVideo.values()];
+}
+
+/**
+ * Flatten the per-video history read into the flat sample list `buildGrowthSeries` consumes
+ * (#190). The two shapes differ only in nesting — the growth builder groups by `videoId` itself —
+ * so this is a projection, not a second derivation: every null count is passed through untouched,
+ * because a hidden like/comment must stay `null` rather than become a fabricated 0.
+ */
+function growthSamplesOf(videos: readonly ReplayVideo[]): GrowthSample[] {
+  return videos.flatMap((video) =>
+    video.samples.map((sample) => ({
+      videoId: video.videoId,
+      capturedAt: sample.capturedAt,
+      viewCount: sample.viewCount,
+      likeCount: sample.likeCount,
+      commentCount: sample.commentCount,
+    })),
+  );
 }
 
 /**
@@ -670,7 +735,7 @@ async function fetchFandomPulseInputs(db: Db): Promise<FandomPulseVideo[]> {
  * view count stays `null`. Participants are unioned with the host so the talent count spans everyone.
  */
 async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
-  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]);
+  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]);
   const [rows, participantRows] = await Promise.all([
     db
       .select({
@@ -727,14 +792,14 @@ type RawMusicHistoryRow = {
  * {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per video into {@link GrowthSample} lists for the rising
  * boards ({@link buildMusicRankings} → `buildGrowthSeries`). Same bounded shape as the other windowed
  * boards — a per-video `row_number` cap on the `(video_id, captured_at)` PK index — but scoped to the
- * `cover`/`original` slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays
- * `null`. The `ARRAY['cover','original']` predicate mirrors {@link MUSIC_CATEGORIES} and the partial
- * index in migration 0018.
+ * music slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
+ * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
+ * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
  */
 async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
     WITH music AS (
-      SELECT id FROM streams WHERE tags && ARRAY['cover','original']::text[]
+      SELECT id FROM streams WHERE tags && ARRAY['cover','original','dance']::text[]
     ),
     ranked AS (
       SELECT
@@ -779,7 +844,7 @@ async function fetchMusicObservationStart(db: Db): Promise<string | null> {
     SELECT min(h.captured_at) AS observation_start
     FROM video_stats_history h
     JOIN streams s ON s.id = h.video_id
-    WHERE s.tags && ARRAY['cover','original']::text[]
+    WHERE s.tags && ARRAY['cover','original','dance']::text[]
   `);
   const value = result.rows[0]?.observation_start ?? null;
   return value === null ? null : new Date(value).toISOString();
@@ -843,6 +908,7 @@ async function main(): Promise<void> {
     milestonesWritten: 0,
     devotionWritten: 0,
     replayWritten: 0,
+    growthWritten: 0,
     snapshotsWritten: 0,
     nowRisingRanked: 0,
     fandomPulsePoints: 0,
@@ -884,8 +950,35 @@ async function main(): Promise<void> {
     const devotionByTalent = new Map<string, DevotionAccumulator>();
     const tagEngagement = createTagEngagementAccumulator();
     const activityHeatmap = createActivityHeatmapAccumulator();
+    // Dashboard rollups (#190): the three boards that used to re-derive themselves from
+    // the whole `streams` table on every request. All three fold per stream, so they ride
+    // along on this same scan and their state stays table-size-agnostic (a bucket table
+    // per granularity, a 4×4 matrix per year, two integers per talent).
+    const categoryTrends: CategoryTrendsAccumulator[] = [
+      createCategoryTrendsAccumulator('week'),
+      createCategoryTrendsAccumulator('month'),
+      createCategoryTrendsAccumulator('year'),
+    ];
+    const branchMatrix = createBranchMatrixAccumulator(roster);
+    const airtime = createAirtimeAccumulator();
     counts.streamsScanned = await scanStreams(db, (rows) => {
       for (const row of rows) {
+        // Dashboard rollups first, and outside the roster guard below: the request-time
+        // builders they replace count every stream (the airtime one drops unknown hosts
+        // when it ranks, not when it counts), so folding them here keeps the precomputed
+        // numbers identical to what the page used to derive.
+        const dashboardStream: DashboardStream = {
+          hostId: row.hostId,
+          startedAt: row.startedAt,
+          durationMin: row.durationMin,
+          kind: row.kind,
+          tags: row.tags,
+          participantIds: row.participantIds,
+        };
+        for (const acc of categoryTrends) accumulateCategoryTrends(acc, dashboardStream);
+        accumulateBranchMatrix(branchMatrix, dashboardStream);
+        accumulateAirtime(airtime, dashboardStream);
+
         const latinLang = latinLangById.get(row.hostId);
         if (latinLang === undefined) continue; // host not in roster (shouldn't happen via FK)
 
@@ -1036,32 +1129,58 @@ async function main(): Promise<void> {
     }
 
     console.log(
-      'Building Resonance Replay rollups (downsampled frames + comment-velocity chapters)…',
+      'Building per-talent history rollups (Resonance Replay frames/chapters + growth series)…',
     );
 
-    // Resonance Replay (#133, epic #131): per talent, downsample the hosted catalogue's history into
-    // bounded animation frames and detect comment-velocity event chapters, then UPSERT the single
-    // bounded payload on the `talent_id` PK. Reads its own per-talent history (a scoped query — the
-    // keyset scan above carries only the latest counts, not the time-series). A talent without enough
-    // history to animate yields a `null` payload and is skipped (`getTalentReplay` returns the empty
-    // view). Per talent (not one statement) so one rejected rollup never abandons the rest; idempotent
-    // on re-run. The pure engine lives in `_replay.ts`; the per-video row cap is the job's DB concern.
+    // Two per-talent rollups over the same scoped history read (the keyset scan above carries only
+    // the latest counts, not the time-series):
+    //
+    //   1. Resonance Replay (#133, epic #131) — downsample the hosted catalogue's history into
+    //      bounded animation frames and detect comment-velocity event chapters. A talent without
+    //      enough history to animate yields a `null` payload and is skipped.
+    //   2. Growth series (#190) — the aggregate views/likes/comments trend the talent page's chart
+    //      and sparkline draw, using the SAME pure `buildGrowthSeries` the request path used to
+    //      call. It moved here because the request-time query could not stay bounded: an `IN`
+    //      list over a talent's videos cannot yield `captured_at` order from the
+    //      `(video_id, captured_at)` PK, so Postgres sorted every matching row and the 5,000-row
+    //      cap then truncated a prolific talent's 90-day window down to a few days. A series
+    //      without enough points to draw (`hasData: false`) leaves no row, exactly like the replay.
+    //
+    // Both UPSERT on the `talent_id` PK, per talent (not one statement) so one rejected rollup never
+    // abandons the rest, and idempotent on re-run. The per-video row cap is the job's DB concern;
+    // the engines stay pure (`_replay.ts`, `src/domain/talent/growth.ts`).
     for (const talentId of latinLangById.keys()) {
       try {
-        const replay = buildReplay(talentId, await fetchReplayInputsForTalent(db, talentId));
-        if (replay === null) continue; // not enough history to animate — leave no row
+        const history = await fetchTalentHistory(db, talentId);
 
-        await db
-          .insert(talentReplay)
-          .values({ talentId, payload: replay })
-          .onConflictDoUpdate({
-            target: talentReplay.talentId,
-            set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
-          });
-        counts.replayWritten += 1;
+        const replay = buildReplay(talentId, history);
+        if (replay !== null) {
+          await db
+            .insert(talentReplay)
+            .values({ talentId, payload: replay })
+            .onConflictDoUpdate({
+              target: talentReplay.talentId,
+              set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
+            });
+          counts.replayWritten += 1;
+        }
+
+        const series = buildGrowthSeries(growthSamplesOf(history));
+        if (series.hasData) {
+          await db
+            .insert(talentGrowth)
+            .values({ talentId, payload: { metric: 'talent_growth', series } })
+            .onConflictDoUpdate({
+              target: talentGrowth.talentId,
+              set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
+            });
+          counts.growthWritten += 1;
+        }
       } catch (error) {
         counts.dbFailed += 1;
-        console.warn(`! replay rollup failed for talent ${talentId} — ${message(error)}`);
+        console.warn(
+          `! per-talent history rollup failed for talent ${talentId} — ${message(error)}`,
+        );
       }
     }
 
@@ -1162,7 +1281,7 @@ async function main(): Promise<void> {
     counts.musicNewArrivals = musicRankings.newArrivals.length;
 
     console.log(
-      'Refreshing analytics_snapshots (tag engagement + activity heatmap + now rising + fandom pulse + comebacks + predictions + music rankings)…',
+      'Refreshing analytics_snapshots (tag engagement + activity heatmap + category trends + branch matrix + airtime + now rising + fandom pulse + comebacks + predictions + music rankings)…',
     );
 
     // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
@@ -1172,6 +1291,23 @@ async function main(): Promise<void> {
     const snapshots: { key: string; payload: Record<string, unknown> }[] = [
       { key: TAG_ENGAGEMENT_KEY, payload: finalizeTagEngagement(tagEngagement, MIN_TAG_SAMPLE) },
       { key: ACTIVITY_HEATMAP_KEY, payload: finalizeActivityHeatmap(activityHeatmap) },
+      {
+        key: CATEGORY_TRENDS_KEY,
+        payload: {
+          metric: 'category_trends',
+          week: finalizeCategoryTrends(categoryTrends[0]),
+          month: finalizeCategoryTrends(categoryTrends[1]),
+          year: finalizeCategoryTrends(categoryTrends[2]),
+        },
+      },
+      {
+        key: BRANCH_MATRIX_KEY,
+        payload: { metric: 'branch_matrix', matrixByYear: finalizeBranchMatrix(branchMatrix) },
+      },
+      {
+        key: AIRTIME_LEADERBOARD_KEY,
+        payload: { metric: 'airtime_leaderboard', entries: finalizeAirtime(airtime) },
+      },
       { key: NOW_RISING_KEY, payload: nowRising },
       { key: FANDOM_PULSE_KEY, payload: fandomPulse },
       { key: COMEBACKS_KEY, payload: comebacks },
@@ -1207,7 +1343,8 @@ async function main(): Promise<void> {
       `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
       `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
-      `replayWritten=${counts.replayWritten} snapshotsWritten=${counts.snapshotsWritten} ` +
+      `replayWritten=${counts.replayWritten} growthWritten=${counts.growthWritten} ` +
+      `snapshotsWritten=${counts.snapshotsWritten} ` +
       `nowRisingRanked=${counts.nowRisingRanked} fandomPulsePoints=${counts.fandomPulsePoints} ` +
       `comebacksFlagged=${counts.comebacksFlagged} predictionsRanked=${counts.predictionsRanked} ` +
       `musicSongsWritten=${counts.musicSongsWritten} musicRising7d=${counts.musicRising7d} ` +

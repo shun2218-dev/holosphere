@@ -30,6 +30,7 @@ export const CATEGORY_COLORS: Record<StreamCategory, string> = {
   singing_stream: '#38bdf8', // sky-400
   cover: '#818cf8', // indigo-400
   original: '#a78bfa', // violet-400
+  dance: '#22d3ee', // cyan-400 — adjacent to the singing hues without reading as one of them
   chatting: '#fbbf24', // amber-400
   '3d': '#34d399', // emerald-400
   asmr: '#f472b6', // pink-400
@@ -43,6 +44,7 @@ export const CATEGORY_LABELS: Record<StreamCategory, string> = {
   singing_stream: 'Singing',
   cover: 'Cover',
   original: 'Original',
+  dance: 'Dance',
   chatting: 'Chatting',
   '3d': '3D',
   asmr: 'ASMR',
@@ -91,6 +93,16 @@ export interface CategoryTrends {
   maxTotalStreams: number;
   /** Largest stacked live-minutes across buckets — y-scale for the minutes metric. */
   maxTotalMinutes: number;
+}
+
+/**
+ * A trend set with no observations — what the page renders while the nightly
+ * `category_trends` snapshot is absent (#190). The chart already shows its
+ * "not enough data" state for fewer than two buckets, so this is the honest
+ * stand-in for "not computed yet", never a fabricated flat line.
+ */
+export function emptyCategoryTrends(granularity: Granularity): CategoryTrends {
+  return { granularity, categories: [], buckets: [], maxTotalStreams: 0, maxTotalMinutes: 0 };
 }
 
 function zeroRecord(): Record<StreamCategory, number> {

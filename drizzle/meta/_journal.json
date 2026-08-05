@@ -134,6 +134,20 @@
       "when": 1784429064069,
       "tag": "0018_legal_shiver_man",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1785920077145,
+      "tag": "0019_petite_namora",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1785920805281,
+      "tag": "0020_widen_music_slice_index",
+      "breakpoints": true
     }
   ]
 }

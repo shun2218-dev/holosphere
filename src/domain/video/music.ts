@@ -26,17 +26,29 @@ import { STREAM_CATEGORIES } from '../tag/tags';
 import type { StreamKind } from '../types';
 import { type BranchId, GENERATION_BRANCH, type Talent } from '../types';
 
-/** The two music category tags; membership in either makes a stream "music". */
+/** The two **sung** music category tags — what {@link musicKindOf} reports. */
 export const MUSIC_CATEGORIES = ['cover', 'original'] as const;
 
 export type MusicKind = (typeof MUSIC_CATEGORIES)[number];
 
 /**
- * The kind shown on a music card's badge. Extends the two storage categories with `dance`
- * (踊ってみた) — a **display-only** distinction so a dance cover reads 踊ってみた instead of
- * being collapsed into 歌ってみた. It is deliberately separate from {@link MusicKind}: filtering,
- * faceting, and the cover/original counts still work in the two-value storage vocabulary; only
- * the badge is three-valued. Derived by {@link songDisplayKindOf}.
+ * The categories that put a stream in the **music slice** — the population every music
+ * surface reads (`getMusicCatalog`, the nightly `music_songs` rollup, the partial index
+ * `streams_music_recent_idx`). Wider than {@link MUSIC_CATEGORIES} because a dance cover is
+ * a performance *of a song*: it belongs in that song's lineage on the hub (#187) even though
+ * nobody sang it, so it must be in the slice — while `/music`'s catalog list still filters it
+ * out with {@link isDance}, because the list is about songs as sung.
+ *
+ * The three must stay in step (#189): a category here that the SQL predicate or the index
+ * misses is a row that silently disappears from a surface.
+ */
+export const MUSIC_SLICE_CATEGORIES = ['cover', 'original', 'dance'] as const;
+
+/**
+ * The kind shown on a music card's badge. Extends the two sung categories with `dance`
+ * (踊ってみた) so a dance cover reads 踊ってみた instead of being collapsed into 歌ってみた.
+ * Deliberately separate from {@link MusicKind}: the cover/original counts and the sung
+ * facets stay two-valued; only the badge is three-valued. Derived by {@link songDisplayKindOf}.
  */
 export type MusicDisplayKind = MusicKind | 'dance';
 
@@ -107,13 +119,12 @@ export function isKaraoke(video: Pick<MusicVideo, 'tags' | 'durationMin'>): bool
 }
 
 /**
- * Dance-cover format tags (踊ってみた). A dance video is a **dance** cover, not a song
- * cover/original — but it typically carries the ambiguous `cover` category tag (the LLM
- * vocabulary has no dance category), so `musicKindOf` alone would mislabel it 歌ってみた.
- * `dance` is the canonical tag `踊ってみた` folds to at ingestion; the raw spellings are kept
- * too so a not-yet-normalized row is still caught. **Measured, the tag is present on only
- * ~31% of dance covers in the music slice** (most are tagged only `cover` with 踊ってみた in
- * the title), so {@link isDance} also reads the title — the tag alone is not enough.
+ * Legacy dance-cover format spellings. Since #189 `dance` is a real category, so a repaired
+ * row states its nature in the vocabulary; these raw spellings (and the title marker below)
+ * still catch rows the classifier labelled before that, which the backfill has not reached.
+ * **Measured on the corpus at the time of #189**: the tag was on only ~33% of the dance
+ * covers sitting in the music slice (1,034 of them, the rest tagged only `cover` with
+ * 踊ってみた in the title), which is why the title remains a fallback signal.
  */
 export const DANCE_FORMAT_TAGS: readonly string[] = ['dance', 'dance cover', '踊ってみた'];
 
@@ -133,14 +144,23 @@ const DANCE_TITLE_MARKER = /踊ってみた/;
 const SUNG_COVER_MARKER = /歌って/;
 
 /**
- * True when a video is a **pure** dance cover (踊ってみた, no singing) rather than a song
- * cover/original. Detected from the `dance` tag OR an explicit `踊ってみた` title declaration,
- * unless the title also shows singing (歌って) — a sung-and-danced cover stays. Used to keep
- * dance covers OUT of the `/music` catalog list (they are neither 歌ってみた nor オリジナル曲);
- * the song hub keeps them (with a correct 踊ってみた label), so this predicate is applied by
+ * True when a video is a **pure** dance cover (踊ってみた, no singing) rather than a sung
+ * release. Used to keep dance covers OUT of the `/music` catalog list (a list of songs as
+ * sung); the song hub keeps them, with a 踊ってみた label, so this predicate is applied by
  * the catalog page only, never inside {@link filterMusicItems} (which the hub shares).
+ *
+ * Two paths, in order of trust:
+ *
+ *   1. **The vocabulary** (#189). A row carrying the `dance` category says what it is: pure
+ *      dance when it carries no sung category, and a 歌って踊ってみた — which stays in the
+ *      catalog — when it carries `cover`/`original` too.
+ *   2. **The legacy heuristic**, for rows classified before `dance` existed: a raw dance
+ *      spelling or an explicit 踊ってみた title declaration, unless the title also shows
+ *      singing (歌って). (`踊ってみてね` promos for a talent's own song never contain the
+ *      exact 踊ってみた phrase, so they are not caught either.)
  */
 export function isDance(video: Pick<MusicVideo, 'tags' | 'title'>): boolean {
+  if (video.tags.includes('dance')) return musicKindOf(video.tags) === null;
   if (SUNG_COVER_MARKER.test(video.title)) return false;
   return (
     video.tags.some((tag) => DANCE_TAG_KEYS.has(normalizeForSearch(tag))) ||
@@ -200,13 +220,28 @@ export function hasTitleMusicSignal(title: string): boolean {
   return TITLE_MUSIC_SIGNAL_RE.test(title);
 }
 
-const MUSIC_CATEGORY_SET: ReadonlySet<string> = new Set(MUSIC_CATEGORIES);
+/**
+ * True when a title self-announces a *released performance* — a sung release (above) or an
+ * explicit 踊ってみた. Used by the duration guard so a long video that plainly declares what
+ * it is keeps its category, while a long one that only smells musical does not (#189).
+ */
+function hasTitleReleaseSignal(title: string): boolean {
+  return hasTitleMusicSignal(title) || DANCE_TITLE_MARKER.test(title);
+}
+
+/**
+ * The categories the duration guard polices. `dance` joins the sung pair (#189): a released
+ * dance cover is a single song's worth of video too, so a long one is a *stream* about dancing
+ * rather than a release, and letting it in would mint song hubs out of dance streams. Its
+ * release signal is the 踊ってみた declaration, added to the title-signal check below.
+ */
+const MUSIC_CATEGORY_SET: ReadonlySet<string> = new Set([...MUSIC_SLICE_CATEGORIES]);
 const STREAM_CATEGORY_SET: ReadonlySet<string> = new Set(STREAM_CATEGORIES);
 
 /**
  * Deterministic backstop for the LLM classifier (#218): a video longer than
  * {@link SONG_RELEASE_MAX_DURATION_MIN} whose title does NOT self-announce a
- * release cannot be a `cover`/`original` — the classifier latches onto song
+ * release cannot be a `cover`/`original`/`dance` — the classifier latches onto song
  * streaming-service links in description boilerplate and mislabels ordinary
  * live streams. Strips the music categories from such a tag set (leaving all
  * other tags intact) and falls back to `other` when no main category remains,
@@ -219,7 +254,7 @@ export function stripImplausibleMusicCategories(
 ): string[] {
   if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
   if (video.durationMin <= SONG_RELEASE_MAX_DURATION_MIN) return [...tags];
-  if (hasTitleMusicSignal(video.title)) return [...tags];
+  if (hasTitleReleaseSignal(video.title)) return [...tags];
 
   const stripped = tags.filter((tag) => !MUSIC_CATEGORY_SET.has(tag));
   if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(tag))) stripped.push('other');

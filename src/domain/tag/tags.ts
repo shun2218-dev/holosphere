@@ -21,12 +21,19 @@
  * disobedient model can never corrupt the chip vocabulary.
  */
 
-/** The fixed set of main-category tags. The LLM must pick 1–2 of these. */
+/**
+ * The fixed set of main-category tags. The LLM must pick 1–2 of these.
+ *
+ * `dance` (踊ってみた) is a category, not a sub-tag (#189): a dance cover is a performance
+ * of a song, not a sung release, so labelling it `cover` put it in the 歌ってみた catalog.
+ * A video where the talent both sings and dances carries **both** `cover` and `dance`.
+ */
 export const STREAM_CATEGORIES = [
   'game',
   'singing_stream',
   'cover',
   'original',
+  'dance',
   'chatting',
   '3d',
   'asmr',

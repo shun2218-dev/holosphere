@@ -10,7 +10,9 @@ import {
   isKaraoke,
   isShorts,
   KARAOKE_MIN_DURATION_MIN,
+  MUSIC_CATEGORIES,
   MUSIC_PAGE_SIZE,
+  MUSIC_SLICE_CATEGORIES,
   type MusicVideo,
   musicKindOf,
   normalizeForSearch,
@@ -127,6 +129,49 @@ describe('stripImplausibleMusicCategories (#218)', () => {
   });
 });
 
+describe('stripImplausibleMusicCategories — dance (#189)', () => {
+  it('strips `dance` from a long video with no release declaration', () => {
+    const stripped = stripImplausibleMusicCategories(['dance', 'ビビデバ'], {
+      title: '【雑談】ダンス練習しながら喋る',
+      durationMin: SONG_RELEASE_MAX_DURATION_MIN + 1,
+    });
+    expect(stripped).not.toContain('dance');
+    expect(stripped).toContain('other');
+    expect(stripped).toContain('ビビデバ');
+  });
+
+  it('keeps `dance` on a long video whose title declares 踊ってみた', () => {
+    const kept = stripImplausibleMusicCategories(['dance', 'ビビデバ'], {
+      title: '【踊ってみた】ビビデバ',
+      durationMin: SONG_RELEASE_MAX_DURATION_MIN + 30,
+    });
+    expect(kept).toEqual(['dance', 'ビビデバ']);
+  });
+
+  it('keeps `dance` on a normal-length dance cover', () => {
+    const kept = stripImplausibleMusicCategories(['dance', 'ビビデバ'], {
+      title: 'ビビデバ',
+      durationMin: SONG_RELEASE_MAX_DURATION_MIN,
+    });
+    expect(kept).toEqual(['dance', 'ビビデバ']);
+  });
+});
+
+describe('MUSIC_SLICE_CATEGORIES (#189)', () => {
+  it('is the sung categories plus dance — the population every music surface reads', () => {
+    expect([...MUSIC_SLICE_CATEGORIES]).toEqual(['cover', 'original', 'dance']);
+    // The sung vocabulary stays two-valued: counts and facets are about singing.
+    expect([...MUSIC_CATEGORIES]).toEqual(['cover', 'original']);
+  });
+
+  it('keeps dance out of the sung type facet, so /music?type=cover never lists a 踊ってみた', () => {
+    const danced = makeVideo({ id: 'd', tags: ['dance', 'フォニイ'], title: 'フォニイ' });
+    const sung = makeVideo({ id: 's', tags: ['cover', 'フォニイ'], title: 'フォニイ' });
+    const kept = filterMusicItems([danced, sung], { type: 'cover' }, []);
+    expect(kept.map((v) => v.id)).toEqual(['s']);
+  });
+});
+
 describe('songDisplayKindOf (badge display kind, issue #187)', () => {
   it('reads a sung cover as cover and an original as original', () => {
     expect(songDisplayKindOf({ tags: ['cover', 'フォニイ'], title: 'フォニイ / cover' })).toBe(
@@ -142,15 +187,13 @@ describe('songDisplayKindOf (badge display kind, issue #187)', () => {
         title: '【踊ってみた】モニタリング / DECO*27',
       }),
     ).toBe('dance');
-    expect(songDisplayKindOf({ tags: ['cover', 'dance', 'UNDEAD'], title: 'UNDEAD' })).toBe(
-      'dance',
-    );
+    expect(songDisplayKindOf({ tags: ['dance', 'UNDEAD'], title: 'UNDEAD' })).toBe('dance');
   });
 
   it('keeps a sung-and-danced cover as cover (singing wins over dance)', () => {
-    expect(songDisplayKindOf({ tags: ['cover', 'dance'], title: 'ray 歌って踊ってみた💖' })).toBe(
-      'cover',
-    );
+    // Both by the vocabulary (cover + dance) and by the legacy title marker.
+    expect(songDisplayKindOf({ tags: ['cover', 'dance'], title: 'ray' })).toBe('cover');
+    expect(songDisplayKindOf({ tags: ['cover'], title: 'ray 歌って踊ってみた💖' })).toBe('cover');
   });
 
   it('defaults a tag-less row to cover', () => {
@@ -223,9 +266,19 @@ describe('isKaraoke (composite, ruling D5)', () => {
   });
 });
 
-describe('isDance (踊ってみた exclusion, issue #185)', () => {
-  it('is true via the canonical dance tag (folded from 踊ってみた)', () => {
-    expect(isDance({ tags: ['cover', 'dance', 'モニタリング'], title: 'モニタリング' })).toBe(true);
+describe('isDance (踊ってみた exclusion, issues #185 / #189)', () => {
+  // Since #189 `dance` is a CATEGORY: on its own it means "danced, not sung".
+  it('is true via the dance category alone', () => {
+    expect(isDance({ tags: ['dance', 'モニタリング'], title: 'モニタリング' })).toBe(true);
+  });
+
+  // …and alongside a sung category it means 歌って踊ってみた, which belongs in the catalog —
+  // the vocabulary now states this, so the title no longer has to prove it.
+  it('is false for the dance category alongside cover/original (sung AND danced)', () => {
+    expect(isDance({ tags: ['cover', 'dance', 'モニタリング'], title: 'モニタリング' })).toBe(
+      false,
+    );
+    expect(isDance({ tags: ['original', 'dance', 'ray'], title: 'ray' })).toBe(false);
   });
 
   it('is true for a not-yet-normalized raw 踊ってみた or "dance cover" tag', () => {
@@ -233,7 +286,7 @@ describe('isDance (踊ってみた exclusion, issue #185)', () => {
     expect(isDance({ tags: ['cover', 'dance cover'], title: 'x' })).toBe(true);
   });
 
-  it('matches the dance tag case/width-insensitively (normalizeForSearch)', () => {
+  it('matches a legacy dance spelling case/width-insensitively (normalizeForSearch)', () => {
     expect(isDance({ tags: ['cover', 'Dance'], title: 'x' })).toBe(true);
   });
 
@@ -247,9 +300,7 @@ describe('isDance (踊ってみた exclusion, issue #185)', () => {
   });
 
   it('keeps a sung-and-danced cover (歌って踊ってみた) — singing makes it a 歌ってみた', () => {
-    expect(isDance({ tags: ['cover', 'dance', 'ray'], title: 'ray 歌って踊ってみた💖' })).toBe(
-      false,
-    );
+    expect(isDance({ tags: ['cover', 'ray'], title: 'ray 歌って踊ってみた💖' })).toBe(false);
     expect(
       isDance({ tags: ['cover'], title: 'アイドル - Dance Song Cover 【踊って歌ってみた】' }),
     ).toBe(false);

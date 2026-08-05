@@ -35,7 +35,12 @@
 
 import { songKeyFromTag } from '@/domain/song/song-key';
 import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
-import { type MusicKind, musicKindOf, songTagsOf } from '@/domain/video/music';
+import {
+  type MusicDisplayKind,
+  musicKindOf,
+  songDisplayKindOf,
+  songTagsOf,
+} from '@/domain/video/music';
 
 /**
  * One music video the grouping consumes — a lean projection of a `streams` row joined with its
@@ -60,8 +65,11 @@ export interface MusicSongVideo {
 export interface SongVideoRef {
   videoId: string;
   hostId: string;
-  /** `'cover' | 'original'` — `original` wins when both category tags are present (D8). */
-  kind: MusicKind;
+  /**
+   * The badge kind: `'cover' | 'original' | 'dance'` — `original` wins when both sung category
+   * tags are present (D8), and a 踊ってみた reads `dance` rather than claiming a sung cover (#189).
+   */
+  kind: MusicDisplayKind;
   startedAt: string;
   /** Latest view count; `null` when hidden/absent (never coerced to 0). */
   viewCount: number | null;
@@ -79,9 +87,9 @@ export interface MusicSong {
   talentCount: number;
   /** Σ visible view counts across the group; `null` when **no** video exposes a view count. */
   totalViews: number | null;
-  /** Original-song versions in the group (provenance). */
+  /** Original-song versions in the group (provenance). **Sung versions only.** */
   originalCount: number;
-  /** Cover versions in the group (provenance). */
+  /** Sung-cover versions in the group (provenance). A dance version counts toward neither (#189). */
   coverCount: number;
   /** The group's videos, chronologically ascending — the bounded ref list for the future hub. */
   videos: SongVideoRef[];
@@ -150,7 +158,11 @@ export function groupMusicSongs(
   const groups = new Map<string, SongAccumulator>();
 
   for (const video of videos) {
-    const kind = musicKindOf(video.tags) ?? 'cover';
+    // The ref carries the DISPLAY kind (#189), so a 踊ってみた in a song's lineage reads
+    // 踊ってみた rather than claiming somebody sang it. The two stored counters below stay
+    // about SUNG versions: a dance version counts toward neither.
+    const kind = songDisplayKindOf(video);
+    const sungKind = musicKindOf(video.tags);
     const ref: SongVideoRef = {
       videoId: video.videoId,
       hostId: video.hostId,
@@ -195,8 +207,8 @@ export function groupMusicSongs(
       acc.talents.add(video.hostId);
       for (const id of video.participantIds) acc.talents.add(id);
       if (video.viewCount !== null) acc.totalViews = (acc.totalViews ?? 0) + video.viewCount;
-      if (kind === 'original') acc.originalCount += 1;
-      else acc.coverCount += 1;
+      if (sungKind === 'original') acc.originalCount += 1;
+      else if (sungKind === 'cover') acc.coverCount += 1;
     }
   }
 

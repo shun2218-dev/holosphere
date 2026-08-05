@@ -17,6 +17,7 @@ const dbMock = vi.hoisted(() => ({
   streamParticipantsFindMany: vi.fn(),
   videoStatsHistoryFindMany: vi.fn(),
   talentReplayFindFirst: vi.fn(),
+  talentGrowthFindFirst: vi.fn(),
 }));
 vi.mock('@/db/client', () => ({
   db: {
@@ -26,6 +27,7 @@ vi.mock('@/db/client', () => ({
       streamParticipants: { findMany: dbMock.streamParticipantsFindMany },
       videoStatsHistory: { findMany: dbMock.videoStatsHistoryFindMany },
       talentReplay: { findFirst: dbMock.talentReplayFindFirst },
+      talentGrowth: { findFirst: dbMock.talentGrowthFindFirst },
     },
   },
 }));
@@ -203,53 +205,53 @@ describe('getTalentPageData', () => {
 });
 
 describe('getTalentGrowth', () => {
-  it('returns an empty series without touching history when the talent hosts nothing', async () => {
-    dbMock.streamsFindMany.mockResolvedValue([]);
+  it('returns the empty series and tags the analytics + per-talent cache when no rollup exists', async () => {
+    dbMock.talentGrowthFindFirst.mockResolvedValue(undefined);
 
     const series = await getTalentGrowth('pekora');
 
     expect(series.hasData).toBe(false);
     expect(series.points).toEqual([]);
+    expect(series.latestViews).toBeNull();
+    // The unbounded per-request history scan is gone (#190) — nothing reads it here any more.
     expect(dbMock.videoStatsHistoryFindMany).not.toHaveBeenCalled();
-    // Scoped, per-talent cache tags (no whole-table tag).
-    expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'talent:pekora');
+    // Analytics tag (busted by the nightly post-rollup revalidate) + streams + the per-talent tag.
+    expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'streams', 'talent:pekora');
     expect(cache.cacheLife).toHaveBeenCalledWith('hours');
   });
 
-  it('aggregates the scoped history rows into a derived growth series', async () => {
-    dbMock.streamsFindMany.mockResolvedValue([{ id: 'vid-1' }, { id: 'vid-2' }]);
-    // Newest-first, as the query orders them; the builder re-sorts ascending.
-    dbMock.videoStatsHistoryFindMany.mockResolvedValue([
-      {
-        videoId: 'vid-1',
-        capturedAt: new Date('2024-03-03T06:00:00Z'),
-        viewCount: 130,
-        likeCount: null,
-        commentCount: null,
-      },
-      {
-        videoId: 'vid-2',
-        capturedAt: new Date('2024-03-02T06:00:00Z'),
-        viewCount: 50,
-        likeCount: null,
-        commentCount: null,
-      },
-      {
-        videoId: 'vid-1',
-        capturedAt: new Date('2024-03-01T06:00:00Z'),
-        viewCount: 100,
-        likeCount: null,
-        commentCount: null,
-      },
-    ]);
+  it('returns the stored series verbatim', async () => {
+    const series = {
+      points: [
+        { date: '2024-03-01', views: 100, likes: null, comments: null, viewVelocity: null },
+        { date: '2024-03-02', views: 150, likes: null, comments: null, viewVelocity: 50 },
+      ],
+      hasData: true,
+      videoCount: 2,
+      latestViews: 150,
+      viewsGained: 50,
+      velocityWindowDays: 7,
+      spanDays: 1,
+      latestCapturedAt: '2024-03-02T06:00:00.000Z',
+    };
+    dbMock.talentGrowthFindFirst.mockResolvedValue({
+      payload: { metric: 'talent_growth', series },
+      computedAt: new Date('2026-08-05T05:30:00Z'),
+    });
+
+    expect(await getTalentGrowth('pekora')).toEqual(series);
+  });
+
+  it('falls back to the empty series when the payload is a legacy or foreign shape', async () => {
+    dbMock.talentGrowthFindFirst.mockResolvedValue({
+      payload: { metric: 'resonance_replay', racers: [] },
+      computedAt: new Date('2026-08-05T05:30:00Z'),
+    });
 
     const series = await getTalentGrowth('pekora');
 
-    expect(series.videoCount).toBe(2);
-    expect(series.hasData).toBe(true);
-    expect(series.points.map((p) => p.date)).toEqual(['2024-03-01', '2024-03-02', '2024-03-03']);
-    // Carry-forward aggregate on the final day: vid-1 (130) + vid-2 (50, carried).
-    expect(series.latestViews).toBe(180);
+    expect(series.hasData).toBe(false);
+    expect(series.points).toEqual([]);
   });
 });
 

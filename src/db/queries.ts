@@ -4,21 +4,20 @@ import { and, arrayOverlaps, asc, count, desc, eq, gte, inArray } from 'drizzle-
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
-import {
-  buildGrowthSeries,
-  type GrowthSeries,
-  type GrowthSeriesOptions,
-} from '@/domain/talent/growth';
+import type { GrowthSeries } from '@/domain/talent/growth';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
-import { MUSIC_CATEGORIES, type MusicVideo } from '@/domain/video/music';
+import { MUSIC_SLICE_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { db } from './client';
 import {
+  type AirtimeTotalsView,
   type AnalyticsSnapshotsView,
+  type BranchMatrixView,
+  type CategoryTrendsView,
   type ComebackView,
   type DevotionIndexView,
   type FandomPulseView,
@@ -28,11 +27,13 @@ import {
   type PredictionsView,
   type TalentMilestone,
   type TalentReplayView,
+  toAirtimeTotals,
   toAnalyticsSnapshots,
+  toBranchMatrix,
+  toCategoryTrends,
   toComebacks,
   toDevotionIndex,
   toFandomPulse,
-  toGrowthSample,
   toMusicRankings,
   toMusicSong,
   toMusicVideo,
@@ -40,6 +41,7 @@ import {
   toPredictions,
   toStream,
   toTalent,
+  toTalentGrowth,
   toTalentMilestone,
   toTalentReplay,
   toTermFrequency,
@@ -50,12 +52,12 @@ import {
   streamParticipants,
   streams,
   talentDevotion,
+  talentGrowth,
   talentMilestones,
   talentReplay,
   talents,
   talentTerms,
   videoStats,
-  videoStatsHistory,
 } from './schema';
 import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
@@ -291,54 +293,32 @@ export async function getTalentTerms(talentId: string): Promise<TermFrequency[]>
 }
 
 /**
- * Defensive cap on the raw history rows pulled into a single growth read.
- * `video_stats_history` is the one analytics table that can grow without bound, so
- * even a per-talent read is capped; the newest rows are kept (ORDER BY `captured_at`
- * DESC) and the pure builder windows them down to the display range.
- */
-const MAX_GROWTH_ROWS = 5000;
-
-/**
- * One talent's growth-trend series for the desktop chart (UI_SPEC §3.3 / §3.6).
+ * One talent's growth-trend series for the desktop chart and the mobile sparkline
+ * (UI_SPEC §3.3 / §3.6) — read from the single `talent_growth` row the nightly job UPSERTs.
  *
- * **Scoped, never whole-table** (ARCHITECTURE §3 / R3): it reads `video_stats_history`
- * only for the talent's *hosted* videos (`video_id` → `streams.id`), newest-first and
- * row-capped, then returns the *derived* (small) {@link GrowthSeries} — the pure
- * `buildGrowthSeries` does the carry-forward aggregation here on the server, so the
- * cached value and the prop crossing the RSC boundary are tiny, not raw history rows.
+ * This used to derive the series per request from `video_stats_history`, which could not stay
+ * bounded (#190): `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
+ * cannot be answered from the `(video_id, captured_at)` PK in index order, so Postgres fetched
+ * every matching row and sorted it — growing forever with the history — while the 5,000-row cap
+ * that bounded the result would, once history deepened, have truncated a 3,000-video talent's
+ * 90-day window to under two sweeps. The nightly rollup reads history under a per-video cap (a
+ * job-side concern) and stores the finished series, so the request path is one small row.
  *
- * Tagged with the precise `talentTag(id)` + coarse `STREAMS_TAG` so ingestion/admin
- * invalidation still busts it (fine-grained metrics-sweep invalidation is future work,
- * consistent with the other reads). Returns an empty series — `hasData: false` — when
- * the talent hosts nothing or the metrics sweep hasn't populated history yet (the
- * current reality), so the component renders its encouraging empty state.
+ * Tagged with the precise `talentTag(id)` + coarse `ANALYTICS_TAG`/`STREAMS_TAG`, so both the
+ * nightly cache-bust and ingestion/admin invalidation refresh it. Returns the empty series —
+ * `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
+ * that has not populated history, or a fresh database), so the component renders its
+ * encouraging empty state.
  */
-export async function getTalentGrowth(
-  talentId: string,
-  options: GrowthSeriesOptions = {},
-): Promise<GrowthSeries> {
+export async function getTalentGrowth(talentId: string): Promise<GrowthSeries> {
   'use cache';
   cacheLife('hours');
-  cacheTag(STREAMS_TAG, talentTag(talentId));
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG, talentTag(talentId));
 
-  // The talent's hosted video ids (uses `streams_host_id_idx`). No hosted streams →
-  // no history to read; return the empty series without a second round-trip.
-  const hostedRows = await db.query.streams.findMany({
-    where: eq(streams.hostId, talentId),
-    columns: { id: true },
+  const row = await db.query.talentGrowth.findFirst({
+    where: eq(talentGrowth.talentId, talentId),
   });
-  const hostedIds = hostedRows.map((row) => row.id);
-  if (hostedIds.length === 0) return buildGrowthSeries([], options);
-
-  // Newest-first, row-capped range scan over the composite PK (`video_id`,
-  // `captured_at`) for exactly this talent's videos.
-  const rows = await db.query.videoStatsHistory.findMany({
-    where: inArray(videoStatsHistory.videoId, hostedIds),
-    orderBy: [desc(videoStatsHistory.capturedAt)],
-    limit: MAX_GROWTH_ROWS,
-  });
-
-  return buildGrowthSeries(rows.map(toGrowthSample), options);
+  return toTalentGrowth(row);
 }
 
 /**
@@ -358,6 +338,68 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
 
   const rows = await db.query.analyticsSnapshots.findMany();
   return toAnalyticsSnapshots(rows);
+}
+
+/**
+ * The category trends (#190) — the stream mix over time at all three granularities, read
+ * from the single `category_trends` snapshot row the nightly job UPSERTs.
+ *
+ * Before this read, `/tags` called `getStreams()` and ran three O(streams) aggregations
+ * **per request**; `use cache` does not survive between Vercel serverless invocations
+ * (ARCHITECTURE §3.2), so every cold instance paid the whole-table scan again. A dedicated
+ * read (not folded into {@link getAnalyticsSnapshots}) keeps the three-granularity payload
+ * off the pages that don't render trends. Returns `null` trends when the snapshot is
+ * absent — the reality until the nightly job has run once — so the board shows its empty
+ * state rather than silently re-deriving from the whole table.
+ */
+export async function getCategoryTrends(): Promise<CategoryTrendsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'category_trends'),
+  });
+  return toCategoryTrends(row);
+}
+
+/**
+ * The cross-branch collaboration matrix (#190) — all-time plus one matrix per observed
+ * year, read from the single `branch_matrix` snapshot row the nightly job UPSERTs. Same
+ * rationale as {@link getCategoryTrends}: this replaced a per-request
+ * `buildBranchMatrixByYear` over every stream. Cell counts only — the payload names no
+ * talent.
+ */
+export async function getBranchMatrix(): Promise<BranchMatrixView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'branch_matrix'),
+  });
+  return toBranchMatrix(row);
+}
+
+/**
+ * Per-talent hosted airtime totals (#190), read from the single `airtime_leaderboard`
+ * snapshot row the nightly job UPSERTs — replacing a per-request `buildAirtimeLeaderboard`
+ * over every stream.
+ *
+ * The snapshot stores **ids and totals only**. The caller ranks them against the live,
+ * locale-resolved roster (`airtimeLeaderboardFromTotals`), so a renamed talent, a
+ * re-colored brand, or a different locale never renders from a nightly-frozen copy — and
+ * the name-based tiebreak stays locale-correct.
+ */
+export async function getAirtimeTotals(): Promise<AirtimeTotalsView> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG);
+
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, 'airtime_leaderboard'),
+  });
+  return toAirtimeTotals(row);
 }
 
 /**
@@ -667,7 +709,7 @@ export async function getTalentMusicTeaser(talentId: string): Promise<TalentMusi
 
   const where = and(
     eq(streams.hostId, talentId),
-    arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]),
+    arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]),
   );
   const [countRows, latestRows] = await Promise.all([
     db.select({ n: count() }).from(streams).where(where),
@@ -778,7 +820,7 @@ export async function getMusicCatalog(): Promise<MusicCatalog> {
   cacheLife('hours');
   cacheTag(STREAMS_TAG, MUSIC_TAG);
 
-  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_CATEGORIES]);
+  const isMusic = arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]);
 
   const [rows, participantRows] = await Promise.all([
     db

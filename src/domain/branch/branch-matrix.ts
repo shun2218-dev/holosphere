@@ -100,6 +100,20 @@ export interface BranchMatrixByYear {
 }
 
 /**
+ * A matrix with no observations — what the page renders while the nightly
+ * `branch_matrix` snapshot is absent (#190). Zero-filled rather than absent so the
+ * component can distinguish "nothing computed yet" (`max === 0`, no years) from a
+ * genuine matrix and show its empty state instead of a grid of zeros.
+ */
+export function emptyBranchMatrixByYear(): BranchMatrixByYear {
+  const cells: BranchMatrixCell[] = [];
+  for (const source of BRANCHES) {
+    for (const target of BRANCHES) cells.push({ source, target, collabStreams: 0 });
+  }
+  return { years: [], all: { branches: BRANCHES, cells, max: 0 }, byYear: {} };
+}
+
+/**
  * Build the matrix for "all time" plus every observed year, so the (client)
  * component's year filter can switch between small prebuilt matrices instead of
  * receiving every raw stream — at tens of thousands of streams the raw rows

@@ -58,6 +58,19 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
   const VIEW_H = TOP + n * CELL;
   const label = year === 'all' ? 'all time' : `${year}`;
 
+  // No collab anywhere in the matrix: either the roster genuinely has none, or the
+  // nightly rollup that feeds this board has not run yet (#190). A grid of zeros would
+  // read as "measured zero", so say "nothing to show yet" instead.
+  if (matrixByYear.all.max === 0 && years.length === 0) {
+    return (
+      <figure className={className} data-testid="branch-matrix">
+        <p className="py-8 text-center text-sm text-white/50" data-testid="matrix-empty">
+          No collaborations to chart yet.
+        </p>
+      </figure>
+    );
+  }
+
   return (
     <figure className={className} data-testid="branch-matrix">
       <div

@@ -236,6 +236,43 @@ function instances. Trade-offs to weigh in the implementation issue: a network r
 per cache check + platform storage fees. **This is a secondary lever** — the per-talent
 scoping (Lever 1) is what fixes the Talent Detail page.
 
+### 4.5.1 Lever 5b (shipped, #190) — precompute the dataset-level boards nightly
+
+Rather than reach for a remote cache, the **collection** boards stopped needing the
+dataset at request time at all. Three aggregations that ran over every stream on every
+render — the category trends (`/tags`), the cross-branch matrix and the airtime
+leaderboard (`/talents?view=activity`) — are now folded by the nightly job
+(`src/scripts/_dashboard.ts`, riding the keyset scan it already performs) and stored as
+`analytics_snapshots` rows. Each page read is a single small JSONB row
+(`getCategoryTrends` / `getBranchMatrix` / `getAirtimeTotals`), so §3.2's
+"cold instance re-reads the whole table" cost disappears for them entirely.
+
+Two properties made this safe rather than a re-implementation risk:
+
+- **Equivalence is tested** (`_dashboard.test.ts`): each accumulator must return exactly
+  what its pure request-time builder returns for the same streams.
+- **No display fields are stored.** The airtime payload holds talent *ids* and totals; the
+  page ranks them against the live, locale-resolved roster, so a rename, a re-color, or a
+  different locale is never served from a nightly-frozen copy.
+
+The same issue moved the **talent growth series** off the request path for a different
+reason. `getTalentGrowth` was already scoped to one talent (Lever 1), but it read
+`video_stats_history` — the only table here that grows without bound — as
+`video_id IN (…) ORDER BY captured_at DESC LIMIT 5000`. The PK is
+`(video_id, captured_at)`, so an `IN` list cannot yield `captured_at` order from the
+index: Postgres fetched every matching row and sorted it. Scoping alone could not bound
+that, and the row cap that bounded the *result* is under two sweeps' worth for a talent
+with ~3,200 videos, so the 90-day window would have silently shrunk as history deepened.
+The nightly job now stores the finished series in `talent_growth` (one row per talent,
+migration 0019) — reusing the per-talent history read the Resonance Replay rollup already
+performs — and the page reads that row. **The lesson generalizes:** scoping fixes reads
+that are large because they cover everyone; only precomputation fixes reads that grow
+because the underlying table does.
+
+Still reading the whole table at request time, deliberately: `/tags/{tag}`,
+`/branches/{branch}` (per-object views whose population differs per object) and
+`/talents?view=collab` (the orbit graph). Those are their own problem, not this one.
+
 ### 4.6 Build-time guarantee
 
 None of the levers add prerendered paths or call `generateStaticParams`, so **Vercel

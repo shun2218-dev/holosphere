@@ -246,7 +246,9 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     aliases: ['リングフィットアドベンチャー'],
   },
   {
-    // Topic tags, not games — same cross-script folding still applies.
+    // Since #189 `dance` is a stream CATEGORY, not a topic sub-tag. The alias stays so a raw
+    // 踊ってみた spelling still folds onto the canonical id — `normalizeTags` then places it in
+    // a category slot, which is exactly where it belongs.
     canonical: 'dance',
     aliases: ['踊ってみた'],
   },

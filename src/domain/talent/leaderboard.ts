@@ -29,35 +29,47 @@ export interface AirtimeLeaderboardOptions {
 }
 
 /**
- * Rank talents by hosted airtime. Talents who hosted nothing are omitted (an
- * empty leaderboard row carries no information).
+ * One talent's hosted totals with **no display fields** — what the nightly rollup
+ * stores (issue #190). Names and colors are resolved per request from the live,
+ * locale-aware roster, so a snapshot never serves a stale or locale-frozen name.
  */
-export function buildAirtimeLeaderboard(
+export interface AirtimeTotals {
+  talentId: string;
+  streamCount: number;
+  liveMinutes: number;
+}
+
+/**
+ * Rank precomputed hosted totals against a roster. Totals whose talent is not on the
+ * roster are dropped (defensive: a departed talent's rollup row never renders), and
+ * talents who hosted nothing are omitted — an empty leaderboard row carries no
+ * information.
+ *
+ * The name tiebreak reads the roster's (already localized) `name`, so the ordering is
+ * identical whether it comes from this path or from {@link buildAirtimeLeaderboard}.
+ */
+export function airtimeLeaderboardFromTotals(
   talents: readonly Talent[],
-  streams: readonly Stream[],
+  totals: readonly AirtimeTotals[],
   options: AirtimeLeaderboardOptions = {},
 ): AirtimeEntry[] {
-  const byId = new Map<string, AirtimeEntry>();
-  for (const talent of talents) {
-    byId.set(talent.id, {
-      talentId: talent.id,
-      name: talent.name,
-      color: talent.color,
-      generation: talent.generation,
-      streamCount: 0,
-      liveMinutes: 0,
-    });
-  }
+  const byId = new Map(talents.map((talent) => [talent.id, talent]));
 
-  for (const stream of streams) {
-    const entry = byId.get(stream.hostId);
-    if (!entry) continue; // host not in the roster (defensive)
-    entry.streamCount += 1;
-    entry.liveMinutes += Math.max(0, stream.durationMin);
-  }
-
-  const ranked = Array.from(byId.values())
-    .filter((entry) => entry.streamCount > 0)
+  const ranked = totals
+    .flatMap((row) => {
+      const talent = byId.get(row.talentId);
+      if (!talent || row.streamCount <= 0) return [];
+      return [
+        {
+          talentId: talent.id,
+          name: talent.name,
+          color: talent.color,
+          generation: talent.generation,
+          streamCount: row.streamCount,
+          liveMinutes: row.liveMinutes,
+        },
+      ];
+    })
     .sort(
       (a, b) =>
         b.liveMinutes - a.liveMinutes ||
@@ -67,4 +79,29 @@ export function buildAirtimeLeaderboard(
 
   const limit = options.limit ?? 0;
   return limit > 0 ? ranked.slice(0, limit) : ranked;
+}
+
+/**
+ * Rank talents by hosted airtime, straight from the streams. Folds the streams into
+ * per-talent totals and hands them to {@link airtimeLeaderboardFromTotals}, so the
+ * request-time path and the nightly rollup (#190) share one ranking rule rather than
+ * two copies that can drift.
+ */
+export function buildAirtimeLeaderboard(
+  talents: readonly Talent[],
+  streams: readonly Stream[],
+  options: AirtimeLeaderboardOptions = {},
+): AirtimeEntry[] {
+  const totals = new Map<string, AirtimeTotals>();
+  for (const stream of streams) {
+    let entry = totals.get(stream.hostId);
+    if (!entry) {
+      entry = { talentId: stream.hostId, streamCount: 0, liveMinutes: 0 };
+      totals.set(stream.hostId, entry);
+    }
+    entry.streamCount += 1;
+    entry.liveMinutes += Math.max(0, stream.durationMin);
+  }
+
+  return airtimeLeaderboardFromTotals(talents, [...totals.values()], options);
 }

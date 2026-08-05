@@ -11,6 +11,105 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-08-05
+
+### Changed
+
+- **The tag-repair harness relabels existing 踊ってみた rows** (#189, part 2 of 2).
+  With `dance` in the vocabulary, the re-classification harness stops deferring
+  dance covers (the #203 sweep parked them under a `dance-deferred` verdict) and
+  now writes the correction: the re-extraction's `dance` category replaces the
+  sung one it wrongly carried. When the re-roll drops the sung category *without*
+  saying "dance", but the title declares 踊ってみた with no sign of singing, the
+  relabel is applied **deterministically** — otherwise an LLM omission would drop
+  the row out of the music slice entirely. That deterministic rule is narrow on
+  purpose: the old broad dance signal (ダンス, "dance cover", any dance-ish tag)
+  was safe only while its outcome was "change nothing"; a rule that writes has to
+  be high-precision, so it requires the exact 踊ってみた phrase. A new
+  `--tier dance` population targets the sweep at rows that declare a dance rather
+  than re-running the whole ~5.7k tier-1 population the #203 sweep already settled.
+  The harness also gained **`--apply-plan <file>`**, which writes an audited plan
+  verbatim with zero classifier calls. Until now `--apply` re-ran the
+  classification, so what landed was a fresh re-roll rather than the rows that
+  were reviewed — and a sweep that exhausted the daily Gemini quota mid-run could
+  not be applied at all. Replaying the audited file fixes both, and
+  `--exclude-ids` carries the audit's veto list.
+
+- **`dance` is a stream category, and 踊ってみた stops claiming to be a sung cover**
+  (#189, part 1 of 2). The classifier's vocabulary had no dance category, so a
+  踊ってみた was labelled `cover` — measured on the corpus, **1,034 of the music
+  slice's 4,629 videos (22%) are dance covers**, and only a third of them carried
+  even a `dance` sub-tag. The display layer papered over it with a title
+  heuristic (#185/#187). Now `dance` is a first-class category: a pure dance
+  cover is `dance` alone, and a video where the talent sings *and* dances
+  (歌って踊ってみた) carries both `cover` and `dance`.
+  The music **slice** — the population `/music`, the song hub and the nightly
+  `music_songs` rollup read — widens to `cover ∪ original ∪ dance`
+  (`MUSIC_SLICE_CATEGORIES`, **migration 0020** widens the matching partial
+  index), so a dance cover stays in its song's lineage with a 踊ってみた badge
+  while `/music`'s catalog list still excludes it: the list is about songs as
+  sung. The per-song counters now describe sung versions only, and a talent's
+  discography counts originals explicitly rather than as "everything that isn't
+  a cover" — which would have counted dance videos as originals.
+  Existing rows are unchanged by this half; the backfill that relabels them
+  follows.
+
+### Changed
+
+- **The talent growth chart reads a precomputed rollup instead of sorting the
+  unbounded history table** (#190). `getTalentGrowth` ran
+  `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
+  against `video_stats_history` — the one table that grows without limit. The
+  primary key is `(video_id, captured_at)`, so an `IN` list cannot produce
+  `captured_at` order from the index: Postgres fetched every matching row and
+  sorted it, on every cold request, growing as history accumulates. The 5,000-row
+  cap that bounded the result was its own trap — each sweep writes about one row
+  per video and the busiest talents host ~3,200 videos, so the cap is under two
+  sweeps' worth, and the intended 90-day window would have quietly collapsed to a
+  couple of days as history deepened. The nightly job now folds the same pure
+  `buildGrowthSeries` into a per-talent `talent_growth` row (**migration 0019**),
+  reusing the history read the Resonance Replay rollup already performs, and the
+  page reads one small row. Verified against the real dataset: the stored series
+  is identical to what the old query produced for the three largest catalogues.
+  A talent without enough history to draw a trend has no row, and the chart shows
+  the same empty state as before.
+- **The collection dashboards no longer read the whole `streams` table on every
+  request** (#190). The category trends (`/tags`), the cross-branch collaboration
+  matrix and the airtime leaderboard (`/talents?view=activity`) each derived
+  themselves from all ~90,000 stream rows per render. Streaming them behind
+  `<Suspense>` (#184) stopped them blocking the page but not the cost: `use cache`
+  does not persist between Vercel serverless invocations, so every cold instance
+  paid the full scan and re-derivation again. The nightly analytics job now folds
+  all three from the keyset scan it already runs and stores them as
+  `analytics_snapshots` rows (`category_trends`, `branch_matrix`,
+  `airtime_leaderboard`) — **no migration**, since that keyed-JSONB table already
+  exists — and each page reads one small row instead. The accumulators are held to
+  their builders by equivalence tests (`_dashboard.test.ts`), and the whole rollup
+  was checked against the real 90k-row dataset before shipping: identical output for
+  all three boards.
+  The airtime snapshot deliberately stores **talent ids and totals only** — no names
+  or colors. Those are resolved per request from the live roster, so a rename or a
+  locale switch is never served from a nightly-frozen copy (the leaderboard's
+  tiebreak sorts on the localized name).
+  CI now runs the analytics job after seeding, so a rollup that throws — or writes a
+  payload the read layer would reject — fails the build instead of quietly emptying
+  a dashboard in production.
+- **The release flow now applies production migrations and smoke-checks the
+  deploy** (#197). v1.14.0 shipped `music_songs` without applying migration
+  0018 to production Neon, and the Music page threw `relation "music_songs" does
+  not exist` — because `docs/WORKFLOW_RULES.md` §3 had no step that applied
+  migrations; it relied on a hand-written note in each release's summary. §3 now
+  inventories the release's migrations (`git diff --name-only main...release/… --
+  drizzle/`), applies them with `npm run db:migrate:prod` **before** the merge
+  (additive schema is backward compatible with the code already deployed, so
+  applying first removes the window where new code meets an old schema; a
+  destructive change gets the two-release expand/contract treatment instead),
+  and requires a production smoke check afterwards — including a raw `curl -I`
+  for new or retired routes, the check that caught the v1.18.1 redirect bug.
+  Derived tables that a nightly job fills are called out explicitly: they are
+  empty right after the migration, so the generating script is run once or the
+  next cron run is awaited, and the release notes say which.
+
 ## [1.18.1] - 2026-08-04
 
 ### Fixed
@@ -1171,7 +1270,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.18.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.0
 [1.18.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.1
 [1.18.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.0
 [1.17.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.17.0
