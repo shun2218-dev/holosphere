@@ -55,7 +55,9 @@ statically.
 - `/talents?view=collab` — the collaboration orbit + activity timeline.
 - `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
   matrix, rising / resurfacing streams, milestone countdowns, fandom pulse,
-  weekly rhythm, celebrations).
+  weekly rhythm, celebrations). Every board here reads a **precomputed nightly
+  rollup**; since v1.19.0 no collection page derives from the raw `streams`
+  table at request time.
 - `/talents/[talentId]` — one talent's page: recent videos with thumbnails,
   Resonance Replay, Trophy Case, growth, devotion and collaborators.
 - `/talents/[talentId]/music` — that talent's discography with an own-history
@@ -94,7 +96,9 @@ with **no new tables and no additional YouTube API cost**.
   there (the hub does that, in first-sung order).
 - `/music/songs/[songKey]` — the **cover lineage** of one song, grouped by its
   song-name tag and shown in upload order (a "by views" lens is opt-in, never a
-  ranking).
+  ranking). A **dance cover** (踊ってみた) belongs to the song too and appears
+  here with its own badge — the `/music` list leaves it out, because that list
+  is about songs *as sung*.
 
 A talent's own discography lives with the talent, at
 `/talents/[talentId]/music`.
