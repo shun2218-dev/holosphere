@@ -241,9 +241,12 @@ gh pr create \
 > yet, production throws `relation "…" does not exist` (Postgres 42P01) — this is
 > exactly how v1.14.0 broke the Music page.
 
-Wait for CI to go green, then apply:
+Wait for CI to go green, then apply **with `release/vX.Y.Z` checked out** —
+drizzle-kit reads the migration files from the working tree, so applying from
+`develop` or `main` would run a different set:
 
 ```bash
+git switch release/vX.Y.Z
 npm run db:migrate:prod   # ENV_FILE=.env.production drizzle-kit migrate
 ```
 
