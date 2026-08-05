@@ -302,3 +302,70 @@ export function summarizeRepairPlan(decisions: readonly RepairDecision[]): Repai
     byChange,
   };
 }
+
+// --------------------------------------------------------------------------
+// Replaying an audited plan
+// --------------------------------------------------------------------------
+
+/** One row to write, taken from an audited plan file. */
+export interface PlannedWrite {
+  id: string;
+  tags: string[];
+}
+
+export interface PlanSelection {
+  writes: PlannedWrite[];
+  /** Ids the operator excluded after auditing (kept for the run log). */
+  excluded: string[];
+  /** Entries that were not applicable (kept, or malformed) — counted, never written. */
+  skipped: number;
+}
+
+/**
+ * Select the writes from an audited plan file.
+ *
+ * Replaying a stored plan — rather than re-running the classifier at apply time — is what
+ * makes the audit meaningful: the rows written are **exactly** the ones reviewed, not a
+ * fresh re-roll that may have drifted. It is also the only way to finish a sweep whose
+ * planning run hit the daily Gemini quota, since replay costs zero API calls.
+ *
+ * Malformed entries are skipped rather than trusted: this reads a file, and a plan that has
+ * been hand-edited into the wrong shape must not write anything.
+ */
+export function selectPlannedWrites(
+  decisions: readonly unknown[],
+  options: { excludeIds?: readonly string[] } = {},
+): PlanSelection {
+  const exclude = new Set(options.excludeIds ?? []);
+  const writes: PlannedWrite[] = [];
+  const excluded: string[] = [];
+  let skipped = 0;
+
+  for (const entry of decisions) {
+    if (entry === null || typeof entry !== 'object') {
+      skipped += 1;
+      continue;
+    }
+    const decision = entry as Partial<RepairDecision>;
+    if (decision.action !== 'apply') {
+      skipped += 1;
+      continue;
+    }
+    if (
+      typeof decision.id !== 'string' ||
+      !Array.isArray(decision.after) ||
+      decision.after.length === 0 ||
+      !decision.after.every((tag): tag is string => typeof tag === 'string')
+    ) {
+      skipped += 1;
+      continue;
+    }
+    if (exclude.has(decision.id)) {
+      excluded.push(decision.id);
+      continue;
+    }
+    writes.push({ id: decision.id, tags: [...decision.after] });
+  }
+
+  return { writes, excluded, skipped };
+}

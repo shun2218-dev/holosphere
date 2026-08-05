@@ -48,6 +48,13 @@
  *   --concurrency <n>   Parallel Gemini calls (default 4).
  *   --model <name>      Gemini model (default: env GEMINI_MODEL or the shared default).
  *   --max-calls <n>     Hard cap on Gemini calls this run (spend cap).
+ *   --apply-plan <file> Replay an AUDITED plan file instead of re-classifying:
+ *                       writes exactly the rows that plan marked `apply`, with
+ *                       zero Gemini calls. This is what makes the audit binding
+ *                       (the rows written are the rows reviewed, not a fresh
+ *                       re-roll) and it is how a sweep interrupted by the daily
+ *                       Gemini quota is finished.
+ *   --exclude-ids <a,b> Ids to drop from that replay — the audit's veto list.
  *   --apply             Actually write. Omit for a dry run (the default).
  *   --help              Show this help.
  */
@@ -68,6 +75,7 @@ import {
   MUSIC_SELF_TAGS,
   planTagRepair,
   type RepairDecision,
+  selectPlannedWrites,
   summarizeRepairPlan,
   TITLE_MUSIC_SIGNAL_PATTERN,
 } from './_repair-tags';
@@ -84,6 +92,8 @@ DRY-RUN by default; --apply to write (tags AND raw_tags, one transaction).
   --concurrency <n>   Parallel Gemini calls (default 4).
   --model <name>      Gemini model (default: env GEMINI_MODEL or ${DEFAULT_GEMINI_MODEL}).
   --max-calls <n>     Hard cap on Gemini calls this run.
+  --apply-plan <file> Replay an audited plan file (no Gemini calls; see header).
+  --exclude-ids <a,b> Ids to drop from the replay (the audit's veto list).
   --apply             Actually write. Omit for a dry run (the default).
   --help              Show this help.
 `;
@@ -101,6 +111,8 @@ interface CliOptions {
   concurrency: number;
   model?: string;
   maxCalls?: number;
+  applyPlan?: string;
+  excludeIds?: string[];
   apply: boolean;
 }
 
@@ -174,6 +186,17 @@ function parseArgs(argv: string[]): CliOptions {
         options.maxCalls = nextInt(i, arg);
         i += 1;
         break;
+      case '--apply-plan':
+        options.applyPlan = next(i, arg);
+        i += 1;
+        break;
+      case '--exclude-ids':
+        options.excludeIds = next(i, arg)
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean);
+        i += 1;
+        break;
       case '--apply':
         options.apply = true;
         break;
@@ -223,8 +246,82 @@ async function runPool<T>(
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * Replay an audited plan file: write exactly the rows it marked `apply`, minus the operator's
+ * veto list. No classifier, no population query, no Gemini calls — so what lands is what was
+ * reviewed, and a sweep stopped by the daily quota can still be finished.
+ */
+async function applyPlanFile(options: CliOptions): Promise<void> {
+  const url = urlFromEnvFile(options.env, true);
+  const planPath = options.applyPlan as string;
+  const parsed: unknown = JSON.parse(readFileSync(planPath, 'utf8'));
+  const decisions =
+    parsed !== null &&
+    typeof parsed === 'object' &&
+    Array.isArray((parsed as { decisions?: unknown }).decisions)
+      ? ((parsed as { decisions: unknown[] }).decisions as unknown[])
+      : Array.isArray(parsed)
+        ? (parsed as unknown[])
+        : null;
+  if (decisions === null) throw new Error(`${planPath} is not a repair plan (no decisions array)`);
+
+  const { writes, excluded, skipped } = selectPlannedWrites(decisions, {
+    excludeIds: options.excludeIds,
+  });
+
+  console.log(
+    `Target: ${describe(url)}  (${options.env})  replaying ${planPath}` +
+      `${options.apply ? '  [APPLY]' : '  [dry run]'}`,
+  );
+  console.log(
+    `Plan entries: ${decisions.length} — writing ${writes.length}, ` +
+      `excluded ${excluded.length}${excluded.length > 0 ? ` (${excluded.join(', ')})` : ''}, ` +
+      `not applicable ${skipped}.`,
+  );
+  for (const write of writes.slice(0, 25)) {
+    console.log(`  ${write.id} → ${JSON.stringify(write.tags)}`);
+  }
+  if (writes.length > 25) console.log(`  …and ${writes.length - 25} more.`);
+
+  if (writes.length === 0) {
+    console.log('Nothing to write.');
+    return;
+  }
+  if (!options.apply) {
+    console.log('[dry run] nothing written. Re-run with --apply to write this plan.');
+    return;
+  }
+
+  const pool = new Pool({ connectionString: url, max: 4 });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const write of writes) {
+      await client.query('UPDATE streams SET tags = $2, raw_tags = $2 WHERE id = $1', [
+        write.id,
+        write.tags,
+      ]);
+    }
+    await client.query('COMMIT');
+    console.log(`\nApplied ${writes.length} row(s) in one transaction.`);
+    console.log(
+      'Next: normalize-tags (re-adds aliases on the corrected base), then refresh-analytics.',
+    );
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
+  if (options.applyPlan !== undefined) {
+    await applyPlanFile(options);
+    return;
+  }
   const url = urlFromEnvFile(options.env, true);
   const geminiApiKey = keyFromEnvFile(options.env, 'GEMINI_API_KEY');
   const model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;

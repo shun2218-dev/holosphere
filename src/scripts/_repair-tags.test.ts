@@ -4,6 +4,7 @@ import {
   hasTitleMusicSignal,
   planTagRepair,
   type RepairCandidate,
+  selectPlannedWrites,
   subTagsOf,
   summarizeRepairPlan,
 } from './_repair-tags';
@@ -232,5 +233,49 @@ describe('summarizeRepairPlan', () => {
     expect(summary.kept).toBe(1);
     expect(summary.byChange['category-removed']).toBe(1);
     expect(summary.byChange['non-music-unchanged']).toBe(1);
+  });
+});
+
+describe('selectPlannedWrites (replaying an audited plan, #189)', () => {
+  const plan = [
+    { id: 'a', action: 'apply', after: ['dance', 'ビビデバ'] },
+    { id: 'b', action: 'keep', change: 'unchanged' },
+    { id: 'c', action: 'apply', after: ['cover', 'フォニイ'] },
+  ];
+
+  it('writes exactly the applied rows from the plan', () => {
+    const { writes, skipped, excluded } = selectPlannedWrites(plan);
+    expect(writes).toEqual([
+      { id: 'a', tags: ['dance', 'ビビデバ'] },
+      { id: 'c', tags: ['cover', 'フォニイ'] },
+    ]);
+    expect(skipped).toBe(1);
+    expect(excluded).toEqual([]);
+  });
+
+  it("drops the operator's vetoed ids and reports them", () => {
+    const { writes, excluded } = selectPlannedWrites(plan, { excludeIds: ['a'] });
+    expect(writes.map((w) => w.id)).toEqual(['c']);
+    expect(excluded).toEqual(['a']);
+  });
+
+  it('skips malformed entries rather than writing them', () => {
+    // A hand-edited plan must never turn into a bad UPDATE.
+    const { writes, skipped } = selectPlannedWrites([
+      null,
+      'nonsense',
+      { id: 'x', action: 'apply' },
+      { id: 'y', action: 'apply', after: [] },
+      { id: 'z', action: 'apply', after: ['dance', 42] },
+      { action: 'apply', after: ['dance'] },
+    ]);
+    expect(writes).toEqual([]);
+    expect(skipped).toBe(6);
+  });
+
+  it('copies the tag array so the caller cannot mutate the plan', () => {
+    const { writes } = selectPlannedWrites(plan);
+    writes[0].tags.push('mutated');
+    expect(plan[0].after).toEqual(['dance', 'ビビデバ']);
   });
 });

@@ -26,6 +26,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   be high-precision, so it requires the exact 踊ってみた phrase. A new
   `--tier dance` population targets the sweep at rows that declare a dance rather
   than re-running the whole ~5.7k tier-1 population the #203 sweep already settled.
+  The harness also gained **`--apply-plan <file>`**, which writes an audited plan
+  verbatim with zero classifier calls. Until now `--apply` re-ran the
+  classification, so what landed was a fresh re-roll rather than the rows that
+  were reviewed — and a sweep that exhausted the daily Gemini quota mid-run could
+  not be applied at all. Replaying the audited file fixes both, and
+  `--exclude-ids` carries the audit's veto list.
 
 - **`dance` is a stream category, and 踊ってみた stops claiming to be a sung cover**
   (#189, part 1 of 2). The classifier's vocabulary had no dance category, so a
