@@ -4,11 +4,7 @@ import { and, arrayOverlaps, asc, count, desc, eq, gte, inArray } from 'drizzle-
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
-import {
-  buildGrowthSeries,
-  type GrowthSeries,
-  type GrowthSeriesOptions,
-} from '@/domain/talent/growth';
+import type { GrowthSeries } from '@/domain/talent/growth';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
@@ -38,7 +34,6 @@ import {
   toComebacks,
   toDevotionIndex,
   toFandomPulse,
-  toGrowthSample,
   toMusicRankings,
   toMusicSong,
   toMusicVideo,
@@ -46,6 +41,7 @@ import {
   toPredictions,
   toStream,
   toTalent,
+  toTalentGrowth,
   toTalentMilestone,
   toTalentReplay,
   toTermFrequency,
@@ -56,12 +52,12 @@ import {
   streamParticipants,
   streams,
   talentDevotion,
+  talentGrowth,
   talentMilestones,
   talentReplay,
   talents,
   talentTerms,
   videoStats,
-  videoStatsHistory,
 } from './schema';
 import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
 
@@ -297,54 +293,32 @@ export async function getTalentTerms(talentId: string): Promise<TermFrequency[]>
 }
 
 /**
- * Defensive cap on the raw history rows pulled into a single growth read.
- * `video_stats_history` is the one analytics table that can grow without bound, so
- * even a per-talent read is capped; the newest rows are kept (ORDER BY `captured_at`
- * DESC) and the pure builder windows them down to the display range.
- */
-const MAX_GROWTH_ROWS = 5000;
-
-/**
- * One talent's growth-trend series for the desktop chart (UI_SPEC §3.3 / §3.6).
+ * One talent's growth-trend series for the desktop chart and the mobile sparkline
+ * (UI_SPEC §3.3 / §3.6) — read from the single `talent_growth` row the nightly job UPSERTs.
  *
- * **Scoped, never whole-table** (ARCHITECTURE §3 / R3): it reads `video_stats_history`
- * only for the talent's *hosted* videos (`video_id` → `streams.id`), newest-first and
- * row-capped, then returns the *derived* (small) {@link GrowthSeries} — the pure
- * `buildGrowthSeries` does the carry-forward aggregation here on the server, so the
- * cached value and the prop crossing the RSC boundary are tiny, not raw history rows.
+ * This used to derive the series per request from `video_stats_history`, which could not stay
+ * bounded (#190): `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
+ * cannot be answered from the `(video_id, captured_at)` PK in index order, so Postgres fetched
+ * every matching row and sorted it — growing forever with the history — while the 5,000-row cap
+ * that bounded the result would, once history deepened, have truncated a 3,000-video talent's
+ * 90-day window to under two sweeps. The nightly rollup reads history under a per-video cap (a
+ * job-side concern) and stores the finished series, so the request path is one small row.
  *
- * Tagged with the precise `talentTag(id)` + coarse `STREAMS_TAG` so ingestion/admin
- * invalidation still busts it (fine-grained metrics-sweep invalidation is future work,
- * consistent with the other reads). Returns an empty series — `hasData: false` — when
- * the talent hosts nothing or the metrics sweep hasn't populated history yet (the
- * current reality), so the component renders its encouraging empty state.
+ * Tagged with the precise `talentTag(id)` + coarse `ANALYTICS_TAG`/`STREAMS_TAG`, so both the
+ * nightly cache-bust and ingestion/admin invalidation refresh it. Returns the empty series —
+ * `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
+ * that has not populated history, or a fresh database), so the component renders its
+ * encouraging empty state.
  */
-export async function getTalentGrowth(
-  talentId: string,
-  options: GrowthSeriesOptions = {},
-): Promise<GrowthSeries> {
+export async function getTalentGrowth(talentId: string): Promise<GrowthSeries> {
   'use cache';
   cacheLife('hours');
-  cacheTag(STREAMS_TAG, talentTag(talentId));
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG, talentTag(talentId));
 
-  // The talent's hosted video ids (uses `streams_host_id_idx`). No hosted streams →
-  // no history to read; return the empty series without a second round-trip.
-  const hostedRows = await db.query.streams.findMany({
-    where: eq(streams.hostId, talentId),
-    columns: { id: true },
+  const row = await db.query.talentGrowth.findFirst({
+    where: eq(talentGrowth.talentId, talentId),
   });
-  const hostedIds = hostedRows.map((row) => row.id);
-  if (hostedIds.length === 0) return buildGrowthSeries([], options);
-
-  // Newest-first, row-capped range scan over the composite PK (`video_id`,
-  // `captured_at`) for exactly this talent's videos.
-  const rows = await db.query.videoStatsHistory.findMany({
-    where: inArray(videoStatsHistory.videoId, hostedIds),
-    orderBy: [desc(videoStatsHistory.capturedAt)],
-    limit: MAX_GROWTH_ROWS,
-  });
-
-  return buildGrowthSeries(rows.map(toGrowthSample), options);
+  return toTalentGrowth(row);
 }
 
 /**

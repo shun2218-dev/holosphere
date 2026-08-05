@@ -151,12 +151,14 @@ threshold. **Guardrails:** within one talent only — terms are not compared acr
 | **Derived** | **View Velocity** = `(view_count[t] − view_count[t−window]) / days(window)` (`YOUTUBE_ANALYTICS_SPEC.md` §3.2) |
 | **Builder** | New pure `src/domain/talent/growth.ts` — `buildGrowthSeries(history, window)` (null-safe deltas, plateau-aware) |
 | **Render** | Custom SVG sparkline (tiny, inline, no axes) for the glanceable A view |
-| **Scope** | **Per-talent scoped read only** — never scan whole `video_stats_history` on render (`ARCHITECTURE.md` §3) |
+| **Scope** | **Never read `video_stats_history` on render.** Since #190 the series is precomputed nightly into `talent_growth` (one row per talent); the page reads that row (`ARCHITECTURE.md` §4.5.1) |
 
 A small inline trend line of a stream's (or talent's aggregate) view growth — the "is this
 still climbing?" glance. **Critical constraint:** `video_stats_history` is the one
-potentially large table; its read **must be scoped** (a talent's videos, a bounded window),
-computed in the scoped cache, never a whole-table derivation on render. **Null-safety:** gaps
+potentially large table, and scoping alone could not bound it (an `IN` list over a talent's
+videos cannot yield `captured_at` order from the `(video_id, captured_at)` PK, so every matching
+row is fetched and sorted). It is therefore **precomputed nightly** into `talent_growth` and
+never read at request time at all — see `ARCHITECTURE.md` §4.5.1. **Null-safety:** gaps
 (hidden counts) break the line rather than reading as 0. The richer multi-series desktop
 version is §3.6.
 
@@ -277,7 +279,7 @@ adds **cached, tagged read helpers** to [`src/db/queries.ts`](../src/db/queries.
 // illustrative — per-talent, scoped, tagged
 getTalentMilestones(talentId): Promise<Milestone[]>          // talent_milestones, talentTag(id)
 getTalentTerms(talentId): Promise<TermFrequency[]>           // talent_terms (top ~50), talentTag(id)
-getTalentGrowth(talentId, window): Promise<GrowthSeries>     // video_stats_history — SCOPED to this talent
+getTalentGrowth(talentId): Promise<GrowthSeries>             // talent_growth (nightly rollup), talentTag(id)
 // illustrative — whole (small JSONB), dashboard
 getAnalyticsSnapshots(): Promise<{ tagEngagement, activityHeatmap }>  // analytics_snapshots, ANALYTICS_TAG
 ```

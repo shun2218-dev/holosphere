@@ -148,10 +148,12 @@ function CardSkeleton() {
 /*
  * Streamed board contents. Each reads only its own scoped, cached, per-talent slice and
  * is mounted inside a `<Suspense>` so the page's header/stats/mix (which need only
- * `getTalentPageData`) paint immediately instead of waiting on the slowest read
- * (`getTalentGrowth`, which sorts the unbounded `video_stats_history`). Shared reads
- * (`getTalentGrowth`, `getDevotionIndex`) are `use cache`, so reading them from two
- * components resolves one query.
+ * `getTalentPageData`) paint immediately instead of waiting on the slowest read. Since
+ * #190 the growth series is a single precomputed `talent_growth` row rather than a sort
+ * over the unbounded `video_stats_history`, so the gap has narrowed — the boundaries stay
+ * because the reads are still independent and streaming keeps a slow one from holding the
+ * page. Shared reads (`getTalentGrowth`, `getDevotionIndex`) are `use cache`, so reading
+ * them from two components resolves one query.
  */
 
 async function ReplayContent({

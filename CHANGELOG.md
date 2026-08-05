@@ -13,6 +13,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **The talent growth chart reads a precomputed rollup instead of sorting the
+  unbounded history table** (#190). `getTalentGrowth` ran
+  `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
+  against `video_stats_history` — the one table that grows without limit. The
+  primary key is `(video_id, captured_at)`, so an `IN` list cannot produce
+  `captured_at` order from the index: Postgres fetched every matching row and
+  sorted it, on every cold request, growing as history accumulates. The 5,000-row
+  cap that bounded the result was its own trap — each sweep writes about one row
+  per video and the busiest talents host ~3,200 videos, so the cap is under two
+  sweeps' worth, and the intended 90-day window would have quietly collapsed to a
+  couple of days as history deepened. The nightly job now folds the same pure
+  `buildGrowthSeries` into a per-talent `talent_growth` row (**migration 0019**),
+  reusing the history read the Resonance Replay rollup already performs, and the
+  page reads one small row. Verified against the real dataset: the stored series
+  is identical to what the old query produced for the three largest catalogues.
+  A talent without enough history to draw a trend has no row, and the chart shows
+  the same empty state as before.
 - **The collection dashboards no longer read the whole `streams` table on every
   request** (#190). The category trends (`/tags`), the cross-branch collaboration
   matrix and the airtime leaderboard (`/talents?view=activity`) each derived

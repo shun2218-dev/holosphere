@@ -26,7 +26,7 @@ import type {
   TagEngagementPayload,
 } from '@/domain/analytics';
 import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
-import type { GrowthSample } from '@/domain/talent/growth';
+import { buildGrowthSeries, type GrowthSample, type GrowthSeries } from '@/domain/talent/growth';
 import type { AirtimeTotals } from '@/domain/talent/leaderboard';
 import type { TermFrequency, TermLang } from '@/domain/talent/word-cloud';
 import {
@@ -640,6 +640,39 @@ export function toTalentReplay(row: TalentReplayRow | null | undefined): TalentR
     chapters: payload.chapters as ReplayChapterView[],
     computedAt: row.computedAt.toISOString(),
   };
+}
+
+/** Structural shape of a `talent_growth` row (decoupled from Drizzle). */
+export interface TalentGrowthRow {
+  payload: unknown;
+  computedAt: Date;
+}
+
+/** The trusted `talent_growth.payload` shape (our own nightly writer; see `_growth.GrowthPayload`). */
+interface GrowthPayloadShape {
+  metric?: unknown;
+  series?: unknown;
+}
+
+/**
+ * Map a `talent_growth` row to the {@link GrowthSeries} the chart renders.
+ *
+ * Validates the `metric` discriminator and that `series.points` is an array before trusting the
+ * (own-written) payload; the point shapes are trusted, exactly as the macro snapshot mappers trust
+ * their `entries` arrays. An absent, legacy, or mismatched row yields the **empty series**
+ * (`hasData: false`), which is what a talent with no history has always produced — so the
+ * component keeps showing its encouraging empty state instead of crashing or, worse, drawing a
+ * line from nothing.
+ */
+export function toTalentGrowth(row: TalentGrowthRow | null | undefined): GrowthSeries {
+  // `buildGrowthSeries([])` IS the empty series — reusing it keeps the "no data" shape defined
+  // in exactly one place (and carries the same default velocity window the chart legend reads).
+  if (!row || row.payload === null || typeof row.payload !== 'object') return buildGrowthSeries([]);
+  const payload = row.payload as GrowthPayloadShape;
+  if (payload.metric !== 'talent_growth' || !payload.series) return buildGrowthSeries([]);
+  const series = payload.series as Partial<GrowthSeries>;
+  if (!Array.isArray(series.points)) return buildGrowthSeries([]);
+  return series as GrowthSeries;
 }
 
 /** Structural shape of a music-catalog row (`streams` ⋈ latest `video_stats`). */

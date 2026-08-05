@@ -420,6 +420,39 @@ export const talentReplay = pgTable('talent_replay', {
 });
 
 /**
+ * Per-talent growth series (issue #190) — the aggregate views/likes/comments trend the desktop
+ * chart and the mobile sparkline draw, precomputed nightly instead of derived per request.
+ *
+ * It replaced a read that could not stay bounded: `video_stats_history` is the one table that
+ * grows without limit, and the request-time query asked for `video_id IN (…every hosted video…)
+ * ORDER BY captured_at DESC LIMIT 5000`. The PK is `(video_id, captured_at)`, so an `IN` list
+ * cannot yield rows in `captured_at` order — Postgres had to fetch **every** matching row and
+ * sort it, growing with the history. The 5,000-row cap that bounded the *result* is itself a
+ * hazard: each sweep writes roughly one row per video, and the busiest talents host ~3,200
+ * videos, so five thousand rows is under two sweeps — the intended 90-day window collapses to a
+ * couple of days the moment history accumulates (measured on the current data the two paths
+ * still agree exactly, because history is only a few sweeps deep). The rollup fixes the cost
+ * now and forecloses that quiet truncation.
+ *
+ * A **per-talent table** (one row per talent, `talent_id` PK) rather than an `analytics_snapshots`
+ * key, so the scoped read (`getTalentGrowth`) is cached + invalidated by the precise `talentTag(id)`,
+ * exactly like `talent_replay` / `talent_devotion`. The payload is the already-derived
+ * {@link GrowthSeries} — points, not raw history — so the cached value and the props crossing the
+ * RSC boundary stay small. UPSERT on the `talent_id` PK keeps one current row per talent
+ * (idempotent re-runs). A talent without enough history to draw a trend has **no row**, and
+ * `getTalentGrowth` returns the empty series so the chart shows its encouraging empty state.
+ */
+export const talentGrowth = pgTable('talent_growth', {
+  talentId: text('talent_id')
+    .primaryKey()
+    .references(() => talents.id, { onDelete: 'cascade' }),
+  /** The derived growth series (aggregate points + provenance), never raw history rows. */
+  payload: jsonb('payload').notNull().$type<Record<string, unknown>>(),
+  /** When the analytics job last (re)computed this row ("data as of" provenance). */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Per-song music rollup (epic #153, issue #158) — one row per canonical song key, the derived
  * basis the future "same-song" hub and the rising boards read instead of re-grouping the whole
  * `cover`/`original` slice on every request (ARCHITECTURE §3, ruling D2). The nightly analytics job
@@ -570,6 +603,7 @@ export const schema = {
   analyticsSnapshots,
   talentDevotion,
   talentReplay,
+  talentGrowth,
   musicSongs,
   streamParticipants,
   tagAliases,
