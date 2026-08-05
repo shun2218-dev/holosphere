@@ -52,8 +52,8 @@
  *                       writes exactly the rows that plan marked `apply`, with
  *                       zero Gemini calls. This is what makes the audit binding
  *                       (the rows written are the rows reviewed, not a fresh
- *                       re-roll) and it is how a sweep interrupted by the daily
- *                       Gemini quota is finished.
+ *                       re-roll) and it is how a sweep interrupted by a Gemini
+ *                       hard cap is finished.
  *   --exclude-ids <a,b> Ids to drop from that replay — the audit's veto list.
  *   --apply             Actually write. Omit for a dry run (the default).
  *   --help              Show this help.
@@ -68,7 +68,7 @@ import {
   type ExtractedMetadata,
   extractStreamMetadata,
 } from '@/ingestion/extract';
-import { HttpError } from '@/ingestion/retry';
+import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 
 import { describe, urlFromEnvFile } from './_db-env';
 import {
@@ -98,7 +98,7 @@ DRY-RUN by default; --apply to write (tags AND raw_tags, one transaction).
   --help              Show this help.
 `;
 
-/** Hard-cap Gemini 429s tolerated before concluding the daily quota is gone. */
+/** Hard-cap Gemini 429s tolerated before concluding the run cannot continue. */
 const QUOTA_ABORT_THRESHOLD = 15;
 
 const DEFAULT_CONCURRENCY = 4;
@@ -391,6 +391,7 @@ async function main(): Promise<void> {
     const decisions: RepairDecision[] = [];
     const counts = { extracted: 0, geminiFailed: 0, quotaExhausted: 0 };
     let aborted = false;
+    let hardCapReason: HardCapReason | null = null;
 
     await runPool(candidates, options.concurrency, async (row) => {
       if (aborted) return;
@@ -410,10 +411,13 @@ async function main(): Promise<void> {
           error.retryAfterMs === undefined
         ) {
           counts.quotaExhausted += 1;
+          // First diagnosis wins — a later `unknown` must not overwrite a specific one.
+          hardCapReason ??= hardCapReasonOf(error);
           if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !aborted) {
             aborted = true;
             console.error(
-              `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — daily quota looks exhausted. ` +
+              `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — ` +
+                `${describeHardCap(hardCapReason ?? 'unknown')}. ` +
                 'Planning stops here; the audit file covers the rows processed so far.',
             );
           }
@@ -442,6 +446,9 @@ async function main(): Promise<void> {
       `\nExtracted ${counts.extracted}/${candidates.length} ` +
         `(geminiFailed=${counts.geminiFailed}, quotaExhausted=${counts.quotaExhausted}).`,
     );
+    if (counts.quotaExhausted > 0) {
+      console.log(`  Hard cap: ${describeHardCap(hardCapReason ?? 'unknown')}.`);
+    }
     console.log(`Plan: ${JSON.stringify(summary.byChange)}`);
     console.log(`  → apply ${summary.applied}, keep ${summary.kept}. Full plan: ${planPath}`);
 

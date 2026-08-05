@@ -1,6 +1,55 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { HttpError, isRetryableError, withRetry } from './retry';
+import {
+  classifyHardCap,
+  describeHardCap,
+  type HardCapReason,
+  HttpError,
+  hardCapReasonOf,
+  isRetryableError,
+  withRetry,
+} from './retry';
+
+/** The body Gemini actually returned when the prepay balance ran out (#276). */
+const BILLING_BODY = JSON.stringify({
+  error: {
+    code: 429,
+    message:
+      'Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing.',
+    status: 'RESOURCE_EXHAUSTED',
+  },
+});
+
+/** A per-day quota body: the metric names the window, and retryDelay is hours. */
+const DAILY_QUOTA_BODY = JSON.stringify({
+  error: {
+    code: 429,
+    message: 'Quota exceeded for quota metric generate_requests_per_model_per_day',
+    details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '25452s' }],
+  },
+});
+
+/**
+ * Gemini's *ordinary* quota 429. Its message tells you to "check your plan and
+ * billing details" even though nothing is wrong with the balance — reading that
+ * as a billing outage would send the operator to audit a healthy account instead
+ * of waiting out a window that really does reopen.
+ */
+const FREE_TIER_DAILY_BODY = JSON.stringify({
+  error: {
+    code: 429,
+    message:
+      'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.',
+    status: 'RESOURCE_EXHAUSTED',
+    details: [
+      {
+        '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+        violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel' }],
+      },
+      { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '25452s' },
+    ],
+  },
+});
 
 describe('isRetryableError', () => {
   it('retries a 429 only when it carries a server-advised delay (transient throttle)', () => {
@@ -18,6 +67,72 @@ describe('isRetryableError', () => {
 
   it('retries unknown/network errors', () => {
     expect(isRetryableError(new Error('socket hang up'))).toBe(true);
+  });
+});
+
+describe('classifyHardCap', () => {
+  it('reads a depleted prepay balance out of the body', () => {
+    expect(classifyHardCap(BILLING_BODY)).toBe('billing-depleted');
+  });
+
+  it('reads a per-day quota out of the body', () => {
+    expect(classifyHardCap(DAILY_QUOTA_BODY)).toBe('daily-quota');
+  });
+
+  it('does not read the boilerplate "check your billing details" as a billing outage', () => {
+    // Every Gemini quota 429 says this; only the quota window is real news.
+    expect(classifyHardCap(FREE_TIER_DAILY_BODY)).toBe('daily-quota');
+  });
+
+  it('stays neutral when the body says neither', () => {
+    expect(classifyHardCap('{"error":{"code":429,"message":"Too Many Requests"}}')).toBe('unknown');
+    expect(classifyHardCap('')).toBe('unknown');
+  });
+
+  it('prefers billing over the per-day wording when a body carries both', () => {
+    // A depleted balance is the actionable half: waiting out a "per-day" window
+    // that is really a billing outage is the exact failure mode this fixes.
+    expect(
+      classifyHardCap('{"message":"per_day limit; your prepayment credits are depleted"}'),
+    ).toBe('billing-depleted');
+  });
+});
+
+describe('hardCapReasonOf', () => {
+  it('returns the attached reason for a hard-cap 429', () => {
+    expect(hardCapReasonOf(new HttpError(429, 'gone', undefined, 'billing-depleted'))).toBe(
+      'billing-depleted',
+    );
+  });
+
+  it('falls back to classifying the message when no reason was attached', () => {
+    // Throw sites that predate the classification (or live in another client)
+    // still report usefully: the message embeds the start of the body.
+    expect(hardCapReasonOf(new HttpError(429, `Gemini HTTP 429 — ${BILLING_BODY}`))).toBe(
+      'billing-depleted',
+    );
+  });
+
+  it('is null for a transient throttle and for non-429s', () => {
+    expect(hardCapReasonOf(new HttpError(429, 'slow down', 30_000))).toBeNull();
+    expect(hardCapReasonOf(new HttpError(503, 'down'))).toBeNull();
+    expect(hardCapReasonOf(new Error('socket hang up'))).toBeNull();
+  });
+});
+
+describe('describeHardCap', () => {
+  const reasons: HardCapReason[] = ['billing-depleted', 'daily-quota', 'unknown'];
+
+  it('describes every reason', () => {
+    for (const reason of reasons) expect(describeHardCap(reason)).toMatch(/\S/);
+  });
+
+  it('only promises a midnight reset for the reason that actually resets', () => {
+    expect(describeHardCap('daily-quota')).toMatch(/resets at midnight/i);
+    // The bug this fixes: telling the operator to wait out a billing outage.
+    expect(describeHardCap('billing-depleted')).toMatch(/does NOT reset/);
+    expect(describeHardCap('billing-depleted')).toMatch(/billing/i);
+    expect(describeHardCap('unknown')).not.toMatch(/resets at midnight/i);
   });
 });
 

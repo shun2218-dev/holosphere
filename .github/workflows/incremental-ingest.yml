@@ -101,6 +101,8 @@ jobs:
             skippedNotFinished: (map(.skippedNotFinished) | add // 0),
             geminiFailed: (map(.geminiFailed) | add // 0),
             quotaExhausted: (map(.quotaExhausted // 0) | add // 0),
+            quotaReason: ([.[].quotaReason // empty]
+                          | (map(select(. != "unknown")) + .) | first // null),
             invalid: (map(.invalid) | add // 0),
             dbFailed: (map(.dbFailed) | add // 0)
           }' <<<"${summaries}")
@@ -129,7 +131,22 @@ jobs:
             fail=1
           fi
           if (( quota_exhausted >= MAX_QUOTA_EXHAUSTED )); then
-            echo "::error::quotaExhausted=${quota_exhausted} — the Gemini daily quota looks exhausted"
+            # WHY the hard cap hit decides what the operator should do, and the two
+            # causes are opposites: depleted credits never heal on their own, while a
+            # per-day quota is back at midnight Pacific. Saying "daily quota" for a
+            # billing outage sends the operator off to wait for a reset that never
+            # comes (#276). Canonical wording lives in `describeHardCap`
+            # (src/ingestion/retry.ts) — keep these lines in step with it.
+            quota_reason=$(jq -r '.quotaReason // "unknown"' <<<"${agg}")
+            case "${quota_reason}" in
+              billing-depleted)
+                remedy="the Gemini prepaid credits are depleted — this does NOT reset at midnight; top up billing in AI Studio" ;;
+              daily-quota)
+                remedy="the Gemini per-day quota is exhausted — it resets at midnight Pacific" ;;
+              *)
+                remedy="a hard-cap Gemini 429 (per-day quota or depleted credits) — check the quota AND the billing balance in AI Studio" ;;
+            esac
+            echo "::error::quotaExhausted=${quota_exhausted} (${quota_reason}) — ${remedy}"
             fail=1
           fi
           if (( db_failed >= MAX_DB_FAILED )); then

@@ -198,14 +198,30 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
 
   it('does NOT record a marker for a quota hard cap, but reports it in the summary', async () => {
     h.fetchRss.mockResolvedValue(['vid-unlucky']);
-    h.extract.mockRejectedValue(new HttpError(429, 'Gemini HTTP 429 — daily quota'));
+    h.extract.mockRejectedValue(
+      new HttpError(429, 'Gemini HTTP 429 — per_day quota', undefined, 'daily-quota'),
+    );
 
     const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
 
     expect(summary.geminiFailed).toBe(1);
     expect(summary.quotaExhausted).toBe(1);
+    // The scheduler's failure line needs WHY, not just how many (#276).
+    expect(summary.quotaReason).toBe('daily-quota');
     // Environmental failure: the video must not drift toward quarantine.
     expect(h.state.failureUpserts).toHaveLength(0);
+  });
+
+  it('reports depleted credits as such — not as a quota that will reset (#276)', async () => {
+    h.fetchRss.mockResolvedValue(['vid-unlucky']);
+    h.extract.mockRejectedValue(
+      new HttpError(429, 'Gemini HTTP 429 — {"message":"Your prepayment credits are depleted."}'),
+    );
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary.quotaExhausted).toBe(1);
+    expect(summary.quotaReason).toBe('billing-depleted');
   });
 
   it('does NOT record a marker for a transient transport error', async () => {

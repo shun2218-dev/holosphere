@@ -11,6 +11,32 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **A hard-cap Gemini 429 now says WHICH hard cap it is** (#276). Both the
+  scheduler's failure line and the backfill harnesses reported every
+  non-retryable 429 as "the Gemini daily quota looks exhausted". On 2026-08-05 the
+  real cause was `Your prepayment credits are depleted` — a **billing** outage,
+  which does not come back at midnight Pacific. The wording sent the operator off
+  to wait for a reset that was never going to happen: production ingestion sat
+  degraded (`ingested: 0`, new videos unclassified) and the #189 dance backfill
+  was parked on "re-run after the quota resets". The retry *behaviour* was right
+  all along — a 429 without a server-advised `retryDelay` is failed fast either
+  way — so only the diagnosis was broken, which is precisely why it was able to
+  mislead quietly. `classifyHardCap` now reads the cause out of the response body
+  at the point where the whole body is still in hand (the error message keeps only
+  its first 200 characters), `HttpError` carries it, and `describeHardCap` is the
+  single source for the operator-facing sentence — "does NOT reset at midnight;
+  top up billing" versus "resets at midnight Pacific". A body that says neither
+  falls back to neutral wording rather than guessing: a confident wrong diagnosis
+  is the failure being fixed here. That is also why the billing match is narrow —
+  it names the balance or the billing account, and ignores the "please check your
+  plan and billing details" boilerplate that rides along on *every* Gemini quota
+  429, which would relabel a per-day quota (that really does reopen at midnight)
+  as an outage that never heals. The `/api/ingestion/poll` summary gained
+  `quotaReason` so the GitHub Actions failure line can name it; `quotaExhausted`
+  and its threshold gate are unchanged.
+
 ## [1.19.0] - 2026-08-05
 
 ### Changed

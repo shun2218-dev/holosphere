@@ -4,6 +4,19 @@
  * blip must not abort the run — we retry with exponential backoff + jitter.
  */
 
+/**
+ * Why a hard-cap 429 happened — the part the operator actually needs, because the
+ * two causes demand OPPOSITE responses (#276):
+ *
+ *   - `billing-depleted` — the prepaid credits ran out. This does **not** heal on
+ *     its own; waiting for "the quota to reset" is waiting forever.
+ *   - `daily-quota` — the per-day allowance is spent. It comes back at midnight
+ *     Pacific, so waiting is exactly right.
+ *   - `unknown` — a hard-cap 429 whose body says neither. Stay neutral rather
+ *     than guessing; a confident wrong diagnosis is what caused this issue.
+ */
+export type HardCapReason = 'billing-depleted' | 'daily-quota' | 'unknown';
+
 /** An HTTP error that carries the status code so callers can decide retryability. */
 export class HttpError extends Error {
   constructor(
@@ -11,9 +24,68 @@ export class HttpError extends Error {
     message: string,
     /** Server-advised wait before retrying (e.g. a 429 `retryDelay`), in ms. */
     readonly retryAfterMs?: number,
+    /** Set when this is a hard-cap 429 — see {@link HardCapReason}. */
+    readonly hardCapReason?: HardCapReason,
   ) {
     super(message);
     this.name = 'HttpError';
+  }
+}
+
+/**
+ * Read the cause of a hard-cap 429 out of the response body.
+ *
+ * Google does not reliably hand us a machine-readable reason for a depleted
+ * prepay balance — the signal is the prose in `error.message` — so this matches
+ * text, and deliberately falls back to `unknown` instead of guessing. Nothing
+ * about retry behaviour depends on the answer (a hard cap fails fast either
+ * way); it only decides what we tell the operator.
+ */
+export function classifyHardCap(body: string): HardCapReason {
+  // Deliberately NARROW: only wording that names the balance or the billing
+  // account itself. Gemini's ordinary quota 429 carries "please check your plan
+  // and billing details" — matching that would relabel a per-day quota (which
+  // DOES come back at midnight) as a billing outage, sending the operator to
+  // audit a balance that is fine. Reproducing this issue's mistake in the
+  // opposite direction is worse than falling through to `unknown`.
+  if (
+    /prepayment credits are depleted|billing account (is )?(disabled|closed|not found)|billing is not enabled/i.test(
+      body,
+    )
+  )
+    return 'billing-depleted';
+  if (/per[_-]?day|PerDay|daily limit/i.test(body)) return 'daily-quota';
+  return 'unknown';
+}
+
+/**
+ * The hard-cap reason for an error, or `null` when it is not a hard-cap 429
+ * (a transient throttle carries a server-advised `retryAfterMs`).
+ *
+ * Falls back to classifying the error MESSAGE when no reason was attached, so a
+ * throw site that predates {@link classifyHardCap} — or one in another client —
+ * still reports something useful: the message embeds the start of the body.
+ */
+export function hardCapReasonOf(error: unknown): HardCapReason | null {
+  if (!(error instanceof HttpError)) return null;
+  if (error.status !== 429 || error.retryAfterMs !== undefined) return null;
+  return error.hardCapReason ?? classifyHardCap(error.message);
+}
+
+/**
+ * The operator-facing one-liner for a hard cap: does it heal on its own, and what
+ * is the next move. Single source of truth — the Actions failure line, the repair
+ * harness and the historical backfill all print this, so the wording can never
+ * drift back into claiming "daily quota" for a billing outage.
+ */
+export function describeHardCap(reason: HardCapReason): string {
+  switch (reason) {
+    case 'billing-depleted':
+      return 'the Gemini prepaid credits are depleted — this does NOT reset at midnight; top up billing in AI Studio (https://ai.studio/projects) before re-running';
+    case 'daily-quota':
+      return 'the Gemini per-day quota is exhausted — it resets at midnight Pacific, so re-run after that';
+    case 'unknown':
+      return 'a hard-cap Gemini 429 (per-day quota or depleted credits) — check the quota AND the billing balance in AI Studio before re-running';
   }
 }
 
