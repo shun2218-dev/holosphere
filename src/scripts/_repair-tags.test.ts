@@ -117,10 +117,23 @@ describe('planTagRepair — the #203 conservative policy', () => {
     expect(d.change).toBe('sub-tag-gained');
   });
 
-  // The conservative side: churn protection.
-  it('defers dance covers instead of de-categorizing them (#189 scope)', () => {
-    // Via the 踊ってみた title phrase…
-    const byTitle = planTagRepair(
+  // #189: dance is a category now, so these are RELABELLED rather than deferred.
+  it("applies the re-extraction's dance category over the wrong sung one", () => {
+    const d = planTagRepair(
+      row({
+        title: 'Boom ✨ #PR #YouTubeショート',
+        tags: ['cover', 'shorts', 'dance', 'Boom'],
+        rawTags: ['cover', 'shorts', 'dance', 'Boom'],
+      }),
+      ['dance', 'shorts', 'Boom'],
+    );
+    expect(d.action).toBe('apply');
+    expect(d.change).toBe('dance-recategorized');
+    expect(d.after).toEqual(['dance', 'shorts', 'Boom']);
+  });
+
+  it('relabels deterministically when the title declares 踊ってみた but the re-roll forgot', () => {
+    const d = planTagRepair(
       row({
         title: '【踊ってみた】会いにKiTE! / iLiFE! #shorts #dance',
         tags: ['cover', 'shorts', '会いにKiTE!'],
@@ -128,22 +141,32 @@ describe('planTagRepair — the #203 conservative policy', () => {
       }),
       ['other', '会いにKiTE!'],
     );
-    expect(byTitle.action).toBe('keep');
-    expect(byTitle.change).toBe('dance-deferred');
-    // …and via the dance tag alone.
-    const byTag = planTagRepair(
+    expect(d.action).toBe('apply');
+    expect(d.change).toBe('dance-deterministic');
+    // The row's OWN sub-tag is preserved — the re-roll's is not inherited.
+    expect(d.after).toContain('dance');
+    expect(d.after).toContain('会いにKiTE!');
+    expect(d.after).not.toContain('cover');
+  });
+
+  it('leaves a sung-and-danced title (歌って踊ってみた) to the normal category rules', () => {
+    // No 踊ってみた-without-歌って declaration → no deterministic relabel; the
+    // re-extraction's own verdict decides, exactly as for any other row.
+    const d = planTagRepair(
       row({
-        title: 'Boom ✨ #PR #YouTubeショート',
-        tags: ['cover', 'shorts', 'dance', 'Boom'],
-        rawTags: ['cover', 'shorts', 'dance', 'Boom'],
+        title: 'ray 歌って踊ってみた💖',
+        tags: ['cover', 'ray'],
+        rawTags: ['cover', 'ray'],
       }),
-      ['other', 'Boom'],
+      ['other', 'ray'],
     );
-    expect(byTag.action).toBe('keep');
-    expect(byTag.change).toBe('dance-deferred');
-    // …and via the broader repair-side title signal (ダンス / English "dance
-    // cover") that the display-layer isDance misses.
-    const byLooseTitle = planTagRepair(
+    expect(d.change).toBe('category-removed');
+  });
+
+  it('does not relabel a loose ダンス / "Dance Cover" title without the 踊ってみた phrase', () => {
+    // The old deferral matched these broadly, which was safe when the outcome was
+    // "change nothing". A deterministic WRITE must be high-precision instead.
+    const loose = planTagRepair(
       row({
         title: '【推しカメラ】WataMeisterダンス！ #shorts',
         tags: ['original', 'shorts', 'WataMeister'],
@@ -151,16 +174,7 @@ describe('planTagRepair — the #203 conservative policy', () => {
       }),
       ['shorts', 'WataMeister'],
     );
-    expect(byLooseTitle.change).toBe('dance-deferred');
-    const byEnglish = planTagRepair(
-      row({
-        title: 'Superstar - Ayumu Imazu Dance Cover #shorts',
-        tags: ['cover', 'superstar'],
-        rawTags: ['cover', 'superstar'],
-      }),
-      ['other', 'Superstar'],
-    );
-    expect(byEnglish.change).toBe('dance-deferred');
+    expect(loose.change).toBe('category-removed');
   });
 
   it('still removes the category from a NON-dance misfile with a dance-free title', () => {

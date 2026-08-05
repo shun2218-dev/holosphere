@@ -33,11 +33,16 @@
  *
  *   --env <file>        Env file with POSTGRES_URL + GEMINI_API_KEY
  *                       (default .env.local; use .env.production for prod).
- *   --tier <1|2|3>      Candidate population (default 1):
+ *   --tier <1|2|3|dance>  Candidate population (default 1):
  *                         1 = music slice ∪ title song-release signal ∪
  *                             self-declaring sub-tags (~5.7k)
  *                         2 = tier 1 ∪ singing_stream/shorts/other categories
  *                         3 = every stream (~90k)
+ *                         dance = the 踊ってみた population for #189: a dance
+ *                             title signal, a dance-ish tag, or a dance video
+ *                             already sitting in the music slice. Much smaller
+ *                             than tier 1, and it is the only population whose
+ *                             rows the dance rules can act on.
  *   --ids <a,b,c>       Only these stream ids (overrides --tier; spot checks).
  *   --limit <n>         Only the first N candidates (smoke-testing).
  *   --concurrency <n>   Parallel Gemini calls (default 4).
@@ -73,7 +78,7 @@ DRY-RUN by default; --apply to write (tags AND raw_tags, one transaction).
   npx tsx src/scripts/repair-tags.ts [options]
 
   --env <file>        Env file with POSTGRES_URL + GEMINI_API_KEY (default .env.local).
-  --tier <1|2|3>      Candidate population (default 1; see script header).
+  --tier <1|2|3|dance>  Candidate population (default 1; see script header).
   --ids <a,b,c>       Only these stream ids (overrides --tier).
   --limit <n>         Only the first N candidates (smoke-testing).
   --concurrency <n>   Parallel Gemini calls (default 4).
@@ -90,7 +95,7 @@ const DEFAULT_CONCURRENCY = 4;
 
 interface CliOptions {
   env: string;
-  tier: 1 | 2 | 3;
+  tier: 1 | 2 | 3 | 'dance';
   ids?: string[];
   limit?: number;
   concurrency: number;
@@ -132,8 +137,16 @@ function parseArgs(argv: string[]): CliOptions {
         i += 1;
         break;
       case '--tier': {
+        const raw = argv[i + 1];
+        if (raw === 'dance') {
+          options.tier = 'dance';
+          i += 1;
+          break;
+        }
         const tier = nextInt(i, arg);
-        if (tier !== 1 && tier !== 2 && tier !== 3) throw new Error('--tier must be 1, 2, or 3');
+        if (tier !== 1 && tier !== 2 && tier !== 3) {
+          throw new Error('--tier must be 1, 2, 3, or dance');
+        }
         options.tier = tier;
         i += 1;
         break;
@@ -244,16 +257,27 @@ async function main(): Promise<void> {
       params.push(options.ids);
       where = ' WHERE s.id = ANY($1::text[])';
     } else {
-      params.push(TITLE_MUSIC_SIGNAL_PATTERN, selfTags);
       const tier1 = `('cover' = ANY(s.tags) OR 'original' = ANY(s.tags)
         OR s.title ~* $1
         OR EXISTS (SELECT 1 FROM unnest(s.tags) t WHERE lower(t) = ANY($2::text[])))`;
+      // The #189 dance sweep: rows that declare a dance in the title, carry a
+      // dance-ish tag, or are dance videos already parked in the music slice.
+      // Kept as its own population because the dance rules only fire here — and
+      // re-running all of tier 1 would spend ~2× the Gemini calls for rows the
+      // #203 sweep already settled.
+      const danceTier = `(s.title ~ '踊ってみた'
+        OR s.tags && ARRAY['dance','踊ってみた','dance cover'])`;
+      if (options.tier === 1 || options.tier === 2) {
+        params.push(TITLE_MUSIC_SIGNAL_PATTERN, selfTags);
+      }
       where =
         options.tier === 3
           ? ''
-          : options.tier === 2
-            ? ` WHERE ${tier1} OR s.tags && ARRAY['singing_stream','shorts','other']`
-            : ` WHERE ${tier1}`;
+          : options.tier === 'dance'
+            ? ` WHERE ${danceTier}`
+            : options.tier === 2
+              ? ` WHERE ${tier1} OR s.tags && ARRAY['singing_stream','shorts','other']`
+              : ` WHERE ${tier1}`;
     }
     const limit = options.limit ? ` LIMIT ${options.limit}` : '';
     const { rows: candidates } = await pool.query<CandidateRow>(
