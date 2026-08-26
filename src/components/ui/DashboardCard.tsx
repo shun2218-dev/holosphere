@@ -54,7 +54,7 @@ export function DashboardCard({
           <InfoTooltip label={tooltip.label}>{tooltip.children}</InfoTooltip>
         ) : null}
       </div>
-      {sub != null ? <p className="mb-6 text-sm text-white/50">{sub}</p> : null}
+      {sub != null ? <p className="mb-6 text-sm text-muted">{sub}</p> : null}
       {children}
     </Card>
   );

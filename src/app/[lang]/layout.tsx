@@ -115,8 +115,17 @@ export default async function RootLayout({
     description: dict.meta.rootDescription,
   });
 
+  /*
+   * `data-theme="dark"` は sashigane のトークンを暗色に固定する（決定5-10）。
+   * このサイトは暗色のみで、明色の設計を持たない。書かないと OS が明色設定の
+   * 環境で `prefers-color-scheme` により明色へ落ちる。
+   */
   return (
-    <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      lang={lang}
+      data-theme="dark"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col">
         {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
         <script

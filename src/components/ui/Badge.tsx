@@ -24,7 +24,7 @@ export function Badge({ size = 'md', className, children, ...rest }: BadgeProps)
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full bg-white/10 text-white/80',
+        'inline-flex items-center gap-1.5 rounded-full bg-inset text-muted',
         BADGE_SIZE[size],
         className,
       )}

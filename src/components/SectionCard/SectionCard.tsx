@@ -28,19 +28,19 @@ export function SectionCard({ href, title, body, icon, className }: SectionCardP
       href={href}
       data-testid={`section-card-${icon}`}
       className={cn(
-        'group flex h-full flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-fuchsia-400/40 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 motion-reduce:transition-none',
+        'group flex h-full flex-col gap-2 rounded-2xl border border-line bg-surface p-5 transition hover:border-focus/40 hover:bg-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
         className,
       )}
     >
-      <span className="flex items-center gap-2 font-semibold text-base text-white/90 group-hover:text-white">
-        <Icon name={icon} size="md" className="text-fuchsia-300" />
+      <span className="flex items-center gap-2 font-semibold text-base text-ink">
+        <Icon name={icon} size="md" className="text-accent" />
         {title}
       </span>
-      <span className="text-sm text-white/55 leading-relaxed">{body}</span>
+      <span className="text-sm text-muted leading-relaxed">{body}</span>
       {/* No `size`: the default 1em keeps the arrow tracking the card's text. */}
       <Icon
         name="arrow-right"
-        className="mt-auto text-fuchsia-300/80 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
+        className="mt-auto text-accent transition group-hover:translate-x-0.5 motion-reduce:transition-none"
       />
     </Link>
   );

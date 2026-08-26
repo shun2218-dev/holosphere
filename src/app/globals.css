@@ -1,22 +1,48 @@
 @import "tailwindcss";
 
+/*
+ * sashigane のトークン層。レジストリ方式なので生成物をこのリポジトリに置く。
+ * 手で編集しない。差し替えるときは sashigane 側で生成し直す。
+ */
+@import "./tokens.css";
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: var(--sg-color-bg-page);
+  --foreground: var(--sg-color-text-default);
 }
 
+/*
+ * sashigane のセマンティックを Tailwind の名前空間へ写像する。
+ *
+ * 同梱のアダプタ（sashigane の dist/theme.css）は使っていない。
+ * あちらは `--color-*: initial` などで素の Tailwind の名前空間を全部消すため、
+ * 既存のユーティリティ 1287 箇所が同時に無効になり、段階的に移せない。
+ * ここでは**足すだけ**にして、移した箇所から順に置き換えられるようにしている。
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* 面 */
+  --color-page: var(--sg-color-bg-page);
+  --color-surface: var(--sg-color-bg-surface);
+  --color-inset: var(--sg-color-bg-inset);
+
+  /* 文字 */
+  --color-ink: var(--sg-color-text-default);
+  --color-muted: var(--sg-color-text-muted);
+  --color-faint: var(--sg-color-text-faint);
+
+  /* 境界 */
+  --color-line: var(--sg-color-border-subtle);
+  --color-line-strong: var(--sg-color-border-default);
+
+  /* アクセント。文字と塗りで段が違う（sashigane の決定5-7） */
+  --color-accent: var(--sg-color-accent);
+  --color-accent-mark: var(--sg-color-accent-mark);
+  --color-focus: var(--sg-color-border-focus);
 }
 
 body {
