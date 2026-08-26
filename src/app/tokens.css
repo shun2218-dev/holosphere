@@ -1,0 +1,432 @@
+/*
+   sashigane — CSS 変数。これ1つでフレームワーク非依存に動く。
+   生成物。手で編集しない。@sashigane/tokens が生成する。
+
+   規則と根拠: https://github.com/shun2218-dev/sashigane/tree/HEAD/docs
+   コメント中の「決定1-2」「原則3」は、そこにある decisions.md / principles.md の見出し。
+
+   primary の色相 322.2° から生成した（段 500 は #aa00bf）。
+   受け継ぐのは色相だけで、明度も彩度も規則から解かれる（決定5-1・5-2）。
+
+   --sg-{カテゴリ}-{数字} はプリミティブ。コンポーネントからの参照は禁止（原則3）。
+   使ってよいのは役割の名前（--sg-color-bg-page、--sg-text-body など）。
+   --sg-font-brand-* だけは逆で、**利用側が定義する**差し込み口である（決定1-11・2-7）。
+   :root に書くと、書体スタックの欧文の位置に差し込まれる。
+ */
+:root {
+  /* spacing — 決定1-2 */
+  --sg-space-0: 0;
+  --sg-space-1: 0.25rem;
+  --sg-space-2: 0.5rem;
+  --sg-space-3: 0.75rem;
+  --sg-space-4: 1rem;
+  --sg-space-5: 1.5rem;
+  --sg-space-6: 2rem;
+  --sg-space-7: 3rem;
+  --sg-space-8: 4rem;
+  --sg-space-9: 6rem;
+
+  /* font-size — 決定1-3 */
+  --sg-font-size-0: 0.702332rem;
+  --sg-font-size-1: 0.790123rem;
+  --sg-font-size-2: 0.888889rem;
+  --sg-font-size-3: 1rem;
+  --sg-font-size-4: 1.25rem;
+  --sg-font-size-5: 1.5625rem;
+  --sg-font-size-6: 1.953125rem;
+  --sg-font-size-7: 2.441406rem;
+  --sg-font-size-8: 3.051758rem;
+  --sg-font-size-9: 3.814697rem;
+  --sg-font-size-10: 4.768372rem;
+
+  /* line-height — サイズから導出される従属値（決定1-4）。単体では使わない */
+  --sg-line-height-display-0: 1.5119;
+  --sg-line-height-display-1: 1.4328;
+  --sg-line-height-display-2: 1.3625;
+  --sg-line-height-display-3: 1.3;
+  --sg-line-height-display-4: 1.2;
+  --sg-line-height-display-5: 1.12;
+  --sg-line-height-display-6: 1.056;
+  --sg-line-height-display-7: 1.0048;
+  --sg-line-height-display-8: 0.9638;
+  --sg-line-height-display-9: 0.9311;
+  --sg-line-height-display-10: 0.9049;
+  --sg-line-height-ui-0: 1.7119;
+  --sg-line-height-ui-1: 1.6328;
+  --sg-line-height-ui-2: 1.5625;
+  --sg-line-height-ui-3: 1.5;
+  --sg-line-height-ui-4: 1.4;
+  --sg-line-height-ui-5: 1.32;
+  --sg-line-height-ui-6: 1.256;
+  --sg-line-height-ui-7: 1.2048;
+  --sg-line-height-ui-8: 1.1638;
+  --sg-line-height-ui-9: 1.1311;
+  --sg-line-height-ui-10: 1.1049;
+  --sg-line-height-prose-0: 1.9119;
+  --sg-line-height-prose-1: 1.8328;
+  --sg-line-height-prose-2: 1.7625;
+  --sg-line-height-prose-3: 1.7;
+  --sg-line-height-prose-4: 1.6;
+  --sg-line-height-prose-5: 1.52;
+  --sg-line-height-prose-6: 1.456;
+  --sg-line-height-prose-7: 1.4048;
+  --sg-line-height-prose-8: 1.3638;
+  --sg-line-height-prose-9: 1.3311;
+  --sg-line-height-prose-10: 1.3049;
+
+  /* radius — spacing の部分集合（決定1-5）。full は段ではない */
+  --sg-radius-0: 0;
+  --sg-radius-1: 0.25rem;
+  --sg-radius-2: 0.5rem;
+  --sg-radius-3: 0.75rem;
+  --sg-radius-4: 1rem;
+  --sg-radius-full: 9999px;
+
+  /* duration — 遷移とループは知覚上の制約が違う別スケール（決定1-6） */
+  --sg-duration-0: 100ms;
+  --sg-duration-1: 141.4ms;
+  --sg-duration-2: 200ms;
+  --sg-duration-3: 282.8ms;
+  --sg-duration-4: 400ms;
+  --sg-duration-loop-0: 707.1ms;
+  --sg-duration-loop-1: 1000ms;
+  --sg-duration-loop-2: 1414.2ms;
+
+  /* border-width — px 固定。決定1-1 の例外（決定1-7） */
+  --sg-border-width-0: 1px;
+  --sg-border-width-1: 2px;
+  --sg-border-width-2: 3px;
+
+  /* elevation の高さ。影の仕様は色システムと組で決まる（決定1-8、未実装） */
+  --sg-elevation-0: 0;
+  --sg-elevation-1: 1;
+  --sg-elevation-2: 2;
+  --sg-elevation-3: 3;
+
+  /* font-family — 構造だけを規定し、書体名は利用側が差す（決定1-11）。
+     差し込み口は宣言しない（宣言するとフォールバックが効かない）:
+       --sg-font-brand-body-latin
+       --sg-font-brand-body-cjk
+       --sg-font-brand-display-latin
+       --sg-font-brand-display-cjk
+       --sg-font-brand-mono-latin
+       --sg-font-brand-mono-cjk
+     未定義のままなら generic へ落ちる。差せば欧文 → 和文 → generic の順序は保証される。 */
+  --sg-font-stack-body: var(--sg-font-brand-body-latin, ui-sans-serif), var(--sg-font-brand-body-cjk, system-ui), sans-serif;
+  --sg-font-stack-display: var(--sg-font-brand-display-latin, var(--sg-font-brand-body-latin, ui-sans-serif)), var(--sg-font-brand-display-cjk, var(--sg-font-brand-body-cjk, system-ui)), sans-serif;
+  --sg-font-stack-mono: var(--sg-font-brand-mono-latin, ui-monospace), var(--sg-font-brand-mono-cjk, monospace), monospace;
+
+  /* 数字を等幅にする指定。CSS と Tailwind で符号化が違う（決定1-11） */
+  --sg-font-variant-tabular: tabular-nums;
+  --sg-font-feature-tabular: "tnum";
+
+  /* 色 — primary から生成（決定5-1）。段は保証境界に解かれている（決定5-2） */
+  --sg-neutral-50: oklch(0.9700 0.0029 322.16);
+  --sg-neutral-100: oklch(0.8825 0.0115 322.16);
+  --sg-neutral-200: oklch(0.7950 0.0208 322.16);
+  --sg-neutral-300: oklch(0.7074 0.0260 322.16);
+  --sg-neutral-400: oklch(0.6199 0.0228 322.16);
+  --sg-neutral-500: oklch(0.5324 0.0196 322.16);
+  --sg-neutral-600: oklch(0.4589 0.0169 322.16);
+  --sg-neutral-700: oklch(0.3855 0.0142 322.16);
+  --sg-neutral-800: oklch(0.3120 0.0115 322.16);
+  --sg-neutral-900: oklch(0.2386 0.0088 322.16);
+  --sg-neutral-950: oklch(0.1651 0.0062 322.16);
+  --sg-primary-50: oklch(0.9700 0.0241 322.16);
+  --sg-primary-100: oklch(0.8825 0.0982 322.16);
+  --sg-primary-200: oklch(0.7950 0.1783 322.16);
+  --sg-primary-300: oklch(0.7074 0.2648 322.16);
+  --sg-primary-400: oklch(0.6199 0.2943 322.16);
+  --sg-primary-500: oklch(0.5324 0.2528 322.16);
+  --sg-primary-600: oklch(0.4589 0.2180 322.16);
+  --sg-primary-700: oklch(0.3855 0.1832 322.16);
+  --sg-primary-800: oklch(0.3120 0.1485 322.16);
+  --sg-primary-900: oklch(0.2386 0.1139 322.16);
+  --sg-primary-950: oklch(0.1651 0.0798 322.16);
+  --sg-danger-50: oklch(0.9700 0.0147 17.00);
+  --sg-danger-100: oklch(0.8825 0.0623 17.00);
+  --sg-danger-200: oklch(0.7950 0.1186 17.00);
+  --sg-danger-300: oklch(0.7074 0.1863 17.00);
+  --sg-danger-400: oklch(0.6199 0.2482 17.00);
+  --sg-danger-500: oklch(0.5324 0.2132 17.00);
+  --sg-danger-600: oklch(0.4589 0.1839 17.00);
+  --sg-danger-700: oklch(0.3855 0.1545 17.00);
+  --sg-danger-800: oklch(0.3120 0.1253 17.00);
+  --sg-danger-900: oklch(0.2386 0.0961 17.00);
+  --sg-danger-950: oklch(0.1651 0.0674 17.00);
+  --sg-warning-50: oklch(0.9700 0.0190 62.00);
+  --sg-warning-100: oklch(0.8825 0.0792 62.00);
+  --sg-warning-200: oklch(0.7950 0.1482 62.00);
+  --sg-warning-300: oklch(0.7074 0.1629 62.00);
+  --sg-warning-400: oklch(0.6199 0.1428 62.00);
+  --sg-warning-500: oklch(0.5324 0.1226 62.00);
+  --sg-warning-600: oklch(0.4589 0.1058 62.00);
+  --sg-warning-700: oklch(0.3855 0.0889 62.00);
+  --sg-warning-800: oklch(0.3120 0.0722 62.00);
+  --sg-warning-900: oklch(0.2386 0.0555 62.00);
+  --sg-warning-950: oklch(0.1651 0.0392 62.00);
+  --sg-success-50: oklch(0.9700 0.0451 158.00);
+  --sg-success-100: oklch(0.8825 0.2026 158.00);
+  --sg-success-200: oklch(0.7950 0.1860 158.00);
+  --sg-success-300: oklch(0.7074 0.1655 158.00);
+  --sg-success-400: oklch(0.6199 0.1451 158.00);
+  --sg-success-500: oklch(0.5324 0.1246 158.00);
+  --sg-success-600: oklch(0.4589 0.1075 158.00);
+  --sg-success-700: oklch(0.3855 0.0903 158.00);
+  --sg-success-800: oklch(0.3120 0.0732 158.00);
+  --sg-success-900: oklch(0.2386 0.0562 158.00);
+  --sg-success-950: oklch(0.1651 0.0395 158.00);
+  --sg-info-50: oklch(0.9700 0.0143 258.00);
+  --sg-info-100: oklch(0.8825 0.0577 258.00);
+  --sg-info-200: oklch(0.7950 0.1042 258.00);
+  --sg-info-300: oklch(0.7074 0.1539 258.00);
+  --sg-info-400: oklch(0.6199 0.2067 258.00);
+  --sg-info-500: oklch(0.5324 0.1973 258.00);
+  --sg-info-600: oklch(0.4589 0.1702 258.00);
+  --sg-info-700: oklch(0.3855 0.1431 258.00);
+  --sg-info-800: oklch(0.3120 0.1161 258.00);
+  --sg-info-900: oklch(0.2386 0.0893 258.00);
+  --sg-info-950: oklch(0.1651 0.0632 258.00);
+  --sg-series-1-50: oklch(0.9700 0.0150 322.16);
+  --sg-series-1-100: oklch(0.8825 0.0633 322.16);
+  --sg-series-1-200: oklch(0.7950 0.1158 322.16);
+  --sg-series-1-300: oklch(0.7074 0.1301 322.16);
+  --sg-series-1-400: oklch(0.6199 0.1140 322.16);
+  --sg-series-1-500: oklch(0.5324 0.0979 322.16);
+  --sg-series-1-600: oklch(0.4589 0.0845 322.16);
+  --sg-series-1-700: oklch(0.3855 0.0710 322.16);
+  --sg-series-1-800: oklch(0.3120 0.0576 322.16);
+  --sg-series-1-900: oklch(0.2386 0.0442 322.16);
+  --sg-series-1-950: oklch(0.1651 0.0311 322.16);
+  --sg-series-2-50: oklch(0.9700 0.0150 35.00);
+  --sg-series-2-100: oklch(0.8825 0.0633 35.00);
+  --sg-series-2-200: oklch(0.7950 0.1158 35.00);
+  --sg-series-2-300: oklch(0.7074 0.1301 35.00);
+  --sg-series-2-400: oklch(0.6199 0.1140 35.00);
+  --sg-series-2-500: oklch(0.5324 0.0979 35.00);
+  --sg-series-2-600: oklch(0.4589 0.0845 35.00);
+  --sg-series-2-700: oklch(0.3855 0.0710 35.00);
+  --sg-series-2-800: oklch(0.3120 0.0576 35.00);
+  --sg-series-2-900: oklch(0.2386 0.0442 35.00);
+  --sg-series-2-950: oklch(0.1651 0.0311 35.00);
+  --sg-series-3-50: oklch(0.9700 0.0150 106.16);
+  --sg-series-3-100: oklch(0.8825 0.0633 106.16);
+  --sg-series-3-200: oklch(0.7950 0.1158 106.16);
+  --sg-series-3-300: oklch(0.7074 0.1301 106.16);
+  --sg-series-3-400: oklch(0.6199 0.1140 106.16);
+  --sg-series-3-500: oklch(0.5324 0.0979 106.16);
+  --sg-series-3-600: oklch(0.4589 0.0845 106.16);
+  --sg-series-3-700: oklch(0.3855 0.0710 106.16);
+  --sg-series-3-800: oklch(0.3120 0.0576 106.16);
+  --sg-series-3-900: oklch(0.2386 0.0442 106.16);
+  --sg-series-3-950: oklch(0.1651 0.0311 106.16);
+  --sg-series-4-50: oklch(0.9700 0.0150 178.16);
+  --sg-series-4-100: oklch(0.8825 0.0633 178.16);
+  --sg-series-4-200: oklch(0.7950 0.1158 178.16);
+  --sg-series-4-300: oklch(0.7074 0.1301 178.16);
+  --sg-series-4-400: oklch(0.6199 0.1140 178.16);
+  --sg-series-4-500: oklch(0.5324 0.0979 178.16);
+  --sg-series-4-600: oklch(0.4589 0.0845 178.16);
+  --sg-series-4-700: oklch(0.3855 0.0710 178.16);
+  --sg-series-4-800: oklch(0.3120 0.0576 178.16);
+  --sg-series-4-900: oklch(0.2386 0.0442 178.16);
+  --sg-series-4-950: oklch(0.1651 0.0311 178.16);
+  --sg-series-5-50: oklch(0.9700 0.0150 240.00);
+  --sg-series-5-100: oklch(0.8825 0.0633 240.00);
+  --sg-series-5-200: oklch(0.7950 0.1158 240.00);
+  --sg-series-5-300: oklch(0.7074 0.1301 240.00);
+  --sg-series-5-400: oklch(0.6199 0.1140 240.00);
+  --sg-series-5-500: oklch(0.5324 0.0979 240.00);
+  --sg-series-5-600: oklch(0.4589 0.0845 240.00);
+  --sg-series-5-700: oklch(0.3855 0.0710 240.00);
+  --sg-series-5-800: oklch(0.3120 0.0576 240.00);
+  --sg-series-5-900: oklch(0.2386 0.0442 240.00);
+  --sg-series-5-950: oklch(0.1651 0.0311 240.00);
+
+  /* ここからセマンティック（参照可） */
+  /* タイポグラフィ — サイズと行高は必ず対（決定1-4）。書体は役割ごとの既定（決定1-11） */
+  --sg-text-caption: var(--sg-font-size-1);
+  --sg-text-caption-leading: var(--sg-line-height-ui-1);
+  --sg-text-caption-family: var(--sg-font-stack-body);
+  --sg-text-label: var(--sg-font-size-2);
+  --sg-text-label-leading: var(--sg-line-height-ui-2);
+  --sg-text-label-family: var(--sg-font-stack-mono);
+  --sg-text-body: var(--sg-font-size-3);
+  --sg-text-body-leading: var(--sg-line-height-ui-3);
+  --sg-text-body-family: var(--sg-font-stack-body);
+  --sg-text-body-prose: var(--sg-font-size-3);
+  --sg-text-body-prose-leading: var(--sg-line-height-prose-3);
+  --sg-text-body-prose-family: var(--sg-font-stack-body);
+  --sg-text-heading-3: var(--sg-font-size-4);
+  --sg-text-heading-3-leading: var(--sg-line-height-ui-4);
+  --sg-text-heading-3-family: var(--sg-font-stack-display);
+  --sg-text-heading-2: var(--sg-font-size-5);
+  --sg-text-heading-2-leading: var(--sg-line-height-ui-5);
+  --sg-text-heading-2-family: var(--sg-font-stack-display);
+  --sg-text-heading-1: var(--sg-font-size-6);
+  --sg-text-heading-1-leading: var(--sg-line-height-ui-6);
+  --sg-text-heading-1-family: var(--sg-font-stack-display);
+  --sg-text-display: var(--sg-font-size-8);
+  --sg-text-display-leading: var(--sg-line-height-display-8);
+  --sg-text-display-family: var(--sg-font-stack-display);
+
+  /* 書体だけの役割。サイズと直交するので段を持たない（決定1-11） */
+  --sg-text-numeric-family: var(--sg-font-stack-mono);
+  --sg-text-numeric-variant: var(--sg-font-variant-tabular);
+  --sg-text-code-family: var(--sg-font-stack-mono);
+
+  --sg-color-bg-page: var(--sg-neutral-50);
+  --sg-color-bg-surface: var(--sg-neutral-100);
+  --sg-color-bg-inset: var(--sg-neutral-200);
+  --sg-color-text-default: var(--sg-neutral-900);
+  --sg-color-text-muted: var(--sg-neutral-600);
+  --sg-color-text-faint: var(--sg-neutral-500);
+  --sg-color-border-subtle: var(--sg-neutral-200);
+  --sg-color-border-default: var(--sg-neutral-300);
+  --sg-color-accent: var(--sg-primary-500);
+  --sg-color-accent-mark: var(--sg-primary-400);
+  --sg-color-border-focus: var(--sg-primary-400);
+  --sg-color-danger: var(--sg-danger-500);
+  --sg-color-danger-mark: var(--sg-danger-400);
+  --sg-color-warning: var(--sg-warning-500);
+  --sg-color-warning-mark: var(--sg-warning-400);
+  --sg-color-success: var(--sg-success-500);
+  --sg-color-success-mark: var(--sg-success-400);
+  --sg-color-info: var(--sg-info-500);
+  --sg-color-info-mark: var(--sg-info-400);
+  --sg-color-chart-1: var(--sg-series-1-400);
+  --sg-color-chart-2: var(--sg-series-2-800);
+  --sg-color-chart-3: var(--sg-series-3-600);
+  --sg-color-chart-4: var(--sg-series-4-500);
+  --sg-color-chart-5: var(--sg-series-5-700);
+  --sg-color-sequential-1: var(--sg-primary-100);
+  --sg-color-sequential-2: var(--sg-primary-200);
+  --sg-color-sequential-3: var(--sg-primary-300);
+  --sg-color-sequential-4: var(--sg-primary-400);
+  --sg-color-sequential-5: var(--sg-primary-500);
+  --sg-color-sequential-6: var(--sg-primary-600);
+  --sg-color-sequential-7: var(--sg-primary-700);
+  --sg-color-sequential-8: var(--sg-primary-800);
+  --sg-color-sequential-9: var(--sg-primary-900);
+  --sg-color-sequential-10: var(--sg-primary-950);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sg-color-bg-page: var(--sg-neutral-950);
+    --sg-color-bg-surface: var(--sg-neutral-900);
+    --sg-color-bg-inset: var(--sg-neutral-800);
+    --sg-color-text-default: var(--sg-neutral-100);
+    --sg-color-text-muted: var(--sg-neutral-300);
+    --sg-color-text-faint: var(--sg-neutral-400);
+    --sg-color-border-subtle: var(--sg-neutral-800);
+    --sg-color-border-default: var(--sg-neutral-700);
+    --sg-color-accent: var(--sg-primary-400);
+    --sg-color-accent-mark: var(--sg-primary-300);
+    --sg-color-border-focus: var(--sg-primary-300);
+    --sg-color-danger: var(--sg-danger-400);
+    --sg-color-danger-mark: var(--sg-danger-300);
+    --sg-color-warning: var(--sg-warning-400);
+    --sg-color-warning-mark: var(--sg-warning-300);
+    --sg-color-success: var(--sg-success-400);
+    --sg-color-success-mark: var(--sg-success-300);
+    --sg-color-info: var(--sg-info-400);
+    --sg-color-info-mark: var(--sg-info-300);
+    --sg-color-chart-1: var(--sg-series-1-500);
+    --sg-color-chart-2: var(--sg-series-2-400);
+    --sg-color-chart-3: var(--sg-series-3-200);
+    --sg-color-chart-4: var(--sg-series-4-100);
+    --sg-color-chart-5: var(--sg-series-5-300);
+    --sg-color-sequential-1: var(--sg-primary-900);
+    --sg-color-sequential-2: var(--sg-primary-800);
+    --sg-color-sequential-3: var(--sg-primary-700);
+    --sg-color-sequential-4: var(--sg-primary-600);
+    --sg-color-sequential-5: var(--sg-primary-500);
+    --sg-color-sequential-6: var(--sg-primary-400);
+    --sg-color-sequential-7: var(--sg-primary-300);
+    --sg-color-sequential-8: var(--sg-primary-200);
+    --sg-color-sequential-9: var(--sg-primary-100);
+    --sg-color-sequential-10: var(--sg-primary-50);
+    color-scheme: dark;
+  }
+}
+
+/* 明示的な指定は OS の設定より優先する。
+   両方向を出すのは、明色専用・暗色専用のアプリが固定できるようにするため（決定5-10）。
+   :root と同じ詳細度なので、順序でメディアクエリに勝つ。 */
+[data-theme="light"] {
+  --sg-color-bg-page: var(--sg-neutral-50);
+  --sg-color-bg-surface: var(--sg-neutral-100);
+  --sg-color-bg-inset: var(--sg-neutral-200);
+  --sg-color-text-default: var(--sg-neutral-900);
+  --sg-color-text-muted: var(--sg-neutral-600);
+  --sg-color-text-faint: var(--sg-neutral-500);
+  --sg-color-border-subtle: var(--sg-neutral-200);
+  --sg-color-border-default: var(--sg-neutral-300);
+  --sg-color-accent: var(--sg-primary-500);
+  --sg-color-accent-mark: var(--sg-primary-400);
+  --sg-color-border-focus: var(--sg-primary-400);
+  --sg-color-danger: var(--sg-danger-500);
+  --sg-color-danger-mark: var(--sg-danger-400);
+  --sg-color-warning: var(--sg-warning-500);
+  --sg-color-warning-mark: var(--sg-warning-400);
+  --sg-color-success: var(--sg-success-500);
+  --sg-color-success-mark: var(--sg-success-400);
+  --sg-color-info: var(--sg-info-500);
+  --sg-color-info-mark: var(--sg-info-400);
+  --sg-color-chart-1: var(--sg-series-1-400);
+  --sg-color-chart-2: var(--sg-series-2-800);
+  --sg-color-chart-3: var(--sg-series-3-600);
+  --sg-color-chart-4: var(--sg-series-4-500);
+  --sg-color-chart-5: var(--sg-series-5-700);
+  --sg-color-sequential-1: var(--sg-primary-100);
+  --sg-color-sequential-2: var(--sg-primary-200);
+  --sg-color-sequential-3: var(--sg-primary-300);
+  --sg-color-sequential-4: var(--sg-primary-400);
+  --sg-color-sequential-5: var(--sg-primary-500);
+  --sg-color-sequential-6: var(--sg-primary-600);
+  --sg-color-sequential-7: var(--sg-primary-700);
+  --sg-color-sequential-8: var(--sg-primary-800);
+  --sg-color-sequential-9: var(--sg-primary-900);
+  --sg-color-sequential-10: var(--sg-primary-950);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --sg-color-bg-page: var(--sg-neutral-950);
+  --sg-color-bg-surface: var(--sg-neutral-900);
+  --sg-color-bg-inset: var(--sg-neutral-800);
+  --sg-color-text-default: var(--sg-neutral-100);
+  --sg-color-text-muted: var(--sg-neutral-300);
+  --sg-color-text-faint: var(--sg-neutral-400);
+  --sg-color-border-subtle: var(--sg-neutral-800);
+  --sg-color-border-default: var(--sg-neutral-700);
+  --sg-color-accent: var(--sg-primary-400);
+  --sg-color-accent-mark: var(--sg-primary-300);
+  --sg-color-border-focus: var(--sg-primary-300);
+  --sg-color-danger: var(--sg-danger-400);
+  --sg-color-danger-mark: var(--sg-danger-300);
+  --sg-color-warning: var(--sg-warning-400);
+  --sg-color-warning-mark: var(--sg-warning-300);
+  --sg-color-success: var(--sg-success-400);
+  --sg-color-success-mark: var(--sg-success-300);
+  --sg-color-info: var(--sg-info-400);
+  --sg-color-info-mark: var(--sg-info-300);
+  --sg-color-chart-1: var(--sg-series-1-500);
+  --sg-color-chart-2: var(--sg-series-2-400);
+  --sg-color-chart-3: var(--sg-series-3-200);
+  --sg-color-chart-4: var(--sg-series-4-100);
+  --sg-color-chart-5: var(--sg-series-5-300);
+  --sg-color-sequential-1: var(--sg-primary-900);
+  --sg-color-sequential-2: var(--sg-primary-800);
+  --sg-color-sequential-3: var(--sg-primary-700);
+  --sg-color-sequential-4: var(--sg-primary-600);
+  --sg-color-sequential-5: var(--sg-primary-500);
+  --sg-color-sequential-6: var(--sg-primary-400);
+  --sg-color-sequential-7: var(--sg-primary-300);
+  --sg-color-sequential-8: var(--sg-primary-200);
+  --sg-color-sequential-9: var(--sg-primary-100);
+  --sg-color-sequential-10: var(--sg-primary-50);
+  color-scheme: dark;
+}

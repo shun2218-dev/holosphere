@@ -7,7 +7,7 @@ const meta = {
   component: Card,
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-ink">
         <Story />
       </div>
     ),

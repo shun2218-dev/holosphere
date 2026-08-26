@@ -1,22 +1,51 @@
 @import "tailwindcss";
 
+/*
+ * The sashigane token layer. It ships as a registry drop, so the generated file
+ * lives in this repo. Do NOT hand-edit it — regenerate it on the sashigane side.
+ * https://github.com/shun2218-dev/sashigane
+ */
+@import "./tokens.css";
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: var(--sg-color-bg-page);
+  --foreground: var(--sg-color-text-default);
 }
 
+/*
+ * Map sashigane's semantic roles into Tailwind's namespaces.
+ *
+ * We deliberately do NOT use the adapter sashigane ships (its dist/theme.css).
+ * That one resets every namespace it owns (`--color-*: initial` and friends), so
+ * importing it would invalidate 1287 existing utility usages here at once and
+ * leave no way to migrate incrementally. This mapping only ADDS names, so stock
+ * Tailwind utilities keep working and call sites can move over one at a time.
+ *
+ * Only roles that are actually used are mapped — a name with no call site is
+ * dead weight (and `--color-faint` in particular is not safe on a card yet, see
+ * https://github.com/shun2218-dev/sashigane/issues/50).
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Surfaces, stacked page -> surface -> inset. */
+  --color-page: var(--sg-color-bg-page);
+  --color-surface: var(--sg-color-bg-surface);
+  --color-inset: var(--sg-color-bg-inset);
+
+  /* Text. */
+  --color-ink: var(--sg-color-text-default);
+  --color-muted: var(--sg-color-text-muted);
+
+  /* Borders. */
+  --color-line: var(--sg-color-border-subtle);
+
+  /* Accent. Text and fills sit on different steps, so they are separate roles. */
+  --color-accent: var(--sg-color-accent);
+  --color-focus: var(--sg-color-border-focus);
 }
 
 body {

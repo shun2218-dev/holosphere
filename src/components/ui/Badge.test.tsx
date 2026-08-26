@@ -7,7 +7,7 @@ describe('Badge', () => {
   it('renders its children inside a rounded pill (md by default)', () => {
     render(<Badge data-testid="badge">gen 0</Badge>);
     const el = screen.getByTestId('badge');
-    expect(el).toHaveClass('rounded-full', 'bg-white/10', 'px-3', 'py-1', 'text-sm');
+    expect(el).toHaveClass('rounded-full', 'bg-inset', 'px-3', 'py-1', 'text-sm');
     expect(el).toHaveTextContent('gen 0');
   });
 

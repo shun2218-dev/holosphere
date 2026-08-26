@@ -115,8 +115,18 @@ export default async function RootLayout({
     description: dict.meta.rootDescription,
   });
 
+  /*
+   * `data-theme="dark"` pins the sashigane tokens to their dark values. This site
+   * is dark-only and has no light design; without the attribute the tokens follow
+   * `prefers-color-scheme`, so on a machine set to light every migrated surface
+   * inverts while the call sites still holding raw values do not.
+   */
   return (
-    <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      lang={lang}
+      data-theme="dark"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col">
         {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
         <script

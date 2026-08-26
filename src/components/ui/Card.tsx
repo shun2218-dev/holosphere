@@ -30,11 +30,7 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 export function Card({ as: Tag = 'div', padding = 'lg', className, children, ...rest }: CardProps) {
   return (
     <Tag
-      className={cn(
-        'rounded-2xl border border-white/10 bg-white/[0.03]',
-        CARD_PADDING[padding],
-        className,
-      )}
+      className={cn('rounded-2xl border border-line bg-surface', CARD_PADDING[padding], className)}
       {...rest}
     >
       {children}
