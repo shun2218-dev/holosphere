@@ -116,9 +116,10 @@ export default async function RootLayout({
   });
 
   /*
-   * `data-theme="dark"` は sashigane のトークンを暗色に固定する（決定5-10）。
-   * このサイトは暗色のみで、明色の設計を持たない。書かないと OS が明色設定の
-   * 環境で `prefers-color-scheme` により明色へ落ちる。
+   * `data-theme="dark"` pins the sashigane tokens to their dark values. This site
+   * is dark-only and has no light design; without the attribute the tokens follow
+   * `prefers-color-scheme`, so on a machine set to light every migrated surface
+   * inverts while the call sites still holding raw values do not.
    */
   return (
     <html

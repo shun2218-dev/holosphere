@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 /*
- * sashigane のトークン層。レジストリ方式なので生成物をこのリポジトリに置く。
- * 手で編集しない。差し替えるときは sashigane 側で生成し直す。
+ * The sashigane token layer. It ships as a registry drop, so the generated file
+ * lives in this repo. Do NOT hand-edit it — regenerate it on the sashigane side.
+ * https://github.com/shun2218-dev/sashigane
  */
 @import "./tokens.css";
 
@@ -12,12 +13,17 @@
 }
 
 /*
- * sashigane のセマンティックを Tailwind の名前空間へ写像する。
+ * Map sashigane's semantic roles into Tailwind's namespaces.
  *
- * 同梱のアダプタ（sashigane の dist/theme.css）は使っていない。
- * あちらは `--color-*: initial` などで素の Tailwind の名前空間を全部消すため、
- * 既存のユーティリティ 1287 箇所が同時に無効になり、段階的に移せない。
- * ここでは**足すだけ**にして、移した箇所から順に置き換えられるようにしている。
+ * We deliberately do NOT use the adapter sashigane ships (its dist/theme.css).
+ * That one resets every namespace it owns (`--color-*: initial` and friends), so
+ * importing it would invalidate 1287 existing utility usages here at once and
+ * leave no way to migrate incrementally. This mapping only ADDS names, so stock
+ * Tailwind utilities keep working and call sites can move over one at a time.
+ *
+ * Only roles that are actually used are mapped — a name with no call site is
+ * dead weight (and `--color-faint` in particular is not safe on a card yet, see
+ * https://github.com/shun2218-dev/sashigane/issues/50).
  */
 @theme inline {
   --color-background: var(--background);
@@ -25,23 +31,20 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
-  /* 面 */
+  /* Surfaces, stacked page -> surface -> inset. */
   --color-page: var(--sg-color-bg-page);
   --color-surface: var(--sg-color-bg-surface);
   --color-inset: var(--sg-color-bg-inset);
 
-  /* 文字 */
+  /* Text. */
   --color-ink: var(--sg-color-text-default);
   --color-muted: var(--sg-color-text-muted);
-  --color-faint: var(--sg-color-text-faint);
 
-  /* 境界 */
+  /* Borders. */
   --color-line: var(--sg-color-border-subtle);
-  --color-line-strong: var(--sg-color-border-default);
 
-  /* アクセント。文字と塗りで段が違う（sashigane の決定5-7） */
+  /* Accent. Text and fills sit on different steps, so they are separate roles. */
   --color-accent: var(--sg-color-accent);
-  --color-accent-mark: var(--sg-color-accent-mark);
   --color-focus: var(--sg-color-border-focus);
 }
 
