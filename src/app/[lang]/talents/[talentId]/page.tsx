@@ -694,6 +694,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             <DashboardCard padding="sm" heading={t.celebrationsHeading} sub={t.celebrationsSub}>
               <CelebrationCalendar
                 talents={[talent]}
+                markerColor="var(--hs-accent)"
                 horizonDays={366}
                 labels={dict.celebrationCalendar}
                 locale={locale}

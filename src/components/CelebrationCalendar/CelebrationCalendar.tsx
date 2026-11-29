@@ -53,6 +53,11 @@ export interface CelebrationCalendarProps {
    */
   referenceDate?: string;
   horizonDays?: number;
+  /**
+   * One CSS colour for every marker, for a page about a single talent whose own
+   * colour may be too dark on it. Left out, each talent keeps their own colour.
+   */
+  markerColor?: string;
   className?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: CelebrationLabels;
@@ -167,7 +172,7 @@ function placeMarks(celebrations: Celebration[], vx: (days: number) => number): 
 // Shared presentational pieces
 // ---------------------------------------------------------------------------
 
-/** Round (birthday) or diamond (anniversary) chip in the talent's brand colour. */
+/** Round (birthday) or diamond (anniversary) chip in the celebration's colour. */
 function Avatar({ c, size }: { c: Celebration; size: string }) {
   return (
     <span
@@ -279,6 +284,7 @@ function Timeline({
   marks,
   ticks,
   todayVx,
+  lineOpacity,
   labels,
   locale,
   onSelect,
@@ -286,6 +292,7 @@ function Timeline({
   marks: PlacedMark[];
   ticks: { vx: number; label: string }[];
   todayVx: number;
+  lineOpacity: number;
   labels: CelebrationLabels;
   locale: Locale;
   onSelect: () => void;
@@ -357,7 +364,7 @@ function Timeline({
             x2={vx}
             y2={vy}
             stroke={c.color}
-            strokeOpacity={0.5}
+            strokeOpacity={lineOpacity}
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
@@ -522,6 +529,7 @@ export function CelebrationCalendar({
   talents,
   referenceDate,
   horizonDays = 30,
+  markerColor,
   className,
   labels = DEFAULT_LABELS,
   locale = 'en',
@@ -537,10 +545,11 @@ export function CelebrationCalendar({
     setToday(new Date().toISOString().slice(0, 10));
   }, [referenceDate]);
 
-  const celebrations = useMemo(
-    () => (today ? buildCelebrationCalendar(talents, { referenceDate: today, horizonDays }) : []),
-    [talents, today, horizonDays],
-  );
+  const celebrations = useMemo(() => {
+    if (!today) return [];
+    const found = buildCelebrationCalendar(talents, { referenceDate: today, horizonDays });
+    return markerColor ? found.map((c) => ({ ...c, color: markerColor })) : found;
+  }, [talents, today, horizonDays, markerColor]);
 
   // Group for the lists: soonest first within each band; empty bands are dropped.
   const groups = useMemo<BandGroup[]>(() => {
@@ -599,6 +608,8 @@ export function CelebrationCalendar({
         marks={marks}
         ticks={ticks}
         todayVx={vx(0)}
+        // Enough for 3:1 with a talent's accent; their own colours vary too much for that.
+        lineOpacity={markerColor ? 0.75 : 0.5}
         labels={labels}
         locale={locale}
         onSelect={() => setModalOpen(true)}

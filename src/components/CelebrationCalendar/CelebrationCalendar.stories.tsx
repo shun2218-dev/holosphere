@@ -43,16 +43,21 @@ export const Empty: Story = {
 
 /** As on a talent's page: one person, over a whole year, in another accent. */
 export const OneTalentThemed: Story = {
-  args: { talents: HOLOLIVE_DATASET.talents.slice(0, 1), horizonDays: 366 },
+  args: {
+    talents: HOLOLIVE_DATASET.talents.filter((talent) => talent.id === 'nerissa-ravencroft'),
+    horizonDays: 366,
+    markerColor: 'var(--hs-accent)',
+  },
   decorators: [
     (Story) => (
-      <div style={{ '--hs-accent': '#ff8fdf', '--hs-page': '#331e39' } as CSSProperties}>
+      <div style={{ '--hs-accent': '#80a3fc', '--hs-page': '#122157' } as CSSProperties}>
         <Story />
       </div>
     ),
   ],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect((await canvas.findAllByTestId(/^celebration-/)).length).toBeGreaterThan(0);
+    const row = await canvas.findByTestId('celebration-nerissa-ravencroft-birthday');
+    await expect(getComputedStyle(row.children[0]).backgroundColor).toBe('rgb(128, 163, 252)');
   },
 };

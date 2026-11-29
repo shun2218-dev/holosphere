@@ -125,7 +125,17 @@ describe('Backdrop', () => {
     for (const [name, text, behind] of pairs) {
       expect(contrast(text, behind), name).toBeGreaterThanOrEqual(4.5);
     }
-    // Past years' bars are graphics, which need 3:1.
-    expect(contrast(mix(white, page, 0.42), page)).toBeGreaterThanOrEqual(3);
+    // Graphics need 3:1: past years' bars, and the markers in `CelebrationCalendar`
+    // (on its card, next to their own ring, and in its tooltips and dialog).
+    const graphics: [string, Rgb, Rgb][] = [
+      ['past bars', mix(white, page, 0.42), page],
+      ['marker on card', accent, card],
+      ["a marker's line on card", mix(accent, card, 0.75), card],
+      ['marker beside its ring', accent, rgb(theme.base)],
+      ['marker in a tooltip or the dialog', accent, rgb('#15151f')],
+    ];
+    for (const [name, mark, behind] of graphics) {
+      expect(contrast(mark, behind), name).toBeGreaterThanOrEqual(3);
+    }
   });
 });
