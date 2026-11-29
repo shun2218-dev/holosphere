@@ -79,7 +79,7 @@ function MenuIcon({ open }: { open: boolean }) {
  */
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
-  const { open, toggle, menuId } = useHeaderMenu();
+  const { open, toggle, menuId, triggerRef } = useHeaderMenu();
   const navLabels = { talents: labels.talents, music: labels.music, tags: labels.tags };
 
   return (
@@ -103,6 +103,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
               only={['music', 'talents']}
             />
             <Button
+              ref={triggerRef}
               variant="icon"
               className="-mr-3"
               aria-label={labels.menu}

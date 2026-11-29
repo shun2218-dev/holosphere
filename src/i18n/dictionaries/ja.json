@@ -569,7 +569,7 @@
     "backToTalents": "タレント一覧に戻る"
   },
   "songs": {
-    "title": "楽曲",
+    "title": "曲の一覧",
     "intro": "ロスターが歌ってきた楽曲を、広く歌い継がれた順に。",
     "versions": "{count} バージョン",
     "singers": "{count} 人",

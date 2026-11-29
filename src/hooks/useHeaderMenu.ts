@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 export interface HeaderMenu {
   /** Whether the mobile disclosure panel is open. */
@@ -12,6 +12,8 @@ export interface HeaderMenu {
   close: () => void;
   /** Stable id linking the trigger's `aria-controls` to the panel's `id`. */
   menuId: string;
+  /** Attach to the trigger so Escape can return focus to it. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -19,7 +21,8 @@ export interface HeaderMenu {
  *  - `toggle` / `close` drive the panel;
  *  - it auto-closes when the route changes (keyed on `usePathname`) so a tapped
  *    link or a language switch doesn't leave the menu hanging open;
- *  - Escape closes it while open (WCAG 1.4.13 dismissible);
+ *  - Escape closes it while open and returns focus to the trigger, so focus is
+ *    never left on a link that just disappeared;
  *  - `menuId` (SSR-safe via `useId`) wires the trigger to the panel for a11y.
  *
  * Kept as a hook so `SiteNav` stays a thin presentational client component.
@@ -28,6 +31,7 @@ export function useHeaderMenu(): HeaderMenu {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const menuId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const close = useCallback(() => setOpen(false), []);
   const toggle = useCallback(() => setOpen((value) => !value), []);
@@ -43,11 +47,13 @@ export function useHeaderMenu(): HeaderMenu {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  return { open, toggle, close, menuId };
+  return { open, toggle, close, menuId, triggerRef };
 }

@@ -15,7 +15,6 @@
   --hs-muted: #c3cde2;
   --hs-accent: #8fe3ff;
   --hs-on-accent: #0b1226;
-  --hs-focus: var(--hs-accent);
 }
 
 /*
@@ -23,7 +22,7 @@
  * is what lets a subtree override it.
  */
 @theme inline {
-  --font-sans: var(--font-plex), "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-sans: var(--font-plex, "Hiragino Sans"), "Hiragino Sans", "Noto Sans JP", sans-serif;
 
   --color-page: var(--hs-page);
   --color-surface: rgb(255 255 255 / 0.05);
@@ -33,7 +32,8 @@
   --color-line: rgb(255 255 255 / 0.16);
   --color-accent: var(--hs-accent);
   --color-on-accent: var(--hs-on-accent);
-  --color-focus: var(--hs-focus);
+  /* Follows the accent unless a subtree sets its own focus colour. */
+  --color-focus: var(--hs-focus, var(--hs-accent));
 
   /*
    * Only 300/400/500 are loaded. Pin the heavier utilities to 500 so the browser
@@ -55,7 +55,7 @@ html {
 
 body {
   color: var(--hs-ink);
-  font-family: var(--font-plex), "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--font-plex, "Hiragino Sans"), "Hiragino Sans", "Noto Sans JP", sans-serif;
   font-feature-settings: "palt" 1;
   font-synthesis-weight: none;
 }

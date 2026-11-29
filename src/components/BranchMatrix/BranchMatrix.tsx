@@ -21,6 +21,8 @@ const CELL = 64;
 const LEFT = 64;
 const TOP = 24;
 const FILL = '#8fe3ff'; // the site accent
+/** At this fill opacity and above, black labels are easier to read than white ones. */
+const DARK_LABEL_OPACITY = 0.47;
 
 const chipClass = (active: boolean): string =>
   `rounded-control px-3 py-1 text-sm transition ${
@@ -162,7 +164,8 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
                     y={y + CELL / 2 + 4}
                     textAnchor="middle"
                     fontSize={13}
-                    fill={cell.collabStreams === 0 ? 'rgba(255,255,255,0.25)' : '#ffffff'}
+                    data-testid={`matrix-label-${rowBranch}-${colBranch}`}
+                    fill={opacity >= DARK_LABEL_OPACITY ? '#000000' : '#ffffff'}
                   >
                     {cell.collabStreams}
                   </text>

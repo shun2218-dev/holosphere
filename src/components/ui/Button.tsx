@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -12,7 +12,7 @@ const BUTTON_VARIANT = {
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANT;
 
-export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
+export interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
 }
 

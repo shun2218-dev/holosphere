@@ -53,6 +53,19 @@ describe('useHeaderMenu', () => {
     expect(result.current.open).toBe(false);
   });
 
+  it('returns focus to the trigger on Escape', () => {
+    const { result } = renderHook(() => useHeaderMenu());
+    const button = document.createElement('button');
+    document.body.append(button);
+    result.current.triggerRef.current = button;
+    act(() => result.current.toggle());
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(button).toHaveFocus();
+    button.remove();
+  });
+
   it('exposes a non-empty, stable menuId', () => {
     const { result, rerender } = renderHook(() => useHeaderMenu());
     const first = result.current.menuId;

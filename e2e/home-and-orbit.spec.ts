@@ -27,6 +27,28 @@ test.describe('Home hub', () => {
   });
 });
 
+test.describe('Phone navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the menu works with the keyboard, and Escape returns to its button', async ({ page }) => {
+    await page.goto('/ja');
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    await expect(nav.getByRole('link', { name: '楽曲' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeHidden();
+
+    const toggle = nav.getByRole('button', { name: 'メニュー' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeHidden();
+    await expect(toggle).toBeFocused();
+  });
+});
+
 test.describe('Retired routes', () => {
   // The two routes the OOUI restructure removed. Links shared before it must
   // still land somewhere sensible — that is the whole point of the 308.

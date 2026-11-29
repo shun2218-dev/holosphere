@@ -36,7 +36,7 @@ export function LocaleSwitch({ lang, pathname, label, withTestIds = false }: Loc
             onClick={() => setLocaleCookie(locale)}
             className={cn(
               'flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 text-[13px] transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
-              active ? 'text-ink' : 'text-muted',
+              active ? 'text-ink underline decoration-1 underline-offset-8' : 'text-muted',
             )}
           >
             {LOCALE_NAMES[locale]}
