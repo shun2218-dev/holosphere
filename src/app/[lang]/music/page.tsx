@@ -16,6 +16,7 @@ import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } fr
 import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub } from '@/domain/song/song-hub';
+import { pioneerOf } from '@/domain/song/song-lineage';
 import { buildPassedDownRows } from '@/domain/song/song-ranking';
 import { searchSongKeys, videosOfSongs } from '@/domain/song/song-search';
 import { pickSongArt } from '@/domain/song/song-stage';
@@ -193,23 +194,24 @@ async function MusicCatalog({
   });
   const [topMatch, ...otherMatches] = songMatches;
   let songMatch: SongMatchData | null = null;
-  if (topMatch) {
+  const songVideos = topMatch ? [...topMatch.hub.originals, ...topMatch.hub.covers] : [];
+  // The same choice as the song page, also when videos share a time.
+  const firstVideo = pioneerOf(songVideos);
+  if (topMatch && firstVideo) {
     const { key, hub } = topMatch;
-    const videos = [...hub.originals, ...hub.covers];
-    const first = videos.reduce((a, b) => (b.startedAt < a.startedAt ? b : a));
-    const firstHost = talentsById.get(first.hostId);
+    const firstHost = talentsById.get(firstVideo.hostId);
     songMatch = {
       title: hub.displayName,
       href: songHubHref(locale, key),
       summary: fillTemplate(dict.music.results.songSummary, {
         talents: number.format(hub.talentCount),
-        videos: number.format(videos.length),
+        videos: number.format(songVideos.length),
       }),
       first: fillTemplate(dict.music.results.songFirst, {
-        name: firstHost ? localizedTalentName(firstHost, locale) : first.hostId,
-        date: formatMusicDay(first.startedAt, locale),
+        name: firstHost ? localizedTalentName(firstHost, locale) : firstVideo.hostId,
+        date: formatMusicDay(firstVideo.startedAt, locale),
       }),
-      art: pickSongArt(videos, SONG_MATCH_ART).map(({ videoId, vertical }) => ({
+      art: pickSongArt(songVideos, SONG_MATCH_ART).map(({ videoId, vertical }) => ({
         videoId,
         vertical,
       })),
