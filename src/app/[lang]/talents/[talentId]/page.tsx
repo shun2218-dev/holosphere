@@ -43,6 +43,7 @@ import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
 import { BRANCH_LABELS, GENERATION_LABELS } from '@/domain/types';
 import { isShorts } from '@/domain/video/music';
+import { musicHrefAt } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';
@@ -421,7 +422,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           debut={fillTemplate(t.debuted, { date: debutDate })}
           back={{ label: t.backToTalents, href: talentsHref(locale) }}
           songs={
-            music.hasSongs ? { label: t.songsLink, href: musicTalentPath(locale, talentId) } : null
+            music.songsFilter
+              ? {
+                  label: t.songsLink,
+                  href: musicHrefAt(musicTalentPath(locale, talentId), music.songsFilter),
+                }
+              : null
           }
           art={art}
         />

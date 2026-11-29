@@ -4,7 +4,14 @@
  */
 
 import { buildOshiTop } from '../song/oshi-song-top';
-import { filterMusicItems, isDance, isShorts, type MusicVideo, musicKindOf } from '../video/music';
+import {
+  filterMusicItems,
+  isDance,
+  isShorts,
+  type MusicFilter,
+  type MusicVideo,
+  musicKindOf,
+} from '../video/music';
 
 export interface HighlightVideo {
   id: string;
@@ -14,8 +21,11 @@ export interface HighlightVideo {
 }
 
 export interface TalentMusicHighlights {
-  /** They sang at least one song (a Short counts, a dance cover without singing doesn't). */
-  hasSongs: boolean;
+  /**
+   * The narrowest view of their music page that lists a song. A dance cover without
+   * singing isn't one. Null when no view would list any.
+   */
+  songsFilter: MusicFilter | null;
   /** Their most viewed songs with a known view count. No Shorts, karaoke or dance covers without singing. */
   top: HighlightVideo[];
   /** Newest first. The same videos are left out. */
@@ -27,6 +37,14 @@ export interface TalentMusicHighlights {
 const TOP = 3;
 const ORIGINALS = 4;
 const VERTICAL_ART = 2;
+
+/** Their music page's views, the default first, then each adding what it leaves out. */
+const SONG_VIEWS: readonly MusicFilter[] = [
+  {},
+  { shorts: 'include' },
+  { karaoke: true },
+  { shorts: 'include', karaoke: true },
+];
 
 const pick = ({ id, title, startedAt, viewCount }: MusicVideo): HighlightVideo => ({
   id,
@@ -51,7 +69,10 @@ export function buildMusicHighlights(
   const art = vertical.length > 0 ? vertical : own.slice(0, 1);
 
   return {
-    hasSongs: videos.some((video) => !isDance(video)),
+    songsFilter:
+      SONG_VIEWS.find((view) =>
+        filterMusicItems(videos, view, []).some((video) => !isDance(video)),
+      ) ?? null,
     top: buildOshiTop(songs, TOP)
       .filter((row) => row.rank !== null)
       .map((row) => pick(row.video)),

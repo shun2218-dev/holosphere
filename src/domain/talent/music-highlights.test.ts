@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MusicVideo } from '../video/music';
+import { filterMusicItems, isDance, type MusicFilter, type MusicVideo } from '../video/music';
+import { musicHrefAt, parseMusicSearchParams } from '../video/video-url';
 import { buildMusicHighlights } from './music-highlights';
 
 const video = (id: string, day: number, over: Partial<MusicVideo> = {}): MusicVideo => ({
@@ -21,7 +22,7 @@ const ids = (list: readonly { id: string }[]) => list.map((v) => v.id);
 
 describe('buildMusicHighlights', () => {
   it('ranks only songs with a known view count, without Shorts, karaoke or dance', () => {
-    const { top, hasSongs } = buildMusicHighlights(
+    const { top, songsFilter } = buildMusicHighlights(
       [
         video('low', 1, { viewCount: 1 }),
         video('high', 2, { viewCount: 9 }),
@@ -33,7 +34,7 @@ describe('buildMusicHighlights', () => {
       'me',
     );
     expect(ids(top)).toEqual(['high', 'low']);
-    expect(hasSongs).toBe(true);
+    expect(songsFilter).toEqual({});
   });
 
   it('lists the newest originals, without Shorts', () => {
@@ -66,18 +67,43 @@ describe('buildMusicHighlights', () => {
     expect(buildMusicHighlights(wide, 'me').art).toEqual([{ videoId: 'w2', vertical: false }]);
     expect(buildMusicHighlights([video('guest', 1, { hostId: 'x' })], 'me').art).toEqual([]);
     expect(buildMusicHighlights([], 'me')).toEqual({
-      hasSongs: false,
+      songsFilter: null,
       top: [],
       originals: [],
       art: [],
     });
   });
 
-  it('counts a Short as a song, but not a dance cover', () => {
-    const hasSongs = (over: Partial<MusicVideo>) =>
-      buildMusicHighlights([video('a', 1, over)], 'me').hasSongs;
-    expect(hasSongs({ durationMin: 1 })).toBe(true);
-    expect(hasSongs({ title: '踊ってみた' })).toBe(false);
+  const song = {};
+  const short = { durationMin: 1 };
+  const karaoke = { durationMin: 90 };
+  const karaokeShort = { durationMin: 1, tags: ['cover', 'singing_stream'] };
+  const dance = { title: '踊ってみた' };
+  const danceShort = { title: '踊ってみた', durationMin: 1 };
+
+  it.each<[string, Partial<MusicVideo>[], MusicFilter | null]>([
+    ['a normal song', [song], {}],
+    ['a normal song among everything else', [karaokeShort, karaoke, short, song], {}],
+    ['only Shorts', [short], { shorts: 'include' }],
+    ['only karaoke', [karaoke], { karaoke: true }],
+    ['only karaoke Shorts', [karaokeShort], { shorts: 'include', karaoke: true }],
+    ['Shorts and karaoke', [karaoke, short], { shorts: 'include' }],
+    ['karaoke and karaoke Shorts', [karaokeShort, karaoke], { karaoke: true }],
+    // The default view isn't empty here, but holds no song.
+    ['a dance cover and a Short', [dance, short], { shorts: 'include' }],
+    ['a dance Short and karaoke', [danceShort, karaoke], { karaoke: true }],
+    ['only dance covers', [dance, danceShort], null],
+    ['nothing', [], null],
+  ])('links to a view that lists a song: %s', (_, overs, expected) => {
+    const videos = overs.map((over, i) => video(`v${i}`, i + 1, over));
+    const { songsFilter } = buildMusicHighlights(videos, 'me');
+    expect(songsFilter).toEqual(expected);
+    if (songsFilter) {
+      // What the music page itself does with the URL this filter becomes.
+      const query = new URL(musicHrefAt('https://x.test/music', songsFilter)).searchParams;
+      const { filter } = parseMusicSearchParams(Object.fromEntries(query));
+      expect(filterMusicItems(videos, filter, []).some((v) => !isDance(v))).toBe(true);
+    }
   });
 
   it('leaves out a video tagged only as dance, but keeps one tagged as sung too', () => {
