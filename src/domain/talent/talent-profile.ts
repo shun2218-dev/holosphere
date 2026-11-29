@@ -42,8 +42,8 @@ export interface TalentProfile {
   hostedStreamCount: number;
   /** Total hosted live-minutes. */
   hostedMinutes: number;
-  /** Mean hosted minutes per stream (0 when nothing hosted). */
-  avgMinutes: number;
+  /** Mean hosted minutes per stream. Null when nothing is hosted: there is no average. */
+  avgMinutes: number | null;
   soloCount: number;
   collabCount: number;
   /** Streams this talent took part in (host or guest). */
@@ -162,7 +162,7 @@ export function buildTalentProfile(
     branch: GENERATION_BRANCH[talent.generation],
     hostedStreamCount,
     hostedMinutes,
-    avgMinutes: hostedStreamCount === 0 ? 0 : Math.round(hostedMinutes / hostedStreamCount),
+    avgMinutes: hostedStreamCount === 0 ? null : Math.round(hostedMinutes / hostedStreamCount),
     soloCount,
     collabCount,
     appearanceCount,

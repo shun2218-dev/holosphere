@@ -13,6 +13,11 @@ export interface BackdropProps {
   /** Artwork to blend; only `active` is visible. */
   art: readonly BackdropArt[];
   active?: number;
+  /**
+   * `site` pulls the artwork towards the site's blue. `faint` leaves its colours
+   * alone and shows much less of it, for a page in a talent's own colours.
+   */
+  tone?: 'site' | 'faint';
 }
 
 /**
@@ -21,9 +26,10 @@ export interface BackdropProps {
  *
  * Readable on any picture: 55% brightness and 42% opacity over the navy keep even
  * a pure white picture dark enough for white, muted and accent text. The blue tint
- * is part of that calculation (pinned in `Backdrop.test.tsx`).
+ * is part of that calculation, and `faint` is checked against every talent's
+ * colours (both pinned in `Backdrop.test.tsx`).
  */
-export function Backdrop({ art, active = 0 }: BackdropProps) {
+export function Backdrop({ art, active = 0, tone = 'site' }: BackdropProps) {
   if (art.length === 0) return null;
   return (
     <div
@@ -36,7 +42,8 @@ export function Backdrop({ art, active = 0 }: BackdropProps) {
           key={item.videoId}
           className={cn(
             'absolute inset-0 isolate transition-opacity duration-[600ms] ease-linear motion-reduce:transition-none',
-            index === active ? 'opacity-[0.42]' : 'opacity-0',
+            index !== active && 'opacity-0',
+            index === active && (tone === 'site' ? 'opacity-[0.42]' : 'opacity-[0.1]'),
           )}
         >
           <Image
@@ -49,9 +56,13 @@ export function Backdrop({ art, active = 0 }: BackdropProps) {
               item.vertical ? 'scale-[2.4]' : 'scale-110',
             )}
           />
-          {/* Pulls grey or brown pictures towards the site's blue. The `color`
+          {tone === 'site' ? (
+            <>
+              {/* Pulls grey or brown pictures towards the site's blue. The `color`
               blend keeps their luma, so it barely changes the contrast. */}
-          <div className="absolute inset-0 bg-[#1f55d6] opacity-75 mix-blend-color" />
+              <div className="absolute inset-0 bg-[#1f55d6] opacity-75 mix-blend-color" />
+            </>
+          ) : null}
         </div>
       ))}
     </div>

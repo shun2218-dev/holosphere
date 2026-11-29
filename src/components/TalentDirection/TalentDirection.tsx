@@ -1,0 +1,148 @@
+import type { TalentDirection as Direction } from '@/domain/talent/direction';
+import type { Locale } from '@/i18n/config';
+import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { fillTemplate } from '@/utils/template';
+
+export type TalentDirectionLabels = Dictionary['talent']['direction'];
+
+export interface TalentDirectionProps {
+  /** Null when there are too few videos to describe: nothing is rendered. */
+  direction: Direction | null;
+  /** The talent's latest video, ISO-8601: how far the latest year's data goes. */
+  latestAt: string;
+  locale: Locale;
+  labels: TalentDirectionLabels;
+}
+
+/**
+ * Each kind's share of a talent's own videos this year, beside their own past.
+ * Nobody else's numbers appear. Every chart has its own scale, and says so.
+ */
+export function TalentDirection({ direction, latestAt, locale, labels }: TalentDirectionProps) {
+  if (!direction) return null;
+  const { years, rows, highest } = direction;
+  const latestYear = years[years.length - 1];
+  const percent = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  // Only a few years stay narrow, with the labels still under their bars.
+  const maxWidth = years.length * 37;
+  const hasGap = rows.some((row) => row.shares.includes(null));
+  const hasZero = rows.some((row) => row.shares.includes(0));
+  // UTC, like the years themselves.
+  const until = new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(latestAt));
+
+  return (
+    <section aria-labelledby="talent-direction" data-testid="talent-direction">
+      <h2
+        id="talent-direction"
+        className="font-light text-[26px] leading-[1.4] tracking-[-0.03em] md:text-4xl"
+      >
+        {highest
+          ? fillTemplate(labels.highest, {
+              year: latestYear,
+              group: labels.groups[highest.group],
+              since: highest.since,
+            })
+          : fillTemplate(labels.heading, { year: latestYear })}
+      </h2>
+      {/* With the heading, which compares this year so far with whole years. */}
+      <p className="mt-2 text-muted text-sm" data-testid="direction-until">
+        {fillTemplate(labels.until, { year: latestYear, date: until })}
+      </p>
+      <div className="mt-7 grid grid-cols-2 gap-x-7 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
+        {rows.map(({ group, shares, max }) => {
+          const now = shares[shares.length - 1];
+          const previous = shares[shares.length - 2];
+          const say = years
+            .map((year, i) => {
+              const share = shares[i];
+              return share === null
+                ? fillTemplate(labels.pointGap, { year })
+                : fillTemplate(labels.point, { year, share: `${percent.format(share)}%` });
+            })
+            .join(labels.separator);
+          return (
+            <figure key={group} data-testid={`direction-${group}`}>
+              <figcaption>
+                <span className="block">{labels.groups[group]}</span>
+                <span className="block font-light text-[44px] leading-[1.2] tracking-[-0.04em] tabular-nums">
+                  {now === null ? (
+                    '—'
+                  ) : (
+                    <>
+                      {percent.format(now)}
+                      <span className="text-xl">%</span>
+                    </>
+                  )}
+                </span>
+                <span className="block min-h-5 text-[13px] text-muted tabular-nums">
+                  {previous != null
+                    ? fillTemplate(labels.previous, {
+                        year: latestYear - 1,
+                        share: percent.format(previous),
+                      })
+                    : null}
+                </span>
+              </figcaption>
+              <div
+                role="img"
+                aria-label={`${labels.groups[group]}: ${say}`}
+                className="mt-3.5 flex h-[72px] items-end gap-[5px]"
+                style={{ maxWidth }}
+              >
+                {years.map((year, i) => {
+                  const share = shares[i];
+                  const isLatest = year === latestYear;
+                  return (
+                    <span
+                      key={year}
+                      className="flex h-full min-w-0 flex-1 items-end justify-center"
+                      data-testid={`direction-year-${year}`}
+                    >
+                      {/* 0% is a ring, so it can't pass for a small share or an empty year. */}
+                      {share === 0 ? (
+                        <span
+                          className={cn(
+                            'size-1.5 rounded-full border',
+                            isLatest ? 'border-accent' : 'border-white/[0.42]',
+                          )}
+                        />
+                      ) : null}
+                      {share !== null && share > 0 ? (
+                        <span
+                          className={cn(
+                            'min-h-0.5 w-full rounded-sm',
+                            isLatest ? 'bg-accent' : 'bg-white/[0.42]',
+                          )}
+                          style={{ height: `${(share / max) * 100}%` }}
+                        />
+                      ) : null}
+                    </span>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="mt-1 flex justify-between text-muted text-xs tabular-nums"
+                style={{ maxWidth }}
+              >
+                <span>{years[0]}</span>
+                {years.length > 1 ? <span>{latestYear}</span> : null}
+              </div>
+            </figure>
+          );
+        })}
+      </div>
+      <p className="mt-5 text-pretty text-[13px] text-muted" data-testid="direction-note">
+        {[labels.note, hasZero && labels.zero, hasGap && labels.gap].filter(Boolean).join(' ')}
+      </p>
+    </section>
+  );
+}

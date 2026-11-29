@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import type { CSSProperties } from 'react';
 import { expect, within } from 'storybook/test';
 
 import type { GrowthPoint, GrowthSeries } from '@/domain/talent/growth';
@@ -81,5 +82,25 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('growth-sparkline-empty')).toBeInTheDocument();
+  },
+};
+
+/** Two readings, the latest one hidden, in a talent's colour. */
+export const ThemedWithHiddenLatest: Story = {
+  args: {
+    series: {
+      ...SERIES,
+      points: [pt('2024-03-01', 120_000), pt('2024-03-08', 138_000), pt('2024-03-15', null)],
+    },
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ '--hs-accent': '#ff8fdf' } as CSSProperties}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('growth-sparkline')).toBeInTheDocument();
   },
 };

@@ -231,7 +231,7 @@ export function GrowthChartCanvas({
               <XAxis
                 dataKey="date"
                 tickFormatter={dateFmt}
-                tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 11 }}
+                tick={{ fill: 'var(--hs-muted)', fontSize: 11 }}
                 stroke="rgba(255,255,255,0.12)"
                 minTickGap={24}
               />
@@ -240,7 +240,7 @@ export function GrowthChartCanvas({
                   <YAxis
                     yAxisId="views"
                     tickFormatter={compact}
-                    tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 11 }}
+                    tick={{ fill: 'var(--hs-muted)', fontSize: 11 }}
                     stroke="rgba(255,255,255,0.12)"
                     width={48}
                   />
@@ -249,7 +249,7 @@ export function GrowthChartCanvas({
                       yAxisId="engagement"
                       orientation="right"
                       tickFormatter={compact}
-                      tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 11 }}
+                      tick={{ fill: 'var(--hs-muted)', fontSize: 11 }}
                       stroke="rgba(255,255,255,0.12)"
                       width={48}
                     />
@@ -298,7 +298,7 @@ export function GrowthChartCanvas({
                 <>
                   <YAxis
                     tickFormatter={compact}
-                    tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 11 }}
+                    tick={{ fill: 'var(--hs-muted)', fontSize: 11 }}
                     stroke="rgba(255,255,255,0.12)"
                     width={48}
                   />

@@ -165,7 +165,7 @@
       "history": {
         "heading": "歌のあゆみ",
         "sub": "{name} の歌の歩みの節目を、時系列で。",
-        "empty": "まだ音楽動画がありません — {name} が歌うとき、最初の節目がここに現れます。",
+        "empty": "ここに出せる {name} の歌はまだありません。Shorts、歌枠、歌のない踊ってみたは含みません。",
         "listAria": "{name} の歌の節目",
         "milestones": {
           "debut": "はじめての歌",
@@ -182,7 +182,7 @@
       "rank": "#{rank}",
       "views": "{count} 回再生",
       "viewsHidden": "再生数 非公開",
-      "empty": "まだ音楽動画がありません — {name} が歌うとき、ここから物語が始まります。"
+      "empty": "ここに出せる {name} の歌はまだありません。Shorts、歌枠、歌のない踊ってみたは含みません。"
     },
     "rising": {
       "heading": "今伸びている歌",
@@ -303,7 +303,7 @@
       "empty": "まだアップロードが記録されていません。データが揃うまでお待ちください。",
       "watchAria": "「{title}」をYouTubeで見る"
     },
-    "debuted": "{date} デビュー",
+    "debuted": "{date}デビュー",
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",
     "statAvgPerStream": "1配信あたり平均",
@@ -335,11 +335,30 @@
     "mostLovedSub": "{name}のいいね・コメント密度がもっとも高かった配信。",
     "replayHeading": "タイムマシン",
     "replaySub": "{name}の歩みをリプレイ — 動画たちが再生数を競い合い、ファンが沸いた瞬間がチャプターとして刻まれます。",
-    "musicTeaser": {
-      "heading": "楽曲",
-      "songsSung": "曲を歌唱",
-      "latest": "最新",
-      "cta": "すべての楽曲を見る"
+    "songsLink": "歌った曲を見る",
+    "topSongs": "よく見られている歌",
+    "recentOriginals": "最近のオリジナル曲",
+    "songsNote": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。再生数は{date}以降に取得したものです。",
+    "songsNoteNoDate": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。",
+    "statsAria": "主な数字",
+    "direction": {
+      "highest": "{year}年は、{group}の割合が{since}年以降で最も高い",
+      "heading": "{year}年の動画の内訳",
+      "previous": "{year}年は{share}%",
+      "point": "{year}年 {share}",
+      "separator": "、",
+      "until": "{year}年は{date}の動画まで",
+      "note": "その年に投稿した動画に占める割合。棒の高さの目盛りは項目ごとに違います。",
+      "zero": "○は0%の年です。",
+      "gap": "動画が10本未満の年は空けています。",
+      "pointGap": "{year}年 動画が10本未満",
+      "groups": {
+        "music": "歌と踊り",
+        "game": "ゲーム",
+        "chatting": "雑談",
+        "shorts": "Shorts",
+        "other": "その他"
+      }
     }
   },
   "talents": {

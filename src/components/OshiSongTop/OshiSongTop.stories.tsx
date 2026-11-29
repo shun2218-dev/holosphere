@@ -18,7 +18,6 @@ const meta = {
   ],
   args: {
     talentName: 'Hoshimachi Suisei',
-    talentColor: '#5EB0E5',
     rows: [],
     locale: 'en' as const,
   },
@@ -74,7 +73,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('oshi-song-top-empty')).toHaveTextContent(
-      /when Hoshimachi Suisei sings/,
+      /No songs by Hoshimachi Suisei.*Shorts, karaoke and dance covers/,
     );
   },
 };

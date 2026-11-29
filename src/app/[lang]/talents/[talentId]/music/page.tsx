@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
@@ -11,6 +12,7 @@ import {
   type SongHistoryEntryView,
   SongHistoryTimeline,
 } from '@/components/SongHistoryTimeline/SongHistoryTimeline';
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
@@ -20,12 +22,15 @@ import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { buildSongHistory } from '@/domain/song/song-history';
 import { songKeyFromTag } from '@/domain/song/song-key';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { buildMusicHighlights } from '@/domain/talent/music-highlights';
+import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
+  listSongs,
   type MusicVideo,
   musicKindOf,
   paginate,
@@ -91,7 +96,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * The URL grammar is identical to `/music` (shared components, `basePath`
  * scoped here; the branch facet is hidden — it is noise on a one-talent page).
  * Data: the same two `use cache` reads as the catalog; the TOP 5 is derived
- * from the default view (Shorts/karaoke excluded) and does NOT react to the
+ * from their songs (`listSongs`) and does NOT react to the
  * facets — it is a stable fixture of the page, not a filtered list.
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
@@ -115,12 +120,13 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
     (video) => musicKindOf(video.tags) === 'original',
   ).length;
 
-  // The default view (Shorts/karaoke excluded) drives both the TOP 5 and the
-  // song-history milestone arc — a #shorts clip should never be the "debut".
-  const defaultView = filterMusicItems(talentVideos, {}, roster);
+  // Only songs (no Shorts, karaoke or dance covers without singing) drive the TOP 5
+  // and the song-history milestone arc: none of those should be #1 or the "debut".
+  // The grid below still has everything.
+  const songs = listSongs(talentVideos);
 
-  // TOP 5 over the default view — own history only.
-  const topRows: OshiSongTopRow[] = buildOshiTop(defaultView).map((row) => ({
+  // TOP 5 of those songs — own history only.
+  const topRows: OshiSongTopRow[] = buildOshiTop(songs).map((row) => ({
     videoId: row.video.id,
     title: row.video.title,
     startedAt: row.video.startedAt,
@@ -130,7 +136,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
 
   // Song-history milestone arc (issue #177) — debut → first cover → first/latest
   // original. A stable fixture of the page like the TOP 5 (not facet-reactive).
-  const historyEntries: SongHistoryEntryView[] = buildSongHistory(defaultView).map((entry) => ({
+  const historyEntries: SongHistoryEntryView[] = buildSongHistory(songs).map((entry) => ({
     id: entry.video.id,
     title: entry.video.title,
     startedAt: entry.video.startedAt,
@@ -140,87 +146,81 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
   }));
 
   const basePath = musicTalentPath(locale, talentId);
+  // The same picture as behind the talent's own page.
+  const [art] = buildMusicHighlights(talentVideos, talentId).art;
 
   return (
-    <PageContainer gap="md">
-      <header className="flex flex-col gap-2">
-        <Breadcrumb
-          href={talentPath(locale, talentId)}
-          label={fillTemplate(dict.music.talent.backToTalent, { name })}
-          testId="talent-music-back"
-        />
-        <h1 className="flex items-center gap-3 font-light text-4xl leading-tight tracking-[-0.03em]">
-          <span
-            aria-hidden="true"
-            className="inline-block h-3.5 w-3.5 shrink-0 rounded-full"
-            style={{ backgroundColor: talent.color }}
+    <TalentTheme theme={talentTheme(talent.color)}>
+      <PageContainer gap="md">
+        {art ? <Backdrop art={[art]} tone="faint" /> : null}
+        <header className="flex flex-col gap-2">
+          <Breadcrumb
+            href={talentPath(locale, talentId)}
+            label={fillTemplate(dict.music.talent.backToTalent, { name })}
+            testId="talent-music-back"
           />
-          {name}
-        </h1>
-        <p className="text-sm text-muted" data-testid="talent-music-counts">
-          {fillTemplate(dict.music.talent.countsLine, {
-            covers: new Intl.NumberFormat(locale).format(coverCount),
-            originals: new Intl.NumberFormat(locale).format(originalCount),
-          })}
-          <span aria-hidden="true"> · </span>
-          {/* The breadcrumb above now leads back to the talent, so this slot
+          <h1 className="font-light text-4xl text-accent leading-tight tracking-[-0.03em]">
+            {name}
+          </h1>
+          <p className="text-sm text-muted" data-testid="talent-music-counts">
+            {fillTemplate(dict.music.talent.countsLine, {
+              covers: new Intl.NumberFormat(locale).format(coverCount),
+              originals: new Intl.NumberFormat(locale).format(originalCount),
+            })}
+            <span aria-hidden="true"> · </span>
+            {/* The breadcrumb above now leads back to the talent, so this slot
               carries the link the page would otherwise have lost: the full
               music catalog, which used to be the breadcrumb's target. */}
-          <Link
-            href={musicCatalogHref(locale)}
-            className="text-accent underline-offset-2 transition hover:text-ink hover:underline motion-reduce:transition-none"
-            data-testid="talent-music-catalog-link"
-          >
-            {dict.music.talent.catalogLink}
-          </Link>
-        </p>
-      </header>
+            <Link
+              href={musicCatalogHref(locale)}
+              className="text-accent underline-offset-2 transition hover:text-ink hover:underline motion-reduce:transition-none"
+              data-testid="talent-music-catalog-link"
+            >
+              {dict.music.talent.catalogLink}
+            </Link>
+          </p>
+        </header>
 
-      <OshiSongTop
-        talentName={name}
-        talentColor={talent.color}
-        rows={topRows}
-        labels={dict.music.oshiTop}
-        locale={locale}
-      />
+        <OshiSongTop talentName={name} rows={topRows} labels={dict.music.oshiTop} locale={locale} />
 
-      <SongHistoryTimeline
-        entries={historyEntries}
-        talentName={name}
-        labels={dict.music.talent.history}
-        cardLabels={dict.music.card}
-        locale={locale}
-      />
-
-      <h2 className="font-semibold text-lg text-white/90">{dict.music.talent.allSongsHeading}</h2>
-      <Suspense
-        fallback={
-          <div className="flex flex-col gap-6" aria-busy="true">
-            <div className="h-10 w-full max-w-xl animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-              {['a', 'b', 'c', 'd'].map((id) => (
-                <div
-                  key={id}
-                  className="aspect-[3/4] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
-                />
-              ))}
-            </div>
-          </div>
-        }
-      >
-        <TalentMusicCatalog
+        <SongHistoryTimeline
+          entries={historyEntries}
+          talentName={name}
+          labels={dict.music.talent.history}
+          cardLabels={dict.music.card}
           locale={locale}
-          dict={dict}
-          searchParams={searchParams}
-          talent={talent}
-          talentVideos={talentVideos}
-          allVideos={catalog.videos}
-          roster={roster}
-          basePath={basePath}
-          statsAsOf={catalog.statsAsOf}
         />
-      </Suspense>
-    </PageContainer>
+
+        <h2 className="font-semibold text-lg text-white/90">{dict.music.talent.allSongsHeading}</h2>
+        <Suspense
+          fallback={
+            <div className="flex flex-col gap-6" aria-busy="true">
+              <div className="h-10 w-full max-w-xl animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+                {['a', 'b', 'c', 'd'].map((id) => (
+                  <div
+                    key={id}
+                    className="aspect-[3/4] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
+                  />
+                ))}
+              </div>
+            </div>
+          }
+        >
+          <TalentMusicCatalog
+            locale={locale}
+            dict={dict}
+            searchParams={searchParams}
+            talent={talent}
+            talentVideos={talentVideos}
+            allVideos={catalog.videos}
+            roster={roster}
+            basePath={basePath}
+            statsAsOf={catalog.statsAsOf}
+          />
+        </Suspense>
+      </PageContainer>
+    </TalentTheme>
   );
 }
 

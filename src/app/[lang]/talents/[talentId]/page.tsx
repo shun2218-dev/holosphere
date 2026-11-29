@@ -3,17 +3,20 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
-import { MusicTeaserCard } from '@/components/MusicTeaserCard/MusicTeaserCard';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
+import { TalentDirection } from '@/components/TalentDirection/TalentDirection';
+import { TalentHero } from '@/components/TalentHero/TalentHero';
+import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -23,10 +26,11 @@ import {
   getDevotionIndex,
   getTalentGrowth,
   getTalentMilestones,
-  getTalentMusicTeaser,
+  getTalentMusic,
   getTalentPageData,
   getTalentRecentStreams,
   getTalentReplay,
+  getTalents,
   getTalentTerms,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
@@ -34,9 +38,13 @@ import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
 import { buildDevotionTrend } from '@/domain/talent/devotion';
+import { buildDirection } from '@/domain/talent/direction';
+import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
-import { BRANCH_LABELS } from '@/domain/types';
+import { BRANCH_LABELS, GENERATION_LABELS } from '@/domain/types';
+import { isShorts } from '@/domain/video/music';
+import { musicHrefAt } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';
@@ -302,35 +310,6 @@ async function MostLovedContent({
   );
 }
 
-async function MusicTeaserContent({
-  talentId,
-  talentName,
-  talentColor,
-  dict,
-  locale,
-}: {
-  talentId: string;
-  talentName: string;
-  talentColor: string;
-  dict: Dictionary;
-  locale: Locale;
-}) {
-  const musicTeaser = await getTalentMusicTeaser(talentId);
-  if (musicTeaser.count === 0) return null;
-  return (
-    <MusicTeaserCard
-      href={musicTalentPath(locale, talentId)}
-      talentName={talentName}
-      talentColor={talentColor}
-      count={musicTeaser.count}
-      latest={musicTeaser.latest}
-      labels={dict.talent.musicTeaser}
-      locale={locale}
-      className="sm:max-w-sm"
-    />
-  );
-}
-
 /**
  * The Recent Videos strip (#226). A light, bounded per-talent read
  * (`getTalentRecentStreams`) whose thumbnails are derived from the video ids —
@@ -338,24 +317,15 @@ async function MusicTeaserContent({
  */
 async function RecentVideosContent({
   talentId,
-  talentColor,
   dict,
   locale,
 }: {
   talentId: string;
-  talentColor: string;
   dict: Dictionary;
   locale: Locale;
 }) {
   const videos = await getTalentRecentStreams(talentId);
-  return (
-    <RecentVideos
-      videos={videos}
-      talentColor={talentColor}
-      labels={dict.talent.recentVideos}
-      locale={locale}
-    />
-  );
+  return <RecentVideos videos={videos} labels={dict.talent.recentVideos} locale={locale} />;
 }
 
 /**
@@ -386,313 +356,358 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const dict = await getDictionary(locale);
   const t = dict.talent;
 
-  // Only the primary per-talent read gates the page: the derived profile + prebuilt trends,
-  // which supply the header, key stats, content mix, top games, collaborators, and
-  // celebrations, and signal `notFound()` for an unknown id. Every other board
-  // (Replay, Trophy, Word Cloud, Growth, Devotion, Music teaser) reads its own scoped
-  // `use cache` slice and is streamed via `<Suspense>` below, so the slowest read no longer
-  // gates the header/stats. Every component still receives pre-aggregated, serializable
-  // props — never raw stream rows.
-  const data = await getTalentPageData(talentId, locale);
+  // An unknown id stops here, on the cached roster, before any read of its videos.
+  const roster = await getTalents();
+  if (!roster.some((entry) => entry.id === talentId)) notFound();
+
+  // The top of the page waits for three scoped `use cache` reads, started together:
+  // the derived profile (with the yearly trends), their songs and pictures, and
+  // their recent videos (a picture for someone without music). Streaming the
+  // pictures in later would move the page. Every other board streams below.
+  // Components only get pre-aggregated props, never raw stream rows.
+  const [data, music, recent] = await Promise.all([
+    getTalentPageData(talentId, locale),
+    getTalentMusic(talentId),
+    getTalentRecentStreams(talentId),
+  ]);
   if (!data) notFound();
-  const { profile, hostedTrends } = data;
+  const { profile, hostedTrends, latestAt } = data;
   const talent = profile.talent;
+
+  const art =
+    music.art.length > 0
+      ? music.art
+      : recent.slice(0, 1).map((video) => ({ videoId: video.id, vertical: isShorts(video) }));
+  const direction = latestAt ? buildDirection(hostedTrends.year.buckets, latestAt) : null;
+  const hasSongLists = music.top.length > 0 || music.originals.length > 0;
+  const songsNote = music.statsSince
+    ? fillTemplate(t.songsNote, {
+        date: new Intl.DateTimeFormat(locale, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }).format(new Date(music.statsSince)),
+      })
+    : t.songsNoteNoDate;
+  // A date without a time: read it as UTC, so it never moves by a day.
+  const debutDate = new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(talent.debutDate));
 
   const contentMix = buildContentMix(profile.categories);
 
   const stats: { label: string; value: string }[] = [
     { label: t.statHostedStreams, value: `${profile.hostedStreamCount}` },
     { label: t.statTotalAirtime, value: formatMinutes(profile.hostedMinutes) },
-    { label: t.statAvgPerStream, value: formatMinutes(profile.avgMinutes) },
+    {
+      label: t.statAvgPerStream,
+      value: profile.avgMinutes === null ? '—' : formatMinutes(profile.avgMinutes),
+    },
     { label: t.statAppearances, value: `${profile.appearanceCount}` },
   ];
 
   return (
-    <PageContainer gap="md">
-      {/* The parent of a talent page is the Talents directory (epic #222), not the
-          analytics dashboard — going "back" must return to the list the visitor
-          came from. */}
-      <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
+    <TalentTheme theme={talentTheme(talent.color)}>
+      <PageContainer gap="md">
+        {art[0] ? <Backdrop art={[art[0]]} tone="faint" /> : null}
 
-      <header className="flex flex-wrap items-center gap-4">
-        <span
-          aria-hidden="true"
-          className="h-12 w-12 shrink-0 rounded-full ring-2 ring-white/20"
-          style={{ backgroundColor: talent.color }}
+        {/* "Back" returns to the Talents directory, the parent of every talent
+          (epic #222). */}
+        <TalentHero
+          name={talent.name}
+          branch={{
+            label: BRANCH_LABELS[profile.branch],
+            href: branchPath(locale, profile.branch),
+          }}
+          generation={GENERATION_LABELS[talent.generation]}
+          separator={t.direction.separator}
+          debut={fillTemplate(t.debuted, { date: debutDate })}
+          back={{ label: t.backToTalents, href: talentsHref(locale) }}
+          songs={
+            music.songsFilter
+              ? {
+                  label: t.songsLink,
+                  href: musicHrefAt(musicTalentPath(locale, talentId), music.songsFilter),
+                }
+              : null
+          }
+          art={art}
         />
-        <div className="space-y-1">
-          <h1 className="text-4xl font-light leading-tight tracking-[-0.03em] sm:text-5xl">
-            {talent.name}
-          </h1>
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-            {/* The branch is an object you can open (#255): its members and
-                its activity are the obvious next question from a talent. */}
-            <Link href={branchPath(locale, profile.branch)} data-testid="talent-branch-link">
-              <Badge size="sm" className="transition hover:brightness-125">
-                {BRANCH_LABELS[profile.branch]}
-              </Badge>
-            </Link>
-            <span>{talent.generation}</span>
-            <span aria-hidden="true">·</span>
-            <span>{fillTemplate(t.debuted, { date: talent.debutDate })}</span>
-          </p>
-        </div>
-      </header>
 
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Key stats">
-        {stats.map((stat) => (
-          <Card key={stat.label} padding="sm" data-testid={`stat-${stat.label}`}>
-            <p className={labelClass}>{stat.label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
-          </Card>
-        ))}
-      </section>
-
-      {/* Music teaser (#159) — a cross-navigation entry point into the music surface for single-oshi
-          fans (P1). Rendered only when the talent has hosted music; its data is a light count + latest
-          row (no heavy per-talent query), so the oshi page's lean payload is preserved. Streamed so it
-          never gates the header — `null` fallback keeps the frame clean until it resolves. */}
-      <Suspense fallback={null}>
-        <MusicTeaserContent
-          talentId={talentId}
-          talentName={talent.name}
-          talentColor={talent.color}
-          dict={dict}
-          locale={locale}
-        />
-      </Suspense>
-
-      {/* Recent videos (#226) — what the talent actually made, with thumbnails,
-          so the page opens on content rather than only aggregate charts. Sits
-          high on the page and streams like every other params-bound section. */}
-      {profile.hostedStreamCount > 0 && (
-        <DashboardCard
-          padding="sm"
-          heading={t.recentVideos.heading}
-          sub={fillTemplate(t.recentVideos.sub, { name: talent.name })}
-        >
-          <Suspense fallback={<CardSkeleton />}>
-            <RecentVideosContent
-              talentId={talentId}
-              talentColor={talent.color}
-              dict={dict}
+        {direction || hasSongLists ? (
+          <div className="mt-3 mb-8 flex flex-col gap-16 lg:mt-8">
+            {latestAt ? (
+              <TalentDirection
+                direction={direction}
+                latestAt={latestAt}
+                locale={locale}
+                labels={t.direction}
+              />
+            ) : null}
+            <TalentSongs
+              id="top-songs"
+              heading={t.topSongs}
+              videos={music.top}
+              columns="three"
               locale={locale}
+              labels={dict.music.card}
             />
-          </Suspense>
-        </DashboardCard>
-      )}
+            <TalentSongs
+              id="recent-originals"
+              heading={t.recentOriginals}
+              videos={music.originals}
+              columns="four"
+              locale={locale}
+              labels={dict.music.card}
+            />
+            {hasSongLists ? (
+              <p className="-mt-10 text-[13px] text-muted" data-testid="talent-songs-note">
+                {songsNote}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
-      {profile.hostedStreamCount === 0 ? (
-        <Card as="p" padding="sm" className="text-sm text-muted">
-          {fillTemplate(t.noHostedStreams, { name: talent.name })}
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          {/* Resonance Replay (#134, epic #131 "The Time Machine") — the flagship, scrubbable,
+        <section className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label={t.statsAria}>
+          {stats.map((stat) => (
+            <Card key={stat.label} padding="sm" data-testid={`stat-${stat.label}`}>
+              <p className={labelClass}>{stat.label}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
+            </Card>
+          ))}
+        </section>
+
+        {/* Recent videos (#226) — what the talent actually made, with thumbnails,
+          so the page opens on content rather than only aggregate charts. Sits
+          fairly high on the page and streams like every other params-bound section. */}
+        {profile.hostedStreamCount > 0 && (
+          <DashboardCard
+            padding="sm"
+            heading={t.recentVideos.heading}
+            sub={fillTemplate(t.recentVideos.sub, { name: talent.name })}
+          >
+            <Suspense fallback={<CardSkeleton />}>
+              <RecentVideosContent talentId={talentId} dict={dict} locale={locale} />
+            </Suspense>
+          </DashboardCard>
+        )}
+
+        {profile.hostedStreamCount === 0 ? (
+          <Card as="p" padding="sm" className="text-sm text-muted">
+            {fillTemplate(t.noHostedStreams, { name: talent.name })}
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            {/* Resonance Replay (#134, epic #131 "The Time Machine") — the flagship, scrubbable,
               chapter-annotated replay of the talent's journey. Reads the cached, per-talent
               `talent_replay` rollup (no request-path computation); shows an encouraging empty
               state until the metrics sweep has populated enough history. Lead the page with it. */}
-          <DashboardCard
-            padding="sm"
-            className="lg:col-span-2"
-            heading={t.replayHeading}
-            sub={fillTemplate(t.replaySub, { name: talent.name })}
-          >
-            <Suspense fallback={<CardSkeleton />}>
-              <ReplayContent
-                talentId={talentId}
-                talentName={talent.name}
-                dict={dict}
-                locale={locale}
-              />
-            </Suspense>
-          </DashboardCard>
-
-          <DashboardCard
-            padding="sm"
-            className="lg:col-span-2"
-            heading={t.trophyCaseHeading}
-            sub={fillTemplate(t.trophyCaseSub, { name: talent.name })}
-          >
-            <Suspense fallback={<CardSkeleton />}>
-              <TrophyContent
-                talentId={talentId}
-                talentName={talent.name}
-                dict={dict}
-                locale={locale}
-              />
-            </Suspense>
-          </DashboardCard>
-
-          <DashboardCard
-            padding="sm"
-            heading={t.contentMixHeading}
-            sub={fillTemplate(t.contentMixSub, { name: talent.name })}
-          >
-            <div
-              className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
-              role="img"
-              aria-label={`Content mix: ${contentMix
-                .map((c) => `${CATEGORY_LABELS[c.category]} ${c.count}`)
-                .join(', ')}`}
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.replayHeading}
+              sub={fillTemplate(t.replaySub, { name: talent.name })}
             >
-              {contentMix.map((c) => (
-                <div
-                  key={c.category}
-                  style={{
-                    width: `${c.percent}%`,
-                    backgroundColor: CATEGORY_COLORS[c.category],
-                  }}
+              <Suspense fallback={<CardSkeleton />}>
+                <ReplayContent
+                  talentId={talentId}
+                  talentName={talent.name}
+                  dict={dict}
+                  locale={locale}
                 />
-              ))}
-            </div>
-            <ul className="mt-4 flex flex-col gap-2">
-              {contentMix.map((c) => (
-                <li key={c.category} className="flex items-center gap-2 text-sm">
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                    style={{ backgroundColor: CATEGORY_COLORS[c.category] }}
-                  />
-                  <span className="flex-1 text-white/80">{CATEGORY_LABELS[c.category]}</span>
-                  <span className="tabular-nums text-muted">
-                    {c.count} · {formatMinutes(c.minutes)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </DashboardCard>
+              </Suspense>
+            </DashboardCard>
 
-          <DashboardCard padding="sm" heading={t.topGamesHeading} sub={t.topGamesSub}>
-            {profile.topGames.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">{t.topGamesEmpty}</p>
-            ) : (
-              <ul className="flex flex-wrap gap-2">
-                {profile.topGames.map((g) => (
-                  <li key={g.tag}>
-                    {/* A game a talent streams is a tag you can open (#253): the
-                        obvious next question is "who else streams this?". */}
-                    <Link
-                      href={tagPath(locale, g.tag)}
-                      data-testid={`top-game-${g.tag}`}
-                      className="rounded-full transition hover:brightness-125 motion-reduce:transition-none"
-                    >
-                      <Badge>
-                        <span>{g.tag}</span>
-                        <span className="tabular-nums text-muted">×{g.count}</span>
-                      </Badge>
-                    </Link>
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.trophyCaseHeading}
+              sub={fillTemplate(t.trophyCaseSub, { name: talent.name })}
+            >
+              <Suspense fallback={<CardSkeleton />}>
+                <TrophyContent
+                  talentId={talentId}
+                  talentName={talent.name}
+                  dict={dict}
+                  locale={locale}
+                />
+              </Suspense>
+            </DashboardCard>
+
+            <DashboardCard
+              padding="sm"
+              heading={t.contentMixHeading}
+              sub={fillTemplate(t.contentMixSub, { name: talent.name })}
+            >
+              <div
+                className="flex h-3 w-full overflow-hidden rounded-full bg-white/5"
+                role="img"
+                aria-label={`${t.contentMixHeading}: ${contentMix
+                  .map((c) => `${CATEGORY_LABELS[c.category]} ${c.count}`)
+                  .join(', ')}`}
+              >
+                {contentMix.map((c) => (
+                  <div
+                    key={c.category}
+                    style={{
+                      width: `${c.percent}%`,
+                      backgroundColor: CATEGORY_COLORS[c.category],
+                    }}
+                  />
+                ))}
+              </div>
+              <ul className="mt-4 flex flex-col gap-2">
+                {contentMix.map((c) => (
+                  <li key={c.category} className="flex items-center gap-2 text-sm">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                      style={{ backgroundColor: CATEGORY_COLORS[c.category] }}
+                    />
+                    <span className="flex-1 text-white/80">{CATEGORY_LABELS[c.category]}</span>
+                    <span className="tabular-nums text-muted">
+                      {c.count} · {formatMinutes(c.minutes)}
+                    </span>
                   </li>
                 ))}
               </ul>
-            )}
-          </DashboardCard>
+            </DashboardCard>
 
-          <DashboardCard
-            padding="sm"
-            className="lg:col-span-2"
-            heading={t.wordCloudHeading}
-            sub={fillTemplate(t.wordCloudSub, { name: talent.name })}
-          >
-            <Suspense fallback={<CardSkeleton />}>
-              <WordCloudContent talentId={talentId} dict={dict} />
-            </Suspense>
-          </DashboardCard>
+            <DashboardCard padding="sm" heading={t.topGamesHeading} sub={t.topGamesSub}>
+              {profile.topGames.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted">{t.topGamesEmpty}</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {profile.topGames.map((g) => (
+                    <li key={g.tag}>
+                      {/* A game a talent streams is a tag you can open (#253): the
+                        obvious next question is "who else streams this?". */}
+                      <Link
+                        href={tagPath(locale, g.tag)}
+                        data-testid={`top-game-${g.tag}`}
+                        className="rounded-full transition hover:brightness-125 motion-reduce:transition-none"
+                      >
+                        <Badge>
+                          <span>{g.tag}</span>
+                          <span className="tabular-nums text-muted">×{g.count}</span>
+                        </Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DashboardCard>
 
-          <DashboardCard
-            padding="sm"
-            className="lg:col-span-2"
-            heading={t.activityHeading}
-            sub={fillTemplate(t.activitySub, { name: talent.name })}
-          >
-            <GameCategoryTrends trendsByGranularity={hostedTrends} />
-          </DashboardCard>
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.wordCloudHeading}
+              sub={fillTemplate(t.wordCloudSub, { name: talent.name })}
+            >
+              <Suspense fallback={<CardSkeleton />}>
+                <WordCloudContent talentId={talentId} dict={dict} />
+              </Suspense>
+            </DashboardCard>
 
-          {/* Growth & trends — the same scoped `getTalentGrowth` series, rendered two
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.activityHeading}
+              sub={fillTemplate(t.activitySub, { name: talent.name })}
+            >
+              <GameCategoryTrends trendsByGranularity={hostedTrends} />
+            </DashboardCard>
+
+            {/* Growth & trends — the same scoped `getTalentGrowth` series, rendered two
               ways by viewport. Below `lg`: the lightweight pure-SVG sparkline (§3.3),
               zero chart JS for Persona A's phone. At `lg`+: the rich Recharts chart
               (§3.6), whose loader `matchMedia`-gates the chunk so it's never fetched
               on mobile (the load-bearing half of the bundle guardrail). */}
-          <DashboardCard
-            padding="sm"
-            className="lg:col-span-2"
-            heading={t.growthHeading}
-            sub={fillTemplate(t.growthSub, { name: talent.name })}
-          >
-            <Suspense fallback={<CardSkeleton />}>
-              <GrowthContent talentId={talentId} dict={dict} locale={locale} />
-            </Suspense>
-          </DashboardCard>
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.growthHeading}
+              sub={fillTemplate(t.growthSub, { name: talent.name })}
+            >
+              <Suspense fallback={<CardSkeleton />}>
+                <GrowthContent talentId={talentId} dict={dict} locale={locale} />
+              </Suspense>
+            </DashboardCard>
 
-          {/* Devotion Index (#112) — engagement *density* (likes/views + comments/views),
+            {/* Devotion Index (#112) — engagement *density* (likes/views + comments/views),
               the same scoped data rendered twice: the per-talent aggregate meter with the
               historical trend, and (when one qualifies) the most-loved single upload. Both
               null-safe — a hidden count omits its texture, never a fabricated 0%. */}
-          <DashboardCard
-            padding="sm"
-            className="lg:col-span-2"
-            heading={t.devotionHeading}
-            sub={fillTemplate(t.devotionSub, { name: talent.name })}
-          >
-            <Suspense fallback={<CardSkeleton />}>
-              <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
-            </Suspense>
-          </DashboardCard>
+            <DashboardCard
+              padding="sm"
+              className="lg:col-span-2"
+              heading={t.devotionHeading}
+              sub={fillTemplate(t.devotionSub, { name: talent.name })}
+            >
+              <Suspense fallback={<CardSkeleton />}>
+                <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
+              </Suspense>
+            </DashboardCard>
 
-          {/* Most-loved single upload — conditional on a qualifying video; streams independently
+            {/* Most-loved single upload — conditional on a qualifying video; streams independently
               (fallback `null` so nothing renders until it resolves, matching the prior conditional).
               Reads the same `use cache` devotion slice as the meter above, so no extra query. */}
-          <Suspense fallback={null}>
-            <MostLovedContent
-              talentId={talentId}
-              talentName={talent.name}
-              dict={dict}
-              locale={locale}
-            />
-          </Suspense>
+            <Suspense fallback={null}>
+              <MostLovedContent
+                talentId={talentId}
+                talentName={talent.name}
+                dict={dict}
+                locale={locale}
+              />
+            </Suspense>
 
-          <DashboardCard
-            padding="sm"
-            heading={t.collaboratorsHeading}
-            sub={fillTemplate(t.collaboratorsSub, { name: talent.name })}
-          >
-            {profile.collaborators.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">{t.collaboratorsEmpty}</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {profile.collaborators.map((c) => (
-                  <li key={c.talentId}>
-                    <Link
-                      href={talentPath(locale, c.talentId)}
-                      data-testid={`collaborator-${c.talentId}`}
-                      className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-white/5"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: c.color }}
-                      />
-                      <span className="flex-1 text-sm text-white/90">{c.name}</span>
-                      <span className="text-xs tabular-nums text-muted">
-                        {c.sharedStreams} {c.sharedStreams === 1 ? t.streamOne : t.streamOther}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </DashboardCard>
+            <DashboardCard
+              padding="sm"
+              heading={t.collaboratorsHeading}
+              sub={fillTemplate(t.collaboratorsSub, { name: talent.name })}
+            >
+              {profile.collaborators.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted">{t.collaboratorsEmpty}</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {profile.collaborators.map((c) => (
+                    <li key={c.talentId}>
+                      <Link
+                        href={talentPath(locale, c.talentId)}
+                        data-testid={`collaborator-${c.talentId}`}
+                        className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-white/5"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: c.color }}
+                        />
+                        <span className="flex-1 text-sm text-white/90">{c.name}</span>
+                        <span className="text-xs tabular-nums text-muted">
+                          {c.sharedStreams} {c.sharedStreams === 1 ? t.streamOne : t.streamOther}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DashboardCard>
 
-          <DashboardCard padding="sm" heading={t.celebrationsHeading} sub={t.celebrationsSub}>
-            <CelebrationCalendar
-              talents={[talent]}
-              horizonDays={366}
-              labels={dict.celebrationCalendar}
-              locale={locale}
-            />
-          </DashboardCard>
-        </div>
-      )}
-    </PageContainer>
+            <DashboardCard padding="sm" heading={t.celebrationsHeading} sub={t.celebrationsSub}>
+              <CelebrationCalendar
+                talents={[talent]}
+                markerColor="var(--hs-accent)"
+                horizonDays={366}
+                labels={dict.celebrationCalendar}
+                locale={locale}
+              />
+            </DashboardCard>
+          </div>
+        )}
+      </PageContainer>
+    </TalentTheme>
   );
 }

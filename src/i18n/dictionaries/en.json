@@ -165,7 +165,7 @@
       "history": {
         "heading": "Song history",
         "sub": "Milestones in {name}'s singing journey, in order.",
-        "empty": "No music yet — when {name} sings, the first milestone appears here.",
+        "empty": "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
         "listAria": "{name}'s song milestones",
         "milestones": {
           "debut": "First song",
@@ -182,7 +182,7 @@
       "rank": "#{rank}",
       "views": "{count} views",
       "viewsHidden": "view count not published",
-      "empty": "No music videos yet — when {name} sings, their story starts here."
+      "empty": "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included."
     },
     "rising": {
       "heading": "Now Rising: Music",
@@ -335,11 +335,30 @@
     "mostLovedSub": "The one stream with {name}'s richest likes-and-comments density.",
     "replayHeading": "The Time Machine",
     "replaySub": "Replay {name}'s journey — their uploads racing for views, with the moments the fandom showed up marked as chapters.",
-    "musicTeaser": {
-      "heading": "Music",
-      "songsSung": "songs sung",
-      "latest": "Latest",
-      "cta": "See all their music"
+    "songsLink": "See their songs",
+    "topSongs": "Most viewed songs",
+    "recentOriginals": "Recent original songs",
+    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. View counts were fetched on or after {date}.",
+    "songsNoteNoDate": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included.",
+    "statsAria": "Key numbers",
+    "direction": {
+      "highest": "{group} in {year}: highest share since {since}",
+      "heading": "Videos in {year}, by kind",
+      "previous": "{share}% in {year}",
+      "point": "{year} {share}",
+      "separator": ", ",
+      "until": "{year} runs up to the video from {date}",
+      "note": "Share of the videos posted that year. Each chart has its own scale.",
+      "zero": "A ring marks 0%.",
+      "gap": "Years with fewer than 10 videos are left empty.",
+      "pointGap": "{year} fewer than 10 videos",
+      "groups": {
+        "music": "Song and dance",
+        "game": "Games",
+        "chatting": "Chatting",
+        "shorts": "Shorts",
+        "other": "Other"
+      }
     }
   },
   "talents": {

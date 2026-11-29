@@ -8,8 +8,8 @@
  * and the UI stays on a deep navy, with one accent for "you can act on this" or
  * "this is selected".
  *
- * `--hs-page` and `--hs-accent` are plain variables (not only theme entries) so a
- * subtree can override them — a talent's page swaps in that talent's colour.
+ * The `--hs-*` values are plain variables (not only theme entries) so they can be
+ * overridden: `TalentTheme` puts the whole document in a talent's colours.
  */
 :root {
   color-scheme: dark;

@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/Badge';
+import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import {
   formatMusicDate,
@@ -48,7 +48,8 @@ export interface SongHistoryTimelineProps {
 export const DEFAULT_LABELS: SongHistoryLabels = {
   heading: 'Song history',
   sub: "Milestones in {name}'s singing journey, in order.",
-  empty: 'No music yet — when {name} sings, the first milestone appears here.',
+  empty:
+    "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
   listAria: "{name}'s song milestones",
   milestones: {
     debut: 'First song',
@@ -68,11 +69,11 @@ const CARD_DEFAULT_LABELS: VideoCardLabels = {
 };
 
 /** Per-milestone icon + tint (icon is `aria-hidden`; the label carries meaning). */
-const MILESTONE_STYLE: Record<SongHistoryMilestone, { icon: IconName; className: string }> = {
-  debut: { icon: 'star', className: 'bg-accent/15 text-ink' },
-  first_cover: { icon: 'microphone', className: 'bg-inset text-ink' },
-  first_original: { icon: 'sparkles', className: 'bg-amber-300/15 text-amber-200' },
-  latest_original: { icon: 'sparkle-new', className: 'bg-emerald-300/15 text-emerald-200' },
+const MILESTONE_STYLE: Record<SongHistoryMilestone, { icon: IconName; tone: BadgeTone }> = {
+  debut: { icon: 'star', tone: 'accent' },
+  first_cover: { icon: 'microphone', tone: 'ink' },
+  first_original: { icon: 'sparkles', tone: 'amber' },
+  latest_original: { icon: 'sparkle-new', tone: 'emerald' },
 };
 
 export function SongHistoryTimeline({
@@ -125,7 +126,7 @@ export function SongHistoryTimeline({
                       <Badge
                         key={milestone}
                         size="sm"
-                        className={style.className}
+                        tone={style.tone}
                         data-testid={`song-history-flag-${milestone}`}
                       >
                         <Icon name={style.icon} />

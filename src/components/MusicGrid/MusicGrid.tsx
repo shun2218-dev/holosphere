@@ -81,7 +81,7 @@ export function MusicGrid({
                 <li key={shortcut.href}>
                   <Link
                     href={shortcut.href}
-                    className="inline-flex min-h-11 items-center rounded-control bg-inset px-4 text-sm transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+                    className="inline-flex min-h-11 items-center rounded-control bg-inset px-4 text-sm transition-colors hover:bg-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
                     data-testid="music-grid-shortcut"
                   >
                     {shortcut.label}

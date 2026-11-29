@@ -38,6 +38,9 @@ Key domain modules:
 - `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
 - `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
 - `talent/calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
+- `talent/talent-theme.ts` — `talentTheme` → a talent's page colours, with readable contrast.
+- `talent/direction.ts` — `buildDirection` → each kind's yearly share of a talent's own videos.
+- `talent/music-highlights.ts` — `buildMusicHighlights` → the songs and pictures on their page.
 
 The site is organised around its **objects** — Talent, Song, Video, Branch, Tag
 — rather than around tasks or visualizations; [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
@@ -59,8 +62,10 @@ views. It only reads cached queries, so it still prerenders.
   weekly rhythm, celebrations). Every board here reads a **precomputed nightly
   rollup**; since v1.19.0 no collection page derives from the raw `streams`
   table at request time.
-- `/talents/[talentId]` — one talent's page: recent videos with thumbnails,
-  Resonance Replay, Trophy Case, growth, devotion and collaborators.
+- `/talents/[talentId]` — one talent's page, in their own colours: their artwork,
+  how this year's kinds of video compare with their own past years, their most
+  viewed songs and recent originals, then recent videos, Resonance Replay,
+  Trophy Case, growth, devotion and collaborators.
 - `/talents/[talentId]/music` — that talent's discography with an own-history
   top 5 (the sole ranked section; a talent is only ever measured against their
   own catalog — the no-shaming rule).
