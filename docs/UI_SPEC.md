@@ -64,6 +64,24 @@ analytics specs. They are not negotiable; a component that violates one is wrong
    (`docs/visualizations.md`). Reads go through the `use cache` layer in `src/db/queries.ts`;
    **never fetch or derive whole-dataset on the request path** (`ARCHITECTURE.md` §3).
 
+### 1.1 A talent's colours
+
+The talent page and its music view use the talent's own colours; every other page
+uses the site's. Only the colours change, never the type, layout or logo.
+
+- `talentTheme` works them out, and `TalentTheme` applies them to the whole
+  document, including the nav. It switches its `<style>` off while Next keeps the
+  page hidden. Components use the `accent` / `page` tokens, never a fixed hex or
+  the raw talent colour for text. For a transparent tint, use `color-mix`, not a
+  hex alpha suffix.
+- Text needs at least 4.5:1 over a pure white picture, on the page and on 5% white
+  cards. `Backdrop.test.tsx` checks every registered colour and a grid of others.
+- Accent text isn't readable on lighter surfaces such as `bg-inset` chips. Use
+  `ink` or `muted` there, including on hover.
+- The direction section compares a talent only with their own past, shows years
+  with fewer than 10 videos as gaps, and is hidden when the latest year has fewer
+  than 10.
+
 ---
 
 ## 2. Target audiences
