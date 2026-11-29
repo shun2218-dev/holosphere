@@ -6,9 +6,9 @@ const parse = (query: string) => parseSongOgParams(new URLSearchParams(query));
 
 describe('parseSongOgParams', () => {
   it('reads title, counts, and lang', () => {
-    expect(parse('title=フォニイ&covers=12&talents=8&lang=ja')).toEqual({
+    expect(parse('title=フォニイ&videos=12&talents=8&lang=ja')).toEqual({
       title: 'フォニイ',
-      covers: 12,
+      videos: 12,
       talents: 8,
       lang: 'ja',
     });
@@ -19,7 +19,7 @@ describe('parseSongOgParams', () => {
   });
 
   it('falls back to a neutral title when none is given', () => {
-    expect(parse('covers=3').title).toBe('Song');
+    expect(parse('videos=3').title).toBe('Song');
   });
 
   it('clamps an over-long title with an ellipsis', () => {
@@ -30,13 +30,13 @@ describe('parseSongOgParams', () => {
   });
 
   it('drops invalid or negative counts to null', () => {
-    expect(parse('covers=abc&talents=-4')).toMatchObject({ covers: null, talents: null });
-    expect(parse('').covers).toBeNull();
+    expect(parse('videos=abc&talents=-4')).toMatchObject({ videos: null, talents: null });
+    expect(parse('').videos).toBeNull();
   });
 
   it('floors fractional counts and caps absurd ones', () => {
-    expect(parse('covers=3.9').covers).toBe(3);
-    expect(parse('covers=9999999').covers).toBe(99_999);
+    expect(parse('videos=3.9').videos).toBe(3);
+    expect(parse('videos=9999999').videos).toBe(99_999);
   });
 
   it('treats any non-ja lang as English', () => {
@@ -48,17 +48,17 @@ describe('parseSongOgParams', () => {
 
 describe('songOgSubtitle', () => {
   it('composes English singular/plural', () => {
-    expect(songOgSubtitle({ covers: 1, talents: 1, lang: 'en' })).toBe('1 cover · 1 singer');
-    expect(songOgSubtitle({ covers: 12, talents: 8, lang: 'en' })).toBe('12 covers · 8 singers');
+    expect(songOgSubtitle({ videos: 1, talents: 1, lang: 'en' })).toBe('1 video · 1 talent');
+    expect(songOgSubtitle({ videos: 12, talents: 8, lang: 'en' })).toBe('12 videos · 8 talents');
   });
 
   it('composes Japanese counters', () => {
-    expect(songOgSubtitle({ covers: 12, talents: 8, lang: 'ja' })).toBe('カバー12本 · 8名');
+    expect(songOgSubtitle({ videos: 12, talents: 8, lang: 'ja' })).toBe('動画12本 · 8人');
   });
 
   it('omits a missing count and returns "" when both are absent', () => {
-    expect(songOgSubtitle({ covers: 5, talents: null, lang: 'en' })).toBe('5 covers');
-    expect(songOgSubtitle({ covers: null, talents: 3, lang: 'en' })).toBe('3 singers');
-    expect(songOgSubtitle({ covers: null, talents: null, lang: 'en' })).toBe('');
+    expect(songOgSubtitle({ videos: 5, talents: null, lang: 'en' })).toBe('5 videos');
+    expect(songOgSubtitle({ videos: null, talents: 3, lang: 'en' })).toBe('3 talents');
+    expect(songOgSubtitle({ videos: null, talents: null, lang: 'en' })).toBe('');
   });
 });

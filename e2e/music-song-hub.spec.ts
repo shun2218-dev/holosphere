@@ -5,13 +5,13 @@ import { expect, type Page, test } from '@playwright/test';
  * #156). Like `music.spec.ts`, e2e stays a thin smoke layer — the grouping /
  * lineage matrix lives in Vitest (`src/domain/song-hub.test.ts`,
  * `song-lineage.test.ts`, `music-url.test.ts`) and the Storybook play tests
- * (`SongLineage`, `SongHubControls`).
+ * (`SongVideos`, `SongWall`).
  *
  * Data-independence: CI seeds the demo dataset (`HOLOLIVE_DATASET`), which
  * contains NO cover/original streams — so on CI *every* song key resolves to
  * an empty group and legitimately not-founds. That makes the 404 contract the
  * only hub behavior provable in both worlds; every populated-hub journey
- * (lineage order, pioneer badge, sort/toggle links) is covered by unit + story
+ * (order, kinds, the link to the rest) is covered by unit + story
  * tests and verified manually against restored production data (recorded on
  * the PR).
  *

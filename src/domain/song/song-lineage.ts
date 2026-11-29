@@ -1,38 +1,23 @@
 /**
- * Song-lineage builder (epic #153, issue #154) — orders one song's covers into
- * the chronological "who sang it, and how it was passed on" story the song hub
- * tells (hard gate G1: the default sort is chronology, never a ranking).
+ * The order of one song's videos (epic #153, issue #154). The default is always
+ * posting order (hard gate G1), never a ranking.
  *
- *   - **Chronological by default.** Ascending `startedAt`, tie-broken by video
- *     id so equal timestamps stay deterministic (QA edge case 8).
- *   - **Views sort is opt-in only.** Even then the entries carry no rank
- *     numbers — the caller renders cards, never a leaderboard. Null views sort
- *     last (a hidden count is not zero).
- *   - **Pioneer = earliest video**, computed from chronology regardless of the
- *     active sort, so the "first to cover" badge never moves when the user
- *     re-sorts.
- *   - **Year labels** mark where a new calendar year starts in the chrono view
- *     (the timeline's year dividers); the views view carries none — dividers
- *     would imply an ordered axis that sort doesn't have.
+ *   - **Posting order** is ascending `startedAt`, with the video id breaking ties.
+ *   - **Views order is opt-in only**, and the page shows no rank numbers. Unknown
+ *     counts come last (a hidden count is not zero).
+ *   - **The first video** is always worked out from posting order, so it doesn't
+ *     change when the list is re-sorted.
  */
 
 import type { MusicVideo } from '../video/music';
 
 export type LineageSort = 'chrono' | 'views';
 
-export interface LineageEntry {
-  video: MusicVideo;
-  /** True on exactly one entry (the chronologically first) — the 🕊️ badge. */
-  isPioneer: boolean;
-  /** Set when this entry opens a new calendar year (chrono sort only). */
-  yearLabel: number | null;
-}
-
 /** The canonical chronological order: ascending `startedAt`, id tie-break. */
 export const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
   a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id);
 
-/** The chronologically first video — the one "first to cover" badge. */
+/** The chronologically first video — whose link opens first on the song page. */
 export function pioneerOf(videos: readonly MusicVideo[]): MusicVideo | null {
   let earliest: MusicVideo | null = null;
   for (const video of videos) {
@@ -41,15 +26,11 @@ export function pioneerOf(videos: readonly MusicVideo[]): MusicVideo | null {
   return earliest;
 }
 
-const yearOf = (video: MusicVideo): number => new Date(video.startedAt).getUTCFullYear();
-
-export function buildLineage(
+export function sortLineage(
   videos: readonly MusicVideo[],
   sort: LineageSort = 'chrono',
-): LineageEntry[] {
-  const pioneer = pioneerOf(videos);
-
-  const ordered = [...videos].sort(
+): MusicVideo[] {
+  return [...videos].sort(
     sort === 'chrono'
       ? chronoCompare
       : (a, b) => {
@@ -60,15 +41,4 @@ export function buildLineage(
           return b.viewCount - a.viewCount || chronoCompare(a, b);
         },
   );
-
-  let previousYear: number | null = null;
-  return ordered.map((video) => {
-    let yearLabel: number | null = null;
-    if (sort === 'chrono') {
-      const year = yearOf(video);
-      if (year !== previousYear) yearLabel = year;
-      previousYear = year;
-    }
-    return { video, isPioneer: video === pioneer, yearLabel };
-  });
 }

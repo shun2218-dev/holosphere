@@ -291,8 +291,6 @@ async function TalentMusicCatalog({
       startedAt: video.startedAt,
       durationMin: video.durationMin,
       viewCount: video.viewCount,
-      likeCount: video.likeCount,
-      commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
       badges: anniversaryBadges(video, now),

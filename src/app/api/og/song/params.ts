@@ -17,9 +17,9 @@ export type SongOgLang = 'en' | 'ja';
 export interface SongOgParams {
   /** Song title (never empty — a neutral fallback guarantees a card). */
   title: string;
-  /** Cover count, or `null` when absent/invalid (the subtitle then omits it). */
-  covers: number | null;
-  /** Distinct-singer count, or `null` when absent/invalid. */
+  /** Video count, or `null` when absent/invalid (the subtitle then omits it). */
+  videos: number | null;
+  /** Distinct talents, or `null` when absent/invalid. */
   talents: number | null;
   /** Locale for the subtitle words; anything but `ja` is treated as English. */
   lang: SongOgLang;
@@ -47,24 +47,24 @@ function parseCount(value: string | null): number | null {
 export function parseSongOgParams(searchParams: URLSearchParams): SongOgParams {
   // `name` is accepted as an alias so `/api/og/song?name=…` works as a bare smoke test.
   const title = clamp(searchParams.get('title') ?? searchParams.get('name'), TITLE_MAX) || 'Song';
-  const covers = parseCount(searchParams.get('covers'));
+  const videos = parseCount(searchParams.get('videos'));
   const talents = parseCount(searchParams.get('talents'));
   const lang: SongOgLang = searchParams.get('lang') === 'ja' ? 'ja' : 'en';
-  return { title, covers, talents, lang };
+  return { title, videos, talents, lang };
 }
 
 /**
- * Compose the "N covers · M singers" subtitle for the card. Returns `''` when
+ * Compose the "N videos · M talents" subtitle for the card. Returns `''` when
  * neither count is present, so the route can omit the line entirely.
  */
-export function songOgSubtitle(params: Pick<SongOgParams, 'covers' | 'talents' | 'lang'>): string {
-  const { covers, talents, lang } = params;
+export function songOgSubtitle(params: Pick<SongOgParams, 'videos' | 'talents' | 'lang'>): string {
+  const { videos, talents, lang } = params;
   const parts: string[] = [];
-  if (covers !== null) {
-    parts.push(lang === 'ja' ? `カバー${covers}本` : covers === 1 ? '1 cover' : `${covers} covers`);
+  if (videos !== null) {
+    parts.push(lang === 'ja' ? `動画${videos}本` : videos === 1 ? '1 video' : `${videos} videos`);
   }
   if (talents !== null) {
-    parts.push(lang === 'ja' ? `${talents}名` : talents === 1 ? '1 singer' : `${talents} singers`);
+    parts.push(lang === 'ja' ? `${talents}人` : talents === 1 ? '1 talent' : `${talents} talents`);
   }
   return parts.join(' · ');
 }

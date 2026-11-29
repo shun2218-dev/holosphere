@@ -11,7 +11,7 @@
     "talentNotFound": "タレントが見つかりません",
     "musicTitle": "楽曲",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
-    "songHubDescription": "「{name}」のカバー系譜 — {covers}・{talents}が歌い継いだ記録を、投稿された順にたどれます。",
+    "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
     "talentMusicTitle": "{name} — 楽曲",
     "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。",
     "talentsTitle": "タレント",
@@ -97,8 +97,6 @@
       "original": "オリジナル曲",
       "dance": "踊ってみた",
       "views": "再生数",
-      "likes": "高評価数",
-      "comments": "コメント数",
       "statHidden": "非公開",
       "otherCovers": "他のカバーを見る ({count})"
     },
@@ -123,46 +121,40 @@
       "status": "{page}/{total}ページ、{count}件"
     },
     "footer": {
-      "dataAsOf": "{date}時点のデータ",
+      "dataAsOf": "楽曲全体で最後に再生数を更新した日: {date}",
       "caveat": "「他のカバーを見る」の同曲グルーピングは曲名タグが付与された動画（カタログの約98%）が対象です。タグのない動画もカタログには表示されますが、同曲リンクは付きません。"
     },
     "songHub": {
       "backToMusic": "楽曲に戻る",
-      "coverCountOne": "カバー1本",
-      "coverCountOther": "カバー{count}本",
+      "videoCountOne": "動画1本",
+      "videoCountOther": "動画{count}本",
       "talentCountOne": "1名のタレント",
       "talentCountOther": "{count}名のタレント",
-      "controls": {
-        "sortAria": "系譜の並び順",
-        "sortChrono": "投稿順",
-        "sortViews": "再生数順",
-        "statusChrono": "投稿順で表示中 — 歌い継がれてきた順番そのままです。",
-        "statusViews": "再生数順で表示中 — 人気はひとつの見方で、順位付けではありません。",
-        "backToChrono": "投稿順に戻す",
-        "includeShorts": "Shortsも含める (+{count})",
-        "shortsOnly": "Shortsのみ ({count})",
-        "includeKaraoke": "歌枠ライブも含める (+{count})",
-        "selectedHint": "選択中 — もう一度選ぶと解除"
-      },
-      "lineage": {
-        "listAria": "カバーの系譜",
-        "originalHeading": "オリジナル曲",
-        "pioneer": "最初にカバー",
-        "onlyOne": "今はこの1本。ここから新しい系譜が始まるかもしれません。",
-        "hiddenNotice": "この曲の動画はShorts・歌枠ライブのため既定では非表示です。トグルで表示できます:",
-        "noCovers": "カバーはまだありません。オリジナルがここから歌い継がれていくのを待っています。",
-        "includeShorts": "Shortsも含める",
-        "includeKaraoke": "歌枠ライブも含める"
-      },
       "crossBranch": {
-        "heading": "支部を越えて歌われた曲",
-        "sub": "この曲は複数の支部で歌われています。支部ごとに、歌ったタレントを紹介します。",
-        "listAria": "支部別の歌唱タレント",
+        "heading": "ブランチごとに見る",
+        "sub": "動画を投稿した人。それぞれ最初に投稿した順",
+        "listAria": "ブランチごとの投稿者",
         "versions": "{count}本"
       },
       "footer": {
-        "statsSince": "再生数・高評価数・コメント数は、HoloSphereが計測を開始した時点以降の数値です。",
-        "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。"
+        "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。「最初」はHoloSphereにある動画の中での最初です。配信とプレミア公開は始まった日時、それ以外は公開された日時で並べています。"
+      },
+      "first": "最初の投稿は{name}、{year}年",
+      "watchFirst": "最初の動画を見る",
+      "videos": {
+        "headingChrono": "投稿された順に見る",
+        "headingViews": "再生数が多い順に見る",
+        "toChrono": "投稿順に戻す",
+        "toViews": "再生数順で見る",
+        "filtersAria": "動画の種類",
+        "all": "すべて {count}",
+        "withCount": "{label} {count}",
+        "selected": "選択中",
+        "selectedHint": "選択中。もう一度選ぶと解除",
+        "moreTalents": "ほか{count}人",
+        "clear": "絞り込みを外す",
+        "more": "残りの{count}本を見る",
+        "empty": "この条件に合う動画はありません。"
       }
     },
     "talent": {
@@ -198,7 +190,8 @@
       "empty": "この期間に再生数が増えた曲はありません。",
       "listAria": "再生数が急上昇している曲",
       "viewsGained": "{count} 回再生",
-      "since": "{date} から計測"
+      "since": "{date} から計測",
+      "computedAt": "集計日: {date}"
     },
     "passedDown": {
       "heading": "歌い継がれた曲",

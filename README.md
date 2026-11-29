@@ -95,9 +95,10 @@ with **no new tables and no additional YouTube API cost**.
 - `/music/songs` — the **Song** collection, ordered by how widely each song has
   been covered. That ranks a *work*, not a person; no singer is named or ordered
   there (the hub does that, in first-sung order).
-- `/music/songs/[songKey]` — the **cover lineage** of one song, grouped by its
-  song-name tag and shown in upload order (a "by views" lens is opt-in, never a
-  ranking). A **dance cover** (踊ってみた) belongs to the song too and appears
+- `/music/songs/[songKey]` — **every video** of one song, grouped by its
+  song-name tag and shown in posting order (a "by views" order is opt-in, never
+  a ranking), filterable by kind. Shorts and karaoke are included; older
+  `?shorts=` / `?karaoke=` links keep their meaning. A **dance cover** (踊ってみた) belongs to the song too and appears
   here with its own badge — the `/music` list leaves it out, because that list
   is about songs *as sung*.
 

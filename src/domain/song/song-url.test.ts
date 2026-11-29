@@ -30,8 +30,17 @@ describe('songHubHref', () => {
   });
 });
 
+describe('kind and all', () => {
+  it('round-trips both, and drops values it does not know', () => {
+    const view = { sort: 'chrono', kind: 'dance', all: true } as const;
+    expect(songHubHref('ja', 'a', view)).toBe('/ja/music/songs/a?kind=dance&all=1');
+    expect(parseSongHubSearchParams({ kind: 'dance', all: '1' })).toEqual(view);
+    expect(parseSongHubSearchParams({ kind: 'toString', all: 'yes' })).toEqual({ sort: 'chrono' });
+  });
+});
+
 describe('parseSongHubSearchParams', () => {
-  it('parses the empty record to the default view (chrono, extras hidden)', () => {
+  it('parses the empty record to the default view (chrono, every video)', () => {
     expect(parseSongHubSearchParams({})).toEqual({ sort: 'chrono' });
   });
 

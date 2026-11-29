@@ -2,17 +2,13 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import {
   CrossBranchCovers,
   type CrossBranchGroupView,
 } from '@/components/CrossBranchCovers/CrossBranchCovers';
-import { SongHubControls } from '@/components/SongHubControls/SongHubControls';
-import {
-  type LineageCardData,
-  type LineageTalentRef,
-  SongLineage,
-  type SongLineageShortcut,
-} from '@/components/SongLineage/SongLineage';
+import { type SongVideoItem, SongVideos } from '@/components/SongVideos/SongVideos';
+import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
@@ -20,18 +16,15 @@ import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
 import { songKeyFromTag, tagFromSongKey } from '@/domain/song/song-key';
-import { buildLineage, pioneerOf } from '@/domain/song/song-lineage';
+import { pioneerOf } from '@/domain/song/song-lineage';
+import { pickSongArt } from '@/domain/song/song-stage';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
+import { listSongVideos, SONG_KINDS } from '@/domain/song/song-videos';
+import { buildSongWall, WALL_ART_COUNT } from '@/domain/song/song-wall';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
-import {
-  buildSongTagStoplist,
-  filterMusicItems,
-  type MusicFilter,
-  type MusicVideo,
-  songDisplayKindOf,
-} from '@/domain/video/music';
+import { buildSongTagStoplist, isShorts, songDisplayKindOf } from '@/domain/video/music';
 import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -39,15 +32,14 @@ import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { SITE_NAME } from '@/site';
+import { cn } from '@/utils/cn';
+import { displayTitleClass } from '@/utils/display-title';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
   params: Promise<{ lang: string; songKey: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
-
-/** Fallback dot color for a participant missing from the roster (music page rule). */
-const UNKNOWN_TALENT_COLOR = '#a1a1aa';
 
 /**
  * Resolve the hub for a raw `[songKey]` segment: decode → canonicalize → group.
@@ -92,11 +84,11 @@ async function resolveSongHub(rawSongKey: string): Promise<{
   return { key, requestedKey, hub, roster, statsAsOf: catalog.statsAsOf };
 }
 
-/** "1 cover" / "{n} covers" — the dictionary's own singular/plural pair. */
-function coversText(dict: Dictionary, count: number, locale: Locale): string {
+/** "1 video" / "{n} videos" — the dictionary's own singular/plural pair. */
+function videosText(dict: Dictionary, count: number, locale: Locale): string {
   const sh = dict.music.songHub;
-  if (count === 1) return sh.coverCountOne;
-  return fillTemplate(sh.coverCountOther, { count: new Intl.NumberFormat(locale).format(count) });
+  if (count === 1) return sh.videoCountOne;
+  return fillTemplate(sh.videoCountOther, { count: new Intl.NumberFormat(locale).format(count) });
 }
 
 function talentsText(dict: Dictionary, count: number, locale: Locale): string {
@@ -120,15 +112,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!resolved) return { title: dict.meta.musicTitle };
   const { key, hub } = resolved;
 
+  const videoCount = hub.originals.length + hub.covers.length;
   const description = fillTemplate(dict.meta.songHubDescription, {
     name: hub.displayName,
-    covers: coversText(dict, hub.covers.length, locale),
+    videos: videosText(dict, videoCount, locale),
     talents: talentsText(dict, hub.talentCount, locale),
   });
 
-  // Bespoke share card (issue #178): the song title + its "N covers · M singers"
+  // Bespoke share card (issue #178): the song title + its "N videos · M talents"
   // reach, rendered by `/api/og/song` (relative — `metadataBase` resolves it).
-  const ogImage = songOgImagePath(hub.displayName, hub.covers.length, hub.talentCount, locale);
+  const ogImage = songOgImagePath(hub.displayName, videoCount, hub.talentCount, locale);
   const brandedTitle = `${hub.displayName} — ${SITE_NAME}`;
 
   // Bare song title — the layout template brands it (`フォニイ — HoloSphere`).
@@ -157,10 +150,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /** Relative path to the song-hub OG image (`metadataBase` resolves it). */
-function songOgImagePath(title: string, covers: number, talents: number, locale: Locale): string {
+function songOgImagePath(title: string, videos: number, talents: number, locale: Locale): string {
   const sp = new URLSearchParams({
     title,
-    covers: String(covers),
+    videos: String(videos),
     talents: String(talents),
     lang: locale,
   });
@@ -168,9 +161,9 @@ function songOgImagePath(title: string, covers: number, talents: number, locale:
 }
 
 /**
- * `/music/songs/[songKey]` — the song hub (epic #153, issue #156): one song's
- * cover lineage, told chronologically. The URL is the single source of truth
- * (`?sort= ?shorts= ?karaoke=`); data comes from the same two `use cache`
+ * `/music/songs/[songKey]` — the song hub (epic #153, issue #156): one song,
+ * with every video in posting order. The URL is the single source of truth
+ * (`?sort= ?kind= ?all=`, plus `?shorts= ?karaoke=` from older links); data comes from the same two `use cache`
  * reads as the catalog, and everything else is pure `src/domain` derivation —
  * no per-request DB query, no YouTube API call, ever.
  *
@@ -221,83 +214,60 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     permanentRedirect(songHubHref(locale, key, view));
   }
 
-  // ---- Visibility (Shorts/karaoke, catalog semantics) --------------------
-  // The key's *existence* is filter-independent (an all-Shorts song is a valid
-  // hub, never a 404); only the lineage list is filtered.
-  const viewFilter: MusicFilter = {};
-  if (view.shorts) viewFilter.shorts = view.shorts;
-  if (view.karaoke) viewFilter.karaoke = true;
-
-  // The view filter applies to the WHOLE group — covers AND the pinned
-  // originals. An uploader-marked #shorts promo clip tagged `original` is
-  // still a Short (#167): pinning it unconditionally would leak Shorts into
-  // the default view, and toggle counts that ignored originals would read
-  // "(+0)" while a toggle actually reveals videos.
   const group = [...hub.originals, ...hub.covers];
-  const visibleOriginals = filterMusicItems(hub.originals, viewFilter, roster);
-  const visibleCovers = filterMusicItems(hub.covers, viewFilter, roster);
-  const hiddenCount = group.length - visibleOriginals.length - visibleCovers.length;
-
-  const countVisible = (patch: Partial<MusicFilter>): number =>
-    filterMusicItems(group, { ...viewFilter, ...patch }, roster).length;
-  const toggleCounts = {
-    shortsAdditional: Math.max(
-      0,
-      countVisible({ shorts: 'include' }) - countVisible({ shorts: 'exclude' }),
-    ),
-    shortsOnly: countVisible({ shorts: 'only' }),
-    karaokeAdditional: Math.max(
-      0,
-      countVisible({ karaoke: true }) - countVisible({ karaoke: false }),
-    ),
-  };
-
-  // ---- Lineage ------------------------------------------------------------
-  // The pioneer is the chronologically first cover of the WHOLE song (computed
-  // pre-filter), so a filtered or re-sorted view can never crown a different
-  // "first" — at most the badge is absent while its video is hidden.
+  const number = new Intl.NumberFormat(locale);
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
-  const talentRefsOf = (video: MusicVideo): LineageTalentRef[] => {
-    const ids = [video.hostId, ...video.participantIds.filter((id) => id !== video.hostId)];
-    return ids.map((id) => {
-      const talent = talentsById.get(id);
-      return {
-        name: talent ? localizedTalentName(talent, locale) : id,
-        color: talent?.color ?? UNKNOWN_TALENT_COLOR,
-      };
-    });
+  const nameOf = (id: string): string => {
+    const talent = talentsById.get(id);
+    return talent ? localizedTalentName(talent, locale) : id;
   };
+
+  // Facts about the whole song: the filters and the order never change them.
+  const first = pioneerOf(group);
+  const art = pickSongArt(group, WALL_ART_COUNT);
+
   // Request-time "today" for the anniversary badges — derived in this
   // Suspense-bound body, never inside a `use cache` read.
   const now = new Date();
-  const toCard = (
-    video: MusicVideo,
-    isPioneer: boolean,
-    yearLabel: number | null,
-  ): LineageCardData => ({
+  const { videos, counts, total } = listSongVideos(group, view);
+  const items: SongVideoItem[] = videos.map((video) => ({
     id: video.id,
     title: video.title,
-    // Badge kind: a 踊ってみた entry reads as dance (踊ってみた), not 歌ってみた (#187).
+    vertical: isShorts(video),
     kind: songDisplayKindOf(video),
+    talents: [...new Set([video.hostId, ...video.participantIds])].map((id) => ({
+      id,
+      name: nameOf(id),
+      href: talentsById.has(id) ? talentPath(locale, id) : null,
+    })),
     startedAt: video.startedAt,
-    durationMin: video.durationMin,
     viewCount: video.viewCount,
-    likeCount: video.likeCount,
-    commentCount: video.commentCount,
-    talents: talentRefsOf(video),
-    isPioneer,
-    yearLabel,
-    badges: anniversaryBadges(video, now),
-  });
+    // A view milestone would only repeat the view count.
+    badges: anniversaryBadges(video, now).filter((badge) => badge.kind === 'anniversary'),
+  }));
 
-  const pioneerId = pioneerOf(hub.covers)?.id ?? null;
-  const entries = buildLineage(visibleCovers, view.sort).map((entry) =>
-    toCard(entry.video, entry.video.id === pioneerId, entry.yearLabel),
-  );
-  // Pinned originals respect the same view filter: the full-length original
-  // stays pinned by default, while #shorts promo clips of the song surface
-  // only when the Shorts toggle reveals them.
-  const pinned = visibleOriginals.map((video) => toCard(video, false, null));
+  // Changing the kind or the order starts from the first videos again.
+  const hrefWith = (patch: Partial<SongHubView>) =>
+    songHubHref(locale, key, { ...view, all: undefined, ...patch });
+  const chips = [
+    {
+      key: 'all',
+      label: fillTemplate(sh.videos.all, { count: number.format(total) }),
+      // Already selected, it changes nothing, so it also keeps the list open.
+      href: view.kind ? hrefWith({ kind: undefined }) : songHubHref(locale, key, view),
+      selected: !view.kind,
+    },
+    ...SONG_KINDS.filter((kind) => counts[kind] > 0 || view.kind === kind).map((kind) => ({
+      key: kind,
+      label: fillTemplate(sh.videos.withCount, {
+        label: dict.music.card[kind],
+        count: number.format(counts[kind]),
+      }),
+      href: hrefWith({ kind: view.kind === kind ? undefined : kind }),
+      selected: view.kind === kind,
+    })),
+  ];
+  const isFiltered = Boolean(view.kind || view.shorts || view.karaoke);
 
   // ---- Cross-branch discovery (issue #176) --------------------------------
   // Grouped over the WHOLE song group (every version, view-filter-independent)
@@ -320,30 +290,6 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     }),
   }));
 
-  // ---- Empty-view shortcuts (encouraging, never a dead end) ---------------
-  // Offered only when they actually reveal covers; in the rare case where a
-  // cover needs BOTH toggles (e.g. tagged shorts + singing_stream), each chip
-  // enables both so one tap always works.
-  const emptyShortcuts: SongLineageShortcut[] = [];
-  if (visibleCovers.length === 0 && hiddenCount > 0) {
-    const withShorts = countVisible({ shorts: 'include' });
-    const withKaraoke = countVisible({ karaoke: true });
-    const needBoth = withShorts === 0 && withKaraoke === 0;
-    const bothView: Partial<SongHubView> = needBoth ? { shorts: 'include', karaoke: true } : {};
-    if (withShorts > 0 || needBoth) {
-      emptyShortcuts.push({
-        label: sh.lineage.includeShorts,
-        href: songHubHref(locale, key, { ...view, shorts: 'include', ...bothView }),
-      });
-    }
-    if (withKaraoke > 0 || needBoth) {
-      emptyShortcuts.push({
-        label: sh.lineage.includeKaraoke,
-        href: songHubHref(locale, key, { ...view, karaoke: true, ...bothView }),
-      });
-    }
-  }
-
   const statsAsOfText = statsAsOf
     ? fillTemplate(dict.music.footer.dataAsOf, {
         date: new Intl.DateTimeFormat(locale, {
@@ -355,50 +301,73 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     : null;
 
   return (
-    <PageContainer gap="md">
-      <Breadcrumb href={`/${locale}/music`} label={sh.backToMusic} testId="back-to-music" />
+    <PageContainer gap="lg">
+      {art[0] ? <Backdrop art={[art[0]]} /> : null}
 
-      <header className="space-y-1">
-        <h1
-          className="text-4xl font-light leading-tight tracking-[-0.03em] sm:text-5xl"
-          data-testid="song-hub-title"
-        >
-          {hub.displayName}
-        </h1>
-        <p className="text-sm text-muted" data-testid="song-hub-summary">
-          {coversText(dict, hub.covers.length, locale)}
-          <span aria-hidden="true"> · </span>
-          {talentsText(dict, hub.talentCount, locale)}
-        </p>
-      </header>
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
+        <header className="flex min-w-0 flex-1 flex-col items-start">
+          <Breadcrumb href={`/${locale}/music`} label={sh.backToMusic} testId="back-to-music" />
+          <h1
+            className={cn(
+              'mt-5 font-light text-accent [overflow-wrap:anywhere]',
+              displayTitleClass(hub.displayName),
+            )}
+            data-testid="song-hub-title"
+          >
+            {hub.displayName}
+          </h1>
+          <p className="mt-5 text-lg tabular-nums" data-testid="song-hub-summary">
+            {fillTemplate(dict.music.results.songSummary, {
+              talents: number.format(hub.talentCount),
+              videos: number.format(group.length),
+            })}
+          </p>
+          {first ? (
+            <>
+              <p className="text-muted">
+                {fillTemplate(sh.first, {
+                  name: nameOf(first.hostId),
+                  year: new Date(first.startedAt).getUTCFullYear(),
+                })}
+              </p>
+              <a
+                href={`https://www.youtube.com/watch?v=${first.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="song-watch-first"
+                className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+              >
+                {sh.watchFirst}
+              </a>
+            </>
+          ) : null}
+        </header>
+        <div className="w-full shrink-0 lg:w-[60%]">
+          <SongWall columns={buildSongWall(art)} />
+        </div>
+      </div>
 
-      <SongHubControls
-        lang={locale}
-        songKey={key}
-        view={view}
-        counts={toggleCounts}
-        labels={sh.controls}
+      <SongVideos
+        videos={items}
+        sort={view.sort}
+        sortHref={hrefWith({ sort: view.sort === 'views' ? 'chrono' : 'views' })}
+        chips={chips}
+        clearHref={
+          isFiltered ? hrefWith({ kind: undefined, shorts: undefined, karaoke: undefined }) : null
+        }
+        allHref={view.all ? null : songHubHref(locale, key, { ...view, all: true })}
+        asOf={statsAsOfText}
         locale={locale}
-      />
-
-      <SongLineage
-        pinned={pinned}
-        entries={entries}
-        hiddenCount={hiddenCount}
-        emptyShortcuts={emptyShortcuts}
-        locale={locale}
-        labels={sh.lineage}
+        labels={sh.videos}
         cardLabels={dict.music.card}
         anniversaryLabels={dict.music.anniversary}
       />
 
       <CrossBranchCovers groups={crossBranchGroups} labels={sh.crossBranch} />
 
-      <footer className="flex flex-col gap-1 text-xs text-muted">
-        {statsAsOfText && <p data-testid="song-hub-as-of">{statsAsOfText}</p>}
-        <p data-testid="song-hub-stats-since">{sh.footer.statsSince}</p>
-        <p data-testid="song-hub-caveat">{sh.footer.caveat}</p>
-      </footer>
+      <p className="text-muted text-xs" data-testid="song-hub-caveat">
+        {sh.footer.caveat}
+      </p>
     </PageContainer>
   );
 }

@@ -11,7 +11,7 @@
     "talentNotFound": "Talent not found",
     "musicTitle": "Music",
     "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
-    "songHubDescription": "The cover lineage of “{name}” on HoloSphere — {covers} across {talents}, told in the order they were sung.",
+    "songHubDescription": "“{name}” on HoloSphere: {videos} from {talents}, in posting order.",
     "talentMusicTitle": "{name} — Music",
     "talentMusicDescription": "{name}'s covers and original songs on HoloSphere: {count} music videos, their own top plays, and links into each song's cover lineage.",
     "talentsTitle": "Talents",
@@ -97,8 +97,6 @@
       "original": "Original song",
       "dance": "Dance cover",
       "views": "Views",
-      "likes": "Likes",
-      "comments": "Comments",
       "statHidden": "not published",
       "otherCovers": "See other covers ({count})"
     },
@@ -123,46 +121,40 @@
       "status": "Page {page} of {total}, {count} results"
     },
     "footer": {
-      "dataAsOf": "Data as of {date}",
+      "dataAsOf": "Latest view-count update across all music: {date}",
       "caveat": "“See other covers” links group videos by their song-name tag, which covers about 98% of the music catalog — a video without one still appears here, just without the cross-song link."
     },
     "songHub": {
       "backToMusic": "Back to Music",
-      "coverCountOne": "1 cover",
-      "coverCountOther": "{count} covers",
+      "videoCountOne": "1 video",
+      "videoCountOther": "{count} videos",
       "talentCountOne": "1 talent",
       "talentCountOther": "{count} talents",
-      "controls": {
-        "sortAria": "Lineage order",
-        "sortChrono": "Upload order",
-        "sortViews": "By views",
-        "statusChrono": "Shown in upload order — the story as it was sung.",
-        "statusViews": "Shown by views — one lens on the song, not a ranking.",
-        "backToChrono": "Back to upload order",
-        "includeShorts": "Include Shorts (+{count})",
-        "shortsOnly": "Shorts only ({count})",
-        "includeKaraoke": "Include karaoke lives (+{count})",
-        "selectedHint": "Selected — select again to remove"
-      },
-      "lineage": {
-        "listAria": "Cover lineage",
-        "originalHeading": "Original song",
-        "pioneer": "First to cover",
-        "onlyOne": "Just this one for now — a new lineage may be starting right here.",
-        "hiddenNotice": "The versions of this song here are Shorts or karaoke lives, hidden by default. Bring them in:",
-        "noCovers": "No covers yet — the original stands alone for now, waiting to be passed on.",
-        "includeShorts": "Include Shorts",
-        "includeKaraoke": "Include karaoke lives"
-      },
       "crossBranch": {
-        "heading": "Sung across branches",
-        "sub": "This song has travelled beyond one branch — here is who has carried it, branch by branch.",
-        "listAria": "Singers by hololive branch",
-        "versions": "{count} versions"
+        "heading": "By branch",
+        "sub": "Everyone who posted a video of it, in the order of their first one",
+        "listAria": "Who posted it, by branch",
+        "versions": "Videos: {count}"
       },
       "footer": {
-        "statsSince": "View, like, and comment figures count from when HoloSphere started measuring — not lifetime totals.",
-        "caveat": "This page groups videos by their song-name tag; a different spelling of the same song can occasionally appear as a separate page."
+        "caveat": "This page groups videos by their song-name tag; a different spelling of the same song can occasionally appear as a separate page. “First” means first among the videos on HoloSphere. Streams and premieres are placed by when they started, everything else by when it was published."
+      },
+      "first": "First posted by {name}, {year}",
+      "watchFirst": "Watch the first video",
+      "videos": {
+        "headingChrono": "In posting order",
+        "headingViews": "Most viewed first",
+        "toChrono": "Back to posting order",
+        "toViews": "Sort by views",
+        "filtersAria": "Kind of video",
+        "all": "All {count}",
+        "withCount": "{label} {count}",
+        "selected": "Selected",
+        "selectedHint": "Selected. Select again to remove",
+        "moreTalents": "and {count} more",
+        "clear": "Clear filters",
+        "more": "Show {count} more",
+        "empty": "No videos match these filters."
       }
     },
     "talent": {
@@ -198,7 +190,8 @@
       "empty": "No song gained views in this period.",
       "listAria": "Songs rising fastest in views",
       "viewsGained": "{count} views",
-      "since": "Tracking since {date}"
+      "since": "Tracking since {date}",
+      "computedAt": "Calculated on {date}"
     },
     "passedDown": {
       "heading": "Passed down",

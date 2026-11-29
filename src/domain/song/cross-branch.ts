@@ -13,8 +13,8 @@
  *     empty result, and the page renders nothing (no single-branch "spread"
  *     section, which would be noise).
  *   - **No ranking, ever (no-shaming).** Branches come back in the canonical
- *     `BRANCHES` order, and each branch's singers in the order they first sang
- *     the song — never by view count or version count.
+ *     `BRANCHES` order, and each branch's singers in the order they first
+ *     posted the song — never by view count or version count.
  *   - **Roster gaps are dropped.** A version whose host is unknown to the roster
  *     has no attributable branch, so it is skipped rather than guessed.
  */
