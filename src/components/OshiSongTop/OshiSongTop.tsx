@@ -47,7 +47,8 @@ export const DEFAULT_LABELS: OshiSongTopLabels = {
   rank: '#{rank}',
   views: '{count} views',
   viewsHidden: 'view count not published',
-  empty: 'No music videos yet — when {name} sings, their story starts here.',
+  empty:
+    "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
 };
 
 const YOUTUBE_WATCH = 'https://www.youtube.com/watch?v=';

@@ -48,7 +48,8 @@ export interface SongHistoryTimelineProps {
 export const DEFAULT_LABELS: SongHistoryLabels = {
   heading: 'Song history',
   sub: "Milestones in {name}'s singing journey, in order.",
-  empty: 'No music yet — when {name} sings, the first milestone appears here.',
+  empty:
+    "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
   listAria: "{name}'s song milestones",
   milestones: {
     debut: 'First song',

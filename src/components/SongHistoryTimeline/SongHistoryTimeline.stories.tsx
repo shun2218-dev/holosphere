@@ -83,7 +83,9 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('song-history-empty')).toBeVisible();
-    await expect(canvas.getByText(/when Hoshimachi Suisei sings/)).toBeVisible();
+    await expect(
+      canvas.getByText(/No songs by Hoshimachi Suisei.*Shorts, karaoke and dance covers/),
+    ).toBeVisible();
   },
 };
 
