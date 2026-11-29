@@ -86,6 +86,8 @@ uses the site's. Only the colours change, never the type, layout or logo.
 - Its heading never says that Shorts or "other" are at their highest: tags miss many
   Shorts, and "other" mixes unrelated kinds. It says nothing about a highest share
   while there is a later year that isn't shown.
+- On the music view, "Clear all filters" shows whenever the URL filters the videos,
+  even without a chip for it (`?branch=`). It keeps the search text.
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
 

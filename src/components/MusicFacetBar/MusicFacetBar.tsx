@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import type { MusicFacetCounts, MusicFilter } from '@/domain/video/music';
-import { musicHrefAt } from '@/domain/video/video-url';
+import { musicHiddenFormParams, musicHrefAt } from '@/domain/video/video-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -26,9 +26,10 @@ import { fillTemplate } from '@/utils/template';
  *     show "(N)" result counts; the Shorts/karaoke inclusion toggles show the
  *     "+N" *delta* those normally-hidden slices would add.
  *   - A choice that would give no results is hidden, unless it is selected (so it
- *     can always be removed). With nothing to choose, the whole bar is hidden.
- *   - "Clear all" appears once something is selected; it drops every facet but keeps the search
- *     text (clearing the query belongs to the search box).
+ *     can always be removed). With nothing to choose or clear, the whole bar is hidden.
+ *   - "Clear all" appears whenever the URL filters the videos, even without a chip for
+ *     it (`?branch=` on a talent's page). It drops every facet but keeps the search text
+ *     (clearing the query belongs to the search box).
  */
 export type MusicFacetBarLabels = Dictionary['music']['facets'];
 
@@ -248,7 +249,9 @@ export function MusicFacetBar({
       chips: group.chips.filter((chip) => chip.count > 0 || chip.selected),
     }))
     .filter((group) => group.chips.length > 0);
-  if (shown.length === 0) return null;
+  // Everything but `q` and default values.
+  const isFiltered = musicHiddenFormParams(filter).length > 0;
+  if (shown.length === 0 && !isFiltered) return null;
 
   return (
     <nav aria-label={labels.filtersAria} className={className} data-testid="music-facet-bar">
@@ -269,7 +272,7 @@ export function MusicFacetBar({
             ))}
           </ul>
         ))}
-        {groups.some((group) => group.chips.some((chip) => chip.selected)) ? (
+        {isFiltered ? (
           <Link
             href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
             className="inline-flex min-h-11 items-center px-2 text-sm underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"

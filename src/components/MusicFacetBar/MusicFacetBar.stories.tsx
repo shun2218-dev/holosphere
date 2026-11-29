@@ -172,3 +172,47 @@ export const TalentScoped: Story = {
     await expect(canvas.queryByTestId('facet-branch-jp')).not.toBeInTheDocument();
   },
 };
+
+/** An old `?branch=` link still filters here, without a chip: it can be cleared. */
+export const HiddenBranchFilter: Story = {
+  args: {
+    basePath: '/en/talents/sora/music',
+    showBranch: false,
+    filter: { branch: 'JP', q: 'phony' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvasElement.querySelectorAll('[aria-current="true"]').length).toBe(0);
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
+      'href',
+      '/en/talents/sora/music?q=phony',
+    );
+  },
+};
+
+/** The same when nothing matches, e.g. another branch: no chips, only the link. */
+export const HiddenBranchWithoutResults: Story = {
+  args: {
+    ...HiddenBranchFilter.args,
+    filter: { branch: 'EN', q: 'phony' },
+    counts: EdgeCaseZeroCounts.args?.counts,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('list')).toBeNull();
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
+      'href',
+      '/en/talents/sora/music?q=phony',
+    );
+  },
+};
+
+/** A search and default values don't count as filters. */
+export const SearchAndDefaultsOnly: Story = {
+  args: { filter: { q: 'phony', shorts: 'exclude', karaoke: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('music-facet-bar')).toBeInTheDocument();
+    await expect(canvas.queryByTestId('facet-clear-all')).toBeNull();
+  },
+};
