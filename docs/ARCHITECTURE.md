@@ -402,8 +402,8 @@ Two more facts that make this clean:
 > **Status.** Option B has shipped (`refresh-metrics.yml`,
 > `src/scripts/refresh-metrics.ts`). It also records channel totals, and visits the videos
 > that have gone longest without an update first. Growth over time is in separate tables,
-> `video_stats_history` and `channel_stats_history`, which get a row only when a count
-> changes; `video_stats` still holds the latest counts. The script estimates about 90k
+> `video_stats_history` and `channel_stats_history`, which get a row the first time a
+> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. The script estimates about 90k
 > videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
 > below is out of date. The job has no revalidate hook or liveness check.
 

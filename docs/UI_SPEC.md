@@ -225,10 +225,10 @@ Which games/themes correlate with higher **median engagement density** across th
 most"), never a leaderboard; each tag shows its `sampleSize` and the published
 `minSampleSize` gate so a thinly-sampled tag is visibly caveated; and density is the
 **normalized** `(likes+comments)/views`, never raw counts. **Drill-in** (a tag → the streams
-/ talents carrying it) needs a **separate scoped read** over `streams.tags` — the snapshot
-payload stores only the aggregate (`{ tag, medianDensity, sampleSize }`), not ids, exactly
-like the heatmap (§3.4). That read exists as `/tags/{tag}`, but the chart doesn't link to it
-yet.
+/ talents carrying it) needs a **separate read** — the snapshot payload stores only the
+aggregate (`{ tag, medianDensity, sampleSize }`), not ids, exactly like the heatmap (§3.4).
+`/tags/{tag}` does this: it reads every stream (`getStreams()`) and picks out the tag in
+memory. The chart doesn't link to it yet.
 
 ### 3.6 Growth & trend charts (rich) — Persona B
 
@@ -272,9 +272,9 @@ week / what changed".
 ### 4.1 Hybrid charting — rationale
 
 The codebase has a **deliberate, documented** convention (`docs/visualizations.md`): charts
-are hand-rolled SVG fed by **pure `src/domain/` builders**, with **no charting library**
-except Recharts for the rich growth chart (the orbit graph, timeline, heatmap, and
-category-trends charts are all built this way). That convention exists to keep the math exhaustively unit-testable, keep components
+are hand-rolled SVG or HTML fed by **pure `src/domain/` builders**, with **no charting
+library** except Recharts for the rich growth chart (the orbit graph and heatmap are SVG;
+the stream timeline's bars are HTML). That convention exists to keep the math exhaustively unit-testable, keep components
 thin, and keep client payloads/JS lean (the 26 MB → <1 MB lesson). We **keep it as the
 default** and add a chart library **only where it genuinely earns its bundle weight:**
 
