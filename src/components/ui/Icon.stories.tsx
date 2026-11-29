@@ -8,7 +8,7 @@ const meta = {
   component: Icon,
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -22,11 +22,11 @@ type Story = StoryObj<typeof meta>;
 export const AllIcons: Story = {
   args: { name: 'star' },
   render: () => (
-    <ul className="grid grid-cols-4 gap-6 text-white/70 sm:grid-cols-6">
+    <ul className="grid grid-cols-4 gap-6 text-muted sm:grid-cols-6">
       {ICON_NAMES.map((name) => (
         <li key={name} className="flex flex-col items-center gap-2 text-center">
           <Icon name={name} size="xl" />
-          <span className="text-[10px] text-white/45">{name}</span>
+          <span className="text-[10px] text-muted">{name}</span>
         </li>
       ))}
     </ul>
@@ -51,11 +51,11 @@ export const InlineWithText: Story = {
 export const Sizes: Story = {
   args: { name: 'trophy' },
   render: () => (
-    <div className="flex flex-wrap items-end gap-6 text-white/70">
+    <div className="flex flex-wrap items-end gap-6 text-muted">
       {(['text', 'xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
         <span key={size} className="flex flex-col items-center gap-2 text-center">
           <Icon name="trophy" size={size} />
-          <span className="text-[10px] text-white/45">{size}</span>
+          <span className="text-[10px] text-muted">{size}</span>
         </span>
       ))}
     </div>
@@ -84,5 +84,5 @@ export const Tinted: Story = {
 
 /** A single icon at the default inline size, matching the `star` control. */
 export const Single: Story = {
-  args: { name: 'star', className: 'h-8 w-8 text-fuchsia-300' },
+  args: { name: 'star', className: 'h-8 w-8 text-accent' },
 };

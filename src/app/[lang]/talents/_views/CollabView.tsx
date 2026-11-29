@@ -88,14 +88,14 @@ export async function CollabView({ locale }: { locale: Locale }) {
           {/* Honesty note: collab/solo is auto-inferred from stream metadata, so
               the network is approximate. Rendered inline (not hover-gated) so the
               caveat is always visible and reachable by assistive tech. */}
-          <p className="mx-auto mt-3 max-w-3xl text-center text-xs text-white/40">
+          <p className="mx-auto mt-3 max-w-3xl text-center text-xs text-muted">
             {t.orbit.estimateNote}
           </p>
         </DashboardCard>
 
         {/* Secondary: stream activity + tag filter, below the hero. */}
         <Card as="article" padding="md">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-white/60">
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">
             {t.streamActivity}
           </h2>
           <StreamTimeline wire={timelineWire} initialGranularity="month" />

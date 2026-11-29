@@ -108,7 +108,7 @@ async function BranchContent({ params }: PageProps) {
       <PageHeader title={`hololive ${label}`} intro={fillTemplate(t.intro, { branch: label })} />
 
       {view.members.length === 0 ? (
-        <Card as="p" padding="sm" className="text-sm text-white/60" data-testid="branch-empty">
+        <Card as="p" padding="sm" className="text-sm text-muted" data-testid="branch-empty">
           {t.empty}
         </Card>
       ) : (
@@ -120,7 +120,7 @@ async function BranchContent({ params }: PageProps) {
           >
             {stats.map((stat) => (
               <Card key={stat.label} padding="sm">
-                <p className="text-xs uppercase tracking-wide text-white/50">{stat.label}</p>
+                <p className="text-xs uppercase tracking-wide text-muted">{stat.label}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
               </Card>
             ))}
@@ -147,7 +147,7 @@ async function BranchContent({ params }: PageProps) {
                         talentPath(locale, member.talentId),
                       )}
                     />
-                    <span className="shrink-0 text-xs text-white/40">
+                    <span className="shrink-0 text-xs text-muted">
                       {GENERATION_LABELS[member.generation]}
                     </span>
                   </li>

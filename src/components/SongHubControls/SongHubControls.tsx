@@ -80,14 +80,14 @@ export function SongHubControls({
       data-testid="song-hub-controls"
     >
       {/* The sort state, spelled out — with the permanent way back to chronology. */}
-      <p className="text-sm text-white/60" data-testid="song-hub-sort-status">
+      <p className="text-sm text-muted" data-testid="song-hub-sort-status">
         {view.sort === 'views' ? labels.statusViews : labels.statusChrono}
         {view.sort === 'views' && (
           <>
             {' '}
             <Link
               href={href({ sort: 'chrono' })}
-              className="font-medium text-fuchsia-300 underline-offset-2 hover:text-fuchsia-200 hover:underline"
+              className="font-medium text-accent underline-offset-2 hover:text-ink hover:underline"
               data-testid="song-hub-back-to-chrono"
             >
               {labels.backToChrono}

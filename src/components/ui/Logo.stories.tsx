@@ -7,7 +7,7 @@ const meta = {
   component: Logo,
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -17,17 +17,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Header default — mark + two-tone wordmark at the nav's `text-sm`. */
+/** Header default — the size used in the nav. */
 export const Default: Story = {
-  args: { className: 'text-sm' },
+  args: { className: 'text-[17px]' },
 };
 
 /** Hero-scale lockup. */
 export const Large: Story = {
   args: { className: 'text-3xl' },
-};
-
-/** Mark only — exposes its own accessible name (`role="img"`). */
-export const MarkOnly: Story = {
-  args: { showWordmark: false, className: 'text-4xl' },
 };

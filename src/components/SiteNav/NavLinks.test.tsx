@@ -6,10 +6,10 @@ import { NavLinks } from './NavLinks';
 const labels = { talents: 'Talents', music: 'Music', tags: 'Tags' };
 
 describe('NavLinks', () => {
-  it('renders one link per object collection, in Talents → Music → Tags order', () => {
+  it('renders one link per object collection, in Music → Talents → Tags order', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
     const links = screen.getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Talents', 'Music', 'Tags']);
+    expect(links.map((link) => link.textContent)).toEqual(['Music', 'Talents', 'Tags']);
   });
 
   it('marks nothing active on the home hub — no nav link points at it', () => {
@@ -72,6 +72,14 @@ describe('NavLinks', () => {
     expect(screen.getByTestId('nav-music')).not.toHaveAttribute('aria-current');
   });
 
+  it('renders only the requested links, keeping their order', () => {
+    render(<NavLinks lang="en" labels={labels} pathname="/en" only={['talents', 'music']} />);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Music',
+      'Talents',
+    ]);
+  });
+
   it('builds locale-prefixed hrefs', () => {
     render(<NavLinks lang="ja" labels={labels} pathname="/ja" withTestIds />);
     expect(screen.getByTestId('nav-talents')).toHaveAttribute('href', '/ja/talents');
@@ -80,7 +88,7 @@ describe('NavLinks', () => {
   });
 
   it('omits test ids unless withTestIds is set, keeping ids unique across instances', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en" orientation="vertical" />);
+    render(<NavLinks lang="en" labels={labels} pathname="/en" />);
     expect(screen.queryByTestId('nav-orbit')).toBeNull();
     expect(screen.getByRole('link', { name: 'Music' })).toHaveAttribute('href', '/en/music');
   });

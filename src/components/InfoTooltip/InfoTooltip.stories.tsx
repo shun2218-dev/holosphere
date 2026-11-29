@@ -17,7 +17,7 @@ const meta = {
       // Dark surface + generous room so the absolutely-positioned card (w-72,
       // rendered below the trigger) has space to appear during play tests.
       <div
-        style={{ color: '#e5e7eb', background: '#0b0b14', padding: 24, minHeight: 200, width: 360 }}
+        style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, minHeight: 200, width: 360 }}
       >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span>Engagement density</span>

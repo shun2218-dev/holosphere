@@ -68,14 +68,14 @@ function MenuIcon({ open }: { open: boolean }) {
 }
 
 /**
- * Slim, sticky top navigation shared across routes. A thin client orchestrator:
- * it reads `usePathname()` and the {@link useHeaderMenu} disclosure state, then
- * composes the presentational `NavBrand` / `NavLinks` / `LocaleSwitch` parts.
+ * Top navigation shared across routes. A thin client orchestrator: it reads
+ * `usePathname()` and the {@link useHeaderMenu} disclosure state, then composes
+ * the presentational `NavBrand` / `NavLinks` / `LocaleSwitch` parts.
  *
- * Mobile-first: below `md` only the brand + a hamburger toggle sit in the top
- * row (no overflow), and the links + language switcher drop into a disclosure
- * panel. At `md`+ the full bar is inline. The desktop bar carries the test ids;
- * the panel does not, so each id resolves uniquely.
+ * It has no background of its own, so a page's artwork can run up behind it.
+ * Below `md` the two main sections stay in the bar; Tags and the language switch
+ * move into the menu. At `md`+ everything is inline. The desktop bar carries the
+ * test ids; the mobile parts do not, so each id resolves uniquely.
  */
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
@@ -83,40 +83,46 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
   const navLabels = { talents: labels.talents, music: labels.music, tags: labels.tags };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">
-      <nav aria-label="Primary" className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-        <div className="flex items-center justify-between gap-3 py-3">
+    <header className="relative z-40">
+      <nav aria-label="Primary" className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
+        <div className="flex items-center justify-between gap-3 py-4">
           <NavBrand lang={lang} homeLabel={labels.home} />
 
-          {/* Desktop: inline links + language switcher (md and up). */}
-          <div className="hidden items-center gap-6 md:flex">
+          {/* Desktop: every link + the language switcher (md and up). */}
+          <div className="hidden items-center gap-7 md:flex">
             <NavLinks lang={lang} labels={navLabels} pathname={pathname} withTestIds />
             <LocaleSwitch lang={lang} pathname={pathname} label={labels.language} withTestIds />
           </div>
 
-          {/* Mobile: a single hamburger toggle (below md). */}
-          <Button
-            variant="icon"
-            className="md:hidden"
-            aria-label={labels.menu}
-            aria-expanded={open}
-            aria-controls={menuId}
-            onClick={toggle}
-          >
-            <MenuIcon open={open} />
-          </Button>
+          {/* Mobile: the two main sections + a menu toggle (below md). */}
+          <div className="flex items-center gap-4 md:hidden">
+            <NavLinks
+              lang={lang}
+              labels={navLabels}
+              pathname={pathname}
+              only={['music', 'talents']}
+            />
+            <Button
+              variant="icon"
+              className="-mr-3"
+              aria-label={labels.menu}
+              aria-expanded={open}
+              aria-controls={menuId}
+              onClick={toggle}
+            >
+              <MenuIcon open={open} />
+            </Button>
+          </div>
         </div>
 
         {/* Mobile disclosure panel. Always mounted (stable `aria-controls`
             target) but hidden until open and at md+, where the inline bar wins. */}
-        <div id={menuId} className={cn('flex-col gap-4 pb-4 md:hidden', open ? 'flex' : 'hidden')}>
-          <NavLinks lang={lang} labels={navLabels} pathname={pathname} orientation="vertical" />
-          <LocaleSwitch
-            lang={lang}
-            pathname={pathname}
-            label={labels.language}
-            orientation="vertical"
-          />
+        <div
+          id={menuId}
+          className={cn('items-center justify-between pb-4 md:hidden', open ? 'flex' : 'hidden')}
+        >
+          <NavLinks lang={lang} labels={navLabels} pathname={pathname} only={['tags']} />
+          <LocaleSwitch lang={lang} pathname={pathname} label={labels.language} />
         </div>
       </nav>
     </header>

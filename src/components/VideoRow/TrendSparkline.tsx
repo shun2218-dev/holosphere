@@ -91,7 +91,7 @@ export function TrendSparkline({
         />
       ))}
       {geo.endPoint && (
-        <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill={accent} stroke="#0b0b14" />
+        <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill={accent} stroke="#0b1226" />
       )}
     </svg>
   );

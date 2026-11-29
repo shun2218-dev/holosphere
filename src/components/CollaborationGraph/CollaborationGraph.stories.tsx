@@ -18,7 +18,7 @@ const meta = {
         style={{
           width: 560,
           color: '#e5e7eb',
-          background: '#0b0b14',
+          background: '#0b1226',
           padding: 16,
           borderRadius: 12,
         }}

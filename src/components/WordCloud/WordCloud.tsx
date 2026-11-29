@@ -51,7 +51,7 @@ const DEFAULT_LABELS: WordCloudLabels = {
 
 /** Brand-aligned hue per script bucket, legible on the dark surface. */
 const LANG_COLORS: Record<TermLang, string> = {
-  ja: '#e879f9', // fuchsia-400 (the brand accent)
+  ja: '#e879f9', // fuchsia-400
   en: '#38bdf8', // sky-400
   id: '#fbbf24', // amber-400
   other: '#a3a3a3', // neutral-400
@@ -84,7 +84,7 @@ export function WordCloud({ layout, labels = DEFAULT_LABELS, className }: WordCl
   if (words.length === 0) {
     return (
       <figure className={className} data-testid="word-cloud">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="word-cloud-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="word-cloud-empty">
           {labels.empty}
         </p>
       </figure>
@@ -108,7 +108,7 @@ export function WordCloud({ layout, labels = DEFAULT_LABELS, className }: WordCl
               style={{ backgroundColor: LANG_COLORS[w.lang] }}
             />
             <span className="flex-1 truncate text-white/85">{w.term}</span>
-            <span className="shrink-0 tabular-nums text-white/45">{countText(w)}</span>
+            <span className="shrink-0 tabular-nums text-muted">{countText(w)}</span>
           </li>
         ))}
       </ol>
@@ -166,10 +166,7 @@ export function WordCloud({ layout, labels = DEFAULT_LABELS, className }: WordCl
 
       {/* Legend — which colour is which script bucket (both layouts). */}
       {presentLangs.length > 1 && (
-        <ul
-          className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/60"
-          aria-hidden="true"
-        >
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-hidden="true">
           {presentLangs.map((lang) => (
             <li key={lang} className="flex items-center gap-1.5">
               <span

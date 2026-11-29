@@ -102,10 +102,10 @@ export function FacetChip({
       aria-current={selected ? 'true' : undefined}
       data-testid={testId}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition motion-reduce:transition-none',
+        'inline-flex items-center gap-1 rounded-control border px-3 py-1 text-sm transition motion-reduce:transition-none',
         selected
-          ? 'border-fuchsia-400/60 bg-fuchsia-400/15 font-medium text-fuchsia-300'
-          : 'border-white/10 bg-white/5 text-white/60 hover:border-white/25 hover:text-white',
+          ? 'border-accent/60 bg-accent/15 font-medium text-accent'
+          : 'border-white/10 bg-white/5 text-muted hover:border-white/25 hover:text-white',
       )}
     >
       {selected && (
@@ -238,7 +238,7 @@ export function MusicFacetBar({
               <li>
                 <Link
                   href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
-                  className="inline-flex items-center rounded-full px-3 py-1 text-sm text-white/45 underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
+                  className="inline-flex items-center rounded-control px-3 py-1 text-sm text-muted underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
                   data-testid="facet-clear-all"
                 >
                   {labels.clearAll}

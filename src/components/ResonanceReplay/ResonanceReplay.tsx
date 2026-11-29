@@ -57,7 +57,7 @@ export function ResonanceReplay({
             ⏳
           </span>
           <p className="text-sm font-semibold text-white/80">{labels.emptyTitle}</p>
-          <p className="max-w-md text-sm text-white/50">
+          <p className="max-w-md text-sm text-muted">
             {fillTemplate(labels.empty, { name: talentName })}
           </p>
         </div>
@@ -67,7 +67,7 @@ export function ResonanceReplay({
 
   return (
     <figure className={className} data-testid="resonance-replay">
-      <p className="mb-5 max-w-2xl text-sm text-white/60">
+      <p className="mb-5 max-w-2xl text-sm text-muted">
         {fillTemplate(labels.intro, { name: talentName })}
       </p>
       <ResonanceReplayPlayer

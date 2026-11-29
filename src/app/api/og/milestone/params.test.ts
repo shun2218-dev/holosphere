@@ -27,13 +27,13 @@ describe('parseMilestoneOgParams', () => {
     expect(p.name).toBe('');
     expect(p.value).toBeNull();
     expect(p.kind).toBe('default');
-    expect(p.accent).toBe('#e879f9');
+    expect(p.accent).toBe('#8fe3ff');
   });
 
   it('treats an unknown kind as the default style, never trusting the input', () => {
     const p = parse('kind=ranked_first_overall');
     expect(p.kind).toBe('default');
-    expect(p.accent).toBe('#e879f9');
+    expect(p.accent).toBe('#8fe3ff');
     expect(p.tag).toBe('MILESTONE');
   });
 

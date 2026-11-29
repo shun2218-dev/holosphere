@@ -86,14 +86,7 @@ export default async function Home({ params }: PageParams) {
 
   return (
     <PageContainer>
-      <PageHeader
-        title={
-          <>
-            Holo<span className="text-fuchsia-400">Sphere</span>
-          </>
-        }
-        intro={t.tagline}
-      />
+      <PageHeader title={<>HoloSphere</>} intro={t.tagline} />
 
       <section aria-label={t.sectionsAria}>
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">

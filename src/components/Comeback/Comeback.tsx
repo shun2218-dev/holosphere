@@ -143,10 +143,10 @@ export function Comeback({
           talent={row.talent}
           talentExtra={
             <>
-              <span aria-hidden="true" className="text-white/30">
+              <span aria-hidden="true" className="text-muted">
                 ·
               </span>
-              <span className="shrink-0 text-white/40">
+              <span className="shrink-0 text-muted">
                 {fillTemplate(labels.firstAired, { ago: formatAge(row.ageDays, locale) })}
               </span>
             </>
@@ -176,7 +176,7 @@ export function Comeback({
           <span className="font-medium text-amber-200/70 tabular-nums">
             {fillTemplate(labels.surge, { multiple: formatMultiple(row.surgeRatio, locale) })}
           </span>
-          <span className="text-white/45">{labels.trendingAgain}</span>
+          <span className="text-muted">{labels.trendingAgain}</span>
         </VideoRow>
       ))}
     </RankingBoard>

@@ -16,7 +16,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 /**
- * A static, rounded `bg-white/10` pill for short labels (branch names, game
+ * A static, squared-off label for short labels (branch names, game
  * tags). Not interactive — the nav/language pills are their own components with
  * active states.
  */
@@ -24,7 +24,7 @@ export function Badge({ size = 'md', className, children, ...rest }: BadgeProps)
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full bg-inset text-muted',
+        'inline-flex items-center gap-1.5 rounded-control bg-inset text-muted',
         BADGE_SIZE[size],
         className,
       )}

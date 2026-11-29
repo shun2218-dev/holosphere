@@ -359,10 +359,13 @@ async function SongHubContent({ params, searchParams }: PageProps) {
       <Breadcrumb href={`/${locale}/music`} label={sh.backToMusic} testId="back-to-music" />
 
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl" data-testid="song-hub-title">
+        <h1
+          className="text-4xl font-light leading-tight tracking-[-0.03em] sm:text-5xl"
+          data-testid="song-hub-title"
+        >
           {hub.displayName}
         </h1>
-        <p className="text-sm text-white/60" data-testid="song-hub-summary">
+        <p className="text-sm text-muted" data-testid="song-hub-summary">
           {coversText(dict, hub.covers.length, locale)}
           <span aria-hidden="true"> · </span>
           {talentsText(dict, hub.talentCount, locale)}
@@ -391,7 +394,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
 
       <CrossBranchCovers groups={crossBranchGroups} labels={sh.crossBranch} />
 
-      <footer className="flex flex-col gap-1 text-xs text-white/40">
+      <footer className="flex flex-col gap-1 text-xs text-muted">
         {statsAsOfText && <p data-testid="song-hub-as-of">{statsAsOfText}</p>}
         <p data-testid="song-hub-stats-since">{sh.footer.statsSince}</p>
         <p data-testid="song-hub-caveat">{sh.footer.caveat}</p>

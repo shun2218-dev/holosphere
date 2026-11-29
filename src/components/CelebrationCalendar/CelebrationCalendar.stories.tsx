@@ -11,7 +11,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b0b14', padding: 24, maxWidth: 480 }}>
+      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 480 }}>
         <Story />
       </div>
     ),

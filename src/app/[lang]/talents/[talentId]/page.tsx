@@ -133,7 +133,7 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
   };
 }
 
-const labelClass = 'text-xs uppercase tracking-wide text-white/50';
+const labelClass = 'text-xs uppercase tracking-wide text-muted';
 
 /** Placeholder for a card whose data streams in behind `<Suspense>`; honors reduced motion. */
 function CardSkeleton() {
@@ -421,8 +421,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           style={{ backgroundColor: talent.color }}
         />
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{talent.name}</h1>
-          <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
+          <h1 className="text-4xl font-light leading-tight tracking-[-0.03em] sm:text-5xl">
+            {talent.name}
+          </h1>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
             {/* The branch is an object you can open (#255): its members and
                 its activity are the obvious next question from a talent. */}
             <Link href={branchPath(locale, profile.branch)} data-testid="talent-branch-link">
@@ -481,7 +483,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       )}
 
       {profile.hostedStreamCount === 0 ? (
-        <Card as="p" padding="sm" className="text-sm text-white/60">
+        <Card as="p" padding="sm" className="text-sm text-muted">
           {fillTemplate(t.noHostedStreams, { name: talent.name })}
         </Card>
       ) : (
@@ -553,7 +555,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                     style={{ backgroundColor: CATEGORY_COLORS[c.category] }}
                   />
                   <span className="flex-1 text-white/80">{CATEGORY_LABELS[c.category]}</span>
-                  <span className="tabular-nums text-white/50">
+                  <span className="tabular-nums text-muted">
                     {c.count} · {formatMinutes(c.minutes)}
                   </span>
                 </li>
@@ -563,7 +565,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
           <DashboardCard padding="sm" heading={t.topGamesHeading} sub={t.topGamesSub}>
             {profile.topGames.length === 0 ? (
-              <p className="py-6 text-center text-sm text-white/50">{t.topGamesEmpty}</p>
+              <p className="py-6 text-center text-sm text-muted">{t.topGamesEmpty}</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {profile.topGames.map((g) => (
@@ -577,7 +579,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                     >
                       <Badge>
                         <span>{g.tag}</span>
-                        <span className="tabular-nums text-white/50">×{g.count}</span>
+                        <span className="tabular-nums text-muted">×{g.count}</span>
                       </Badge>
                     </Link>
                   </li>
@@ -655,7 +657,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             sub={fillTemplate(t.collaboratorsSub, { name: talent.name })}
           >
             {profile.collaborators.length === 0 ? (
-              <p className="py-6 text-center text-sm text-white/50">{t.collaboratorsEmpty}</p>
+              <p className="py-6 text-center text-sm text-muted">{t.collaboratorsEmpty}</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {profile.collaborators.map((c) => (
@@ -671,7 +673,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                         style={{ backgroundColor: c.color }}
                       />
                       <span className="flex-1 text-sm text-white/90">{c.name}</span>
-                      <span className="text-xs tabular-nums text-white/50">
+                      <span className="text-xs tabular-nums text-muted">
                         {c.sharedStreams} {c.sharedStreams === 1 ? t.streamOne : t.streamOther}
                       </span>
                     </Link>

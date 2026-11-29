@@ -294,7 +294,7 @@ async function MusicCatalog({
         <Link
           href={`/${locale}/music/songs`}
           data-testid="music-songs-link"
-          className="text-sm text-fuchsia-300 underline-offset-2 transition hover:text-fuchsia-200 hover:underline motion-reduce:transition-none"
+          className="text-sm text-accent underline-offset-2 transition hover:text-ink hover:underline motion-reduce:transition-none"
         >
           {dict.songs.title}
         </Link>
@@ -349,7 +349,7 @@ async function MusicCatalog({
         labels={dict.music.pagination}
         locale={locale}
       />
-      <footer className="flex flex-col gap-1 text-xs text-white/40">
+      <footer className="flex flex-col gap-1 text-xs text-muted">
         {statsAsOf && <p data-testid="music-as-of">{statsAsOf}</p>}
         <p data-testid="music-caveat">{dict.music.footer.caveat}</p>
       </footer>

@@ -106,7 +106,7 @@ async function TagContent({ params }: PageProps) {
       <PageHeader title={fillTemplate(t.heading, { tag })} intro={fillTemplate(t.intro, { tag })} />
 
       {view.streamCount === 0 ? (
-        <Card as="p" padding="sm" className="text-sm text-white/60" data-testid="tag-empty">
+        <Card as="p" padding="sm" className="text-sm text-muted" data-testid="tag-empty">
           {t.empty}
         </Card>
       ) : (
@@ -125,7 +125,7 @@ async function TagContent({ params }: PageProps) {
               {view.talents.map((row) => (
                 <li key={row.talentId} className="flex items-center gap-3 py-1">
                   <TalentChip talent={refFor(row.talentId)} size="sm" className="flex-1" />
-                  <span className="shrink-0 text-xs tabular-nums text-white/45">
+                  <span className="shrink-0 text-xs tabular-nums text-muted">
                     {fillTemplate(t.talentStreams, { count: row.streamCount })}
                   </span>
                 </li>
@@ -152,10 +152,10 @@ async function TagContent({ params }: PageProps) {
                   video={videoRef(stream.id, stream.title)}
                   talent={refFor(stream.hostId)}
                 >
-                  <span className="text-white/45 tabular-nums">
+                  <span className="text-muted tabular-nums">
                     {formatStreamDay(stream.startedAt, locale)}
                   </span>
-                  <span className="text-white/35 tabular-nums">
+                  <span className="text-muted tabular-nums">
                     {formatMinutes(stream.durationMin)}
                   </span>
                 </VideoRow>

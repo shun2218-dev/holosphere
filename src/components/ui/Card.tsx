@@ -24,7 +24,7 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 
 /**
  * The shared rounded, faint-bordered surface used for every card in the app.
- * Standardizes `rounded-2xl border border-white/10 bg-white/[0.03]` in one place
+ * Standardizes `rounded-2xl border border-line bg-surface` in one place
  * so it no longer has to be retyped (and drift) across pages.
  */
 export function Card({ as: Tag = 'div', padding = 'lg', className, children, ...rest }: CardProps) {

@@ -94,14 +94,14 @@ export const DEFAULT_LABELS: VideoCardLabels = {
 };
 
 /**
- * Kind-badge tints (cover=sky, original=amber, dance=rose) — shared with the song
- * hub's lineage cards (issue #156) so the two surfaces can never drift apart. `dance`
- * (踊ってみた, #187) is tinted distinctly so it reads apart from a sung cover.
+ * Kind-badge style, shared with the song hub's lineage cards (issue #156) so the
+ * two surfaces can never drift apart. The label alone tells the kinds apart: the
+ * accent colour is reserved for actions and selection.
  */
 export const KIND_BADGE: Record<MusicDisplayKind, string> = {
-  cover: 'bg-sky-300/15 text-sky-300',
-  original: 'bg-amber-300/15 text-amber-300',
-  dance: 'bg-rose-300/15 text-rose-300',
+  cover: 'bg-inset text-ink',
+  original: 'bg-inset text-ink',
+  dance: 'bg-inset text-ink',
 };
 
 function formatCount(value: number, locale: Locale): string {
@@ -225,14 +225,14 @@ export function VideoCard({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span
             className={cn(
-              'inline-flex items-center rounded-full px-2 py-0.5 font-medium',
+              'inline-flex items-center rounded-control px-2 py-0.5 font-medium',
               KIND_BADGE[video.kind],
             )}
             data-testid={`video-card-kind-${video.id}`}
           >
             {labels[video.kind]}
           </span>
-          <span className="text-white/45">
+          <span className="text-muted">
             {formatMusicDate(video.startedAt, locale)}
             <span aria-hidden="true"> · </span>
             {formatMinutes(video.durationMin)}
@@ -243,7 +243,7 @@ export function VideoCard({
           <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
         )}
 
-        <p className="flex items-center gap-1.5 text-xs text-white/55">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
           <span
             aria-hidden="true"
             className="inline-block h-2 w-2 shrink-0 rounded-full"
@@ -262,7 +262,7 @@ export function VideoCard({
           )}
         </p>
 
-        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/45">
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
           <MusicStat
             icon="views"
             label={labels.views}
@@ -293,7 +293,7 @@ export function VideoCard({
           <p className="mt-auto pt-1">
             <Link
               href={songHubHref(locale, video.songKey)}
-              className="text-xs font-medium text-fuchsia-300 hover:text-fuchsia-200 hover:underline"
+              className="text-xs font-medium text-accent hover:text-ink hover:underline"
               data-testid={`video-card-hub-${video.id}`}
             >
               {fillTemplate(labels.otherCovers, { count: video.coverCount })}

@@ -1,57 +1,63 @@
 @import "tailwindcss";
 
 /*
- * The sashigane token layer. It ships as a registry drop, so the generated file
- * lives in this repo. Do NOT hand-edit it — regenerate it on the sashigane side.
- * https://github.com/shun2218-dev/sashigane
+ * HoloSphere's design tokens. The site is dark-only: thumbnails carry the colour
+ * and the UI stays on a deep navy, with one accent for "you can act on this" or
+ * "this is selected".
+ *
+ * `--hs-page` and `--hs-accent` are plain variables (not only theme entries) so a
+ * subtree can override them — a talent's page swaps in that talent's colour.
  */
-@import "./tokens.css";
-
 :root {
-  --background: var(--sg-color-bg-page);
-  --foreground: var(--sg-color-text-default);
+  color-scheme: dark;
+  --hs-page: #0b1226;
+  --hs-ink: #ffffff;
+  --hs-muted: #c3cde2;
+  --hs-accent: #8fe3ff;
+  --hs-on-accent: #0b1226;
+  --hs-focus: var(--hs-accent);
 }
 
 /*
- * Map sashigane's semantic roles into Tailwind's namespaces.
- *
- * We deliberately do NOT use the adapter sashigane ships (its dist/theme.css).
- * That one resets every namespace it owns (`--color-*: initial` and friends), so
- * importing it would invalidate 1287 existing utility usages here at once and
- * leave no way to migrate incrementally. This mapping only ADDS names, so stock
- * Tailwind utilities keep working and call sites can move over one at a time.
- *
- * Only roles that are actually used are mapped — a name with no call site is
- * dead weight (and `--color-faint` in particular is not safe on a card yet, see
- * https://github.com/shun2218-dev/sashigane/issues/50).
+ * `inline` makes utilities read the `--hs-*` variable where they are used, which
+ * is what lets a subtree override it.
  */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex), "Hiragino Sans", "Noto Sans JP", sans-serif;
 
-  /* Surfaces, stacked page -> surface -> inset. */
-  --color-page: var(--sg-color-bg-page);
-  --color-surface: var(--sg-color-bg-surface);
-  --color-inset: var(--sg-color-bg-inset);
+  --color-page: var(--hs-page);
+  --color-surface: rgb(255 255 255 / 0.05);
+  --color-inset: rgb(255 255 255 / 0.12);
+  --color-ink: var(--hs-ink);
+  --color-muted: var(--hs-muted);
+  --color-line: rgb(255 255 255 / 0.16);
+  --color-accent: var(--hs-accent);
+  --color-on-accent: var(--hs-on-accent);
+  --color-focus: var(--hs-focus);
 
-  /* Text. */
-  --color-ink: var(--sg-color-text-default);
-  --color-muted: var(--sg-color-text-muted);
+  /*
+   * Only 300/400/500 are loaded. Pin the heavier utilities to 500 so the browser
+   * never synthesizes a fake bold.
+   */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
 
-  /* Borders. */
-  --color-line: var(--sg-color-border-subtle);
+  /* Square-ish controls, slightly rounder pictures and panels. */
+  --radius-control: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+}
 
-  /* Accent. Text and fills sit on different steps, so they are separate roles. */
-  --color-accent: var(--sg-color-accent);
-  --color-focus: var(--sg-color-border-focus);
+html {
+  background: var(--hs-page);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--hs-ink);
+  font-family: var(--font-plex), "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-feature-settings: "palt" 1;
+  font-synthesis-weight: none;
 }
 
 /*

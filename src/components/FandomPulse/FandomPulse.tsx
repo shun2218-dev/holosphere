@@ -45,7 +45,7 @@ const DEFAULT_LABELS: FandomPulseLabels = {
   dataAsOf: 'Data as of {date}',
 };
 
-const ACCENT = '#e879f9'; // fuchsia-400 — the brand accent
+const ACCENT = '#8fe3ff'; // the site accent
 const GRADIENT_ID = 'fandom-pulse-fill';
 // Wide, short hero viewBox; `preserveAspectRatio="none"` + `w-full` stretches it to the card.
 const PULSE_W = 720;
@@ -93,7 +93,7 @@ export function FandomPulse({
           data-testid="fandom-pulse-empty"
         >
           <Icon name="heart-pulse" size="lg" className="opacity-70" />
-          <p className="text-sm text-white/55">{labels.empty}</p>
+          <p className="text-sm text-muted">{labels.empty}</p>
         </div>
       </figure>
     );
@@ -134,7 +134,7 @@ export function FandomPulse({
           />
         ))}
         {geo.endPoint && (
-          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3.5} fill={ACCENT} stroke="#0b0b14" />
+          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3.5} fill={ACCENT} stroke="#0b1226" />
         )}
       </svg>
 
@@ -143,7 +143,7 @@ export function FandomPulse({
           {labels.caption}
         </span>
         {asOf && (
-          <span className="text-xs text-white/40" data-testid="fandom-pulse-as-of">
+          <span className="text-xs text-muted" data-testid="fandom-pulse-as-of">
             {asOf}
           </span>
         )}

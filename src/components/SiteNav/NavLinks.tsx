@@ -9,13 +9,15 @@ export interface NavLinksLabels {
   tags: string;
 }
 
+export type NavLinkId = keyof NavLinksLabels;
+
 export interface NavLinksProps {
   lang: Locale;
   labels: NavLinksLabels;
   /** Current path, from `usePathname()` in the parent client component. */
   pathname: string;
-  /** `horizontal` (desktop bar) or `vertical` (mobile panel). */
-  orientation?: 'horizontal' | 'vertical';
+  /** Render only these links — the mobile bar and its menu split the set. */
+  only?: readonly NavLinkId[];
   /**
    * Attach `data-testid="nav-<id>"`. Only the desktop bar passes this so the
    * test ids stay unique when the mobile panel is also in the DOM.
@@ -24,7 +26,7 @@ export interface NavLinksProps {
 }
 
 /**
- * The Talents / Music / Tags primary links — one per object with a collection
+ * The Music / Talents / Tags primary links — one per object with a collection
  * (`docs/OOUI_MODEL.md` §3). `Analytics` and `Orbit` are gone: they named a
  * purpose and a visualization, and both are now presentations of the talent
  * collection reached from the view switch on `/talents`. Pure + presentational
@@ -34,22 +36,16 @@ export interface NavLinksProps {
  * Home is not a link here — the brand mark on the left is the way back to the
  * hub, the usual convention, and repeating it would spend nav width twice.
  */
-export function NavLinks({
-  lang,
-  labels,
-  pathname,
-  orientation = 'horizontal',
-  withTestIds = false,
-}: NavLinksProps) {
-  const vertical = orientation === 'vertical';
-  const links = [
-    { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
+export function NavLinks({ lang, labels, pathname, only, withTestIds = false }: NavLinksProps) {
+  const all = [
     { id: 'music', href: `/${lang}/music`, label: labels.music },
+    { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
     { id: 'tags', href: `/${lang}/tags`, label: labels.tags },
   ] as const;
+  const links = only ? all.filter((link) => only.includes(link.id)) : all;
 
   return (
-    <ul className={cn('flex items-center gap-1', vertical && 'flex-col items-stretch')}>
+    <ul className="flex items-center gap-5 md:gap-7">
       {links.map((link) => {
         // Every section owns a path prefix now (the hub sits at `/${lang}` and is
         // reached via the brand mark), so prefix matching is right for all of them.
@@ -61,9 +57,8 @@ export function NavLinks({
               aria-current={active ? 'page' : undefined}
               data-testid={withTestIds ? `nav-${link.id}` : undefined}
               className={cn(
-                'block rounded-full text-sm transition',
-                vertical ? 'px-4 py-2' : 'px-3 py-1',
-                active ? 'bg-white/10 text-white' : 'text-white/60 hover:text-white',
+                'flex min-h-11 items-center rounded-control text-[15px] transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
+                active ? 'text-accent' : 'text-ink',
               )}
             >
               {link.label}

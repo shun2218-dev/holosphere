@@ -8,7 +8,7 @@ const meta = {
   component: PageHeader,
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -33,7 +33,7 @@ export const TitleOnly: Story = {
   args: {
     title: (
       <>
-        Holo<span className="text-fuchsia-400">Sphere</span>
+        Holo<span className="text-accent">Sphere</span>
       </>
     ),
   },

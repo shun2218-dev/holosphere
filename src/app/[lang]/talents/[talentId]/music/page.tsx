@@ -149,7 +149,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
           label={fillTemplate(dict.music.talent.backToTalent, { name })}
           testId="talent-music-back"
         />
-        <h1 className="flex items-center gap-3 font-bold text-3xl tracking-tight">
+        <h1 className="flex items-center gap-3 font-light text-4xl leading-tight tracking-[-0.03em]">
           <span
             aria-hidden="true"
             className="inline-block h-3.5 w-3.5 shrink-0 rounded-full"
@@ -157,7 +157,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
           />
           {name}
         </h1>
-        <p className="text-sm text-white/55" data-testid="talent-music-counts">
+        <p className="text-sm text-muted" data-testid="talent-music-counts">
           {fillTemplate(dict.music.talent.countsLine, {
             covers: new Intl.NumberFormat(locale).format(coverCount),
             originals: new Intl.NumberFormat(locale).format(originalCount),
@@ -168,7 +168,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
               music catalog, which used to be the breadcrumb's target. */}
           <Link
             href={musicCatalogHref(locale)}
-            className="text-fuchsia-300 underline-offset-2 transition hover:text-fuchsia-200 hover:underline motion-reduce:transition-none"
+            className="text-accent underline-offset-2 transition hover:text-ink hover:underline motion-reduce:transition-none"
             data-testid="talent-music-catalog-link"
           >
             {dict.music.talent.catalogLink}
@@ -367,7 +367,7 @@ async function TalentMusicCatalog({
         labels={dict.music.pagination}
         locale={locale}
       />
-      <footer className="flex flex-col gap-1 text-white/40 text-xs">
+      <footer className="flex flex-col gap-1 text-muted text-xs">
         {statsAsOfLine && <p data-testid="music-as-of">{statsAsOfLine}</p>}
         <p data-testid="music-caveat">{dict.music.footer.caveat}</p>
       </footer>
