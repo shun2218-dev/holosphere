@@ -347,8 +347,11 @@
       "previous": "{share}% in {year}",
       "point": "{year} {share}",
       "separator": ", ",
-      "note": "Share of the videos posted that year. Each chart has its own scale, and {year} runs up to the video from {date}.",
-      "gap": "Years with fewer than 10 videos have no bar.",
+      "until": "{year} runs up to the video from {date}",
+      "note": "Share of the videos posted that year. Each chart has its own scale.",
+      "zero": "A ring marks 0%.",
+      "gap": "Years with fewer than 10 videos are left empty.",
+      "pointGap": "{year} fewer than 10 videos",
       "groups": {
         "music": "Song and dance",
         "game": "Games",

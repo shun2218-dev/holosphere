@@ -30,6 +30,7 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
   // Only a few years stay narrow, with the labels still under their bars.
   const maxWidth = years.length * 37;
   const hasGap = rows.some((row) => row.shares.includes(null));
+  const hasZero = rows.some((row) => row.shares.includes(0));
   // UTC, like the years themselves.
   const until = new Intl.DateTimeFormat(locale, {
     month: 'long',
@@ -51,6 +52,10 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
             })
           : fillTemplate(labels.heading, { year: latestYear })}
       </h2>
+      {/* With the heading, which compares this year so far with whole years. */}
+      <p className="mt-2 text-muted text-sm" data-testid="direction-until">
+        {fillTemplate(labels.until, { year: latestYear, date: until })}
+      </p>
       <div className="mt-7 grid grid-cols-2 gap-x-7 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
         {rows.map(({ group, shares, max }) => {
           const now = shares[shares.length - 1];
@@ -58,10 +63,9 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
           const say = years
             .map((year, i) => {
               const share = shares[i];
-              return fillTemplate(labels.point, {
-                year,
-                share: share === null ? '—' : `${percent.format(share)}%`,
-              });
+              return share === null
+                ? fillTemplate(labels.pointGap, { year })
+                : fillTemplate(labels.point, { year, share: `${percent.format(share)}%` });
             })
             .join(labels.separator);
           return (
@@ -95,16 +99,32 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
               >
                 {years.map((year, i) => {
                   const share = shares[i];
+                  const isLatest = year === latestYear;
                   return (
                     <span
                       key={year}
-                      className={cn(
-                        'flex-1 rounded-sm',
-                        share !== null && 'min-h-0.5',
-                        share !== null && (year === latestYear ? 'bg-accent' : 'bg-white/[0.42]'),
-                      )}
-                      style={share === null ? undefined : { height: `${(share / max) * 100}%` }}
-                    />
+                      className="flex h-full min-w-0 flex-1 items-end justify-center"
+                      data-testid={`direction-year-${year}`}
+                    >
+                      {/* 0% is a ring, so it can't pass for a small share or an empty year. */}
+                      {share === 0 ? (
+                        <span
+                          className={cn(
+                            'size-1.5 rounded-full border',
+                            isLatest ? 'border-accent' : 'border-white/[0.42]',
+                          )}
+                        />
+                      ) : null}
+                      {share !== null && share > 0 ? (
+                        <span
+                          className={cn(
+                            'min-h-0.5 w-full rounded-sm',
+                            isLatest ? 'bg-accent' : 'bg-white/[0.42]',
+                          )}
+                          style={{ height: `${(share / max) * 100}%` }}
+                        />
+                      ) : null}
+                    </span>
                   );
                 })}
               </div>
@@ -121,8 +141,7 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
         })}
       </div>
       <p className="mt-5 text-pretty text-[13px] text-muted" data-testid="direction-note">
-        {fillTemplate(labels.note, { year: latestYear, date: until })}
-        {hasGap ? ` ${labels.gap}` : null}
+        {[labels.note, hasZero && labels.zero, hasGap && labels.gap].filter(Boolean).join(' ')}
       </p>
     </section>
   );
