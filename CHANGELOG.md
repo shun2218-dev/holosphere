@@ -11,6 +11,19 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **Unknown URLs that skip the locale proxy return 404 again, not 500** (#316).
+  v1.20.0 returned 500 for `/favicon.ico`, `/apix`, and any `/api/…` address
+  shaped like a page, such as `/api/tags`. Rewrites in `next.config.ts` now send
+  any unsupported first segment to the site's own 404 page, in English, before
+  `[lang]` can match it.
+  This includes icons and share images under an unsupported first segment, such
+  as `/api/icon`, which used to return an image. Real API routes are unchanged.
+- **`/ja/…` and `/en/…` addresses that match no route now show the site's own 404
+  page** (#316), still with status 404. Until now, they showed the Next.js
+  default, despite the v1.20.0 entry for #300.
+
 ## [1.20.0] - 2026-11-29
 
 **HoloSphere is rebuilt around songs and their artwork** (Epic #287). Search

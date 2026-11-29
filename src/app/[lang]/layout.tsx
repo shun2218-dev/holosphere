@@ -102,8 +102,9 @@ export default async function RootLayout({
   params,
 }: Readonly<{ children: React.ReactNode } & LangParams>) {
   const { lang } = await params;
-  // An unsupported `[lang]` (anything the proxy didn't route to en/ja) 404s
-  // instead of rendering an untranslated shell.
+  // `next.config.ts` sends an unsupported `[lang]` to the 404 page before it gets
+  // here. This is only a backstop, and it returns a 500, not a 404: Next renders
+  // `not-found.tsx` inside this layout, which throws again (#316).
   if (!isLocale(lang)) notFound();
   const dict = await getDictionary(lang);
 
