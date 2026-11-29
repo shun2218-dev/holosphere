@@ -16,7 +16,7 @@ import { fillTemplate } from '@/utils/template';
  *   tested): first/last/±1 around the current page with ellipsis gaps.
  * - The current page is a non-link with `aria-current="page"`; ends render
  *   disabled text instead of dead links.
- * - A status line ("Page 2 of 14 · 322 songs") states the whole-result count —
+ * - A status line ("Page 2 of 14, 322 results") states the whole-result count —
  *   a catalog fact, not a talent comparison.
  */
 export type MusicPaginationLabels = Dictionary['music']['pagination'];
@@ -48,7 +48,7 @@ export const DEFAULT_LABELS: MusicPaginationLabels = {
   previous: 'Previous',
   next: 'Next',
   pageAria: 'Page {page}',
-  status: 'Page {page} of {total} · {count} songs',
+  status: 'Page {page} of {total}, {count} results',
 };
 
 const CHIP_BASE =

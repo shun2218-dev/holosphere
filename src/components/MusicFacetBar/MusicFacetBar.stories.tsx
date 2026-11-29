@@ -47,14 +47,14 @@ export const Default: Story = {
     );
     // The normally-hidden slices advertise their +N deltas.
     await expect(canvas.getByTestId('facet-shorts-include')).toHaveTextContent(
-      'Include Shorts (+1,200)',
+      'Include Shorts +1,200',
     );
     await expect(canvas.getByTestId('facet-karaoke')).toHaveTextContent(
-      'Include karaoke lives (+480)',
+      'Include karaoke lives +480',
     );
-    // Nothing is selected; Clear all is still present.
+    // Nothing is selected, so there is nothing to clear.
     await expect(canvasElement.querySelectorAll('[aria-current="true"]').length).toBe(0);
-    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute('href', '/en/music');
+    await expect(canvas.queryByTestId('facet-clear-all')).toBeNull();
   },
 };
 
@@ -85,9 +85,10 @@ export const SelectedFilters: Story = {
   },
 };
 
-/** Edge case: an empty slice — every count 0, "+0" deltas still render honestly. */
+/** Edge case: choices with no results are hidden, but a selected one can be removed. */
 export const EdgeCaseZeroCounts: Story = {
   args: {
+    filter: { type: 'cover' },
     counts: {
       type: { cover: 0, original: 0 },
       mode: { solo: 0, collab: 0 },
@@ -99,10 +100,20 @@ export const EdgeCaseZeroCounts: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('facet-type-cover')).toHaveTextContent('Covers (0)');
-    await expect(canvas.getByTestId('facet-shorts-include')).toHaveTextContent(
-      'Include Shorts (+0)',
-    );
+    await expect(canvas.getByTestId('facet-type-cover')).toHaveTextContent('Covers 0');
+    await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute('href', '/en/music');
+    await expect(canvas.queryByTestId('facet-type-original')).toBeNull();
+    await expect(canvas.queryByTestId('facet-shorts-include')).toBeNull();
+    // A group with nothing to choose leaves no empty list behind.
+    await expect(canvas.queryByRole('list', { name: 'Branch' })).toBeNull();
+  },
+};
+
+/** Nothing to choose, e.g. a search without results: no empty bar. */
+export const Empty: Story = {
+  args: { counts: EdgeCaseZeroCounts.args?.counts },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('music-facet-bar')).toBeNull();
   },
 };
 
@@ -112,11 +123,11 @@ export const Localized: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const karaoke = canvas.getByTestId('facet-karaoke');
-    await expect(karaoke).toHaveTextContent('歌枠ライブも含める (+480)');
+    await expect(karaoke).toHaveTextContent('歌枠も ＋480');
     await expect(karaoke).toHaveAttribute('aria-current', 'true');
     // Toggling the active karaoke chip off returns to the bare catalog.
     await expect(karaoke).toHaveAttribute('href', '/ja/music');
-    await expect(canvas.getByTestId('facet-clear-all')).toHaveTextContent('すべてクリア');
+    await expect(canvas.getByTestId('facet-clear-all')).toHaveTextContent('絞り込みを外す');
   },
 };
 
@@ -126,12 +137,12 @@ export const Localized: Story = {
  * single-talent page). The URL grammar itself is unchanged.
  */
 export const TalentScoped: Story = {
-  args: { basePath: '/en/talents/sora/music', showBranch: false },
+  args: { basePath: '/en/talents/sora/music', showBranch: false, filter: { mode: 'solo' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute(
       'href',
-      '/en/talents/sora/music?type=cover',
+      '/en/talents/sora/music?type=cover&mode=solo',
     );
     await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
       'href',

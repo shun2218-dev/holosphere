@@ -26,7 +26,7 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
 const VIDEOS: VideoCardData[] = [
   makeVideo({ id: 'grid0001', songKey: 'フォニイ', coverCount: 4 }),
   makeVideo({ id: 'grid0002', kind: 'original', talentName: 'Gawr Gura', talentColor: '#5f8cff' }),
-  makeVideo({ id: 'grid0003', likeCount: null, commentCount: null }),
+  makeVideo({ id: 'grid0003', viewCount: null, likeCount: null, commentCount: null }),
   makeVideo({ id: 'grid0004' }),
   makeVideo({ id: 'grid0005' }),
   makeVideo({ id: 'grid0006' }),
@@ -61,7 +61,7 @@ export const Default: Story = {
     // No ranking UI: no element renders a "#1"-style position marker.
     await expect(canvas.queryByText(/^#\d+$/)).not.toBeInTheDocument();
     // The hidden-count card renders "—" for withheld likes (never 0).
-    await expect(canvas.getByTestId('video-card-likes-grid0003')).toHaveTextContent('—');
+    await expect(canvas.getByTestId('video-card-views-grid0003')).toHaveTextContent('—');
   },
 };
 
