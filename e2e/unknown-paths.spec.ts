@@ -14,6 +14,8 @@ const UNSUPPORTED_LANG = [
   '/apix/tags',
   '/api',
   '/api/no-such',
+  // A metadata image, which used to be drawn for any first segment.
+  '/api/icon',
   '/api/tags',
   '/api/tags/foo',
   '/api/music',
@@ -47,8 +49,6 @@ test.describe('Unknown URLs', () => {
       test(`${path} is a 404 with the site's own page`, async ({ page, request }) => {
         const get = await request.get(path, { maxRedirects: 0 });
         expect(get.status()).toBe(404);
-        // The HTML itself must have the page, not just the hydrated result.
-        expect(await get.text()).toContain(heading);
         expect((await request.head(path, { maxRedirects: 0 })).status()).toBe(404);
 
         await page.goto(path);
@@ -58,6 +58,26 @@ test.describe('Unknown URLs', () => {
         await expect(page.getByRole('link', { name: home })).toHaveAttribute('href', `/${lang}`);
       });
     }
+  }
+
+  for (const [lang, heading] of [
+    ['ja', 'ページが見つかりません。'],
+    ['en', 'This page could not be found.'],
+  ]) {
+    // The HTML itself must show the page. Text in an inline script doesn't count.
+    test(`/${lang}/no-such-page shows the page without JavaScript`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+      try {
+        const page = await context.newPage();
+        await page.goto(`/${lang}/no-such-page`);
+        await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
   }
 
   test('an unknown build asset is still a 404', async ({ request }) => {
