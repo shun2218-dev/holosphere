@@ -120,7 +120,7 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
           );
         })}
       </div>
-      <p className="mt-5 text-[13px] text-muted" data-testid="direction-note">
+      <p className="mt-5 text-pretty text-[13px] text-muted" data-testid="direction-note">
         {fillTemplate(labels.note, { year: latestYear, date: until })}
         {hasGap ? ` ${labels.gap}` : null}
       </p>
