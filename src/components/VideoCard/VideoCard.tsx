@@ -4,8 +4,8 @@ import {
   AnniversaryBadges,
   type AnniversaryLabels,
 } from '@/components/AnniversaryBadges/AnniversaryBadges';
-import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
+import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import { songHubHref } from '@/domain/song/song-url';
 import { musicTalentPath } from '@/domain/talent/talent-url';
@@ -18,7 +18,7 @@ import { fillTemplate } from '@/utils/template';
 
 /**
  * One **video** in the catalog (issue #155) — a pure Server Component; the only
- * client JS underneath is the thumbnail's `onError` fallback.
+ * client JS underneath is the picture's fallback. A row on phones, a card from `md`.
  *
  * Named `SongCard` until the OOUI restructure, which is exactly backwards: the
  * card carries a video id, a duration and a view count, and links out to one
@@ -27,12 +27,11 @@ import { fillTemplate } from '@/utils/template';
  * different objects and must not share a name).
  *
  * Truthfulness / a11y guardrails:
- *   - **NULL is "—", never 0 (hard gate).** A hidden like/comment count renders
+ *   - **NULL is "—", never 0 (hard gate).** A hidden view count renders
  *     an em-dash with a screen-reader note, so absence can never read as zero.
  *   - **One accessible name per video.** The thumbnail + title share a single
  *     external link whose name is the title; the image stays `alt=""`.
- *   - **Type badge is color + text** (cover=sky, original=amber) — never color
- *     alone.
+ *   - **The kind is plain text**, never a colour.
  *   - The song-hub link renders only with a non-empty `songKey` AND ≥2 videos
  *     sharing it (a lone cover has nothing to cross-navigate to). No graduation
  *     labels, no rankings.
@@ -189,6 +188,9 @@ export function MusicStat({
   );
 }
 
+const CARD_LINK =
+  'inline-flex min-h-8 items-center underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+
 export function VideoCard({
   video,
   locale = 'en',
@@ -201,68 +203,35 @@ export function VideoCard({
 
   return (
     <article
-      className={cn(
-        'group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:border-white/20 motion-reduce:transition-none',
-        className,
-      )}
+      className={cn('relative min-h-[84px] pl-[162px] md:min-h-0 md:pl-0', className)}
       data-testid={`video-card-${video.id}`}
     >
-      {/* Single external link = thumbnail + title → one accessible name (the title). */}
+      {/* Single external link = picture + title → one accessible name (the title). */}
       <a
         href={`https://www.youtube.com/watch?v=${video.id}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex flex-col"
+        className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
         data-testid={`video-card-link-${video.id}`}
       >
-        <MusicThumbnail videoId={video.id} accentColor={video.talentColor} priority={priority} />
-        <h3 className="line-clamp-2 px-3 pt-2.5 text-sm font-semibold leading-snug text-white/90 group-hover:text-white">
+        <span className="absolute top-0 left-0 block w-[148px] md:static md:w-auto">
+          <VideoArt
+            videoId={video.id}
+            shape="wide"
+            accentColor={video.talentColor}
+            eager={priority}
+          />
+        </span>
+        <h3 className="line-clamp-2 font-medium text-[15px] leading-normal transition-colors group-hover:text-accent motion-reduce:transition-none md:mt-3">
           {video.title}
         </h3>
       </a>
 
-      <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3 pt-2">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span
-            className={cn(
-              'inline-flex items-center rounded-control px-2 py-0.5 font-medium',
-              KIND_BADGE[video.kind],
-            )}
-            data-testid={`video-card-kind-${video.id}`}
-          >
-            {labels[video.kind]}
-          </span>
-          <span className="text-muted">
-            {formatMusicDate(video.startedAt, locale)}
-            <span aria-hidden="true"> · </span>
-            {formatMinutes(video.durationMin)}
-          </span>
-        </p>
-
-        {video.badges && video.badges.length > 0 && (
-          <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
-        )}
-
-        <p className="flex items-center gap-1.5 text-xs text-muted">
-          <span
-            aria-hidden="true"
-            className="inline-block h-2 w-2 shrink-0 rounded-full"
-            style={{ backgroundColor: video.talentColor }}
-          />
-          {video.talentId ? (
-            <Link
-              href={musicTalentPath(locale, video.talentId)}
-              className="truncate underline-offset-2 hover:text-white hover:underline"
-              data-testid={`video-card-talent-${video.id}`}
-            >
-              {video.talentName}
-            </Link>
-          ) : (
-            <span className="truncate">{video.talentName}</span>
-          )}
-        </p>
-
-        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+      <div className="mt-1 flex flex-col text-[13px] text-muted">
+        <p className="flex flex-wrap gap-x-2.5 tabular-nums">
+          <span data-testid={`video-card-kind-${video.id}`}>{labels[video.kind]}</span>
+          <span>{formatMusicDate(video.startedAt, locale)}</span>
+          <span>{formatMinutes(video.durationMin)}</span>
           <MusicStat
             icon="views"
             label={labels.views}
@@ -271,34 +240,33 @@ export function VideoCard({
             locale={locale}
             testId={`video-card-views-${video.id}`}
           />
-          <MusicStat
-            icon="likes"
-            label={labels.likes}
-            value={video.likeCount}
-            hiddenLabel={labels.statHidden}
-            locale={locale}
-            testId={`video-card-likes-${video.id}`}
-          />
-          <MusicStat
-            icon="comments"
-            label={labels.comments}
-            value={video.commentCount}
-            hiddenLabel={labels.statHidden}
-            locale={locale}
-            testId={`video-card-comments-${video.id}`}
-          />
         </p>
 
-        {showHubLink && video.songKey && (
-          <p className="mt-auto pt-1">
+        <p className="flex flex-wrap items-center gap-x-4">
+          {video.talentId ? (
+            <Link
+              href={musicTalentPath(locale, video.talentId)}
+              className={CARD_LINK}
+              data-testid={`video-card-talent-${video.id}`}
+            >
+              {video.talentName}
+            </Link>
+          ) : (
+            <span className="py-1">{video.talentName}</span>
+          )}
+          {showHubLink && video.songKey ? (
             <Link
               href={songHubHref(locale, video.songKey)}
-              className="text-xs font-medium text-accent hover:text-ink hover:underline"
+              className={CARD_LINK}
               data-testid={`video-card-hub-${video.id}`}
             >
               {fillTemplate(labels.otherCovers, { count: video.coverCount })}
             </Link>
-          </p>
+          ) : null}
+        </p>
+
+        {video.badges && video.badges.length > 0 && (
+          <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
         )}
       </div>
     </article>

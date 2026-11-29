@@ -83,7 +83,7 @@ export const Localized: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('ミュージック')).toBeVisible();
+    await expect(canvas.getByText('楽曲')).toBeVisible();
     await expect(canvas.getByText('曲を歌唱')).toBeVisible();
     await expect(canvas.getByText(/すべての楽曲を見る/)).toBeVisible();
   },

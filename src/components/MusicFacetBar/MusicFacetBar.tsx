@@ -25,7 +25,9 @@ import { fillTemplate } from '@/utils/template';
  *   - Counts come precomputed from `buildFacetCounts`: type/mode/branch chips
  *     show "(N)" result counts; the Shorts/karaoke inclusion toggles show the
  *     "+N" *delta* those normally-hidden slices would add.
- *   - "Clear all" is always rendered; it drops every facet but keeps the search
+ *   - A choice that would give no results is hidden, unless it is selected (so it
+ *     can always be removed). With nothing to choose, the whole bar is hidden.
+ *   - "Clear all" appears once something is selected; it drops every facet but keeps the search
  *     text (clearing the query belongs to the search box).
  */
 export type MusicFacetBarLabels = Dictionary['music']['facets'];
@@ -62,9 +64,10 @@ export const DEFAULT_LABELS: MusicFacetBarLabels = {
   modeSolo: 'Solo',
   modeCollab: 'Collab',
   shortsOnly: 'Shorts only',
-  shortsInclude: 'Include Shorts (+{count})',
-  karaokeInclude: 'Include karaoke lives (+{count})',
-  withCount: '{label} ({count})',
+  shortsInclude: 'Include Shorts +{count}',
+  karaokeInclude: 'Include karaoke lives +{count}',
+  withCount: '{label} {count}',
+  bothInclude: 'Include karaoke Shorts +{count}',
   selectedHint: 'Selected — select again to remove',
   clearAll: 'Clear all filters',
 };
@@ -72,6 +75,8 @@ export const DEFAULT_LABELS: MusicFacetBarLabels = {
 interface ChipSpec {
   key: string;
   label: string;
+  /** Results this choice gives; a choice with none is hidden unless selected. */
+  count: number;
   selected: boolean;
   /** The filter state this chip navigates to (page implicitly reset to 1). */
   target: MusicFilter;
@@ -102,10 +107,8 @@ export function FacetChip({
       aria-current={selected ? 'true' : undefined}
       data-testid={testId}
       className={cn(
-        'inline-flex items-center gap-1 rounded-control border px-3 py-1 text-sm transition motion-reduce:transition-none',
-        selected
-          ? 'border-accent/60 bg-accent/15 font-medium text-accent'
-          : 'border-white/10 bg-white/5 text-muted hover:border-white/25 hover:text-white',
+        'inline-flex min-h-11 items-center gap-1.5 rounded-control px-4 text-sm tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 motion-reduce:transition-none',
+        selected ? 'bg-accent font-medium text-on-accent' : 'bg-inset text-ink hover:text-accent',
       )}
     >
       {selected && (
@@ -142,12 +145,14 @@ export function MusicFacetBar({
         {
           key: 'type-cover',
           label: withCount(labels.typeCover, counts.type.cover),
+          count: counts.type.cover,
           selected: filter.type === 'cover',
           target: { ...filter, type: filter.type === 'cover' ? undefined : 'cover' },
         },
         {
           key: 'type-original',
           label: withCount(labels.typeOriginal, counts.type.original),
+          count: counts.type.original,
           selected: filter.type === 'original',
           target: { ...filter, type: filter.type === 'original' ? undefined : 'original' },
         },
@@ -160,12 +165,14 @@ export function MusicFacetBar({
         {
           key: 'mode-solo',
           label: withCount(labels.modeSolo, counts.mode.solo),
+          count: counts.mode.solo,
           selected: filter.mode === 'solo',
           target: { ...filter, mode: filter.mode === 'solo' ? undefined : 'solo' },
         },
         {
           key: 'mode-collab',
           label: withCount(labels.modeCollab, counts.mode.collab),
+          count: counts.mode.collab,
           selected: filter.mode === 'collab',
           target: { ...filter, mode: filter.mode === 'collab' ? undefined : 'collab' },
         },
@@ -180,6 +187,7 @@ export function MusicFacetBar({
             chips: BRANCHES.map((branch) => ({
               key: `branch-${branch.toLowerCase()}`,
               label: withCount(BRANCH_LABELS[branch], counts.branch[branch]),
+              count: counts.branch[branch],
               selected: filter.branch === branch,
               target: { ...filter, branch: filter.branch === branch ? undefined : branch },
             })),
@@ -195,12 +203,14 @@ export function MusicFacetBar({
           label: fillTemplate(labels.shortsInclude, {
             count: formatCount(counts.shortsAdditional),
           }),
+          count: counts.shortsAdditional,
           selected: filter.shorts === 'include',
           target: { ...filter, shorts: filter.shorts === 'include' ? undefined : 'include' },
         },
         {
           key: 'shorts-only',
           label: withCount(labels.shortsOnly, counts.shortsOnly),
+          count: counts.shortsOnly,
           selected: filter.shorts === 'only',
           target: { ...filter, shorts: filter.shorts === 'only' ? undefined : 'only' },
         },
@@ -209,17 +219,37 @@ export function MusicFacetBar({
           label: fillTemplate(labels.karaokeInclude, {
             count: formatCount(counts.karaokeAdditional),
           }),
+          count: counts.karaokeAdditional,
           selected: filter.karaoke === true,
           target: { ...filter, karaoke: filter.karaoke ? undefined : true },
+        },
+        {
+          // Only when neither choice above would reveal anything by itself.
+          key: 'both',
+          label: fillTemplate(labels.bothInclude, { count: formatCount(counts.bothAdditional) }),
+          count:
+            counts.shortsAdditional === 0 && counts.karaokeAdditional === 0
+              ? counts.bothAdditional
+              : 0,
+          selected: false,
+          target: { ...filter, shorts: 'include', karaoke: true },
         },
       ],
     },
   ];
 
+  const shown = groups
+    .map((group) => ({
+      ...group,
+      chips: group.chips.filter((chip) => chip.count > 0 || chip.selected),
+    }))
+    .filter((group) => group.chips.length > 0);
+  if (shown.length === 0) return null;
+
   return (
     <nav aria-label={labels.filtersAria} className={className} data-testid="music-facet-bar">
-      <div className="flex flex-col gap-2">
-        {groups.map((group) => (
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {shown.map((group) => (
           <ul key={group.key} className="flex flex-wrap items-center gap-2" aria-label={group.name}>
             {group.chips.map((chip) => (
               <li key={chip.key}>
@@ -233,20 +263,17 @@ export function MusicFacetBar({
                 </FacetChip>
               </li>
             ))}
-            {/* "Clear all" lives on the last row, always visible. */}
-            {group.key === 'extras' && (
-              <li>
-                <Link
-                  href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
-                  className="inline-flex items-center rounded-control px-3 py-1 text-sm text-muted underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
-                  data-testid="facet-clear-all"
-                >
-                  {labels.clearAll}
-                </Link>
-              </li>
-            )}
           </ul>
         ))}
+        {groups.some((group) => group.chips.some((chip) => chip.selected)) ? (
+          <Link
+            href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
+            className="inline-flex min-h-11 items-center px-2 text-sm underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            data-testid="facet-clear-all"
+          >
+            {labels.clearAll}
+          </Link>
+        ) : null}
       </div>
     </nav>
   );

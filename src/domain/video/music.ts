@@ -474,6 +474,11 @@ export interface MusicFacetCounts {
   shortsAdditional: number;
   /** How many more items appear when karaoke lives are included. */
   karaokeAdditional: number;
+  /**
+   * How many more items appear only when Shorts *and* karaoke lives are both
+   * included: karaoke Shorts, which neither choice reveals by itself.
+   */
+  bothAdditional: number;
 }
 
 /**
@@ -498,6 +503,7 @@ export function buildFacetCounts(
     shortsOnly: 0,
     shortsAdditional: 0,
     karaokeAdditional: 0,
+    bothAdditional: 0,
   };
 
   for (const video of videos) {
@@ -518,7 +524,12 @@ export function buildFacetCounts(
       Number(branchFails) +
       Number(shortsFails) +
       Number(karaokeFails);
-    if (failures > 1 || !matchesQuery(video)) continue;
+    const bothHidden = failures === 2 && short && shortsFails && karaokeFails;
+    if ((failures > 1 && !bothHidden) || !matchesQuery(video)) continue;
+    if (bothHidden) {
+      counts.bothAdditional += 1;
+      continue;
+    }
 
     const passesAll = failures === 0;
     if (kind && (passesAll || typeFails)) counts.type[kind] += 1;

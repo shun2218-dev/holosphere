@@ -85,11 +85,12 @@
       "modeSolo": "Solo",
       "modeCollab": "Collab",
       "shortsOnly": "Shorts only",
-      "shortsInclude": "Include Shorts (+{count})",
-      "karaokeInclude": "Include karaoke lives (+{count})",
-      "withCount": "{label} ({count})",
+      "shortsInclude": "Include Shorts +{count}",
+      "karaokeInclude": "Include karaoke lives +{count}",
+      "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
-      "clearAll": "Clear all filters"
+      "clearAll": "Clear all filters",
+      "bothInclude": "Include karaoke Shorts +{count}"
     },
     "card": {
       "cover": "Cover",
@@ -107,8 +108,8 @@
       "viewMilestone": "{value}+ views"
     },
     "grid": {
-      "emptyTitle": "No songs match this view — yet.",
-      "emptyBody": "Every filter tells a different story. Try widening the view:",
+      "emptyTitle": "No videos match these filters.",
+      "emptyBody": "Try one of these:",
       "resetAll": "Show the whole catalog",
       "includeShorts": "Include Shorts",
       "includeKaraoke": "Include karaoke lives",
@@ -119,7 +120,7 @@
       "previous": "Previous",
       "next": "Next",
       "pageAria": "Page {page}",
-      "status": "Page {page} of {total} · {count} songs"
+      "status": "Page {page} of {total}, {count} results"
     },
     "footer": {
       "dataAsOf": "Data as of {date}",
@@ -193,20 +194,27 @@
     },
     "rising": {
       "heading": "Now Rising: Music",
-      "sub": "Songs gaining the most views lately — measured only against themselves, since tracking began.",
-      "empty": "Nothing’s taking off just yet — momentum appears here as fresh view counts roll in.",
+      "sub": "Views gained over up to 7 days, ending at each song’s latest reading",
+      "empty": "No song gained views in this period.",
       "listAria": "Songs rising fastest in views",
       "viewsGained": "{count} views",
       "since": "Tracking since {date}"
     },
     "passedDown": {
       "heading": "Passed down",
-      "sub": "The songs hololive keeps singing — ordered only by how widely they’ve been covered, never by who sang them.",
-      "empty": "No song has been covered more than once yet — a song’s lineage appears here as covers accumulate.",
+      "sub": "Most videos first. Names are the first three to post",
+      "empty": "No song has two or more videos yet.",
       "listAria": "The most-covered songs",
-      "versions": "{count} versions",
-      "singers": "{count} singers",
+      "versions": "Videos: {count}",
+      "singers": "talents: {count}",
       "moreSingers": "+{count}"
+    },
+    "results": {
+      "videos": "Videos {count}",
+      "songSummary": "Videos: {videos}, talents: {talents}",
+      "songFirst": "First: {name}, {date}",
+      "otherSongs": "Other songs",
+      "talents": "Talents"
     }
   },
   "analytics": {

@@ -512,6 +512,16 @@ describe('buildFacetCounts', () => {
     expect(counts.karaokeAdditional).toBe(1);
   });
 
+  it('counts karaoke Shorts apart, because neither choice reveals them', () => {
+    const both = makeVideo({ tags: ['cover', 'singing_stream', 'shorts'], durationMin: 1 });
+    const counts = buildFacetCounts([cover, both], {}, roster);
+    expect([counts.shortsAdditional, counts.karaokeAdditional, counts.bothAdditional]).toEqual([
+      0, 0, 1,
+    ]);
+    const on = { shorts: 'include', karaoke: true } as const;
+    expect(filterMusicItems([cover, both], on, roster)).toEqual([cover, both]);
+  });
+
   it('keeps the other active facets applied while counting one dimension', () => {
     const counts = buildFacetCounts(all, { type: 'cover' }, roster);
     // With type=cover held, the original video never enters any count.
@@ -566,6 +576,14 @@ describe('buildFacetCounts', () => {
         shortsOnly: count({ shorts: 'only' }),
         shortsAdditional: Math.max(0, count({ shorts: 'include' }) - count({ shorts: 'exclude' })),
         karaokeAdditional: Math.max(0, count({ karaoke: true }) - count({ karaoke: false })),
+        // Inclusion-exclusion: what both reveal beyond what each reveals alone.
+        bothAdditional:
+          filter.shorts || filter.karaoke
+            ? 0
+            : count({ shorts: 'include', karaoke: true }) -
+              count({ shorts: 'include' }) -
+              count({ karaoke: true }) +
+              count({}),
       };
     };
 
