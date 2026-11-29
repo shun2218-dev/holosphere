@@ -38,7 +38,6 @@ import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
 import { buildDevotionTrend } from '@/domain/talent/devotion';
-import { buildDirection } from '@/domain/talent/direction';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
@@ -371,14 +370,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     getTalentRecentStreams(talentId),
   ]);
   if (!data) notFound();
-  const { profile, hostedTrends, latestAt } = data;
+  const { profile, hostedTrends, direction } = data;
   const talent = profile.talent;
 
   const art =
     music.art.length > 0
       ? music.art
       : recent.slice(0, 1).map((video) => ({ videoId: video.id, vertical: isShorts(video) }));
-  const direction = latestAt ? buildDirection(hostedTrends.year.buckets, latestAt) : null;
   const hasSongLists = music.top.length > 0 || music.originals.length > 0;
   const songsNote = music.statsSince
     ? fillTemplate(t.songsNote, {
@@ -439,14 +437,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
         {direction || hasSongLists ? (
           <div className="mt-3 mb-8 flex flex-col gap-16 lg:mt-8">
-            {latestAt ? (
-              <TalentDirection
-                direction={direction}
-                latestAt={latestAt}
-                locale={locale}
-                labels={t.direction}
-              />
-            ) : null}
+            <TalentDirection direction={direction} locale={locale} labels={t.direction} />
             <TalentSongs
               id="top-songs"
               heading={t.topSongs}

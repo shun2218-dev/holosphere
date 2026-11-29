@@ -4,6 +4,7 @@ import { and, arrayOverlaps, asc, desc, eq, gte, inArray, or } from 'drizzle-orm
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
+import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
@@ -133,8 +134,8 @@ export interface TalentHostedTrends {
 export interface TalentPageData {
   profile: TalentProfile;
   hostedTrends: TalentHostedTrends;
-  /** Their latest hosted video, ISO-8601. Null when they have none. */
-  latestAt: string | null;
+  /** Built from hosted videos only. Null when no year has enough of them. */
+  direction: TalentDirection | null;
 }
 
 /**
@@ -246,7 +247,12 @@ export async function getTalentPageData(
     year: buildCategoryTrends(hostedStreams, 'year'),
   };
 
-  return { profile, hostedTrends, latestAt: hostedStreams.at(-1)?.startedAt ?? null };
+  const direction = buildDirection(
+    hostedTrends.year.buckets,
+    hostedStreams.map((stream) => stream.startedAt),
+  );
+
+  return { profile, hostedTrends, direction };
 }
 
 /**

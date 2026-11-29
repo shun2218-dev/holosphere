@@ -66,6 +66,12 @@ test.describe('Talent music sub-view', () => {
     await expect(page).toHaveURL(/\/en\/talents\/sora\/music$/);
   });
 
+  test('an old branch filter, which has no chip here, can be cleared', async ({ page }) => {
+    await page.goto('/en/talents/sora/music?q=phony&branch=en');
+    await page.getByTestId('facet-clear-all').click();
+    await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?q=phony$/);
+  });
+
   test('the old /music/talents/[id] address still resolves, keeping its view state', async ({
     page,
   }) => {

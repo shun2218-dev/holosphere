@@ -42,8 +42,10 @@ export interface DirectionRow {
 }
 
 export interface TalentDirection {
-  /** Every year from the first with any data to the latest. */
+  /** Every year from the first with any data to the newest with enough videos. */
   years: number[];
+  /** The newest video in the last of `years`, ISO-8601: how far that year's data goes. */
+  latestAt: string;
   rows: DirectionRow[];
   /** "The share of `group` is the highest since `since`", when that is clear. */
   highest: { group: DirectionGroup; since: number } | null;
@@ -54,18 +56,25 @@ const countOf = (bucket: CategoryTrendBucket, group: DirectionGroup) =>
 
 /**
  * @param yearly The talent's own videos per year (`buildCategoryTrends(…, 'year')`).
- * @param latestAt When their latest video was posted, ISO-8601.
- * @returns Null when the latest year has too few videos to describe.
+ * @param postedAt When each of those videos was posted, ISO-8601 in UTC, in any order.
+ * @returns Null when no year has enough videos to describe.
  */
 export function buildDirection(
   yearly: readonly CategoryTrendBucket[],
-  latestAt: string,
+  postedAt: readonly string[],
 ): TalentDirection | null {
   const buckets = new Map(yearly.map((bucket) => [Number(bucket.key), bucket]));
-  if (buckets.size === 0) return null;
   const first = Math.min(...buckets.keys());
-  const last = Math.max(...buckets.keys());
-  if ((buckets.get(last)?.total ?? 0) < MIN_SHARE) return null;
+  // A new year starts with few videos, so stop at the newest year with enough.
+  const last = Math.max(
+    ...yearly.filter((bucket) => bucket.total >= MIN_SHARE).map((bucket) => Number(bucket.key)),
+  );
+  // Later years aren't shown, so their videos must not date this one.
+  const latestAt = postedAt
+    .filter((at) => new Date(at).getUTCFullYear() === last)
+    .reduce((a, b) => (b > a ? b : a), '');
+  // Also when no year has enough: `last` is then -Infinity, which no video matches.
+  if (!latestAt) return null;
 
   const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const shareIn = (year: number, group: DirectionGroup): number | null => {
@@ -79,9 +88,11 @@ export function buildDirection(
     return { group, shares, max: Math.max(0, ...shares.map((share) => share ?? 0)) };
   }).filter((row) => row.max > 0);
 
-  return { years, rows, highest: findHighest() };
+  return { years, latestAt, rows, highest: findHighest() };
 
   function findHighest(): TalentDirection['highest'] {
+    // "From `since` on" would include later years, which have too few videos to compare.
+    if (Math.max(...buckets.keys()) > last) return null;
     // Unbroken years back from the latest, so "since" skips nothing.
     const past: CategoryTrendBucket[] = [];
     for (let year = last - 1; ; year -= 1) {
@@ -93,11 +104,13 @@ export function buildDirection(
     const latest = buckets.get(last);
     const month = new Date(latestAt).getUTCMonth() + 1;
     if (!latest || latest.total < MIN_COMPARE || last - since + 1 < MIN_YEARS) return null;
-    if (new Date(latestAt).getUTCFullYear() !== last || month < MIN_MONTH) return null;
+    if (month < MIN_MONTH) return null;
 
     for (const group of DIRECTION_GROUPS) {
       // "Other" mixes unrelated things, so a high share of it says nothing.
-      if (group === 'other' || countOf(latest, group) < MIN_KIND) continue;
+      // Shorts are counted by tag, and only when it is the video's first category tag.
+      // Many real Shorts have no such tag, so their share can't back a claim like this.
+      if (group === 'other' || group === 'shorts' || countOf(latest, group) < MIN_KIND) continue;
       // a/b − c/d ≥ MIN_LEAD/100, multiplied out: in whole numbers, so that a lead of
       // exactly MIN_LEAD isn't lost to rounding.
       const now = countOf(latest, group);

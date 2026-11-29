@@ -79,9 +79,15 @@ uses the site's. Only the colours change, never the type, layout or logo.
 - Accent text isn't readable on lighter surfaces such as `bg-inset` chips. Use
   `ink` or `muted` there, including on hover.
 - The direction section compares a talent only with their own past, shows years
-  with fewer than 10 videos as gaps, and is hidden when the latest year has fewer
-  than 10. How far the latest year goes is right under the heading, and 0% is a
-  ring, never a bar.
+  with fewer than 10 videos as gaps, and ends at the newest year with at least 10.
+  Later years aren't shown; with no such year, the section is hidden. The date of
+  the last shown year's newest video is right under the heading, and 0% is a ring,
+  never a bar.
+- Its heading never says that Shorts or "other" are at their highest: tags miss many
+  Shorts, and "other" mixes unrelated kinds. It says nothing about a highest share
+  while there is a later year that isn't shown.
+- On the music view, "Clear all filters" shows whenever the URL filters the videos,
+  even without a chip for it (`?branch=`). It keeps the search text.
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
 

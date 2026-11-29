@@ -22,8 +22,8 @@ const meta = {
   args: {
     locale: 'ja',
     labels: ja.talent.direction,
-    latestAt: '2026-10-25T12:00:00.000Z',
     direction: {
+      latestAt: '2026-10-25T12:00:00.000Z',
       years: [2023, 2024, 2025, 2026],
       highest: { group: 'music', since: 2023 },
       rows: [
@@ -66,6 +66,52 @@ export const Populated: Story = {
   },
 };
 
+/** The English heading compares with every year from the first one compared. */
+export const English: Story = {
+  args: { locale: 'en', labels: en.talent.direction },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('heading')).toHaveTextContent(
+      'Song and dance in 2026: a higher share than in any other year from 2023 on',
+    );
+  },
+};
+
+/** Early January 2027, with fewer than 10 videos so far: it still ends at 2026. */
+export const EarlyJanuary: Story = {
+  args: {
+    direction: {
+      years: [2023, 2024, 2025, 2026],
+      latestAt: '2026-12-30T12:00:00.000Z',
+      highest: null,
+      rows: [
+        row('music', [6.3, 6.3, 3.5, 7.9]),
+        row('game', [73.5, 57.6, 68.4, 58.9]),
+        row('chatting', [7.1, 9.4, 9.4, 11.8]),
+        row('shorts', [5.1, 14.3, 5.2, 6.8]),
+        row('other', [7.9, 12.5, 13.6, 14.6]),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading')).toHaveTextContent('2026年の動画の内訳');
+    await expect(canvas.getByTestId('direction-until')).toHaveTextContent(
+      '2026年は12月30日の動画まで',
+    );
+    await expect(canvas.queryByText(/2027/)).toBeNull();
+  },
+};
+
+/** The same in English. */
+export const EarlyJanuaryEnglish: Story = {
+  args: { ...EarlyJanuary.args, locale: 'en', labels: en.talent.direction },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading')).toHaveTextContent('Videos in 2026, by kind');
+    await expect(canvas.getByTestId('direction-until')).toHaveTextContent('December 30');
+  },
+};
+
 /** No clear change, and a year with too little data: empty, and says why. */
 export const GapAndNoSummary: Story = {
   args: {
@@ -73,13 +119,14 @@ export const GapAndNoSummary: Story = {
     labels: en.talent.direction,
     direction: {
       years: [2024, 2025, 2026],
+      latestAt: '2026-10-25T12:00:00.000Z',
       highest: null,
       rows: [row('game', [80, null, 75]), row('other', [20, null, 25])],
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading')).not.toHaveTextContent('highest');
+    await expect(canvas.getByRole('heading')).toHaveTextContent('Videos in 2026, by kind');
     await expect(
       canvas.getByRole('img', { name: /^Games: .*2025 fewer than 10 videos/ }),
     ).toBeInTheDocument();
@@ -92,6 +139,7 @@ export const SmallZeroAndEmpty: Story = {
   args: {
     direction: {
       years: [2023, 2024, 2025, 2026],
+      latestAt: '2026-10-25T12:00:00.000Z',
       highest: null,
       rows: [row('game', [90, 0.1, null, 80]), row('shorts', [10, 0, null, 0])],
     },
@@ -125,7 +173,12 @@ export const SmallZeroAndEmpty: Story = {
 /** A first year has nothing to compare with. */
 export const SingleYear: Story = {
   args: {
-    direction: { years: [2026], highest: null, rows: [row('game', [100])] },
+    direction: {
+      years: [2026],
+      latestAt: '2026-10-25T12:00:00.000Z',
+      highest: null,
+      rows: [row('game', [100])],
+    },
   },
 };
 
