@@ -89,7 +89,8 @@
       "karaokeInclude": "Include karaoke lives +{count}",
       "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
-      "clearAll": "Clear all filters"
+      "clearAll": "Clear all filters",
+      "bothInclude": "Include karaoke Shorts +{count}"
     },
     "card": {
       "cover": "Cover",
@@ -107,8 +108,8 @@
       "viewMilestone": "{value}+ views"
     },
     "grid": {
-      "emptyTitle": "No songs match this view — yet.",
-      "emptyBody": "Every filter tells a different story. Try widening the view:",
+      "emptyTitle": "No videos match these filters.",
+      "emptyBody": "Try one of these:",
       "resetAll": "Show the whole catalog",
       "includeShorts": "Include Shorts",
       "includeKaraoke": "Include karaoke lives",
@@ -194,7 +195,7 @@
     "rising": {
       "heading": "Now Rising: Music",
       "sub": "Views gained over up to 7 days, ending at each song’s latest reading",
-      "empty": "Not enough view history yet.",
+      "empty": "No song gained views in this period.",
       "listAria": "Songs rising fastest in views",
       "viewsGained": "{count} views",
       "since": "Tracking since {date}"
@@ -210,7 +211,7 @@
     },
     "results": {
       "videos": "Videos {count}",
-      "songSummary": "{videos} videos, {talents} talents singing and dancing",
+      "songSummary": "Videos: {videos}, talents: {talents}",
       "songFirst": "First: {name}, {date}",
       "otherSongs": "Other songs",
       "talents": "Talents"

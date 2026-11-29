@@ -89,7 +89,8 @@
       "karaokeInclude": "歌枠も ＋{count}",
       "withCount": "{label} {count}",
       "selectedHint": "選択中 — もう一度選ぶと解除",
-      "clearAll": "絞り込みを外す"
+      "clearAll": "絞り込みを外す",
+      "bothInclude": "歌枠のShortsも ＋{count}"
     },
     "card": {
       "cover": "歌ってみた",
@@ -107,8 +108,8 @@
       "viewMilestone": "{value}+ 再生"
     },
     "grid": {
-      "emptyTitle": "この条件に合う楽曲はまだ見つかりません。",
-      "emptyBody": "フィルタを少し広げると、新しい一曲に出会えるかもしれません:",
+      "emptyTitle": "この条件に合う動画はありません。",
+      "emptyBody": "条件を変えて探す",
       "resetAll": "カタログ全体を見る",
       "includeShorts": "Shortsも含める",
       "includeKaraoke": "歌枠ライブも含める",
@@ -194,7 +195,7 @@
     "rising": {
       "heading": "今伸びている歌",
       "sub": "各曲の最新の記録までの最大7日間に増えた再生数",
-      "empty": "再生数の記録がまだ足りません。",
+      "empty": "この期間に再生数が増えた曲はありません。",
       "listAria": "再生数が急上昇している曲",
       "viewsGained": "{count} 回再生",
       "since": "{date} から計測"
@@ -210,7 +211,7 @@
     },
     "results": {
       "videos": "動画 {count}本",
-      "songSummary": "{talents}人が歌い、踊った{videos}本",
+      "songSummary": "{talents}人が参加した動画{videos}本",
       "songFirst": "最初は{name}、{date}",
       "otherSongs": "ほかの曲",
       "talents": "タレント"

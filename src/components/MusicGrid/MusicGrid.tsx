@@ -48,8 +48,8 @@ export interface MusicGridProps {
 }
 
 export const DEFAULT_LABELS: MusicGridLabels = {
-  emptyTitle: 'No songs match this view — yet.',
-  emptyBody: 'Every filter tells a different story. Try widening the view:',
+  emptyTitle: 'No videos match these filters.',
+  emptyBody: 'Try one of these:',
   resetAll: 'Show the whole catalog',
   includeShorts: 'Include Shorts',
   includeKaraoke: 'Include karaoke lives',

@@ -35,6 +35,23 @@ describe('searchSongKeys', () => {
     expect(search('phony', (key) => (key === 'phony' ? 'フォニイ' : key))).toEqual(['フォニイ']);
   });
 
+  it('treats hiragana and katakana alike, like the video search', () => {
+    expect(search('ふぉにい')).toEqual(['フォニイ']);
+  });
+
+  it('returns the song a page would show, once, for leftover spellings', () => {
+    const canonicalKey = (key: string) => (key === 'phony' ? 'フォニイ' : key);
+    const counts = new Map([
+      ['phony', 1],
+      ['フォニイ', 8],
+    ]);
+    expect(searchSongKeys('phony', counts, { limit: 5, canonicalKey })).toEqual(['フォニイ']);
+    // Its page would be empty, so it isn't offered.
+    expect(searchSongKeys('phony', new Map([['phony', 1]]), { limit: 5, canonicalKey })).toEqual(
+      [],
+    );
+  });
+
   it('needs the whole name for a single character', () => {
     expect(search('踊')).toEqual(['踊']);
     expect(search('ア')).toEqual([]);

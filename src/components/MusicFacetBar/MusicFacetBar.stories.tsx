@@ -13,6 +13,7 @@ const COUNTS: MusicFacetCounts = {
   shortsOnly: 1200,
   shortsAdditional: 1200,
   karaokeAdditional: 480,
+  bothAdditional: 0,
 };
 
 const meta = {
@@ -96,6 +97,7 @@ export const EdgeCaseZeroCounts: Story = {
       shortsOnly: 0,
       shortsAdditional: 0,
       karaokeAdditional: 0,
+      bothAdditional: 0,
     },
   },
   play: async ({ canvasElement }) => {
@@ -106,6 +108,25 @@ export const EdgeCaseZeroCounts: Story = {
     await expect(canvas.queryByTestId('facet-shorts-include')).toBeNull();
     // A group with nothing to choose leaves no empty list behind.
     await expect(canvas.queryByRole('list', { name: 'Branch' })).toBeNull();
+  },
+};
+
+/** Karaoke Shorts need both choices, so one chip turns both on. */
+export const OnlyKaraokeShortsHidden: Story = {
+  args: {
+    counts: {
+      ...COUNTS,
+      shortsOnly: 0,
+      shortsAdditional: 0,
+      karaokeAdditional: 0,
+      bothAdditional: 1,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('facet-both')).toHaveAttribute(
+      'href',
+      '/en/music?shorts=include&karaoke=1',
+    );
   },
 };
 

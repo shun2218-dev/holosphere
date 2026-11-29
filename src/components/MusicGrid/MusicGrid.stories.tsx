@@ -78,7 +78,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const empty = canvas.getByTestId('music-grid-empty');
-    await expect(empty).toHaveTextContent('No songs match this view — yet.');
+    await expect(empty).toHaveTextContent('No videos match these filters.');
     const shortcuts = canvas.getAllByTestId('music-grid-shortcut');
     await expect(shortcuts.length).toBe(3);
     await expect(shortcuts[1]).toHaveAttribute('href', '/en/music?shorts=include');
@@ -106,7 +106,7 @@ export const Localized: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('music-grid-empty')).toHaveTextContent(
-      'この条件に合う楽曲はまだ見つかりません。',
+      'この条件に合う動画はありません。',
     );
     await expect(canvas.getByTestId('music-grid-shortcut')).toHaveAttribute('href', '/ja/music');
   },

@@ -67,6 +67,7 @@ export const DEFAULT_LABELS: MusicFacetBarLabels = {
   shortsInclude: 'Include Shorts +{count}',
   karaokeInclude: 'Include karaoke lives +{count}',
   withCount: '{label} {count}',
+  bothInclude: 'Include karaoke Shorts +{count}',
   selectedHint: 'Selected — select again to remove',
   clearAll: 'Clear all filters',
 };
@@ -221,6 +222,17 @@ export function MusicFacetBar({
           count: counts.karaokeAdditional,
           selected: filter.karaoke === true,
           target: { ...filter, karaoke: filter.karaoke ? undefined : true },
+        },
+        {
+          // Only when neither choice above would reveal anything by itself.
+          key: 'both',
+          label: fillTemplate(labels.bothInclude, { count: formatCount(counts.bothAdditional) }),
+          count:
+            counts.shortsAdditional === 0 && counts.karaokeAdditional === 0
+              ? counts.bothAdditional
+              : 0,
+          selected: false,
+          target: { ...filter, shorts: 'include', karaoke: true },
         },
       ],
     },

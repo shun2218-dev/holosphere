@@ -7,40 +7,51 @@
  * no extra database read, and no cache entry per search.
  */
 
-import { type MusicVideo, songTagsOf } from '../video/music';
+import { type MusicVideo, normalizeForSearch, songTagsOf } from '../video/music';
 import { songKeyFromTag } from './song-key';
 
-/** Better matches first. `null` means no match. */
-function matchRank(key: string, query: string): 0 | 1 | 2 | null {
-  if (key === query) return 0;
-  // One character matches far too much unless it is the whole name.
-  if ([...query].length < 2) return null;
-  if (key.startsWith(query)) return 1;
-  return key.includes(query) ? 2 : null;
-}
+/** Same folding as the video search, so both find the same spellings. */
+const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
 
 /**
  * Matching song keys: exact, then prefix, then partial. Within each, songs with
  * more videos come first. `canonicalKey` maps known alternative spellings to
- * their song; it is passed in because it lives in the ingestion layer.
+ * their song, as the song page does; it is passed in because it lives in the
+ * ingestion layer. A match is returned as the song its page would show.
  */
 export function searchSongKeys(
   q: string | undefined,
   videoCounts: ReadonlyMap<string, number>,
-  { limit, canonicalKey }: { limit: number; canonicalKey?: (key: string) => string },
+  { limit, canonicalKey = (key) => key }: { limit: number; canonicalKey?: (key: string) => string },
 ): string[] {
   const typed = songKeyFromTag(q ?? '');
   if (typed === '') return [];
-  const query = canonicalKey ? songKeyFromTag(canonicalKey(typed)) : typed;
+  const queries = [...new Set([fold(typed), fold(canonicalKey(typed))])].map((text) => ({
+    text,
+    // One character matches far too much unless it is the whole name.
+    exactOnly: [...text].length < 2,
+  }));
 
-  return [...videoCounts]
-    .flatMap(([key, count]) => {
-      const ranks = [matchRank(key, query), matchRank(key, typed)].filter((r) => r !== null);
-      return ranks.length === 0 ? [] : [{ key, count, rank: Math.min(...ranks) }];
-    })
-    .sort((a, b) => a.rank - b.rank || b.count - a.count || (a.key < b.key ? -1 : 1))
+  const ranks = new Map<string, number>();
+  for (const key of videoCounts.keys()) {
+    const name = fold(key);
+    let rank = Number.POSITIVE_INFINITY;
+    for (const { text, exactOnly } of queries) {
+      if (name === text) rank = 0;
+      else if (exactOnly) continue;
+      else if (name.startsWith(text)) rank = Math.min(rank, 1);
+      else if (name.includes(text)) rank = Math.min(rank, 2);
+    }
+    if (rank === Number.POSITIVE_INFINITY) continue;
+    const song = songKeyFromTag(canonicalKey(key));
+    if (videoCounts.has(song)) ranks.set(song, Math.min(rank, ranks.get(song) ?? rank));
+  }
+
+  const count = (key: string) => videoCounts.get(key) ?? 0;
+  return [...ranks]
+    .sort(([a, rankA], [b, rankB]) => rankA - rankB || count(b) - count(a) || (a < b ? -1 : 1))
     .slice(0, limit)
-    .map((match) => match.key);
+    .map(([key]) => key);
 }
 
 /** Every video of the given songs, in the original order. */

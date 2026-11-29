@@ -17,7 +17,7 @@ const meta = {
     song: {
       title: 'ビビデバ',
       href: '/ja/music/songs/x',
-      summary: '33人が歌い、踊った52本',
+      summary: '33人が参加した動画52本',
       first: '最初は星街すいせい、2024年3月22日',
       art: ART,
     },
@@ -42,6 +42,9 @@ export const Populated: Story = {
       'href',
       '/ja/music/songs/x',
     );
+    // The name is the link's whole accessible name; the counts are its description.
+    const heading = canvas.getByRole('heading', { name: 'ビビデバ' });
+    await expect(canvas.getByRole('link', { name: 'ビビデバ' })).toContainElement(heading);
     await expect(canvas.getByTestId('song-match-others')).toHaveTextContent('ビビデバ2');
   },
 };
