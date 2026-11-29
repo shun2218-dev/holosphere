@@ -21,6 +21,7 @@ import { cn } from '@/utils/cn';
  * `className` (e.g. `h-8 w-8`) for standalone empty-state glyphs.
  */
 export type IconName =
+  | 'search' // submit a search
   | 'star' // debut / "First song", replay active chapter
   | 'microphone' // first cover
   | 'sparkles' // first original, replay chapter marker
@@ -151,6 +152,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   // Drawn on the same 24×24 grid as the rest, but on the text baseline's optical
   // centre (y=12) with a shorter shaft than a typographic arrow — at 1em next to
   // a label it reads as an affordance, not as punctuation.
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L20 20" />
+    </>
+  ),
   'arrow-right': (
     <>
       <path d="M5 12h13" />

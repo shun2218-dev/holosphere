@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/Icon';
 import type { MusicFilter } from '@/domain/video/music';
 import { musicHiddenFormParams } from '@/domain/video/video-url';
 import type { Dictionary } from '@/i18n/types';
@@ -28,12 +29,14 @@ export interface MusicSearchFormProps {
   basePath?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicSearchFormLabels;
+  /** `lg` is the home page's main field. */
+  size?: 'md' | 'lg';
   className?: string;
 }
 
 export const DEFAULT_LABELS: MusicSearchFormLabels = {
   label: 'Search music',
-  placeholder: 'Search by song or talent…',
+  placeholder: 'Song or talent',
   submit: 'Search',
 };
 
@@ -42,6 +45,7 @@ export function MusicSearchForm({
   filter = {},
   basePath,
   labels = DEFAULT_LABELS,
+  size = 'md',
   className,
 }: MusicSearchFormProps) {
   const inputId = 'music-search-q';
@@ -52,7 +56,7 @@ export function MusicSearchForm({
       action={basePath ?? `/${lang}/music`}
       role="search"
       aria-label={labels.label}
-      className={cn('flex w-full max-w-xl items-center gap-2', className)}
+      className={cn('flex w-full items-center gap-4 border-accent border-b-2', className)}
       data-testid="music-search-form"
     >
       {musicHiddenFormParams(filter).map(([name, value]) => (
@@ -69,14 +73,18 @@ export function MusicSearchForm({
         name="q"
         defaultValue={filter.q ?? ''}
         placeholder={labels.placeholder}
-        className="min-w-0 flex-1 rounded-control border border-white/40 bg-white/5 px-4 py-2 text-sm text-white/90 placeholder:text-muted focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40"
+        className={cn(
+          'min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-3 font-light text-[30px] text-ink leading-tight tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4',
+          size === 'lg' ? 'md:text-[60px]' : 'md:text-[44px]',
+        )}
         data-testid="music-search-input"
       />
       <button
         type="submit"
-        className="shrink-0 rounded-control border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/15 hover:text-white motion-reduce:transition-none"
+        aria-label={labels.submit}
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 motion-reduce:transition-none"
       >
-        {labels.submit}
+        <Icon name="search" size="lg" />
       </button>
     </form>
   );

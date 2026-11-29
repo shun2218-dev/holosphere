@@ -26,20 +26,21 @@
     "tags": "Tags"
   },
   "home": {
-    "tagline": "Hololive fandom data, made explorable — every talent, every song, and the patterns behind thousands of streams.",
-    "sectionsAria": "Explore HoloSphere",
-    "cards": {
-      "talentsTitle": "Talents",
-      "talentsBody": "Browse the whole roster by branch, then open a talent for their recent videos, milestones and collaborators.",
-      "musicTitle": "Music",
-      "musicBody": "Every cover and original, searchable — plus which songs get passed down between talents.",
-      "analyticsTitle": "Analytics",
-      "analyticsBody": "The big picture: when everyone streams, which branches collaborate, and what the fandom is watching now.",
-      "orbitTitle": "Collaboration Orbit",
-      "orbitBody": "The collaboration network as an orbital map, with the stream-activity timeline underneath.",
-      "tagsTitle": "Tags",
-      "tagsBody": "What the roster streams, and how audiences respond to it — by tag."
-    }
+    "heading": "Find songs on HoloSphere",
+    "groupsAria": "Browse by group",
+    "cover": "Covers {count}",
+    "original": "Originals {count}",
+    "collab": "Collabs {count}",
+    "songs": "All songs {count}",
+    "stageAria": "Songs many talents have sung and danced",
+    "songMeta": "Talents: {talents}, videos: {videos}",
+    "risingHeading": "Songs gaining views",
+    "gain": "+{count}",
+    "risingNote": "Views gained over up to 7 days, ending at each song’s latest reading. Calculated {date}",
+    "moreAria": "More ways to explore",
+    "activity": "Streaming activity",
+    "collabMap": "Collab network",
+    "tags": "Browse tags"
   },
   "orbit": {
     "pageTitle": "Orbit",
@@ -70,7 +71,7 @@
     "intro": "Covers and original songs from across the roster — search by song or talent and trace how each song is passed on. Karaoke live archives and Shorts are excluded by default; use the filters to bring them in.",
     "search": {
       "label": "Search music",
-      "placeholder": "Search by song or talent…",
+      "placeholder": "Song or talent",
       "submit": "Search"
     },
     "facets": {

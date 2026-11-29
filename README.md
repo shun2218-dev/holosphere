@@ -42,9 +42,10 @@ Key domain modules:
 The site is organised around its **objects** — Talent, Song, Video, Branch, Tag
 — rather than around tasks or visualizations; [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
 is the canon (objects, view matrix, navigation graph, vocabulary). Every object
-that can be seen can be opened, and every object has one canonical URL. The home
-hub (`/`) signposts the surfaces and is deliberately data-free, so it prerenders
-statically.
+that can be seen can be opened, and every object has one canonical URL. Home
+(`/`) is search first: a field that submits to the catalog, the groups with their
+counts, the songs the most talents have sung or danced, and the songs gaining
+views. It only reads cached queries, so it still prerenders.
 
 **Talents**
 

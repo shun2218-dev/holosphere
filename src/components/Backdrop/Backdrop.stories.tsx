@@ -1,0 +1,29 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+
+import { Backdrop } from './Backdrop';
+
+const meta = {
+  title: 'Media/Backdrop',
+  component: Backdrop,
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="relative isolate min-h-[600px] bg-page p-10 text-ink">
+        <Story />
+        <p className="text-4xl font-light">読める文字</p>
+        <p className="text-muted">補助の文字</p>
+        <p className="text-accent">アクセントの文字</p>
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof Backdrop>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Short: Story = { args: { art: [{ videoId: 'XZvQ8YB01UM', vertical: true }] } };
+
+export const Landscape: Story = { args: { art: [{ videoId: '8ZP5eqm4JqM', vertical: false }] } };
+
+/** Nothing to show: the page stays plain navy. */
+export const Empty: Story = { args: { art: [] } };
