@@ -146,8 +146,9 @@ const SUNG_COVER_MARKER = /歌って/;
 /**
  * True when a video is a **pure** dance cover (踊ってみた, no singing) rather than a sung
  * release. Used to keep dance covers OUT of the `/music` catalog list (a list of songs as
- * sung); the song hub keeps them, with a 踊ってみた label, so this predicate is applied by
- * the catalog page only, never inside {@link filterMusicItems} (which the hub shares).
+ * sung) and out of a talent's own songs ({@link listSongs}). The song hub keeps them, with a
+ * 踊ってみた label, and so does the grid on a talent's music page, so this predicate is never
+ * applied inside {@link filterMusicItems}, which they share.
  *
  * Two paths, in order of trust:
  *
@@ -418,6 +419,16 @@ export function filterMusicItems(
 }
 
 /** Catalog page size (UI spec §3.1). */
+/**
+ * The songs in one view of a talent's videos: everything that view shows except dance
+ * covers without singing. The default view also leaves out Shorts and karaoke. Their
+ * profile, TOP 5 and song history all pick from this, so they can't disagree.
+ */
+export function listSongs(videos: readonly MusicVideo[], view: MusicFilter = {}): MusicVideo[] {
+  // Views here have no search text or branch, so the roster isn't needed.
+  return filterMusicItems(videos, view, []).filter((video) => !isDance(video));
+}
+
 export const MUSIC_PAGE_SIZE = 24;
 
 export interface Paged<T> {

@@ -5,9 +5,8 @@
 
 import { buildOshiTop } from '../song/oshi-song-top';
 import {
-  filterMusicItems,
-  isDance,
   isShorts,
+  listSongs,
   type MusicFilter,
   type MusicVideo,
   musicKindOf,
@@ -60,8 +59,7 @@ export function buildMusicHighlights(
   const newest = [...videos].sort(
     (a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id),
   );
-  // No search text or branch here, so the roster isn't needed.
-  const songs = filterMusicItems(newest, {}, []).filter((video) => !isDance(video));
+  const songs = listSongs(newest);
 
   // Two vertical pictures, or one landscape. Never both: they don't line up.
   const own = newest.filter((video) => video.hostId === talentId);
@@ -69,10 +67,7 @@ export function buildMusicHighlights(
   const art = vertical.length > 0 ? vertical : own.slice(0, 1);
 
   return {
-    songsFilter:
-      SONG_VIEWS.find((view) =>
-        filterMusicItems(videos, view, []).some((video) => !isDance(video)),
-      ) ?? null,
+    songsFilter: SONG_VIEWS.find((view) => listSongs(videos, view).length > 0) ?? null,
     top: buildOshiTop(songs, TOP)
       .filter((row) => row.rank !== null)
       .map((row) => pick(row.video)),

@@ -30,6 +30,7 @@ import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
+  listSongs,
   type MusicVideo,
   musicKindOf,
   paginate,
@@ -95,7 +96,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * The URL grammar is identical to `/music` (shared components, `basePath`
  * scoped here; the branch facet is hidden — it is noise on a one-talent page).
  * Data: the same two `use cache` reads as the catalog; the TOP 5 is derived
- * from the default view (Shorts/karaoke excluded) and does NOT react to the
+ * from their songs (`listSongs`) and does NOT react to the
  * facets — it is a stable fixture of the page, not a filtered list.
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
@@ -119,12 +120,13 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
     (video) => musicKindOf(video.tags) === 'original',
   ).length;
 
-  // The default view (Shorts/karaoke excluded) drives both the TOP 5 and the
-  // song-history milestone arc — a #shorts clip should never be the "debut".
-  const defaultView = filterMusicItems(talentVideos, {}, roster);
+  // Only songs (no Shorts, karaoke or dance covers without singing) drive the TOP 5
+  // and the song-history milestone arc: none of those should be #1 or the "debut".
+  // The grid below still has everything.
+  const songs = listSongs(talentVideos);
 
-  // TOP 5 over the default view — own history only.
-  const topRows: OshiSongTopRow[] = buildOshiTop(defaultView).map((row) => ({
+  // TOP 5 of those songs — own history only.
+  const topRows: OshiSongTopRow[] = buildOshiTop(songs).map((row) => ({
     videoId: row.video.id,
     title: row.video.title,
     startedAt: row.video.startedAt,
@@ -134,7 +136,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
 
   // Song-history milestone arc (issue #177) — debut → first cover → first/latest
   // original. A stable fixture of the page like the TOP 5 (not facet-reactive).
-  const historyEntries: SongHistoryEntryView[] = buildSongHistory(defaultView).map((entry) => ({
+  const historyEntries: SongHistoryEntryView[] = buildSongHistory(songs).map((entry) => ({
     id: entry.video.id,
     title: entry.video.title,
     startedAt: entry.video.startedAt,

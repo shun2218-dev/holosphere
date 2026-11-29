@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterMusicItems, isDance, type MusicFilter, type MusicVideo } from '../video/music';
+import { buildOshiTop } from '../song/oshi-song-top';
+import { buildSongHistory } from '../song/song-history';
+import {
+  filterMusicItems,
+  isDance,
+  listSongs,
+  type MusicFilter,
+  type MusicVideo,
+} from '../video/music';
 import { musicHrefAt, parseMusicSearchParams } from '../video/video-url';
 import { buildMusicHighlights } from './music-highlights';
 
@@ -112,6 +120,25 @@ describe('buildMusicHighlights', () => {
       'me',
     );
     expect(ids(top)).toEqual(['both']);
+  });
+
+  it('agrees with the TOP 5 and the song history on their music page', () => {
+    const videos = [
+      video('dance', 1, { title: '踊ってみた', viewCount: 999 }),
+      video('tagged', 2, { tags: ['dance'], viewCount: 998 }),
+      video('second', 3, { viewCount: 10 }),
+      video('first', 4, { viewCount: 20 }),
+    ];
+    const songs = listSongs(videos);
+    const top5 = buildOshiTop(songs).map((row) => row.video.id);
+    expect(top5).toEqual(['first', 'second']);
+    expect(ids(buildMusicHighlights(videos, 'me').top)).toEqual(top5);
+
+    const [debut] = buildSongHistory(songs);
+    expect(debut.video.id).toBe('second');
+    expect(debut.milestones).toContain('debut');
+    // The full grid still has the dances.
+    expect(filterMusicItems(videos, {}, [])).toHaveLength(4);
   });
 
   it('leaves karaoke and dance out of the originals too', () => {
