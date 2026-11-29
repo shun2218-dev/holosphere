@@ -11,6 +11,7 @@ import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } fr
  * "N videos · M talents" reach — with the official `next/og` `ImageResponse`
  * (Satori → PNG). The song-hub page points its `openGraph` / `twitter` tags here
  * (`?title=…&videos=…&talents=…&lang=…`), so sharing a hub unfurls this card.
+ * URLs shared earlier have `covers=` instead and still show their cover count.
  *
  * Robustness (mirrors `/api/og/milestone`):
  *   - **Node default runtime.** No `export const runtime` — that segment config is
