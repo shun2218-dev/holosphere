@@ -16,7 +16,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **Unknown URLs that skip the locale proxy return 404 again, not 500** (#316).
   v1.20.0 returned 500 for `/favicon.ico`, `/apix`, and any `/api/…` address
   shaped like a page, such as `/api/tags`. Rewrites in `next.config.ts` now send
-  any unsupported first segment to the 404 page before `[lang]` can match it.
+  any unsupported first segment to the site's own 404 page, in English, before
+  `[lang]` can match it.
   This includes icons and share images under an unsupported first segment, such
   as `/api/icon`, which used to return an image. Real API routes are unchanged.
 - **`/ja/…` and `/en/…` addresses that match no route now show the site's own 404

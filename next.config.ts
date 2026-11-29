@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-import { LOCALES } from './src/i18n/config';
+import { DEFAULT_LOCALE, LOCALES } from './src/i18n/config';
 
 const LOCALE_PATTERN = LOCALES.join('|');
 
@@ -23,17 +23,19 @@ const nextConfig: NextConfig = {
       beforeFiles: [],
       // Runs after real files and static routes (including the API), but before
       // `[lang]` can match. A first segment that is not a locale (`/apix`,
-      // `/api/tags`, `/favicon.ico`) goes to the built-in 404. If it reached
+      // `/api/tags`, `/favicon.ico`) goes to the default locale's 404 page. If it reached
       // `[lang]/layout.tsx`, the layout's `notFound()` would be a 500: with
       // Cache Components, Next renders `[lang]/not-found.tsx` inside that same
       // layout, which throws again (#316).
+      // Don't send these to `/_not-found`: Vercel serves that static page with a 200.
+      // `missing` keeps its 404 status there too.
       // `[/.]` also leaves build outputs such as `ja.rsc` alone.
       // A dynamic route outside `[lang]` (such as `/api/songs/[id]`) would get the
       // 404 too. There are none yet: to add one, exclude it in the lookahead.
       afterFiles: [
         {
           source: `/:path((?!(?:${LOCALE_PATTERN})(?:[/.]|$)|_next/).+)`,
-          destination: '/_not-found',
+          destination: `/${DEFAULT_LOCALE}/missing`,
         },
       ],
       // Runs when nothing else matched. `[lang]/not-found.tsx` only covers

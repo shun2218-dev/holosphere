@@ -37,6 +37,8 @@ test.describe('Unknown URLs', () => {
       const get = await request.get(path, { maxRedirects: 0 });
       expect(get.status()).toBe(404);
       expect(get.headers()['content-type']).toContain('text/html');
+      // The site's own page, not `/_not-found`, which Vercel serves with a 200.
+      expect(await get.text()).toContain('Back to home');
       expect((await request.head(path, { maxRedirects: 0 })).status()).toBe(404);
     });
   }
@@ -80,8 +82,10 @@ test.describe('Unknown URLs', () => {
     });
   }
 
-  test('the page that unknown URLs are sent to is a 404 itself', async ({ request }) => {
-    expect((await request.get('/ja/missing', { maxRedirects: 0 })).status()).toBe(404);
+  test('the pages that unknown URLs are sent to are 404s themselves', async ({ request }) => {
+    for (const path of ['/ja/missing', '/en/missing']) {
+      expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
+    }
   });
 
   // Next renders pages for crawlers separately, not from the prerendered copy.
