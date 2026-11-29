@@ -1,6 +1,6 @@
 # HoloSphere — Object Model & View Matrix (OOUI)
 
-_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-08-04 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
+_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-29 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
 
 This document is the **canon for HoloSphere's object-oriented UI (OOUI)**. It names the
 objects the product is made of, fixes the views each object gets, and defines how a visitor
@@ -100,41 +100,40 @@ Every first-class object gets a **collection view** and a **single view**. A col
 may have several *presentations* (grid, map, chart) selected by a URL parameter — a
 presentation is never its own route.
 
-Legend: ✅ exists · 🔁 exists but must move · ➕ to be added · — not applicable.
+Legend: ✅ live at the target URL · — not applicable. Phase 4 shipped in v1.18.0. "Old URL"
+is the address before it.
 
 ### 3.1 Talent
 
-| View | Current URL | Target URL | Status |
+| View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
 | Collection | `/{lang}/talents` | `/{lang}/talents` | ✅ |
-| Collection — collaboration map | `/{lang}/orbit` | `/{lang}/talents?view=collab` | 🔁 (Phase 4) |
-| Collection — activity & metrics | `/{lang}/analytics` | `/{lang}/talents?view=activity` | 🔁 (Phase 4) |
+| Collection — collaboration map | `/{lang}/orbit` | `/{lang}/talents?view=collab` | ✅ (old URL redirects) |
+| Collection — activity & metrics | `/{lang}/analytics` | `/{lang}/talents?view=activity` | ✅ (old URL redirects) |
 | Single | `/{lang}/talents/{id}` | `/{lang}/talents/{id}` | ✅ |
-| Single — music sub-view | `/{lang}/music/talents/{id}` | `/{lang}/talents/{id}/music` | 🔁 (Phase 4) |
+| Single — music sub-view | `/{lang}/music/talents/{id}` | `/{lang}/talents/{id}/music` | ✅ (old URL redirects) |
 
 The default ordering of the Talent collection is **branch → generation → debut date**, never a
 metric (§6).
 
-**Metadata under `?view=`.** `/orbit` and `/analytics` each own a `generateMetadata`, a
-`localeAlternates` entry, and a sitemap row today. Folding them into presentations of one
-route collapses that, so Phase 4 must: (a) keep the old paths serving a **308** to the new
-URL, so shared links and search results survive; (b) branch `generateMetadata` on the
-`?view=` value, so each presentation keeps its own title/description rather than inheriting
-the collection's; and (c) list **only the default presentation** in `sitemap.ts` — the
-alternates of a presentation point at the same canonical collection URL.
+**Metadata under `?view=`.** `/orbit` and `/analytics` used to have their own metadata and
+sitemap rows. Now: (a) the old paths **308** to the new URLs, so shared links and search
+results survive; (b) `generateMetadata` depends on `?view=`, so each presentation keeps its
+own title and description; and (c) the sitemap (`src/seo/sitemap-urls.ts`) lists **only the
+default presentation** — every presentation's alternates point at the collection URL.
 
 ### 3.2 Song
 
-| View | Current URL | Target URL | Status |
+| View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | `/{lang}/music/songs` | ➕ (Phase 4) |
-| Single (cover lineage) | `/{lang}/music/songs/{songKey}` | unchanged | ✅ |
+| Collection | — | `/{lang}/music/songs` | ✅ |
+| Single (every video of the song) | `/{lang}/music/songs/{songKey}` | unchanged | ✅ |
 
 ### 3.3 Video
 
-| View | Current URL | Target URL | Status |
+| View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection (music only) | `/{lang}/music` | `/{lang}/music` | ✅ (`SongCard` → `VideoCard`) |
+| Collection (music only) | `/{lang}/music` | `/{lang}/music` | ✅ (`VideoCard`) |
 | Single | — | **none — links out to YouTube** | decided, see below |
 
 **Decision: Video has no single view.** The product owns metadata and derived metrics, not the
@@ -147,39 +146,39 @@ This is the one deliberate exception to "every first-class object gets a single 
 is why `VideoRef` (Phase 1) carries an external `watchUrl` rather than an internal `href`.
 
 **Known gap: there is no general Video collection.** `/music` lists only music videos; the
-~83k archived streams are reachable only as aggregates (the activity timeline, a talent's
-Recent Videos strip) and never as a browsable, filterable list. That is a real hole in this
-model, and it is **out of scope for [#241](https://github.com/shun2218-dev/holosphere/issues/241)**:
+archived streams appear only in aggregates (such as the activity timeline), boards and short
+lists (such as a talent's Recent Videos or the recent videos on `/tags/{tag}`), never as a
+browsable, filterable list. That is a real hole in this model, and it is **out of scope for [#241](https://github.com/shun2218-dev/holosphere/issues/241)**:
 a collection over the full `streams` slice needs a paging/read strategy of its own (the
 whole-slice read is what the cached aggregates exist to avoid), which is a data-layer design
 task, not an IA one. Recorded here so it is not mistaken for solved.
 
 ### 3.4 Branch
 
-| View | Current URL | Target URL | Status |
+| View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
 | Collection | — | **none — the four singles are linked directly** | decided, see below |
-| Single | — | `/{lang}/branches/{branch}` | ➕ (Phase 4) |
+| Single | — | `/{lang}/branches/{branch}` | ✅ |
 | As a filter value | `?branch=` on Talent/Video collections | unchanged | ✅ |
 
 **Decision: Branch has no collection view.** There are exactly four branches and the set is
 effectively fixed, so a collection view would be a page containing four links — navigation
-furniture, not a view of data. The four singles are reached from the branch chips that
-already exist on the Talent collection and from a Talent's own header.
+furniture, not a view of data. The only links to the four singles are in talents' own
+headers: the branch chips on the Talent collection filter it instead.
 
-A Branch single view is a *scoped composition*: its members (Talent collection scoped to the
-branch), its history (Stream activity scoped to the branch), and its cross-branch covers.
+A Branch single view is a *scoped composition*: its members, in roster order, and the
+branch's total streams and airtime.
 
 ### 3.5 Tag
 
-| View | Current URL | Target URL | Status |
+| View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | `/{lang}/tags` | ➕ (Phase 4) |
-| Single | — | `/{lang}/tags/{tag}` | ➕ (Phase 4) |
+| Collection | — | `/{lang}/tags` | ✅ |
+| Single | — | `/{lang}/tags/{tag}` | ✅ |
 
-A Tag single view lists the Videos carrying it and the Talents who stream it. It is what
-`topGames` and `EngagementByTag` link into (A-6). **Not** `WordCloud`: those are terms
-extracted from stream titles, not tags, so most of them have no tag view to reach.
+A Tag single view lists recent Videos carrying it and the Talents who stream it. A talent's
+top games (`topGames`) link to it. `EngagementByTag` should too (A-6), but doesn't yet.
+**Not** `WordCloud`: those are terms extracted from stream titles, not tags, so most of them have no tag view to reach.
 
 **Revised in Phase 4: Tag does get a collection view.** The original decision here was that
 tags would only ever surface inside other views. Retiring `/analytics` forced the question,
@@ -192,8 +191,9 @@ where they belong: the collection view of the object they are actually about.
 
 ## 4. Navigation graph
 
-Every arrow below must be traversable in the shipped UI. An object rendered without its
-outgoing arrow is the defect class Phase 2 exists to fix.
+Every arrow below can be followed in the shipped UI. The header also links every page to
+Home, `/music`, `/talents` and `/tags`. An object shown without a link to its own view
+is a defect. Known gaps are listed after the rules.
 
 ```
                         ┌──────────────────────┐
@@ -217,10 +217,13 @@ outgoing arrow is the defect class Phase 2 exists to fix.
   ┌──────────┐ ┌──────────────┐
   │ Branch   │ │ Tag          │
   │ /branches│ │ /tags/{tag}  │
-  │   /{id}  │ │              │
+  │ /{branch}│ │              │
   └────┬─────┘ └──────┬───────┘
        │              │
-       └──────────────┴────────► back into Talents / Videos (scoped)
+       └──────────────┴────────► back to Talents, or to one Talent
+                                 (a Tag's videos open on YouTube)
+
+  Home ──► Tags (/tags), which has no links to single tags yet
 ```
 
 Rules the graph implies:
@@ -236,6 +239,14 @@ Rules the graph implies:
 4. **Cross-object arrows are symmetric.** If a Talent links to its Songs, the Song hub links
    back to its singers.
 
+Gaps found while preparing v1.20.0 (there may be others):
+
+- **Rule 1:** the tags in `EngagementByTag` aren't links. Nor are the branches in
+  `BranchMatrix`, on talent cards and in a song page's "By branch" section.
+  A video title on a talent's page opens YouTube, but only their music page links to songs.
+- **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`. A tag page's goes
+  to `/talents`, not `/tags`.
+
 ---
 
 ## 5. Vocabulary
@@ -247,7 +258,7 @@ user-facing copy use them and nothing else.
 | --- | --- | --- |
 | **Talent** | oshi, singer, host, member | `oshi` may appear in *copy* addressed to the fan ("your oshi"), never as an identifier. `hostId` stays in the DB/ingestion layer. |
 | **Video** | stream, upload, clip | `Stream` remains the DB table and ingestion type name only. A UI symbol named `Stream*` is a bug after Phase 3. |
-| **Song** | track, music, cover | A *cover* is a Video that belongs to a Song, not a separate object. `music` survives only as the URL segment and section name. A **dance cover** (踊ってみた) belongs to the Song too — it is a performance *of* it — so it appears in the Song's lineage with its own badge, while `/music`'s catalog list (songs *as sung*) leaves it out (#189). |
+| **Song** | track, music, cover | A *cover* is a Video that belongs to a Song, not a separate object. `music` survives only as the URL segment and section name. A **dance cover** (踊ってみた) belongs to the Song too — it is a performance *of* it — so it appears in the Song's video list with its own label, while `/music`'s catalog list (songs *as sung*) leaves it out (#189). |
 | **Branch** | region, group | `Generation` is the sub-unit and is a label, not an object. |
 | **Tag** | game, category, theme | Tags have kinds (game / category / theme); the object is `Tag`. |
 
@@ -286,16 +297,14 @@ The OOUI layering, outermost to innermost. Each layer may import only from the l
 ```
 route          src/app/[lang]/…            composition + URL state; no derivation logic
   └─ object views  src/components/…        components named after objects (TalentCard, VideoCard, TalentChip)
-       └─ view models  src/domain/view/…   TalentRef / VideoRef — the serializable
+       └─ view models  src/domain/view/…   TalentRef / VideoRef / SongRef — the serializable
             │                              shape of an object on screen
             └─ domain   src/domain/{talent,song,video,branch,tag}/
                  │                         pure derivation, organized per object
                  └─ db   src/db/queries.ts cached reads
 ```
 
-Song has no ref yet: its first real caller is the Song collection view (§3.2,
-Phase 4), and a view model with no user only turns out to be the wrong shape
-when one finally arrives.
+`SongRef` was added with its first caller, the Song collection (§3.2).
 
 The view models live at **`src/domain/view/`**, not a sibling `src/view/`: they are pure,
 framework-free, and serializable exactly like the rest of `src/domain`, and keeping them

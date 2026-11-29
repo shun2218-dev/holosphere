@@ -11,6 +11,113 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-11-29
+
+**HoloSphere is rebuilt around songs and their artwork** (Epic #287). Search
+comes first, the videos' own pictures carry the design, and each talent's page
+takes that talent's colour.
+
+No migrations and no additional YouTube API quota. The nightly jobs are
+unchanged, so no derived table needs to be rebuilt after the deploy. Production
+speed has not been measured for this release; #289 stays open until it is.
+
+### Added
+
+- **Home starts with search** (#296 → #301). Below the search field are links to
+  covers, originals, collabs and all songs with their counts, four songs picked
+  by how many talents sang or danced them, and songs gaining views. This
+  replaces the section cards. Home now reads the database through the cached
+  queries; it still prerenders.
+- **Search finds songs and talents, not only videos** (#297 → #302). `/music?q=`
+  shows the best-matching song first, up to five more songs, and up to eight
+  talents. These matches ignore the filters, and the song's counts include the
+  Shorts and karaoke that the video list hides by default.
+- **Song pages show the whole song** (#298 → #303): a wall of artwork, a link to
+  the first video, and every video in posting order. `?kind=` filters by
+  original, cover or dance cover, and `?all=1` opens the full list.
+- **Talent pages in the talent's own colour** (#299 → #304, #307 → #312). The
+  talent page and its music page use it, lightened where needed for readable
+  text. The talent page also adds their artwork, most viewed songs, recent
+  originals, and a section on how the mix of their videos has changed. That
+  section compares a talent only with their own past: years with fewer than 10
+  videos are gaps, and it ends at the newest year with at least 10.
+- **A 404 page in the site's design** (#291 → #300), replacing the Next.js
+  default, which was white in light mode. Missing pages can still return HTTP
+  200 (#284).
+
+### Changed
+
+- **New design across the site** (#291 → #300): a dark navy theme with a
+  light-blue accent, IBM Plex Sans JP and a text-only logo, whatever the
+  device's colour scheme. The icons and share images use the new colours too.
+  The header no longer sticks to the top. Its order is Music, Talents, Tags; on
+  phones, Music and Talents stay visible, while Tags and the language switch are
+  in the menu. Closing that menu with Escape returns focus to its button.
+- **Song pages include Shorts and karaoke by default** (#298 → #303). This also
+  applies to existing links without `shorts` or `karaoke`, such as
+  `?sort=views`. Links with `?shorts=only`, `?shorts=include` or `?karaoke=1`
+  still filter as before. Originals are no longer pinned first.
+- **Song share images count videos, not covers** (#298 → #303, #307 → #312).
+  `/api/og/song` now takes `videos`. Old URLs with `covers` still show their
+  cover count, but `covers` is ignored whenever `videos` is present, even if its
+  value is invalid.
+- **Badge colours changed across the site** (#299 → #304). Text and background
+  now come from a single `tone`; before, conflicting classes could give the
+  wrong colours. Don't set `Badge` colours through `className`. Video-kind
+  labels (cover, original, dance cover) are no longer colour-coded (#300).
+- **Clearer dates on view counts** (#298 → #303). The rising board on `/music`
+  labels its own date "Calculated on …". `music.footer.dataAsOf` now reads
+  "Latest view-count update across all music: …". That is the newest update in
+  the whole music catalogue, so the videos on screen may be older. Both dates
+  come from the same data as before; only the wording changed.
+- **Simpler music lists** (#297 → #302). Phones show videos as rows. Filter
+  choices with no results are hidden unless selected, and "Clear all filters"
+  appears only when a filter is active. When Shorts and karaoke each add nothing
+  on their own, a new choice adds karaoke Shorts. On `/music`, the two song
+  boards moved below the videos and are hidden during a search.
+- **The "Passed down" board counts everyone who took part** (#297 → #302), not
+  only the hosts, to match the song pages.
+- **Name search on `/talents` ignores kana type and character width**
+  (#297 → #302), like the music search.
+- **Large artwork loads directly from YouTube's image host** (#296 → #301),
+  falling back to smaller files, so it doesn't use the Vercel image quota.
+
+### Fixed
+
+- **A talent's TOP 5 and song history no longer include dance covers without
+  singing** (#299 → #304). Those videos stay in the list below.
+- **Average stream length shows "—" for a talent with no streams** (#299 → #304),
+  not zero.
+- **Two notes described view counts wrongly** (#297 → #302, #298 → #303). The
+  rising board covers up to 7 days ending at each song's latest reading, not all
+  the time since tracking began. Song pages show YouTube's total view counts,
+  not only the views since tracking began.
+- **Better text contrast** (#291 → #300, #299 → #304) in secondary text, the
+  branch matrix, the word cloud and the devotion meter.
+
+### Removed
+
+- **Like and comment counts** on music video cards and song pages (#297 → #302,
+  #298 → #303). Song pages also lose visible video titles (screen readers still
+  get them), durations, year dividers and the "First to cover" badge.
+  View-milestone badges are gone from `/music` and song pages, but stay on
+  talents' music pages.
+- **The music teaser on talent pages** (#299 → #304), replaced by the song
+  sections.
+- **sashigane** (#285 → #286, #291 → #300). Its design tokens were added and
+  removed during this cycle and never reached production. The site's own tokens
+  are in `src/app/globals.css`.
+- **Unused components**: `SectionCard`, `SongLineage`, `SongHubControls` and
+  `MusicTeaserCard`.
+
+### Internal
+
+- **Facet counts are calculated in one pass** (#294 → #295) instead of 13.
+- **Playwright 1.65.1** (#292 → #293), because 1.60 couldn't install browsers on
+  GitHub's Ubuntu 26.04 runners.
+- **Second-opinion tooling** (#288 → #290): `scripts/ai/ask.sh` runs Codex or
+  Gemini on a throwaway clone. `docs/AI_ROLES_PLAYBOOK.md` describes the roles.
+
 ## [1.19.1] - 2026-08-06
 
 ### Fixed
@@ -1339,7 +1446,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.19.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0
 [1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1
 [1.19.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.0
 [1.18.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.18.1

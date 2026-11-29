@@ -147,4 +147,3 @@ When writing any code that calls the YouTube API:
 - [ ] Are hideable counts (`likeCount`, `commentCount`) treated as nullable?
 - [ ] Is `YOUTUBE_API_KEY` read from env/secret, never hardcoded or shipped to the client?
 - [ ] Did I estimate the per-run + per-day quota cost and confirm it is well under 10,000?
-</content>

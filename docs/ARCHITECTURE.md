@@ -1,6 +1,6 @@
 # HoloSphere — Architecture & Performance Strategy
 
-_Status: living document · Audience: contributors (human + AI agents) · Last updated: 2026-06-13_
+_Status: living document · Audience: contributors (human + AI agents) · Last updated: 2026-11-29_
 
 This document is the architectural baseline for the **Performance Optimization,
 Analytics Expansion, and UX Strategy** phase. It records:
@@ -12,9 +12,9 @@ Analytics Expansion, and UX Strategy** phase. It records:
 5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
 6. [GitHub Actions cron architecture for DB metric updates](#6-github-actions-cron-architecture-for-db-metric-updates)
 
-> **Scope note.** This is a *design* document. It does **not** change application
-> code. Each proposal links to the files a follow-up implementation issue will
-> touch. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
+> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.0). The rest of
+> §3–§6 is the June 2026 audit and design. Each of those sections starts with a status
+> note saying what has shipped. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
 > renamed and reworked APIs); any implementer **must** read the relevant guide in
 > `node_modules/next/dist/docs/` before writing code.
 
@@ -28,22 +28,25 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
-| **Pure domain** | `src/domain/*` | Framework-free derivations (graph, layout, timeline, heatmap, branch matrix, leaderboard, calendar, talent profile, category trends). No I/O. |
-| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. |
-| **Cached read layer** | `src/db/queries.ts` | `getTalents()`, `getStreams()`, `getDataset()` — all `use cache` entry points. |
+| **Pure domain** | `src/domain/*` | Framework-free derivations (such as graph, timeline, talent profile and theme, song grouping and search). No I/O. |
+| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema. Core: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. Metrics: `video_stats`, `video_stats_history`, `channel_stats_history`. Built by the nightly job: `talent_terms`, `talent_milestones`, `talent_devotion`, `talent_replay`, `talent_growth`, `music_songs`, `analytics_snapshots`. |
+| **Cached read layer** | `src/db/queries.ts` | The `use cache` reads: the roster, all streams, the music catalog, per-talent reads and nightly rollups. `getDataset()` just combines `getTalents()` and `getStreams()`. |
 | **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
-| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home hub (`/[lang]`), talent directory (`/[lang]/talents`), talent detail (`/[lang]/talents/[talentId]`), music (`/[lang]/music`), dashboard (`/[lang]/analytics`), collaboration orbit (`/[lang]/orbit`). |
-| **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). Today: locale negotiation/redirect only. |
-| **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` + `normalize-tags.yml` nightly/weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
+| **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
+| **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
 Key configuration facts:
 
 - `next.config.ts` enables **`cacheComponents: true`** — i.e. the `use cache`
   directive + Partial Prerendering (PPR). The `runtime` route-segment config is
   **not allowed** under Cache Components.
-- Cache invalidation tags live in `src/db/tags.ts`: `TALENTS_TAG = 'talents'`,
-  `STREAMS_TAG = 'streams'`. Ingestion endpoints call `revalidateTag(STREAMS_TAG)`.
+- Cache tags live in `src/db/tags.ts`: `TALENTS_TAG`, `STREAMS_TAG`, `ANALYTICS_TAG`,
+  `MUSIC_TAG` and `talentTag(id)`. The ingestion endpoints revalidate only `STREAMS_TAG`,
+  `POST /api/revalidate-analytics` only `ANALYTICS_TAG`, and the roster update in
+  `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
+  `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 
@@ -51,54 +54,54 @@ Key configuration facts:
 
 ## 2. Talent Detail page — current data flow
 
-**Route:** `/{lang}/analytics/{talentId}` —
+**Route:** `/{lang}/talents/{talentId}` —
 [`src/app/[lang]/talents/[talentId]/page.tsx`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx)
 
 ```
-GET /en/analytics/pekora
+GET /en/talents/pekora
   │
   ├─ proxy (src/proxy.ts)         locale already present → pass through
+  ├─ generateMetadata             getTalentPageData() + getTalentMilestones()
   │
-  ├─ TalentAnalyticsPage          Server Component, renders <Suspense> shell
-  │   └─ <Suspense fallback={skeleton}>      (page.tsx:63–80)
-  │       └─ TalentAnalytics (async)         request-bound: reads params.talentId
-  │           │
-  │           ├─ getDictionary(locale)               i18n JSON (code-split import)
-  │           │
-  │           ├─ getDataset()                         ── src/db/queries.ts:67
-  │           │   └─ Promise.all([
-  │           │        getTalents(),                  'use cache' · cacheLife('hours') · cacheTag('talents')
-  │           │        getStreams(),                  'use cache' · cacheLife('hours') · cacheTag('streams')
-  │           │      ])
-  │           │        → getTalents:  SELECT * FROM talents              (ALL talents)
-  │           │        → getStreams:  SELECT … FROM streams              (ALL streams,
-  │           │                       WITH stream_participants            every talent,
-  │           │                       ORDER BY started_at, id)            rawTags excluded)
-  │           │
-  │           └─ pure, in-memory derivation (NO further DB I/O):
-  │                buildTalentProfile(talent, talents, streams)          full O(n) pass over ALL streams
-  │                hostedStreams = streams.filter(host === talent.id)
-  │                buildCategoryTrends(hostedStreams, 'week' | 'month' | 'year')   ×3
+  └─ TalentAnalyticsPage          Server Component, renders a <Suspense> shell
+      └─ TalentAnalytics (async)  request-bound: reads params.talentId
+          ├─ getTalents()                   the roster; an unknown id stops here (notFound)
+          ├─ Promise.all, for the top of the page:
+          │    getTalentPageData(id, locale)  profile, category trends, direction
+          │    getTalentMusic(id)             the songs and pictures to show
+          │    getTalentRecentStreams(id)     a picture for someone without music
+          └─ further down, each in its own <Suspense>:
+               recent videos, replay, milestones, terms, growth, devotion, most-loved video
 ```
 
-Notable existing decisions (all correct, and **preserved** by this proposal):
+Every read above is a `use cache` read in `src/db/queries.ts` (`cacheLife('hours')`), and all
+but the roster are per talent. `getTalentPageData()`, `getTalentMusic()` and
+`getTalentRecentStreams()` read `streams`, so ingestion's `STREAMS_TAG` covers them.
+`getTalentMusic()` returns only that talent's songs, but the database may check every music
+video to find them. Replay, milestones, terms, growth and devotion each read a nightly
+table. `getTalentPageData()` caches finished results, not stream rows.
 
-- **No `generateStaticParams`** ([`page.tsx:25–31`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx)).
+Decisions the page keeps:
+
+- **No `generateStaticParams`** ([`page.tsx`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx)).
   Prerendering ~150 param paths (roster × locales) re-derived aggregates over every
   stream per path and **overflowed V8's string limit** on Vercel's single-worker
   build. Dropping SSG cut per-talent build time (~100s → ~13s; see `CHANGELOG` 1.0.1).
 - **Request-bound data under `<Suspense>`.** Because `params.talentId` only exists at
   request time, the data-bearing work lives under a Suspense boundary — the page ships
   a static shell and streams the talent content.
-- **No N+1 queries.** Exactly two reads per dataset fetch, run in parallel; participants
-  are eager-loaded in one query; all aggregation is in-memory. The problem is *not* query
-  count — see below.
-- **Lean client payload.** `rawTags` is excluded; client components receive small
+- **No N+1 queries.** Each read runs a small, fixed number of queries. Participants are
+  loaded with their streams.
+- **Lean client payload.** Client components receive small
   pre-built aggregates, not raw rows (see `CHANGELOG` 1.0.1 — the ~26 MB payload fix).
 
 ---
 
 ## 3. Performance audit — why it is slow in production
+
+> **Status: a record of the June 2026 audit.** "Now" in this section means the page before
+> §4 shipped, when its address was `/analytics/{talentId}`. §3.2 is still relevant
+> wherever pages rely on runtime `use cache`. For the current page, see §2.
 
 > **Symptom (operator):** the Talent Detail page is fast locally but slow in
 > production. SSG was abandoned because it made Vercel builds unacceptably long.
@@ -161,6 +164,11 @@ fix must live at request time + cache, not at build time.
 ---
 
 ## 4. Proposed fix — ISR + per-talent cache scoping
+
+> **Status.** Levers 1–3 and 5b have shipped. Lever 4 is partial: reads carry
+> `talentTag(id)`, but nothing revalidates it, so ingestion still uses `STREAMS_TAG`.
+> Lever 5 (`use cache: remote`) isn't used. Home doesn't read the full dataset, and
+> `/analytics` only redirects; §4.5.1 lists the pages that do.
 
 **Goal:** keep build times flat (no new prerendered paths) while making each cold
 production request cheap. Five levers, in priority order.
@@ -269,9 +277,9 @@ performs — and the page reads that row. **The lesson generalizes:** scoping fi
 that are large because they cover everyone; only precomputation fixes reads that grow
 because the underlying table does.
 
-Still reading the whole table at request time, deliberately: `/tags/{tag}`,
-`/branches/{branch}` (per-object views whose population differs per object) and
-`/talents?view=collab` (the orbit graph). Those are their own problem, not this one.
+Still reading the whole table, deliberately: `/tags/{tag}` and `/talents?view=collab` (the
+orbit graph) at request time, and `/branches/{branch}`, which is prerendered, when it is
+built or refreshed. Those are their own problem, not this one.
 
 ### 4.6 Build-time guarantee
 
@@ -294,6 +302,11 @@ and cached.
 ---
 
 ## 5. Storybook hosting + Basic Auth
+
+> **Status.** The Basic Auth gate has shipped (`src/proxy.ts`,
+> `src/security/storybook-auth.ts`), and `public/storybook` is in `.gitignore`. Nothing in
+> this repo builds Storybook into that folder on deploy. The Vercel project may have its
+> own Build Command; that hasn't been checked.
 
 **Goal (operator):** host the static Storybook on the production domain, but gate it
 behind **Basic Authentication via Next.js middleware** so it is not fully public.
@@ -385,6 +398,14 @@ Two more facts that make this clean:
 ---
 
 ## 6. GitHub Actions cron architecture for DB metric updates
+
+> **Status.** Option B has shipped (`refresh-metrics.yml`,
+> `src/scripts/refresh-metrics.ts`). It also records channel totals, and visits the videos
+> that have gone longest without an update first. Growth over time is in separate tables,
+> `video_stats_history` and `channel_stats_history`, which get a row the first time a
+> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. The script estimates about 90k
+> videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
+> below is out of date. The job has no revalidate hook or liveness check.
 
 **Goal (operator):** never fetch YouTube metrics dynamically on page load. A periodic
 **GitHub Actions** job (not Vercel Cron) fetches metrics and **UPSERTs** them to Neon.
@@ -488,5 +509,3 @@ Design properties (mirroring the ingestion workflows):
 - **Do not** fetch YouTube data on page render — see [`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md).
 - **Do** scope per-talent reads and cache the *derived* (small) result.
 - **Do** read `node_modules/next/dist/docs/` for the exact Next.js 16 API before coding (per `AGENTS.md`).
-</content>
-</invoke>
