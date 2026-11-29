@@ -32,8 +32,6 @@ export interface OshiSongTopRow {
 export interface OshiSongTopProps {
   /** Locale-resolved talent display name (used in copy only — no comparisons). */
   talentName: string;
-  /** Talent brand color (hex) — tints the rank marker. */
-  talentColor: string;
   rows: OshiSongTopRow[];
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: OshiSongTopLabels;
@@ -70,7 +68,6 @@ function formatDate(iso: string, locale: Locale): string {
 
 export function OshiSongTop({
   talentName,
-  talentColor,
   rows,
   labels = DEFAULT_LABELS,
   locale = 'en',
@@ -101,12 +98,11 @@ export function OshiSongTop({
                 href={`${YOUTUBE_WATCH}${row.videoId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-white/[0.04] motion-reduce:transition-none"
+                className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-white/[0.02] motion-reduce:transition-none"
                 data-testid={`oshi-song-${row.videoId}`}
               >
                 <span
-                  className="w-8 shrink-0 text-right font-semibold tabular-nums"
-                  style={{ color: talentColor }}
+                  className="w-8 shrink-0 text-right font-semibold text-accent tabular-nums"
                   data-testid={`oshi-song-rank-${row.videoId}`}
                 >
                   {row.rank === null ? (

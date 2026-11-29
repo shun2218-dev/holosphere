@@ -27,3 +27,8 @@ export const Landscape: Story = { args: { art: [{ videoId: '8ZP5eqm4JqM', vertic
 
 /** Nothing to show: the page stays plain navy. */
 export const Empty: Story = { args: { art: [] } };
+
+/** Behind a page in a talent's own colours. */
+export const Faint: Story = {
+  args: { art: [{ videoId: 'XZvQ8YB01UM', vertical: true }], tone: 'faint' },
+};

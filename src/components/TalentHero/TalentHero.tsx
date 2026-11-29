@@ -1,0 +1,111 @@
+import Link from 'next/link';
+import { Fragment } from 'react';
+
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { cn } from '@/utils/cn';
+import { displayTitleClass } from '@/utils/display-title';
+
+export interface TalentHeroProps {
+  name: string;
+  /** The branch is an object you can open. */
+  branch: { label: string; href: string };
+  generation: string;
+  /** Between the branch and the generation. */
+  separator: string;
+  /** Already formatted: "Debuted August 1, 2018". */
+  debut: string;
+  back: { label: string; href: string };
+  /** Null when they have no songs. */
+  songs: { label: string; href: string } | null;
+  /** Two vertical pictures, one picture, or none. */
+  art: readonly { videoId: string; vertical: boolean }[];
+}
+
+/**
+ * A talent's name beside their own artwork. Render it first in `PageContainer`:
+ * it cancels that container's padding, so the pictures reach the nav and the edge.
+ * The pictures are decorative.
+ */
+export function TalentHero({
+  name,
+  branch,
+  generation,
+  separator,
+  debut,
+  back,
+  songs,
+  art,
+}: TalentHeroProps) {
+  const isPair = art.length > 1;
+  const isWide = art.length === 1 && !art[0].vertical;
+  return (
+    <div
+      data-testid="talent-hero"
+      className="-mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between"
+    >
+      <header className="flex min-w-0 flex-1 flex-col items-start justify-between gap-10 px-5 pt-4 pb-7 md:px-10 lg:pb-12">
+        <Breadcrumb href={back.href} label={back.label} testId="back-to-talents" />
+        <div className="min-w-0 max-w-full">
+          <h1
+            className={cn(
+              // Breaks after 「・」 or a space, and inside a word only if it must.
+              'break-keep font-light text-accent [overflow-wrap:anywhere]',
+              displayTitleClass(name, 'talent'),
+            )}
+          >
+            {name.split(/(?<=・)/).map((part, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the parts never move.
+              <Fragment key={index}>
+                {index > 0 ? <wbr /> : null}
+                {part}
+              </Fragment>
+            ))}
+          </h1>
+          <p className="mt-4 text-lg leading-[1.7]">
+            <Link
+              href={branch.href}
+              data-testid="talent-branch-link"
+              className="underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              {branch.label}
+            </Link>
+            {separator}
+            {generation}
+            <br />
+            {debut}
+          </p>
+          {songs ? (
+            <Link
+              href={songs.href}
+              data-testid="talent-songs-link"
+              className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-[26px] font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+            >
+              {songs.label}
+            </Link>
+          ) : null}
+        </div>
+      </header>
+      {art.length > 0 ? (
+        <div
+          aria-hidden="true"
+          data-testid="talent-hero-art"
+          className={cn(
+            'flex shrink-0',
+            // 670 × 600 at full width: exactly two vertical pictures.
+            isPair &&
+              'aspect-[67/60] w-full sm:max-w-[560px] lg:w-[44%] xl:w-[670px] xl:max-w-none',
+            isWide && 'aspect-video w-full self-center lg:w-[44%] xl:w-[670px]',
+            !isPair && !isWide && 'ml-5 aspect-[67/120] w-1/2 max-w-[335px] md:ml-10 lg:ml-0',
+          )}
+        >
+          {art.map((picture) => (
+            <span key={picture.videoId} className="relative block flex-1 overflow-hidden">
+              <VideoArt videoId={picture.videoId} shape="fill" size="lg" eager />
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

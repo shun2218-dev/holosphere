@@ -27,7 +27,6 @@ const meta = {
   ],
   args: {
     videos: [video()],
-    talentColor: '#5EB0E5',
     locale: 'en' as const,
   },
 } satisfies Meta<typeof RecentVideos>;

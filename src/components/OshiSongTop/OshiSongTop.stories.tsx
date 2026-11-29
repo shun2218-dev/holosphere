@@ -18,7 +18,6 @@ const meta = {
   ],
   args: {
     talentName: 'Hoshimachi Suisei',
-    talentColor: '#5EB0E5',
     rows: [],
     locale: 'en' as const,
   },

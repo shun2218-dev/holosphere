@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { TALENTS } from '@/data/hololive';
+import { talentTheme } from '@/domain/talent/talent-theme';
+
 import { Backdrop } from './Backdrop';
 
 type Rgb = [number, number, number];
@@ -61,5 +64,68 @@ describe('Backdrop', () => {
     expect(contrast([255, 255, 255], worst)).toBeGreaterThan(4.5);
     expect(contrast([195, 205, 226], worst)).toBeGreaterThan(4.5); // muted
     expect(contrast([143, 227, 255], worst)).toBeGreaterThan(4.5); // accent
+  });
+
+  // Colours that exist only in the production database can't be listed here, so
+  // a grid over every hue, lightness and saturation stands in for them.
+  const STEPS = [0, 51, 102, 153, 204, 255];
+  const synthetic = STEPS.flatMap((r) =>
+    STEPS.flatMap((g) =>
+      STEPS.map((b) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`),
+    ),
+  );
+
+  it.each([
+    ...TALENTS.map((talent) => [talent.id, talent.color] as const),
+    ...synthetic.map((color) => ['synthetic', color] as const),
+  ])('keeps text readable over a pure white picture in the colours of %s (%s)', (_, color) => {
+    const theme = talentTheme(color);
+    if (!theme) throw new Error('no theme');
+    const rgb = (hex: string) =>
+      [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as Rgb;
+    const white: Rgb = [255, 255, 255];
+    const muted = rgb(theme.muted);
+    const accent = rgb(theme.accent);
+    const dimmed = white.map((v) => v * 0.55) as Rgb;
+    const page = mix(dimmed, rgb(theme.base), 0.1);
+    const card = mix(white, page, 0.05);
+
+    const pairs: [string, Rgb, Rgb][] = [
+      ['white on page', white, page],
+      ['muted on page', muted, page],
+      ['accent on page', accent, page],
+      ['white on card', white, card],
+      ['muted on card', muted, card],
+      ['accent on card', accent, card],
+      ['70% white on card', mix(white, card, 0.7), card],
+      // A hovered row in `OshiSongTop`: 3% white, then 2%.
+      ['accent on a hovered song', accent, mix(white, mix(white, page, 0.03), 0.02)],
+      // `bg-inset` chips, and `bg-line` when pointed at.
+      ['white on a hovered chip', white, mix(white, page, 0.16)],
+      ['muted on an inset in a card', muted, mix(white, card, 0.12)],
+      // The chosen chapter in `ReplayStatic`, and a badge in `SongHistoryTimeline`.
+      ['muted on the chosen chapter', muted, mix(accent, card, 0.1)],
+      ['white on an accent badge', white, mix(accent, page, 0.15)],
+      ['text on the accent', rgb(theme.onAccent), accent],
+      // Fixed colours: `WordCloud`, the canvas labels in `ResonanceReplayPlayer`,
+      // and the badges in `SongHistoryTimeline`.
+      ['fuchsia word', rgb('#f0abfc'), card],
+      ['sky word', rgb('#38bdf8'), card],
+      ['amber word', rgb('#fbbf24'), card],
+      ['grey word', rgb('#d4d4d4'), card],
+      ['replay value', mix(white, card, 0.62), card],
+      ['amber badge', rgb('#fde68a'), mix(rgb('#fcd34d'), page, 0.15)],
+      ['emerald badge', rgb('#a7f3d0'), mix(rgb('#6ee7b7'), page, 0.15)],
+      // `DevotionMeter`: the glow at its strongest, and a lit dot behind the text.
+      ['muted on the glow', muted, mix([251, 113, 133], mix(white, card, 0.02), 0.4)],
+      ['rose on the glow', rgb('#ffe4e6'), mix([251, 113, 133], mix(white, card, 0.02), 0.4)],
+      ['muted on a dot', muted, mix(rgb('#22d3ee'), mix(white, card, 0.02), 0.3)],
+      ['cyan on a dot', rgb('#cffafe'), mix(rgb('#22d3ee'), mix(white, card, 0.02), 0.3)],
+    ];
+    for (const [name, text, behind] of pairs) {
+      expect(contrast(text, behind), name).toBeGreaterThanOrEqual(4.5);
+    }
+    // Past years' bars are graphics, which need 3:1.
+    expect(contrast(mix(white, page, 0.42), page)).toBeGreaterThanOrEqual(3);
   });
 });

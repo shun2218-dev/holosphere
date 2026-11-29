@@ -39,8 +39,6 @@ export interface RecentVideoItem {
 
 export interface RecentVideosProps {
   videos: RecentVideoItem[];
-  /** Talent brand color — tints the thumbnail fallback. */
-  talentColor?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: RecentVideosLabels;
   /** Active locale — drives `Intl` date formatting. */
@@ -55,8 +53,6 @@ export const DEFAULT_LABELS: RecentVideosLabels = {
   watchAria: 'Watch “{title}” on YouTube',
 };
 
-const DEFAULT_ACCENT = '#8fe3ff'; // the site accent
-
 function formatDate(iso: string, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -69,7 +65,6 @@ function formatDate(iso: string, locale: Locale): string {
 
 export function RecentVideos({
   videos,
-  talentColor = DEFAULT_ACCENT,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
@@ -105,10 +100,10 @@ export function RecentVideos({
             >
               {/* No `priority` here, unlike the music catalog's grid: that grid is
                   the first thing on its page, while this strip sits below the
-                  breadcrumb, header, stat tiles and music teaser — off-screen on
+                  breadcrumb, songs and stat tiles — off-screen on
                   load even at 1280×900. Preloading it would only compete with the
                   real LCP element for bandwidth. */}
-              <MusicThumbnail videoId={video.id} accentColor={talentColor} />
+              <MusicThumbnail videoId={video.id} />
               <span className="flex flex-1 flex-col gap-1.5 p-3">
                 <span className="line-clamp-2 font-medium text-sm text-white/90 leading-snug group-hover:text-white">
                   {video.title}
