@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 
 import type { TalentTheme as Theme } from '@/domain/talent/talent-theme';
 
@@ -22,6 +22,24 @@ const onlyWhileShown = (style: HTMLStyleElement | null) => {
   };
 };
 
+const never = () => () => {};
+
+/**
+ * The `media` the `<style>` starts with. It is on in the server's HTML, and while
+ * React hydrates that, so both agree. Anywhere else it starts off, because Next can
+ * first add a page hidden (someone left while it loaded), and then no ref runs.
+ * It is kept as state so that React never sets `media` again after the ref has.
+ */
+function useFirstMedia() {
+  const fromServer = useSyncExternalStore(
+    never,
+    () => false,
+    () => true,
+  );
+  const [media] = useState(fromServer ? undefined : 'not all');
+  return media;
+}
+
 /**
  * Puts the whole document in a talent's colours, including the nav outside the page.
  *
@@ -31,10 +49,11 @@ const onlyWhileShown = (style: HTMLStyleElement | null) => {
  * guide, "Global styles"). Each page switches only its own.
  */
 export function TalentTheme({ theme, children }: TalentThemeProps) {
+  const media = useFirstMedia();
   return (
     <>
       {theme ? (
-        <style ref={onlyWhileShown} data-testid="talent-theme">
+        <style ref={onlyWhileShown} media={media} data-testid="talent-theme">
           {cssOf(theme)}
         </style>
       ) : null}
