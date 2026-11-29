@@ -1,7 +1,8 @@
 # HoloSphere
 
-An interactive UI for visualizing Hololive (VTuber) fandom data — a collaboration
-network rendered as an **orbital map** and a tag-filterable **stream activity timeline**.
+A searchable guide to Hololive (VTuber) songs and fandom data. It has song and
+talent pages, a collaboration network drawn as an **orbital map**, and a
+tag-filterable **stream activity timeline**.
 
 Built with Next.js 16 (App Router + Cache Components), React 19, Tailwind CSS v4,
 Vercel Postgres + Drizzle ORM, and TypeScript.
@@ -38,13 +39,17 @@ Key domain modules:
 - `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
 - `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
 - `talent/calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
+- `talent/talent-theme.ts` — `talentTheme` → a talent's page colours, with readable contrast.
+- `talent/direction.ts` — `buildDirection` → each kind's yearly share of a talent's own videos.
+- `talent/music-highlights.ts` — `buildMusicHighlights` → the songs and pictures on their page.
 
 The site is organised around its **objects** — Talent, Song, Video, Branch, Tag
 — rather than around tasks or visualizations; [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
-is the canon (objects, view matrix, navigation graph, vocabulary). Every object
-that can be seen can be opened, and every object has one canonical URL. The home
-hub (`/`) signposts the surfaces and is deliberately data-free, so it prerenders
-statically.
+is the canon (objects, view matrix, navigation graph, vocabulary). The rule is
+that every object you can see can be opened (§4 there lists known gaps), and
+every object has one canonical URL. Home (`/`) is search first: a field that submits to the catalog, the groups with their
+counts, the songs the most talents have sung or danced, and the songs gaining
+views. It only reads cached queries, so it still prerenders.
 
 **Talents**
 
@@ -52,14 +57,17 @@ statically.
   search and branch chips. Like the music catalog the URL is the single source
   of truth (`?q=` `?branch=`), so filtering is zero-JS and shareable. Ordering is
   editorial (branch → generation → debut) and carries no metric.
-- `/talents?view=collab` — the collaboration orbit + activity timeline.
+- `/talents?view=collab` — the collaboration orbit + activity timeline, built
+  from the full dataset (`getDataset()`).
 - `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
   matrix, rising / resurfacing streams, milestone countdowns, fandom pulse,
-  weekly rhythm, celebrations). Every board here reads a **precomputed nightly
-  rollup**; since v1.19.0 no collection page derives from the raw `streams`
-  table at request time.
-- `/talents/[talentId]` — one talent's page: recent videos with thumbnails,
-  Resonance Replay, Trophy Case, growth, devotion and collaborators.
+  weekly rhythm, celebrations). The celebrations come from the roster; every
+  other board reads a **precomputed nightly rollup**. Since v1.19.0 this view
+  never reads the raw `streams` table.
+- `/talents/[talentId]` — one talent's page, in their own colours: their artwork,
+  how their mix of videos has changed over their own years, their most viewed
+  songs and recent originals, then recent videos, Resonance Replay,
+  Trophy Case, growth, devotion and collaborators.
 - `/talents/[talentId]/music` — that talent's discography with an own-history
   top 5 (the sole ranked section; a talent is only ever measured against their
   own catalog — the no-shaming rule).
@@ -79,25 +87,39 @@ serializes to the bare collection URL. `/analytics`, `/orbit` and
 `/music/talents/[id]` were routes before v1.18.0 and now **308-redirect** to
 their object-oriented addresses (the last one carrying its query string).
 
-The talent presentations share the same hourly-cached `getDataset()` read — they
-add no new database load — and the talent page's boards each read their own
-small, `talentTag`-scoped cache entry.
+Only `/talents?view=collab`, `/tags/[tag]` and `/branches/[branch]` read every
+stream (`getStreams()`, hourly `use cache`). Branch pages are prerendered and
+refreshed hourly. The other two run per request, and on Vercel cache entries usually
+don't persist between requests, so they can read the whole table again (see
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3.2). The talent page uses
+per-talent reads plus the cached roster.
 
-The **Music pages** (`/music`) are a dedicated home for covers (歌ってみた) and
-original songs, built on the same principle: a single cached `getMusicCatalog()`
-read that every music surface derives from in memory (`src/domain/{video,song}/`),
-with **no new tables and no additional YouTube API cost**.
+The **Music pages** (`/music`) cover songs and their videos. They only read the
+database, so they use **no YouTube API quota**:
+
+- `getMusicCatalog()` is one cached read of every music video. Home, `/music`, the
+  song pages and talents' music pages search, filter and group it in memory
+  (`src/domain/{video,song}/`).
+- `/music/songs`, the "All songs" count on Home and the "Passed down" board on
+  `/music` read the nightly `music_songs` table.
+- The rising-song boards on Home and `/music` read the nightly `music_rankings`
+  snapshot. `/music` skips both of its boards during a search.
+- The songs on a talent's own page come from a per-talent read, `getTalentMusic()`.
+
+The pages:
 
 - `/music` — searchable, facetable catalog (type / solo·collab / branch / Shorts
-  / karaoke); the URL is the single source of truth, so search and filters are
-  zero-JS (a GET form + `<Link>` chips) and every view is shareable.
-- `/music/songs` — the **Song** collection, ordered by how widely each song has
-  been covered. That ranks a *work*, not a person; no singer is named or ordered
-  there (the hub does that, in first-sung order).
-- `/music/songs/[songKey]` — the **cover lineage** of one song, grouped by its
-  song-name tag and shown in upload order (a "by views" lens is opt-in, never a
-  ranking). A **dance cover** (踊ってみた) belongs to the song too and appears
-  here with its own badge — the `/music` list leaves it out, because that list
+  / karaoke). A search shows matching songs and talents above the videos. The URL
+  is the single source of truth, so search and filters need no client JS (a GET
+  form + `<Link>` chips) and every view is shareable.
+- `/music/songs` — the **Song** collection, with the most videos first. That
+  ranks a *work*, not a person; no singer is named or ordered there (the song
+  page lists its videos in posting order).
+- `/music/songs/[songKey]` — **every video** of one song, grouped by its
+  song-name tag and shown in posting order (a "by views" order is opt-in, never
+  a ranking), filterable by kind. Shorts and karaoke are included; older
+  `?shorts=` / `?karaoke=` links keep their meaning. A **dance cover** (踊ってみた) belongs to the song too and appears
+  here with its own label — the `/music` list leaves it out, because that list
   is about songs *as sung*.
 
 A talent's own discography lives with the talent, at
@@ -211,11 +233,11 @@ scheduler because the Hobby plan caps Vercel Cron at once per day.
 
 | Name | Used by | Value |
 | --- | --- | --- |
-| `INGEST_API_KEY` (secret) | incremental-ingest | The Bearer token the ingestion endpoints expect (same value as the Vercel env). |
-| `APP_URL` (secret or variable) | incremental-ingest | Deployment origin, e.g. `https://holosphere.example.com` — no trailing slash needed. |
-| `YOUTUBE_API_KEY` (secret) | catchup-sweep | YouTube Data API key for the backfill CLI. |
+| `INGEST_API_KEY` (secret) | incremental-ingest; refresh-analytics (optional) | The Bearer token the ingestion endpoints expect (same value as the Vercel env). |
+| `APP_URL` (secret or variable) | incremental-ingest; refresh-analytics (optional) | Deployment origin, e.g. `https://holosphere.example.com` — no trailing slash needed. |
+| `YOUTUBE_API_KEY` (secret) | catchup-sweep, refresh-metrics | YouTube Data API key. |
 | `GEMINI_API_KEY` (secret) | catchup-sweep | Gemini API key for the backfill CLI. |
-| `PROD_POSTGRES_URL` (secret) | catchup-sweep | Production Postgres connection string (the CLI writes over TCP). |
+| `PROD_POSTGRES_URL` (secret) | catchup-sweep, refresh-metrics, refresh-analytics, normalize-tags | Production Postgres connection string (the scripts write over TCP). |
 
 ### Catch-up sweep (RSS window)
 
@@ -255,7 +277,8 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
   spike, or ≥5 channel polls failing over HTTP.
 - The weekly sweep carries a **liveness check**: it fails if the incremental
-  workflow has no successful run in the last 2 hours (≈6 cadences), catching a
+  workflow has no successful run in the last 2 hours. That is one scheduled
+  interval, so a delayed run can also fail the check. It catches a
   silently-disabled schedule (GitHub disables crons after ~60 days of repo
   inactivity).
 - A "data last updated" surface on the dashboard (max `started_at` / last
@@ -276,26 +299,27 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 ## Git workflow
 
-`main` and `develop` are protected: **direct pushes are prohibited** — all changes
-land via a reviewed Pull Request from a feature branch.
+**Direct pushes to `main` and `develop` are prohibited** — all changes land via a
+reviewed Pull Request.
 
-> This repo is private, where GitHub server-side rulesets require Pro. The rule is
-> therefore enforced locally by a tracked `pre-push` hook. After cloning, run:
+> GitHub itself doesn't block these pushes: neither branch has server-side
+> protection. A tracked `pre-push` hook blocks them locally. After cloning, run:
 >
 > ```bash
 > bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
 > ```
 
-Flow: `feat/*` branch → PR into `develop` → review → squash-merge.
+Flow: `feature/*`, `fix/*` or `chore/*` branch → PR into `develop` → review →
+merge ([`docs/WORKFLOW_RULES.md`](docs/WORKFLOW_RULES.md)).
 
-CI (`.github/workflows/ci.yml`) runs typecheck, unit/component tests, Storybook
-story tests, the production build, and Playwright E2E on every PR.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit/component tests, the
+migrations, seed and analytics job on a test database, Storybook story tests, the
+production build, and Playwright E2E on every PR into `main` or `develop`.
 
 ### Release flow
 
-`main` is the production branch: Vercel deploys it, and the scheduled
-workflows (incremental ingest / catch-up sweep) only fire from it. Releases go
-through a release branch:
+`main` is the production branch: Vercel deploys it, and scheduled workflows
+only fire from it. Releases go through a release branch:
 
 1. Branch `release/vX.Y.Z` off `develop`.
 2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated

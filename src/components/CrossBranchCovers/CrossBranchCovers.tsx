@@ -62,8 +62,8 @@ export function CrossBranchCovers({
       data-testid="cross-branch"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="font-semibold text-lg text-white/90">{labels.heading}</h2>
-        <p className="text-sm text-white/55">{labels.sub}</p>
+        <h2 className="font-light text-2xl tracking-[-0.02em]">{labels.heading}</h2>
+        <p className="text-sm text-muted">{labels.sub}</p>
       </div>
 
       <ul aria-label={labels.listAria} className="flex flex-col gap-2.5">
@@ -74,10 +74,10 @@ export function CrossBranchCovers({
             data-testid={`cross-branch-${group.branch}`}
           >
             <span className="inline-flex shrink-0 items-center gap-1.5">
-              <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/80 text-xs">
+              <span className="inline-flex items-center rounded-control bg-white/10 px-2.5 py-0.5 font-semibold text-white/80 text-xs">
                 {group.branchLabel}
               </span>
-              <span className="text-white/35 text-xs tabular-nums">
+              <span className="text-muted text-xs tabular-nums">
                 {fillTemplate(labels.versions, { count: group.versionCount })}
               </span>
             </span>

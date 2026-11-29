@@ -22,7 +22,7 @@ export interface PageContainerProps extends HTMLAttributes<HTMLElement> {
 
 /**
  * The centered, max-width page shell shared by every route. Standardizes the
- * `mx-auto … max-w-6xl … px-4 sm:px-6 py-8 sm:py-12` frame so the SP horizontal
+ * `mx-auto … max-w-[1280px] … px-5 md:px-10 py-8 sm:py-12` frame so the SP horizontal
  * padding is consistent everywhere — previously the talent page used a heavier
  * `px-6 py-12` with no mobile override, which is the fix this bakes in.
  */
@@ -36,7 +36,7 @@ export function PageContainer({
   return (
     <Tag
       className={cn(
-        'mx-auto flex w-full max-w-6xl flex-1 flex-col bg-[#0b0b14] px-4 py-8 text-white sm:px-6 sm:py-12',
+        'mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-5 py-8 text-ink sm:py-12 md:px-10',
         GAP[gap],
         className,
       )}

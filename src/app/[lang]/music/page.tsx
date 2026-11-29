@@ -2,25 +2,34 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
+import { SongMatch, type SongMatchData } from '@/components/SongMatch/SongMatch';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
+import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
 import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { collectSongHub } from '@/domain/song/song-hub';
+import { pioneerOf } from '@/domain/song/song-lineage';
 import { buildPassedDownRows } from '@/domain/song/song-ranking';
+import { searchSongKeys, videosOfSongs } from '@/domain/song/song-search';
+import { pickSongArt } from '@/domain/song/song-stage';
 import { songHubHref } from '@/domain/song/song-url';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { filterTalents, groupTalentsByBranch } from '@/domain/talent/talent-directory';
+import { talentPath } from '@/domain/talent/talent-url';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
   filterMusicItems,
   isDance,
+  isShorts,
   paginate,
   songDisplayKindOf,
 } from '@/domain/video/music';
@@ -29,7 +38,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -59,6 +68,10 @@ const RISING_BOARD_SIZE = 5;
 const MOBILE_BOARD_SIZE = 3;
 /** Singer names spelled out on a passed-down row before collapsing the rest into "+N". */
 const MAX_VISIBLE_SINGERS = 3;
+/** The large song match plus the links beside it. */
+const SONG_MATCHES = 6;
+const SONG_MATCH_ART = 5;
+const TALENT_MATCHES = 8;
 
 const formatCompact = (value: number, locale: Locale): string =>
   new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -91,17 +104,17 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
 
   return (
     <PageContainer gap="md">
-      <PageHeader title={dict.music.title} intro={dict.music.intro} />
+      <h1 className="sr-only">{dict.music.title}</h1>
       <Suspense
         fallback={
           <div className="flex flex-col gap-6" aria-busy="true">
-            <div className="h-10 w-full max-w-xl animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+            <div className="h-[72px] animate-pulse border-accent border-b-2 bg-white/5 motion-reduce:animate-none" />
             <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid gap-5 md:grid-cols-3">
               {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => (
                 <div
                   key={id}
-                  className="aspect-[3/4] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
+                  className="h-[84px] animate-pulse rounded-lg bg-surface md:aspect-video md:h-auto motion-reduce:animate-none"
                 />
               ))}
             </div>
@@ -130,8 +143,9 @@ async function MusicCatalog({
   const [catalog, roster, rankings, coveredSongs] = await Promise.all([
     getMusicCatalog(),
     getTalents(),
-    getMusicRankings(),
-    getMostCoveredSongs(),
+    // The boards show only without a search, and these rows are large.
+    filter.q ? null : getMusicRankings(),
+    filter.q ? [] : getMostCoveredSongs(),
   ]);
 
   // Dance covers (踊ってみた) carry the ambiguous `cover` category tag but are neither
@@ -164,6 +178,56 @@ async function MusicCatalog({
   const coverCounts = coverCountsBySongKey(catalog.videos, stoplist);
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
+  const number = new Intl.NumberFormat(locale);
+
+  // The songs and talents this search is about. They ignore the filters: they
+  // answer "what is this", and the video list below answers "which videos".
+  const matchedKeys = searchSongKeys(filter.q, coverCounts, {
+    limit: SONG_MATCHES,
+    canonicalKey: canonicalTagForSongKey,
+  });
+  // Narrow the catalog once, instead of scanning all of it for every song.
+  const matchedVideos = videosOfSongs(catalog.videos, stoplist, matchedKeys);
+  const songMatches = matchedKeys.flatMap((key) => {
+    const hub = collectSongHub(matchedVideos, stoplist, key);
+    return hub ? [{ key, hub }] : [];
+  });
+  const [topMatch, ...otherMatches] = songMatches;
+  let songMatch: SongMatchData | null = null;
+  const songVideos = topMatch ? [...topMatch.hub.originals, ...topMatch.hub.covers] : [];
+  // The same choice as the song page, also when videos share a time.
+  const firstVideo = pioneerOf(songVideos);
+  if (topMatch && firstVideo) {
+    const { key, hub } = topMatch;
+    const firstHost = talentsById.get(firstVideo.hostId);
+    songMatch = {
+      title: hub.displayName,
+      href: songHubHref(locale, key),
+      summary: fillTemplate(dict.music.results.songSummary, {
+        talents: number.format(hub.talentCount),
+        videos: number.format(songVideos.length),
+      }),
+      first: fillTemplate(dict.music.results.songFirst, {
+        name: firstHost ? localizedTalentName(firstHost, locale) : firstVideo.hostId,
+        date: formatMusicDay(firstVideo.startedAt, locale),
+      }),
+      art: pickSongArt(songVideos, SONG_MATCH_ART).map(({ videoId, vertical }) => ({
+        videoId,
+        vertical,
+      })),
+    };
+  }
+  const talentMatches = filter.q?.trim()
+    ? groupTalentsByBranch(filterTalents(roster, { q: filter.q }))
+        .flatMap((group) => group.talents)
+        .slice(0, TALENT_MATCHES)
+        .map((talent) => ({
+          id: talent.id,
+          name: localizedTalentName(talent, locale),
+          color: talent.color,
+          href: talentPath(locale, talent.id),
+        }))
+    : [];
   // Request-time "today" for the anniversary badges — this catalog body is the
   // dynamic (Suspense-bound) grid, never a `use cache` read.
   const now = new Date();
@@ -181,11 +245,10 @@ async function MusicCatalog({
       startedAt: video.startedAt,
       durationMin: video.durationMin,
       viewCount: video.viewCount,
-      likeCount: video.likeCount,
-      commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
-      badges: anniversaryBadges(video, now),
+      // A view milestone would only repeat the view count on the card.
+      badges: anniversaryBadges(video, now).filter((badge) => badge.kind === 'anniversary'),
     };
   });
 
@@ -227,7 +290,7 @@ async function MusicCatalog({
   // Now Rising: Music (#159) — the top rising songs by recent view growth, each linking to its hub
   // (play is hub → version, within 3 taps). Metric + provenance notes are localized here so the card
   // stays a thin renderer; the "since tracking began" note carries the young-history caveat.
-  const risingRows: SongRankingRow[] = rankings.rising7d
+  const risingRows: SongRankingRow[] = (rankings?.rising7d ?? [])
     .slice(0, RISING_BOARD_SIZE)
     .map((entry) => ({
       songKey: entry.songKey,
@@ -238,21 +301,21 @@ async function MusicCatalog({
         count: formatCompact(entry.viewsGained, locale),
       }),
     }));
-  const risingSince = rankings.observationStart
+  const risingSince = rankings?.observationStart
     ? fillTemplate(dict.music.rising.since, {
         date: formatMusicDay(rankings.observationStart, locale),
       })
     : null;
-  const risingAsOf = rankings.computedAt
-    ? fillTemplate(dict.music.footer.dataAsOf, {
+  const risingAsOf = rankings?.computedAt
+    ? fillTemplate(dict.music.rising.computedAt, {
         date: formatMusicDay(rankings.computedAt, locale),
       })
     : null;
 
   // 歌い継がれた曲 / Passed down (#159) — songs ordered only by how widely they've been covered; each
-  // row lists its singers in first-sung order (no rank on any talent, hard gate G3) plus the sample
-  // size (N versions · M singers). The singer count and enumeration both use the distinct hosts, so
-  // the "+N more" overflow stays consistent with the headline figure.
+  // row lists its first hosts in first-sung order (no rank on any talent, hard gate G3) plus the
+  // sample size (N versions · M singers). M counts everyone who took part, like the song pages, and
+  // "+N more" is the rest of that same number.
   const passedRows: SongRankingRow[] = buildPassedDownRows(
     coveredSongs.map((song) => ({
       songKey: song.songKey,
@@ -262,21 +325,21 @@ async function MusicCatalog({
       versions: song.videos.map((video) => ({ hostId: video.hostId, startedAt: video.startedAt })),
     })),
   ).map((row) => {
-    const shown = row.singerIds
-      .slice(0, MAX_VISIBLE_SINGERS)
+    const visible = row.singerIds.slice(0, MAX_VISIBLE_SINGERS);
+    const shown = visible
       .map((id) => {
         const singer = talentsById.get(id);
         return singer ? localizedTalentName(singer, locale) : id;
       })
-      .join(', ');
-    const overflow = row.singerIds.length - MAX_VISIBLE_SINGERS;
+      .join(locale === 'ja' ? '、' : ', ');
+    const overflow = row.talentCount - visible.length;
     return {
       songKey: row.songKey,
       displayName: row.displayName,
       href: songHubHref(locale, row.songKey),
-      metric: `${fillTemplate(dict.music.passedDown.versions, { count: row.videoCount })} · ${fillTemplate(
+      metric: `${fillTemplate(dict.music.passedDown.versions, { count: row.videoCount })}${locale === 'ja' ? '、' : ', '}${fillTemplate(
         dict.music.passedDown.singers,
-        { count: row.singerIds.length },
+        { count: row.talentCount },
       )}`,
       detail:
         overflow > 0
@@ -285,71 +348,98 @@ async function MusicCatalog({
     };
   });
 
+  const backdrop =
+    songMatch?.art[0] ??
+    (items[0] ? { videoId: items[0].id, vertical: isShorts(items[0]) } : undefined);
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-10">
+      {backdrop ? <Backdrop art={[backdrop]} /> : null}
+      <div>
         <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
         {/* The sibling collection: this page lists videos, that one lists the
             songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
         <Link
           href={`/${locale}/music/songs`}
           data-testid="music-songs-link"
-          className="text-sm text-fuchsia-300 underline-offset-2 transition hover:text-fuchsia-200 hover:underline motion-reduce:transition-none"
+          className="mt-2 inline-flex min-h-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
         >
           {dict.songs.title}
         </Link>
       </div>
 
-      {/* Discovery boards (#159), directly below the search form: rising songs to play + the songs the
-          roster keeps singing. Both read nightly-derived data (never the request path). */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <SongRankingCard
-          testId="music-rising"
-          heading={dict.music.rising.heading}
-          sub={dict.music.rising.sub}
-          rows={risingRows}
-          emptyText={dict.music.rising.empty}
-          since={risingSince}
-          dataAsOf={risingAsOf}
-          listAria={dict.music.rising.listAria}
-          mobileVisible={MOBILE_BOARD_SIZE}
+      {songMatch ? (
+        <SongMatch
+          song={songMatch}
+          others={otherMatches.map(({ key, hub }) => ({
+            title: hub.displayName,
+            href: songHubHref(locale, key),
+          }))}
+          othersLabel={dict.music.results.otherSongs}
         />
-        <SongRankingCard
-          testId="music-passed-down"
-          heading={dict.music.passedDown.heading}
-          sub={dict.music.passedDown.sub}
-          rows={passedRows}
-          emptyText={dict.music.passedDown.empty}
-          listAria={dict.music.passedDown.listAria}
-          mobileVisible={MOBILE_BOARD_SIZE}
-        />
-      </div>
+      ) : null}
+      <TalentMatches heading={dict.music.results.talents} talents={talentMatches} />
 
-      <MusicFacetBar
-        lang={locale}
-        filter={filter}
-        counts={counts}
-        labels={dict.music.facets}
-        locale={locale}
-      />
-      <MusicGrid
-        videos={cards}
-        locale={locale}
-        labels={dict.music.grid}
-        cardLabels={dict.music.card}
-        anniversaryLabels={dict.music.anniversary}
-        emptyShortcuts={emptyShortcuts}
-      />
-      <MusicPagination
-        lang={locale}
-        filter={filter}
-        page={currentPage}
-        totalPages={totalPages}
-        totalCount={totalCount}
-        labels={dict.music.pagination}
-        locale={locale}
-      />
-      <footer className="flex flex-col gap-1 text-xs text-white/40">
+      <section aria-labelledby="music-videos" className="flex flex-col gap-5">
+        <h2
+          id="music-videos"
+          className="font-light text-2xl tabular-nums tracking-[-0.02em]"
+          data-testid="music-video-count"
+        >
+          {fillTemplate(dict.music.results.videos, { count: number.format(totalCount) })}
+        </h2>
+        <MusicFacetBar
+          lang={locale}
+          filter={filter}
+          counts={counts}
+          labels={dict.music.facets}
+          locale={locale}
+        />
+        <MusicGrid
+          videos={cards}
+          locale={locale}
+          labels={dict.music.grid}
+          cardLabels={dict.music.card}
+          anniversaryLabels={dict.music.anniversary}
+          emptyShortcuts={emptyShortcuts}
+        />
+        <MusicPagination
+          lang={locale}
+          filter={filter}
+          page={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          labels={dict.music.pagination}
+          locale={locale}
+        />
+      </section>
+
+      {/* Discovery boards (#159): only when nothing is searched, below the videos. */}
+      {filter.q ? null : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <SongRankingCard
+            testId="music-rising"
+            heading={dict.music.rising.heading}
+            sub={dict.music.rising.sub}
+            rows={risingRows}
+            emptyText={dict.music.rising.empty}
+            since={risingSince}
+            dataAsOf={risingAsOf}
+            listAria={dict.music.rising.listAria}
+            mobileVisible={MOBILE_BOARD_SIZE}
+          />
+          <SongRankingCard
+            testId="music-passed-down"
+            heading={dict.music.passedDown.heading}
+            sub={dict.music.passedDown.sub}
+            rows={passedRows}
+            emptyText={dict.music.passedDown.empty}
+            listAria={dict.music.passedDown.listAria}
+            mobileVisible={MOBILE_BOARD_SIZE}
+          />
+        </div>
+      )}
+      <footer className="flex flex-col gap-1 text-xs text-muted">
         {statsAsOf && <p data-testid="music-as-of">{statsAsOf}</p>}
         <p data-testid="music-caveat">{dict.music.footer.caveat}</p>
       </footer>

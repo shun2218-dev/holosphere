@@ -39,14 +39,14 @@ export interface TrophyCardData {
   href: string | null;
   /** Accessible name for the linked card. */
   linkLabel: string;
-  /** Accent colour for the card's icon badge + ring. */
+  /** Any CSS colour, for the card's icon badge + ring. */
   accent: string;
 }
 
 const cardClass =
   'flex h-full flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-5';
 const linkClass =
-  'rounded-2xl outline-none transition-colors hover:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400';
+  'rounded-2xl outline-none transition-colors hover:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** Replace `{token}` placeholders in a dictionary string. */
 function fill(template: string, vars: Record<string, string>): string {
@@ -130,7 +130,7 @@ function ShareButton({
       aria-label={fill(ariaTemplate, { label: card.label })}
       title={label}
       data-testid={`trophy-share-${card.key}`}
-      className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-[#0b0b14]/70 text-white/70 backdrop-blur transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400"
+      className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-page/70 text-muted backdrop-blur transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       whileHover={reduce ? undefined : { scale: 1.1 }}
       whileTap={reduce ? undefined : { scale: 0.9 }}
     >
@@ -146,7 +146,7 @@ function CardBody({ card }: { card: TrophyCardData }) {
         aria-hidden="true"
         className="grid h-11 w-11 place-items-center rounded-full ring-1"
         style={{
-          backgroundColor: `${card.accent}1f`,
+          backgroundColor: `color-mix(in srgb, ${card.accent} 12%, transparent)`,
           color: card.accent,
           borderColor: card.accent,
         }}
@@ -157,7 +157,7 @@ function CardBody({ card }: { card: TrophyCardData }) {
       {card.valueText && (
         <p className="text-2xl font-bold tabular-nums text-white">{card.valueText}</p>
       )}
-      {card.caption && <p className="mt-auto text-xs text-white/45">{card.caption}</p>}
+      {card.caption && <p className="mt-auto text-xs text-muted">{card.caption}</p>}
     </>
   );
 }

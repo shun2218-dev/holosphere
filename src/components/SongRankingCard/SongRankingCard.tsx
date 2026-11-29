@@ -91,12 +91,12 @@ export function SongRankingCard({
     <section className={cn('flex flex-col gap-3', className)} data-testid={testId}>
       <div>
         <h2 className="font-semibold text-lg text-white/90">{heading}</h2>
-        {sub && <p className="text-white/45 text-xs">{sub}</p>}
+        {sub && <p className="text-muted text-xs">{sub}</p>}
       </div>
 
       {rows.length === 0 ? (
         <p
-          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55"
+          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-muted"
           data-testid={`${testId}-empty`}
         >
           {emptyText}
@@ -125,7 +125,7 @@ export function SongRankingCard({
                     {row.displayName}
                   </span>
                   <span
-                    className="inline-flex shrink-0 items-center gap-0.5 text-fuchsia-300 text-xs tabular-nums"
+                    className="inline-flex shrink-0 items-center gap-0.5 text-accent text-xs tabular-nums"
                     data-testid={`${testId}-metric-${row.songKey}`}
                   >
                     {row.metricIcon && <Icon name={row.metricIcon} />}
@@ -134,7 +134,7 @@ export function SongRankingCard({
                 </span>
                 {row.detail && (
                   <span
-                    className="line-clamp-1 text-white/45 text-xs"
+                    className="line-clamp-1 text-muted text-xs"
                     data-testid={`${testId}-detail-${row.songKey}`}
                   >
                     {row.detail}
@@ -147,7 +147,7 @@ export function SongRankingCard({
       )}
 
       {(since || dataAsOf) && (
-        <div className="flex flex-col gap-0.5 text-white/40 text-xs">
+        <div className="flex flex-col gap-0.5 text-muted text-xs">
           {since && <p data-testid={`${testId}-since`}>{since}</p>}
           {dataAsOf && <p data-testid={`${testId}-as-of`}>{dataAsOf}</p>}
         </div>

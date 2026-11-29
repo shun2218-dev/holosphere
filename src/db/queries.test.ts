@@ -190,6 +190,31 @@ describe('getTalentPageData', () => {
     expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams', 'talent:pekora');
   });
 
+  it('dates the direction by a hosted video in its last shown year', async () => {
+    const stream = (id: string, hostId: string, startedAt: string) => ({
+      ...hosted[0],
+      id,
+      hostId,
+      startedAt: new Date(startedAt),
+    });
+    const own = [
+      ...Array.from({ length: 10 }, (_, i) => stream(`a${i}`, 'pekora', `2025-12-1${i}T00:00:00Z`)),
+      stream('b', 'pekora', '2026-01-02T00:00:00Z'),
+    ];
+    const guest = stream('d', 'marine', '2025-12-30T00:00:00Z');
+    dbMock.talentsFindFirst.mockResolvedValue(pekora);
+    dbMock.streamsFindMany.mockResolvedValueOnce(own).mockResolvedValueOnce([guest]);
+    dbMock.streamParticipantsFindMany.mockResolvedValue([{ streamId: 'd' }]);
+    dbMock.talentsFindMany.mockResolvedValue([marine]);
+
+    const data = await getTalentPageData('pekora', 'en');
+
+    expect(data?.direction).toMatchObject({
+      years: [2025],
+      latestAt: '2025-12-19T00:00:00.000Z',
+    });
+  });
+
   it('localizes the subject and collaborator names for the ja locale', async () => {
     dbMock.talentsFindFirst.mockResolvedValue(pekora);
     dbMock.streamsFindMany.mockResolvedValueOnce(hosted).mockResolvedValueOnce(participated);

@@ -22,7 +22,7 @@ export const ROOT_OG_CONTENT_TYPE = 'image/png';
 const HEADLINE = 'Hololive fandom data, visualized';
 const TAGLINE = 'Collaboration network · Stream activity · Talent analytics';
 const HOST = 'holosphere';
-const ACCENT = '#e879f9';
+const ACCENT = '#8fe3ff';
 
 /** The orbit mark — the logo's sphere + tilted ring, composed from CSS boxes. */
 function OrbitMark() {
@@ -76,12 +76,12 @@ function RootCard() {
         padding: '70px 80px',
         color: '#ffffff',
         fontFamily: `"${OG_FONT_FAMILY}"`,
-        backgroundColor: '#0b0b14',
-        backgroundImage: 'linear-gradient(135deg, #0b0b14 0%, #15122a 58%, #1e1038 100%)',
+        backgroundColor: '#0b1226',
+        backgroundImage: 'linear-gradient(135deg, #0b1226 0%, #102042 100%)',
         position: 'relative',
       }}
     >
-      {/* Top accent bar — the brand fuchsia flourish. */}
+      {/* Top accent bar — in the site accent. */}
       <div
         style={{
           position: 'absolute',

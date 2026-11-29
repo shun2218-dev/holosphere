@@ -6,7 +6,7 @@
  * 32px favicon up to a 180px Apple touch icon.
  */
 
-const ACCENT = '#e879f9';
+const ACCENT = '#8fe3ff';
 
 export function brandIconElement(size: number, radius = 0) {
   const sphere = Math.round(size * 0.42);
@@ -24,8 +24,8 @@ export function brandIconElement(size: number, radius = 0) {
         justifyContent: 'center',
         position: 'relative',
         borderRadius: radius,
-        backgroundColor: '#0b0b14',
-        backgroundImage: 'linear-gradient(135deg, #15122a 0%, #2a1247 100%)',
+        backgroundColor: '#0b1226',
+        backgroundImage: 'linear-gradient(135deg, #0b1226 0%, #16305a 100%)',
       }}
     >
       {/* Tilted orbit ring behind the sphere. */}

@@ -22,11 +22,10 @@ import { expect, test } from '@playwright/test';
  * site-wide characteristic recorded on epic #153.
  */
 test.describe('Music catalog', () => {
-  test('renders the header, search form, facet bar, and results section', async ({ page }) => {
+  test('renders the header, search form, and results section', async ({ page }) => {
     await page.goto('/en/music');
     await expect(page.getByRole('heading', { name: 'Music', level: 1 })).toBeVisible();
     await expect(page.getByTestId('music-search-form')).toBeVisible();
-    await expect(page.getByTestId('music-facet-bar')).toBeVisible();
     // Grid with data, encouraging empty state without — both are valid renders.
     await expect(
       page.getByTestId('music-grid').or(page.getByTestId('music-grid-empty')),
@@ -63,8 +62,9 @@ test.describe('Music catalog', () => {
         page.getByTestId('music-grid').or(page.getByTestId('music-grid-empty')),
       ).toBeVisible();
 
-      // Facet chip = plain link; selecting it keeps q and marks the chip current.
-      await page.getByTestId('facet-type-cover').click();
+      // Choices without results are hidden, so a seed with no music has none to
+      // click. A selected one always shows. Chip links are covered by stories.
+      await page.goto('/en/music?q=cover&type=cover');
       await expect(page).toHaveURL(/type=cover/);
       await expect(page).toHaveURL(/q=cover/);
       await expect(page.getByTestId('facet-type-cover')).toHaveAttribute('aria-current', 'true');

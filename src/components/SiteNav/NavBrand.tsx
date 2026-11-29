@@ -13,7 +13,7 @@ export interface NavBrandProps {
 }
 
 /**
- * The HoloSphere brand lockup in the header — the {@link Logo} mark + wordmark
+ * The HoloSphere brand lockup in the header — the {@link Logo} wordmark
  * (the page's own `<h1>` remains the real heading). Shared by the live `SiteNav`
  * and the layout's `<Suspense>` fallback so the two header frames never drift.
  * `shrink-0` keeps it intact while other row items collapse on narrow viewports.
@@ -32,9 +32,9 @@ export function NavBrand({
       href={`/${lang}`}
       aria-label={homeLabel}
       data-testid="nav-brand"
-      className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+      className="flex min-h-11 items-center rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
     >
-      <Logo className={cn('shrink-0 text-sm', className)} />
+      <Logo className={cn('shrink-0 text-[17px]', className)} />
     </Link>
   );
 }

@@ -30,7 +30,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b0b14', padding: 24, maxWidth: 820 }}>
+      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 820 }}>
         <Story />
       </div>
     ),
@@ -54,5 +54,22 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('trophy-case-empty')).toBeInTheDocument();
+  },
+};
+
+/** A new kind uses the page's accent, and a hidden count is "—", never 0. */
+export const UnknownKindAndHiddenCount: Story = {
+  args: {
+    milestones: [
+      { ...MILESTONES[0], value: null },
+      { ...MILESTONES[1], kind: 'something_new', label: 'とても長い節目の名前'.repeat(6) },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('trophy-most_viewed_stream')).toHaveTextContent('—');
+    // An alpha suffix on `var(--hs-accent)` would be dropped, leaving no background.
+    const badge = canvas.getByTestId('trophy-something_new').querySelector('[style]');
+    await expect(badge && getComputedStyle(badge).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   },
 };

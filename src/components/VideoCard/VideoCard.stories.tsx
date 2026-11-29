@@ -14,8 +14,6 @@ const COVER: VideoCardData = {
   startedAt: '2024-03-15T12:00:00.000Z',
   durationMin: 4,
   viewCount: 1_234_567,
-  likeCount: 45_000,
-  commentCount: 2_300,
   songKey: 'フォニイ',
   coverCount: 5,
 };
@@ -26,7 +24,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white" style={{ maxWidth: 320 }}>
+      <div className="bg-page p-8 text-white" style={{ maxWidth: 320 }}>
         <Story />
       </div>
     ),
@@ -37,7 +35,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Populated cover: sky type badge with text, single title link, song-hub link with count. */
+/** Populated cover: the kind as text, a single title link, song-hub link with count. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -59,35 +57,41 @@ export const Default: Story = {
 };
 
 /**
- * Empty/hidden stats: like & comment counts withheld by the uploader render "—"
- * — visually distinct from 0 (the hard gate) — and a 0 renders as "0", proving
- * the two can never be confused.
+ * A hidden view count renders "—", never 0 (the hard gate). Without a song tag
+ * there is no song link.
  */
-export const HiddenAndZeroStats: Story = {
+export const HiddenViews: Story = {
   args: {
     video: {
       ...COVER,
       id: 'hidden01',
-      viewCount: 0,
-      likeCount: null,
-      commentCount: null,
+      viewCount: null,
       songKey: null,
       coverCount: 0,
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('video-card-views-hidden01')).toHaveTextContent('0');
-    await expect(canvas.getByTestId('video-card-likes-hidden01')).toHaveTextContent('—');
-    await expect(canvas.getByTestId('video-card-likes-hidden01')).not.toHaveTextContent('0');
-    await expect(canvas.getByTestId('video-card-comments-hidden01')).toHaveTextContent('—');
+    const views = canvas.getByTestId('video-card-views-hidden01');
+    await expect(views).toHaveTextContent('—');
+    await expect(views).not.toHaveTextContent('0');
     // No song tag → no hub link (songKey null must never link to /songs/).
     await expect(canvas.queryByTestId('video-card-hub-hidden01')).not.toBeInTheDocument();
   },
 };
 
+/** A real zero stays "0", so it can't be confused with a hidden count. */
+export const ZeroViews: Story = {
+  args: { video: { ...COVER, id: 'zero0001', viewCount: 0 } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('video-card-views-zero0001')).toHaveTextContent(
+      '0',
+    );
+  },
+};
+
 /**
- * Edge cases: an original (amber badge + text), a lone cover (coverCount 1 →
+ * Edge cases: an original, a lone cover (coverCount 1 →
  * no hub link — nothing to cross-navigate to), and a marathon-length premiere
  * with a long clamped title.
  */
@@ -113,8 +117,7 @@ export const EdgeCases: Story = {
 };
 
 /**
- * Dance cover (踊ってみた, #187): the `dance` display kind reads its own badge (rose tint +
- * distinct label), never collapsing into 歌ってみた. Shown in both locales.
+ * Dance cover (踊ってみた, #187): the `dance` display kind reads its own label, never collapsing into 歌ってみた. Shown in both locales.
  */
 export const Dance: Story = {
   args: {

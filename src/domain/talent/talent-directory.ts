@@ -19,6 +19,7 @@ import {
   type GenerationId,
   type Talent,
 } from '../types';
+import { normalizeForSearch } from '../video/music';
 
 /** URL-expressible directory state. Absent keys mean "no constraint". */
 export interface TalentDirectoryFilter {
@@ -39,16 +40,16 @@ export function branchOf(talent: Pick<Talent, 'generation'>): BranchId {
 /**
  * Does the talent's name match `query`? Both the canonical and the Japanese name
  * are searched, so "Fubuki" and "フブキ" find the same person regardless of the
- * active locale. Case-insensitive; a blank query matches everything.
+ * active locale. Folded like the video search (case, width, kana); a blank query matches everything.
  */
 export function matchesTalentQuery(
   talent: Pick<Talent, 'name' | 'nameJp'>,
   query: string,
 ): boolean {
-  const needle = query.trim().toLowerCase();
+  const needle = normalizeForSearch(query);
   if (!needle) return true;
-  if (talent.name.toLowerCase().includes(needle)) return true;
-  return talent.nameJp ? talent.nameJp.toLowerCase().includes(needle) : false;
+  if (normalizeForSearch(talent.name).includes(needle)) return true;
+  return talent.nameJp ? normalizeForSearch(talent.nameJp).includes(needle) : false;
 }
 
 /** Apply the URL filter to the roster. Order is preserved; sorting is a separate step. */

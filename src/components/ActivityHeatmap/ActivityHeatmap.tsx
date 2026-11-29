@@ -33,7 +33,7 @@ const GRID_W = COLS * CELL;
 const GRID_H = ROWS * CELL;
 const VIEW_W = LEFT + GRID_W;
 const VIEW_H = TOP + GRID_H + BOTTOM;
-const FILL = '#e879f9'; // fuchsia-400, the brand accent
+const FILL = '#8fe3ff'; // the site accent
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -48,8 +48,8 @@ const cellValue = (cell: HeatmapCell, metric: Metric): number =>
   metric === 'streams' ? cell.streamCount : cell.liveMinutes;
 
 const chipClass = (active: boolean): string =>
-  `rounded-full px-3 py-1 text-sm transition ${
-    active ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'
+  `rounded-control px-3 py-1 text-sm transition ${
+    active ? 'bg-white text-black' : 'bg-white/10 text-muted hover:bg-white/20'
   }`;
 
 /**
@@ -122,16 +122,12 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
         ) : (
           <span />
         )}
-        <p className="text-xs text-white/50" aria-hidden="true">
+        <p className="text-xs text-muted" aria-hidden="true">
           times in JST
         </p>
       </div>
 
-      <p
-        className="mb-2 h-5 text-xs text-white/70"
-        data-testid="heatmap-readout"
-        aria-hidden="true"
-      >
+      <p className="mb-2 h-5 text-xs text-muted" data-testid="heatmap-readout" aria-hidden="true">
         {hovered
           ? hasMinutes
             ? `${WEEKDAYS[hovered.weekday]} ${pad2(hovered.hour)}:00 · ${hovered.streamCount} streams · ${formatMinutes(hovered.liveMinutes)}`
@@ -140,7 +136,7 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
       </p>
 
       {!hasData ? (
-        <p className="py-8 text-center text-sm text-white/50" data-testid="heatmap-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="heatmap-empty">
           No stream activity to display.
         </p>
       ) : (
@@ -203,7 +199,7 @@ export function ActivityHeatmap({ heatmap, className }: ActivityHeatmapProps) {
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-2 text-xs text-white/40" aria-hidden="true">
+      <div className="mt-3 flex items-center gap-2 text-xs text-muted" aria-hidden="true">
         <span>Less</span>
         {[0.18, 0.4, 0.6, 0.8, 1].map((o) => (
           <span

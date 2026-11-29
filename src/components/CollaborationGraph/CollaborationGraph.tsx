@@ -220,7 +220,7 @@ export function CollaborationGraph({
           role="group"
           aria-label="Filter talents by branch"
         >
-          <span className="mr-1 text-xs text-white/50">{labels.show}</span>
+          <span className="mr-1 text-xs text-muted">{labels.show}</span>
           {branches.map(({ id, nodes }) => {
             const visible = nodes.filter((node) => !hiddenIds.has(node.id)).length;
             const state = visible === 0 ? 'none' : visible === nodes.length ? 'all' : 'some';
@@ -231,12 +231,12 @@ export function CollaborationGraph({
                 onClick={() => toggleBranch(nodes)}
                 aria-pressed={state !== 'none'}
                 data-testid={`branch-filter-${id}`}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                className={`rounded-control px-3 py-1 text-xs font-medium transition ${
                   state === 'all'
-                    ? 'bg-fuchsia-500 text-white'
+                    ? 'bg-accent text-on-accent'
                     : state === 'some'
-                      ? 'bg-fuchsia-500/30 text-white ring-1 ring-inset ring-fuchsia-300/50'
-                      : 'bg-white/10 text-white/50 hover:bg-white/20'
+                      ? 'bg-accent/30 text-white ring-1 ring-inset ring-accent/50'
+                      : 'bg-white/10 text-muted hover:bg-white/20'
                 }`}
               >
                 {BRANCH_LABELS[id]}
@@ -250,14 +250,14 @@ export function CollaborationGraph({
             <button
               type="button"
               onClick={showAll}
-              className="rounded px-2 py-1 text-xs text-white/50 transition hover:bg-white/10 hover:text-white/80"
+              className="rounded px-2 py-1 text-xs text-muted transition hover:bg-white/10 hover:text-white/80"
             >
               {labels.all}
             </button>
             <button
               type="button"
               onClick={hideAll}
-              className="rounded px-2 py-1 text-xs text-white/50 transition hover:bg-white/10 hover:text-white/80"
+              className="rounded px-2 py-1 text-xs text-muted transition hover:bg-white/10 hover:text-white/80"
             >
               {labels.none}
             </button>
@@ -265,7 +265,7 @@ export function CollaborationGraph({
         </div>
 
         <details className="rounded-lg border border-white/10 bg-white/[0.02]">
-          <summary className="cursor-pointer select-none px-3 py-2 text-xs text-white/60 transition hover:text-white/90">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs text-muted transition hover:text-white/90">
             {labels.advancedSettings}
           </summary>
           <div
@@ -277,20 +277,20 @@ export function CollaborationGraph({
           >
             {branches.map(({ id, nodes }) => (
               <fieldset key={id} className="space-y-1.5">
-                <legend className="text-[11px] font-semibold uppercase tracking-wide text-white/40">
+                <legend className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                   {BRANCH_LABELS[id]}
                 </legend>
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                   {nodes.map((node) => (
                     <label
                       key={node.id}
-                      className="flex cursor-pointer items-center gap-1.5 text-xs text-white/70"
+                      className="flex cursor-pointer items-center gap-1.5 text-xs text-muted"
                     >
                       <input
                         type="checkbox"
                         checked={!hiddenIds.has(node.id)}
                         onChange={() => toggleTalent(node.id)}
-                        className="h-3.5 w-3.5 accent-fuchsia-500"
+                        className="h-3.5 w-3.5 accent-accent"
                       />
                       {node.label}
                     </label>
@@ -306,7 +306,7 @@ export function CollaborationGraph({
           graph, not the filters above. */}
       <div className="relative">
         {positioned.nodes.length === 0 ? (
-          <p className="py-16 text-center text-sm text-white/50" data-testid="graph-empty">
+          <p className="py-16 text-center text-sm text-muted" data-testid="graph-empty">
             {labels.empty}
           </p>
         ) : (
@@ -415,7 +415,7 @@ export function CollaborationGraph({
           <div
             aria-hidden="true"
             data-testid="graph-info-card"
-            className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-white/70 shadow-lg backdrop-blur-sm"
+            className="pointer-events-none absolute right-3 top-3 w-56 rounded-xl border border-white/10 bg-black/50 p-3 text-xs leading-relaxed text-muted shadow-lg backdrop-blur-sm"
           >
             <div className="space-y-2">
               <div className="flex items-center gap-2">
@@ -426,13 +426,13 @@ export function CollaborationGraph({
                 <span className="text-sm font-semibold text-white">{activeNode.label}</span>
               </div>
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-                <dt className="text-white/50">{labels.generation}</dt>
+                <dt className="text-muted">{labels.generation}</dt>
                 <dd className="text-right text-white/90">
                   {GENERATION_LABELS[activeNode.generation]}
                 </dd>
-                <dt className="text-white/50">{labels.collaborators}</dt>
+                <dt className="text-muted">{labels.collaborators}</dt>
                 <dd className="text-right text-white/90">{activeNode.degree}</dd>
-                <dt className="text-white/50">{labels.collabStreams}</dt>
+                <dt className="text-muted">{labels.collabStreams}</dt>
                 <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
               </dl>
             </div>
@@ -449,7 +449,7 @@ export function CollaborationGraph({
           <Link
             href={talentPath(lang, selectedNode.id)}
             data-testid="graph-open-talent"
-            className="inline-flex items-center gap-1 text-sm font-medium text-fuchsia-300 transition hover:text-fuchsia-200 motion-reduce:transition-none"
+            className="inline-flex items-center gap-1 text-sm font-medium text-accent transition hover:text-ink motion-reduce:transition-none"
           >
             {fill(labels.openTalent, { name: selectedNode.label })}
             <Icon name="arrow-right" />
@@ -462,7 +462,7 @@ export function CollaborationGraph({
       <ul
         aria-hidden="true"
         data-testid="graph-legend"
-        className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/40"
+        className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"
       >
         <li>{labels.legendRing}</li>
         <li>{labels.legendDotSize}</li>

@@ -105,10 +105,8 @@ export function StreamTimeline({
             type="button"
             onClick={() => setGranularity(g)}
             aria-pressed={granularity === g}
-            className={`rounded-full px-3 py-1 text-sm capitalize transition ${
-              granularity === g
-                ? 'bg-white text-black'
-                : 'bg-white/10 text-white/70 hover:bg-white/20'
+            className={`rounded-control px-3 py-1 text-sm capitalize transition ${
+              granularity === g ? 'bg-white text-black' : 'bg-white/10 text-muted hover:bg-white/20'
             }`}
           >
             {g}
@@ -117,11 +115,11 @@ export function StreamTimeline({
       </div>
 
       <div className="mb-4">
-        <div className="mb-1.5 flex items-center justify-between text-xs text-white/50">
+        <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
           <span>
             Filter by tag
             {selectedTags.length > 0 && (
-              <span className="text-fuchsia-300"> · {selectedTags.length} selected</span>
+              <span className="text-accent"> · {selectedTags.length} selected</span>
             )}
           </span>
           <span className="flex items-center gap-2">
@@ -129,7 +127,7 @@ export function StreamTimeline({
               <button
                 type="button"
                 onClick={() => setSelectedTags([])}
-                className="rounded px-1.5 py-0.5 text-white/50 transition hover:bg-white/10 hover:text-white/80"
+                className="rounded px-1.5 py-0.5 text-muted transition hover:bg-white/10 hover:text-white/80"
               >
                 Clear
               </button>
@@ -139,7 +137,7 @@ export function StreamTimeline({
                 type="button"
                 onClick={() => setTagsExpanded((v) => !v)}
                 aria-expanded={tagsExpanded}
-                className="rounded px-1.5 py-0.5 text-white/50 transition hover:bg-white/10 hover:text-white/80"
+                className="rounded px-1.5 py-0.5 text-muted transition hover:bg-white/10 hover:text-white/80"
               >
                 {tagsExpanded ? 'Show less' : `Show all ${orderedTags.length}`}
               </button>
@@ -169,12 +167,12 @@ export function StreamTimeline({
                 onClick={() => toggleTag(tag)}
                 aria-pressed={active}
                 data-testid={`tag-${tag}`}
-                className={`h-fit rounded-full px-2.5 py-1 text-xs transition ${
+                className={`h-fit rounded-control px-2.5 py-1 text-xs transition ${
                   active
-                    ? 'bg-fuchsia-500 text-white'
+                    ? 'bg-accent text-on-accent'
                     : isCategory
                       ? 'bg-white/10 text-white/80 ring-1 ring-inset ring-white/20 hover:bg-white/20'
-                      : 'bg-white/10 text-white/60 hover:bg-white/20'
+                      : 'bg-white/10 text-muted hover:bg-white/20'
                 }`}
               >
                 #{tag}
@@ -185,7 +183,7 @@ export function StreamTimeline({
       </div>
 
       {timeline.buckets.length === 0 ? (
-        <p className="py-8 text-center text-sm text-white/50" data-testid="timeline-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="timeline-empty">
           No stream activity to display.
         </p>
       ) : (
@@ -242,12 +240,12 @@ export function StreamTimeline({
                         }`}
                         style={{ height: `${heightPct}%` }}
                       >
-                        <div className="bg-fuchsia-500" style={{ height: `${collabPct}%` }} />
+                        <div className="bg-accent" style={{ height: `${collabPct}%` }} />
                       </div>
                     </div>
                     <span
                       className={`mt-1 truncate text-center text-[10px] ${
-                        isYearMarker ? 'font-semibold text-white/70' : 'text-white/40'
+                        isYearMarker ? 'font-semibold text-ink' : 'text-muted'
                       }`}
                     >
                       {axisLabel}
@@ -273,11 +271,11 @@ export function StreamTimeline({
                 {formatBucketTitle(hover.bucket.key, granularity)}
               </div>
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5">
-                <dt className="text-white/50">Total</dt>
+                <dt className="text-muted">Total</dt>
                 <dd className="text-right tabular-nums text-white/90">{hover.bucket.total}</dd>
-                <dt className="text-fuchsia-300">Collab</dt>
-                <dd className="text-right tabular-nums text-fuchsia-200">{hover.bucket.collab}</dd>
-                <dt className="text-white/50">Solo</dt>
+                <dt className="text-accent">Collab</dt>
+                <dd className="text-right tabular-nums text-ink">{hover.bucket.collab}</dd>
+                <dt className="text-muted">Solo</dt>
                 <dd className="text-right tabular-nums text-white/90">{hover.bucket.solo}</dd>
               </dl>
             </div>
@@ -285,9 +283,9 @@ export function StreamTimeline({
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-4 text-xs text-white/60">
+      <div className="mt-3 flex items-center gap-4 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-fuchsia-500" /> Collab
+          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-accent" /> Collab
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 rounded-sm bg-white/15" /> Solo

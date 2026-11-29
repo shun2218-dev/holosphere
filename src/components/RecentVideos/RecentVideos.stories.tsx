@@ -20,14 +20,13 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <Story />
       </div>
     ),
   ],
   args: {
     videos: [video()],
-    talentColor: '#5EB0E5',
     locale: 'en' as const,
   },
 } satisfies Meta<typeof RecentVideos>;

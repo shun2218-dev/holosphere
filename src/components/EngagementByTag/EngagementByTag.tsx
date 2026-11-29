@@ -49,7 +49,7 @@ const DEFAULT_LABELS: EngagementByTagLabels = {
   dataAsOf: 'Data as of {date}',
 };
 
-const ACCENT = '#e879f9'; // fuchsia-400, the brand accent
+const ACCENT = '#8fe3ff'; // the site accent
 
 // SVG geometry — a fixed coordinate system scaled responsively via the viewBox.
 const VIEW_W = 600;
@@ -82,7 +82,7 @@ export function EngagementByTag({
   if (bars.length === 0) {
     return (
       <figure className={className} data-testid="engagement-by-tag">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="engagement-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="engagement-empty">
           {labels.empty}
         </p>
       </figure>
@@ -177,7 +177,7 @@ export function EngagementByTag({
         </table>
       </VisuallyHidden>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-white/40">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted">
         {minSampleSize > 0 && (
           <p data-testid="engagement-min-sample">
             {fill(labels.minSampleNote, { min: minSampleSize })}

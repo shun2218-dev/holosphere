@@ -7,23 +7,48 @@ test.describe('Home hub', () => {
     await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
   });
 
-  test('signposts every section, and the brand returns here', async ({ page }) => {
+  test('one search leads to the results', async ({ page }) => {
+    await page.goto('/ja');
+    await page.getByTestId('music-search-input').fill('ビビデバ');
+    await page.getByTestId('music-search-input').press('Enter');
+    await expect(page).toHaveURL(/\/ja\/music\?q=/);
+    await expect(page.getByTestId('music-search-input')).toHaveValue('ビビデバ');
+  });
+
+  test('links to every other view, and the brand returns here', async ({ page }) => {
     await page.goto('/en');
-    await expect(page.getByTestId('section-card-star')).toHaveAttribute('href', '/en/talents');
-    await expect(page.getByTestId('section-card-music-note')).toHaveAttribute('href', '/en/music');
-    await expect(page.getByTestId('section-card-trending-up')).toHaveAttribute(
+    await expect(page.getByTestId('home-activity')).toHaveAttribute(
       'href',
       '/en/talents?view=activity',
     );
-    await expect(page.getByTestId('section-card-sparkles')).toHaveAttribute(
-      'href',
-      '/en/talents?view=collab',
-    );
+    await expect(page.getByTestId('home-tags')).toHaveAttribute('href', '/en/tags');
 
-    await page.getByTestId('section-card-sparkles').click();
+    await page.getByTestId('home-collab').click();
     await expect(page).toHaveURL(/\/en\/talents\?view=collab$/);
     await page.getByTestId('nav-brand').click();
     await expect(page).toHaveURL(/\/en$/);
+  });
+});
+
+test.describe('Phone navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the menu works with the keyboard, and Escape returns to its button', async ({ page }) => {
+    await page.goto('/ja');
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    await expect(nav.getByRole('link', { name: '楽曲' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeHidden();
+
+    const toggle = nav.getByRole('button', { name: 'メニュー' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(nav.getByRole('link', { name: 'タグ' })).toBeHidden();
+    await expect(toggle).toBeFocused();
   });
 });
 

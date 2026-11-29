@@ -11,7 +11,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -57,7 +57,7 @@ export const Default: Story = {
       '/en/music?type=cover&page=6',
     );
     await expect(canvas.getByTestId('pagination-status')).toHaveTextContent(
-      'Page 5 of 14 · 322 songs',
+      'Page 5 of 14, 322 results',
     );
   },
 };
@@ -91,9 +91,7 @@ export const Localized: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pagination-previous')).toHaveTextContent('前へ');
     await expect(canvas.getByTestId('pagination-previous')).toHaveAttribute('href', '/ja/music');
-    await expect(canvas.getByTestId('pagination-status')).toHaveTextContent(
-      '全4ページ中 2ページ目 · 322曲',
-    );
+    await expect(canvas.getByTestId('pagination-status')).toHaveTextContent('2/4ページ、322件');
   },
 };
 

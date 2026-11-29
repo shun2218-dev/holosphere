@@ -17,9 +17,14 @@ export type SongOgLang = 'en' | 'ja';
 export interface SongOgParams {
   /** Song title (never empty — a neutral fallback guarantees a card). */
   title: string;
-  /** Cover count, or `null` when absent/invalid (the subtitle then omits it). */
+  /** Video count, or `null` when absent/invalid (the subtitle then omits it). */
+  videos: number | null;
+  /**
+   * Cover count from URLs shared before `videos` existed. A different number, so it
+   * is never shown as videos, and it is ignored whenever `videos` is given at all.
+   */
   covers: number | null;
-  /** Distinct-singer count, or `null` when absent/invalid. */
+  /** Distinct talents, or `null` when absent/invalid. */
   talents: number | null;
   /** Locale for the subtitle words; anything but `ja` is treated as English. */
   lang: SongOgLang;
@@ -47,24 +52,29 @@ function parseCount(value: string | null): number | null {
 export function parseSongOgParams(searchParams: URLSearchParams): SongOgParams {
   // `name` is accepted as an alias so `/api/og/song?name=…` works as a bare smoke test.
   const title = clamp(searchParams.get('title') ?? searchParams.get('name'), TITLE_MAX) || 'Song';
-  const covers = parseCount(searchParams.get('covers'));
+  const videos = parseCount(searchParams.get('videos'));
+  const covers = searchParams.has('videos') ? null : parseCount(searchParams.get('covers'));
   const talents = parseCount(searchParams.get('talents'));
   const lang: SongOgLang = searchParams.get('lang') === 'ja' ? 'ja' : 'en';
-  return { title, covers, talents, lang };
+  return { title, videos, covers, talents, lang };
 }
 
 /**
- * Compose the "N covers · M singers" subtitle for the card. Returns `''` when
- * neither count is present, so the route can omit the line entirely.
+ * Compose the "N videos · M talents" subtitle for the card ("N covers · …" for
+ * older URLs). Returns `''` without any count, so the route can omit the line.
  */
-export function songOgSubtitle(params: Pick<SongOgParams, 'covers' | 'talents' | 'lang'>): string {
-  const { covers, talents, lang } = params;
+export function songOgSubtitle(
+  params: Pick<SongOgParams, 'videos' | 'covers' | 'talents' | 'lang'>,
+): string {
+  const { videos, covers, talents, lang } = params;
   const parts: string[] = [];
-  if (covers !== null) {
+  if (videos !== null) {
+    parts.push(lang === 'ja' ? `動画${videos}本` : videos === 1 ? '1 video' : `${videos} videos`);
+  } else if (covers !== null) {
     parts.push(lang === 'ja' ? `カバー${covers}本` : covers === 1 ? '1 cover' : `${covers} covers`);
   }
   if (talents !== null) {
-    parts.push(lang === 'ja' ? `${talents}名` : talents === 1 ? '1 singer' : `${talents} singers`);
+    parts.push(lang === 'ja' ? `${talents}人` : talents === 1 ? '1 talent' : `${talents} talents`);
   }
   return parts.join(' · ');
 }

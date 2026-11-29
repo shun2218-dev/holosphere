@@ -20,7 +20,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b0b14', padding: 24, maxWidth: 820 }}>
+      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 820 }}>
         <Story />
       </div>
     ),
@@ -48,5 +48,13 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('trends-empty')).toBeInTheDocument();
+  },
+};
+
+/** A single stream gives one bucket, which is too little for a chart. */
+export const SingleBucket: Story = {
+  args: { trendsByGranularity: trendsOf(HOLOLIVE_DATASET.streams.slice(0, 1)) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('trends-empty')).toBeInTheDocument();
   },
 };

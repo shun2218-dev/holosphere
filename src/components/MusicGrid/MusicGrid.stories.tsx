@@ -16,8 +16,6 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
   startedAt: '2024-06-01T12:00:00.000Z',
   durationMin: 4,
   viewCount: 250_000,
-  likeCount: 12_000,
-  commentCount: 800,
   songKey: null,
   coverCount: 0,
   ...overrides,
@@ -26,7 +24,7 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
 const VIDEOS: VideoCardData[] = [
   makeVideo({ id: 'grid0001', songKey: 'フォニイ', coverCount: 4 }),
   makeVideo({ id: 'grid0002', kind: 'original', talentName: 'Gawr Gura', talentColor: '#5f8cff' }),
-  makeVideo({ id: 'grid0003', likeCount: null, commentCount: null }),
+  makeVideo({ id: 'grid0003', viewCount: null }),
   makeVideo({ id: 'grid0004' }),
   makeVideo({ id: 'grid0005' }),
   makeVideo({ id: 'grid0006' }),
@@ -38,7 +36,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -61,7 +59,7 @@ export const Default: Story = {
     // No ranking UI: no element renders a "#1"-style position marker.
     await expect(canvas.queryByText(/^#\d+$/)).not.toBeInTheDocument();
     // The hidden-count card renders "—" for withheld likes (never 0).
-    await expect(canvas.getByTestId('video-card-likes-grid0003')).toHaveTextContent('—');
+    await expect(canvas.getByTestId('video-card-views-grid0003')).toHaveTextContent('—');
   },
 };
 
@@ -78,7 +76,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const empty = canvas.getByTestId('music-grid-empty');
-    await expect(empty).toHaveTextContent('No songs match this view — yet.');
+    await expect(empty).toHaveTextContent('No videos match these filters.');
     const shortcuts = canvas.getAllByTestId('music-grid-shortcut');
     await expect(shortcuts.length).toBe(3);
     await expect(shortcuts[1]).toHaveAttribute('href', '/en/music?shorts=include');
@@ -106,7 +104,7 @@ export const Localized: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('music-grid-empty')).toHaveTextContent(
-      'この条件に合う楽曲はまだ見つかりません。',
+      'この条件に合う動画はありません。',
     );
     await expect(canvas.getByTestId('music-grid-shortcut')).toHaveAttribute('href', '/ja/music');
   },

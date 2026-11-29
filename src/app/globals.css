@@ -1,28 +1,66 @@
 @import "tailwindcss";
 
+/* Wide enough to open a song beside the others, with a pointer that can hover. */
+@custom-variant stage (@media (min-width: 1024px) and (hover: hover));
+
+/*
+ * HoloSphere's design tokens. The site is dark-only: thumbnails carry the colour
+ * and the UI stays on a deep navy, with one accent for "you can act on this" or
+ * "this is selected".
+ *
+ * The `--hs-*` values are plain variables (not only theme entries) so they can be
+ * overridden: `TalentTheme` puts the whole document in a talent's colours.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --hs-page: #0b1226;
+  --hs-ink: #ffffff;
+  --hs-muted: #c3cde2;
+  --hs-accent: #8fe3ff;
+  --hs-on-accent: #0b1226;
 }
 
+/*
+ * `inline` makes utilities read the `--hs-*` variable where they are used, which
+ * is what lets a subtree override it.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex, "Hiragino Sans"), "Hiragino Sans", "Noto Sans JP", sans-serif;
+
+  --color-page: var(--hs-page);
+  --color-surface: rgb(255 255 255 / 0.05);
+  --color-inset: rgb(255 255 255 / 0.12);
+  --color-ink: var(--hs-ink);
+  --color-muted: var(--hs-muted);
+  --color-line: rgb(255 255 255 / 0.16);
+  --color-accent: var(--hs-accent);
+  --color-on-accent: var(--hs-on-accent);
+  /* Follows the accent unless a subtree sets its own focus colour. */
+  --color-focus: var(--hs-focus, var(--hs-accent));
+
+  /*
+   * Only 300/400/500 are loaded. Pin the heavier utilities to 500 so the browser
+   * never synthesizes a fake bold.
+   */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+
+  /* Square-ish controls, slightly rounder pictures and panels. */
+  --radius-control: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--hs-page);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--hs-ink);
+  font-family: var(--font-plex, "Hiragino Sans"), "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-feature-settings: "palt" 1;
+  font-synthesis-weight: none;
 }
 
 /*

@@ -9,22 +9,36 @@ const BADGE_SIZE = {
   md: 'px-3 py-1 text-sm',
 } as const;
 
+/** Exactly one is used: `cn` can't settle two text or background colours. */
+const BADGE_TONE = {
+  muted: 'bg-inset text-muted',
+  ink: 'bg-inset text-ink',
+  accent: 'bg-accent/15 text-ink',
+  amber: 'bg-amber-300/15 text-amber-200',
+  emerald: 'bg-emerald-300/15 text-emerald-200',
+  rose: 'bg-rose-300/15 text-rose-200',
+} as const;
+
+export type BadgeTone = keyof typeof BADGE_TONE;
 export type BadgeSize = keyof typeof BADGE_SIZE;
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   size?: BadgeSize;
+  /** The text and background colours. Don't set either through `className`. */
+  tone?: BadgeTone;
 }
 
 /**
- * A static, rounded `bg-white/10` pill for short labels (branch names, game
+ * A static, squared-off label for short labels (branch names, game
  * tags). Not interactive — the nav/language pills are their own components with
  * active states.
  */
-export function Badge({ size = 'md', className, children, ...rest }: BadgeProps) {
+export function Badge({ size = 'md', tone = 'muted', className, children, ...rest }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full bg-white/10 text-white/80',
+        'inline-flex items-center gap-1.5 rounded-control',
+        BADGE_TONE[tone],
         BADGE_SIZE[size],
         className,
       )}

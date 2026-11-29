@@ -10,8 +10,6 @@ export interface LocaleSwitchProps {
   pathname: string;
   /** Accessible group name (localized "Language"). */
   label: string;
-  /** `horizontal` (desktop bar) or `vertical` (mobile panel). */
-  orientation?: 'horizontal' | 'vertical';
   /** Attach `data-testid="lang-<locale>"` — desktop bar only (unique ids). */
   withTestIds?: boolean;
 }
@@ -22,21 +20,9 @@ export interface LocaleSwitchProps {
  * the proxy reads. Locale comes from the URL, never `navigator.language`, so
  * server and client render identically.
  */
-export function LocaleSwitch({
-  lang,
-  pathname,
-  label,
-  orientation = 'horizontal',
-  withTestIds = false,
-}: LocaleSwitchProps) {
-  const vertical = orientation === 'vertical';
-
+export function LocaleSwitch({ lang, pathname, label, withTestIds = false }: LocaleSwitchProps) {
   return (
-    <div
-      className={cn('flex items-center gap-1', vertical && 'flex-wrap')}
-      role="group"
-      aria-label={label}
-    >
+    <div className="flex items-center gap-1" role="group" aria-label={label}>
       {LOCALES.map((locale) => {
         const active = locale === lang;
         return (
@@ -49,8 +35,8 @@ export function LocaleSwitch({
             // Persist the choice so a later bare-path visit resolves here.
             onClick={() => setLocaleCookie(locale)}
             className={cn(
-              'rounded-full px-2.5 py-1 text-xs font-medium transition',
-              active ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white',
+              'flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 text-[13px] transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
+              active ? 'text-ink underline decoration-1 underline-offset-8' : 'text-muted',
             )}
           >
             {LOCALE_NAMES[locale]}

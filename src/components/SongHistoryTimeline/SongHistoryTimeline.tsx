@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/Badge';
+import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import {
   formatMusicDate,
@@ -48,7 +48,8 @@ export interface SongHistoryTimelineProps {
 export const DEFAULT_LABELS: SongHistoryLabels = {
   heading: 'Song history',
   sub: "Milestones in {name}'s singing journey, in order.",
-  empty: 'No music yet — when {name} sings, the first milestone appears here.',
+  empty:
+    "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
   listAria: "{name}'s song milestones",
   milestones: {
     debut: 'First song',
@@ -63,18 +64,16 @@ const CARD_DEFAULT_LABELS: VideoCardLabels = {
   original: 'Original song',
   dance: 'Dance cover',
   views: 'Views',
-  likes: 'Likes',
-  comments: 'Comments',
   statHidden: 'not published',
   otherCovers: 'See other covers ({count})',
 };
 
 /** Per-milestone icon + tint (icon is `aria-hidden`; the label carries meaning). */
-const MILESTONE_STYLE: Record<SongHistoryMilestone, { icon: IconName; className: string }> = {
-  debut: { icon: 'star', className: 'bg-fuchsia-300/15 text-fuchsia-200' },
-  first_cover: { icon: 'microphone', className: 'bg-sky-300/15 text-sky-200' },
-  first_original: { icon: 'sparkles', className: 'bg-amber-300/15 text-amber-200' },
-  latest_original: { icon: 'sparkle-new', className: 'bg-emerald-300/15 text-emerald-200' },
+const MILESTONE_STYLE: Record<SongHistoryMilestone, { icon: IconName; tone: BadgeTone }> = {
+  debut: { icon: 'star', tone: 'accent' },
+  first_cover: { icon: 'microphone', tone: 'ink' },
+  first_original: { icon: 'sparkles', tone: 'amber' },
+  latest_original: { icon: 'sparkle-new', tone: 'emerald' },
 };
 
 export function SongHistoryTimeline({
@@ -93,11 +92,11 @@ export function SongHistoryTimeline({
     >
       <div className="flex flex-col gap-1">
         <h2 className="font-semibold text-lg text-white/90">{labels.heading}</h2>
-        <p className="text-sm text-white/55">{fillTemplate(labels.sub, { name: talentName })}</p>
+        <p className="text-sm text-muted">{fillTemplate(labels.sub, { name: talentName })}</p>
       </div>
 
       {entries.length === 0 ? (
-        <p className="py-6 text-center text-sm text-white/70" data-testid="song-history-empty">
+        <p className="py-6 text-center text-sm text-muted" data-testid="song-history-empty">
           {fillTemplate(labels.empty, { name: talentName })}
         </p>
       ) : (
@@ -113,7 +112,7 @@ export function SongHistoryTimeline({
               />
               {entry.yearLabel !== null && (
                 <p
-                  className="mb-1.5 font-semibold text-white/40 text-xs tabular-nums"
+                  className="mb-1.5 font-semibold text-muted text-xs tabular-nums"
                   data-testid={`song-history-year-${entry.yearLabel}`}
                 >
                   {entry.yearLabel}
@@ -127,7 +126,7 @@ export function SongHistoryTimeline({
                       <Badge
                         key={milestone}
                         size="sm"
-                        className={style.className}
+                        tone={style.tone}
                         data-testid={`song-history-flag-${milestone}`}
                       >
                         <Icon name={style.icon} />
@@ -137,13 +136,13 @@ export function SongHistoryTimeline({
                   })}
                   <span
                     className={cn(
-                      'inline-flex items-center rounded-full px-2 py-0.5 font-medium',
+                      'inline-flex items-center rounded-control px-2 py-0.5 font-medium',
                       KIND_BADGE[entry.kind],
                     )}
                   >
                     {cardLabels[entry.kind]}
                   </span>
-                  <span className="text-white/45">{formatMusicDate(entry.startedAt, locale)}</span>
+                  <span className="text-muted">{formatMusicDate(entry.startedAt, locale)}</span>
                 </p>
                 <h3 className="line-clamp-2 font-semibold text-sm text-white/90 leading-snug">
                   <a

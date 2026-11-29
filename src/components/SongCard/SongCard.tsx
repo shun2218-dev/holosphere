@@ -56,7 +56,7 @@ export function SongCard({
   const body = (
     <>
       <span className="block truncate font-semibold text-sm text-white/90">{song.displayName}</span>
-      <span className="mt-0.5 block text-white/45 text-xs tabular-nums">{reach}</span>
+      <span className="mt-0.5 block text-muted text-xs tabular-nums">{reach}</span>
     </>
   );
 

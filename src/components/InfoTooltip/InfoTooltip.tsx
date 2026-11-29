@@ -43,7 +43,7 @@ export function InfoTooltip({ label, children, className }: InfoTooltipProps) {
         onKeyDown={(event) => {
           if (event.key === 'Escape') setOpen(false);
         }}
-        className="grid h-5 w-5 shrink-0 cursor-help place-items-center rounded-full border border-white/30 text-[11px] font-semibold leading-none text-white/60 transition hover:border-white/70 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400"
+        className="grid h-5 w-5 shrink-0 cursor-help place-items-center rounded-full border border-white/30 text-[11px] font-semibold leading-none text-muted transition hover:border-white/70 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         i
       </button>
@@ -54,7 +54,7 @@ export function InfoTooltip({ label, children, className }: InfoTooltipProps) {
           <span
             id={id}
             role="tooltip"
-            className="block w-72 rounded-xl border border-white/10 bg-[#15151f] p-4 text-xs leading-relaxed text-white/70 shadow-xl"
+            className="block w-72 rounded-xl border border-white/10 bg-[#15151f] p-4 text-xs leading-relaxed text-muted shadow-xl"
           >
             {children}
           </span>

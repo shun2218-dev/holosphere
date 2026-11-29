@@ -96,7 +96,7 @@ async function SongCollection({
 
   if (songs.length === 0) {
     return (
-      <Card as="p" padding="sm" className="text-sm text-white/60" data-testid="songs-empty">
+      <Card as="p" padding="sm" className="text-sm text-muted" data-testid="songs-empty">
         {t.empty}
       </Card>
     );
@@ -104,7 +104,7 @@ async function SongCollection({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-white/50" data-testid="songs-count">
+      <p className="text-sm text-muted" data-testid="songs-count">
         {fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
       </p>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -11,14 +11,13 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white" style={{ maxWidth: 640 }}>
+      <div className="bg-page p-8 text-white" style={{ maxWidth: 640 }}>
         <Story />
       </div>
     ),
   ],
   args: {
     talentName: 'Hoshimachi Suisei',
-    talentColor: '#5EB0E5',
     rows: [],
     locale: 'en' as const,
   },
@@ -74,7 +73,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('oshi-song-top-empty')).toHaveTextContent(
-      /when Hoshimachi Suisei sings/,
+      /No songs by Hoshimachi Suisei.*Shorts, karaoke and dance covers/,
     );
   },
 };

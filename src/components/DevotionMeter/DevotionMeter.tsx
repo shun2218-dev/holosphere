@@ -163,9 +163,9 @@ function WarmthTile({
 }) {
   const intensity = value === null ? 0 : clamp01(value / WARMTH_FULL);
   // Soft bloom: a warm radial gradient whose alpha scales with intensity (min floor so a
-  // tiny-but-present value still reads). Pure CSS — no SVG filter, no client JS.
+  // tiny-but-present value still reads). At most 0.4, so the text on it stays readable. Pure CSS — no SVG filter, no client JS.
   const glow = `radial-gradient(120% 90% at 30% 35%, rgba(${WARMTH_RGB}, ${(
-    0.15 + intensity * 0.5
+    0.12 + intensity * 0.28
   ).toFixed(3)}) 0%, rgba(${WARMTH_RGB}, 0) 70%)`;
 
   return (
@@ -175,12 +175,12 @@ function WarmthTile({
     >
       <div aria-hidden="true" className="absolute inset-0" style={{ background: glow }} />
       <div className="relative flex flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-rose-200/80">
+        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-rose-100">
           <Icon name="heart" />
           {labels.warmthLabel}
         </span>
         {value === null ? (
-          <span className="mt-1 text-sm text-white/45" data-testid="devotion-warmth-hidden">
+          <span className="mt-1 text-sm text-muted" data-testid="devotion-warmth-hidden">
             {labels.warmthHidden}
           </span>
         ) : (
@@ -188,7 +188,7 @@ function WarmthTile({
             <span className="text-3xl font-bold tabular-nums text-rose-100">
               {formatPercent(value, locale)}
             </span>
-            <span className="text-xs text-white/50">
+            <span className="text-xs text-muted">
               {labels.warmthCaption}
               {sampleSize > 0 ? ` · ${fill(labels.across, { count: sampleSize })}` : ''}
             </span>
@@ -234,19 +234,19 @@ function ConversationTile({
                 height: `${s.d}px`,
                 transform: 'translate(-50%, -50%)',
                 backgroundColor: CONVERSATION_HEX,
-                opacity: i < litCount ? 0.55 : 0.12,
+                opacity: i < litCount ? 0.3 : 0.12,
               }}
             />
           ))}
         </div>
       )}
       <div className="relative flex flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-cyan-200/80">
+        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-cyan-100">
           <Icon name="chat" />
           {labels.conversationLabel}
         </span>
         {value === null ? (
-          <span className="mt-1 text-sm text-white/45" data-testid="devotion-conversation-hidden">
+          <span className="mt-1 text-sm text-muted" data-testid="devotion-conversation-hidden">
             {labels.conversationHidden}
           </span>
         ) : (
@@ -254,7 +254,7 @@ function ConversationTile({
             <span className="text-3xl font-bold tabular-nums text-cyan-100">
               {formatPercent(value, locale)}
             </span>
-            <span className="text-xs text-white/50">
+            <span className="text-xs text-muted">
               {labels.conversationCaption}
               {sampleSize > 0 ? ` · ${fill(labels.across, { count: sampleSize })}` : ''}
             </span>
@@ -291,7 +291,7 @@ function TrendSparkline({ trend, labels }: { trend: DevotionTrend; labels: Devot
 
   return (
     <div className="mt-4" data-testid="devotion-trend">
-      <div className="mb-1 flex items-center justify-between text-xs text-white/55">
+      <div className="mb-1 flex items-center justify-between text-xs text-muted">
         <span>{labels.trendLabel}</span>
         {trend.direction && (
           <span className="flex items-center gap-1 font-medium text-fuchsia-200">
@@ -331,7 +331,7 @@ function TrendSparkline({ trend, labels }: { trend: DevotionTrend; labels: Devot
         {geo.endPoint && (
           <span
             aria-hidden="true"
-            className="absolute h-2 w-2 rounded-full bg-[#e879f9] ring-2 ring-[#0b0b14]"
+            className="absolute h-2 w-2 rounded-full bg-[#e879f9] ring-2 ring-page"
             style={{
               left: `${(geo.endPoint.x / geo.width) * 100}%`,
               top: `${(geo.endPoint.y / geo.height) * 100}%`,
@@ -362,7 +362,7 @@ export function DevotionMeter({
   if (warmth === null && conversation === null) {
     return (
       <div className={className} data-testid="devotion-meter">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="devotion-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="devotion-empty">
           {labels.empty}
         </p>
       </div>
@@ -391,7 +391,7 @@ export function DevotionMeter({
       {variant === 'full' && trend && <TrendSparkline trend={trend} labels={labels} />}
 
       {variant === 'full' && (
-        <div className="mt-4 flex flex-col gap-1 text-xs text-white/40">
+        <div className="mt-4 flex flex-col gap-1 text-xs text-muted">
           <p data-testid="devotion-footnote">{labels.footnote}</p>
           {videoCount > 0 && <p>{fill(labels.across, { count: videoCount })}</p>}
           {asOf && <p data-testid="devotion-as-of">{asOf}</p>}

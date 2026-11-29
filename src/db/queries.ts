@@ -1,10 +1,12 @@
 import 'server-only';
 
-import { and, arrayOverlaps, asc, count, desc, eq, gte, inArray } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, gte, inArray, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
+import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
+import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
@@ -132,6 +134,8 @@ export interface TalentHostedTrends {
 export interface TalentPageData {
   profile: TalentProfile;
   hostedTrends: TalentHostedTrends;
+  /** Built from hosted videos only. Null when no year has enough of them. */
+  direction: TalentDirection | null;
 }
 
 /**
@@ -243,7 +247,12 @@ export async function getTalentPageData(
     year: buildCategoryTrends(hostedStreams, 'year'),
   };
 
-  return { profile, hostedTrends };
+  const direction = buildDirection(
+    hostedTrends.year.buckets,
+    hostedStreams.map((stream) => stream.startedAt),
+  );
+
+  return { profile, hostedTrends, direction };
 }
 
 /**
@@ -685,49 +694,66 @@ export async function getMostCoveredSongs(limit = MOST_COVERED_LIMIT): Promise<M
   return rows.map((row) => toMusicSong(row)).filter((song): song is MusicSongView => song !== null);
 }
 
-/** A talent's music presence for the analytics-page teaser (#159) — a count + their latest song. */
-export interface TalentMusicTeaser {
-  /** How many `cover`/`original` videos this talent **hosted**. `0` → the teaser is hidden. */
-  count: number;
-  /** The talent's most recent hosted music video, or `null` when they've hosted none. */
-  latest: { videoId: string; title: string; startedAt: string } | null;
+/** A talent's songs and pictures, plus when the view counts were read. */
+export interface TalentMusicView extends TalentMusicHighlights {
+  /**
+   * The listed songs' oldest fetch, so every shown count is from then or later.
+   * Null when none of them has been fetched.
+   */
+  statsSince: string | null;
 }
 
 /**
- * The analytics-page music teaser (#159) — a **deliberately light** per-talent read: a count of the
- * talent's hosted `cover`/`original` videos plus their most recent one, for a card that links into
- * `/talents/[id]/music`. Hosted-only (no participant join) and bounded (a `count(*)` + a `LIMIT 1`),
- * both served by `streams_host_id_idx` + the `streams_music_recent_idx` partial index (migration
- * 0018) — so it adds no heavy query to the oshi page (the lean-payload rule). Tagged with `STREAMS_TAG`
- * + `MUSIC_TAG` + the precise `talentTag(id)`. Returns `{ count: 0, latest: null }` for a talent with
- * no hosted music, and the page then omits the card entirely.
+ * The songs and pictures on a talent's page. Returns only the music they posted
+ * or took part in, but the database may check the whole music slice to find it:
+ * the host and participant conditions are joined by OR. Only the few picked
+ * videos are cached. `participantIds` isn't needed for the picking, so it isn't
+ * read.
  */
-export async function getTalentMusicTeaser(talentId: string): Promise<TalentMusicTeaser> {
+export async function getTalentMusic(talentId: string): Promise<TalentMusicView> {
   'use cache';
   cacheLife('hours');
   cacheTag(STREAMS_TAG, MUSIC_TAG, talentTag(talentId));
 
-  const where = and(
-    eq(streams.hostId, talentId),
-    arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]),
-  );
-  const [countRows, latestRows] = await Promise.all([
-    db.select({ n: count() }).from(streams).where(where),
-    db
-      .select({ videoId: streams.id, title: streams.title, startedAt: streams.startedAt })
-      .from(streams)
-      .where(where)
-      .orderBy(desc(streams.startedAt))
-      .limit(1),
-  ]);
+  const tookPart = db
+    .select({ id: streamParticipants.streamId })
+    .from(streamParticipants)
+    .where(eq(streamParticipants.talentId, talentId));
+  const rows = await db
+    .select({
+      id: streams.id,
+      title: streams.title,
+      hostId: streams.hostId,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+      kind: streams.kind,
+      tags: streams.tags,
+      viewCount: videoStats.viewCount,
+      likeCount: videoStats.likeCount,
+      commentCount: videoStats.commentCount,
+      fetchedAt: videoStats.fetchedAt,
+    })
+    .from(streams)
+    .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
+    .where(
+      and(
+        arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES]),
+        or(eq(streams.hostId, talentId), inArray(streams.id, tookPart)),
+      ),
+    );
 
-  const latest = latestRows[0];
-  return {
-    count: countRows[0]?.n ?? 0,
-    latest: latest
-      ? { videoId: latest.videoId, title: latest.title, startedAt: latest.startedAt.toISOString() }
-      : null,
-  };
+  const highlights = buildMusicHighlights(
+    rows.map((row) => toMusicVideo(row, [row.hostId])),
+    talentId,
+  );
+  // Only the listed songs: another of their videos may have been read later.
+  const listed = new Set([...highlights.top, ...highlights.originals].map((video) => video.id));
+  let oldestFetch: Date | null = null;
+  for (const { id, fetchedAt } of rows) {
+    if (!listed.has(id) || !fetchedAt) continue;
+    if (oldestFetch === null || fetchedAt < oldestFetch) oldestFetch = fetchedAt;
+  }
+  return { ...highlights, statsSince: oldestFetch?.toISOString() ?? null };
 }
 
 /** One recent upload on a talent's page — everything the card needs, nothing more. */

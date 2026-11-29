@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/Badge';
+import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import type { Locale } from '@/i18n/config';
@@ -45,9 +45,9 @@ function badgeText(badge: AnniversaryBadge, locale: Locale, labels: AnniversaryL
 }
 
 /** Per-kind icon + tint (icon is `aria-hidden`; the text carries the meaning). */
-const BADGE_STYLE: Record<AnniversaryBadge['kind'], { icon: IconName; className: string }> = {
-  anniversary: { icon: 'cake', className: 'bg-rose-300/15 text-rose-200' },
-  view_milestone: { icon: 'trophy', className: 'bg-amber-300/15 text-amber-200' },
+const BADGE_STYLE: Record<AnniversaryBadge['kind'], { icon: IconName; tone: BadgeTone }> = {
+  anniversary: { icon: 'cake', tone: 'rose' },
+  view_milestone: { icon: 'trophy', tone: 'amber' },
 };
 
 export function AnniversaryBadges({
@@ -70,7 +70,7 @@ export function AnniversaryBadges({
           badge.kind === 'anniversary' ? `anniversary-${badge.years}` : `views-${badge.threshold}`;
         return (
           <li key={key}>
-            <Badge size="sm" className={style.className} data-testid={`anniversary-${badge.kind}`}>
+            <Badge size="sm" tone={style.tone} data-testid={`anniversary-${badge.kind}`}>
               <Icon name={style.icon} />
               {badgeText(badge, locale, labels)}
             </Badge>

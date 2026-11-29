@@ -41,15 +41,13 @@ export default function ErrorBoundary({
   const copy = COPY[isLocale(seg) ? seg : DEFAULT_LOCALE];
 
   return (
-    <main className="mx-auto flex min-h-[60vh] w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 bg-[#0b0b14] px-6 py-12 text-center text-white">
-      <h1 className="text-2xl font-bold tracking-tight">
-        Holo<span className="text-fuchsia-400">Sphere</span> {copy.heading}
-      </h1>
-      <p className="max-w-md text-white/60">{copy.body}</p>
+    <main className="mx-auto flex min-h-[60vh] w-full max-w-[1280px] flex-1 flex-col items-center justify-center gap-4 px-5 py-12 md:px-10 text-center text-white">
+      <h1 className="text-2xl font-bold tracking-tight">HoloSphere {copy.heading}</h1>
+      <p className="max-w-md text-muted">{copy.body}</p>
       <button
         type="button"
         onClick={reset}
-        className="rounded-full border border-white/20 bg-white/[0.06] px-5 py-2 text-sm font-medium transition hover:bg-white/[0.12]"
+        className="rounded-control border border-white/20 bg-white/[0.06] px-5 py-2 text-sm font-medium transition hover:bg-white/[0.12]"
       >
         {copy.retry}
       </button>

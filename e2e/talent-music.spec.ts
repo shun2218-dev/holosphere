@@ -26,7 +26,8 @@ test.describe('Talent music sub-view', () => {
   });
 
   test('renders the header, own-history TOP section, and scoped controls', async ({ page }) => {
-    await page.goto('/en/talents/sora/music');
+    // Choices without results are hidden; a selected one always shows.
+    await page.goto('/en/talents/sora/music?type=cover');
 
     // Header: name, discography fact line, catalog cross-link, talent backlink.
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
@@ -48,7 +49,7 @@ test.describe('Talent music sub-view', () => {
     );
     await expect(page.getByTestId('facet-type-cover')).toHaveAttribute(
       'href',
-      '/en/talents/sora/music?type=cover',
+      '/en/talents/sora/music',
     );
     await expect(page.getByTestId('facet-branch-jp')).not.toBeAttached();
 
@@ -59,10 +60,16 @@ test.describe('Talent music sub-view', () => {
   });
 
   test('facet selection round-trips through the scoped URL', async ({ page }) => {
-    await page.goto('/en/talents/sora/music');
-    await page.getByTestId('facet-type-cover').click();
-    await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?type=cover$/);
+    await page.goto('/en/talents/sora/music?type=cover');
     await expect(page.getByTestId('facet-type-cover')).toHaveAttribute('aria-current', 'true');
+    await page.getByTestId('facet-type-cover').click();
+    await expect(page).toHaveURL(/\/en\/talents\/sora\/music$/);
+  });
+
+  test('an old branch filter, which has no chip here, can be cleared', async ({ page }) => {
+    await page.goto('/en/talents/sora/music?q=phony&branch=en');
+    await page.getByTestId('facet-clear-all').click();
+    await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?q=phony$/);
   });
 
   test('the old /music/talents/[id] address still resolves, keeping its view state', async ({

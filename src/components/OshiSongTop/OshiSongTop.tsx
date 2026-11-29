@@ -32,8 +32,6 @@ export interface OshiSongTopRow {
 export interface OshiSongTopProps {
   /** Locale-resolved talent display name (used in copy only — no comparisons). */
   talentName: string;
-  /** Talent brand color (hex) — tints the rank marker. */
-  talentColor: string;
   rows: OshiSongTopRow[];
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: OshiSongTopLabels;
@@ -49,7 +47,8 @@ export const DEFAULT_LABELS: OshiSongTopLabels = {
   rank: '#{rank}',
   views: '{count} views',
   viewsHidden: 'view count not published',
-  empty: 'No music videos yet — when {name} sings, their story starts here.',
+  empty:
+    "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
 };
 
 const YOUTUBE_WATCH = 'https://www.youtube.com/watch?v=';
@@ -70,7 +69,6 @@ function formatDate(iso: string, locale: Locale): string {
 
 export function OshiSongTop({
   talentName,
-  talentColor,
   rows,
   labels = DEFAULT_LABELS,
   locale = 'en',
@@ -80,12 +78,12 @@ export function OshiSongTop({
     <section className={cn('flex flex-col gap-3', className)} data-testid="oshi-song-top">
       <div>
         <h2 className="text-lg font-semibold text-white/90">{labels.heading}</h2>
-        <p className="text-xs text-white/45">{fillTemplate(labels.sub, { name: talentName })}</p>
+        <p className="text-xs text-muted">{fillTemplate(labels.sub, { name: talentName })}</p>
       </div>
 
       {rows.length === 0 ? (
         <p
-          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55"
+          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-muted"
           data-testid="oshi-song-top-empty"
         >
           {fillTemplate(labels.empty, { name: talentName })}
@@ -101,12 +99,11 @@ export function OshiSongTop({
                 href={`${YOUTUBE_WATCH}${row.videoId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-white/[0.04] motion-reduce:transition-none"
+                className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-white/[0.02] motion-reduce:transition-none"
                 data-testid={`oshi-song-${row.videoId}`}
               >
                 <span
-                  className="w-8 shrink-0 text-right font-semibold tabular-nums"
-                  style={{ color: talentColor }}
+                  className="w-8 shrink-0 text-right font-semibold text-accent tabular-nums"
                   data-testid={`oshi-song-rank-${row.videoId}`}
                 >
                   {row.rank === null ? (
@@ -120,9 +117,9 @@ export function OshiSongTop({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-1 text-sm text-white/90">{row.title}</span>
-                  <span className="text-xs text-white/40">{formatDate(row.startedAt, locale)}</span>
+                  <span className="text-xs text-muted">{formatDate(row.startedAt, locale)}</span>
                 </span>
-                <span className="shrink-0 text-xs tabular-nums text-white/55">
+                <span className="shrink-0 text-xs tabular-nums text-muted">
                   {row.viewCount === null ? (
                     <>
                       <span aria-hidden="true">—</span>

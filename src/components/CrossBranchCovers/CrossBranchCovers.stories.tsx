@@ -11,7 +11,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white" style={{ maxWidth: 640 }}>
+      <div className="bg-page p-8 text-white" style={{ maxWidth: 640 }}>
         <Story />
       </div>
     ),
@@ -122,7 +122,7 @@ export const Localized: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('支部を越えて歌われた曲')).toBeVisible();
+    await expect(canvas.getByText('ブランチごとに見る')).toBeVisible();
     await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('2本');
   },
 };

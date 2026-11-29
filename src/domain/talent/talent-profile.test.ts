@@ -83,7 +83,7 @@ describe('buildTalentProfile', () => {
   it('handles a talent with no streams', () => {
     const profile = buildTalentProfile(talent('a'), talents, []);
     expect(profile.hostedStreamCount).toBe(0);
-    expect(profile.avgMinutes).toBe(0);
+    expect(profile.avgMinutes).toBeNull();
     expect(profile.firstStreamAt).toBeNull();
     expect(profile.collaborators).toEqual([]);
     expect(profile.topGames).toEqual([]);

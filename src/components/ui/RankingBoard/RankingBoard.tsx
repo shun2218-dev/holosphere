@@ -48,7 +48,7 @@ export function RankingBoard({
   if (empty) {
     return (
       <div className={className} data-testid={testId}>
-        <p className="py-8 text-center text-sm text-white/50" data-testid={`${testId}-empty`}>
+        <p className="py-8 text-center text-sm text-muted" data-testid={`${testId}-empty`}>
           {emptyText}
         </p>
       </div>
@@ -63,7 +63,7 @@ export function RankingBoard({
         {children}
       </ol>
 
-      <div className="mt-4 flex flex-col gap-1 text-xs text-white/40">
+      <div className="mt-4 flex flex-col gap-1 text-xs text-muted">
         {footnote && <p data-testid={`${testId}-footnote`}>{footnote}</p>}
         {dataAsOf && <p data-testid={`${testId}-as-of`}>{dataAsOf}</p>}
       </div>

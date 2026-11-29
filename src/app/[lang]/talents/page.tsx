@@ -164,10 +164,10 @@ async function ViewSwitch({
           aria-current={view === active ? 'true' : undefined}
           data-testid={`talent-view-${view}`}
           className={cn(
-            'rounded-full px-3 py-1.5 font-medium text-sm transition motion-reduce:transition-none',
+            'rounded-control px-3 py-1.5 font-medium text-sm transition motion-reduce:transition-none',
             view === active
               ? 'bg-white/10 text-white'
-              : 'text-white/50 hover:bg-white/5 hover:text-white',
+              : 'text-muted hover:bg-white/5 hover:text-white',
           )}
         >
           {dict.talents.views[view]}
@@ -206,7 +206,7 @@ async function TalentDirectory({
         locale={locale}
       />
 
-      <p className="text-sm text-white/50" data-testid="talent-directory-count">
+      <p className="text-sm text-muted" data-testid="talent-directory-count">
         {fillTemplate(t.countLine, {
           count: new Intl.NumberFormat(locale).format(matches.length),
           total: new Intl.NumberFormat(locale).format(roster.length),
@@ -215,7 +215,7 @@ async function TalentDirectory({
 
       {groups.length === 0 ? (
         <p
-          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-10 text-center text-sm text-white/60"
+          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-10 text-center text-sm text-muted"
           data-testid="talent-directory-empty"
         >
           {t.empty}
@@ -225,7 +225,7 @@ async function TalentDirectory({
           <section key={group.branch} aria-labelledby={`branch-${group.branch}`}>
             <h2
               id={`branch-${group.branch}`}
-              className="mb-3 font-semibold text-sm text-white/70 uppercase tracking-wide"
+              className="mb-3 font-semibold text-sm text-muted uppercase tracking-wide"
             >
               {BRANCH_LABELS[group.branch]}
             </h2>

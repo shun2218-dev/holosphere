@@ -103,19 +103,19 @@ export function TalentCard({
             <Link
               href={href}
               data-testid={`talent-card-link-${talent.id}`}
-              className="rounded after:absolute after:inset-0 after:content-[''] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+              className="rounded after:absolute after:inset-0 after:content-[''] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {talent.name}
             </Link>
           </h3>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-white/50 text-xs">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted text-xs">
             <Badge size="sm">{BRANCH_LABELS[talent.branch]}</Badge>
             <span>{GENERATION_LABELS[talent.generation]}</span>
           </p>
         </div>
       </div>
 
-      <p className="pl-2 text-white/45 text-xs">
+      <p className="pl-2 text-muted text-xs">
         <time dateTime={talent.debutDate}>
           {labels.debuted.replace('{date}', formatDebut(talent.debutDate, locale))}
         </time>
@@ -127,7 +127,7 @@ export function TalentCard({
           href={musicHref}
           aria-label={labels.musicLinkAria.replace('{name}', talent.name)}
           data-testid={`talent-card-music-${talent.id}`}
-          className="inline-flex items-center gap-1 rounded text-fuchsia-300 text-xs underline-offset-2 transition hover:text-fuchsia-200 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 motion-reduce:transition-none"
+          className="inline-flex items-center gap-1 rounded text-accent text-xs underline-offset-2 transition hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
         >
           {labels.musicLink}
           <Icon name="arrow-right" />

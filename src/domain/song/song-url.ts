@@ -13,30 +13,43 @@
  */
 
 import { first, parseKaraokeParam, parseShortsParam, type RawSearchParams } from '../search-params';
-import type { ShortsFacet } from '../video/music';
+import type { MusicDisplayKind, ShortsFacet } from '../video/music';
 import type { LineageSort } from './song-lineage';
 
 /**
  * The song hub's URL state (issue #156). Like {@link MusicFilter}, every
  * default is expressed by absence so the canonical hub URL stays bare:
- * chronological sort, Shorts excluded, karaoke lives excluded.
+ * every video, in posting order, with only the first ones shown.
  */
 export interface SongHubView {
   /** `'chrono'` is the default; `'views'` is the `?sort=views` opt-in. */
   sort: LineageSort;
-  /** Same grammar as the catalog's `?shorts=` (absent = excluded). */
+  /** `?kind=`: only originals, covers or dance covers. */
+  kind?: MusicDisplayKind;
+  /** `?all=1`: the whole list instead of only the first videos. */
+  all?: boolean;
+  /**
+   * `?shorts=` and `?karaoke=1` from older links, with the catalog's meaning.
+   * When either is present, whichever isn't asked for is hidden. When both are
+   * absent, every video shows. The page itself no longer adds them.
+   */
   shorts?: ShortsFacet;
-  /** Same grammar as the catalog's `?karaoke=1` (absent = excluded). */
   karaoke?: boolean;
 }
 
+const KINDS: ReadonlySet<string> = new Set<MusicDisplayKind>(['original', 'cover', 'dance']);
+
 /**
- * Parse the hub's `searchParams` (`?sort= ?shorts= ?karaoke=`). Unknown or
+ * Parse the hub's `searchParams` (`?sort= ?kind= ?all= ?shorts= ?karaoke=`). Unknown or
  * malformed values fall back to the default view rather than throwing — a
  * typo'd sort still renders the chronological lineage.
  */
 export function parseSongHubSearchParams(searchParams: RawSearchParams): SongHubView {
   const view: SongHubView = { sort: first(searchParams.sort) === 'views' ? 'views' : 'chrono' };
+
+  const kind = first(searchParams.kind);
+  if (kind && KINDS.has(kind)) view.kind = kind as MusicDisplayKind;
+  if (first(searchParams.all) === '1') view.all = true;
 
   const shorts = parseShortsParam(first(searchParams.shorts));
   if (shorts) view.shorts = shorts;
@@ -57,6 +70,8 @@ export function parseSongHubSearchParams(searchParams: RawSearchParams): SongHub
 export function songHubHref(lang: string, songKey: string, view?: Partial<SongHubView>): string {
   const params: [string, string][] = [];
   if (view?.sort === 'views') params.push(['sort', 'views']);
+  if (view?.kind) params.push(['kind', view.kind]);
+  if (view?.all) params.push(['all', '1']);
   if (view?.shorts === 'only' || view?.shorts === 'include') {
     params.push(['shorts', view.shorts]);
   }

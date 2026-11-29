@@ -39,8 +39,6 @@ export interface RecentVideoItem {
 
 export interface RecentVideosProps {
   videos: RecentVideoItem[];
-  /** Talent brand color — tints the thumbnail fallback. */
-  talentColor?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: RecentVideosLabels;
   /** Active locale — drives `Intl` date formatting. */
@@ -55,8 +53,6 @@ export const DEFAULT_LABELS: RecentVideosLabels = {
   watchAria: 'Watch “{title}” on YouTube',
 };
 
-const DEFAULT_ACCENT = '#e879f9'; // fuchsia-400
-
 function formatDate(iso: string, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -69,7 +65,6 @@ function formatDate(iso: string, locale: Locale): string {
 
 export function RecentVideos({
   videos,
-  talentColor = DEFAULT_ACCENT,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
@@ -77,7 +72,7 @@ export function RecentVideos({
   if (videos.length === 0) {
     return (
       <p
-        className="py-6 text-center text-sm text-white/50"
+        className="py-6 text-center text-sm text-muted"
         data-testid="recent-videos-empty"
         data-empty="true"
       >
@@ -101,19 +96,19 @@ export function RecentVideos({
               rel="noopener noreferrer"
               aria-label={labels.watchAria.replace('{title}', video.title)}
               data-testid={`recent-video-${video.id}`}
-              className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:border-white/20 hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 motion-reduce:transition-none"
+              className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:border-white/20 hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
             >
               {/* No `priority` here, unlike the music catalog's grid: that grid is
                   the first thing on its page, while this strip sits below the
-                  breadcrumb, header, stat tiles and music teaser — off-screen on
+                  breadcrumb, songs and stat tiles — off-screen on
                   load even at 1280×900. Preloading it would only compete with the
                   real LCP element for bandwidth. */}
-              <MusicThumbnail videoId={video.id} accentColor={talentColor} />
+              <MusicThumbnail videoId={video.id} />
               <span className="flex flex-1 flex-col gap-1.5 p-3">
                 <span className="line-clamp-2 font-medium text-sm text-white/90 leading-snug group-hover:text-white">
                   {video.title}
                 </span>
-                <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-white/45 text-xs">
+                <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-muted text-xs">
                   <span className="inline-flex items-center gap-1">
                     {/* The dot repeats the category the label already names — color is never the only channel. */}
                     <span

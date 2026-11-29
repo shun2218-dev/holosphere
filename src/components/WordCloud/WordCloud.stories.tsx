@@ -28,7 +28,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b0b14', padding: 24, maxWidth: 820 }}>
+      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 820 }}>
         <Story />
       </div>
     ),
@@ -52,5 +52,13 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('word-cloud-empty')).toBeInTheDocument();
+  },
+};
+
+/** A single term, in none of the known languages. */
+export const SingleOtherTerm: Story = {
+  args: { layout: buildWordCloudLayout([{ term: '한국어', lang: 'other', count: 1 }]) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('word-cloud')).toHaveTextContent('한국어');
   },
 };

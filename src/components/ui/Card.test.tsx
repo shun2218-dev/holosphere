@@ -8,7 +8,7 @@ describe('Card', () => {
     render(<Card data-testid="card">body</Card>);
     const el = screen.getByTestId('card');
     expect(el.tagName).toBe('DIV');
-    expect(el).toHaveClass('rounded-2xl', 'border', 'bg-white/[0.03]');
+    expect(el).toHaveClass('rounded-2xl', 'border', 'border-line', 'bg-surface');
     expect(el).toHaveTextContent('body');
   });
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -43,5 +43,29 @@ export const Japanese: Story = {
     await expect(canvas.getByTestId('nav-tags')).toHaveTextContent(ja.nav.tags);
     await expect(canvas.getByTestId('lang-en')).toHaveAttribute('href', '/en/tags');
     await expect(canvas.getByTestId('lang-ja')).toHaveAttribute('aria-current', 'true');
+  },
+};
+
+/** Phone width: two sections in the bar, Tags and the language switch in the menu. */
+export const MobileMenu: Story = {
+  args: { lang: 'ja', labels: ja.nav },
+  parameters: { nextjs: { appDirectory: true, navigation: { pathname: '/ja/music' } } },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const toggle = canvasElement.querySelector<HTMLButtonElement>('button[aria-controls]');
+    if (!toggle) throw new Error('menu toggle not found');
+    const panel = canvasElement.ownerDocument.getElementById(
+      toggle.getAttribute('aria-controls') ?? '',
+    );
+    await expect(panel).toHaveClass('hidden');
+    // Dispatched directly: the toggle is display:none at desktop test widths.
+    toggle.click();
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));
+    await expect(panel).toHaveClass('flex');
+    await expect(panel).toHaveTextContent(ja.nav.tags);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
+    // Leave it open so the story shows the menu's contents.
+    toggle.click();
   },
 };

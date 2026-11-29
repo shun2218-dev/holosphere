@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { IBM_Plex_Sans_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -12,13 +12,13 @@ import { getSiteUrl, SITE_NAME, TITLE_TEMPLATE } from '@/site';
 
 import '../globals.css';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+/*
+ * `subsets` only picks what is preloaded. The Japanese glyphs ship as
+ * unicode-range slices, so the browser fetches just the ones a page uses.
+ */
+const plex = IBM_Plex_Sans_JP({
+  variable: '--font-plex',
+  weight: ['300', '400', '500'],
   subsets: ['latin'],
 });
 
@@ -116,8 +116,8 @@ export default async function RootLayout({
   });
 
   return (
-    <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
+    <html lang={lang} className={`${plex.variable} h-full antialiased`}>
+      <body className="relative isolate flex min-h-full flex-col">
         {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
         <script
           type="application/ld+json"
@@ -132,9 +132,9 @@ export default async function RootLayout({
             the shell doesn't shift when it resolves. */}
         <Suspense
           fallback={
-            <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b14]/80 backdrop-blur">
-              <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-                <div className="flex items-center justify-between gap-3 py-3">
+            <header className="relative z-40">
+              <div className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
+                <div className="flex items-center justify-between gap-3 py-4">
                   <NavBrand lang={lang} homeLabel={dict.nav.home} />
                 </div>
               </div>

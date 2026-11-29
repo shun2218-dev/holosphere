@@ -45,6 +45,8 @@ describe('matchesTalentQuery', () => {
 
   it('matches the Japanese name too, so either locale finds the same talent', () => {
     expect(matchesTalentQuery({ name: 'Fubuki', nameJp: '白上フブキ' }, 'フブキ')).toBe(true);
+    expect(matchesTalentQuery({ name: 'Fubuki', nameJp: '白上フブキ' }, 'ふぶき')).toBe(true);
+    expect(matchesTalentQuery({ name: 'Fubuki', nameJp: null }, 'ＦＵＢＵＫＩ')).toBe(true);
   });
 
   it('treats a blank or whitespace-only query as no constraint', () => {

@@ -11,7 +11,7 @@ const meta = {
   component: RankingBoard,
   decorators: [
     (Story) => (
-      <div className="max-w-xl bg-[#0b0b14] p-8 text-white">
+      <div className="max-w-xl bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -27,7 +27,7 @@ const FOOTNOTE =
 function row(id: string, name: string, color: string, metric: string) {
   return (
     <li key={id} className="flex items-center gap-3 py-3">
-      <span className="w-9 shrink-0 text-center text-sm font-bold tabular-nums text-fuchsia-300">
+      <span className="w-9 shrink-0 text-center text-sm font-bold tabular-nums text-accent">
         {id}
       </span>
       <div className="min-w-0 flex-1">
@@ -36,7 +36,7 @@ function row(id: string, name: string, color: string, metric: string) {
           A stream by {name}
         </span>
       </div>
-      <span className="shrink-0 text-xs tabular-nums text-white/45">{metric}</span>
+      <span className="shrink-0 text-xs tabular-nums text-muted">{metric}</span>
     </li>
   );
 }

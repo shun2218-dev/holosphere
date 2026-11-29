@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import ja from '@/i18n/dictionaries/ja.json';
+import { paintedColor } from '@/utils/painted-color';
 
 import { AnniversaryBadges } from './AnniversaryBadges';
 
@@ -11,7 +12,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white" style={{ maxWidth: 360 }}>
+      <div className="bg-page p-8 text-white" style={{ maxWidth: 360 }}>
         <Story />
       </div>
     ),
@@ -39,6 +40,13 @@ export const Populated: Story = {
       '3-year anniversary',
     );
     await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('1M+ views');
+    for (const [kind, text] of [
+      ['anniversary', '#ffccd3'],
+      ['view_milestone', '#fee685'],
+    ]) {
+      const { color } = getComputedStyle(canvas.getByTestId(`anniversary-${kind}`));
+      await expect(paintedColor(color), kind).toEqual(paintedColor(text));
+    }
     // No ranking / comparison language — a celebration is a fact, not a leaderboard.
     await expect(canvas.queryByText(/#1|1st place|rank/i)).toBeNull();
   },

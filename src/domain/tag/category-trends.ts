@@ -26,7 +26,7 @@ export type CategoryMetric = 'streams' | 'minutes';
  * distinguishes a band (colorblind-safe by construction).
  */
 export const CATEGORY_COLORS: Record<StreamCategory, string> = {
-  game: '#e879f9', // fuchsia-400 — the hero accent; "game" is the dominant category
+  game: '#e879f9', // fuchsia-400
   singing_stream: '#38bdf8', // sky-400
   cover: '#818cf8', // indigo-400
   original: '#a78bfa', // violet-400

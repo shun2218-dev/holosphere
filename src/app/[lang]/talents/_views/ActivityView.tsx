@@ -278,7 +278,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
             }
           />
           {heatmapAsOf && (
-            <p className="mt-3 text-xs text-white/40" data-testid="heatmap-as-of">
+            <p className="mt-3 text-xs text-muted" data-testid="heatmap-as-of">
               {heatmapAsOf}
             </p>
           )}

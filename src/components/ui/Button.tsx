@@ -1,18 +1,18 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '@/utils/cn';
 
 const BUTTON_VARIANT = {
-  /** Pill-shaped text button. */
+  /** Text button. */
   ghost:
-    'inline-flex items-center justify-center gap-2 rounded-full px-3 py-1 text-sm text-white/70 transition hover:bg-white/10 hover:text-white',
+    'inline-flex items-center justify-center gap-2 rounded-control px-3 py-1 text-sm text-muted transition hover:bg-inset hover:text-ink',
   /** Square icon button (e.g. the mobile menu trigger). */
-  icon: 'grid h-10 w-10 place-items-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white',
+  icon: 'grid h-11 w-11 place-items-center rounded-lg text-muted transition hover:bg-inset hover:text-ink',
 } as const;
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANT;
 
-export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
+export interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
 }
 
@@ -28,7 +28,7 @@ export function Button({ variant = 'ghost', type = 'button', className, ...rest 
       type={type}
       className={cn(
         BUTTON_VARIANT[variant],
-        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400 disabled:pointer-events-none disabled:opacity-50',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
         className,
       )}
       {...rest}
