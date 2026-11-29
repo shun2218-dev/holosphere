@@ -80,6 +80,18 @@ test.describe('Unknown URLs', () => {
     });
   }
 
+  test('the page that unknown URLs are sent to is a 404 itself', async ({ request }) => {
+    expect((await request.get('/ja/missing', { maxRedirects: 0 })).status()).toBe(404);
+  });
+
+  // Next renders pages for crawlers separately, not from the prerendered copy.
+  for (const path of ['/ja/no-such-page', '/apix']) {
+    test(`${path} is a 404 for crawlers`, async ({ request }) => {
+      const headers = { 'user-agent': 'Googlebot/2.1' };
+      expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+    });
+  }
+
   test('an unknown build asset is still a 404', async ({ request }) => {
     expect((await request.get('/_next/static/foo', { maxRedirects: 0 })).status()).toBe(404);
   });

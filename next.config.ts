@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
       // Cache Components, Next renders `[lang]/not-found.tsx` inside that same
       // layout, which throws again (#316).
       // `[/.]` also leaves build outputs such as `ja.rsc` alone.
+      // A dynamic route outside `[lang]` (such as `/api/songs/[id]`) would get the
+      // 404 too. There are none yet: to add one, exclude it in the lookahead.
       afterFiles: [
         {
           source: `/:path((?!(?:${LOCALE_PATTERN})(?:[/.]|$)|_next/).+)`,

@@ -44,7 +44,8 @@ Key configuration facts:
   **not allowed** under Cache Components.
 - `next.config.ts` also sends unknown URLs to a 404 (#316). An `afterFiles` rewrite
   sends any first segment that is not a locale to `/_not-found`, unless it is a real
-  file, static route or API route. A `fallback` rewrite sends `/{lang}/…` URLs that
+  file or a route with a static path, as every API route has. A dynamic route
+  outside `[lang]` would need its own exclusion. A `fallback` rewrite sends `/{lang}/…` URLs that
   match no route to `/[lang]/missing`, which shows the designed `not-found.tsx`.
   Don't rely on `notFound()` in the root `[lang]/layout.tsx`: it returns a 500,
   because Next renders `[lang]/not-found.tsx` inside the same layout.
