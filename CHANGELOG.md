@@ -11,6 +11,10 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-11-30
+
+**Unknown URLs return 404 again.** There are no migrations.
+
 ### Fixed
 
 - **Unknown URLs that skip the locale proxy return 404 again, not 500** (#316).
@@ -1459,7 +1463,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.1...HEAD
+[1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
 [1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0
 [1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1
 [1.19.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.0

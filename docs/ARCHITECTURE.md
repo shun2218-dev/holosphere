@@ -12,7 +12,7 @@ Analytics Expansion, and UX Strategy** phase. It records:
 5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
 6. [GitHub Actions cron architecture for DB metric updates](#6-github-actions-cron-architecture-for-db-metric-updates)
 
-> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.0). The rest of
+> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.1). The rest of
 > §3–§6 is the June 2026 audit and design. Each of those sections starts with a status
 > note saying what has shipped. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
 > renamed and reworked APIs); any implementer **must** read the relevant guide in
