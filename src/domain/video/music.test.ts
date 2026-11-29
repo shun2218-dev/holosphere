@@ -519,6 +519,16 @@ describe('buildFacetCounts', () => {
     expect(counts.type.original).toBe(1); // ...except when re-counting `type` itself.
   });
 
+  // Fixed expectations: the oracle below shares its text match with the counts,
+  // so it cannot catch a regression in how a blank query behaves.
+  it('treats a blank query as no query, and counts repeated rows', () => {
+    expect(filterMusicItems(all, { q: '  ' }, roster)).toEqual([cover, original]);
+    const counts = buildFacetCounts([...all, cover], { q: '  ' }, roster);
+    expect(counts.type).toEqual({ cover: 2, original: 1 });
+    expect(counts.shortsOnly).toBe(1);
+    expect(counts.karaokeAdditional).toBe(1);
+  });
+
   // The counts are defined as "how many results if I set this choice", so the
   // one-pass tally must equal re-running the filter for every choice (#289).
   it('matches re-running filterMusicItems for every choice, in every state', () => {
