@@ -117,4 +117,3 @@ depend on the `video_stats` pipeline in [`ARCHITECTURE.md`](./ARCHITECTURE.md) Â
 > (A/B), the journey stage, and the data dependency it requires. If it needs YouTube
 > metrics, it depends on the cron pipeline â€” read [`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md)
 > first and never fetch on the request path.
-</content>
