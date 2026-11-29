@@ -83,8 +83,13 @@ export function buildDirection(
 
   function findHighest(): TalentDirection['highest'] {
     // Unbroken years back from the latest, so "since" skips nothing.
-    let since = last;
-    while ((buckets.get(since - 1)?.total ?? 0) >= MIN_COMPARE) since -= 1;
+    const past: CategoryTrendBucket[] = [];
+    for (let year = last - 1; ; year -= 1) {
+      const bucket = buckets.get(year);
+      if (!bucket || bucket.total < MIN_COMPARE) break;
+      past.push(bucket);
+    }
+    const since = last - past.length;
     const latest = buckets.get(last);
     const month = new Date(latestAt).getUTCMonth() + 1;
     if (!latest || latest.total < MIN_COMPARE || last - since + 1 < MIN_YEARS) return null;
@@ -93,11 +98,15 @@ export function buildDirection(
     for (const group of DIRECTION_GROUPS) {
       // "Other" mixes unrelated things, so a high share of it says nothing.
       if (group === 'other' || countOf(latest, group) < MIN_KIND) continue;
-      const now = shareIn(last, group) ?? 0;
-      let best = 0;
-      for (let year = since; year < last; year += 1)
-        best = Math.max(best, shareIn(year, group) ?? 0);
-      if (now - best >= MIN_LEAD) return { group, since };
+      // a/b − c/d ≥ MIN_LEAD/100, multiplied out: in whole numbers, so that a lead of
+      // exactly MIN_LEAD isn't lost to rounding.
+      const now = countOf(latest, group);
+      const leads = past.every(
+        (year) =>
+          100 * (now * year.total - countOf(year, group) * latest.total) >=
+          MIN_LEAD * latest.total * year.total,
+      );
+      if (leads) return { group, since };
     }
     return null;
   }

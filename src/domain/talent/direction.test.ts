@@ -114,6 +114,49 @@ describe('buildDirection', () => {
       expect(highest([...past, year(2026, { game: 22, cover: 9 })])).toBeNull();
     });
 
+    // [songs, all videos] for 2024, 2025 and 2026.
+    it.each<[string, [number, number][], boolean]>([
+      [
+        'exactly 1 point',
+        [
+          [28, 100],
+          [28, 100],
+          [29, 100],
+        ],
+        true,
+      ],
+      [
+        'exactly 1 point, with different totals',
+        [
+          [30, 120],
+          [50, 200],
+          [104, 400],
+        ],
+        true,
+      ],
+      [
+        'just under, with different totals',
+        [
+          [30, 120],
+          [50, 200],
+          [2599, 10000],
+        ],
+        false,
+      ],
+      [
+        'just under one year only',
+        [
+          [10, 100],
+          [2801, 10000],
+          [29, 100],
+        ],
+        false,
+      ],
+    ])('unless the lead is at least 1 point: %s', (_, counts, expected) => {
+      const years = counts.map(([cover, all], i) => year(2024 + i, { cover, game: all - cover }));
+      expect(highest(years)).toEqual(expected ? { group: 'music', since: 2024 } : null);
+    });
+
     it('when only the mixed group is at its highest', () => {
       expect(highest([...past, year(2026, { game: 80, cover: 5, other: 30 })])).toBeNull();
     });
