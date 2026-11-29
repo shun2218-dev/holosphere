@@ -139,7 +139,11 @@ effort=${EFFORT:-medium}
 rev=${REV:-HEAD}
 
 mkdir -p "$(dirname "$out")"
+# the tool runs inside the clone, so a relative path would be deleted with it
+out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+prompt_file="$(cd "$(dirname "$prompt_file")" && pwd)/$(basename "$prompt_file")"
 work=$(mktemp -d "${TMPDIR:-/tmp}/${name}-${tool}.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 git clone -q --shared "$repo" "$work/repo"
 git -C "$work/repo" checkout -q "$(git -C "$repo" rev-parse "$rev")"
 if [ -n "${BASE:-}" ]; then
@@ -149,10 +153,20 @@ fi
 if [ "${DIRTY:-0}" = 1 ]; then
     git -C "$repo" diff HEAD | git -C "$work/repo" apply --allow-empty
 fi
+set -f # INCLUDE is a space-separated list of plain paths, never a pattern
 for p in ${INCLUDE:-}; do
+    case "/$p/" in
+    //*|*/../*|*/.env*|*/.git/*) echo "INCLUDE refused: $p" >&2; exit 2 ;;
+    esac
+    # a folder or link may still carry a secret in
+    if [ -L "$repo/$p" ] || [ -n "$(find "$repo/$p" \( -name '.env*' -o -type l \) -print -quit)" ]; then
+        echo "INCLUDE refused (.env file or symlink): $p" >&2; exit 2
+    fi
     mkdir -p "$work/repo/$(dirname "$p")"
     cp -R "$repo/$p" "$work/repo/$p"
 done
+set +f
+git -C "$work/repo" status --porcelain >"$work/before"
 
 if [ "$mode" = write ]; then
     rules="You may edit files in this checkout. Do not commit and do not run long jobs. You may run python3 for a compile check or a small synthetic test. Finish with a short summary of what you changed and why."
@@ -175,12 +189,13 @@ $(cat "$prompt_file")"
 
 cd "$work/repo"
 start=$(date +%s)
+status=0
 case "$tool" in
 codex)
     model=${MODEL:-gpt-6.2-astra}
     sandbox=read-only; [ "$mode" = write ] && sandbox=workspace-write
     codex exec --ephemeral -s "$sandbox" -m "$model" -c model_reasoning_effort="$effort" \
-        -o "$out" "$prompt" </dev/null >"$out.log" 2>&1
+        -o "$out" "$prompt" </dev/null >"$out.log" 2>&1 || status=$?
     ;;
 gemini)
     model=${MODEL:-gemini-4-hydrogen-$effort}
@@ -196,30 +211,32 @@ gemini)
     printf '{"agentMode":"","permissions":{"allow":[%s]}}\n' "$allow" >"$settings"
     # ${extra[@]+...}: macOS bash 3.2 treats an empty array as unbound under set -u
     agy -p "$prompt" --model "$model" --sandbox ${extra[@]+"${extra[@]}"} --settings "$settings" \
-        --print-timeout 0 >"$out" 2>"$out.log"
+        --print-timeout 0 </dev/null >"$out" 2>"$out.log" || status=$?
     ;;
 *) echo "unknown tool: $tool" >&2; exit 2 ;;
 esac
 secs=$(( $(date +%s) - start ))
 
-if [ ! -s "$out" ]; then
+if [ "$status" -ne 0 ] || [ ! -s "$out" ]; then
     # an empty answer is a denied command (agy) or a spent plan limit; say which
-    echo "no answer from $tool after ${secs}s; last lines of $out.log:" >&2
+    echo "no answer from $tool after ${secs}s (exit $status); last lines of $out.log:" >&2
     tail -5 "$out.log" >&2
     if grep -qiE 'usage limit|rate limit|quota|exceeded|429' "$out.log"; then
         echo "looks like the plan limit: hand the task to Claude (Fable) instead" >&2
     fi
-    rm -rf "$work"
     exit 3
 fi
 
+# Gemini has no read-only sandbox (its allow list includes find and sed), so check
+if [ "$mode" = read ] && ! git status --porcelain | cmp -s - "$work/before"; then
+    echo "warning: $tool changed files in the clone during a read-only run" >&2
+fi
 if [ "$mode" = write ]; then
     git add -A -N . && git diff >"$out.patch"
     echo "patch:  $out.patch ($(grep -c '^+[^+]' "$out.patch" || true) added lines)"
 fi
 echo "answer: $out"
 echo "time:   ${secs}s ($tool, ${model:-?}, effort $effort, $mode)"
-rm -rf "$work"
 ```
 
 使い方の例:
