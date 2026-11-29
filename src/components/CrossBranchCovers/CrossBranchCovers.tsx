@@ -62,7 +62,7 @@ export function CrossBranchCovers({
       data-testid="cross-branch"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="font-semibold text-lg text-white/90">{labels.heading}</h2>
+        <h2 className="font-light text-2xl tracking-[-0.02em]">{labels.heading}</h2>
         <p className="text-sm text-muted">{labels.sub}</p>
       </div>
 

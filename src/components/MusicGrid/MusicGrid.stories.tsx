@@ -16,8 +16,6 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
   startedAt: '2024-06-01T12:00:00.000Z',
   durationMin: 4,
   viewCount: 250_000,
-  likeCount: 12_000,
-  commentCount: 800,
   songKey: null,
   coverCount: 0,
   ...overrides,
@@ -26,7 +24,7 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
 const VIDEOS: VideoCardData[] = [
   makeVideo({ id: 'grid0001', songKey: 'フォニイ', coverCount: 4 }),
   makeVideo({ id: 'grid0002', kind: 'original', talentName: 'Gawr Gura', talentColor: '#5f8cff' }),
-  makeVideo({ id: 'grid0003', viewCount: null, likeCount: null, commentCount: null }),
+  makeVideo({ id: 'grid0003', viewCount: null }),
   makeVideo({ id: 'grid0004' }),
   makeVideo({ id: 'grid0005' }),
   makeVideo({ id: 'grid0006' }),

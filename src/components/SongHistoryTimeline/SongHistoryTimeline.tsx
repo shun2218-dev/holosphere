@@ -63,8 +63,6 @@ const CARD_DEFAULT_LABELS: VideoCardLabels = {
   original: 'Original song',
   dance: 'Dance cover',
   views: 'Views',
-  likes: 'Likes',
-  comments: 'Comments',
   statHidden: 'not published',
   otherCovers: 'See other covers ({count})',
 };

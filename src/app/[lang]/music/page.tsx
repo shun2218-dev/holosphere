@@ -243,8 +243,6 @@ async function MusicCatalog({
       startedAt: video.startedAt,
       durationMin: video.durationMin,
       viewCount: video.viewCount,
-      likeCount: video.likeCount,
-      commentCount: video.commentCount,
       songKey,
       coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
       // A view milestone would only repeat the view count on the card.

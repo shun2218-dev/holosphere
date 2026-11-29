@@ -97,8 +97,6 @@
       "original": "オリジナル曲",
       "dance": "踊ってみた",
       "views": "再生数",
-      "likes": "高評価数",
-      "comments": "コメント数",
       "statHidden": "非公開",
       "otherCovers": "他のカバーを見る ({count})"
     },
@@ -132,37 +130,29 @@
       "coverCountOther": "カバー{count}本",
       "talentCountOne": "1名のタレント",
       "talentCountOther": "{count}名のタレント",
-      "controls": {
-        "sortAria": "系譜の並び順",
-        "sortChrono": "投稿順",
-        "sortViews": "再生数順",
-        "statusChrono": "投稿順で表示中 — 歌い継がれてきた順番そのままです。",
-        "statusViews": "再生数順で表示中 — 人気はひとつの見方で、順位付けではありません。",
-        "backToChrono": "投稿順に戻す",
-        "includeShorts": "Shortsも含める (+{count})",
-        "shortsOnly": "Shortsのみ ({count})",
-        "includeKaraoke": "歌枠ライブも含める (+{count})",
-        "selectedHint": "選択中 — もう一度選ぶと解除"
-      },
-      "lineage": {
-        "listAria": "カバーの系譜",
-        "originalHeading": "オリジナル曲",
-        "pioneer": "最初にカバー",
-        "onlyOne": "今はこの1本。ここから新しい系譜が始まるかもしれません。",
-        "hiddenNotice": "この曲の動画はShorts・歌枠ライブのため既定では非表示です。トグルで表示できます:",
-        "noCovers": "カバーはまだありません。オリジナルがここから歌い継がれていくのを待っています。",
-        "includeShorts": "Shortsも含める",
-        "includeKaraoke": "歌枠ライブも含める"
-      },
       "crossBranch": {
-        "heading": "支部を越えて歌われた曲",
-        "sub": "この曲は複数の支部で歌われています。支部ごとに、歌ったタレントを紹介します。",
-        "listAria": "支部別の歌唱タレント",
+        "heading": "ブランチごとに見る",
+        "sub": "歌った人と踊った人。それぞれ最初に参加した順",
+        "listAria": "ブランチごとの参加者",
         "versions": "{count}本"
       },
       "footer": {
-        "statsSince": "再生数・高評価数・コメント数は、HoloSphereが計測を開始した時点以降の数値です。",
         "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。"
+      },
+      "first": "最初の投稿は{name}、{year}年",
+      "watchFirst": "最初の動画を見る",
+      "videos": {
+        "headingChrono": "投稿された順に見る",
+        "headingViews": "再生数が多い順に見る",
+        "toChrono": "投稿順に戻す",
+        "toViews": "再生数順で見る",
+        "filtersAria": "動画の種類",
+        "all": "すべて {count}",
+        "withCount": "{label} {count}",
+        "selectedHint": "選択中。もう一度選ぶと解除",
+        "clear": "絞り込みを外す",
+        "more": "残りの{count}本を見る",
+        "empty": "この条件に合う動画はありません。"
       }
     },
     "talent": {

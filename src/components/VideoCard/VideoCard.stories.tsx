@@ -14,8 +14,6 @@ const COVER: VideoCardData = {
   startedAt: '2024-03-15T12:00:00.000Z',
   durationMin: 4,
   viewCount: 1_234_567,
-  likeCount: 45_000,
-  commentCount: 2_300,
   songKey: 'フォニイ',
   coverCount: 5,
 };
@@ -68,8 +66,6 @@ export const HiddenViews: Story = {
       ...COVER,
       id: 'hidden01',
       viewCount: null,
-      likeCount: null,
-      commentCount: null,
       songKey: null,
       coverCount: 0,
     },

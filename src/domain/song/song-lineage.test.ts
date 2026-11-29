@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MusicVideo } from '../video/music';
-import { buildLineage, pioneerOf } from './song-lineage';
+import { pioneerOf, sortLineage } from './song-lineage';
 
 const makeVideo = (id: string, startedAt: string, viewCount: number | null = 1000): MusicVideo => ({
   id,
@@ -39,57 +39,27 @@ describe('pioneerOf', () => {
   });
 });
 
-describe('buildLineage (chrono — the default, hard gate G1)', () => {
+describe('sortLineage (chrono — the default, hard gate G1)', () => {
   it('orders ascending by startedAt regardless of input order', () => {
-    const lineage = buildLineage([c, b, hidden, a]);
-    expect(lineage.map((entry) => entry.video.id)).toEqual(['a', 'b', 'd', 'c']);
-  });
-
-  it('marks exactly one pioneer: the earliest entry', () => {
-    const lineage = buildLineage([c, b, a]);
-    expect(lineage.filter((entry) => entry.isPioneer).map((entry) => entry.video.id)).toEqual([
-      'a',
-    ]);
-  });
-
-  it('labels the first entry of each calendar year only', () => {
-    const lineage = buildLineage([a, b, hidden, c]);
-    expect(lineage.map((entry) => entry.yearLabel)).toEqual([2022, null, 2023, 2024]);
-  });
-
-  it('handles the single-cover hub (QA edge case 7)', () => {
-    const lineage = buildLineage([a]);
-    expect(lineage).toHaveLength(1);
-    expect(lineage[0].isPioneer).toBe(true);
-    expect(lineage[0].yearLabel).toBe(2022);
+    const lineage = sortLineage([c, b, hidden, a]);
+    expect(lineage.map((entry) => entry.id)).toEqual(['a', 'b', 'd', 'c']);
   });
 
   it('returns [] for no videos', () => {
-    expect(buildLineage([])).toEqual([]);
+    expect(sortLineage([])).toEqual([]);
   });
 });
 
-describe('buildLineage (views — opt-in only)', () => {
+describe('sortLineage (views — opt-in only)', () => {
   it('orders by views descending with hidden counts last', () => {
-    const lineage = buildLineage([a, b, c, hidden], 'views');
-    expect(lineage.map((entry) => entry.video.id)).toEqual(['b', 'c', 'a', 'd']);
-  });
-
-  it('keeps the pioneer badge on the chronologically first video', () => {
-    const lineage = buildLineage([a, b, c], 'views');
-    const pioneer = lineage.find((entry) => entry.isPioneer);
-    expect(pioneer?.video.id).toBe('a');
-  });
-
-  it('carries no year labels (no ordered time axis)', () => {
-    const lineage = buildLineage([a, b, c], 'views');
-    expect(lineage.every((entry) => entry.yearLabel === null)).toBe(true);
+    const lineage = sortLineage([a, b, c, hidden], 'views');
+    expect(lineage.map((entry) => entry.id)).toEqual(['b', 'c', 'a', 'd']);
   });
 
   it('breaks equal view counts chronologically', () => {
     const tieEarly = makeVideo('e1', '2020-01-01T00:00:00.000Z', 100);
     const tieLate = makeVideo('e2', '2021-01-01T00:00:00.000Z', 100);
-    const lineage = buildLineage([tieLate, tieEarly], 'views');
-    expect(lineage.map((entry) => entry.video.id)).toEqual(['e1', 'e2']);
+    const lineage = sortLineage([tieLate, tieEarly], 'views');
+    expect(lineage.map((entry) => entry.id)).toEqual(['e1', 'e2']);
   });
 });

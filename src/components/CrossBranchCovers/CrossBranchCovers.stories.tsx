@@ -122,7 +122,7 @@ export const Localized: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('支部を越えて歌われた曲')).toBeVisible();
+    await expect(canvas.getByText('ブランチごとに見る')).toBeVisible();
     await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('2本');
   },
 };

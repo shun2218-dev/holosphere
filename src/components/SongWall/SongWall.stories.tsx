@@ -1,0 +1,52 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { SongWall } from './SongWall';
+
+const v = (videoId: string) => ({ videoId, vertical: true });
+const l = (videoId: string) => ({ videoId, vertical: false });
+
+const meta = {
+  title: 'Music/SongWall',
+  component: SongWall,
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="min-h-screen bg-page p-5 text-ink">
+        <div className="max-w-[740px]">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof SongWall>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Vertical and landscape pictures together, each in its own shape. */
+export const Populated: Story = {
+  args: {
+    columns: [
+      [v('XZvQ8YB01UM'), v('wye1FZ0Dp0s')],
+      [v('VFErP2bkF4Q'), l('8ZP5eqm4JqM'), v('missing-1')],
+      [l('missing-2'), v('missing-3')],
+    ],
+  },
+};
+
+/** Too few for a wall. */
+export const TwoVertical: Story = {
+  args: { columns: [[v('XZvQ8YB01UM')], [v('wye1FZ0Dp0s')]] },
+};
+
+export const OneVertical: Story = { args: { columns: [[v('XZvQ8YB01UM')]] } };
+
+export const OneLandscape: Story = { args: { columns: [[l('8ZP5eqm4JqM')]] } };
+
+export const Empty: Story = {
+  args: { columns: [] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('song-wall')).toBeNull();
+  },
+};

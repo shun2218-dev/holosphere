@@ -93,17 +93,21 @@ export function FacetChip({
   selected,
   selectedHint,
   testId,
+  scroll,
   children,
 }: {
   href: string;
   selected: boolean;
   selectedHint: string;
   testId: string;
+  /** `false` keeps the scroll position, for chips far down a page. */
+  scroll?: boolean;
   children: ReactNode;
 }) {
   return (
     <Link
       href={href}
+      scroll={scroll}
       aria-current={selected ? 'true' : undefined}
       data-testid={testId}
       className={cn(
