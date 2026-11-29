@@ -342,7 +342,7 @@
     "songsNoteNoDate": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included.",
     "statsAria": "Key numbers",
     "direction": {
-      "highest": "{group} in {year}: highest share since {since}",
+      "highest": "{group} in {year}: a higher share than in any other year from {since} on",
       "heading": "Videos in {year}, by kind",
       "previous": "{share}% in {year}",
       "point": "{year} {share}",

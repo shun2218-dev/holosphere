@@ -9,19 +9,17 @@ export type TalentDirectionLabels = Dictionary['talent']['direction'];
 export interface TalentDirectionProps {
   /** Null when there are too few videos to describe: nothing is rendered. */
   direction: Direction | null;
-  /** The talent's latest video, ISO-8601: how far the latest year's data goes. */
-  latestAt: string;
   locale: Locale;
   labels: TalentDirectionLabels;
 }
 
 /**
- * Each kind's share of a talent's own videos this year, beside their own past.
+ * Each kind's share of a talent's own videos in the last year shown, beside their own past.
  * Nobody else's numbers appear. Every chart has its own scale, and says so.
  */
-export function TalentDirection({ direction, latestAt, locale, labels }: TalentDirectionProps) {
+export function TalentDirection({ direction, locale, labels }: TalentDirectionProps) {
   if (!direction) return null;
-  const { years, rows, highest } = direction;
+  const { years, latestAt, rows, highest } = direction;
   const latestYear = years[years.length - 1];
   const percent = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
@@ -52,7 +50,7 @@ export function TalentDirection({ direction, latestAt, locale, labels }: TalentD
             })
           : fillTemplate(labels.heading, { year: latestYear })}
       </h2>
-      {/* With the heading, which compares this year so far with whole years. */}
+      {/* With the heading, which may compare part of a year with whole years. */}
       <p className="mt-2 text-muted text-sm" data-testid="direction-until">
         {fillTemplate(labels.until, { year: latestYear, date: until })}
       </p>
