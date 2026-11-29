@@ -43,7 +43,8 @@ Key configuration facts:
   directive + Partial Prerendering (PPR). The `runtime` route-segment config is
   **not allowed** under Cache Components.
 - `next.config.ts` also sends unknown URLs to a 404 (#316). An `afterFiles` rewrite
-  sends any first segment that is not a locale to `/en/missing`, unless it is a real
+  sends any first segment that is not a locale to `/en/missing`, if the proxy
+  didn't already redirect it (`/xx` goes to `/ja/xx`) and unless it is a real
   file or a route with a static path, as every API route has. A dynamic route
   outside `[lang]` would need its own exclusion. A `fallback` rewrite sends `/{lang}/…` URLs that
   match no route to `/[lang]/missing`, which shows the designed `not-found.tsx`.
