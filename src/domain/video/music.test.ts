@@ -14,6 +14,7 @@ import {
   MUSIC_CATEGORIES,
   MUSIC_PAGE_SIZE,
   MUSIC_SLICE_CATEGORIES,
+  type MusicFilter,
   type MusicVideo,
   musicKindOf,
   normalizeForSearch,
@@ -516,6 +517,64 @@ describe('buildFacetCounts', () => {
     // With type=cover held, the original video never enters any count.
     expect(counts.mode.solo).toBe(1);
     expect(counts.type.original).toBe(1); // ...except when re-counting `type` itself.
+  });
+
+  // The counts are defined as "how many results if I set this choice", so the
+  // one-pass tally must equal re-running the filter for every choice (#289).
+  it('matches re-running filterMusicItems for every choice, in every state', () => {
+    const videos: MusicVideo[] = [];
+    for (const hostId of [suisei.id, gura.id, moona.id, 'not-on-the-roster']) {
+      for (const kind of ['solo', 'collab'] as const) {
+        for (const tags of [
+          ['cover', 'フォニイ'],
+          ['original'],
+          ['cover', 'original'],
+          ['dance'],
+          ['cover', 'singing_stream'],
+        ]) {
+          for (const durationMin of [1, 4, 90]) {
+            videos.push(
+              makeVideo({ hostId, participantIds: [hostId, moona.id], kind, tags, durationMin }),
+            );
+          }
+        }
+      }
+    }
+
+    const oracle = (filter: MusicFilter) => {
+      const count = (patch: Partial<MusicFilter>) =>
+        filterMusicItems(videos, { ...filter, ...patch }, roster).length;
+      return {
+        type: { cover: count({ type: 'cover' }), original: count({ type: 'original' }) },
+        mode: { solo: count({ mode: 'solo' }), collab: count({ mode: 'collab' }) },
+        branch: {
+          JP: count({ branch: 'JP' }),
+          DEV_IS: count({ branch: 'DEV_IS' }),
+          EN: count({ branch: 'EN' }),
+          ID: count({ branch: 'ID' }),
+        },
+        shortsOnly: count({ shorts: 'only' }),
+        shortsAdditional: Math.max(0, count({ shorts: 'include' }) - count({ shorts: 'exclude' })),
+        karaokeAdditional: Math.max(0, count({ karaoke: true }) - count({ karaoke: false })),
+      };
+    };
+
+    for (const q of [undefined, '  ', 'ふぉにい', '星街', 'moona', 'no such song']) {
+      for (const type of [undefined, 'cover', 'original'] as const) {
+        for (const mode of [undefined, 'solo', 'collab'] as const) {
+          for (const shorts of [undefined, 'only', 'include'] as const) {
+            for (const karaoke of [undefined, true]) {
+              for (const branch of [undefined, 'JP', 'DEV_IS', 'EN', 'ID'] as const) {
+                const filter: MusicFilter = { q, type, mode, shorts, karaoke, branch };
+                expect(buildFacetCounts(videos, filter, roster), JSON.stringify(filter)).toEqual(
+                  oracle(filter),
+                );
+              }
+            }
+          }
+        }
+      }
+    }
   });
 });
 
