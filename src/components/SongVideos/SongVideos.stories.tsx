@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -10,10 +10,10 @@ const IDS = ['XZvQ8YB01UM', 'wye1FZ0Dp0s', 'VFErP2bkF4Q', '8ZP5eqm4JqM'];
 const make = (n: number): SongVideoItem[] =>
   Array.from({ length: n }, (_, i) => ({
     id: i < IDS.length ? IDS[i] : `missing-${i}`,
-    title: `ビビデバ #${i + 1}`,
+    title: `ビビデバ 動画${i + 1}`,
     vertical: i !== 3,
     kind: i === 0 ? 'original' : i % 2 ? 'cover' : 'dance',
-    names: '星街すいせい',
+    talents: [{ id: 'suisei', name: '星街すいせい', href: '/ja/talents/suisei' }],
     startedAt: '2024-03-22T12:00:00.000Z',
     viewCount: 1_800_000,
   }));
@@ -42,7 +42,7 @@ const meta = {
     ],
     clearHref: null,
     allHref: `${BASE}?all=1`,
-    asOf: '2026年10月25日時点のデータ',
+    asOf: '楽曲全体で最後に再生数を更新した日: 2026年10月25日',
     locale: 'ja',
     labels: ja.music.songHub.videos,
     cardLabels: ja.music.card,
@@ -59,6 +59,11 @@ export const Populated: Story = {
     await expect(canvasElement.querySelectorAll('[data-testid^="song-video-"]').length).toBe(
       14 * 2, // each item and its view count
     );
+    // The link keeps the video's title even when its picture can't be loaded.
+    const art = canvas.getByTestId('video-art-missing-4');
+    await waitFor(() => expect(art.querySelector('img')).toBeNull(), { timeout: 10_000 });
+    await expect(canvas.getByRole('link', { name: 'ビビデバ 動画5' })).toBeInTheDocument();
+    await expect(canvas.getByTestId('song-kind-all')).toHaveTextContent(/^選択中すべて/);
     await expect(canvas.getByTestId('song-more')).toHaveTextContent('残りの6本を見る');
     await expect(canvas.getByTestId('song-more')).toHaveAttribute('href', `${BASE}?all=1`);
     await expect(canvas.getByTestId('song-more-phone')).toHaveTextContent('残りの14本を見る');
@@ -94,7 +99,12 @@ export const SingleVideo: Story = {
       {
         ...make(4)[3],
         viewCount: null,
-        names: '星街すいせい、さくらみこ、ラプラス・ダークネス、ネリッサ・レイヴンクロフト',
+        talents: [
+          '星街すいせい',
+          'さくらみこ',
+          'ラプラス・ダークネス',
+          'ネリッサ・レイヴンクロフト',
+        ].map((name, i) => ({ id: name, name, href: i === 3 ? null : `/ja/talents/${i}` })),
         badges: [{ kind: 'anniversary', years: 2 }],
       },
     ],
@@ -102,8 +112,41 @@ export const SingleVideo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('song-video-views-8ZP5eqm4JqM')).toHaveTextContent('—');
+    // Names lead to the talents, and a big group folds.
+    await expect(canvas.getByRole('link', { name: '星街すいせい' })).toHaveAttribute(
+      'href',
+      '/ja/talents/0',
+    );
+    await userEvent.click(canvas.getByText('ほか3人'));
+    await expect(canvas.getByRole('link', { name: 'さくらみこ' })).toBeVisible();
     await expect(canvas.queryByTestId('song-sort')).toBeNull();
     await expect(canvas.queryByTestId('song-more-phone')).toBeNull();
+  },
+};
+
+/** Three people still fit, so nothing folds. Someone not in the roster is plain text. */
+export const ThreePeople: Story = {
+  args: {
+    videos: [
+      {
+        ...make(1)[0],
+        talents: [
+          { id: 'suisei', name: 'Hoshimachi Suisei', href: '/en/talents/suisei' },
+          { id: 'miko', name: 'Sakura Miko', href: '/en/talents/miko' },
+          { id: 'guest', name: 'guest', href: null },
+        ],
+      },
+    ],
+    locale: 'en',
+    labels: en.music.songHub.videos,
+    cardLabels: en.music.card,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvasElement.querySelector('details')).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Sakura Miko' })).toBeVisible();
+    await expect(canvas.getByText(/guest/)).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'guest' })).toBeNull();
   },
 };
 

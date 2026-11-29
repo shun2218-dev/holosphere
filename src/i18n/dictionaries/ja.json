@@ -11,7 +11,7 @@
     "talentNotFound": "タレントが見つかりません",
     "musicTitle": "楽曲",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
-    "songHubDescription": "「{name}」のカバー系譜 — {covers}・{talents}が歌い継いだ記録を、投稿された順にたどれます。",
+    "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
     "talentMusicTitle": "{name} — 楽曲",
     "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。",
     "talentsTitle": "タレント",
@@ -121,23 +121,23 @@
       "status": "{page}/{total}ページ、{count}件"
     },
     "footer": {
-      "dataAsOf": "{date}時点のデータ",
+      "dataAsOf": "楽曲全体で最後に再生数を更新した日: {date}",
       "caveat": "「他のカバーを見る」の同曲グルーピングは曲名タグが付与された動画（カタログの約98%）が対象です。タグのない動画もカタログには表示されますが、同曲リンクは付きません。"
     },
     "songHub": {
       "backToMusic": "楽曲に戻る",
-      "coverCountOne": "カバー1本",
-      "coverCountOther": "カバー{count}本",
+      "videoCountOne": "動画1本",
+      "videoCountOther": "動画{count}本",
       "talentCountOne": "1名のタレント",
       "talentCountOther": "{count}名のタレント",
       "crossBranch": {
         "heading": "ブランチごとに見る",
-        "sub": "歌った人と踊った人。それぞれ最初に参加した順",
-        "listAria": "ブランチごとの参加者",
+        "sub": "動画を投稿した人。それぞれ最初に投稿した順",
+        "listAria": "ブランチごとの投稿者",
         "versions": "{count}本"
       },
       "footer": {
-        "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。"
+        "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。「最初」はHoloSphereにある動画の中での最初です。配信とプレミア公開は始まった日時、それ以外は公開された日時で並べています。"
       },
       "first": "最初の投稿は{name}、{year}年",
       "watchFirst": "最初の動画を見る",
@@ -149,7 +149,9 @@
         "filtersAria": "動画の種類",
         "all": "すべて {count}",
         "withCount": "{label} {count}",
+        "selected": "選択中",
         "selectedHint": "選択中。もう一度選ぶと解除",
+        "moreTalents": "ほか{count}人",
         "clear": "絞り込みを外す",
         "more": "残りの{count}本を見る",
         "empty": "この条件に合う動画はありません。"
@@ -188,7 +190,8 @@
       "empty": "この期間に再生数が増えた曲はありません。",
       "listAria": "再生数が急上昇している曲",
       "viewsGained": "{count} 回再生",
-      "since": "{date} から計測"
+      "since": "{date} から計測",
+      "computedAt": "集計日: {date}"
     },
     "passedDown": {
       "heading": "歌い継がれた曲",

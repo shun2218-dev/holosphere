@@ -8,9 +8,9 @@ import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } fr
  * Dynamic song-hub OG image: `GET /api/og/song` (epic #153, issue #178).
  *
  * Renders a branded 1200×630 card for a song hub — the song title plus its
- * "N covers · M singers" reach — with the official `next/og` `ImageResponse`
+ * "N videos · M talents" reach — with the official `next/og` `ImageResponse`
  * (Satori → PNG). The song-hub page points its `openGraph` / `twitter` tags here
- * (`?title=…&covers=…&talents=…&lang=…`), so sharing a hub unfurls this card.
+ * (`?title=…&videos=…&talents=…&lang=…`), so sharing a hub unfurls this card.
  *
  * Robustness (mirrors `/api/og/milestone`):
  *   - **Node default runtime.** No `export const runtime` — that segment config is

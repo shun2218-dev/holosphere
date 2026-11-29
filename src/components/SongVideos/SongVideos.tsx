@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 
 import {
   AnniversaryBadges,
@@ -21,8 +22,8 @@ export interface SongVideoItem {
   title: string;
   vertical: boolean;
   kind: MusicDisplayKind;
-  /** Localized names, host first. */
-  names: string;
+  /** Everyone in it, host first. `href` is null for someone not in the roster. */
+  talents: readonly { id: string; name: string; href: string | null }[];
   startedAt: string;
   viewCount: number | null;
   badges?: readonly AnniversaryBadge[];
@@ -48,7 +49,7 @@ export interface SongVideosProps {
   anniversaryLabels?: AnniversaryLabels;
 }
 
-/** Two rows on wide screens and two on phones, before the rest is asked for. */
+/** Two rows of seven (three of five below `lg`), and two on phones, before the rest is asked for. */
 const FIRST_WIDE = 14;
 const FIRST_PHONE = 6;
 
@@ -108,7 +109,7 @@ export function SongVideos({
               key={chip.key}
               href={chip.href}
               selected={chip.selected}
-              selectedHint={labels.selectedHint}
+              selectedHint={chip.key === 'all' ? labels.selected : labels.selectedHint}
               testId={`song-kind-${chip.key}`}
               scroll={false}
             >
@@ -142,28 +143,28 @@ export function SongVideos({
                 href={`https://www.youtube.com/watch?v=${video.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+                className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
               >
                 {video.vertical ? (
-                  <VideoArt videoId={video.id} shape="tall" alt={video.title} />
+                  <VideoArt videoId={video.id} shape="tall" />
                 ) : (
-                  <LandscapeArt videoId={video.id} title={video.title} />
+                  <LandscapeArt videoId={video.id} />
                 )}
-                <span className="mt-2 line-clamp-2 font-medium leading-normal transition-colors group-hover:text-accent motion-reduce:transition-none">
-                  {video.names}
-                </span>
-                <span className="block text-[13px] text-muted leading-normal tabular-nums">
-                  <span className="block">{cardLabels[video.kind]}</span>
-                  <span className="block">{formatMusicDate(video.startedAt, locale)}</span>
-                  <MusicStat
-                    label={cardLabels.views}
-                    value={video.viewCount}
-                    hiddenLabel={cardLabels.statHidden}
-                    locale={locale}
-                    testId={`song-video-views-${video.id}`}
-                  />
-                </span>
+                {/* Text, not alt: the link keeps its name when the picture is missing. */}
+                <span className="sr-only">{video.title}</span>
               </a>
+              <Talents talents={video.talents} locale={locale} labels={labels} />
+              <div className="text-[13px] text-muted leading-normal tabular-nums">
+                <span className="block">{cardLabels[video.kind]}</span>
+                <span className="block">{formatMusicDate(video.startedAt, locale)}</span>
+                <MusicStat
+                  label={cardLabels.views}
+                  value={video.viewCount}
+                  hiddenLabel={cardLabels.statHidden}
+                  locale={locale}
+                  testId={`song-video-views-${video.id}`}
+                />
+              </div>
               {video.badges && video.badges.length > 0 ? (
                 <AnniversaryBadges
                   badges={video.badges}
@@ -199,15 +200,65 @@ export function SongVideos({
   );
 }
 
+/** Up to this many names are all shown; a bigger group folds after the host. */
+const NAMES_SHOWN = 3;
+
+/**
+ * Each name leads to that talent. Folding needs no JavaScript. A name stays in
+ * one piece with the comma after it, so a comma never starts a line.
+ */
+function Talents({
+  talents,
+  locale,
+  labels,
+}: Pick<SongVideoItem, 'talents'> & Pick<SongVideosProps, 'locale' | 'labels'>) {
+  const names = (list: SongVideoItem['talents']) =>
+    list.map(({ id, name, href }, index) => (
+      <Fragment key={id}>
+        {index > 0 && locale !== 'ja' ? ' ' : null}
+        <span className="inline-block py-1">
+          {href ? (
+            <Link
+              href={href}
+              className="py-1 transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+            >
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+          {index < list.length - 1 ? (locale === 'ja' ? '、' : ',') : null}
+        </span>
+      </Fragment>
+    ));
+  const folds = talents.length > NAMES_SHOWN;
+
+  return (
+    <div className="mt-1 font-medium leading-normal">
+      {names(folds ? talents.slice(0, 1) : talents)}
+      {folds ? (
+        <details>
+          <summary className="cursor-pointer py-1.5 text-[13px] text-muted hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+            {fillTemplate(labels.moreTalents, {
+              count: new Intl.NumberFormat(locale).format(talents.length - 1),
+            })}
+          </summary>
+          {names(talents.slice(1))}
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 /** The whole landscape picture, in the same 9:16 box as the vertical ones. */
-function LandscapeArt({ videoId, title }: { videoId: string; title: string }) {
+function LandscapeArt({ videoId }: { videoId: string }) {
   return (
     <span className="relative flex aspect-[9/16] items-center overflow-hidden rounded-lg bg-page">
       <span aria-hidden="true" className="absolute -inset-4 opacity-60 blur-md saturate-200">
         <VideoArt videoId={videoId} shape="fill" />
       </span>
       <span className="relative block w-full">
-        <VideoArt videoId={videoId} shape="wide" alt={title} />
+        <VideoArt videoId={videoId} shape="wide" />
       </span>
     </span>
   );

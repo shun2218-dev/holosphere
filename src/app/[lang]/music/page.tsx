@@ -305,7 +305,7 @@ async function MusicCatalog({
       })
     : null;
   const risingAsOf = rankings?.computedAt
-    ? fillTemplate(dict.music.footer.dataAsOf, {
+    ? fillTemplate(dict.music.rising.computedAt, {
         date: formatMusicDay(rankings.computedAt, locale),
       })
     : null;

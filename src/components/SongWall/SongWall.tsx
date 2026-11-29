@@ -34,13 +34,14 @@ export function SongWall({ columns }: SongWallProps) {
           key={column[0]?.videoId ?? index}
           className={cn('flex min-w-0 flex-1 flex-col gap-1.5 lg:gap-3', isWall && OFFSETS[index])}
         >
-          {column.map((art) => (
+          {column.map((art, row) => (
             <VideoArt
               key={art.videoId}
               videoId={art.videoId}
               shape={art.vertical ? 'tall' : 'wide'}
               size="lg"
-              eager
+              // Lower rows may be cut off, so the browser decides about those.
+              eager={row < 2}
               className="shrink-0 transition-opacity duration-200 hover:!opacity-100 group-hover/wall:opacity-45 motion-reduce:transition-none"
             />
           ))}

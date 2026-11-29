@@ -84,11 +84,11 @@ async function resolveSongHub(rawSongKey: string): Promise<{
   return { key, requestedKey, hub, roster, statsAsOf: catalog.statsAsOf };
 }
 
-/** "1 cover" / "{n} covers" — the dictionary's own singular/plural pair. */
-function coversText(dict: Dictionary, count: number, locale: Locale): string {
+/** "1 video" / "{n} videos" — the dictionary's own singular/plural pair. */
+function videosText(dict: Dictionary, count: number, locale: Locale): string {
   const sh = dict.music.songHub;
-  if (count === 1) return sh.coverCountOne;
-  return fillTemplate(sh.coverCountOther, { count: new Intl.NumberFormat(locale).format(count) });
+  if (count === 1) return sh.videoCountOne;
+  return fillTemplate(sh.videoCountOther, { count: new Intl.NumberFormat(locale).format(count) });
 }
 
 function talentsText(dict: Dictionary, count: number, locale: Locale): string {
@@ -112,15 +112,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!resolved) return { title: dict.meta.musicTitle };
   const { key, hub } = resolved;
 
+  const videoCount = hub.originals.length + hub.covers.length;
   const description = fillTemplate(dict.meta.songHubDescription, {
     name: hub.displayName,
-    covers: coversText(dict, hub.covers.length, locale),
+    videos: videosText(dict, videoCount, locale),
     talents: talentsText(dict, hub.talentCount, locale),
   });
 
-  // Bespoke share card (issue #178): the song title + its "N covers · M singers"
+  // Bespoke share card (issue #178): the song title + its "N videos · M talents"
   // reach, rendered by `/api/og/song` (relative — `metadataBase` resolves it).
-  const ogImage = songOgImagePath(hub.displayName, hub.covers.length, hub.talentCount, locale);
+  const ogImage = songOgImagePath(hub.displayName, videoCount, hub.talentCount, locale);
   const brandedTitle = `${hub.displayName} — ${SITE_NAME}`;
 
   // Bare song title — the layout template brands it (`フォニイ — HoloSphere`).
@@ -149,10 +150,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /** Relative path to the song-hub OG image (`metadataBase` resolves it). */
-function songOgImagePath(title: string, covers: number, talents: number, locale: Locale): string {
+function songOgImagePath(title: string, videos: number, talents: number, locale: Locale): string {
   const sp = new URLSearchParams({
     title,
-    covers: String(covers),
+    videos: String(videos),
     talents: String(talents),
     lang: locale,
   });
@@ -234,9 +235,11 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     title: video.title,
     vertical: isShorts(video),
     kind: songDisplayKindOf(video),
-    names: [...new Set([video.hostId, ...video.participantIds])]
-      .map(nameOf)
-      .join(locale === 'ja' ? '、' : ', '),
+    talents: [...new Set([video.hostId, ...video.participantIds])].map((id) => ({
+      id,
+      name: nameOf(id),
+      href: talentsById.has(id) ? talentPath(locale, id) : null,
+    })),
     startedAt: video.startedAt,
     viewCount: video.viewCount,
     // A view milestone would only repeat the view count.
@@ -250,7 +253,8 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     {
       key: 'all',
       label: fillTemplate(sh.videos.all, { count: number.format(total) }),
-      href: hrefWith({ kind: undefined }),
+      // Already selected, it changes nothing, so it also keeps the list open.
+      href: view.kind ? hrefWith({ kind: undefined }) : songHubHref(locale, key, view),
       selected: !view.kind,
     },
     ...SONG_KINDS.filter((kind) => counts[kind] > 0 || view.kind === kind).map((kind) => ({

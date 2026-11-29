@@ -33,6 +33,14 @@ export const Populated: Story = {
       [l('missing-2'), v('missing-3')],
     ],
   },
+  // Only the first two rows load straight away.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const loading = (id: string) =>
+      canvas.getByTestId(`video-art-${id}`).querySelector('img')?.getAttribute('loading');
+    await expect(loading('8ZP5eqm4JqM')).toBe('eager');
+    await expect(loading('missing-1')).toBe('lazy');
+  },
 };
 
 /** Too few for a wall. */
