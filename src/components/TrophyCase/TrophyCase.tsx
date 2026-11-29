@@ -54,7 +54,10 @@ const KIND_STYLE: Record<string, { icon: IconName; accent: string }> = {
   most_viewed_stream: { icon: 'trophy', accent: '#fbbf24' }, // gold
   nth_game_stream: { icon: 'gamepad', accent: '#38bdf8' }, // sky
 };
-const DEFAULT_STYLE: { icon: IconName; accent: string } = { icon: 'medal', accent: '#8fe3ff' };
+const DEFAULT_STYLE: { icon: IconName; accent: string } = {
+  icon: 'medal',
+  accent: 'var(--hs-accent)', // the talent's colour on their page
+};
 
 /** Replace `{token}` placeholders in a dictionary string. */
 function fill(template: string, vars: Record<string, string | number>): string {

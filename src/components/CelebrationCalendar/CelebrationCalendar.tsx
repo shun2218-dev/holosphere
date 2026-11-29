@@ -311,7 +311,7 @@ function Timeline({
         <title>{labels.timelineAria}</title>
         <defs>
           <linearGradient id="celebration-axis" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#8fe3ff" stopOpacity="0.5" />
+            <stop offset="0" stopColor="var(--hs-accent)" stopOpacity="0.5" />
             <stop offset="1" stopColor="#ffffff" stopOpacity="0.08" />
           </linearGradient>
         </defs>
@@ -393,7 +393,7 @@ function Timeline({
             className="relative grid h-7 w-7 cursor-pointer rounded-full outline-none transition duration-150 hover:scale-110"
           >
             <span
-              className={`absolute inset-0 shadow-[0_0_0_2px_#0b1226] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
+              className={`absolute inset-0 shadow-[0_0_0_2px_var(--hs-page)] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
               style={{ backgroundColor: c.color }}
             />
           </button>

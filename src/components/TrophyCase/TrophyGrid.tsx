@@ -39,7 +39,7 @@ export interface TrophyCardData {
   href: string | null;
   /** Accessible name for the linked card. */
   linkLabel: string;
-  /** Accent colour for the card's icon badge + ring. */
+  /** Any CSS colour, for the card's icon badge + ring. */
   accent: string;
 }
 
@@ -146,7 +146,7 @@ function CardBody({ card }: { card: TrophyCardData }) {
         aria-hidden="true"
         className="grid h-11 w-11 place-items-center rounded-full ring-1"
         style={{
-          backgroundColor: `${card.accent}1f`,
+          backgroundColor: `color-mix(in srgb, ${card.accent} 12%, transparent)`,
           color: card.accent,
           borderColor: card.accent,
         }}

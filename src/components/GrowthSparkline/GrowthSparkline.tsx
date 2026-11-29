@@ -35,7 +35,7 @@ export interface GrowthSparklineProps {
   className?: string;
 }
 
-const ACCENT = '#8fe3ff'; // the site accent
+const ACCENT = 'var(--hs-accent)'; // the talent's colour on their page
 const GRADIENT_ID = 'growth-sparkline-fill';
 
 /** Replace `{token}` placeholders in a dictionary string. */
@@ -141,7 +141,13 @@ export function GrowthSparkline({
           <circle key={`d-${dot.x}-${dot.y}`} cx={dot.x} cy={dot.y} r={2} fill={ACCENT} />
         ))}
         {geo.endPoint && (
-          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill={ACCENT} stroke="#0b1226" />
+          <circle
+            cx={geo.endPoint.x}
+            cy={geo.endPoint.y}
+            r={3}
+            fill={ACCENT}
+            stroke="var(--hs-page)"
+          />
         )}
       </svg>
 

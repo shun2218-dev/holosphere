@@ -247,7 +247,7 @@ export function GameCategoryTrends({
                     y={tick.y + 3}
                     textAnchor="end"
                     fontSize={9}
-                    fill="rgba(255,255,255,0.4)"
+                    fill="var(--hs-muted)"
                   >
                     {formatValue(Math.round(tick.value), metric)}
                   </text>
@@ -275,7 +275,7 @@ export function GameCategoryTrends({
                   y={PAD_T + PLOT_H + 14}
                   textAnchor="middle"
                   fontSize={10}
-                  fill="rgba(255,255,255,0.55)"
+                  fill="var(--hs-muted)"
                 >
                   {tick.year}
                 </text>
@@ -305,7 +305,7 @@ export function GameCategoryTrends({
                           cx={xAt(hover.idx)}
                           cy={yAt(acc)}
                           r={2.5}
-                          fill="#0b1226"
+                          fill="var(--hs-page)"
                           stroke={CATEGORY_COLORS[category]}
                           strokeWidth={1.5}
                         />

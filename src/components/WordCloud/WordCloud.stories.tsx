@@ -54,3 +54,11 @@ export const Empty: Story = {
     await expect(canvas.getByTestId('word-cloud-empty')).toBeInTheDocument();
   },
 };
+
+/** A single term, in none of the known languages. */
+export const SingleOtherTerm: Story = {
+  args: { layout: buildWordCloudLayout([{ term: '한국어', lang: 'other', count: 1 }]) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('word-cloud')).toHaveTextContent('한국어');
+  },
+};

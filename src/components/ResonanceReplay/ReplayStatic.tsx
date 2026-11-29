@@ -134,7 +134,7 @@ export const ReplayChapters = memo(function ReplayChapters({
           <>
             <Icon name="sparkles" size="sm" className="mt-0.5" />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-medium uppercase tracking-wide text-accent/80">
+              <span className="block text-xs font-medium uppercase tracking-wide text-muted">
                 {date}
               </span>
               <span

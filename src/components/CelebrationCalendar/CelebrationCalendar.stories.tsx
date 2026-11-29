@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import type { CSSProperties } from 'react';
 import { expect, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
@@ -29,5 +30,29 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     const items = canvas.getAllByTestId(/^celebration-/);
     await expect(items.length).toBeGreaterThan(0);
+  },
+};
+
+/** Nobody to celebrate: a sentence, not an empty strip. */
+export const Empty: Story = {
+  args: { talents: [] },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByTestId('calendar-empty')).toBeVisible();
+  },
+};
+
+/** As on a talent's page: one person, over a whole year, in another accent. */
+export const OneTalentThemed: Story = {
+  args: { talents: HOLOLIVE_DATASET.talents.slice(0, 1), horizonDays: 366 },
+  decorators: [
+    (Story) => (
+      <div style={{ '--hs-accent': '#ff8fdf', '--hs-page': '#331e39' } as CSSProperties}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect((await canvas.findAllByTestId(/^celebration-/)).length).toBeGreaterThan(0);
   },
 };

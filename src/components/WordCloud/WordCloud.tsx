@@ -49,12 +49,12 @@ const DEFAULT_LABELS: WordCloudLabels = {
   langOther: 'Other',
 };
 
-/** Brand-aligned hue per script bucket, legible on the dark surface. */
+/** Brand-aligned hue per script bucket, legible on a card in any talent's colours. */
 const LANG_COLORS: Record<TermLang, string> = {
-  ja: '#e879f9', // fuchsia-400
+  ja: '#f0abfc', // fuchsia-300
   en: '#38bdf8', // sky-400
   id: '#fbbf24', // amber-400
-  other: '#a3a3a3', // neutral-400
+  other: '#d4d4d4', // neutral-300
 };
 
 /** Render order for the legend, so it never reshuffles. */

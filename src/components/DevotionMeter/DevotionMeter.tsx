@@ -163,9 +163,9 @@ function WarmthTile({
 }) {
   const intensity = value === null ? 0 : clamp01(value / WARMTH_FULL);
   // Soft bloom: a warm radial gradient whose alpha scales with intensity (min floor so a
-  // tiny-but-present value still reads). Pure CSS — no SVG filter, no client JS.
+  // tiny-but-present value still reads). At most 0.4, so the text on it stays readable. Pure CSS — no SVG filter, no client JS.
   const glow = `radial-gradient(120% 90% at 30% 35%, rgba(${WARMTH_RGB}, ${(
-    0.15 + intensity * 0.5
+    0.12 + intensity * 0.28
   ).toFixed(3)}) 0%, rgba(${WARMTH_RGB}, 0) 70%)`;
 
   return (
@@ -175,7 +175,7 @@ function WarmthTile({
     >
       <div aria-hidden="true" className="absolute inset-0" style={{ background: glow }} />
       <div className="relative flex flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-rose-200/80">
+        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-rose-100">
           <Icon name="heart" />
           {labels.warmthLabel}
         </span>
@@ -234,14 +234,14 @@ function ConversationTile({
                 height: `${s.d}px`,
                 transform: 'translate(-50%, -50%)',
                 backgroundColor: CONVERSATION_HEX,
-                opacity: i < litCount ? 0.55 : 0.12,
+                opacity: i < litCount ? 0.3 : 0.12,
               }}
             />
           ))}
         </div>
       )}
       <div className="relative flex flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-cyan-200/80">
+        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-cyan-100">
           <Icon name="chat" />
           {labels.conversationLabel}
         </span>

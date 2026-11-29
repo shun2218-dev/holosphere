@@ -50,3 +50,11 @@ export const Empty: Story = {
     await expect(canvas.getByTestId('trends-empty')).toBeInTheDocument();
   },
 };
+
+/** A single stream gives one bucket, which is too little for a chart. */
+export const SingleBucket: Story = {
+  args: { trendsByGranularity: trendsOf(HOLOLIVE_DATASET.streams.slice(0, 1)) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('trends-empty')).toBeInTheDocument();
+  },
+};

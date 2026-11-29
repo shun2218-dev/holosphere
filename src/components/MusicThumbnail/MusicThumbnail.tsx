@@ -28,15 +28,15 @@ export interface MusicThumbnailProps {
   videoId: string;
   /** Decorative by default; pass text only when no adjacent element names the video. */
   alt?: string;
-  /** Talent brand color, tinting the fallback gradient. */
+  /** Any CSS colour, tinting the fallback gradient. Defaults to the page's accent. */
   accentColor?: string;
   /** Preload + eager-load: set for first-view thumbnails only. */
   priority?: boolean;
   className?: string;
 }
 
-/** The site accent used when no talent color is supplied. */
-const DEFAULT_ACCENT = '#8fe3ff';
+/** The site accent, or the talent's on their page. */
+const DEFAULT_ACCENT = 'var(--hs-accent)';
 
 /**
  * The zero-image placeholder: brand/talent gradient + a music-note icon. Exported separately so
@@ -49,7 +49,9 @@ export function MusicThumbnailFallback({ accentColor = DEFAULT_ACCENT }: { accen
       data-testid="music-thumbnail-fallback"
       aria-hidden="true"
       className="absolute inset-0 flex items-center justify-center"
-      style={{ background: `linear-gradient(135deg, ${accentColor}40 0%, #0b1226 80%)` }}
+      style={{
+        background: `linear-gradient(135deg, color-mix(in srgb, ${accentColor} 25%, transparent) 0%, var(--hs-page) 80%)`,
+      }}
     >
       <Icon name="music-note" size="xl" className="text-muted" />
     </span>
