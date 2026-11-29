@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CategoryTrendBucket } from '../tag/category-trends';
+import type { StreamCategory } from '../tag/tags';
+import { buildDirection } from './direction';
+
+const year = (
+  key: number,
+  counts: Partial<Record<StreamCategory, number>>,
+): CategoryTrendBucket => {
+  const all = {
+    game: 0,
+    singing_stream: 0,
+    cover: 0,
+    original: 0,
+    dance: 0,
+    chatting: 0,
+    '3d': 0,
+    asmr: 0,
+    shorts: 0,
+    other: 0,
+    ...counts,
+  };
+  const total = Object.values(all).reduce((sum, n) => sum + n, 0);
+  return { key: `${key}`, start: '', total, totalMinutes: 0, counts: all, minutes: all };
+};
+
+/** A real talent's history (music, game, chatting, shorts, other). */
+const REAL = [
+  [3, 58, 5, 0, 1],
+  [8, 167, 16, 0, 10],
+  [25, 279, 31, 2, 32],
+  [16, 240, 18, 3, 15],
+  [16, 186, 18, 13, 20],
+  [24, 221, 36, 55, 48],
+  [14, 277, 38, 21, 55],
+  [22, 165, 33, 19, 41],
+].map(([cover, game, chatting, shorts, other], i) =>
+  year(2019 + i, { cover, game, chatting, shorts, other }),
+);
+const OCTOBER = '2026-10-25T00:00:00.000Z';
+
+describe('buildDirection', () => {
+  it('gives every year a share of that year’s own videos', () => {
+    const direction = buildDirection(REAL, OCTOBER);
+    expect(direction?.years).toEqual([2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]);
+    const music = direction?.rows.find((row) => row.group === 'music');
+    expect(music?.shares.at(-1)).toBeCloseTo((22 / 280) * 100);
+    expect(music?.shares.at(-2)).toBeCloseTo((14 / 405) * 100);
+    expect(music?.max).toBe(music?.shares.at(-1));
+  });
+
+  it('names the first kind that is clearly at its highest', () => {
+    expect(buildDirection(REAL, OCTOBER)?.highest).toEqual({ group: 'music', since: 2019 });
+  });
+
+  it('adds up singing, covers, originals and dance, and the small kinds', () => {
+    const direction = buildDirection(
+      [
+        year(2025, {
+          singing_stream: 1,
+          cover: 2,
+          original: 3,
+          dance: 4,
+          '3d': 5,
+          asmr: 3,
+          other: 2,
+        }),
+      ],
+      '2025-12-01T00:00:00.000Z',
+    );
+    expect(direction?.rows.map((row) => [row.group, row.shares[0]])).toEqual([
+      ['music', 50],
+      ['other', 50],
+    ]);
+  });
+
+  it('shows no share for a missing year or one with few videos, never 0%', () => {
+    const direction = buildDirection(
+      [year(2022, { game: 40 }), year(2024, { game: 2 }), year(2025, { game: 20 })],
+      '2025-12-01T00:00:00.000Z',
+    );
+    expect(direction?.years).toEqual([2022, 2023, 2024, 2025]);
+    expect(direction?.rows[0].shares).toEqual([100, null, null, 100]);
+  });
+
+  it('says nothing about a talent with little or no data', () => {
+    expect(buildDirection([], OCTOBER)).toBeNull();
+    expect(buildDirection([year(2026, { game: 9 })], OCTOBER)).toBeNull();
+    expect(
+      buildDirection([year(2025, { game: 300 }), year(2026, { game: 3 })], OCTOBER),
+    ).toBeNull();
+  });
+
+  describe('the summary stays silent', () => {
+    const highest = (years: CategoryTrendBucket[], at = OCTOBER) =>
+      buildDirection(years, at)?.highest;
+    const past = [year(2024, { game: 90, cover: 10 }), year(2025, { game: 90, cover: 10 })];
+
+    it('early in the year', () => {
+      const years = [...past, year(2026, { game: 60, cover: 40 })];
+      expect(highest(years)).toEqual({ group: 'music', since: 2024 });
+      expect(highest(years, '2026-06-30T00:00:00.000Z')).toBeNull();
+    });
+
+    it('with fewer than three full enough years in a row', () => {
+      const now = year(2026, { game: 60, cover: 40 });
+      expect(highest([past[1], now])).toBeNull();
+      expect(highest([past[0], year(2025, { game: 20 }), now])).toBeNull();
+    });
+
+    it('when the lead or the number of videos is too small', () => {
+      expect(highest([...past, year(2026, { game: 895, cover: 105 })])).toBeNull();
+      expect(highest([...past, year(2026, { game: 22, cover: 9 })])).toBeNull();
+    });
+
+    it('when only the mixed group is at its highest', () => {
+      expect(highest([...past, year(2026, { game: 80, cover: 5, other: 30 })])).toBeNull();
+    });
+  });
+});
