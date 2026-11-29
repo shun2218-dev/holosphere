@@ -1,107 +1,158 @@
-import { SectionCard } from '@/components/SectionCard/SectionCard';
-import type { IconName } from '@/components/ui/Icon';
-import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { talentsHref } from '@/domain/talent/talent-url';
+import Link from 'next/link';
+
+import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
+import { RisingSongs } from '@/components/RisingSongs/RisingSongs';
+import { SongStage } from '@/components/SongStage/SongStage';
+import {
+  getMusicCatalog,
+  getMusicRankings,
+  getSongCatalog,
+  getTalents,
+  getWidelySungSongs,
+} from '@/db/queries';
+import { buildStageSongs } from '@/domain/song/song-stage';
+import { songHubHref } from '@/domain/song/song-url';
 import { talentViewHref } from '@/domain/talent/talent-view';
+import { buildFacetCounts, isDance } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import type { Dictionary } from '@/i18n/types';
+import { fillTemplate } from '@/utils/template';
 
 interface PageParams {
   params: Promise<{ lang: string }>;
 }
 
-/**
- * The hub's signposts, in the order it presents them: people first (the most
- * common reason to visit), then their work, then two ways of looking at the
- * roster, then what they stream.
- *
- * Two of these are now **presentations of the talent collection** rather than
- * sections of their own (`?view=activity`, `?view=collab`) — the hub still
- * signposts them because they are what a visitor is looking for, even though
- * the IA underneath no longer gives them their own routes.
- *
- * Metadata stays out of the JSX so the ordering is one readable list.
- */
-interface HubSection {
-  icon: IconName;
-  href: string;
-  title: string;
-  body: string;
-}
+const STAGE_SONGS = 4;
+const RISING_SONGS = 5;
 
-function sections(locale: Locale, cards: Dictionary['home']['cards']): HubSection[] {
-  return [
-    {
-      icon: 'star',
-      href: talentsHref(locale),
-      title: cards.talentsTitle,
-      body: cards.talentsBody,
-    },
-    {
-      icon: 'music-note',
-      href: musicCatalogHref(locale),
-      title: cards.musicTitle,
-      body: cards.musicBody,
-    },
-    {
-      icon: 'trending-up',
-      href: talentViewHref(locale, 'activity'),
-      title: cards.analyticsTitle,
-      body: cards.analyticsBody,
-    },
-    {
-      icon: 'sparkles',
-      href: talentViewHref(locale, 'collab'),
-      title: cards.orbitTitle,
-      body: cards.orbitBody,
-    },
-    {
-      icon: 'gamepad',
-      href: `/${locale}/tags`,
-      title: cards.tagsTitle,
-      body: cards.tagsBody,
-    },
-  ];
-}
+const LINK =
+  'flex min-h-11 items-center transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none';
 
 /**
- * `/` — the home hub (epic #222, issue #225). HoloSphere has four surfaces, and
- * before this the home page was one of them (the collaboration orbit, now at
- * `/orbit`), which left the others reachable only through the nav. The hub is a
- * signpost instead: every section is one click away with a sentence saying what
- * is in it.
+ * `/` — search first (issue #296). The field submits straight to the catalog;
+ * below it are the groups, the songs many talents have performed, and the songs
+ * gaining views.
  *
- * Deliberately data-free — it reads no tables at all, so it prerenders
- * statically from the layout's `generateStaticParams` and is the cheapest page
- * on the site to serve.
+ * Every read is a shared `use cache` query and nothing here depends on the
+ * request, so the page still prerenders. With an empty database the counts are
+ * zero and the song sections disappear; search always works.
  */
 export default async function Home({ params }: PageParams) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
-  const dict = await getDictionary(locale);
+  const [dict, catalog, roster, songs, widelySung, rankings] = await Promise.all([
+    getDictionary(locale),
+    getMusicCatalog(),
+    getTalents(),
+    getSongCatalog(),
+    getWidelySungSongs(STAGE_SONGS),
+    getMusicRankings(),
+  ]);
   const t = dict.home;
+  const number = new Intl.NumberFormat(locale);
+  const compact = new Intl.NumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
+
+  // The same default view as `/music`, so each number matches the page it opens.
+  const counts = buildFacetCounts(
+    catalog.videos.filter((video) => !isDance(video)),
+    {},
+    roster,
+  );
+  const groups = [
+    {
+      href: musicCatalogHref(locale, { type: 'cover' }),
+      text: t.cover,
+      count: counts.type.cover,
+    },
+    {
+      href: musicCatalogHref(locale, { type: 'original' }),
+      text: t.original,
+      count: counts.type.original,
+    },
+    {
+      href: musicCatalogHref(locale, { mode: 'collab' }),
+      text: t.collab,
+      count: counts.mode.collab,
+    },
+    { href: `/${locale}/music/songs`, text: t.songs, count: songs.length },
+  ];
+
+  const stage = buildStageSongs(
+    widelySung,
+    new Map(catalog.videos.map((video) => [video.id, video])),
+  ).map((song) => ({
+    songKey: song.songKey,
+    title: song.displayName,
+    href: songHubHref(locale, song.songKey),
+    meta: fillTemplate(t.songMeta, {
+      videos: number.format(song.videoCount),
+      talents: number.format(song.talentCount),
+    }),
+    art: song.art.map(({ videoId, vertical }) => ({ videoId, vertical })),
+  }));
+
+  const rising = rankings.rising7d.slice(0, RISING_SONGS).map((entry) => ({
+    songKey: entry.songKey,
+    title: entry.displayName,
+    href: songHubHref(locale, entry.songKey),
+    gain: fillTemplate(t.gain, { count: compact.format(entry.viewsGained) }),
+  }));
+  const risingNote = rankings.computedAt
+    ? fillTemplate(t.risingNote, {
+        date: new Intl.DateTimeFormat(locale, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'Asia/Tokyo',
+        }).format(new Date(rankings.computedAt)),
+      })
+    : null;
+
+  const more = [
+    { href: talentViewHref(locale, 'activity'), text: t.activity, testId: 'home-activity' },
+    { href: talentViewHref(locale, 'collab'), text: t.collabMap, testId: 'home-collab' },
+    { href: `/${locale}/tags`, text: t.tags, testId: 'home-tags' },
+  ];
 
   return (
-    <PageContainer>
-      <PageHeader title={<>HoloSphere</>} intro={t.tagline} />
+    <main className="flex w-full flex-1 flex-col">
+      <h1 className="sr-only">{t.heading}</h1>
 
-      <section aria-label={t.sectionsAria}>
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {sections(locale, t.cards).map((section) => (
-            <li key={section.href}>
-              <SectionCard
-                href={section.href}
-                title={section.title}
-                body={section.body}
-                icon={section.icon}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
-    </PageContainer>
+      <div className="mx-auto w-full max-w-[1280px] px-5 pt-9 pb-7 md:px-10 md:pt-12 md:pb-8">
+        <MusicSearchForm lang={locale} labels={dict.music.search} size="lg" />
+        <nav aria-label={t.groupsAria} className="mt-3">
+          <ul className="flex flex-wrap gap-x-7 tabular-nums">
+            {groups.map((group) => (
+              <li key={group.href}>
+                <Link href={group.href} className={LINK}>
+                  {fillTemplate(group.text, { count: number.format(group.count) })}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+
+      <SongStage songs={stage} label={t.stageAria} />
+
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-10 px-5 py-12 md:px-10 md:pt-14">
+        <RisingSongs heading={t.risingHeading} songs={rising} note={risingNote} />
+        <nav aria-label={t.moreAria}>
+          <ul className="flex flex-wrap gap-x-7">
+            {more.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} data-testid={link.testId} className={LINK}>
+                  {link.text}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </main>
   );
 }

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+
+import { artworkSources, backdropUrl, isMissingArtwork } from './artwork';
+
+describe('artworkSources', () => {
+  it('tries the largest file first and ends on one that always exists', () => {
+    expect(artworkSources('abc', 'lg').map((s) => s.url)).toEqual([
+      'https://i.ytimg.com/vi_webp/abc/maxresdefault.webp',
+      'https://i.ytimg.com/vi_webp/abc/sddefault.webp',
+      'https://i.ytimg.com/vi/abc/hqdefault.jpg',
+    ]);
+  });
+
+  it('skips the largest file for small pictures', () => {
+    expect(artworkSources('abc', 'md')[0].url).toContain('sddefault');
+  });
+
+  it('marks the 4:3 files as barred', () => {
+    expect(artworkSources('abc', 'lg').map((s) => s.barred)).toEqual([false, true, true]);
+  });
+
+  it('has nothing to load without an id', () => {
+    expect(artworkSources('', 'lg')).toEqual([]);
+  });
+});
+
+describe('backdropUrl / isMissingArtwork', () => {
+  it('uses the small 16:9 file for backgrounds', () => {
+    expect(backdropUrl('abc')).toBe('https://i.ytimg.com/vi/abc/mqdefault.jpg');
+  });
+
+  it('recognizes the 120px placeholder', () => {
+    expect(isMissingArtwork(120)).toBe(true);
+    expect(isMissingArtwork(320)).toBe(false);
+  });
+});

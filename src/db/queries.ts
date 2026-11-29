@@ -685,6 +685,35 @@ export async function getMostCoveredSongs(limit = MOST_COVERED_LIMIT): Promise<M
   return rows.map((row) => toMusicSong(row)).filter((song): song is MusicSongView => song !== null);
 }
 
+/**
+ * The songs the most talents have sung or danced, for the home page. Distinct
+ * talents come first, so one group posting the same song many times doesn't
+ * outrank a song that spread across the roster. Songs only, never talents.
+ */
+export async function getWidelySungSongs(limit: number): Promise<MusicSongView[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
+
+  const rows = await db
+    .select({
+      songKey: musicSongs.songKey,
+      displayName: musicSongs.displayName,
+      videoCount: musicSongs.videoCount,
+      talentCount: musicSongs.talentCount,
+      totalViews: musicSongs.totalViews,
+      originalCount: musicSongs.originalCount,
+      coverCount: musicSongs.coverCount,
+      videos: musicSongs.videos,
+      computedAt: musicSongs.computedAt,
+    })
+    .from(musicSongs)
+    .where(gte(musicSongs.talentCount, 2))
+    .orderBy(desc(musicSongs.talentCount), desc(musicSongs.videoCount), asc(musicSongs.songKey))
+    .limit(limit);
+  return rows.map((row) => toMusicSong(row)).filter((song): song is MusicSongView => song !== null);
+}
+
 /** A talent's music presence for the analytics-page teaser (#159) — a count + their latest song. */
 export interface TalentMusicTeaser {
   /** How many `cover`/`original` videos this talent **hosted**. `0` → the teaser is hidden. */

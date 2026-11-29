@@ -117,7 +117,7 @@ export default async function RootLayout({
 
   return (
     <html lang={lang} className={`${plex.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
+      <body className="relative isolate flex min-h-full flex-col">
         {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
         <script
           type="application/ld+json"

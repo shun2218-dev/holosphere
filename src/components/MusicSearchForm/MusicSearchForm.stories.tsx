@@ -86,3 +86,11 @@ export const TalentScoped: Story = {
     );
   },
 };
+
+/** The home page's main field. */
+export const Large: Story = { args: { size: 'lg' } };
+
+/** A long query scrolls inside the field and never pushes the button out. */
+export const LongQuery: Story = {
+  args: { filter: { q: 'とても長い検索語を入力しても検索ボタンを押し出しません'.repeat(2) } },
+};

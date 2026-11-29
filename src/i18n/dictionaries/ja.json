@@ -26,20 +26,21 @@
     "tags": "タグ"
   },
   "home": {
-    "tagline": "ホロライブのファンダムデータを探索可能に — すべてのタレント、すべての楽曲、そして何千もの配信から見えてくる傾向。",
-    "sectionsAria": "HoloSphereを探索",
-    "cards": {
-      "talentsTitle": "タレント",
-      "talentsBody": "支部ごとに全メンバーを一覧。タレントを開けば最近の動画、マイルストーン、コラボ相手が見られます。",
-      "musicTitle": "ミュージック",
-      "musicBody": "カバーとオリジナルのすべてを検索。どの曲がタレント間で歌い継がれているかも。",
-      "analyticsTitle": "アナリティクス",
-      "analyticsBody": "全体像:みんながいつ配信しているか、どの支部同士がコラボしているか、いまファンダムが見ているものは何か。",
-      "orbitTitle": "コラボレーションオービット",
-      "orbitBody": "コラボネットワークを軌道マップとして表示。下には配信アクティビティのタイムライン。",
-      "tagsTitle": "タグ",
-      "tagsBody": "ロスターが何を配信し、それにどう反応が集まっているか — タグ単位で。"
-    }
+    "heading": "HoloSphereで楽曲を探す",
+    "groupsAria": "まとまりから探す",
+    "cover": "歌ってみた {count}",
+    "original": "オリジナル曲 {count}",
+    "collab": "コラボ {count}",
+    "songs": "すべての曲 {count}",
+    "stageAria": "多くの人が歌い、踊った曲",
+    "songMeta": "{videos}本、{talents}人",
+    "risingHeading": "再生数が伸びている歌",
+    "gain": "＋{count}回",
+    "risingNote": "直近7日間に増えた再生数。{date}時点のデータ",
+    "moreAria": "ほかの見方",
+    "activity": "配信の傾向",
+    "collabMap": "コラボのつながり",
+    "tags": "タグから探す"
   },
   "orbit": {
     "pageTitle": "オービット",
@@ -70,7 +71,7 @@
     "intro": "ホロライブの歌ってみた・オリジナル曲のカタログ。曲名やタレント名で検索して、1つの曲がどう歌い継がれてきたかを辿れます。歌枠ライブとShortsは既定で除外されています（フィルタで表示できます）。",
     "search": {
       "label": "楽曲を検索",
-      "placeholder": "曲名・タレント名で検索…",
+      "placeholder": "曲名・タレント名",
       "submit": "検索"
     },
     "facets": {

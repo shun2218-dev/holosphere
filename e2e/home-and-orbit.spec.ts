@@ -7,20 +7,23 @@ test.describe('Home hub', () => {
     await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
   });
 
-  test('signposts every section, and the brand returns here', async ({ page }) => {
+  test('one search leads to the results', async ({ page }) => {
+    await page.goto('/ja');
+    await page.getByTestId('music-search-input').fill('ビビデバ');
+    await page.getByTestId('music-search-input').press('Enter');
+    await expect(page).toHaveURL(/\/ja\/music\?q=/);
+    await expect(page.getByTestId('music-search-input')).toHaveValue('ビビデバ');
+  });
+
+  test('links to every other view, and the brand returns here', async ({ page }) => {
     await page.goto('/en');
-    await expect(page.getByTestId('section-card-star')).toHaveAttribute('href', '/en/talents');
-    await expect(page.getByTestId('section-card-music-note')).toHaveAttribute('href', '/en/music');
-    await expect(page.getByTestId('section-card-trending-up')).toHaveAttribute(
+    await expect(page.getByTestId('home-activity')).toHaveAttribute(
       'href',
       '/en/talents?view=activity',
     );
-    await expect(page.getByTestId('section-card-sparkles')).toHaveAttribute(
-      'href',
-      '/en/talents?view=collab',
-    );
+    await expect(page.getByTestId('home-tags')).toHaveAttribute('href', '/en/tags');
 
-    await page.getByTestId('section-card-sparkles').click();
+    await page.getByTestId('home-collab').click();
     await expect(page).toHaveURL(/\/en\/talents\?view=collab$/);
     await page.getByTestId('nav-brand').click();
     await expect(page).toHaveURL(/\/en$/);
