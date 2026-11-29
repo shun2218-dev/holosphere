@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Wide enough to open a song beside the others, with a pointer that can hover. */
+@custom-variant stage (@media (min-width: 1024px) and (hover: hover));
+
 /*
  * HoloSphere's design tokens. The site is dark-only: thumbnails carry the colour
  * and the UI stays on a deep navy, with one accent for "you can act on this" or

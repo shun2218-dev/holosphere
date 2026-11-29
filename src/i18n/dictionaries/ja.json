@@ -36,7 +36,7 @@
     "songMeta": "{videos}本、{talents}人",
     "risingHeading": "再生数が伸びている歌",
     "gain": "＋{count}回",
-    "risingNote": "直近7日間に増えた再生数。{date}時点のデータ",
+    "risingNote": "各曲の最新の記録までの最大7日間に増えた再生数。{date}に集計",
     "moreAria": "ほかの見方",
     "activity": "配信の傾向",
     "collabMap": "コラボのつながり",

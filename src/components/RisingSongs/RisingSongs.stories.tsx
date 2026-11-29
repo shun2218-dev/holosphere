@@ -16,7 +16,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   args: {
     heading: '再生数が伸びている歌',
-    note: '直近7日間に増えた再生数。2026年10月25日時点のデータ',
+    note: '各曲の最新の記録までの最大7日間に増えた再生数。2026年10月25日に集計',
     songs: [],
   },
   decorators: [

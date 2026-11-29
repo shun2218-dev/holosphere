@@ -3,20 +3,16 @@ import Link from 'next/link';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import { RisingSongs } from '@/components/RisingSongs/RisingSongs';
 import { SongStage } from '@/components/SongStage/SongStage';
-import {
-  getMusicCatalog,
-  getMusicRankings,
-  getSongCatalog,
-  getTalents,
-  getWidelySungSongs,
-} from '@/db/queries';
+import { getMusicCatalog, getMusicRankings, getSongCatalog, getTalents } from '@/db/queries';
 import { buildStageSongs } from '@/domain/song/song-stage';
 import { songHubHref } from '@/domain/song/song-url';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentViewHref } from '@/domain/talent/talent-view';
-import { buildFacetCounts, isDance } from '@/domain/video/music';
+import { buildFacetCounts, buildSongTagStoplist, isDance } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { KNOWN_SERIES } from '@/ingestion/tags';
 import { fillTemplate } from '@/utils/template';
 
 interface PageParams {
@@ -41,12 +37,11 @@ const LINK =
 export default async function Home({ params }: PageParams) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
-  const [dict, catalog, roster, songs, widelySung, rankings] = await Promise.all([
+  const [dict, catalog, roster, songs, rankings] = await Promise.all([
     getDictionary(locale),
     getMusicCatalog(),
     getTalents(),
     getSongCatalog(),
-    getWidelySungSongs(STAGE_SONGS),
     getMusicRankings(),
   ]);
   const t = dict.home;
@@ -81,10 +76,14 @@ export default async function Home({ params }: PageParams) {
     { href: `/${locale}/music/songs`, text: t.songs, count: songs.length },
   ];
 
-  const stage = buildStageSongs(
-    widelySung,
-    new Map(catalog.videos.map((video) => [video.id, video])),
-  ).map((song) => ({
+  // The same stoplist as the catalog and the song pages. It is composed here
+  // because the domain layer never imports ingestion code.
+  const stoplist = buildSongTagStoplist({
+    categories: STREAM_CATEGORIES,
+    roster,
+    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
+  });
+  const stage = buildStageSongs(catalog.videos, stoplist, STAGE_SONGS).map((song) => ({
     songKey: song.songKey,
     title: song.displayName,
     href: songHubHref(locale, song.songKey),

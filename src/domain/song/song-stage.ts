@@ -1,18 +1,17 @@
 /**
- * Picks the pictures for the songs on the home page. Songs are ordered by how
- * many talents sang or danced them (the query does that). Within a song, talents
- * appear in the order they first posted it, never by views.
+ * Picks the songs and pictures for the home page, from the current catalog so
+ * the counts agree with each song's own page.
+ *
+ * Songs are ordered by how many talents sang or danced them, then by how many
+ * videos they have. One group posting a song many times therefore doesn't
+ * outrank a song that spread across the roster. Only songs are ordered: within
+ * a song, talents appear in posting order, never by views.
  */
 
-import { isShorts, type MusicVideo } from '../video/music';
-
-export interface StageSongInput {
-  songKey: string;
-  displayName: string;
-  videoCount: number;
-  talentCount: number;
-  videos: readonly { videoId: string; hostId: string; startedAt: string }[];
-}
+import { isShorts, type MusicVideo, songTagsOf } from '../video/music';
+import { collectSongHub } from './song-hub';
+import { songKeyFromTag } from './song-key';
+import { chronoCompare } from './song-lineage';
 
 export interface StageArt {
   videoId: string;
@@ -33,51 +32,71 @@ export interface StageSong {
 export const STAGE_ART_COUNT = 3;
 
 /**
- * One picture per talent, earliest first. Vertical pictures fill the frame best,
- * so they are used first; landscape ones only fill the remaining places.
+ * One picture per talent. Vertical pictures fill the frame best, so they are
+ * chosen first and landscape ones only fill the remaining places. The chosen
+ * pictures are then shown in posting order.
  */
 export function pickSongArt(
-  videos: StageSongInput['videos'],
-  catalog: ReadonlyMap<string, Pick<MusicVideo, 'tags' | 'durationMin' | 'title'>>,
-  count = STAGE_ART_COUNT,
+  videos: readonly MusicVideo[],
+  count: number = STAGE_ART_COUNT,
 ): StageArt[] {
-  const known = videos
-    .flatMap((ref) => {
-      const video = catalog.get(ref.videoId);
-      return video ? [{ ...ref, vertical: isShorts(video) }] : [];
-    })
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.videoId.localeCompare(b.videoId));
-
-  const art: StageArt[] = [];
-  const hosts = new Set<string>();
+  const ordered = [...videos].sort(chronoCompare);
+  const chosen = new Map<string, MusicVideo>();
   for (const vertical of [true, false]) {
-    for (const item of known) {
-      if (art.length === count) return art;
-      if (item.vertical !== vertical || hosts.has(item.hostId)) continue;
-      hosts.add(item.hostId);
-      art.push({ videoId: item.videoId, hostId: item.hostId, vertical });
+    for (const video of ordered) {
+      if (chosen.size === count) break;
+      if (isShorts(video) === vertical && !chosen.has(video.hostId)) {
+        chosen.set(video.hostId, video);
+      }
     }
   }
-  return art;
+  return [...chosen.values()].sort(chronoCompare).map((video) => ({
+    videoId: video.id,
+    hostId: video.hostId,
+    vertical: isShorts(video),
+  }));
 }
 
-/** Songs with at least one picture, in the order given. */
+/** The songs the most talents have performed. Needs at least two talents. */
 export function buildStageSongs(
-  songs: readonly StageSongInput[],
-  catalog: ReadonlyMap<string, Pick<MusicVideo, 'tags' | 'durationMin' | 'title'>>,
+  videos: readonly MusicVideo[],
+  stoplist: ReadonlySet<string>,
+  limit: number,
 ): StageSong[] {
-  return songs.flatMap((song) => {
-    const art = pickSongArt(song.videos, catalog);
-    return art.length === 0
-      ? []
-      : [
-          {
-            songKey: song.songKey,
-            displayName: song.displayName,
-            videoCount: song.videoCount,
-            talentCount: song.talentCount,
-            art,
-          },
-        ];
-  });
+  const groups = new Map<string, { videos: Set<string>; talents: Set<string> }>();
+  for (const video of videos) {
+    for (const tag of songTagsOf(video, stoplist)) {
+      const key = songKeyFromTag(tag);
+      if (key === '') continue;
+      let group = groups.get(key);
+      if (!group) {
+        group = { videos: new Set(), talents: new Set() };
+        groups.set(key, group);
+      }
+      group.videos.add(video.id);
+      group.talents.add(video.hostId);
+      for (const id of video.participantIds) group.talents.add(id);
+    }
+  }
+
+  return [...groups]
+    .filter(([, group]) => group.talents.size >= 2)
+    .sort(
+      ([keyA, a], [keyB, b]) =>
+        b.talents.size - a.talents.size || b.videos.size - a.videos.size || (keyA < keyB ? -1 : 1),
+    )
+    .slice(0, limit)
+    .flatMap(([songKey, group]) => {
+      const hub = collectSongHub(videos, stoplist, songKey);
+      if (!hub) return [];
+      return [
+        {
+          songKey,
+          displayName: hub.displayName,
+          videoCount: group.videos.size,
+          talentCount: hub.talentCount,
+          art: pickSongArt([...hub.originals, ...hub.covers]),
+        },
+      ];
+    });
 }

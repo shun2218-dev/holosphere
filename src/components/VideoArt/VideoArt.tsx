@@ -4,7 +4,12 @@ import Image from 'next/image';
 import { useState } from 'react';
 
 import { MusicThumbnailFallback } from '@/components/MusicThumbnail/MusicThumbnail';
-import { type ArtworkSize, artworkSources, isMissingArtwork } from '@/domain/video/artwork';
+import {
+  type ArtworkSize,
+  type ArtworkSource,
+  artworkSources,
+  isMissingArtwork,
+} from '@/domain/video/artwork';
 import { cn } from '@/utils/cn';
 
 export interface VideoArtProps {
@@ -39,13 +44,6 @@ export function VideoArt({
   accentColor,
   className,
 }: VideoArtProps) {
-  const sources = artworkSources(videoId, size);
-  // Keyed by video, so a reused tile starts again from the best file.
-  const [missed, setMissed] = useState({ videoId, count: 0 });
-  const index = missed.videoId === videoId ? missed.count : 0;
-  const source = sources[index];
-  const next = () => setMissed({ videoId, count: index + 1 });
-
   return (
     <span
       data-testid={`video-art-${videoId}`}
@@ -57,23 +55,57 @@ export function VideoArt({
         className,
       )}
     >
-      {source ? (
-        <Image
-          key={source.url}
-          src={source.url}
-          alt={alt}
-          fill
-          unoptimized
-          loading={eager ? 'eager' : 'lazy'}
-          className={cn('object-cover', shape !== 'wide' && source.barred && 'scale-[1.334]')}
-          onLoad={(event) => {
-            if (isMissingArtwork(event.currentTarget.naturalWidth)) next();
-          }}
-          onError={next}
-        />
-      ) : (
-        <MusicThumbnailFallback accentColor={accentColor} />
-      )}
+      {/* Keyed, so another video or size starts again from its best file. */}
+      <Picture
+        key={`${videoId}:${size}`}
+        sources={artworkSources(videoId, size)}
+        alt={alt}
+        eager={eager}
+        accentColor={accentColor}
+      />
+    </span>
+  );
+}
+
+/**
+ * Wraps the image. A 4:3 file gets a frame 4/3 as tall as the box, so
+ * `object-cover` crops to its 16:9 picture and the bars fall outside.
+ */
+const FRAME = 'absolute inset-x-0 block';
+const FULL = 'inset-y-0';
+const PAST_THE_BARS = '-top-[16.67%] h-[133.34%]';
+
+function Picture({
+  sources,
+  alt,
+  eager,
+  accentColor,
+}: {
+  sources: readonly ArtworkSource[];
+  alt: string;
+  eager: boolean;
+  accentColor?: string;
+}) {
+  const [index, setIndex] = useState(0);
+  const source = sources[index];
+  if (!source) return <MusicThumbnailFallback accentColor={accentColor} />;
+
+  const next = () => setIndex(index + 1);
+  return (
+    <span className={cn(FRAME, source.barred ? PAST_THE_BARS : FULL)}>
+      <Image
+        key={source.url}
+        src={source.url}
+        alt={alt}
+        fill
+        unoptimized
+        loading={eager ? 'eager' : 'lazy'}
+        className="object-cover"
+        onLoad={(event) => {
+          if (isMissingArtwork(event.currentTarget.naturalWidth)) next();
+        }}
+        onError={next}
+      />
     </span>
   );
 }

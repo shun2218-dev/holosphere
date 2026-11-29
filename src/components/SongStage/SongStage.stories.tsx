@@ -62,6 +62,28 @@ export const Populated: Story = {
   },
 };
 
+/** The narrowest window with strips. The open song still shows all its pictures. */
+export const NarrowestStage: Story = {
+  args: { songs: [...SONGS, { ...SONGS[0], songKey: 'fourth', title: '4曲目' }] },
+  parameters: {
+    viewport: {
+      options: { stage: { name: 'Stage', styles: { width: '1024px', height: '800px' } } },
+    },
+  },
+  globals: { viewport: { value: 'stage', isRotated: false } },
+};
+
+/** Too narrow for strips: every song is open, two to a row. */
+export const Tablet: Story = {
+  args: { songs: SONGS },
+  parameters: {
+    viewport: {
+      options: { tablet: { name: 'Tablet', styles: { width: '768px', height: '1024px' } } },
+    },
+  },
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+};
+
 /** One song, one landscape picture. */
 export const SingleSong: Story = { args: { songs: [SONGS[1]] } };
 

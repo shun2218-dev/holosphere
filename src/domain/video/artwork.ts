@@ -13,8 +13,8 @@ export type ArtworkSize = 'lg' | 'md';
 export interface ArtworkSource {
   url: string;
   /**
-   * The file is 4:3 with black bars above and below the 16:9 picture. A tall
-   * crop has to zoom past those bars.
+   * The file is 4:3 with black bars above and below its 16:9 picture. Crops must
+   * leave the bars out.
    */
   barred: boolean;
 }
