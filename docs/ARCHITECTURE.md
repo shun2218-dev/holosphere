@@ -42,6 +42,12 @@ Key configuration facts:
 - `next.config.ts` enables **`cacheComponents: true`** — i.e. the `use cache`
   directive + Partial Prerendering (PPR). The `runtime` route-segment config is
   **not allowed** under Cache Components.
+- `next.config.ts` also sends unknown URLs to a 404 (#316). An `afterFiles` rewrite
+  sends any first segment that is not a locale to `/_not-found`, unless it is a real
+  file, static route or API route. A `fallback` rewrite sends `/{lang}/…` URLs that
+  match no route to `/[lang]/missing`, which shows the designed `not-found.tsx`.
+  Don't rely on `notFound()` in the root `[lang]/layout.tsx`: it returns a 500,
+  because Next renders `[lang]/not-found.tsx` inside the same layout.
 - Cache tags live in `src/db/tags.ts`: `TALENTS_TAG`, `STREAMS_TAG`, `ANALYTICS_TAG`,
   `MUSIC_TAG` and `talentTag(id)`. The ingestion endpoints revalidate only `STREAMS_TAG`,
   `POST /api/revalidate-analytics` only `ANALYTICS_TAG`, and the roster update in

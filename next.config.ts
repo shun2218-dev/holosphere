@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 import { LOCALES } from './src/i18n/config';
 
+const LOCALE_PATTERN = LOCALES.join('|');
+
 const nextConfig: NextConfig = {
   async redirects() {
     return [
@@ -10,11 +12,33 @@ const nextConfig: NextConfig = {
       // over. `/:lang(en|ja)` keeps the bare `/analytics` dashboard untouched;
       // locale-less old links still land here after the proxy's locale redirect.
       {
-        source: `/:lang(${LOCALES.join('|')})/analytics/:talentId`,
+        source: `/:lang(${LOCALE_PATTERN})/analytics/:talentId`,
         destination: '/:lang/talents/:talentId',
         permanent: true,
       },
     ];
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      // Runs after real files and static routes (including the API), but before
+      // `[lang]` can match. A first segment that is not a locale (`/apix`,
+      // `/api/tags`, `/favicon.ico`) goes to the built-in 404. If it reached
+      // `[lang]/layout.tsx`, the layout's `notFound()` would be a 500: with
+      // Cache Components, Next renders `[lang]/not-found.tsx` inside that same
+      // layout, which throws again (#316).
+      // `[/.]` also leaves build outputs such as `ja.rsc` alone.
+      afterFiles: [
+        {
+          source: `/:path((?!(?:${LOCALE_PATTERN})(?:[/.]|$)|_next/).+)`,
+          destination: '/_not-found',
+        },
+      ],
+      // Runs when nothing else matched. `[lang]/not-found.tsx` only covers
+      // `notFound()` from a matched page, so send these to a page that calls it.
+      // A `[...rest]` page would also catch `/_next/*` and break its 404s.
+      fallback: [{ source: `/:lang(${LOCALE_PATTERN})/:path+`, destination: '/:lang/missing' }],
+    };
   },
   // Enables the `use cache` directive + Partial Prerendering. The dashboard's DB
   // reads are wrapped in `use cache` (see src/db/queries.ts), so the route is

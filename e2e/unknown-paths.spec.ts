@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Status codes of unknown URLs (issue #316). These check the first response
+ * (`maxRedirects: 0`), because a browser hides redirects and can render a 500.
+ */
+const UNSUPPORTED_LANG = [
+  // Not routed by the proxy, so they could match `[lang]`.
+  '/favicon.ico',
+  '/favicon.ico/foo',
+  '/sitemap.xmlx',
+  '/apix',
+  '/apix/foo',
+  '/apix/tags',
+  '/api',
+  '/api/no-such',
+  '/api/tags',
+  '/api/tags/foo',
+  '/api/music',
+  '/api/music/songs',
+  '/api/music/songs/foo',
+  '/api/music/talents/miko',
+  '/api/talents',
+  '/api/talents/miko',
+  '/api/talents/miko/music',
+  '/api/branches/jp',
+  '/api/analytics',
+  '/api/orbit',
+  '/api/tags?q=1',
+];
+
+test.describe('Unknown URLs', () => {
+  for (const path of UNSUPPORTED_LANG) {
+    test(`${path} is a 404`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(404);
+      expect(get.headers()['content-type']).toContain('text/html');
+      expect((await request.head(path, { maxRedirects: 0 })).status()).toBe(404);
+    });
+  }
+
+  for (const [lang, heading, home] of [
+    ['ja', 'ページが見つかりません。', 'ホームへ戻る'],
+    ['en', 'This page could not be found.', 'Back to home'],
+  ]) {
+    for (const path of [`/${lang}/no-such-page`, `/${lang}/no/such/page`]) {
+      test(`${path} is a 404 with the site's own page`, async ({ page, request }) => {
+        const get = await request.get(path, { maxRedirects: 0 });
+        expect(get.status()).toBe(404);
+        // The HTML itself must have the page, not just the hydrated result.
+        expect(await get.text()).toContain(heading);
+        expect((await request.head(path, { maxRedirects: 0 })).status()).toBe(404);
+
+        await page.goto(path);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await expect(page.getByRole('banner')).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+        await expect(page.getByRole('link', { name: home })).toHaveAttribute('href', `/${lang}`);
+      });
+    }
+  }
+
+  test('an unknown build asset is still a 404', async ({ request }) => {
+    expect((await request.get('/_next/static/foo', { maxRedirects: 0 })).status()).toBe(404);
+  });
+});
+
+test.describe('Known URLs are not caught by the 404 rewrites', () => {
+  for (const [path, type] of [
+    ['/ja', 'text/html'],
+    ['/ja/tags', 'text/html'],
+    ['/en/branches/jp', 'text/html'],
+    ['/ja/icon', 'image/png'],
+    ['/ja/apple-icon', 'image/png'],
+    ['/sitemap.xml', 'application/xml'],
+    ['/robots.txt', 'text/plain'],
+    ['/api/og/song?title=Test&videos=1', 'image/png'],
+  ]) {
+    test(`${path} is a 200`, async ({ request }) => {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status()).toBe(200);
+      expect(res.headers()['content-type']).toContain(type);
+    });
+  }
+
+  for (const [path, status, location] of [
+    ['/', 307, '/ja'],
+    ['/xx', 307, '/ja/xx'],
+    ['/ja/analytics', 308, '/ja/talents?view=activity'],
+    ['/ja/orbit', 308, '/ja/talents?view=collab'],
+    ['/ja/music/talents/miko', 308, '/ja/talents/miko/music'],
+    ['/ja/analytics/miko', 308, '/ja/talents/miko'],
+  ] as const) {
+    test(`${path} redirects to ${location}`, async ({ request, baseURL }) => {
+      const res = await request.get(path, {
+        maxRedirects: 0,
+        headers: { 'accept-language': 'ja' },
+      });
+      expect(res.status()).toBe(status);
+      const url = new URL(res.headers().location, baseURL);
+      expect(url.pathname + url.search).toBe(location);
+    });
+  }
+
+  test('API routes keep their auth and method checks', async ({ request }) => {
+    expect((await request.get('/api/ingest')).status()).toBe(405);
+    expect((await request.post('/api/ingest', { data: {} })).status()).toBe(401);
+    expect((await request.post('/api/revalidate-analytics')).status()).toBe(401);
+  });
+});
