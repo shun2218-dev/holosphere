@@ -30,6 +30,7 @@ import {
   getTalentPageData,
   getTalentRecentStreams,
   getTalentReplay,
+  getTalents,
   getTalentTerms,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
@@ -354,6 +355,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const t = dict.talent;
+
+  // An unknown id stops here, on the cached roster, before any read of its videos.
+  const roster = await getTalents();
+  if (!roster.some((entry) => entry.id === talentId)) notFound();
 
   // The top of the page waits for three scoped `use cache` reads, started together:
   // the derived profile (with the yearly trends), their songs and pictures, and
