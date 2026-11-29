@@ -38,7 +38,7 @@ const KIND_STYLE: Record<string, { accent: string; tag: string }> = {
   most_viewed_stream: { accent: '#fbbf24', tag: 'TOP STREAM' }, // gold
   nth_game_stream: { accent: '#38bdf8', tag: 'MILESTONE' }, // sky
 };
-const DEFAULT_STYLE = { accent: '#e879f9', tag: 'MILESTONE' }; // fuchsia brand accent
+const DEFAULT_STYLE = { accent: '#8fe3ff', tag: 'MILESTONE' }; // the site accent
 
 /** Trim, collapse, and length-cap a value; appends an ellipsis when truncated. */
 function clamp(value: string | null, max: number): string {

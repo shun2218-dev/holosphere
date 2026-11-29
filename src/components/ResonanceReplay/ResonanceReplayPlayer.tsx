@@ -413,7 +413,7 @@ export function ResonanceReplayPlayer({
                   type="button"
                   onClick={() => seekToChapter(i)}
                   data-testid={`replay-chapter-pin-${i}`}
-                  className="absolute top-1 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full text-sm transition hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fuchsia-400"
+                  className="absolute top-1 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full text-sm transition hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
                   style={{ left: `${(chapterPins[i] ?? 0) * 100}%` }}
                   aria-label={fillTemplate(labels.chapterPinAria, {
                     title: chapter.title,
@@ -434,7 +434,7 @@ export function ResonanceReplayPlayer({
                 onClick={onPlayToggle}
                 data-testid="replay-play"
                 aria-pressed={playing}
-                className="shrink-0 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400"
+                className="shrink-0 rounded-control border border-white/15 bg-white/5 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {playing ? labels.pause : atEnd ? labels.restart : labels.play}
               </button>
@@ -448,10 +448,10 @@ export function ResonanceReplayPlayer({
                 data-testid="replay-scrubber"
                 aria-label={labels.scrubberLabel}
                 aria-valuetext={currentDate}
-                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-fuchsia-400"
+                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
               />
               <span
-                className="w-24 shrink-0 text-right text-xs tabular-nums text-white/55"
+                className="w-24 shrink-0 text-right text-xs tabular-nums text-muted"
                 data-testid="replay-date"
               >
                 {currentDate}
@@ -474,7 +474,7 @@ export function ResonanceReplayPlayer({
       {/* Fandom events — always visible, readable cards (interactive seek when the race is live). */}
       <section className="mt-8" aria-label={labels.chaptersHeading}>
         <h3 className="text-sm font-semibold text-white/80">{labels.chaptersHeading}</h3>
-        <p className="mt-0.5 mb-3 text-xs text-white/50">{labels.chaptersSub}</p>
+        <p className="mt-0.5 mb-3 text-xs text-muted">{labels.chaptersSub}</p>
         <ReplayChapters
           chapters={chapters}
           labels={labels}
@@ -485,10 +485,10 @@ export function ResonanceReplayPlayer({
       </section>
 
       {/* Honest provenance + the detection caveat — never "live"/"right now". */}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/40">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span data-testid="replay-cadence">{labels.cadence}</span>
         {asOf && <span data-testid="replay-as-of">{asOf}</span>}
-        {detectionNote && <p className="w-full text-white/35">{detectionNote}</p>}
+        {detectionNote && <p className="w-full text-muted">{detectionNote}</p>}
       </div>
     </div>
   );

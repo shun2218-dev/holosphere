@@ -15,9 +15,9 @@ import { cn } from '@/utils/cn';
  */
 const TALENT_CHIP_SIZE = {
   /** Board rows: the talent is context above a title. */
-  xs: 'text-xs text-white/55',
+  xs: 'text-xs text-muted',
   /** Prose-ish lists where the talent is the content, not the caption. */
-  sm: 'text-sm text-white/70',
+  sm: 'text-sm text-muted',
 } as const;
 
 export type TalentChipSize = keyof typeof TALENT_CHIP_SIZE;

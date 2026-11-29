@@ -25,7 +25,7 @@ import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } fr
  */
 
 const FONT_FAMILY = OG_FONT_FAMILY;
-const ACCENT = '#e879f9'; // fuchsia brand accent
+const ACCENT = '#8fe3ff'; // the site accent
 // Every static string the card renders — so the font subset always covers the chrome,
 // independent of the dynamic title/subtitle. Keep in sync with the literals below.
 const STATIC_GLYPHS = 'HoloSphere holosphere Hololive activity & analytics SONG';
@@ -43,8 +43,8 @@ function VideoCard({ params }: { params: SongOgParams }) {
         padding: '64px 72px',
         color: '#ffffff',
         fontFamily: `"${FONT_FAMILY}"`,
-        backgroundColor: '#0b0b14',
-        backgroundImage: 'linear-gradient(135deg, #0b0b14 0%, #15122a 58%, #1e1038 100%)',
+        backgroundColor: '#0b1226',
+        backgroundImage: 'linear-gradient(135deg, #0b1226 0%, #102042 100%)',
         position: 'relative',
       }}
     >

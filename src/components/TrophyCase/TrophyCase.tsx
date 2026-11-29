@@ -54,7 +54,7 @@ const KIND_STYLE: Record<string, { icon: IconName; accent: string }> = {
   most_viewed_stream: { icon: 'trophy', accent: '#fbbf24' }, // gold
   nth_game_stream: { icon: 'gamepad', accent: '#38bdf8' }, // sky
 };
-const DEFAULT_STYLE: { icon: IconName; accent: string } = { icon: 'medal', accent: '#e879f9' };
+const DEFAULT_STYLE: { icon: IconName; accent: string } = { icon: 'medal', accent: '#8fe3ff' };
 
 /** Replace `{token}` placeholders in a dictionary string. */
 function fill(template: string, vars: Record<string, string | number>): string {
@@ -112,7 +112,7 @@ export function TrophyCase({
   if (milestones.length === 0) {
     return (
       <figure className={className} data-testid="trophy-case">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="trophy-case-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="trophy-case-empty">
           {labels.empty}
         </p>
       </figure>
@@ -137,7 +137,7 @@ export function TrophyCase({
         shareAriaTemplate={labels.shareAria}
         shareTextTemplate={labels.shareText}
       />
-      <figcaption className="mt-4 text-xs text-white/40" data-testid="trophy-case-as-of">
+      <figcaption className="mt-4 text-xs text-muted" data-testid="trophy-case-as-of">
         {fill(labels.dataAsOf, { date: formatDate(latest, locale) })}
       </figcaption>
     </figure>

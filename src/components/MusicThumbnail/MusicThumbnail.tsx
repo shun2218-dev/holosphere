@@ -35,8 +35,8 @@ export interface MusicThumbnailProps {
   className?: string;
 }
 
-/** Brand accent (fuchsia-400) used when no talent color is supplied. */
-const DEFAULT_ACCENT = '#e879f9';
+/** The site accent used when no talent color is supplied. */
+const DEFAULT_ACCENT = '#8fe3ff';
 
 /**
  * The zero-image placeholder: brand/talent gradient + a music-note icon. Exported separately so
@@ -49,9 +49,9 @@ export function MusicThumbnailFallback({ accentColor = DEFAULT_ACCENT }: { accen
       data-testid="music-thumbnail-fallback"
       aria-hidden="true"
       className="absolute inset-0 flex items-center justify-center"
-      style={{ background: `linear-gradient(135deg, ${accentColor}40 0%, #0b0b14 80%)` }}
+      style={{ background: `linear-gradient(135deg, ${accentColor}40 0%, #0b1226 80%)` }}
     >
-      <Icon name="music-note" size="xl" className="text-white/40" />
+      <Icon name="music-note" size="xl" className="text-muted" />
     </span>
   );
 }

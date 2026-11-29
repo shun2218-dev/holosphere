@@ -75,13 +75,13 @@ export function MusicGrid({
         <p className="text-base font-semibold text-white/90">{labels.emptyTitle}</p>
         {emptyShortcuts.length > 0 && (
           <>
-            <p className="mt-1 text-sm text-white/55">{labels.emptyBody}</p>
+            <p className="mt-1 text-sm text-muted">{labels.emptyBody}</p>
             <ul className="mt-4 flex flex-wrap justify-center gap-2">
               {emptyShortcuts.map((shortcut) => (
                 <li key={shortcut.href}>
                   <Link
                     href={shortcut.href}
-                    className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-white/70 transition hover:border-white/25 hover:text-white motion-reduce:transition-none"
+                    className="inline-flex items-center rounded-control border border-white/10 bg-white/5 px-3 py-1 text-sm text-muted transition hover:border-white/25 hover:text-white motion-reduce:transition-none"
                     data-testid="music-grid-shortcut"
                   >
                     {shortcut.label}

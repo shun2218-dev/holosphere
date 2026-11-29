@@ -1,18 +1,18 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '@/utils/cn';
 
 const BUTTON_VARIANT = {
-  /** Pill-shaped text button. */
+  /** Text button. */
   ghost:
-    'inline-flex items-center justify-center gap-2 rounded-full px-3 py-1 text-sm text-muted transition hover:bg-inset hover:text-ink',
+    'inline-flex items-center justify-center gap-2 rounded-control px-3 py-1 text-sm text-muted transition hover:bg-inset hover:text-ink',
   /** Square icon button (e.g. the mobile menu trigger). */
-  icon: 'grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-inset hover:text-ink',
+  icon: 'grid h-11 w-11 place-items-center rounded-lg text-muted transition hover:bg-inset hover:text-ink',
 } as const;
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANT;
 
-export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
+export interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
 }
 

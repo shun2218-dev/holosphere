@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 
 import { SparklineGradient, TrendSparkline } from './TrendSparkline';
 
-const ACCENT = '#e879f9';
+const ACCENT = '#8fe3ff';
 const GRADIENT_ID = 'trend-sparkline-story';
 
 const meta = {
@@ -12,7 +12,7 @@ const meta = {
   args: { gradientId: GRADIENT_ID, accent: ACCENT, ariaLabel: 'Recent view trend' },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white">
+      <div className="bg-page p-8 text-white">
         <SparklineGradient id={GRADIENT_ID} accent={ACCENT} />
         <Story />
       </div>

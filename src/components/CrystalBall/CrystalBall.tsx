@@ -261,7 +261,7 @@ export function CrystalBall({
             >
               {fillTemplate(labels.tMinus, { eta })}
             </span>
-            <span className="text-white/40 tabular-nums">
+            <span className="text-muted tabular-nums">
               {fillTemplate(labels.perDayNow, { count: formatCompact(row.viewsPerDay, locale) })}
             </span>
           </VideoRow>

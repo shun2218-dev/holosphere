@@ -45,8 +45,8 @@ function MilestoneCard({ params }: { params: MilestoneOgParams }) {
         padding: '64px 72px',
         color: '#ffffff',
         fontFamily: `"${FONT_FAMILY}"`,
-        backgroundColor: '#0b0b14',
-        backgroundImage: 'linear-gradient(135deg, #0b0b14 0%, #15122a 58%, #1e1038 100%)',
+        backgroundColor: '#0b1226',
+        backgroundImage: 'linear-gradient(135deg, #0b1226 0%, #102042 100%)',
         position: 'relative',
       }}
     >
@@ -75,7 +75,7 @@ function MilestoneCard({ params }: { params: MilestoneOgParams }) {
           }}
         >
           <span style={{ color: '#ffffff' }}>Holo</span>
-          <span style={{ color: '#e879f9' }}>Sphere</span>
+          <span style={{ color: '#8fe3ff' }}>Sphere</span>
         </div>
         <div
           style={{

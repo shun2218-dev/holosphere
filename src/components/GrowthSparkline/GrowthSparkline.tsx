@@ -35,7 +35,7 @@ export interface GrowthSparklineProps {
   className?: string;
 }
 
-const ACCENT = '#e879f9'; // fuchsia-400 — the brand accent
+const ACCENT = '#8fe3ff'; // the site accent
 const GRADIENT_ID = 'growth-sparkline-fill';
 
 /** Replace `{token}` placeholders in a dictionary string. */
@@ -84,7 +84,7 @@ export function GrowthSparkline({
           data-testid="growth-sparkline-empty"
         >
           <Icon name="trending-up" size="lg" className="opacity-70" />
-          <p className="text-sm text-white/55">{labels.empty}</p>
+          <p className="text-sm text-muted">{labels.empty}</p>
         </div>
       </figure>
     );
@@ -141,7 +141,7 @@ export function GrowthSparkline({
           <circle key={`d-${dot.x}-${dot.y}`} cx={dot.x} cy={dot.y} r={2} fill={ACCENT} />
         ))}
         {geo.endPoint && (
-          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill={ACCENT} stroke="#0b0b14" />
+          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3} fill={ACCENT} stroke="#0b1226" />
         )}
       </svg>
 
@@ -154,8 +154,8 @@ export function GrowthSparkline({
             {summaryText}
           </span>
         )}
-        {velocityText && <span className="text-xs text-white/55">{velocityText}</span>}
-        {asOf && <span className="text-xs text-white/40">{asOf}</span>}
+        {velocityText && <span className="text-xs text-muted">{velocityText}</span>}
+        {asOf && <span className="text-xs text-muted">{asOf}</span>}
       </figcaption>
     </figure>
   );

@@ -21,8 +21,8 @@ import { expect, type Page, test } from '@playwright/test';
  * Suspense boundary — the 404 contract is therefore the rendered not-found
  * UI plus a `noindex` robots meta, not the status line.
  */
-async function expectNotFound(page: Page) {
-  await expect(page.getByText('This page could not be found')).toBeVisible();
+async function expectNotFound(page: Page, text = 'This page could not be found') {
+  await expect(page.getByText(text)).toBeVisible();
   // The streamed not-found injects its own robots meta alongside the layout's
   // default "index, follow" — what matters is that a noindex is present.
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
@@ -59,7 +59,7 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
 
   test('the ja locale not-founds the same way', async ({ page }) => {
     await page.goto('/ja/music/songs/zz-no-such-song-hub-e2e');
-    await expectNotFound(page);
+    await expectNotFound(page, 'ページが見つかりません');
   });
 
   test('sort/toggle params never resurrect an unknown key', async ({ page }) => {

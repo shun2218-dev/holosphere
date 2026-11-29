@@ -43,7 +43,7 @@ export const DEFAULT_LABELS: MusicTeaserLabels = {
   cta: 'See all their music',
 };
 
-const ACCENT = '#e879f9'; // fuchsia-400
+const ACCENT = '#8fe3ff'; // the site accent
 
 function formatDate(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {
@@ -88,19 +88,19 @@ export function MusicTeaserCard({
         >
           {new Intl.NumberFormat(locale).format(count)}
         </span>
-        <span className="text-sm text-white/55">{labels.songsSung}</span>
+        <span className="text-sm text-muted">{labels.songsSung}</span>
       </span>
 
       {latest && (
-        <span className="text-xs text-white/50" data-testid="music-teaser-latest">
-          <span className="text-white/40">{labels.latest}: </span>
-          <span className="text-white/70">{latest.title}</span>
+        <span className="text-xs text-muted" data-testid="music-teaser-latest">
+          <span className="text-muted">{labels.latest}: </span>
+          <span className="text-muted">{latest.title}</span>
           <span aria-hidden="true"> · </span>
           {formatDate(latest.startedAt, locale)}
         </span>
       )}
 
-      <span className="mt-auto inline-flex items-center gap-1 font-medium text-fuchsia-300 text-sm group-hover:text-fuchsia-200">
+      <span className="mt-auto inline-flex items-center gap-1 font-medium text-accent text-sm group-hover:text-ink">
         {labels.cta}
         <Icon name="arrow-right" />
       </span>

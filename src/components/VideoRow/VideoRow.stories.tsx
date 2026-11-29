@@ -6,7 +6,7 @@ import { talentRef, videoRef } from '@/domain/view/refs';
 import { SparklineGradient, TrendSparkline } from './TrendSparkline';
 import { VideoRow } from './VideoRow';
 
-const ACCENT = '#e879f9';
+const ACCENT = '#8fe3ff';
 const GRADIENT_ID = 'video-row-story-spark';
 
 const meta = {
@@ -14,7 +14,7 @@ const meta = {
   component: VideoRow,
   decorators: [
     (Story) => (
-      <div className="max-w-xl bg-[#0b0b14] p-8 text-white">
+      <div className="max-w-xl bg-page p-8 text-white">
         <SparklineGradient id={GRADIENT_ID} accent={ACCENT} />
         <ol className="flex flex-col divide-y divide-white/5">
           <Story />
@@ -36,7 +36,7 @@ export const Populated: Story = {
     talent,
     testIdPrefix: 'story',
     leading: (
-      <span className="flex w-9 shrink-0 items-center justify-center text-sm font-bold tabular-nums text-fuchsia-300">
+      <span className="flex w-9 shrink-0 items-center justify-center text-sm font-bold tabular-nums text-accent">
         #1
       </span>
     ),
@@ -49,7 +49,7 @@ export const Populated: Story = {
         ariaLabel="Recent view trend"
       />
     ),
-    children: <span className="font-semibold text-fuchsia-300 tabular-nums">4.1K views/day</span>,
+    children: <span className="font-semibold text-accent tabular-nums">4.1K views/day</span>,
   },
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByTestId('story-link-vid1');
@@ -91,7 +91,7 @@ export const LongTitle: Story = {
         ariaLabel="Recent view trend"
       />
     ),
-    children: <span className="text-white/45">240 views/day</span>,
+    children: <span className="text-muted">240 views/day</span>,
   },
 };
 
@@ -113,7 +113,7 @@ export const SinglePointNoSparkline: Story = {
         ariaLabel="Recent view trend"
       />
     ),
-    children: <span className="text-white/45">1.2K views/day</span>,
+    children: <span className="text-muted">1.2K views/day</span>,
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('story-spark-single')).not.toBeInTheDocument();

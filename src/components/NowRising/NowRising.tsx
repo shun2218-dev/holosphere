@@ -71,7 +71,7 @@ const DEFAULT_LABELS: NowRisingLabels = {
   dataAsOf: 'Data as of {date}',
 };
 
-const ACCENT = '#e879f9'; // fuchsia-400, the brand accent
+const ACCENT = '#8fe3ff'; // the site accent
 const GRADIENT_ID = 'now-rising-spark-fill';
 
 function formatCount(value: number, locale: Locale): string {
@@ -120,7 +120,7 @@ export function NowRising({
           leading={
             <span
               aria-hidden="true"
-              className="flex w-9 shrink-0 items-center justify-center gap-0.5 text-sm font-bold tabular-nums text-fuchsia-300"
+              className="flex w-9 shrink-0 items-center justify-center gap-0.5 text-sm font-bold tabular-nums text-accent"
             >
               {row.rank <= 3 ? <Icon name="fire" /> : null}
               {fillTemplate(labels.rank, { rank: row.rank })}
@@ -136,10 +136,10 @@ export function NowRising({
             />
           }
         >
-          <span className="font-semibold text-fuchsia-300 tabular-nums">
+          <span className="font-semibold text-accent tabular-nums">
             {fillTemplate(labels.viewsPerDay, { count: formatCount(row.viewsPerDay, locale) })}
           </span>
-          <span className="inline-flex items-center gap-0.5 text-white/45">
+          <span className="inline-flex items-center gap-0.5 text-muted">
             <Icon name="caret-up" />
             {labels.rising}
           </span>

@@ -8,7 +8,7 @@ describe('Button', () => {
     render(<Button>Click</Button>);
     const el = screen.getByRole('button', { name: 'Click' });
     expect(el).toHaveAttribute('type', 'button');
-    expect(el).toHaveClass('rounded-full');
+    expect(el).toHaveClass('rounded-control');
   });
 
   it('applies the icon variant and merges className', () => {
@@ -18,7 +18,7 @@ describe('Button', () => {
       </Button>,
     );
     const el = screen.getByRole('button');
-    expect(el).toHaveClass('grid', 'h-10', 'w-10', 'extra');
+    expect(el).toHaveClass('grid', 'h-11', 'w-11', 'extra');
   });
 
   it('forwards onClick and aria attributes', () => {

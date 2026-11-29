@@ -10,7 +10,7 @@ const meta = {
   component: TalentChip,
   decorators: [
     (Story) => (
-      <div className="max-w-xs bg-[#0b0b14] p-8 text-white">
+      <div className="max-w-xs bg-page p-8 text-white">
         <Story />
       </div>
     ),
@@ -70,10 +70,10 @@ export const WithTrailingNote: Story = {
     talent: talentRef('marine', { name: '宝鐘マリン', color: '#e0304f' }),
     children: (
       <>
-        <span aria-hidden="true" className="text-white/30">
+        <span aria-hidden="true" className="text-muted">
           ·
         </span>
-        <span className="shrink-0 text-white/40">first aired 2 years ago</span>
+        <span className="shrink-0 text-muted">first aired 2 years ago</span>
       </>
     ),
   },

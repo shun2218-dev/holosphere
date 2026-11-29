@@ -85,7 +85,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-[#0b0b14] p-8 text-white" style={{ maxWidth: 720 }}>
+      <div className="bg-page p-8 text-white" style={{ maxWidth: 720 }}>
         <Story />
       </div>
     ),

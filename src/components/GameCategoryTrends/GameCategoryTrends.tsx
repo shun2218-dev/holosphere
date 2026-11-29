@@ -44,8 +44,8 @@ const VIEW_H = PAD_T + PLOT_H + PAD_B;
 const Y_TICKS = 4;
 
 const chipClass = (active: boolean): string =>
-  `rounded-full px-3 py-1 text-sm capitalize transition ${
-    active ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'
+  `rounded-control px-3 py-1 text-sm capitalize transition ${
+    active ? 'bg-white text-black' : 'bg-white/10 text-muted hover:bg-white/20'
   }`;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -216,7 +216,7 @@ export function GameCategoryTrends({
       </div>
 
       {n < 2 ? (
-        <p className="py-8 text-center text-sm text-white/50" data-testid="trends-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="trends-empty">
           {n === 0
             ? 'No stream activity to display.'
             : `Not enough history yet for a trend — need at least two ${unit}s.`}
@@ -305,7 +305,7 @@ export function GameCategoryTrends({
                           cx={xAt(hover.idx)}
                           cy={yAt(acc)}
                           r={2.5}
-                          fill="#0b0b14"
+                          fill="#0b1226"
                           stroke={CATEGORY_COLORS[category]}
                           strokeWidth={1.5}
                         />
@@ -354,14 +354,14 @@ export function GameCategoryTrends({
                         className="h-2 w-2 rounded-sm"
                         style={{ backgroundColor: CATEGORY_COLORS[row.category] }}
                       />
-                      <dt className="text-white/60">{CATEGORY_LABELS[row.category]}</dt>
+                      <dt className="text-muted">{CATEGORY_LABELS[row.category]}</dt>
                       <dd className="text-right tabular-nums text-white/90">
                         {formatValue(row.value, metric)}
                       </dd>
                     </div>
                   ))}
                 <span className="mt-0.5 h-px" />
-                <dt className="mt-0.5 border-t border-white/10 pt-0.5 text-white/50">Total</dt>
+                <dt className="mt-0.5 border-t border-white/10 pt-0.5 text-muted">Total</dt>
                 <dd className="mt-0.5 border-t border-white/10 pt-0.5 text-right tabular-nums font-semibold text-white">
                   {formatValue(bucketTotal(buckets[hover.idx], metric), metric)}
                 </dd>
@@ -374,7 +374,7 @@ export function GameCategoryTrends({
       {/* legend */}
       {categories.length > 0 && (
         <ul
-          className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/70"
+          className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted"
           aria-label="Category legend"
         >
           {categories.map((category) => (

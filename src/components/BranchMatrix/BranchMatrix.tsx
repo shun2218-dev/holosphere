@@ -20,18 +20,20 @@ export interface BranchMatrixProps {
 const CELL = 64;
 const LEFT = 64;
 const TOP = 24;
-const FILL = '#e879f9'; // fuchsia-400
+const FILL = '#8fe3ff'; // the site accent
+/** At this fill opacity and above, black labels are easier to read than white ones. */
+const DARK_LABEL_OPACITY = 0.47;
 
 const chipClass = (active: boolean): string =>
-  `rounded-full px-3 py-1 text-sm transition ${
-    active ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'
+  `rounded-control px-3 py-1 text-sm transition ${
+    active ? 'bg-white text-black' : 'bg-white/10 text-muted hover:bg-white/20'
   }`;
 
 /**
  * Cross-branch collaboration matrix — answers "is the EN × JP wall breaking
  * down?". The all-time and per-year matrices arrive prebuilt (see
  * `BranchMatrixProps.matrixByYear`); this component owns the year filter and
- * the SVG rendering. Off-diagonal (bridge) cells use the fuchsia colour scale;
+ * the SVG rendering. Off-diagonal (bridge) cells use the accent colour scale;
  * diagonal (intra-branch) cells are shown muted, since intra-branch collabs
  * dominate and would otherwise wash out the cross-branch signal. Counts are
  * printed in-cell, so the matrix is legible without hover.
@@ -64,7 +66,7 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
   if (matrixByYear.all.max === 0 && years.length === 0) {
     return (
       <figure className={className} data-testid="branch-matrix">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="matrix-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="matrix-empty">
           No collaborations to chart yet.
         </p>
       </figure>
@@ -162,7 +164,8 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
                     y={y + CELL / 2 + 4}
                     textAnchor="middle"
                     fontSize={13}
-                    fill={cell.collabStreams === 0 ? 'rgba(255,255,255,0.25)' : '#ffffff'}
+                    data-testid={`matrix-label-${rowBranch}-${colBranch}`}
+                    fill={opacity >= DARK_LABEL_OPACITY ? '#000000' : '#ffffff'}
                   >
                     {cell.collabStreams}
                   </text>

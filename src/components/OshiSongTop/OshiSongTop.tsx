@@ -80,12 +80,12 @@ export function OshiSongTop({
     <section className={cn('flex flex-col gap-3', className)} data-testid="oshi-song-top">
       <div>
         <h2 className="text-lg font-semibold text-white/90">{labels.heading}</h2>
-        <p className="text-xs text-white/45">{fillTemplate(labels.sub, { name: talentName })}</p>
+        <p className="text-xs text-muted">{fillTemplate(labels.sub, { name: talentName })}</p>
       </div>
 
       {rows.length === 0 ? (
         <p
-          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55"
+          className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-muted"
           data-testid="oshi-song-top-empty"
         >
           {fillTemplate(labels.empty, { name: talentName })}
@@ -120,9 +120,9 @@ export function OshiSongTop({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-1 text-sm text-white/90">{row.title}</span>
-                  <span className="text-xs text-white/40">{formatDate(row.startedAt, locale)}</span>
+                  <span className="text-xs text-muted">{formatDate(row.startedAt, locale)}</span>
                 </span>
-                <span className="shrink-0 text-xs tabular-nums text-white/55">
+                <span className="shrink-0 text-xs tabular-nums text-muted">
                   {row.viewCount === null ? (
                     <>
                       <span aria-hidden="true">—</span>

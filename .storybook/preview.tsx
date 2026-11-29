@@ -6,20 +6,6 @@ import type { Preview } from '@storybook/nextjs-vite';
 import '../src/app/globals.css';
 
 const preview: Preview = {
-  /*
-   * The app pins `data-theme="dark"` on <html> (see `app/[lang]/layout.tsx`):
-   * this site is dark-only and has no light design. Storybook renders stories
-   * outside that layout, so without this decorator the sashigane tokens fall
-   * back to their light values via `prefers-color-scheme` and every surface
-   * inverts — on a dark-only component set that reads as broken, not as a theme.
-   */
-  decorators: [
-    (Story) => (
-      <div data-theme="dark">
-        <Story />
-      </div>
-    ),
-  ],
   parameters: {
     controls: {
       matchers: {

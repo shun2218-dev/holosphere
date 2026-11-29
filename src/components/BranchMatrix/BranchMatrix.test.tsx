@@ -39,6 +39,17 @@ describe('<BranchMatrix />', () => {
     expect(screen.getByText(/Collab streams between hololive branches/i)).toBeInTheDocument();
   });
 
+  it('uses a dark label on the brightest cell and a white one on the rest', () => {
+    const { container } = render(
+      <BranchMatrix matrixByYear={matrixOf([collab('s', ['jp1', 'en1'])])} />,
+    );
+    const labels = [...container.querySelectorAll('[data-testid^="matrix-label-"]')];
+    const fillOf = (text: string) =>
+      new Set(labels.filter((el) => el.textContent === text).map((el) => el.getAttribute('fill')));
+    expect(fillOf('1')).toEqual(new Set(['#000000']));
+    expect(fillOf('0')).toEqual(new Set(['#ffffff']));
+  });
+
   it('counts the JP×EN bridge (a non-zero cell appears)', () => {
     render(<BranchMatrix matrixByYear={matrixOf([collab('s', ['jp1', 'en1'])])} />);
     expect(screen.getAllByText('1').length).toBeGreaterThan(0);

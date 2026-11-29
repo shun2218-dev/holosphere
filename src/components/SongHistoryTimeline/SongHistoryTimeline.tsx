@@ -71,8 +71,8 @@ const CARD_DEFAULT_LABELS: VideoCardLabels = {
 
 /** Per-milestone icon + tint (icon is `aria-hidden`; the label carries meaning). */
 const MILESTONE_STYLE: Record<SongHistoryMilestone, { icon: IconName; className: string }> = {
-  debut: { icon: 'star', className: 'bg-fuchsia-300/15 text-fuchsia-200' },
-  first_cover: { icon: 'microphone', className: 'bg-sky-300/15 text-sky-200' },
+  debut: { icon: 'star', className: 'bg-accent/15 text-ink' },
+  first_cover: { icon: 'microphone', className: 'bg-inset text-ink' },
   first_original: { icon: 'sparkles', className: 'bg-amber-300/15 text-amber-200' },
   latest_original: { icon: 'sparkle-new', className: 'bg-emerald-300/15 text-emerald-200' },
 };
@@ -93,11 +93,11 @@ export function SongHistoryTimeline({
     >
       <div className="flex flex-col gap-1">
         <h2 className="font-semibold text-lg text-white/90">{labels.heading}</h2>
-        <p className="text-sm text-white/55">{fillTemplate(labels.sub, { name: talentName })}</p>
+        <p className="text-sm text-muted">{fillTemplate(labels.sub, { name: talentName })}</p>
       </div>
 
       {entries.length === 0 ? (
-        <p className="py-6 text-center text-sm text-white/70" data-testid="song-history-empty">
+        <p className="py-6 text-center text-sm text-muted" data-testid="song-history-empty">
           {fillTemplate(labels.empty, { name: talentName })}
         </p>
       ) : (
@@ -113,7 +113,7 @@ export function SongHistoryTimeline({
               />
               {entry.yearLabel !== null && (
                 <p
-                  className="mb-1.5 font-semibold text-white/40 text-xs tabular-nums"
+                  className="mb-1.5 font-semibold text-muted text-xs tabular-nums"
                   data-testid={`song-history-year-${entry.yearLabel}`}
                 >
                   {entry.yearLabel}
@@ -137,13 +137,13 @@ export function SongHistoryTimeline({
                   })}
                   <span
                     className={cn(
-                      'inline-flex items-center rounded-full px-2 py-0.5 font-medium',
+                      'inline-flex items-center rounded-control px-2 py-0.5 font-medium',
                       KIND_BADGE[entry.kind],
                     )}
                   >
                     {cardLabels[entry.kind]}
                   </span>
-                  <span className="text-white/45">{formatMusicDate(entry.startedAt, locale)}</span>
+                  <span className="text-muted">{formatMusicDate(entry.startedAt, locale)}</span>
                 </p>
                 <h3 className="line-clamp-2 font-semibold text-sm text-white/90 leading-snug">
                   <a

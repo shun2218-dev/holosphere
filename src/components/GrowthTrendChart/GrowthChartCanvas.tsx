@@ -48,7 +48,7 @@ export interface GrowthChartCanvasProps {
 /** Brand-aligned hue per series, legible on the dark surface. */
 const SERIES_COLOR: Record<SeriesKey, string> = {
   views: '#38bdf8', // sky-400
-  likes: '#e879f9', // fuchsia-400 (brand accent)
+  likes: '#e879f9', // fuchsia-400 — kept apart from the sky/cyan series
   comments: '#fbbf24', // amber-400
 };
 const VELOCITY_COLOR = '#34d399'; // emerald-400
@@ -83,7 +83,7 @@ function ChartTooltip(props: {
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-xl border border-white/15 bg-[#13131f] px-3 py-2 text-xs text-white shadow-lg">
-      <p className="mb-1 font-medium text-white/70">{formatDate(String(label))}</p>
+      <p className="mb-1 font-medium text-muted">{formatDate(String(label))}</p>
       <ul className="space-y-0.5">
         {payload.map((entry) => (
           <li key={String(entry.dataKey)} className="flex items-center gap-2">
@@ -92,7 +92,7 @@ function ChartTooltip(props: {
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: entry.color }}
             />
-            <span className="text-white/70">{entry.name}</span>
+            <span className="text-muted">{entry.name}</span>
             <span className="ml-auto font-medium tabular-nums">
               {formatValue(
                 String(entry.dataKey),
@@ -179,8 +179,8 @@ export function GrowthChartCanvas({
               data-testid={`growth-mode-${m}`}
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                mode === m ? 'bg-white/15 text-white' : 'text-white/60 hover:text-white'
+              className={`rounded-control px-3 py-1 text-xs font-medium transition ${
+                mode === m ? 'bg-white/15 text-white' : 'text-muted hover:text-white'
               }`}
             >
               {m === 'cumulative' ? labels.modeCumulative : labels.modeVelocity}
@@ -199,8 +199,8 @@ export function GrowthChartCanvas({
                   data-testid={`growth-series-${key}`}
                   aria-pressed={on}
                   onClick={() => toggleSeries(key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
-                    on ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white/70'
+                  className={`inline-flex items-center gap-1.5 rounded-control px-2.5 py-1 text-xs font-medium transition ${
+                    on ? 'bg-white/10 text-white' : 'text-muted hover:text-white/70'
                   }`}
                 >
                   <span
@@ -220,7 +220,7 @@ export function GrowthChartCanvas({
       </div>
 
       {mode === 'cumulative' && visibleSeries.length === 0 ? (
-        <p className="py-12 text-center text-sm text-white/50" data-testid="growth-none-selected">
+        <p className="py-12 text-center text-sm text-muted" data-testid="growth-none-selected">
           {labels.noneSelected}
         </p>
       ) : (
@@ -343,7 +343,7 @@ export function GrowthChartCanvas({
 
       {/* Velocity caption — explain the averaging window honestly. */}
       {mode === 'velocity' && (
-        <p className="mt-2 text-xs text-white/40" data-testid="growth-velocity-note">
+        <p className="mt-2 text-xs text-muted" data-testid="growth-velocity-note">
           {fill(labels.velocityNote, { days: series.velocityWindowDays })}
         </p>
       )}
@@ -376,7 +376,7 @@ export function GrowthChartCanvas({
       </VisuallyHidden>
 
       {/* Headline + provenance. */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-white/40">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted">
         {series.viewsGained != null && series.spanDays > 0 && (
           <p data-testid="growth-summary">
             {fill(labels.summary, {

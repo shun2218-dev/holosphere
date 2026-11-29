@@ -52,7 +52,7 @@ export const DEFAULT_LABELS: MusicPaginationLabels = {
 };
 
 const CHIP_BASE =
-  'inline-flex min-w-8 items-center justify-center rounded-full px-3 py-1 text-sm tabular-nums transition motion-reduce:transition-none';
+  'inline-flex min-w-8 items-center justify-center rounded-control px-3 py-1 text-sm tabular-nums transition motion-reduce:transition-none';
 
 export function MusicPagination({
   lang,
@@ -78,13 +78,13 @@ export function MusicPagination({
           {page > 1 ? (
             <Link
               href={musicHrefAt(base, filter, page - 1)}
-              className={cn(CHIP_BASE, 'text-white/60 hover:bg-white/10 hover:text-white')}
+              className={cn(CHIP_BASE, 'text-ink hover:bg-inset')}
               data-testid="pagination-previous"
             >
               {labels.previous}
             </Link>
           ) : (
-            <span aria-disabled="true" className={cn(CHIP_BASE, 'text-white/25')}>
+            <span aria-disabled="true" className={cn(CHIP_BASE, 'text-muted/60')}>
               {labels.previous}
             </span>
           )}
@@ -94,7 +94,7 @@ export function MusicPagination({
           item === 'ellipsis' ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most two structural ellipsis slots; position is their identity.
             <li key={`ellipsis-${index}`} aria-hidden="true">
-              <span className={cn(CHIP_BASE, 'text-white/25')}>…</span>
+              <span className={cn(CHIP_BASE, 'text-muted')}>…</span>
             </li>
           ) : (
             <li key={item}>
@@ -105,10 +105,7 @@ export function MusicPagination({
                 // and the status line below restates "Page X of Y" in words.
                 <span
                   aria-current="page"
-                  className={cn(
-                    CHIP_BASE,
-                    'bg-fuchsia-400/15 font-semibold text-fuchsia-300 ring-1 ring-fuchsia-400/60',
-                  )}
+                  className={cn(CHIP_BASE, 'bg-accent font-medium text-on-accent')}
                   data-testid={`pagination-page-${item}`}
                 >
                   {format(item)}
@@ -117,7 +114,7 @@ export function MusicPagination({
                 <Link
                   href={musicHrefAt(base, filter, item)}
                   aria-label={fillTemplate(labels.pageAria, { page: item })}
-                  className={cn(CHIP_BASE, 'text-white/60 hover:bg-white/10 hover:text-white')}
+                  className={cn(CHIP_BASE, 'text-ink hover:bg-inset')}
                   data-testid={`pagination-page-${item}`}
                 >
                   {format(item)}
@@ -131,20 +128,20 @@ export function MusicPagination({
           {page < totalPages ? (
             <Link
               href={musicHrefAt(base, filter, page + 1)}
-              className={cn(CHIP_BASE, 'text-white/60 hover:bg-white/10 hover:text-white')}
+              className={cn(CHIP_BASE, 'text-ink hover:bg-inset')}
               data-testid="pagination-next"
             >
               {labels.next}
             </Link>
           ) : (
-            <span aria-disabled="true" className={cn(CHIP_BASE, 'text-white/25')}>
+            <span aria-disabled="true" className={cn(CHIP_BASE, 'text-muted/60')}>
               {labels.next}
             </span>
           )}
         </li>
       </ul>
 
-      <p className="mt-2 text-center text-xs text-white/40" data-testid="pagination-status">
+      <p className="mt-2 text-center text-xs text-muted" data-testid="pagination-status">
         {fillTemplate(labels.status, {
           page: format(page),
           total: format(totalPages),

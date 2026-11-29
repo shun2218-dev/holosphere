@@ -61,7 +61,7 @@ export function AirtimeLeaderboard({
   if (entries.length === 0) {
     return (
       <figure className={className} data-testid="airtime-leaderboard">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="leaderboard-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="leaderboard-empty">
           No airtime to display yet.
         </p>
       </figure>
@@ -77,7 +77,7 @@ export function AirtimeLeaderboard({
             onClick={() => setShowAll((v) => !v)}
             aria-expanded={showAll}
             data-testid="leaderboard-toggle"
-            className="rounded-full bg-white/10 px-3 py-1 text-sm text-white/70 transition hover:bg-white/20"
+            className="rounded-control bg-white/10 px-3 py-1 text-sm text-muted transition hover:bg-white/20"
           >
             {showAll ? `Show top ${defaultLimit}` : `Show all ${all.length}`}
           </button>
@@ -94,9 +94,7 @@ export function AirtimeLeaderboard({
             className="flex items-center gap-2 sm:gap-3"
             data-testid={`leaderboard-row-${entry.talentId}`}
           >
-            <span className="w-5 shrink-0 text-right text-xs tabular-nums text-white/40">
-              {i + 1}
-            </span>
+            <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted">{i + 1}</span>
             <span
               aria-hidden="true"
               className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -105,7 +103,7 @@ export function AirtimeLeaderboard({
             <Link
               href={talentHref(entry.talentId)}
               data-testid={`leaderboard-link-${entry.talentId}`}
-              className="w-20 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400 sm:w-28"
+              className="w-20 shrink-0 truncate rounded text-sm text-white/90 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:w-28"
               title={entry.name}
               aria-label={`View ${entry.name}'s analytics`}
             >
@@ -121,7 +119,7 @@ export function AirtimeLeaderboard({
                 }}
               />
             </span>
-            <span className="w-28 shrink-0 text-right text-xs tabular-nums text-white/70">
+            <span className="w-28 shrink-0 text-right text-xs tabular-nums text-muted">
               {formatMinutes(entry.liveMinutes)} · {entry.streamCount} streams
             </span>
           </li>

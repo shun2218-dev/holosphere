@@ -201,13 +201,13 @@ function CelebrationRow({
       <span className="flex-1 text-sm text-white/90">
         <Link
           href={talentPath(locale, c.talentId)}
-          className="rounded font-medium transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+          className="rounded font-medium transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
         >
           {c.name}
         </Link>{' '}
-        <span className="text-white/50">{kindLabel(labels, locale, c)}</span>
+        <span className="text-muted">{kindLabel(labels, locale, c)}</span>
       </span>
-      <span className="shrink-0 text-right text-xs tabular-nums text-white/50">
+      <span className="shrink-0 text-right text-xs tabular-nums text-muted">
         {formatMonthDay(locale, c.monthDay)} · {whenLabel(labels, c.daysUntil)}
       </span>
     </li>
@@ -230,7 +230,7 @@ function BandList({
     <div className="flex flex-col gap-4">
       {groups.map((group) => (
         <div key={group.key}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
             {group.label}
           </h3>
           <ul
@@ -255,7 +255,7 @@ function BandList({
 
 function Legend({ labels }: { labels: CelebrationLabels }) {
   return (
-    <div className="flex items-center gap-4 text-xs text-white/50" aria-hidden="true">
+    <div className="flex items-center gap-4 text-xs text-muted" aria-hidden="true">
       <span className="flex items-center gap-1.5">
         <span className="inline-block h-2.5 w-2.5 rounded-full bg-white/60" />{' '}
         {labels.legendBirthday}
@@ -311,7 +311,7 @@ function Timeline({
         <title>{labels.timelineAria}</title>
         <defs>
           <linearGradient id="celebration-axis" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#e879f9" stopOpacity="0.5" />
+            <stop offset="0" stopColor="#8fe3ff" stopOpacity="0.5" />
             <stop offset="1" stopColor="#ffffff" stopOpacity="0.08" />
           </linearGradient>
         </defs>
@@ -365,13 +365,13 @@ function Timeline({
       </svg>
 
       {/* Axis labels (HTML so the non-uniform SVG scale never distorts text). */}
-      <span className="absolute left-1 top-[51%] text-[10px] font-medium text-white/55">
+      <span className="absolute left-1 top-[51%] text-[10px] font-medium text-muted">
         {labels.axisToday}
       </span>
       {ticks.map((tick) => (
         <span
           key={tick.vx}
-          className="absolute top-[51%] -translate-x-1/2 whitespace-nowrap text-[10px] text-white/35"
+          className="absolute top-[51%] -translate-x-1/2 whitespace-nowrap text-[10px] text-muted"
           style={{ left: `${tick.vx / 10}%` }}
         >
           {tick.label}
@@ -393,7 +393,7 @@ function Timeline({
             className="relative grid h-7 w-7 cursor-pointer rounded-full outline-none transition duration-150 hover:scale-110"
           >
             <span
-              className={`absolute inset-0 shadow-[0_0_0_2px_#0b0b14] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
+              className={`absolute inset-0 shadow-[0_0_0_2px_#0b1226] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
               style={{ backgroundColor: c.color }}
             />
           </button>
@@ -410,10 +410,8 @@ function Timeline({
               <Avatar c={c} size="h-6 w-6" />
               <span className="min-w-0">
                 <span className="block truncate text-xs font-semibold text-white">{c.name}</span>
-                <span className="block text-[11px] text-white/55">
-                  {kindLabel(labels, locale, c)}
-                </span>
-                <span className="block text-[11px] tabular-nums text-white/45">
+                <span className="block text-[11px] text-muted">{kindLabel(labels, locale, c)}</span>
+                <span className="block text-[11px] tabular-nums text-muted">
                   {formatMonthDay(locale, c.monthDay)} · {whenLabel(labels, c.daysUntil)}
                 </span>
               </span>
@@ -478,7 +476,7 @@ function DetailModal({
               <h2 id={titleId} className="text-lg font-semibold">
                 {labels.modalTitle}
               </h2>
-              <p className="mt-0.5 text-sm text-white/50">
+              <p className="mt-0.5 text-sm text-muted">
                 {labels.modalSub} · {countLabel}
               </p>
             </div>
@@ -486,7 +484,7 @@ function DetailModal({
               type="button"
               onClick={onClose}
               aria-label={labels.close}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               <span aria-hidden="true" className="text-lg leading-none">
                 ✕
@@ -579,7 +577,7 @@ export function CelebrationCalendar({
 
   if (!today) {
     return (
-      <p className="py-8 text-center text-sm text-white/40" data-testid="calendar-loading">
+      <p className="py-8 text-center text-sm text-muted" data-testid="calendar-loading">
         {labels.loading}
       </p>
     );
@@ -588,7 +586,7 @@ export function CelebrationCalendar({
   if (celebrations.length === 0) {
     return (
       <figure className={className} data-testid="celebration-calendar">
-        <p className="py-8 text-center text-sm text-white/50" data-testid="calendar-empty">
+        <p className="py-8 text-center text-sm text-muted" data-testid="calendar-empty">
           {fill(labels.empty, { days: horizonDays })}
         </p>
       </figure>
@@ -611,7 +609,7 @@ export function CelebrationCalendar({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-sm text-white/70 transition hover:bg-white/20 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+          className="shrink-0 rounded-control bg-white/10 px-3 py-1 text-sm text-muted transition hover:bg-white/20 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
         >
           {labels.viewDetails}
         </button>

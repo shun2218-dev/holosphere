@@ -18,8 +18,8 @@ export interface PageHeaderProps {
 export function PageHeader({ title, intro, className }: PageHeaderProps) {
   return (
     <header className={cn('space-y-3', className)}>
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-      {intro != null ? <p className="max-w-2xl text-white/60">{intro}</p> : null}
+      <h1 className="text-4xl font-light leading-tight tracking-[-0.03em] sm:text-5xl">{title}</h1>
+      {intro != null ? <p className="max-w-2xl text-muted">{intro}</p> : null}
     </header>
   );
 }

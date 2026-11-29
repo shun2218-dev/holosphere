@@ -33,7 +33,7 @@ export function Breadcrumb({ href, label, testId, className }: BreadcrumbProps) 
         href={href}
         data-testid={testId}
         className={cn(
-          'inline-flex items-center gap-1 text-sm text-white/60 transition',
+          'inline-flex items-center gap-1 text-sm text-muted transition',
           'hover:text-white motion-reduce:transition-none',
         )}
       >

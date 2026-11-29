@@ -80,7 +80,7 @@ export const ReplayStandings = memo(function ReplayStandings({
                 style={{ width: `${widthPct}%`, backgroundColor: color }}
               />
             </span>
-            <span className="w-16 shrink-0 text-right tabular-nums text-white/60">
+            <span className="w-16 shrink-0 text-right tabular-nums text-muted">
               {value == null ? '—' : compact.format(value)}
             </span>
           </li>
@@ -109,7 +109,7 @@ export const ReplayChapters = memo(function ReplayChapters({
 }: ReplayChaptersProps) {
   if (chapters.length === 0) {
     return (
-      <p className="py-6 text-center text-sm text-white/50" data-testid="replay-chapters-empty">
+      <p className="py-6 text-center text-sm text-muted" data-testid="replay-chapters-empty">
         {labels.chaptersEmpty}
       </p>
     );
@@ -134,7 +134,7 @@ export const ReplayChapters = memo(function ReplayChapters({
           <>
             <Icon name="sparkles" size="sm" className="mt-0.5" />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-medium uppercase tracking-wide text-fuchsia-300/80">
+              <span className="block text-xs font-medium uppercase tracking-wide text-accent/80">
                 {date}
               </span>
               <span
@@ -143,7 +143,7 @@ export const ReplayChapters = memo(function ReplayChapters({
               >
                 {chapter.title}
               </span>
-              <span className="mt-0.5 block text-xs text-white/60">
+              <span className="mt-0.5 block text-xs text-muted">
                 {spike} · {pace}
               </span>
             </span>
@@ -151,7 +151,7 @@ export const ReplayChapters = memo(function ReplayChapters({
         );
         const cardClass = `flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
           active
-            ? 'border-fuchsia-400/60 bg-fuchsia-400/10'
+            ? 'border-accent/60 bg-accent/10'
             : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
         }`;
 
@@ -163,7 +163,7 @@ export const ReplayChapters = memo(function ReplayChapters({
                 onClick={() => onSeek(i)}
                 aria-pressed={active}
                 data-testid={`replay-chapter-card-${i}`}
-                className={`${cardClass} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400`}
+                className={`${cardClass} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
               >
                 {body}
               </button>

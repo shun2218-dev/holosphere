@@ -149,24 +149,20 @@ function LineageCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           {card.isPioneer && (
-            <Badge
-              size="sm"
-              className="bg-fuchsia-300/15 text-fuchsia-300"
-              data-testid="lineage-pioneer"
-            >
+            <Badge size="sm" className="bg-accent/15 text-accent" data-testid="lineage-pioneer">
               <Icon name="flag" />
               {pioneerLabel}
             </Badge>
           )}
           <span
             className={cn(
-              'inline-flex items-center rounded-full px-2 py-0.5 font-medium',
+              'inline-flex items-center rounded-control px-2 py-0.5 font-medium',
               KIND_BADGE[card.kind],
             )}
           >
             {cardLabels[card.kind]}
           </span>
-          <span className="text-white/45">
+          <span className="text-muted">
             {formatMusicDate(card.startedAt, locale)}
             <span aria-hidden="true"> · </span>
             {formatMinutes(card.durationMin)}
@@ -191,7 +187,7 @@ function LineageCard({
           </a>
         </h3>
 
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/55">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           {card.talents.map((talent) => (
             <span key={talent.name} className="inline-flex items-center gap-1.5">
               <span
@@ -204,7 +200,7 @@ function LineageCard({
           ))}
         </p>
 
-        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/45">
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
           <MusicStat
             icon="views"
             label={cardLabels.views}
@@ -269,7 +265,7 @@ export function SongLineage({
 
       {entries.length === 0 ? (
         <div className="py-10 text-center" data-testid="song-lineage-empty">
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-muted">
             {hiddenCount > 0 ? labels.hiddenNotice : labels.noCovers}
           </p>
           {hiddenCount > 0 && emptyShortcuts.length > 0 && (
@@ -278,7 +274,7 @@ export function SongLineage({
                 <li key={shortcut.href}>
                   <Link
                     href={shortcut.href}
-                    className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-white/70 transition hover:border-white/25 hover:text-white motion-reduce:transition-none"
+                    className="inline-flex items-center rounded-control border border-white/10 bg-white/5 px-3 py-1 text-sm text-muted transition hover:border-white/25 hover:text-white motion-reduce:transition-none"
                     data-testid="song-lineage-shortcut"
                   >
                     {shortcut.label}
@@ -302,7 +298,7 @@ export function SongLineage({
               <li key={card.id} className="relative">
                 {card.yearLabel !== null && (
                   <p
-                    className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40"
+                    className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted"
                     data-testid={`lineage-year-${card.yearLabel}`}
                   >
                     {card.yearLabel}
@@ -324,7 +320,7 @@ export function SongLineage({
             ))}
           </ol>
           {entries.length === 1 && (
-            <p className="text-center text-sm text-white/55" data-testid="lineage-only-one">
+            <p className="text-center text-sm text-muted" data-testid="lineage-only-one">
               {labels.onlyOne}
             </p>
           )}

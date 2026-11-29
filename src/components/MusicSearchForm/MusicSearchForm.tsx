@@ -69,12 +69,12 @@ export function MusicSearchForm({
         name="q"
         defaultValue={filter.q ?? ''}
         placeholder={labels.placeholder}
-        className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/90 placeholder:text-white/40 focus:border-fuchsia-400/60 focus:outline-none focus:ring-1 focus:ring-fuchsia-400/40"
+        className="min-w-0 flex-1 rounded-control border border-white/40 bg-white/5 px-4 py-2 text-sm text-white/90 placeholder:text-muted focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40"
         data-testid="music-search-input"
       />
       <button
         type="submit"
-        className="shrink-0 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/15 hover:text-white motion-reduce:transition-none"
+        className="shrink-0 rounded-control border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/15 hover:text-white motion-reduce:transition-none"
       >
         {labels.submit}
       </button>

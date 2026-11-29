@@ -8,7 +8,7 @@ describe('PageContainer', () => {
     render(<PageContainer data-testid="page">content</PageContainer>);
     const el = screen.getByTestId('page');
     expect(el.tagName).toBe('MAIN');
-    expect(el).toHaveClass('mx-auto', 'max-w-6xl', 'px-4', 'sm:px-6');
+    expect(el).toHaveClass('mx-auto', 'max-w-[1280px]', 'px-5', 'md:px-10');
     expect(el).toHaveClass('gap-10', 'sm:gap-12');
   });
 
