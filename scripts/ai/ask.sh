@@ -78,7 +78,7 @@ codex)
     model=${MODEL:-gpt-6.2-astra}
     sandbox=read-only; [ "$mode" = write ] && sandbox=workspace-write
     codex exec --ephemeral -s "$sandbox" -m "$model" -c model_reasoning_effort="$effort" \
-        -o "$out" "$prompt" >"$out.log" 2>&1
+        -o "$out" "$prompt" </dev/null >"$out.log" 2>&1
     ;;
 gemini)
     model=${MODEL:-gemini-4-hydrogen-$effort}

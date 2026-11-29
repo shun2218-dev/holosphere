@@ -180,7 +180,7 @@ codex)
     model=${MODEL:-gpt-6.2-astra}
     sandbox=read-only; [ "$mode" = write ] && sandbox=workspace-write
     codex exec --ephemeral -s "$sandbox" -m "$model" -c model_reasoning_effort="$effort" \
-        -o "$out" "$prompt" >"$out.log" 2>&1
+        -o "$out" "$prompt" </dev/null >"$out.log" 2>&1
     ;;
 gemini)
     model=${MODEL:-gemini-4-hydrogen-$effort}
@@ -303,3 +303,5 @@ Carbon/Argon only for the final check before a release.
 - **クローンには、Git で追跡していないファイル（データや生成物）が入りません。** 必要なものは `INCLUDE` で渡します。
 - **Gemini は遅いです**（Hydrogen で数分、Neon・Carbon は15〜40分）。急ぎの確認には回さず、バックグラウンドで走らせて終わりの通知を待ちます。
 - **時間をかけること自体が Gemini の持ち味です。** 打ち切らずに待ちます。
+- **Codex は、stdin が開いたままだと入力を待って止まります**（バックグラウンド実行など。ログは `Reading additional input from stdin...` のまま）。
+  そのため、スクリプトでは `</dev/null` を渡しています。
