@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import ja from '@/i18n/dictionaries/ja.json';
+import { paintedColor } from '@/utils/painted-color';
 
 import { SongHistoryTimeline } from './SongHistoryTimeline';
 
@@ -61,6 +62,16 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('song-history-flag-debut')).toHaveTextContent('First song');
     await expect(canvas.getByTestId('song-history-flag-first_original')).toBeVisible();
     await expect(canvas.getByTestId('song-history-year-2019')).toBeVisible();
+    // Each flag keeps its own colours (`Badge`'s story checks every tone in full).
+    for (const [flag, text] of [
+      ['debut', '#ffffff'],
+      ['first_cover', '#ffffff'],
+      ['first_original', '#fee685'],
+      ['latest_original', '#a4f4cf'],
+    ]) {
+      const { color } = getComputedStyle(canvas.getByTestId(`song-history-flag-${flag}`));
+      await expect(paintedColor(color), flag).toEqual(paintedColor(text));
+    }
     // No rank/ordinal — a journey, not a leaderboard, and no length-encoded time (G6).
     await expect(canvas.queryByText(/#1|1st place|rank/i)).toBeNull();
   },
