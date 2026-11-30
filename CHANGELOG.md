@@ -11,6 +11,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-11-30
+
+**Unknown URLs return 404 again.** There are no migrations.
+
+### Fixed
+
+- **Unknown URLs that skip the locale proxy return 404 again, not 500** (#316).
+  v1.20.0 returned 500 for `/favicon.ico`, `/apix`, and any `/api/…` address
+  shaped like a page, such as `/api/tags`. Rewrites in `next.config.ts` now send
+  such URLs to the site's own 404 page, in English, before `[lang]` can match
+  them. `/_next/…` is left out, and the proxy still redirects URLs such as `/xx`.
+  This includes icons and share images under an unsupported first segment, such
+  as `/api/icon`, which used to return an image. Real API routes are unchanged.
+- **`/ja/…` and `/en/…` addresses that match no route now show the site's own 404
+  page** (#316), still with status 404. Until now, they showed the Next.js
+  default, despite the v1.20.0 entry for #300.
+
 ## [1.20.0] - 2026-11-29
 
 **HoloSphere is rebuilt around songs and their artwork** (Epic #287). Search
@@ -1446,7 +1463,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.1...HEAD
+[1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
 [1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0
 [1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1
 [1.19.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.0
