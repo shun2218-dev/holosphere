@@ -445,95 +445,174 @@ export function channelRssUrl(channelId: string): string {
   return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
 }
 
-/**
- * Extract video ids from a YouTube channel RSS document, in feed order
- * (newest-first). Pure + regex-based so it needs no XML dependency and is
- * trivially testable. Exported for unit testing.
- */
-export function parseRssVideoIds(xml: string): string[] {
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  const re = /<yt:videoId>([^<]+)<\/yt:videoId>/g;
-  let m: RegExpExecArray | null;
-  // biome-ignore lint/suspicious/noAssignInExpressions: standard RegExp.exec() iteration idiom.
-  while ((m = re.exec(xml)) !== null) {
-    const id = m[1].trim();
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      ids.push(id);
-    }
-  }
-  return ids;
+/** One tag without its `<`, and the text up to the next one. Values can't contain `<`. */
+const XML_TAG =
+  /^(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>([\s\S]*)$/;
+
+/** Real feeds have 5 levels. The limit keeps the paths short, so reading stays linear. */
+const XML_MAX_DEPTH = 10;
+
+interface XmlElement {
+  /** Such as `feed/entry/yt:videoId`. */
+  path: string;
+  /** Its name without a prefix. */
+  localName: string;
+  attributes: string;
+  /** Trimmed, not unescaped. Always empty if it has child elements. */
+  text: string;
 }
 
 /**
- * A channel id in one of the feed's own id fields: `<yt:channelId>`, `<id>`, or a
- * channel URL in the author's `<uri>` or a `<link>`. The self link has a different
- * URL, so it doesn't match. Each part stops at the next tag, which keeps this fast.
+ * Yield each element when it ends, so children come before their parent. It only
+ * reads the simple XML that the feed uses, and throws on anything else. That includes
+ * comments, CDATA, DOCTYPEs (all `<!`), tags that don't match, and text next to
+ * child elements. It splits at `<` and reads each piece once, so its time is linear.
  */
-const HEADER_CHANNEL_ID =
-  /(?:<yt:channelId>\s*|<id>\s*yt:channel:|<uri>[^<>]*\/channel\/|<link\s[^<>]*href=["'][^"'<>]*\/channel\/)([\w-]+)/g;
+function* readXml(xml: string): Generator<XmlElement> {
+  const invalid = () => new Error('the feed is cut off, or has XML that we do not recognise');
+  const [start, ...pieces] = xml.replace(/^\s*<\?xml\s[^<>]*\?>/, '').split('<');
+  if (start.trim()) throw invalid();
+
+  const open: (XmlElement & { name: string })[] = [];
+  for (const [i, piece] of pieces.entries()) {
+    const match = XML_TAG.exec(piece);
+    if (!match) throw invalid();
+    const [, closing, name, attributes, selfClosing, rawText] = match;
+    const text = rawText.trim();
+    const parent = open.at(-1);
+
+    if (closing) {
+      if (parent?.name !== name || attributes || selfClosing || text) throw invalid();
+      open.pop();
+      yield parent;
+      continue;
+    }
+    // Only the first tag can have no parent: the root.
+    if (parent ? parent.text || open.length >= XML_MAX_DEPTH : i > 0) throw invalid();
+    const path = parent ? `${parent.path}/${name}` : name;
+    const localName = name.slice(name.lastIndexOf(':') + 1);
+    const element = { path, name, localName, attributes, text };
+    if (!selfClosing) open.push(element);
+    else if (text) throw invalid();
+    else yield element;
+  }
+  if (open.length > 0 || pieces.length === 0) throw invalid();
+}
+
+/** The elements outside entries that we know. A new one could be a renamed entry. */
+const FEED_HEADER_PATHS = new Set([
+  'feed',
+  'feed/link',
+  'feed/id',
+  'feed/yt:channelId',
+  'feed/title',
+  'feed/author',
+  'feed/author/name',
+  'feed/author/uri',
+  'feed/published',
+  'feed/updated',
+]);
+
+const CHANNEL_URL_PREFIX = /^https?:\/\/www\.youtube\.com\/channel\//;
+
+/** The rest of `value` after `prefix`. An empty value stays empty. */
+function afterPrefix(value: string, prefix: RegExp): string {
+  if (value && !prefix.test(value)) throw new Error('the feed has an id we do not recognise');
+  return value.replace(prefix, '');
+}
+
+/** A link's `rel` and `href`. Both are required, and no attribute can be repeated. */
+function readLink(attributes: string): { rel: string; href: string } {
+  const pairs = Array.from(
+    attributes.matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g),
+    ([, name, double, single]): [string, string] => [name, (double ?? single).trim()],
+  );
+  const values = new Map(pairs);
+  const rel = values.get('rel');
+  const href = values.get('href');
+  if (values.size !== pairs.length || rel === undefined || href === undefined) {
+    throw new Error('the feed has a link we do not recognise');
+  }
+  return { rel, href };
+}
 
 /**
- * Check that `xml` is this channel's whole feed, and return its video ids. Throws if
- * it isn't, so that it can't pass as "no videos" (#325): an error or consent page, a
- * response that was cut off, a changed format, or another channel's feed. A feed
- * with no entries is fine.
+ * Check that `xml` is this channel's whole feed, and return its video ids, newest
+ * first and without repeats. A feed with no entries is fine.
  *
- * This isn't an XML parser. YouTube doesn't document this feed, so it only checks
- * what finding every video depends on, and accepts harmless differences. For
- * example, public parsers have seen channel ids that are empty or have no `UC`.
- * It doesn't understand CDATA or comments: tags inside them can make it reject a
- * valid feed, which fails visibly. Real feeds read in November 2026 had neither.
+ * YouTube doesn't document this feed, so this only accepts the structure we know, from
+ * real feeds read in November 2026. Anything else throws, so that missing videos can't
+ * pass as "no new videos" (#325): an error page, a response that was cut off, another
+ * channel's feed, or a format change. That can also reject a valid feed, but that
+ * fails visibly. Entries can have new fields, but the header can't.
+ *
+ * Ids are never unescaped, because real ones don't need it. Public parsers have seen
+ * channel ids that are empty or have no `UC`, so those are fine.
  */
 export function parseChannelFeed(xml: string, channelId: string): string[] {
-  // The first tag (not a declaration or comment) and the last closing tag.
-  const firstTag = /<([A-Za-z_][\w:.-]*)/.exec(xml)?.[1];
-  if (firstTag !== 'feed' || !/^<\/feed\s*>/.test(xml.slice(xml.lastIndexOf('</')))) {
-    throw new Error('the response is not a complete feed');
-  }
+  const videoIds: string[] = [];
+  const entryChannels: string[] = [];
+  const headerIds: string[] = [];
+  const selfLinks: string[] = [];
+  let entryFields: XmlElement[] = [];
+  let videoEntryIds = 0;
 
-  // One pass, so that no input can make this slow. The time limits can't stop a regex.
-  const entries: string[] = [];
-  let header = '';
-  let entryStart = -1;
-  let entryEnd = 0;
-  for (const { 0: tag, index } of xml.matchAll(/<entry[\s/>]|<\/entry\s*>/g)) {
-    const opens = !tag.startsWith('</');
-    if (opens && entryStart === -1) {
-      entryStart = index;
-    } else if (opens) {
-      throw new Error('the feed has an entry inside another, or one that is cut off');
-    } else if (entryStart !== -1) {
-      header += xml.slice(entryEnd, entryStart);
-      entryEnd = index + tag.length;
-      entries.push(xml.slice(entryStart, entryEnd));
-      entryStart = -1;
+  for (const element of readXml(xml)) {
+    const { path, localName, attributes, text } = element;
+    if (
+      (localName === 'entry' && (path !== 'feed/entry' || attributes)) ||
+      (localName === 'videoId' && path !== 'feed/entry/yt:videoId')
+    ) {
+      throw new Error(`the feed has an unexpected <${path}>`);
+    }
+    // Only ids count. Anyone can write this in a title or description.
+    if (localName === 'id' && text.startsWith('yt:video:')) videoEntryIds += 1;
+
+    if (path === 'feed/entry') {
+      const values = (name: string) =>
+        entryFields.filter((field) => field.path === `feed/entry/${name}`).map((f) => f.text);
+      // join() makes a missing or repeated field fail the comparison.
+      const videoId = values('yt:videoId').join();
+      if (!/^[\w-]{11}$/.test(videoId) || values('id').join() !== `yt:video:${videoId}`) {
+        throw new Error('the feed has an entry without exactly one valid video id');
+      }
+      videoIds.push(videoId);
+      entryChannels.push(values('yt:channelId').join());
+      entryFields = [];
+    } else if (path.startsWith('feed/entry/')) {
+      entryFields.push(element);
+    } else if (!FEED_HEADER_PATHS.has(path)) {
+      throw new Error(`the feed has an unexpected <${path}>`);
+    } else if (path === 'feed/yt:channelId') {
+      headerIds.push(text);
+    } else if (path === 'feed/id') {
+      headerIds.push(afterPrefix(text, /^yt:channel:/));
+    } else if (path === 'feed/author/uri') {
+      headerIds.push(afterPrefix(text, CHANNEL_URL_PREFIX));
+    } else if (path === 'feed/link') {
+      const { rel, href } = readLink(attributes);
+      if (rel === 'self') selfLinks.push(href);
+      else if (rel === 'alternate') headerIds.push(afterPrefix(href, CHANNEL_URL_PREFIX));
+      else throw new Error('the feed has a link we do not recognise');
     }
   }
-  header += xml.slice(entryEnd);
-  if (entryStart !== -1 || entries.some((e) => parseRssVideoIds(e).length === 0)) {
-    throw new Error('the feed has an entry that is cut off or has no video id');
+  if (videoEntryIds !== videoIds.length) {
+    throw new Error('the feed has more video entries than we could read');
   }
 
-  // Only the feed's own id fields count, not its title or author name. Entries can
-  // link to other channels, and a collab can belong to one. Some fields may be empty,
-  // but the others must all agree.
+  // The header's own ids decide, and must all agree. A collab's entry can belong to
+  // another channel. The self link may only repeat the requested URL, so it's last.
   const bareId = channelId.replace(/^UC(?=[\w-]{22}$)/, '');
-  const isChannel = (id: string | undefined) => id === channelId || id === bareId;
-  const headerIds = Array.from(header.matchAll(HEADER_CHANNEL_ID), (match) => match[1]);
+  const isChannel = (id: string) => id === channelId || id === bareId;
+  const isFeedUrl = (url: string) => url.replace(/^http:/, 'https:') === channelRssUrl(channelId);
+  const knownIds = headerIds.filter(Boolean);
   let named: boolean;
-  if (headerIds.length > 0) {
-    named = headerIds.every(isChannel);
-  } else if (entries.length > 0) {
-    named = entries.every((e) => isChannel(/<yt:channelId>\s*([\w-]+)/.exec(e)?.[1]));
-  } else {
-    // The self link may only repeat the requested URL, so it's the last resort.
-    named = isChannel(/<link\s[^<>]*\bchannel_id=([\w-]+)/.exec(header)?.[1]);
-  }
+  if (knownIds.length > 0) named = knownIds.every(isChannel);
+  else if (entryChannels.length > 0) named = entryChannels.every(isChannel);
+  else named = selfLinks.length > 0 && selfLinks.every(isFeedUrl);
   if (!named) throw new Error(`the feed is not for channel "${channelId}"`);
 
-  return parseRssVideoIds(xml);
+  return [...new Set(videoIds)];
 }
 
 /**
