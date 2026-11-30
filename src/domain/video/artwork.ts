@@ -8,7 +8,7 @@
  * ordered list and the component moves down it.
  */
 
-export type ArtworkSize = 'lg' | 'md';
+export type ArtworkSize = 'lg' | 'md' | 'sm';
 
 export interface ArtworkSource {
   url: string;
@@ -22,23 +22,27 @@ export interface ArtworkSource {
 const webp = (id: string, name: string) => `https://i.ytimg.com/vi_webp/${id}/${name}.webp`;
 const jpg = (id: string, name: string) => `https://i.ytimg.com/vi/${id}/${name}.jpg`;
 
-/** Best source first. `lg` is for pictures wider than about 200px in a tall crop. */
+/**
+ * Best source first. `lg` is for pictures wider than about 200px in a tall crop.
+ * `sm` is for whole pictures that are about 150px wide on phones.
+ */
 export function artworkSources(videoId: string, size: ArtworkSize): ArtworkSource[] {
   if (videoId === '') return [];
   const common = [
     { url: webp(videoId, 'sddefault'), barred: true },
     { url: jpg(videoId, 'hqdefault'), barred: true },
   ];
-  return size === 'lg'
-    ? [{ url: webp(videoId, 'maxresdefault'), barred: false }, ...common]
-    : common;
+  if (size === 'lg') return [{ url: webp(videoId, 'maxresdefault'), barred: false }, ...common];
+  if (size === 'sm') return [...common, { url: jpg(videoId, 'mqdefault'), barred: false }];
+  return common;
 }
 
 /**
- * The same files for a small box on a phone, smaller ones first. `maxresdefault` is
- * the last resort, so both lists run out together whatever the screen's width.
+ * The same files for a small box on a phone, smaller ones first. Both lists have the
+ * same files, so they run out together whatever the screen's width.
  */
-export function phoneArtworkSources(videoId: string): ArtworkSource[] {
+export function phoneArtworkSources(videoId: string, size: 'lg' | 'sm' = 'lg'): ArtworkSource[] {
+  if (size === 'sm') return artworkSources(videoId, 'sm').toReversed();
   const [largest, ...smaller] = artworkSources(videoId, 'lg');
   return largest ? [...smaller, largest] : [];
 }

@@ -44,6 +44,22 @@ describe('phoneArtworkSources', () => {
   });
 });
 
+describe('the small size', () => {
+  const files = (sources: { url: string }[]) => sources.map(({ url }) => url.split('/').pop());
+
+  it('starts with the smallest file on phones, and has the same files everywhere', () => {
+    const phone = phoneArtworkSources('abc', 'sm');
+    expect(files(phone)).toEqual(['mqdefault.jpg', 'hqdefault.jpg', 'sddefault.webp']);
+    expect(files(artworkSources('abc', 'sm'))).toEqual([
+      'sddefault.webp',
+      'hqdefault.jpg',
+      'mqdefault.jpg',
+    ]);
+    expect(phone[0].barred).toBe(false);
+    expect(phoneArtworkSources('', 'sm')).toEqual([]);
+  });
+});
+
 describe('backdropUrl / isMissingArtwork', () => {
   it('uses the small 16:9 file for backgrounds', () => {
     expect(backdropUrl('abc')).toBe('https://i.ytimg.com/vi/abc/mqdefault.jpg');

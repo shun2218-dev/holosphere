@@ -21,12 +21,14 @@ export interface VideoArtProps {
    * `tall` is a 9:16 crop of the middle. On a Short that is exactly the vertical
    * picture, without the dark sides. `wide` is the whole 16:9 picture. `fill`
    * takes the parent's box and crops like `tall`. `portrait` is a square on phones
-   * and 3:4 from `sm`. With a `crop` at `size="lg"`, it loads a smaller file below `sm`.
+   * and 3:4 from `sm`. `bleed` is `wide` with square corners, to reach the edges of
+   * the page. Below `sm`, a smaller file loads for `bleed` and a cropped `portrait` at
+   * `size="lg"`, and for `wide` at `size="sm"`.
    */
-  shape: 'tall' | 'wide' | 'fill' | 'portrait';
+  shape: 'tall' | 'wide' | 'bleed' | 'fill' | 'portrait';
   /** The part that `portrait` shows: its square on phones, all of it from `sm`. */
   crop?: ArtworkCrop;
-  /** `lg` for pictures wider than about 200px. */
+  /** `lg` for pictures wider than about 200px, `sm` for `wide` ones that are small on phones. */
   size?: ArtworkSize;
   /** Decorative by default: the enclosing link names the video. */
   alt?: string;
@@ -54,6 +56,7 @@ export function VideoArt({
   fallback,
   className,
 }: VideoArtProps) {
+  const smallWide = size === 'sm' && shape === 'wide';
   return (
     <span
       data-testid={`video-art-${videoId}`}
@@ -64,6 +67,7 @@ export function VideoArt({
         (shape === 'tall' || shape === 'wide') && 'relative rounded-lg',
         shape === 'tall' && 'aspect-[9/16]',
         shape === 'wide' && 'aspect-video',
+        shape === 'bleed' && 'relative aspect-video',
         className,
       )}
     >
@@ -72,8 +76,13 @@ export function VideoArt({
         key={`${videoId}:${size}`}
         sources={artworkSources(videoId, size)}
         phoneSources={
-          shape === 'portrait' && crop && size === 'lg' ? phoneArtworkSources(videoId) : undefined
+          size === 'lg' && (shape === 'bleed' || (shape === 'portrait' && crop))
+            ? phoneArtworkSources(videoId)
+            : smallWide
+              ? phoneArtworkSources(videoId, 'sm')
+              : undefined
         }
+        whole={shape === 'bleed' || smallWide}
         alt={alt}
         eager={eager}
         crop={crop}
@@ -112,6 +121,7 @@ function Picture({
   alt,
   eager,
   crop,
+  whole,
   fallback,
 }: {
   sources: readonly ArtworkSource[];
@@ -120,6 +130,8 @@ function Picture({
   alt: string;
   eager: boolean;
   crop?: ArtworkCrop;
+  /** The box is 16:9, so `object-cover` alone takes the bars off either file. */
+  whole: boolean;
   fallback: ReactNode;
 }) {
   // Kept by URL, not position: a file that failed at one width isn't tried at another.
@@ -175,7 +187,7 @@ function Picture({
 
   return (
     <span
-      className={crop ? CROPPED : cn(FRAME, source.barred ? PAST_THE_BARS : FULL)}
+      className={crop ? CROPPED : cn(FRAME, source.barred && !whole ? PAST_THE_BARS : FULL)}
       style={crop && cropStyle(crop)}
     >
       {responsive ? (

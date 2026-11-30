@@ -1,53 +1,93 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { buildEngagementBars, type TagEngagementPayload } from '@/domain/analytics';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
 
-import { EngagementByTag } from './EngagementByTag';
+import { EngagementByTag, type EngagementByTagProps } from './EngagementByTag';
 
-const payload: TagEngagementPayload = {
-  metric: 'median_engagement_density',
-  formula: '(likeCount + commentCount) / viewCount',
-  minSampleSize: 5,
-  tags: [
-    { tag: 'Minecraft', medianDensity: 0.04, sampleSize: 120 },
-    { tag: 'Karaoke', medianDensity: 0.02, sampleSize: 30 },
-    { tag: 'Apex Legends', medianDensity: 0.01, sampleSize: 8 },
-  ],
-};
+const tags = [
+  { tag: 'Crystar', medianDensity: 0.26, sampleSize: 11 },
+  { tag: 'AC/DC 100%?#', medianDensity: 0.2544, sampleSize: 1 },
+  { tag: '歌枠', medianDensity: 0.25, sampleSize: 1234 },
+];
 
-const layoutOf = (p: TagEngagementPayload | null) => buildEngagementBars(p);
+const show = (props: Partial<EngagementByTagProps> = {}) =>
+  render(
+    <EngagementByTag
+      tags={tags}
+      minSampleSize={5}
+      computedAt="2026-10-25T12:00:00.000Z"
+      locale="ja"
+      labels={ja.engagementByTag}
+      {...props}
+    />,
+  );
+const english = { locale: 'en', labels: en.engagementByTag } as const;
 
 describe('<EngagementByTag />', () => {
-  it('renders the empty state when there is no engagement data', () => {
-    render(<EngagementByTag layout={layoutOf(null)} />);
+  it('links every tag to its own page, in the order given', () => {
+    show();
+    const links = within(screen.getByRole('list')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/ja/tags/Crystar',
+      '/ja/tags/AC%2FDC%20100~25%3F%23',
+      `/ja/tags/${encodeURIComponent('歌枠')}`,
+    ]);
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Crystar 26%、11配信',
+      'AC/DC 100%?# 25.4%、1配信',
+      '歌枠 25%、1,234配信',
+    ]);
+  });
+
+  it('writes one stream and several in English', () => {
+    show(english);
+    const links = screen.getAllByRole('link');
+    expect(links[0]).toHaveTextContent('Crystar 26%, 11 streams');
+    expect(links[1]).toHaveTextContent('25.4%, 1 stream');
+    expect(links[1]).not.toHaveTextContent('streams');
+  });
+
+  it.each([
+    [0, 'タグごとの反応の割合', 'Response rates by tag'],
+    [1, '反応の割合が高いタグ', 'The tag with the highest response rate'],
+    [3, '反応の割合が高い3のタグ', 'The 3 tags with the highest response rates'],
+  ])('has a heading for the real number of tags: %d', (count, inJapanese, inEnglish) => {
+    const { unmount } = show({ tags: tags.slice(0, count) });
+    expect(screen.getByRole('heading')).toHaveTextContent(new RegExp(`^${inJapanese}$`));
+    unmount();
+    show({ ...english, tags: tags.slice(0, count) });
+    expect(screen.getByRole('heading')).toHaveTextContent(new RegExp(`^${inEnglish}$`));
+  });
+
+  it('explains the numbers: the formula, the streams counted, the minimum and the date', () => {
+    const { unmount } = show();
+    expect(screen.getByText(/「（高評価＋コメント）÷再生数」の中央値/)).toBeInTheDocument();
+    const notes = screen.getByTestId('engagement-notes');
+    expect(notes).toHaveTextContent('5配信未満のタグは除いています。2026年10月25日時点');
+    expect(notes).toHaveTextContent('再生数、高評価、コメント数がそろっている配信だけ');
+    unmount();
+    show(english);
+    expect(screen.getByTestId('engagement-notes')).toHaveTextContent(
+      "Tags with fewer than 5 of these streams aren't included. As of Oct 25, 2026",
+    );
+  });
+
+  it('leaves out a minimum or a date it doesn’t know', () => {
+    show({ minSampleSize: 0, computedAt: null });
+    expect(screen.getByTestId('engagement-notes').textContent).toBe(ja.engagementByTag.counted);
+  });
+
+  it('never calls the tags games', () => {
+    expect(JSON.stringify(ja.engagementByTag)).not.toContain('ゲーム');
+    expect(JSON.stringify(en.engagementByTag)).not.toMatch(/game/i);
+  });
+
+  it('has an empty state without a list or notes', () => {
+    show({ tags: [] });
     expect(screen.getByTestId('engagement-empty')).toBeInTheDocument();
-  });
-
-  it('renders the SVG bars with a summary label', () => {
-    render(<EngagementByTag layout={layoutOf(payload)} />);
-    expect(screen.getByTestId('engagement-by-tag-svg')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /engagement density/i })).toBeInTheDocument();
-  });
-
-  it('provides an accessible table fallback (one row per tag + header)', () => {
-    render(<EngagementByTag layout={layoutOf(payload)} />);
-    const table = screen.getByRole('table');
-    expect(within(table).getAllByRole('row')).toHaveLength(payload.tags.length + 1);
-    expect(within(table).getByText('Minecraft')).toBeInTheDocument();
-    expect(within(table).getByText('4%')).toBeInTheDocument(); // density 0.04 → 4%
-  });
-
-  it('surfaces each tag with its sample size and the min-sample caveat', () => {
-    render(<EngagementByTag layout={layoutOf(payload)} computedAt="2026-06-13T17:38:09.263Z" />);
-    expect(screen.getAllByText('120 streams').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByTestId('engagement-min-sample')).toHaveTextContent('5');
-    expect(screen.getByTestId('engagement-as-of')).toBeInTheDocument();
-  });
-
-  it('ranks tags, never talents — only tag labels appear', () => {
-    render(<EngagementByTag layout={layoutOf(payload)} />);
-    // The bars are keyed/labelled by tag; the first (densest) is Minecraft.
-    expect(screen.getByTestId('engagement-bar-Minecraft')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByTestId('engagement-notes')).toBeNull();
   });
 });

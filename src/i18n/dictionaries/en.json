@@ -259,24 +259,6 @@
       "sub": "Weekday × hour-of-day stream activity, in Japan Standard Time.",
       "dataAsOf": "Data as of {date}"
     },
-    "categoryTrends": {
-      "heading": "Game & Category Trends",
-      "tooltipLabel": "How to read the category trends",
-      "tooltipTitle": "How does the stream mix shift?",
-      "bullet1": "Each band is a stream category; band height is its share of activity.",
-      "bullet2": "Toggle streams vs live-minutes, and the time granularity.",
-      "bullet3": "Hover a point to read the exact per-category breakdown.",
-      "sub": "How hololive's content mix evolves over time, stacked by stream category."
-    },
-    "engagement": {
-      "heading": "Engagement by Game",
-      "tooltipLabel": "How to read engagement by game",
-      "tooltipTitle": "Which games spark engagement?",
-      "bullet1": "Bars show each game's median engagement density — (likes + comments) ÷ views.",
-      "bullet2": "It ranks games and themes, never talents — each game is measured on its own streams.",
-      "bullet3": "Thinly-sampled games are held back; each bar shows how many streams it is based on.",
-      "sub": "Median engagement density per game or theme — an association across the roster, not a talent ranking."
-    },
     "crossBranch": {
       "heading": "Cross-Branch Collabs",
       "tooltipLabel": "How to read the collaboration matrix",
@@ -411,15 +393,17 @@
     "langOther": "Other"
   },
   "engagementByTag": {
-    "empty": "No engagement data yet — bars appear once view, like, and comment counts are collected.",
-    "ariaLabel": "Median engagement density by game; longer bars mean higher engagement.",
-    "tableCaption": "Median engagement density by game or theme",
-    "colTag": "Game / theme",
-    "colDensity": "Median engagement density",
-    "colSample": "Streams",
-    "sample": "{count} streams",
-    "minSampleNote": "Games with fewer than {min} streams aren't shown.",
-    "dataAsOf": "Data as of {date}"
+    "headingNone": "Response rates by tag",
+    "headingOne": "The tag with the highest response rate",
+    "headingOther": "The {count} tags with the highest response rates",
+    "sub": "The % is the median of (likes + comments) ÷ views. This is not a ranking of talents.",
+    "empty": "There are no tags to show yet. They appear once views, likes and comments have been collected.",
+    "streamOne": "1 stream",
+    "streamOther": "{count} streams",
+    "counted": "Only streams with public views, likes and comments are counted.",
+    "minSampleNote": "Tags with fewer than {min} of these streams aren't included.",
+    "dataAsOf": "As of {date}",
+    "separator": ", "
   },
   "fandomPulse": {
     "empty": "The heartbeat appears here as fresh view counts roll in across the roster over the next sweeps.",
@@ -563,16 +547,31 @@
   },
   "tag": {
     "heading": "#{tag}",
-    "intro": "Streams tagged {tag} across the roster.",
-    "streamCount": "{count} streams",
-    "recentHeading": "Recent streams",
-    "recentAria": "Recent streams tagged {tag}",
-    "talentsHeading": "Who streams this",
-    "talentsSub": "In roster order — this is not a ranking.",
-    "talentsAria": "Talents who have streamed {tag}",
-    "talentStreams": "{count} streams",
-    "empty": "No streams carry this tag yet.",
-    "backToTalents": "Back to talents"
+    "intro": "Streams tagged {tag}.",
+    "separator": ", ",
+    "streamOne": "1 stream",
+    "streamOther": "{count} streams",
+    "hostOne": "1 host",
+    "hostOther": "{count} hosts",
+    "empty": "No streams have this tag yet.",
+    "backToTags": "Back to all tags",
+    "videos": {
+      "heading": "Recent streams",
+      "separator": ", ",
+      "unknownLength": "length unknown"
+    },
+    "talents": {
+      "heading": "Streamed by",
+      "sub": "In order of debut. Each number is how many of their streams have this tag. This is not a ranking.",
+      "otherHosts": " Hosts who aren’t on the Talents page aren’t included.",
+      "countOne": "1 talent",
+      "countOther": "{count} talents",
+      "streamOne": "1 stream",
+      "streamOther": "{count} streams",
+      "showMoreOne": "Show 1 more talent",
+      "showMoreOther": "Show {count} more talents",
+      "showLess": "Show fewer"
+    }
   },
   "branch": {
     "intro": "Everyone in {branch}, in roster order, and how much the branch has streamed.",
@@ -597,7 +596,66 @@
   },
   "tags": {
     "title": "Tags",
-    "intro": "What the roster streams, and how audiences respond to it — by tag, not by talent.",
-    "backToTalents": "Back to talents"
+    "intro": "Choose a tag to see the streams that have it.",
+    "metaDescription": "The tags with the highest response rates, and how hololive's mix of streams has changed."
+  },
+  "categoryTrends": {
+    "heading": "How the mix of streams has changed",
+    "sub": "All hololive streams from {from} to {to}. Each stream counts in one category.",
+    "subEmpty": "All hololive streams. Each stream counts in one category.",
+    "chart": {
+      "granularityAria": "Time period",
+      "metricAria": "What to count",
+      "granularity": {
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
+      },
+      "metric": {
+        "streams": "Streams",
+        "minutes": "Airtime"
+      },
+      "axis": {
+        "streams": "Streams",
+        "minutes": "Hours"
+      },
+      "empty": "There are no streams to show.",
+      "noMinutes": "There is no airtime data.",
+      "unknownTime": "unknown time",
+      "timeNote": "Streams of unknown length aren’t included in the airtime.",
+      "gapNote": " The chart has a gap where every length is unknown.",
+      "bandNote": " A category marked “—” has no height on the chart, but its time is unknown, not 0.",
+      "tooShort": {
+        "week": "The chart needs data from at least two weeks.",
+        "month": "The chart needs data from at least two months.",
+        "year": "The chart needs data from at least two years."
+      },
+      "aria": "{metric} by category from {from} to {to}. Time period: {unit}. Highest: {peak}, with {value}.",
+      "pointAria": "Point on the chart",
+      "pointValue": "{period}: {total} in total. {breakdown}",
+      "pointItem": "{category} {value}",
+      "listSeparator": ", ",
+      "weekOf": "Week of {date}",
+      "streamOne": "1 stream",
+      "streamOther": "{count} streams",
+      "total": "Total",
+      "legendAria": "Categories on the chart, from top to bottom",
+      "tableCaption": "Totals by category from {from} to {to}. Airtime only counts streams of known length.",
+      "colCategory": "Category",
+      "restWith": "{rest} ({categories})",
+      "categories": {
+        "game": "Game",
+        "singing_stream": "Singing",
+        "cover": "Cover",
+        "original": "Original",
+        "dance": "Dance",
+        "chatting": "Chatting",
+        "3d": "3D",
+        "asmr": "ASMR",
+        "shorts": "Shorts",
+        "other": "Other",
+        "rest": "Everything else"
+      }
+    }
   }
 }

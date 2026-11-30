@@ -1,4 +1,5 @@
 import type { Stream, Talent } from '../types';
+import { isShorts } from '../video/music';
 
 /** One stream on the tag view, reduced to what the page renders. */
 export interface TaggedStream {
@@ -6,7 +7,10 @@ export interface TaggedStream {
   title: string;
   hostId: string;
   startedAt: string;
+  /** 0 when unknown. */
   durationMin: number;
+  /** A Short: the sides of its thumbnail are dark. */
+  vertical: boolean;
 }
 
 /** A talent who has streamed this tag, with how often. */
@@ -21,18 +25,27 @@ export interface TagView {
   tag: string;
   /** Total streams carrying it, before the `limit` below is applied. */
   streamCount: number;
+  /** Everyone who hosted one of those streams, in the roster or not. */
+  hostCount: number;
   /** Most recent first, capped at `limit`. */
   recent: TaggedStream[];
-  /** Everyone who has streamed it, in **roster order** — see the ordering note. */
+  /**
+   * Everyone **in the roster** who has streamed it, in **roster order** — see the
+   * ordering note. There can be fewer of them than `hostCount`.
+   */
   talents: TagTalent[];
 }
 
 export interface TagViewOptions {
-  /** How many recent streams to keep. Default 24. */
+  /** How many recent streams to keep. Default 27. */
   limit?: number;
 }
 
-const DEFAULT_LIMIT = 24;
+/**
+ * The tag page shows three large videos, then a grid of three or four columns. The 24
+ * left for the grid fill its last row either way.
+ */
+const DEFAULT_LIMIT = 27;
 
 /** Tag matching is case-insensitive and width-insensitive, like the rest of the tag vocabulary. */
 const normalize = (value: string): string => value.normalize('NFKC').toLowerCase().trim();
@@ -78,6 +91,7 @@ export function buildTagView(
       hostId: stream.hostId,
       startedAt: stream.startedAt,
       durationMin: stream.durationMin,
+      vertical: isShorts(stream),
     }));
 
   // Roster order, not count order — see the ordering note above.
@@ -85,5 +99,11 @@ export function buildTagView(
     .filter((talent) => countByTalent.has(talent.id))
     .map((talent) => ({ talentId: talent.id, streamCount: countByTalent.get(talent.id) ?? 0 }));
 
-  return { tag, streamCount: matching.length, recent, talents: talentRows };
+  return {
+    tag,
+    streamCount: matching.length,
+    hostCount: countByTalent.size,
+    recent,
+    talents: talentRows,
+  };
 }

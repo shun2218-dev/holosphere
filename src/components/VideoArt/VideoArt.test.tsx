@@ -95,7 +95,38 @@ describe('VideoArt', () => {
     expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
   });
 
-  it('has no second file outside a cropped portrait', () => {
+  it('keeps the same full frame for every file in a bleed, with a smaller one on phones', () => {
+    const { container } = render(<VideoArt videoId="abc" shape="bleed" size="lg" />);
+    expect(container.querySelector('source')).toHaveAttribute('srcset', MAXRES);
+    expect(image(container)).toHaveAttribute('src', SD);
+    for (const file of [HQ, MAXRES]) {
+      expect(image(container).closest('span')).toHaveClass('inset-y-0');
+      fireEvent.error(chose(image(container), image(container).src));
+      expect(image(container)).toHaveAttribute('src', file);
+    }
+    fireEvent.error(chose(image(container), MAXRES));
+    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+  });
+
+  it('has one file in a smaller bleed', () => {
+    const { container } = render(<VideoArt videoId="abc" shape="bleed" />);
+    expect(container.querySelector('picture')).toBeNull();
+    expect(image(container)).toHaveAttribute('src', SD);
+  });
+
+  it('starts with the smallest file on phones in a small wide picture, with one frame', () => {
+    const { container } = render(<VideoArt videoId="abc" shape="wide" size="sm" />);
+    const MQ = 'https://i.ytimg.com/vi/abc/mqdefault.jpg';
+    expect(container.querySelector('source')).toHaveAttribute('srcset', SD);
+    for (const file of [MQ, HQ, SD]) {
+      expect(image(container)).toHaveAttribute('src', file);
+      expect(image(container).closest('span')).toHaveClass('inset-y-0');
+      fireEvent.error(chose(image(container), file));
+    }
+    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+  });
+
+  it('has no second file outside a bleed or a cropped portrait', () => {
     for (const shape of ['tall', 'wide', 'fill', 'portrait'] as const) {
       const { container, unmount } = render(<VideoArt videoId="abc" shape={shape} size="lg" />);
       expect(container.querySelector('picture')).toBeNull();
@@ -183,8 +214,9 @@ describe('VideoArt, with a smaller file on phones', () => {
     Object.defineProperty(second, 'naturalWidth', { value: 120 });
     fireEvent.load(second);
     await waitFor(() => expect(files(container)).toEqual([SD, SD]));
-    // Both widths now use the same file, so there's nothing left to watch.
-    expect(listeners.size).toBe(0);
+    // Both widths now use the same file, so there's nothing left to watch. React stops
+    // watching just after it changes the page.
+    await waitFor(() => expect(listeners.size).toBe(0));
   });
 
   it('makes a new image if the width changed while the page was hidden, and only then', () => {
