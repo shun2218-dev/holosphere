@@ -89,7 +89,9 @@ but the roster are per talent. `getTalentPageData()`, `getTalentMusic()` and
 `getTalentRecentStreams()` read `streams`, so ingestion's `STREAMS_TAG` covers them.
 `getTalentMusic()` returns only that talent's songs, but the database may check every music
 video to find them. Replay, milestones, terms, growth and devotion each read a nightly
-table. `getTalentPageData()` caches finished results, not stream rows.
+table. `getTalentPageData()` caches finished results, not stream rows. It reads the streams
+the talent hosted, then only the other streams they took part in, so it never reads a stream
+twice. It leaves out titles and descriptions, which nothing it builds uses (#289).
 
 Decisions the page keeps:
 
@@ -203,7 +205,7 @@ export async function getTalentPageData(talentId: string): Promise<TalentPageDat
 
   // 1. the talent row
   // 2. hosted streams        WHERE host_id = talentId           (uses streams_host_id_idx)
-  // 3. participated streams  via stream_participants            (uses stream_participants_talent_id_idx)
+  // 3. other streams they were in  via stream_participants      (uses stream_participants_talent_id_idx)
   // 4. only the collaborator talent rows referenced above (small IN (...) set)
   // → return the *derived* profile + per-granularity trends, already aggregated.
 }

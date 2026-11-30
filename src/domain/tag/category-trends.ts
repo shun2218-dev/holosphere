@@ -13,7 +13,7 @@
  * intervals are omitted (the chart shows observed activity, not a dense axis).
  */
 import { bucketKey, bucketStart, type Granularity } from '../buckets';
-import type { Stream } from '../types';
+import type { Stream, StreamFacts } from '../types';
 import { isStreamCategory, STREAM_CATEGORIES, type StreamCategory } from './tags';
 
 export type { Granularity };
@@ -209,7 +209,7 @@ export function groupCategoryTrends(trends: CategoryTrends): CategoryTrends<Cate
  * so the component can toggle between the two metrics without re-aggregating.
  */
 export function buildCategoryTrends(
-  streams: readonly Stream[],
+  streams: readonly StreamFacts[],
   granularity: Granularity = 'month',
 ): CategoryTrends {
   const buckets = new Map<string, CategoryTrendBucket>();

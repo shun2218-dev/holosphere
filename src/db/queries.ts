@@ -42,6 +42,7 @@ import {
   toNowRising,
   toPredictions,
   toStream,
+  toStreamFacts,
   toTalent,
   toTalentGrowth,
   toTalentMilestone,
@@ -138,6 +139,16 @@ export interface TalentPageData {
   direction: TalentDirection | null;
 }
 
+/** Only what the derivations on a talent's page use: a {@link StreamFacts} without its participants. */
+const STREAM_FACT_COLUMNS = {
+  id: true,
+  hostId: true,
+  startedAt: true,
+  durationMin: true,
+  kind: true,
+  tags: true,
+} as const;
+
 /**
  * Scoped, cached read for one talent's detail page.
  *
@@ -151,9 +162,10 @@ export interface TalentPageData {
  * Equivalence to the old whole-dataset path is exact: `buildTalentProfile` only
  * inspects streams where the talent is host or participant and only resolves
  * collaborator rows, and `buildCategoryTrends` only sees hosted streams — all of
- * which are fetched here. Hosted streams are unioned with participated streams by
- * id so the host's own streams are always present even if a row ever omits its
- * host from the participant edges.
+ * which are fetched here. Hosted streams are read by host, so they're present even if
+ * a row ever omits its host from the participant edges. The second read covers only
+ * the other streams they took part in, so no stream is read twice (#289). Neither
+ * reads the title or description, which no derivation uses.
  *
  * Returns `null` when the talent does not exist, so the caller renders `notFound()`.
  */
@@ -179,7 +191,7 @@ export async function getTalentPageData(
   const [hostedRows, participationRows] = await Promise.all([
     db.query.streams.findMany({
       where: eq(streams.hostId, talentId),
-      columns: { rawTags: false },
+      columns: STREAM_FACT_COLUMNS,
       with: { participants: { columns: { talentId: true } } },
       orderBy: [asc(streams.startedAt), asc(streams.id)],
     }),
@@ -189,33 +201,30 @@ export async function getTalentPageData(
     }),
   ]);
 
-  // 2c. Hydrate the participated streams (with their participants).
-  const participatedIds = participationRows.map((row) => row.streamId);
-  const participatedRows = participatedIds.length
+  // 2c. Hydrate the streams they took part in but didn't host (with their participants).
+  const hostedIds = new Set(hostedRows.map((row) => row.id));
+  const guestIds = participationRows
+    .map((row) => row.streamId)
+    .filter((streamId) => !hostedIds.has(streamId));
+  const guestRows = guestIds.length
     ? await db.query.streams.findMany({
-        where: inArray(streams.id, participatedIds),
-        columns: { rawTags: false },
+        where: inArray(streams.id, guestIds),
+        columns: STREAM_FACT_COLUMNS,
         with: { participants: { columns: { talentId: true } } },
         orderBy: [asc(streams.startedAt), asc(streams.id)],
       })
     : [];
 
-  // Union hosted ∪ participated by id, mapping each row once. Order matches the
+  // The two reads share no ids, so each stream is here once. Order matches the
   // shared `getStreams()` read (started_at, id) so derivations stay deterministic.
-  const byId = new Map<string, Stream>();
-  for (const row of [...hostedRows, ...participatedRows]) {
-    if (byId.has(row.id)) continue;
-    byId.set(
-      row.id,
-      toStream(
+  const relevantStreams = [...hostedRows, ...guestRows]
+    .map((row) =>
+      toStreamFacts(
         row,
         row.participants.map((participant) => participant.talentId),
       ),
-    );
-  }
-  const relevantStreams = Array.from(byId.values()).sort(
-    (a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id),
-  );
+    )
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
 
   // Collaborator ids — exactly the set `buildTalentProfile` will look up: other
   // participants of streams this talent took part in.
