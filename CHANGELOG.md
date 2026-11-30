@@ -34,10 +34,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
-- **A talent's page reads less from the database** (#289). It used to load most of the
-  talent's own videos twice, along with every title and description, which its statistics
-  don't use. It now reads each video once, without that text. What the page shows, how
-  long it's cached and what refreshes it haven't changed. There is no migration.
+- **A talent's page reads less from the database** (#289). To work out its profile and
+  activity trends, it used to load most of the talent's own videos twice, along with
+  titles and descriptions it didn't use. That step now reads each video once, without that
+  text. What the page shows, how long it's cached and what refreshes it haven't changed.
+  There is no migration.
 - **Vercel functions now run in Singapore (`sin1`), close to the production database**
   (#341). This is set in `vercel.json`. It applies to everything that runs on the
   server, including `/api` and page regeneration, but not to pages served from the

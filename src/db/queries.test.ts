@@ -102,6 +102,7 @@ describe('getStreams', () => {
 
     const result = await getStreams();
 
+    expect(result[0].title).toBe('Minecraft');
     expect(result[0].participantIds).toEqual(['marine', 'pekora']);
     expect(result[0].startedAt).toBe('2024-03-04T11:00:00.000Z');
     expect(cache.cacheTag).toHaveBeenCalledWith('streams');
@@ -165,14 +166,21 @@ describe('getTalentPageData', () => {
   type Row = typeof s1;
 
   /**
-   * Answers the stream reads from `rows`, following each query's `where` and
-   * `columns`. Returns them in the order given, not the query's: the result
-   * must not depend on it. An unknown condition throws instead of passing.
+   * Answers the stream and participant reads from `rows`, following each query's
+   * `where`, `columns` and `with`. Returns them in the order given, not the
+   * query's: the result must not depend on it. An unknown query throws.
    * This isn't a database: it can't check the SQL itself or its speed.
    */
-  function serveStreams(rows: Row[], talentId = 'pekora') {
+  function serveStreams(rows: Row[]) {
     dbMock.streamsFindMany.mockImplementation(
-      async ({ where, columns }: { where: SQL; columns: Record<string, boolean> }) => {
+      async (query: {
+        where: SQL;
+        columns: Record<string, boolean>;
+        with?: { participants?: unknown };
+        limit?: number;
+      }) => {
+        if (query.limit !== undefined) throw new Error("serveStreams doesn't expect a limit");
+        const { where, columns } = query;
         const { sql, params } = new PgDialect().sqlToQuery(where);
         let matches: (row: Row) => boolean;
         if (/^"streams"\."host_id" = \$1$/.test(sql)) matches = (row) => row.hostId === params[0];
@@ -185,18 +193,23 @@ describe('getTalentPageData', () => {
           .filter(matches)
           .map((row) =>
             Object.fromEntries(
-              Object.entries(row).filter(
-                ([key]) => key === 'participants' || (columns[key] ?? !picks),
+              Object.entries(row).filter(([key]) =>
+                key === 'participants'
+                  ? Boolean(query.with?.participants)
+                  : (columns[key] ?? !picks),
               ),
             ),
           );
       },
     );
-    dbMock.streamParticipantsFindMany.mockResolvedValue(
-      rows
-        .filter((row) => row.participants.some((entry) => entry.talentId === talentId))
-        .map((row) => ({ streamId: row.id })),
-    );
+    dbMock.streamParticipantsFindMany.mockImplementation(async ({ where }: { where: SQL }) => {
+      const { sql, params } = new PgDialect().sqlToQuery(where);
+      if (!/^"stream_participants"\."talent_id" = \$1$/.test(sql))
+        throw new Error(`serveStreams can't answer: ${sql}`);
+      return rows
+        .filter((row) => row.participants.some((entry) => entry.talentId === params[0]))
+        .map((row) => ({ streamId: row.id }));
+    });
   }
 
   /** The rows each stream read returned. */
@@ -345,6 +358,17 @@ describe('getTalentPageData', () => {
 
       expect(data?.profile.appearanceCount).toBe(1);
       expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the streams of someone who is only ever a guest', async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      serveStreams([s2]);
+
+      const data = await getTalentPageData('pekora', 'en');
+
+      expect(data?.profile).toMatchObject({ hostedStreamCount: 0, appearanceCount: 1 });
+      expect(data?.profile.collaborators).toMatchObject([{ talentId: 'marine', sharedStreams: 1 }]);
     });
 
     it('returns an empty profile for someone with no streams', async () => {
