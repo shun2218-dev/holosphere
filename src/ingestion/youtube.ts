@@ -445,9 +445,29 @@ export function channelRssUrl(channelId: string): string {
   return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
 }
 
-/** One tag without its `<`, and the text up to the next one. Values can't contain `<`. */
+/** The only XML declaration we accept. A feed without one means the same. */
+const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>';
+
+/** The root's only attributes, exactly as in real feeds. They give each name its meaning. */
+const FEED_NAMESPACES = new Map([
+  ['xmlns', 'http://www.w3.org/2005/Atom'],
+  ['xmlns:yt', 'http://www.youtube.com/xml/schemas/2015'],
+  ['xmlns:media', 'http://search.yahoo.com/mrss/'],
+]);
+
+/**
+ * One tag without its `<`, and the text up to the next one. Values can't contain `<`.
+ * `\s` would also match characters that aren't spaces in XML, such as U+00A0.
+ */
 const XML_TAG =
-  /^(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>([\s\S]*)$/;
+  /^(\/?)([\w.:-]+)((?:[ \t\r\n]+[\w.:-]+[ \t\r\n]*=[ \t\r\n]*(?:"[^"]*"|'[^']*'))*)[ \t\r\n]*(\/?)>([\s\S]*)$/;
+const XML_ATTRIBUTE = /([\w.:-]+)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)')/g;
+/** An element or attribute name: ASCII only, with a prefix that the root declares or none. */
+const XML_NAME = /^(?:(?:yt|media):)?[A-Za-z_][\w.-]*$/;
+const XML_BLANK = /^[ \t\r\n]*$/;
+const NOT_XML_CHARACTER = /[^\t\n\r -\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
+/** A reference, or an `&` that doesn't start a valid one. */
+const XML_REFERENCE = /&(?:(?:amp|lt|gt|quot|apos);|#(\d+);|#x([\dA-Fa-f]+);)?/g;
 
 /** Real feeds have 5 levels. The limit keeps the paths short, so reading stays linear. */
 const XML_MAX_DEPTH = 10;
@@ -457,46 +477,83 @@ interface XmlElement {
   path: string;
   /** Its name without a prefix. */
   localName: string;
-  attributes: string;
-  /** Trimmed, not unescaped. Always empty if it has child elements. */
+  /** Not unescaped or trimmed. */
+  attributes: Map<string, string>;
+  /** Not unescaped or trimmed, but empty if it's only spaces or there are child elements. */
   text: string;
 }
 
+const invalidXml = () => new Error('the feed is cut off, or has XML that we do not recognise');
+
+/** Throw if there's a character, or a reference to one, that XML 1.0 doesn't allow. */
+function checkXmlCharacters(xml: string): void {
+  if (NOT_XML_CHARACTER.test(xml)) throw invalidXml();
+  for (const [reference, decimal, hex] of xml.matchAll(XML_REFERENCE)) {
+    if (reference === '&') throw invalidXml();
+    if (decimal === undefined && hex === undefined) continue;
+    const code = decimal === undefined ? Number.parseInt(hex, 16) : Number(decimal);
+    if (code > 0x10ffff || NOT_XML_CHARACTER.test(String.fromCodePoint(code))) throw invalidXml();
+  }
+}
+
+/** Read a tag's attributes. Only the root can declare namespaces, and it has nothing else. */
+function readAttributes(source: string, isRoot: boolean): Map<string, string> {
+  const attributes = new Map<string, string>();
+  for (const [, name, double, single] of source.matchAll(XML_ATTRIBUTE)) {
+    const value = double ?? single;
+    const allowed = isRoot
+      ? FEED_NAMESPACES.get(name) === value
+      : name !== 'xmlns' && XML_NAME.test(name);
+    if (!allowed || attributes.has(name)) throw invalidXml();
+    attributes.set(name, value);
+  }
+  if (isRoot && attributes.size !== FEED_NAMESPACES.size) throw invalidXml();
+  return attributes;
+}
+
 /**
- * Yield each element when it ends, so children come before their parent. It only
- * reads the simple XML that the feed uses, and throws on anything else. That includes
- * comments, CDATA, DOCTYPEs (all `<!`), tags that don't match, and text next to
- * child elements. It splits at `<` and reads each piece once, so its time is linear.
+ * Yield each element when it ends, so children come before their parent. This isn't a
+ * general XML reader. It throws on anything that isn't well-formed, and on XML that
+ * real feeds don't use: other namespaces or prefixes (even `xml:`), names that aren't
+ * ASCII, text next to child elements, processing instructions, and anything that
+ * starts with `<!` (comments, CDATA and DOCTYPEs). Names then always mean the same
+ * thing. Each step reads its part of the text once, so the time is linear.
+ *
+ * `xml` is already decoded. `fetch` replaces invalid UTF-8 with U+FFFD, which XML allows.
  */
 function* readXml(xml: string): Generator<XmlElement> {
-  const invalid = () => new Error('the feed is cut off, or has XML that we do not recognise');
-  const [start, ...pieces] = xml.replace(/^\s*<\?xml\s[^<>]*\?>/, '').split('<');
-  if (start.trim()) throw invalid();
+  checkXmlCharacters(xml);
+  const body = xml.startsWith(XML_DECLARATION) ? xml.slice(XML_DECLARATION.length) : xml;
+  const [start, ...pieces] = body.split('<');
+  if (!XML_BLANK.test(start)) throw invalidXml();
 
   const open: (XmlElement & { name: string })[] = [];
   for (const [i, piece] of pieces.entries()) {
     const match = XML_TAG.exec(piece);
-    if (!match) throw invalid();
-    const [, closing, name, attributes, selfClosing, rawText] = match;
-    const text = rawText.trim();
+    if (!match) throw invalidXml();
+    const [, closing, name, attributeSource, selfClosing, rawText] = match;
+    if (rawText.includes(']]>')) throw invalidXml();
+    const text = XML_BLANK.test(rawText) ? '' : rawText;
     const parent = open.at(-1);
 
     if (closing) {
-      if (parent?.name !== name || attributes || selfClosing || text) throw invalid();
+      if (parent?.name !== name || attributeSource || selfClosing || text) throw invalidXml();
       open.pop();
       yield parent;
       continue;
     }
     // Only the first tag can have no parent: the root.
-    if (parent ? parent.text || open.length >= XML_MAX_DEPTH : i > 0) throw invalid();
+    if (parent ? parent.text || open.length >= XML_MAX_DEPTH : i > 0) throw invalidXml();
+    if (!XML_NAME.test(name)) throw invalidXml();
     const path = parent ? `${parent.path}/${name}` : name;
-    const localName = name.slice(name.lastIndexOf(':') + 1);
+    const localName = name.slice(name.indexOf(':') + 1);
+    const attributes = readAttributes(attributeSource, !parent);
     const element = { path, name, localName, attributes, text };
     if (!selfClosing) open.push(element);
-    else if (text) throw invalid();
+    else if (text) throw invalidXml();
     else yield element;
   }
-  if (open.length > 0 || pieces.length === 0) throw invalid();
+  if (open.length > 0 || pieces.length === 0) throw invalidXml();
 }
 
 /** The elements outside entries that we know. A new one could be a renamed entry. */
@@ -521,33 +578,19 @@ function afterPrefix(value: string, prefix: RegExp): string {
   return value.replace(prefix, '');
 }
 
-/** A link's `rel` and `href`. Both are required, and no attribute can be repeated. */
-function readLink(attributes: string): { rel: string; href: string } {
-  const pairs = Array.from(
-    attributes.matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g),
-    ([, name, double, single]): [string, string] => [name, (double ?? single).trim()],
-  );
-  const values = new Map(pairs);
-  const rel = values.get('rel');
-  const href = values.get('href');
-  if (values.size !== pairs.length || rel === undefined || href === undefined) {
-    throw new Error('the feed has a link we do not recognise');
-  }
-  return { rel, href };
-}
-
 /**
  * Check that `xml` is this channel's whole feed, and return its video ids, newest
  * first and without repeats. A feed with no entries is fine.
  *
- * YouTube doesn't document this feed, so this only accepts the structure we know, from
- * real feeds read in November 2026. Anything else throws, so that missing videos can't
- * pass as "no new videos" (#325): an error page, a response that was cut off, another
- * channel's feed, or a format change. That can also reject a valid feed, but that
- * fails visibly. Entries can have new fields, but the header can't.
+ * YouTube doesn't document this feed, so this requires what real feeds read in
+ * November 2026 have in common: the namespaces, the header fields, and how ids and
+ * links are written. That keeps missing videos from passing as "no new videos" (#325).
+ * Error pages, cut-off responses, other channels' feeds and many format changes throw.
+ * Some valid feeds do too, but that fails visibly. Entries can have other fields, so
+ * it can't notice videos that only appear there in a form we don't know.
  *
- * Ids are never unescaped, because real ones don't need it. Public parsers have seen
- * channel ids that are empty or have no `UC`, so those are fine.
+ * Ids and link URLs are compared exactly, without unescaping or trimming. Public
+ * parsers have seen channel ids that are empty or have no `UC`, so those are fine.
  */
 export function parseChannelFeed(xml: string, channelId: string): string[] {
   const videoIds: string[] = [];
@@ -560,13 +603,16 @@ export function parseChannelFeed(xml: string, channelId: string): string[] {
   for (const element of readXml(xml)) {
     const { path, localName, attributes, text } = element;
     if (
-      (localName === 'entry' && (path !== 'feed/entry' || attributes)) ||
+      (localName === 'entry' && (path !== 'feed/entry' || attributes.size > 0)) ||
       (localName === 'videoId' && path !== 'feed/entry/yt:videoId')
     ) {
       throw new Error(`the feed has an unexpected <${path}>`);
     }
     // Only ids count. Anyone can write this in a title or description.
-    if (localName === 'id' && text.startsWith('yt:video:')) videoEntryIds += 1;
+    if (localName === 'id') {
+      if (text.includes('&')) throw new Error('the feed has an escaped <id>');
+      if (text.includes('yt:video:')) videoEntryIds += 1;
+    }
 
     if (path === 'feed/entry') {
       const values = (name: string) =>
@@ -590,7 +636,9 @@ export function parseChannelFeed(xml: string, channelId: string): string[] {
     } else if (path === 'feed/author/uri') {
       headerIds.push(afterPrefix(text, CHANNEL_URL_PREFIX));
     } else if (path === 'feed/link') {
-      const { rel, href } = readLink(attributes);
+      const rel = attributes.get('rel');
+      const href = attributes.get('href');
+      if (href === undefined) throw new Error('the feed has a link we do not recognise');
       if (rel === 'self') selfLinks.push(href);
       else if (rel === 'alternate') headerIds.push(afterPrefix(href, CHANNEL_URL_PREFIX));
       else throw new Error('the feed has a link we do not recognise');
