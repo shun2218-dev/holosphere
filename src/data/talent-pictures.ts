@@ -78,7 +78,7 @@ export const TALENT_PICTURES: readonly TalentPicture[] = [
   {
     talentId: 'murasaki-shion',
     videoId: 'IdgsvGvm_Fc',
-    crop: { x: 62, y: 58, width: 389, squareY: 84 },
+    crop: { x: 62, y: 58, width: 389, squareY: 110 },
   },
   {
     talentId: 'fubuki',
@@ -213,7 +213,7 @@ export const TALENT_PICTURES: readonly TalentPicture[] = [
   {
     talentId: 'hiodoshi-ao',
     videoId: 'GtHXTvU-Ik0',
-    crop: { x: 575, y: 0, width: 540, squareY: 36 },
+    crop: { x: 600, y: 0, width: 540, squareY: 36 },
   },
   {
     talentId: 'isaki-riona',
