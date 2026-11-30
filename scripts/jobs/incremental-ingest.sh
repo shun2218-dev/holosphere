@@ -9,7 +9,7 @@
 # Do NOT run the polls in parallel: that would overload the Vercel Hobby
 # functions and the Postgres connection pool.
 #
-# Four checks are stricter than the workflow's. The run fails if the channel list
+# Six checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
 # have been polled. The workflow stops there if a successful response is empty or
@@ -17,14 +17,27 @@
 # The run also fails if YouTube
 # didn't return video details (`youtubeFailed`, #323), which the workflow ignores.
 # A response without that count is malformed: it must never pass as zero.
-# Finally, one lost poll response fails the run, after the other channels have
+# One lost poll response also fails the run, after the other channels have
 # been polled. A response is lost if curl couldn't finish the request (such as a
 # timeout), or got an HTTP error without the marker that only the poll route adds
 # to its own errors ("failedBefore": "videos.list"). Gateways can send the same
 # status, or a similar {"error": "<text>"}. Errors from site versions without the
 # marker are lost too. Nobody knows if videos.list failed, so no limit applies.
-# Marked errors all come before videos.list, so they only count toward
-# MAX_HTTP_FAILED. The workflow allows up to four failures of either kind.
+# Marked errors all come before videos.list, so they aren't lost. They count toward
+# MAX_HTTP_FAILED, and the feed rule below can also fail the run. The workflow
+# allows up to four failed polls of any kind.
+#
+# The last two are about the RSS feeds (#325), and have no limit to change:
+# - Every feed the site tries to read must be readable. A marked error must also
+#   say that the feed isn't why it failed ("feed": "not-read"), or it counts as a
+#   feed failure. "not-read" errors only count toward MAX_HTTP_FAILED. A
+#   successful response must say "feed": "ok" and include `candidates`, the number
+#   of videos in the feed, or it's malformed. Site versions from before #325 don't
+#   send `feed`. If a feed loaded but they found no video IDs in it, such as an
+#   error page, they reported 0 candidates.
+# - At least one feed must have videos. Feeds that weren't read never count, so a
+#   run can't pass when the polls that worked found none. One empty feed is fine.
+#   So is a run with nothing new: those feeds still have videos (already saved).
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
@@ -90,6 +103,7 @@ echo "Registry returned ${count} channel(s)."
 summaries='[]'
 http_failed=0
 lost=0
+feed_failed=0
 malformed=0
 while IFS= read -r channel_id; do
   # Generous timeout: a poll that finds 12 new videos sends each one through
@@ -108,6 +122,9 @@ while IFS= read -r channel_id; do
         <<<"${response}" >/dev/null 2>&1; then
       lost=$((lost + 1))
       echo "WARNING: there was no usable answer for channel ${channel_id} (curl exit code ${curl_status})" >&2
+    elif ! jq -e '.feed == "not-read"' <<<"${response}" >/dev/null 2>&1; then
+      feed_failed=$((feed_failed + 1))
+      echo "WARNING: the site couldn't read the RSS feed of channel ${channel_id}, or didn't say whether it did" >&2
     fi
     continue
   fi
@@ -118,8 +135,8 @@ while IFS= read -r channel_id; do
   # get that high. Real counts are at most about 15.
   if ! summary=$(jq -ces '
     def count: type == "number" and . >= 0 and . <= 1000000 and . == floor;
-    if length == 1 and (.[0] | type == "object"
-      and ([.ingested, .skippedExisting, .deferred, .skippedNotFinished, .youtubeFailed, .geminiFailed,
+    if length == 1 and (.[0] | type == "object" and .feed == "ok"
+      and ([.candidates, .ingested, .skippedExisting, .deferred, .skippedNotFinished, .youtubeFailed, .geminiFailed,
             .invalid, .dbFailed, (.skippedQuarantined // 0), (.quotaExhausted // 0)] | all(count))
       and (.ingestedIds | type == "array" and all(type == "string")))
     then .[0] else error("bad shape") end
@@ -129,7 +146,7 @@ while IFS= read -r channel_id; do
     continue
   fi
 
-  echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
+  echo "${channel_id}: $(jq -c '{candidates, ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
   summaries=$(jq -c --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
 done <<<"${channel_ids}"
 
@@ -138,6 +155,7 @@ agg=$(jq -c '
   def total(f): (map(f) | add // 0) | floor;
   {
     channels: length,
+    candidates: total(.candidates),
     ingested: total(.ingested),
     skippedExisting: total(.skippedExisting),
     skippedQuarantined: total(.skippedQuarantined // 0),
@@ -154,12 +172,14 @@ agg=$(jq -c '
 echo "Aggregate: ${agg}"
 echo "HTTP-failed channel polls: ${http_failed} / ${count}"
 echo "Lost poll responses: ${lost} / ${count}"
+echo "RSS feed failures: ${feed_failed} / ${count}"
 echo "Malformed poll responses: ${malformed} / ${count}"
 ingested_ids=$(jq -r '[.[].ingestedIds[]] | join(", ")' <<<"${summaries}")
 if [[ -n "${ingested_ids}" ]]; then
   echo "Ingested: ${ingested_ids}"
 fi
 
+candidates=$(jq -r '.candidates' <<<"${agg}")
 youtube_failed=$(jq -r '.youtubeFailed' <<<"${agg}")
 gemini_failed=$(jq -r '.geminiFailed' <<<"${agg}")
 quota_exhausted=$(jq -r '.quotaExhausted' <<<"${agg}")
@@ -200,6 +220,14 @@ if (( http_failed >= MAX_HTTP_FAILED )); then
 fi
 if (( lost > 0 )); then
   error "${lost} poll response(s) were lost, so it is unknown whether videos.list failed; check the site's logs for a timeout or crash"
+  fail=1
+fi
+if (( feed_failed > 0 )); then
+  error "${feed_failed} RSS feed(s) couldn't be read, or the site didn't say, so new videos may be missed; check the site's logs for the cause, and that it includes #325"
+  fail=1
+fi
+if (( candidates == 0 )); then
+  error "no RSS feed had any videos (feeds read: $(jq 'length' <<<"${summaries}") of ${count}); the feed format may have changed"
   fail=1
 fi
 if (( malformed > 0 )); then

@@ -2,32 +2,855 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   channelRssUrl,
+  fetchChannelRssVideoIds,
   fetchChannelStats,
   fetchVideoDetails,
   fetchVideoStats,
   isoDurationToMinutes,
   listPlaylistVideoIds,
-  parseRssVideoIds,
+  parseChannelFeed,
 } from './youtube';
 
-describe('parseRssVideoIds', () => {
-  const feed = `<?xml version="1.0"?>
-    <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015">
-      <entry><yt:videoId>aaa111</yt:videoId></entry>
-      <entry><yt:videoId>bbb222</yt:videoId></entry>
-      <entry><yt:videoId>aaa111</yt:videoId></entry>
-    </feed>`;
+// The shape follows Google's push notification example and the fields that public
+// parsers read. These are made up, not copies of real feeds (#325).
+const V1 = 'madeUp-id_1';
+const V2 = 'madeUp-id_2';
+const V3 = 'madeUp-id_3';
+const FEED_CHANNEL = 'UCabcdefghijklmnopqrst-_';
+const OTHER_CHANNEL = 'UCzzzzzzzzzzzzzzzzzzzzzz';
+const entryXml = (id: string, channel = FEED_CHANNEL, text = '') =>
+  `<entry><id>yt:video:${id}</id><yt:videoId>${id}</yt:videoId><yt:channelId>${channel}</yt:channelId><title>${text}</title></entry>`;
+const selfLink = (channel: string) =>
+  `<link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=${channel}"/>`;
+const authorXml = (channel: string) =>
+  `<author><name>Name</name><uri>https://www.youtube.com/channel/${channel}</uri></author>`;
+const alternateLink = (channel: string) =>
+  `<link rel="alternate" href="https://www.youtube.com/channel/${channel}"/>`;
+// The same XML declaration and root tag as the real feeds.
+const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>';
+const NAMESPACES =
+  'xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom"';
+const feedXml = (...parts: string[]) =>
+  `${XML_DECLARATION}\n<feed ${NAMESPACES}>${parts.join('\n')}</feed>\n`;
+const channelId = (channel: string) => `<yt:channelId>${channel}</yt:channelId>`;
+const header = `${selfLink(FEED_CHANNEL)}<id>yt:channel:${FEED_CHANNEL}</id><yt:channelId>${FEED_CHANNEL}</yt:channelId><title>Name</title>${authorXml(FEED_CHANNEL)}`;
+const goodFeed = feedXml(header, entryXml(V1), entryXml(V2));
 
-  it('extracts ids in feed order', () => {
-    expect(parseRssVideoIds(feed)).toEqual(['aaa111', 'bbb222']);
+// Laid out like six real feeds read in November 2026. The header's own ids have no UC.
+const realisticEntry = (id: string, channel = FEED_CHANNEL) => ` <entry>
+  <id>yt:video:${id}</id>
+  <yt:videoId>${id}</yt:videoId>
+  <yt:channelId>${channel}</yt:channelId>
+  <title>Made-up stream ${id}</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=${id}"/>
+  <author>
+   <name>Made-up channel</name>
+   <uri>https://www.youtube.com/channel/${channel}</uri>
+  </author>
+  <published>2026-01-02T03:04:05+00:00</published>
+  <updated>2026-01-02T04:05:06+00:00</updated>
+  <media:group>
+   <media:title>Made-up stream ${id}</media:title>
+   <media:content url="https://www.youtube.com/v/${id}?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/${id}/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Guest: https://www.youtube.com/channel/${OTHER_CHANNEL}
+&lt;entry&gt; &amp; more</media:description>
+   <media:community>
+    <media:starRating count="84" average="5.00" min="1" max="5"/>
+    <media:statistics views="0"/>
+   </media:community>
+  </media:group>
+ </entry>`;
+const realisticFeed = (...entries: string[]) => `${XML_DECLARATION}
+<feed ${NAMESPACES}>
+ ${selfLink(FEED_CHANNEL)}
+ <id>yt:channel:${FEED_CHANNEL.slice(2)}</id>
+ <yt:channelId>${FEED_CHANNEL.slice(2)}</yt:channelId>
+ <title>Made-up channel</title>
+ ${alternateLink(FEED_CHANNEL)}
+ <author>
+  <name>Made-up channel</name>
+  <uri>https://www.youtube.com/channel/${FEED_CHANNEL}</uri>
+ </author>
+ <published>2020-01-02T03:04:05+00:00</published>
+${entries.join('\n')}
+</feed>
+`;
+
+describe('parseChannelFeed (#325)', () => {
+  it('returns the ids in feed order', () => {
+    expect(parseChannelFeed(goodFeed, FEED_CHANNEL)).toEqual([V1, V2]);
   });
 
-  it('de-duplicates repeated ids', () => {
-    expect(parseRssVideoIds(feed)).toHaveLength(2);
+  it('reads a feed laid out like the real ones, but only for its own channel', () => {
+    const xml = realisticFeed(
+      realisticEntry(V2),
+      realisticEntry(V3, OTHER_CHANNEL),
+      realisticEntry(V1),
+    );
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([V2, V3, V1]);
+    expect(parseChannelFeed(realisticFeed(), FEED_CHANNEL)).toEqual([]);
+    expect(() => parseChannelFeed(xml, OTHER_CHANNEL)).toThrow(/not for channel/);
   });
 
-  it('returns [] when there are no entries', () => {
-    expect(parseRssVideoIds('<feed></feed>')).toEqual([]);
+  // Each of these fields is enough to say whose feed it is, even with no entries.
+  const idFields: [string, (channel: string) => string][] = [
+    ['channel id', (channel) => `<yt:channelId>${channel}</yt:channelId>`],
+    ['channel id without UC', (channel) => `<yt:channelId>${channel.slice(2)}</yt:channelId>`],
+    ['feed id', (channel) => `<id>yt:channel:${channel}</id>`],
+    ['feed id without UC', (channel) => `<id>yt:channel:${channel.slice(2)}</id>`],
+    ['author link', authorXml],
+    ['alternate link', alternateLink],
+    ['alternate link in single quotes', (channel) => alternateLink(channel).replaceAll('"', "'")],
+  ];
+  const self = selfLink(FEED_CHANNEL);
+
+  it.each(idFields)('lets the %s decide, not the self link or the entries', (_, field) => {
+    const other = field(OTHER_CHANNEL);
+    for (const xml of [
+      feedXml(self, other),
+      feedXml(other, self),
+      feedXml(self, other, entryXml(V1)),
+    ]) {
+      expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+    }
+    const own = feedXml(selfLink(OTHER_CHANNEL), field(FEED_CHANNEL), entryXml(V1, OTHER_CHANNEL));
+    expect(parseChannelFeed(own, FEED_CHANNEL)).toEqual([V1]);
+    expect(parseChannelFeed(feedXml(field(FEED_CHANNEL)), FEED_CHANNEL)).toEqual([]);
+  });
+
+  it("rejects another channel's empty feed whose self link repeats the request", () => {
+    const xml = feedXml(
+      self,
+      `<id>yt:channel:${OTHER_CHANNEL}</id><yt:channelId>${OTHER_CHANNEL}</yt:channelId>`,
+      alternateLink(OTHER_CHANNEL),
+      authorXml(OTHER_CHANNEL),
+    );
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+  });
+
+  it('rejects a header whose ids disagree', () => {
+    const xml = feedXml(self, authorXml(FEED_CHANNEL), alternateLink(OTHER_CHANNEL));
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+  });
+
+  // Anyone can choose their own title and name, so these never say whose feed it is.
+  it.each([
+    ['an id', (channel: string) => channel],
+    ['an id without UC', (channel: string) => channel.slice(2)],
+    ['a channel URL', (channel: string) => `https://www.youtube.com/channel/${channel}`],
+    ['a feed id', (channel: string) => `yt:channel:${channel}`],
+  ])('ignores a title and an author name that look like %s', (_, text) => {
+    const named = (channel: string) =>
+      `<title>${text(channel)}</title><author><name>${text(channel)}</name><uri></uri></author>`;
+    const id = (channel: string) => `<yt:channelId>${channel}</yt:channelId>`;
+
+    const own = feedXml(named(OTHER_CHANNEL), id(FEED_CHANNEL));
+    expect(parseChannelFeed(own, FEED_CHANNEL)).toEqual([]);
+    expect(parseChannelFeed(feedXml(self, named(OTHER_CHANNEL)), FEED_CHANNEL)).toEqual([]);
+    for (const xml of [
+      feedXml(named(FEED_CHANNEL), id(OTHER_CHANNEL)),
+      feedXml(named(FEED_CHANNEL), entryXml(V1, OTHER_CHANNEL)),
+      feedXml(named(FEED_CHANNEL)),
+    ]) {
+      expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+    }
+  });
+
+  it('ignores empty ids, and then uses the entries, or the self link if there are none', () => {
+    const empty =
+      '<id>yt:channel:</id><yt:channelId> </yt:channelId><author><uri></uri></author>' +
+      '<link rel="alternate" href="https://www.youtube.com/channel/"/>';
+    expect(parseChannelFeed(feedXml(self, empty), FEED_CHANNEL)).toEqual([]);
+    expect(parseChannelFeed(feedXml(empty, entryXml(V1)), FEED_CHANNEL)).toEqual([V1]);
+    for (const xml of [
+      feedXml(empty),
+      feedXml(selfLink(OTHER_CHANNEL), empty),
+      feedXml(self, empty, entryXml(V1, OTHER_CHANNEL)),
+      feedXml(self, empty, entryXml(V1), entryXml(V2, OTHER_CHANNEL)),
+    ]) {
+      expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+    }
+  });
+
+  // No timer can stop a slow regex. Links, entries and closing tags first used to take
+  // seconds. The sizes keep those three well over the limit if they get slow again, and
+  // a slow machine still has plenty of time, because they now take milliseconds.
+  const fill = (text: string, size = 400_000) => text.repeat(Math.ceil(size / text.length));
+  const id = `<yt:channelId>${FEED_CHANNEL}</yt:channelId>`;
+  it.each([
+    ['unclosed links', feedXml(id, fill('<link ')), false],
+    ['a link with no end and many hrefs', feedXml(self, '<link ', fill('href="a" ')), false],
+    ['a link with many hrefs', feedXml(self, '<link ', fill('href="a" '), '/>'), false],
+    ['spaces in a link', feedXml(id, '<link', fill(' '), '<'), false],
+    ['nested tags', feedXml(id, fill('<a>'), fill('</a>')), false],
+    ['text with no tags', feedXml(id, `<title>${fill('a > b ')}</title>`), true],
+    ['empty elements', feedXml(id, fill('<title></title>')), true],
+    ['unclosed entries', feedXml(id, fill('<entry>', 1_500_000)), false],
+    [
+      'closing tags before opening tags',
+      // The same number of each, so comparing the counts wouldn't be enough.
+      feedXml(id, '</entry>'.repeat(250_000), '<entry>'.repeat(250_000)),
+      false,
+    ],
+    ['unclosed closing tags', feedXml(id, '<entry>', fill('</entry ')), false],
+    ['unclosed video ids', feedXml(id, '<entry>', fill('<yt:videoId>'), '</entry>'), false],
+    ['unclosed channel ids', feedXml(self, fill('<yt:channelId> ')), false],
+    ['a long gap in the last tag', `${feedXml(id).trimEnd().slice(0, -1)}${fill(' ')}`, false],
+  ])('is quick with 400 KB or more of %s', (_, xml, accepted) => {
+    const start = performance.now();
+    if (accepted) expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([]);
+    else expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  it('is quick with thousands of entries', () => {
+    const ids = Array.from({ length: 5_000 }, (_, i) => `v${i}`.padEnd(11, '-'));
+    const xml = feedXml(header, ...ids.map((videoId) => entryXml(videoId)));
+    const start = performance.now();
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual(ids);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  // None of these differences mean that videos are missing.
+  it.each([
+    [
+      'ids without the UC prefix',
+      feedXml(
+        `<id>yt:channel:${FEED_CHANNEL.slice(2)}</id><yt:channelId>${FEED_CHANNEL.slice(2)}</yt:channelId>`,
+        entryXml(V1, OTHER_CHANNEL),
+      ),
+    ],
+    [
+      'an empty channel id, with the id in the author link',
+      feedXml(
+        '<yt:channelId></yt:channelId>',
+        authorXml(FEED_CHANNEL),
+        entryXml(V1, OTHER_CHANNEL),
+      ),
+    ],
+    ['only a self link before its entries', feedXml(selfLink(FEED_CHANNEL), entryXml(V1))],
+    ['an entry from another channel (a collab)', feedXml(header, entryXml(V1, OTHER_CHANNEL))],
+    [
+      'no declaration, single quotes, another order, and spaces in its tags',
+      `\n<feed\n ${NAMESPACES.split(' ').reverse().join('\n ').replaceAll('"', "'").replaceAll('=', ' = ')} >${header}${entryXml(V1)}</feed >\n`,
+    ],
+    ['its header after the entries', feedXml(entryXml(V1), header)],
+    [
+      'escaped tags in a title',
+      feedXml(header, entryXml(V1, FEED_CHANNEL, '&lt;/feed&gt; &lt;entry&gt;')),
+    ],
+  ])('accepts a feed with %s', (_, xml) => {
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([V1]);
+  });
+
+  it.each([
+    ['a full header', feedXml(header)],
+    ['only a self link', feedXml(selfLink(FEED_CHANNEL))],
+  ])('accepts a feed for the channel with no videos and %s', (_, xml) => {
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([]);
+  });
+
+  const secondEntry = goodFeed.indexOf('<entry>', goodFeed.indexOf('</entry>'));
+  it.each([
+    ['nothing', ''],
+    ['an error or consent page', `<!DOCTYPE html><html><body>${FEED_CHANNEL}</body></html>`],
+    ['a page with a feed inside', `<html>${goodFeed}</html>`],
+    ['a page in front of a feed', `<p>Error</p>${goodFeed}`],
+    ['JSON', '{"error":"x"}'],
+    ['an RSS 2.0 feed', `<rss><channel>${header}</channel></rss>`],
+    ['a feed cut off after its header', goodFeed.slice(0, goodFeed.indexOf('<entry>'))],
+    ['a feed cut off between entries', goodFeed.slice(0, secondEntry)],
+    ['a feed cut off inside an entry', goodFeed.slice(0, secondEntry + 30)],
+    ['a feed cut off in its last tag', goodFeed.trimEnd().slice(0, -1)],
+    ['a feed followed by a page', `${goodFeed}<html></html>`],
+    ['an entry that never ends', feedXml(header, '<entry>', entryXml(V1))],
+    ['a last entry that never ends', feedXml(header, entryXml(V1), '<entry>')],
+    ['an entry inside another', feedXml(header, '<entry>', entryXml(V1), '</entry>')],
+    ['an entry that closes itself', feedXml(header, entryXml(V1), '<entry/>')],
+    ['an entry tag with no end', feedXml(header, entryXml(V1), '<entry ')],
+    ['an entry without a video id', feedXml(header, entryXml(V1), '<entry><id>x</id></entry>')],
+    [
+      'an entry with an empty video id',
+      feedXml(header, '<entry><yt:videoId></yt:videoId></entry>'),
+    ],
+    ['no channel', feedXml('<title>Name</title>')],
+    [
+      "another channel's feed that mentions this one in a title",
+      feedXml(
+        header.replaceAll(FEED_CHANNEL, OTHER_CHANNEL),
+        entryXml(V1, OTHER_CHANNEL, `https://www.youtube.com/channel/${FEED_CHANNEL}`),
+      ),
+    ],
+    [
+      "another channel's feed with one shared video, and a self link for this one",
+      feedXml(
+        selfLink(FEED_CHANNEL),
+        authorXml(OTHER_CHANNEL),
+        entryXml(V1),
+        entryXml(V2, OTHER_CHANNEL),
+      ),
+    ],
+    ["another channel's empty feed", feedXml(header.replaceAll(FEED_CHANNEL, OTHER_CHANNEL))],
+  ])('rejects %s', (_, xml) => {
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+});
+
+// Anything the reader doesn't recognise must fail, never pass as fewer videos (#325).
+describe('parseChannelFeed only accepts the structure it knows (#325)', () => {
+  const link = (attributes: string) => `<link ${attributes}/>`;
+  const feedUrl = (channel: string) =>
+    `http://www.youtube.com/feeds/videos.xml?channel_id=${channel}`;
+  const entryWith = (fields: string) => `<entry>${fields}${channelId(FEED_CHANNEL)}</entry>`;
+  const atomEntry = `<atom:entry><atom:id>yt:video:${V2}</atom:id></atom:entry>`;
+
+  it('returns each id once when two entries have the same one', () => {
+    const xml = feedXml(header, entryXml(V1), entryXml(V2), entryXml(V1));
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([V1, V2]);
+  });
+
+  it.each([
+    ['tags', '&lt;entry&gt;&lt;/entry&gt; &lt;atom:entry/&gt; &lt;/feed&gt;'],
+    ['a video id', `&lt;yt:videoId&gt;${V2}&lt;/yt:videoId&gt; yt:video:${V2}`],
+    ['only a video entry id', `yt:video:${V2}`],
+    ['a comment, CDATA and a DOCTYPE', '&lt;!-- x --&gt; &lt;![CDATA[x]]&gt; &lt;!DOCTYPE x&gt;'],
+    ['a link', `&lt;link rel="alternate" href='https://www.youtube.com/channel/B'/>`],
+  ])('accepts titles, names and descriptions that look like %s', (_, text) => {
+    const xml = feedXml(
+      header.replaceAll('>Name<', `>${text}<`),
+      entryXml(V1, FEED_CHANNEL, text).replace(
+        '</entry>',
+        `<media:group><media:description>${text}</media:description></media:group></entry>`,
+      ),
+    );
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([V1]);
+  });
+
+  const good = feedXml(header, entryXml(V1));
+  it.each([
+    // Video ids outside an entry.
+    ['a video id in a comment', feedXml(header, `<!-- <yt:videoId>${V1}</yt:videoId> -->`)],
+    ['a video id in the header', feedXml(header, `<yt:videoId>${V1}</yt:videoId>`)],
+    [
+      'a video id deeper in an entry',
+      good.replace('</entry>', `<media:group><yt:videoId>${V2}</yt:videoId></media:group></entry>`),
+    ],
+    [
+      'a video id with another prefix',
+      good.replace('</entry>', `<media:videoId>${V2}</media:videoId></entry>`),
+    ],
+    // Anything that starts with <!, and processing instructions.
+    ['a comment', feedXml(header, '<!-- x -->', entryXml(V1))],
+    ['a comment before the feed', `<!-- x -->${good}`],
+    ['a comment after the feed', `${good}<!-- x -->`],
+    ['CDATA', feedXml(header, entryXml(V1, FEED_CHANNEL, '<![CDATA[x]]>'))],
+    ['a DOCTYPE', good.replace('<feed', '<!DOCTYPE feed>\n<feed')],
+    ['a processing instruction', good.replace('<feed', '<?x y?>\n<feed')],
+    // Entries that are damaged or renamed.
+    ['only a stray closing entry tag', feedXml(header, '</entry>')],
+    ['a stray closing entry tag after an entry', feedXml(header, entryXml(V1), '</entry>')],
+    ['one renamed entry', feedXml(header, entryXml(V1), atomEntry)],
+    ['only a renamed entry', feedXml(header, atomEntry)],
+    ['a stray closing tag of a renamed entry', feedXml(header, entryXml(V1), '</atom:entry>')],
+    ['a renamed entry that closes itself', feedXml(header, entryXml(V1), '<atom:entry/>')],
+    [
+      'a renamed entry in an entry',
+      good.replace('</entry>', '<media:entry></media:entry></entry>'),
+    ],
+    ['a wrapped entry', feedXml(header, `<entries>${entryXml(V1)}</entries>`)],
+    ['an entry in the author', good.replace('</author>', `${entryXml(V2)}</author>`)],
+    ['an entry with attributes', good.replace('<entry>', '<entry a="b">')],
+    ['an entry with a new name', feedXml(header, entryXml(V1), `<item><id>${V2}</id></item>`)],
+    [
+      "another video's id inside an entry",
+      good.replace(
+        '</entry>',
+        `<media:group><media:id>yt:video:${V2}</media:id></media:group></entry>`,
+      ),
+    ],
+    // Each entry needs exactly one valid id, and its <id> must agree.
+    [
+      'two video ids in an entry',
+      good.replace('<yt:videoId>', `<yt:videoId>${V2}</yt:videoId><yt:videoId>`),
+    ],
+    [
+      'the same video id twice in an entry',
+      good.replace('<yt:videoId>', `<yt:videoId>${V1}</yt:videoId><yt:videoId>`),
+    ],
+    ...['short', `${V1}x`, 'madeUp.id.1', 'madeUp id 1', '&#109;adeUp-id_1'].map(
+      (id): [string, string] => [`"${id}" as a video id`, feedXml(header, entryXml(id))],
+    ),
+    // Its <id> is fine, so only the <yt:videoId> check can reject it.
+    [
+      'an escaped <yt:videoId>',
+      feedXml(header, entryXml(V1).replace(`>${V1}<`, '>&#109;adeUp-id_1<')),
+    ],
+    ['a tag in a video id', feedXml(header, entryXml(V1).replace(`>${V1}<`, `><b>${V1}</b><`))],
+    ['an entry without its <id>', feedXml(header, entryWith(`<yt:videoId>${V1}</yt:videoId>`))],
+    [
+      'an entry whose <id> is for another video',
+      feedXml(header, entryXml(V1).replace(`yt:video:${V1}`, `yt:video:${V2}`)),
+    ],
+    [
+      'an entry with two <id>s',
+      feedXml(header, entryXml(V1).replace('<entry>', '<entry><id>other</id>')),
+    ],
+    // Broken XML.
+    ['tags in the wrong order', good.replace('</title></entry>', '</entry></title>')],
+    ['a closing tag with an attribute', good.replace('</entry>', '</entry a="b">')],
+    ['an attribute without quotes', feedXml(header, '<link rel=self/>')],
+    ['a tag that never ends', good.replace('<title>', '<title')],
+    ['a closing tag that also closes itself', good.replace('</entry>', '</entry/>')],
+    ['two feeds', `${good}${good.replace(/^.*\n/, '')}`],
+    ['text before the feed', `Warning ${good}`],
+    ['text before a feed with no declaration', `Warning ${good.replace(/^.*\n/, '')}`],
+    ['text after a tag that closes itself', feedXml(header, '<title/>Warning', entryXml(V1))],
+    ['text after the feed', `${good}Warning`],
+    ['text between entries', feedXml(header, entryXml(V1), 'Warning', entryXml(V2))],
+    ['text in an entry', good.replace('<entry>', '<entry>Warning')],
+    ['very deep tags', good.replace('</entry>', `${'<a>'.repeat(20)}${'</a>'.repeat(20)}</entry>`)],
+    // The header.
+    ['an unknown header field', feedXml(header, '<x>1</x>')],
+    [
+      'an author field with another prefix',
+      good.replace('</author>', '<yt:uri>x</yt:uri></author>'),
+    ],
+    ['a feed id that is not a channel', feedXml(header, '<id>tag:example</id>')],
+    [
+      'an author URL that is not a channel',
+      feedXml(header, '<author><uri>https://x/</uri></author>'),
+    ],
+    ['a feed inside another root', `<a ${NAMESPACES}><feed>${header}</feed></a>`],
+    ['a root with a prefix', good.replace('<feed', '<yt:feed').replace('</feed>', '</yt:feed>')],
+  ])('rejects %s', (_, xml) => {
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  const otherUrl = `https://www.youtube.com/channel/${OTHER_CHANNEL}`;
+  it.each([
+    ['spaces around =', link(`rel="alternate" href = "${otherUrl}"`)],
+    ['new lines around =', link(`rel\n=\n"alternate" href\n=\n"${otherUrl}"`)],
+    ['single quotes', link(`rel = 'alternate' href = '${otherUrl}'`)],
+    ['href first', link(`href="${otherUrl}" rel="alternate"`)],
+    ['other attributes between', link(`type="a" href="${otherUrl}" title=">" rel="alternate"`)],
+    ['an opening and a closing tag', `<link rel="alternate" href="${otherUrl}"></link>`],
+    ['http', link(`rel="alternate" href="${otherUrl.replace('https', 'http')}"`)],
+    ['attributes on the id', `<yt:channelId a = "b">${OTHER_CHANNEL}</yt:channelId>`],
+    ['an escaped id', '<yt:channelId>&#85;Cabc</yt:channelId>'],
+  ])('never misses a second header id with %s, but accepts its own', (_, field) => {
+    const xml = feedXml(channelId(FEED_CHANNEL), field);
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+    if (field.includes(OTHER_CHANNEL)) {
+      const own = xml.replace(OTHER_CHANNEL, FEED_CHANNEL);
+      expect(parseChannelFeed(own, FEED_CHANNEL)).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['has no rel', `href="https://www.youtube.com/channel/${FEED_CHANNEL}"`],
+    ['has an unknown rel', `rel="related" href="https://www.youtube.com/channel/${FEED_CHANNEL}"`],
+    ['has no href', 'rel="alternate"'],
+    ['is not a channel URL', 'rel="alternate" href="https://www.youtube.com/@name"'],
+    ['is on another site', `rel="alternate" href="https://x/channel/${FEED_CHANNEL}"`],
+  ])('rejects a header link that %s', (_, attributes) => {
+    const xml = feedXml(channelId(FEED_CHANNEL), link(attributes));
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it('rejects a link that repeats an attribute, even if its last value is right', () => {
+    const own = `https://www.youtube.com/channel/${FEED_CHANNEL}`;
+    const xml = feedXml(link(`rel="alternate" href="${otherUrl}" href="${own}"`));
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it.each([
+    ['http', `rel="self" href="${feedUrl(FEED_CHANNEL)}"`],
+    ['https', `rel="self" href="${feedUrl(FEED_CHANNEL).replace('http', 'https')}"`],
+    ['another order, spaces and quotes', `href = '${feedUrl(FEED_CHANNEL)}' rel = 'self'`],
+  ])('accepts a real self link as the last resort: %s', (_, attributes) => {
+    expect(parseChannelFeed(feedXml(link(attributes)), FEED_CHANNEL)).toEqual([]);
+  });
+
+  it.each([
+    ['related', `rel="related" href="?channel_id=${FEED_CHANNEL}"`],
+    ['related, with the feed URL', `rel="related" href="${feedUrl(FEED_CHANNEL)}"`],
+    ['self, with only the parameter', `rel="self" href="?channel_id=${FEED_CHANNEL}"`],
+    [
+      'self, on another site',
+      `rel="self" href="http://x/feeds/videos.xml?channel_id=${FEED_CHANNEL}"`,
+    ],
+    [
+      'self, with another path',
+      `rel="self" href="http://www.youtube.com/x?channel_id=${FEED_CHANNEL}"`,
+    ],
+    ['self, with another parameter', `rel="self" href="${feedUrl(FEED_CHANNEL)}&amp;a=b"`],
+    ['self, for another channel', `rel="self" href="${feedUrl(OTHER_CHANNEL)}"`],
+    ['self, in another attribute', `rel="self" title="${feedUrl(FEED_CHANNEL)}" href=""`],
+  ])('rejects any other link as the last resort: %s', (_, attributes) => {
+    expect(() => parseChannelFeed(feedXml(link(attributes)), FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it('rejects two self links that disagree', () => {
+    const xml = feedXml(selfLink(FEED_CHANNEL), selfLink(OTHER_CHANNEL));
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+});
+
+// What matters is what the XML means, not only how it's spelled (#325).
+describe('parseChannelFeed only accepts well-formed XML with known namespaces (#325)', () => {
+  const good = feedXml(header, entryXml(V1));
+  const real = realisticFeed(realisticEntry(V1));
+  const ATOM = 'xmlns="http://www.w3.org/2005/Atom"';
+  const ytId = `<yt:channelId xmlns:yt="urn:other">${FEED_CHANNEL}</yt:channelId>`;
+  const inTitle = (text: string) => feedXml(header, entryXml(V1, FEED_CHANNEL, text));
+  const inAttribute = (value: string) =>
+    good.replace('</entry>', `<media:content url="${value}"/></entry>`);
+  const onTitle = (attributes: string) => good.replace('<title>', `<title ${attributes}>`);
+  const inEntry = (fields: string) => good.replace('</entry>', `${fields}</entry>`);
+
+  it('accepts the feeds that these tests change', () => {
+    expect(parseChannelFeed(real, FEED_CHANNEL)).toEqual([V1]);
+    for (const xml of [
+      good,
+      inTitle('x'),
+      inAttribute('x'),
+      onTitle('a="1" b="1"'),
+      inEntry('<media:x yt:a="1" media:a="1"><new-field_1.2/></media:x>'),
+    ]) {
+      expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([V1]);
+    }
+  });
+
+  it.each([
+    ['another default namespace', real.replace(ATOM, 'xmlns="urn:other"')],
+    ['yt declared again in the header', feedXml(ytId, entryXml(V1, OTHER_CHANNEL))],
+    [
+      'yt declared again in an entry',
+      feedXml(entryXml(V1).replace(/<yt:channelId>.*<\/yt:channelId>/, ytId)),
+    ],
+    [
+      'a default namespace on the self link',
+      feedXml(selfLink(FEED_CHANNEL).replace('<link', '<link xmlns="urn:other"')),
+    ],
+    ['no default namespace', real.replace(` ${ATOM}`, '')],
+    ['an empty default namespace', real.replace(ATOM, 'xmlns=""')],
+    ['another yt namespace', real.replace('schemas/2015', 'schemas/2016')],
+    ['another media namespace', real.replace('yahoo.com/mrss/', 'yahoo.com/mrss')],
+    ['no yt namespace', real.replace(/xmlns:yt="[^"]*" /, '')],
+    ['no media namespace', real.replace(/xmlns:media="[^"]*" /, '')],
+    [
+      'yt and media swapped',
+      real
+        .replace('xmlns:yt', 'xmlns:x')
+        .replace('xmlns:media', 'xmlns:yt')
+        .replace('xmlns:x', 'xmlns:media'),
+    ],
+    ['a namespace with a space', real.replace('2005/Atom"', '2005/Atom "')],
+    ['an escaped namespace', real.replace('2005/Atom"', '2005/&#65;tom"')],
+    ['one more namespace', real.replace(ATOM, `${ATOM} xmlns:atom="http://www.w3.org/2005/Atom"`)],
+    ['another attribute on the root', real.replace(ATOM, `${ATOM} a="b"`)],
+    ['xml:lang on the root', real.replace(ATOM, `${ATOM} xml:lang="en"`)],
+    ['a namespace twice on the root', real.replace(ATOM, `${ATOM} ${ATOM}`)],
+    ['the same default namespace again', onTitle(ATOM)],
+    ['the same yt namespace again', onTitle('xmlns:yt="http://www.youtube.com/xml/schemas/2015"')],
+    ['a new namespace inside an entry', inEntry('<media:x xmlns:a="urn:a"/>')],
+    ['an undeclared prefix inside an entry', inEntry('<a:x/>')],
+    ['an undeclared prefix on an attribute', inEntry('<media:x a:b="c"/>')],
+    ['the xml prefix on an element', inEntry('<xml:x/>')],
+    ['the xml prefix on an attribute', onTitle('xml:base="https://x/"')],
+    ['the xmlns prefix on an element', inEntry('<xmlns:x/>')],
+    ['a prefix in capitals', inEntry('<YT:x/>')],
+  ])('rejects %s', (_, xml) => {
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it('rejects the review example with two problems', () => {
+    const xml = feedXml(header, '<title a="1" a="2">&unknown;</title>', entryXml(V1));
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it.each([
+    ['an attribute twice in the header', onTitle('a="1" a="2"')],
+    ['an attribute twice with the same value', onTitle(`a="1" b="1" a='1'`)],
+    ['an attribute twice in an entry', inEntry('<media:x><media:y url="1" url="2"/></media:x>')],
+    ['two colons in a name', inEntry('<yt:a:b/>')],
+    ['a name that ends with a colon', inEntry('<yt:/>')],
+    ['a name that starts with a colon', inEntry('<:yt/>')],
+    ['a name that starts with a number after its prefix', inEntry('<yt:1/>')],
+    ['an attribute name that starts with a number', onTitle('1="a"')],
+    ['an attribute name with two colons', onTitle('yt:a:b="c"')],
+    ['attributes without a space between them', onTitle('a="1"b="2"')],
+    // Only space, tab, CR and LF are spaces in XML, but not in JavaScript.
+    ...['\u00a0', '\u2028', '\u3000', '\ufeff'].flatMap((space): [string, string][] => {
+      const code = `U+${space.charCodeAt(0).toString(16)}`;
+      return [
+        [`${code} in a tag`, good.replace('<entry>', `<entry${space}>`)],
+        [`${code} before an attribute`, good.replace('<title>', `<title${space}a="b">`)],
+        [`${code} around =`, onTitle(`a${space}=${space}"b"`)],
+        [`${code} between entries`, good.replace('<entry>', `${space}<entry>`)],
+        [`${code} after the feed`, `${good}${space}`],
+        [`${code} before the feed`, `${space}${good.replace(/^.*\n/, '')}`],
+        [`${code} in a video id`, good.replaceAll(V1, `${V1}${space}`)],
+        [`${code} as a channel id`, feedXml(channelId(space), entryXml(V1))],
+      ];
+    }),
+  ])('rejects %s', (_, xml) => {
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  // Nothing is trimmed or unescaped, so ids with either are rejected, not misread.
+  const alternate = `href="https://www.youtube.com/channel/${FEED_CHANNEL}"`;
+  it.each([
+    ['spaces around a channel id', feedXml(channelId(`\n ${FEED_CHANNEL}\n`))],
+    ['spaces around a video id', good.replace(`>${V1}<`, `> ${V1} <`)],
+    ['spaces around an <id>', good.replace(`yt:video:${V1}`, ` yt:video:${V1}`)],
+    ['a space in rel="self"', feedXml(selfLink(FEED_CHANNEL).replace('"self"', '" self"'))],
+    ['a space in a self URL', feedXml(selfLink(FEED_CHANNEL).replace('"http:', '" http:'))],
+    ['a space in rel="alternate"', feedXml(`<link rel="alternate " ${alternate}/>`)],
+    [
+      'a space in an alternate URL',
+      feedXml(`<link rel="alternate" ${alternate.replace('="', '=" ')}/>`),
+    ],
+    ['an escaped rel', feedXml(`<link rel="&#97;lternate" ${alternate}/>`)],
+    [
+      'an escaped alternate URL',
+      feedXml(`<link rel="alternate" ${alternate.replace('/channel', '&#47;channel')}/>`),
+    ],
+    [
+      "another video's escaped <id> in an entry",
+      inEntry(`<media:id>yt&#58;video:${V2}</media:id>`),
+    ],
+    ["another video's <id> after a space", inEntry(`<media:id>\n yt:video:${V2}</media:id>`)],
+  ])('rejects %s', (_, xml) => {
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it.each([
+    ['the five predefined entities', '&amp; &lt; &gt; &quot; &apos;'],
+    [
+      'numeric references',
+      '&#9; &#10; &#xD; &#32; &#x1F600; &#x1f600; &#128512; &#x10FFFF; &#0065;',
+    ],
+    ['references to the limits', '&#xD7FF; &#xE000; &#xFFFD; &#x10000;'],
+    ['double escapes', '&amp;nbsp; &amp;#0; &amp;unknown;'],
+    [
+      'emoji, Japanese and other text',
+      '【歌枠】👨‍👩‍👧 𠮷野家 がｶﾞ ♪ ～ é \u00a0 \u3000 \u200b \ufffd',
+    ],
+    ['tabs and new lines', 'a\tb\nc\r\nd'],
+    ['a lone > and brackets', 'a > b ]] > c ]]&gt; d'],
+  ])('accepts %s in titles and attributes', (_, text) => {
+    expect(parseChannelFeed(inTitle(text), FEED_CHANNEL)).toEqual([V1]);
+    expect(parseChannelFeed(inAttribute(text), FEED_CHANNEL)).toEqual([V1]);
+  });
+
+  it.each([
+    ['an unknown entity', '&unknown;'],
+    ['an HTML entity', '&nbsp;'],
+    ['an entity in capitals', '&AMP;'],
+    ['a lone &', 'a & b'],
+    ['an & at the end', 'a &'],
+    ['an unfinished entity', '&amp'],
+    ['an unfinished entity before a good one', '&am&amp;'],
+    ['a URL with an unescaped &', 'https://x/?a=b&amp;c&d=e'],
+    ['an empty reference', '&;'],
+    ['an empty decimal reference', '&#;'],
+    ['an empty hex reference', '&#x;'],
+    ['a capital X in a hex reference', '&#X41;'],
+    ['hex digits in a decimal reference', '&#4A;'],
+    ['an unfinished numeric reference', '&#65'],
+    ['a negative reference', '&#-65;'],
+    ...[
+      '0',
+      'x0',
+      '8',
+      'xB',
+      'x1F',
+      'xD800',
+      'xDFFF',
+      'xFFFE',
+      'xFFFF',
+      'x110000',
+      '9'.repeat(400),
+      `x${'f'.repeat(400)}`,
+    ].map((code): [string, string] => [`&#${code.slice(0, 12)};`, `&#${code};`]),
+    ...['\0', '\b', '\v', '\f', '\x1b', '\x1f', '\ufffe', '\uffff', '\ud83d', '\ude00'].map(
+      (char): [string, string] => [`raw U+${char.charCodeAt(0).toString(16)}`, `a${char}b`],
+    ),
+  ])('rejects %s in titles and attributes', (_, text) => {
+    expect(() => parseChannelFeed(inTitle(text), FEED_CHANNEL)).toThrow(/feed/);
+    expect(() => parseChannelFeed(inAttribute(text), FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it('rejects ]]> in text, but accepts it in an attribute', () => {
+    expect(() => parseChannelFeed(inTitle('a ]]> b'), FEED_CHANNEL)).toThrow(/feed/);
+    expect(parseChannelFeed(inAttribute('a ]]> b'), FEED_CHANNEL)).toEqual([V1]);
+  });
+
+  const declared = (declaration: string) => good.replace(XML_DECLARATION, declaration);
+  it.each([
+    ['anything else', '<?xml broken?>'],
+    ['no version', '<?xml encoding="UTF-8"?>'],
+    ['another version', '<?xml version="1.1" encoding="UTF-8"?>'],
+    ['another encoding', '<?xml version="1.0" encoding="Shift_JIS"?>'],
+    ['the wrong order', '<?xml encoding="UTF-8" version="1.0"?>'],
+    ['standalone', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'],
+    ['capitals', '<?XML version="1.0" encoding="UTF-8"?>'],
+    ['another target', '<?xml-stylesheet version="1.0" encoding="UTF-8"?>'],
+    ['a space before it', ` ${XML_DECLARATION}`],
+    ['a byte order mark before it', `\ufeff${XML_DECLARATION}`],
+    ['two of them', `${XML_DECLARATION}${XML_DECLARATION}`],
+  ])('rejects an XML declaration with %s', (_, declaration) => {
+    expect(() => parseChannelFeed(declared(declaration), FEED_CHANNEL)).toThrow(/feed/);
+  });
+
+  it('accepts a feed with no XML declaration, which means the same', () => {
+    expect(parseChannelFeed(declared(''), FEED_CHANNEL)).toEqual([V1]);
+  });
+
+  // Entities, attributes and prefixes are bigger, or quadratic code could still pass.
+  const fill = (text: string, size = 400_000) => text.repeat(Math.ceil(size / text.length));
+  const manyNames = Array.from({ length: 100_000 }, (_, i) => `yt:a${i}="&amp;"`).join(' ');
+  it.each([
+    ['entities', inTitle(fill('&amp;&#x1F600;', 1_500_000)), true],
+    ['lone &s', inTitle(fill('&')), false],
+    ['unfinished references', inTitle(fill('&#1')), false],
+    ['one long decimal reference', inTitle(`&#${fill('9')}`), false],
+    ['one long hex reference', inTitle(`&#x${fill('f')};`), false],
+    ['one long reference of zeros', inTitle(`&#${fill('0')}65;`), true],
+    ['different attributes', onTitle(manyNames), true],
+    ['different attributes, then a repeat', onTitle(`${manyNames} yt:a0="1"`), false],
+    ['prefixes', inEntry(fill('<media:x yt:a="1"/>', 1_500_000)), true],
+    ['colons in a name', inEntry(`<yt${fill(':a')}/>`), false],
+    ['closing brackets', inTitle(fill(']]')), true],
+    ['spaces inside text', inTitle(`a${fill(' ')}b`), true],
+    ['spaces between tags', inEntry(fill(' \n')), true],
+    ['emoji', inTitle(fill('👨‍👩‍👧')), true],
+  ])('is quick with 400 KB or more of %s', (_, xml, accepted) => {
+    const start = performance.now();
+    if (accepted) expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([V1]);
+    else expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+});
+
+describe('fetchChannelRssVideoIds (#325)', () => {
+  const never = () => new Promise<never>(() => {});
+  const ok = (text = goodFeed) => ({ ok: true, text: async () => text });
+  const httpError = (status: number) => ({ ok: false, status, statusText: 'x' });
+
+  /** Run it to the end, and say how long it took and what it left behind. */
+  async function read(fetchMock: ReturnType<typeof vi.fn>) {
+    vi.stubGlobal('fetch', fetchMock);
+    const start = Date.now();
+    let ms = -1;
+    let timers = -1;
+    const settled = fetchChannelRssVideoIds(FEED_CHANNEL)
+      .then(
+        (ids) => ({ ids, error: undefined }),
+        (error: Error) => ({ ids: undefined, error: error.message }),
+      )
+      .finally(() => {
+        ms = Date.now() - start;
+        timers = vi.getTimerCount();
+      });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ms).toBeGreaterThanOrEqual(0); // It finished.
+    return { ...(await settled), ms, timers, tries: fetchMock.mock.calls.length };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reads a good feed once', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok());
+    expect(await read(fetchMock)).toMatchObject({ ids: [V1, V2], tries: 1, timers: 0 });
+    expect(fetchMock.mock.calls[0][0]).toBe(channelRssUrl(FEED_CHANNEL));
+  });
+
+  // Active channels are reported to get 404s now and then.
+  it.each([
+    ['a 404', async () => httpError(404)],
+    ['a 500', async () => httpError(500)],
+    ['a network error', async () => Promise.reject(new Error('network down'))],
+    ['a broken feed', async () => ok('<html></html>')],
+    ['no response', never],
+    ['a body that never finishes', async () => ({ ok: true, text: never })],
+  ])('recovers when one try gets %s', async (_, respond) => {
+    const fetchMock = vi.fn().mockImplementationOnce(respond).mockResolvedValue(ok());
+    expect(await read(fetchMock)).toMatchObject({ ids: [V1, V2], tries: 2, timers: 0 });
+  });
+
+  it.each([
+    ['a 404', 3, async () => httpError(404)],
+    ['a 503', 3, async () => httpError(503)],
+    ['a 403', 1, async () => httpError(403)],
+    ['a 429', 1, async () => httpError(429)],
+    ['a broken feed', 3, async () => ok('<html></html>')],
+  ])('gives up on %s after %i tries', async (_, tries, respond) => {
+    const result = await read(vi.fn().mockImplementation(respond));
+    expect(result).toMatchObject({ tries, timers: 0, error: expect.any(String) });
+    expect(result.ms).toBeLessThan(2_500);
+  });
+
+  // An unread body can keep its connection open.
+  it.each([
+    ['works', async () => {}],
+    ['fails', async () => Promise.reject(new Error('cancel failed'))],
+    ['never finishes', never],
+    [
+      'throws',
+      () => {
+        throw new Error('cancel threw');
+      },
+    ],
+  ])('cancels the body of each HTTP error, and carries on if that %s', async (_, respond) => {
+    const cancel = vi.fn(respond);
+    const failed = { ...httpError(404), body: { cancel } };
+    const fetchMock = vi.fn().mockResolvedValueOnce(failed).mockResolvedValue(ok());
+    expect(await read(fetchMock)).toMatchObject({ ids: [V1, V2], tries: 2, timers: 0 });
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    const result = await read(vi.fn().mockResolvedValue(failed));
+    expect(result).toMatchObject({ tries: 3, timers: 0, error: expect.stringContaining('404') });
+    expect(result.ms).toBeLessThan(2_500);
+    expect(cancel).toHaveBeenCalledTimes(4);
+  });
+
+  it('cancels the body of an HTTP error that it does not retry', async () => {
+    const cancel = vi.fn(async () => {});
+    const failed = { ...httpError(403), body: { cancel } };
+    expect(await read(vi.fn().mockResolvedValue(failed))).toMatchObject({ tries: 1 });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['there is no response', never],
+    ['the body never finishes', async () => ({ ok: true, text: never })],
+  ])('gives up after 15 seconds in total when %s', async (_, respond) => {
+    const stoppedAfter: number[] = [];
+    const fetchMock = vi.fn().mockImplementation((_url, { signal }: { signal: AbortSignal }) => {
+      const start = Date.now();
+      signal.addEventListener('abort', () => stoppedAfter.push(Date.now() - start));
+      return respond();
+    });
+    const result = await read(fetchMock);
+    expect(result).toMatchObject({ tries: 3, timers: 0, error: 'gave up after 15000ms' });
+    expect(result.ms).toBe(15_000);
+    // The total stops the third try early, because the waits used some of its time.
+    expect(stoppedAfter).toEqual([5_000, 5_000, expect.any(Number)]);
+    expect(stoppedAfter[2]).toBeGreaterThanOrEqual(3_000);
+    expect(stoppedAfter[2]).toBeLessThan(5_000);
+    for (const [, init] of fetchMock.mock.calls) expect(init.signal.aborted).toBe(true);
   });
 });
 

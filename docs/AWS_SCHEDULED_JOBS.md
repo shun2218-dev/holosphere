@@ -17,7 +17,9 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > - **Metrics and analytics** are approved.
 > - **Incremental ingest** is approved **on AWS only**, and **only once the fixes for both
 >   #308 and #323 are live in production**. Until then, don't test it on AWS, and keep it
->   off on AWS and GitHub. Read §8 first: turning it on doesn't fill every gap.
+>   off on AWS and GitHub. **Its AWS schedule must also stay off until the #325 fix is live
+>   in production.** The test run doesn't have to wait for #325. Read §8 first: turning it
+>   on doesn't fill every gap.
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
@@ -41,7 +43,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 | --- | --- | --- | --- | --- |
 | `metrics` — **approved** | 00:00 and 12:00 | 30 min | `refresh-metrics.yml` | `POSTGRES_URL`, `YOUTUBE_API_KEY` |
 | `analytics` — **approved** | 00:30 daily | 45 min (30 on GitHub) | `refresh-analytics.yml` | `POSTGRES_URL`, `INGEST_API_KEY` |
-| `incremental-ingest` — **approved after #308 and #323** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
+| `incremental-ingest` — **approved after #308 and #323; its schedule also waits for #325** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
 | `catchup` | Monday 18:00 | 300 min | `catchup-sweep.yml` (without its liveness check) | `POSTGRES_URL`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY` |
 | `normalize` | Sunday 02:00 | 30 min | `normalize-tags.yml` | `POSTGRES_URL` |
 
@@ -53,12 +55,14 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
   response is malformed, it polls the other channels first, then fails. The GitHub
   workflow stops and fails if a **successful** response is empty or isn't JSON (an HTTP
-  error only counts towards its limit of five). If it's JSON but not an object, or `ingestedIds` is neither a list nor an object, the workflow polls the
-  other channels, then fails. **It can still succeed if `ingestedIds` is an object, such
-  as `{}`, or if counts are missing**, which it treats as 0. On AWS, `ingestedIds` must
-  be a list of text, and only `skippedQuarantined` and `quotaExhausted` may be missing.
-  It also fails on AWS if `youtubeFailed` is 1 or more (`MAX_YOUTUBE_FAILED=1`, which
-  GitHub doesn't have) or missing, or if even one poll response is lost (§8).
+  error only counts towards its limit of five). If it's JSON but not an object, or
+  `ingestedIds` is neither a list nor an object, the workflow polls the other channels,
+  then fails. **It can still succeed if `ingestedIds` is an object, such as `{}`, or if
+  counts are missing**, which it treats as 0. On AWS, `ingestedIds` must be a list of
+  text, and only `skippedQuarantined` and `quotaExhausted` may be missing. It also fails
+  on AWS if `youtubeFailed` is 1 or more (`MAX_YOUTUBE_FAILED=1`, which GitHub doesn't
+  have) or missing, or if even one poll response is lost. It also fails if any channel's
+  RSS feed can't be read, or if no feed has any videos (§8).
   Each job runs one build at a time. If the last build is still running when the next one
   is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
   would keep it waiting).
@@ -728,7 +732,8 @@ IDs before you share an error.
 ## 7. Turn GitHub off, then run a job once
 
 **A test run writes to the production database.** Only do it for an approved job. For
-incremental ingest, the fixes for #308 and #323 must both be live first. Metrics also
+incremental ingest, the fixes for #308 and #323 must both be live first. Only its
+schedule (§8) also has to wait for #325. Metrics also
 uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
 the 10,000 units, so don't repeat the test more than needed.
 
@@ -1035,7 +1040,9 @@ the test fails, or you stop here" in §7. If you have already run the change set
 
 Only do this, **including the test run**, once the fixes for both #308 and #323 are live
 in production. Without #323, a run that couldn't get any video details from YouTube would
-still succeed. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
+still succeed. **The schedule must also stay off until the #325 fix is live in production**,
+because without it, a run that couldn't read some RSS feeds would still succeed. The test run
+doesn't have to wait for #325. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
 `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
 `IncrementalIngestScheduleState`. In §8, expect `IncrementalIngestSchedule` and
 `IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that
@@ -1053,6 +1060,11 @@ that failed before `videos.list` are allowed:
   `Aggregate:` line is also N.
 - In the `Aggregate:` line, `youtubeFailed`, `geminiFailed`, `quotaExhausted`, `dbFailed`
   and `invalid` are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
+- **With #325 live:** each channel's line has `candidates`, the number of videos in its
+  feed, and the total in the `Aggregate:` line is above 0. The log also has
+  `RSS feed failures: 0 / N`. One or two channels may have 0, but check that they really
+  have no public videos. If the test ran before #325 was live, its log doesn't have these.
+  Check them in the first scheduled run instead.
 - The log has `HTTP-failed channel polls: 0 / N`, `Lost poll responses: 0 / N` and
   `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
@@ -1073,24 +1085,65 @@ before the #323 fix**, including after a rollback. Videos already saved stay sav
 the next run tries the rest again if they are still in the feed.
 
 **One lost poll response also fails the job**, after the other channels have been
-polled. Only `videos.list` has a time limit. If Gemini, the database or the RSS feed takes
-too long, Vercel can end the request, or the script gives up after 600 seconds. Then
+polled. Reading the RSS feed takes at most about 15 seconds, then `videos.list` at most
+about 30. So together they can use about 45 seconds of Vercel's limit before Gemini and
+the database, which have no limit of their own. If those take too long, Vercel can end the request, or the script gives up after 600 seconds. Then
 nobody knows the count, so the log shows `Lost poll responses`. The first runs have the
 most new videos, so this may happen then. Vercel's documented limit with fluid compute is
 300 seconds by default, and 300 (Hobby) or 800 (Pro and Enterprise) at most without its
 longer beta limit. The route doesn't set its own. We haven't confirmed this project's
 plan, fluid compute or limit. Check them in Vercel before the test run. If the limit is
-about 30 seconds or less, Vercel can end a hanging `videos.list` call first. The job then
-still fails, but only as a lost response.
+about 45 seconds or less, Vercel can end the request while it's still waiting for the feed
+or `videos.list`. The job then still fails, but only as a lost response. With 300 seconds,
+about 255 are left for Gemini and the database. We haven't measured whether
+that's enough for 12 new videos.
 
-Errors that the poll route reports itself, such as an RSS feed it can't read, happen
+Errors that the poll route reports itself, such as a channel that isn't registered, happen
 before `videos.list`. Only the route adds `"failedBefore": "videos.list"` to these
 errors. **An HTTP error without it counts as lost**, whatever its status or `error` text:
-it may come from a gateway, a crash, or a version of the site without the marker. Marked
-errors still only fail the job when five or more polls fail. So **up to four
-channels can be skipped in a successful run**. An RSS feed that loads but has no video
-IDs counts as no new videos, so the job can't detect that. In the test run, check that
-`HTTP-failed channel polls` is 0.
+it may come from a gateway, a crash, or a version of the site without the marker.
+
+**One unreadable RSS feed fails the job** (#325), after the other channels have been
+polled. `RSS feed failures` counts them, and the site's logs show the cause. The site tries
+each feed up to 3 times, for up to 5 seconds each, and stops after 15 seconds in total. It
+retries when there's no answer, and after network errors, 404s, 5xx errors and invalid
+feeds, but **not after 403 or 429**. YouTube doesn't document this feed, so the
+site checks it against what six real feeds have in common. These all count as unreadable:
+
+- an error page, another channel's feed, or malformed XML, such as a feed that was cut off
+- comments, CDATA, or namespaces or prefixes that the real feeds don't have
+- a header field or link type that we don't know, or an ID or alternate link's URL in another
+  form (the self link's URL is only checked if there are no header IDs and no entries)
+- a renamed entry, or one without exactly one valid video ID that matches its `<id>`
+
+Entries can have other fields if they use a prefix we know or none. So the site can't
+notice a video that's only there in a form we don't know.
+
+- **A harmless format change by YouTube can make every feed fail**, even if no videos are
+  missing. Nothing new is ingested until someone updates `parseChannelFeed` in
+  `src/ingestion/youtube.ts` and it's released. New videos can drop out of the feeds in the
+  meantime. Check a real feed first, and don't just remove the check that failed.
+- **Some normal runs may fail.** Other people have reported 404s for active channels,
+  sometimes for hours, and possibly more often from servers like Vercel's. Retries may not
+  help. A registered channel that was deleted, or whose feed always gives an error, fails
+  **every** run. We don't know if a channel without public videos gives an empty feed or
+  an error. Check the cause before you change anything. Don't raise a limit to hide it:
+  there isn't one for feeds.
+- **The site must say what happened to the feed** (`feed`). Its errors only count as not
+  being about the feed if they say `"feed": "not-read"`. A successful response must say
+  `"feed": "ok"` and include `candidates`. **The new script can't succeed with a version of
+  the site from before #325**, even though that version also sent `candidates`.
+  An older script has no check for feeds, so it still allows up to four unreadable ones.
+  With the new site, that includes invalid feeds. They used to count as read,
+  but now give a 502, which counts toward `MAX_HTTP_FAILED`.
+- **The job fails if no feed has any videos** (`candidates` is 0 in total). Feeds that
+  weren't read don't count as having videos, whatever the reason. One empty feed doesn't
+  fail the job unless no other feed has videos. **Nothing new is normal:** the feeds still
+  have videos, but they are already saved, so `candidates` is above 0 and `ingested` is 0.
+
+Other marked errors, such as an unregistered channel, only fail the job when five or more
+polls fail, or when no other feed has videos. So **up to four channels can still be skipped
+that way in a successful run**. In the test run, check that `HTTP-failed channel polls` is 0.
 
 **It won't fill every gap.** Ingestion has been off since 2026-10-25. The job only sees
 the videos in each channel's RSS feed: about the latest 15, including streams that are
@@ -1741,10 +1794,12 @@ full details may include private information, so don't share them.
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
 [`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml), because the
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
-change to the limits or messages in both. The AWS version is stricter in four ways,
+change to the limits or messages in both. The AWS version is stricter in six ways,
 which its header explains. **The workflow doesn't check `youtubeFailed`**, so it can still
-succeed when YouTube fails. It can also succeed after up to four lost responses. That is
-another reason to leave it off. If you change a job's schedule, command or limits, update its
+succeed when YouTube fails. It can also succeed after up to four lost responses or
+unreadable RSS feeds, or when no feed has any videos. With the new site, invalid feeds
+give a 502, so they count toward its limit of five failed polls too. That is another
+reason to leave it off. If you change a job's schedule, command or limits, update its
 workflow and the template together. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

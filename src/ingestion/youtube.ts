@@ -6,7 +6,7 @@
  * Free of `server-only`/`@/db/client` so it runs in the Next.js server graph and
  * in standalone Node scripts (tsx) alike.
  */
-import { HttpError, withRetry } from './retry';
+import { HttpError, isRetryableError, untilAborted, withRetry } from './retry';
 
 const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
 /** YouTube caps `id`/`maxResults` batch endpoints at 50 items per call. */
@@ -222,13 +222,15 @@ export async function fetchVideoDetails(
 ): Promise<VideoDetailsResult> {
   if (timeoutMs === undefined) return fetchVideoBatches(videoIds, apiKey);
 
+  return withTimeLimit(timeoutMs, (signal) => fetchVideoBatches(videoIds, apiKey, signal));
+}
+
+/** Run `work` with a signal that aborts after `ms`, and clear the timer at the end. */
+async function withTimeLimit<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(new Error(`gave up after ${timeoutMs}ms`)),
-    timeoutMs,
-  );
+  const timer = setTimeout(() => controller.abort(new Error(`gave up after ${ms}ms`)), ms);
   try {
-    return await fetchVideoBatches(videoIds, apiKey, controller.signal);
+    return await work(controller.signal);
   } finally {
     clearTimeout(timer);
   }
@@ -443,32 +445,272 @@ export function channelRssUrl(channelId: string): string {
   return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
 }
 
+/** The only XML declaration we accept. A feed without one means the same. */
+const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>';
+
+/** The root's only attributes, exactly as in real feeds. They give each name its meaning. */
+const FEED_NAMESPACES = new Map([
+  ['xmlns', 'http://www.w3.org/2005/Atom'],
+  ['xmlns:yt', 'http://www.youtube.com/xml/schemas/2015'],
+  ['xmlns:media', 'http://search.yahoo.com/mrss/'],
+]);
+
 /**
- * Extract video ids from a YouTube channel RSS document, in feed order
- * (newest-first). Pure + regex-based so it needs no XML dependency and is
- * trivially testable. Exported for unit testing.
+ * One tag without its `<`, and the text up to the next one. Values can't contain `<`.
+ * `\s` would also match characters that aren't spaces in XML, such as U+00A0.
  */
-export function parseRssVideoIds(xml: string): string[] {
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  const re = /<yt:videoId>([^<]+)<\/yt:videoId>/g;
-  let m: RegExpExecArray | null;
-  // biome-ignore lint/suspicious/noAssignInExpressions: standard RegExp.exec() iteration idiom.
-  while ((m = re.exec(xml)) !== null) {
-    const id = m[1].trim();
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      ids.push(id);
-    }
-  }
-  return ids;
+const XML_TAG =
+  /^(\/?)([\w.:-]+)((?:[ \t\r\n]+[\w.:-]+[ \t\r\n]*=[ \t\r\n]*(?:"[^"]*"|'[^']*'))*)[ \t\r\n]*(\/?)>([\s\S]*)$/;
+const XML_ATTRIBUTE = /([\w.:-]+)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)')/g;
+/** An element or attribute name: ASCII only, with a prefix that the root declares or none. */
+const XML_NAME = /^(?:(?:yt|media):)?[A-Za-z_][\w.-]*$/;
+const XML_BLANK = /^[ \t\r\n]*$/;
+const NOT_XML_CHARACTER = /[^\t\n\r -\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
+/** A reference, or an `&` that doesn't start a valid one. */
+const XML_REFERENCE = /&(?:(?:amp|lt|gt|quot|apos);|#(\d+);|#x([\dA-Fa-f]+);)?/g;
+
+/** Real feeds have 5 levels. The limit keeps the paths short, so reading stays linear. */
+const XML_MAX_DEPTH = 10;
+
+interface XmlElement {
+  /** Such as `feed/entry/yt:videoId`. */
+  path: string;
+  /** Its name without a prefix. */
+  localName: string;
+  /** Not unescaped or trimmed. */
+  attributes: Map<string, string>;
+  /** Not unescaped or trimmed, but empty if it's only spaces or there are child elements. */
+  text: string;
 }
 
-/** Fetch a channel's latest upload ids from its public RSS feed (no API key). */
-export async function fetchChannelRssVideoIds(channelId: string): Promise<string[]> {
-  const res = await fetch(channelRssUrl(channelId));
-  if (!res.ok) {
-    throw new Error(`RSS HTTP ${res.status} ${res.statusText} for channel "${channelId}"`);
+const invalidXml = () => new Error('the feed is cut off, or has XML that we do not recognise');
+
+/** Throw if there's a character, or a reference to one, that XML 1.0 doesn't allow. */
+function checkXmlCharacters(xml: string): void {
+  if (NOT_XML_CHARACTER.test(xml)) throw invalidXml();
+  for (const [reference, decimal, hex] of xml.matchAll(XML_REFERENCE)) {
+    if (reference === '&') throw invalidXml();
+    if (decimal === undefined && hex === undefined) continue;
+    const code = decimal === undefined ? Number.parseInt(hex, 16) : Number(decimal);
+    if (code > 0x10ffff || NOT_XML_CHARACTER.test(String.fromCodePoint(code))) throw invalidXml();
   }
-  return parseRssVideoIds(await res.text());
+}
+
+/** Read a tag's attributes. Only the root can declare namespaces, and it has nothing else. */
+function readAttributes(source: string, isRoot: boolean): Map<string, string> {
+  const attributes = new Map<string, string>();
+  for (const [, name, double, single] of source.matchAll(XML_ATTRIBUTE)) {
+    const value = double ?? single;
+    const allowed = isRoot
+      ? FEED_NAMESPACES.get(name) === value
+      : name !== 'xmlns' && XML_NAME.test(name);
+    if (!allowed || attributes.has(name)) throw invalidXml();
+    attributes.set(name, value);
+  }
+  if (isRoot && attributes.size !== FEED_NAMESPACES.size) throw invalidXml();
+  return attributes;
+}
+
+/**
+ * Yield each element when it ends, so children come before their parent. This isn't a
+ * general XML reader. It throws on anything that isn't well-formed, and on XML that
+ * real feeds don't use: other namespaces or prefixes (even `xml:`), names that aren't
+ * ASCII, text next to child elements, processing instructions, and anything that
+ * starts with `<!` (comments, CDATA and DOCTYPEs). Names then always mean the same
+ * thing. Each step reads its part of the text once, so the time is linear.
+ *
+ * `xml` is already decoded. `fetch` replaces invalid UTF-8 with U+FFFD, which XML allows.
+ */
+function* readXml(xml: string): Generator<XmlElement> {
+  checkXmlCharacters(xml);
+  const body = xml.startsWith(XML_DECLARATION) ? xml.slice(XML_DECLARATION.length) : xml;
+  const [start, ...pieces] = body.split('<');
+  if (!XML_BLANK.test(start)) throw invalidXml();
+
+  const open: (XmlElement & { name: string })[] = [];
+  for (const [i, piece] of pieces.entries()) {
+    const match = XML_TAG.exec(piece);
+    if (!match) throw invalidXml();
+    const [, closing, name, attributeSource, selfClosing, rawText] = match;
+    if (rawText.includes(']]>')) throw invalidXml();
+    const text = XML_BLANK.test(rawText) ? '' : rawText;
+    const parent = open.at(-1);
+
+    if (closing) {
+      if (parent?.name !== name || attributeSource || selfClosing || text) throw invalidXml();
+      open.pop();
+      yield parent;
+      continue;
+    }
+    // Only the first tag can have no parent: the root.
+    if (parent ? parent.text || open.length >= XML_MAX_DEPTH : i > 0) throw invalidXml();
+    if (!XML_NAME.test(name)) throw invalidXml();
+    const path = parent ? `${parent.path}/${name}` : name;
+    const localName = name.slice(name.indexOf(':') + 1);
+    const attributes = readAttributes(attributeSource, !parent);
+    const element = { path, name, localName, attributes, text };
+    if (!selfClosing) open.push(element);
+    else if (text) throw invalidXml();
+    else yield element;
+  }
+  if (open.length > 0 || pieces.length === 0) throw invalidXml();
+}
+
+/** The elements outside entries that we know. A new one could be a renamed entry. */
+const FEED_HEADER_PATHS = new Set([
+  'feed',
+  'feed/link',
+  'feed/id',
+  'feed/yt:channelId',
+  'feed/title',
+  'feed/author',
+  'feed/author/name',
+  'feed/author/uri',
+  'feed/published',
+  'feed/updated',
+]);
+
+const CHANNEL_URL_PREFIX = /^https?:\/\/www\.youtube\.com\/channel\//;
+
+/** The rest of `value` after `prefix`. An empty value stays empty. */
+function afterPrefix(value: string, prefix: RegExp): string {
+  if (value && !prefix.test(value)) throw new Error('the feed has an id we do not recognise');
+  return value.replace(prefix, '');
+}
+
+/**
+ * Check that `xml` is this channel's whole feed, and return its video ids, newest
+ * first and without repeats. A feed with no entries is fine.
+ *
+ * YouTube doesn't document this feed, so this requires what real feeds read in
+ * November 2026 have in common: the namespaces, the header fields, and how ids and
+ * links are written. That keeps missing videos from passing as "no new videos" (#325).
+ * Error pages, cut-off responses, other channels' feeds and many format changes throw.
+ * Some valid feeds do too, but that fails visibly. Entries can have other fields, so
+ * it can't notice videos that only appear there in a form we don't know.
+ *
+ * Ids and link URLs are compared exactly, without unescaping or trimming. Public
+ * parsers have seen channel ids that are empty or have no `UC`, so those are fine.
+ */
+export function parseChannelFeed(xml: string, channelId: string): string[] {
+  const videoIds: string[] = [];
+  const entryChannels: string[] = [];
+  const headerIds: string[] = [];
+  const selfLinks: string[] = [];
+  let entryFields: XmlElement[] = [];
+  let videoEntryIds = 0;
+
+  for (const element of readXml(xml)) {
+    const { path, localName, attributes, text } = element;
+    if (
+      (localName === 'entry' && (path !== 'feed/entry' || attributes.size > 0)) ||
+      (localName === 'videoId' && path !== 'feed/entry/yt:videoId')
+    ) {
+      throw new Error(`the feed has an unexpected <${path}>`);
+    }
+    // Only ids count. Anyone can write this in a title or description.
+    if (localName === 'id') {
+      if (text.includes('&')) throw new Error('the feed has an escaped <id>');
+      if (text.includes('yt:video:')) videoEntryIds += 1;
+    }
+
+    if (path === 'feed/entry') {
+      const values = (name: string) =>
+        entryFields.filter((field) => field.path === `feed/entry/${name}`).map((f) => f.text);
+      // join() makes a missing or repeated field fail the comparison.
+      const videoId = values('yt:videoId').join();
+      if (!/^[\w-]{11}$/.test(videoId) || values('id').join() !== `yt:video:${videoId}`) {
+        throw new Error('the feed has an entry without exactly one valid video id');
+      }
+      videoIds.push(videoId);
+      entryChannels.push(values('yt:channelId').join());
+      entryFields = [];
+    } else if (path.startsWith('feed/entry/')) {
+      entryFields.push(element);
+    } else if (!FEED_HEADER_PATHS.has(path)) {
+      throw new Error(`the feed has an unexpected <${path}>`);
+    } else if (path === 'feed/yt:channelId') {
+      headerIds.push(text);
+    } else if (path === 'feed/id') {
+      headerIds.push(afterPrefix(text, /^yt:channel:/));
+    } else if (path === 'feed/author/uri') {
+      headerIds.push(afterPrefix(text, CHANNEL_URL_PREFIX));
+    } else if (path === 'feed/link') {
+      const rel = attributes.get('rel');
+      const href = attributes.get('href');
+      if (href === undefined) throw new Error('the feed has a link we do not recognise');
+      if (rel === 'self') selfLinks.push(href);
+      else if (rel === 'alternate') headerIds.push(afterPrefix(href, CHANNEL_URL_PREFIX));
+      else throw new Error('the feed has a link we do not recognise');
+    }
+  }
+  if (videoEntryIds !== videoIds.length) {
+    throw new Error('the feed has more video entries than we could read');
+  }
+
+  // The header's own ids decide, and must all agree. A collab's entry can belong to
+  // another channel. The self link may only repeat the requested URL, so it's last.
+  const bareId = channelId.replace(/^UC(?=[\w-]{22}$)/, '');
+  const isChannel = (id: string) => id === channelId || id === bareId;
+  const isFeedUrl = (url: string) => url.replace(/^http:/, 'https:') === channelRssUrl(channelId);
+  const knownIds = headerIds.filter(Boolean);
+  let named: boolean;
+  if (knownIds.length > 0) named = knownIds.every(isChannel);
+  else if (entryChannels.length > 0) named = entryChannels.every(isChannel);
+  else named = selfLinks.length > 0 && selfLinks.every(isFeedUrl);
+  if (!named) throw new Error(`the feed is not for channel "${channelId}"`);
+
+  return [...new Set(videoIds)];
+}
+
+/**
+ * Limits for reading one feed, including its body (#325). Each try has its own limit,
+ * so one that hangs is retried. The total covers all three tries and the waits. If
+ * the first two hang, the third still has at least 3 seconds. With about 73 channels,
+ * the ingest job could still try them all in about 18 of its 30 minutes, even if every
+ * feed hung.
+ */
+const RSS_TRY_TIMEOUT_MS = 5_000;
+const RSS_TIMEOUT_MS = 15_000;
+const RSS_RETRIES = 2;
+
+/**
+ * Fetch a channel's latest upload ids from its public RSS feed (no API key). Throws
+ * if the feed still can't be read, or isn't valid, after the retries. The poll route
+ * is the only caller.
+ */
+export function fetchChannelRssVideoIds(channelId: string): Promise<string[]> {
+  const read = async (signal: AbortSignal) => {
+    const res = await fetch(channelRssUrl(channelId), { signal });
+    if (!res.ok) {
+      // An unread body can keep its connection open. Nothing waits for this or needs
+      // it to work, so it can't hold up the retry or the time limit.
+      void Promise.resolve()
+        .then(() => res.body?.cancel())
+        .catch(() => {});
+      throw new HttpError(
+        res.status,
+        `RSS HTTP ${res.status} ${res.statusText} for channel "${channelId}"`,
+      );
+    }
+    return parseChannelFeed(await res.text(), channelId);
+  };
+
+  return withTimeLimit(RSS_TIMEOUT_MS, (total) =>
+    withRetry(
+      () =>
+        withTimeLimit(RSS_TRY_TIMEOUT_MS, (perTry) => {
+          const signal = AbortSignal.any([total, perTry]);
+          return untilAborted(read(signal), signal);
+        }),
+      {
+        retries: RSS_RETRIES,
+        label: 'rss',
+        signal: total,
+        // Active channels are reported to get a 404 now and then.
+        isRetryable: (error) =>
+          (error instanceof HttpError && error.status === 404) || isRetryableError(error),
+      },
+    ),
+  );
 }
