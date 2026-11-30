@@ -20,6 +20,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * Keeps the picture's first files, whatever the network does. `VideoArt` never hears
+ * whether a file loaded, so it can't move on to the next one.
+ */
+function ignoreLoading() {
+  const stop = (event: Event) => {
+    if (event.target instanceof HTMLImageElement) event.stopImmediatePropagation();
+  };
+  // Capturing on `window` runs before React's own listeners, which are on the image.
+  window.addEventListener('load', stop, true);
+  window.addEventListener('error', stop, true);
+  return () => {
+    window.removeEventListener('load', stop, true);
+    window.removeEventListener('error', stop, true);
+  };
+}
+
 /** The middle of a Short: its vertical picture, without the dark sides. */
 export const TallShort: Story = { args: { videoId: 'XZvQ8YB01UM', shape: 'tall', size: 'lg' } };
 
@@ -34,6 +51,7 @@ export const Portrait: Story = {
     size: 'lg',
     crop: { x: 176, y: 36, width: 378, squareY: 112 },
   },
+  beforeEach: ignoreLoading,
   play: async ({ canvasElement }) => {
     // The shape and the file change at the same width.
     const box = canvasElement.querySelector('[data-testid^="video-art-"]') as HTMLElement;
