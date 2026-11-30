@@ -122,8 +122,8 @@ export const TALENT_PICTURES: readonly TalentPicture[] = [
   },
   {
     talentId: 'kanata',
-    videoId: 'IdXhY6zGC4s',
-    crop: { x: 444, y: 0, width: 405, squareY: 81 },
+    videoId: 'dWhH50ADZTc',
+    crop: { x: 180, y: 0, width: 351, squareY: 0 },
   },
   {
     talentId: 'watame',
