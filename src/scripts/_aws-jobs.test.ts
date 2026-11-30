@@ -273,7 +273,12 @@ exit "$status"
   });
 
   // Bash arithmetic breaks above 2^63 - 1, and the limit checks would then pass.
-  describe.each(['geminiFailed', 'quotaExhausted', 'dbFailed'])('a huge %s', (field) => {
+  describe.each([
+    'youtubeFailed',
+    'geminiFailed',
+    'quotaExhausted',
+    'dbFailed',
+  ])('a huge %s', (field) => {
     const withCount = (value: string) => summary({ [field]: 'COUNT' }).replace('"COUNT"', value);
 
     it('still works at the largest count allowed, in every channel', () => {
