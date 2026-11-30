@@ -329,7 +329,8 @@ Which tags (games, themes and others) go with a higher **median engagement densi
 aggregate (`{ tag, medianDensity, sampleSize }`), not ids, exactly like the heatmap (§3.4).
 `/tags/{tag}` does this: it reads every stream (`getStreams()`) and picks out the tag in
 memory. Each name links there through `tagPath`, which writes a `%` as `~25`: Next
-answers an encoded `%` with a 500 before the page runs. The heading uses the real
+answers an encoded `%` with a 500 before the page runs. A tag that is only `.` or `..`
+becomes `~2E` or `~2E~2E`, because URL parsers drop those segments. The heading uses the real
 number of tags. From `md`, the numbers are below each name. On phones they are to its
 right, or below it under 360px. Streams only count here if their views, likes and comments
 are all known, so the numbers can be lower than on the tag's own page. The note says so.
@@ -361,12 +362,18 @@ nothing to show for the chosen numbers.
   its categories are, the known ones are still drawn and a note says that the others
   are unknown. The stored totals can't show when only some lengths are unknown, so a
   note always says that streams of unknown length aren't included in the airtime.
+  It shows with the airtime, and describes the chart and the slider
+  (`aria-describedby`). The hidden table always has airtime, so its caption always says
+  that it only counts streams of known length.
 - Mouse, touch and pen users point at, tap or drag across the chart for a point's numbers.
   An invisible slider does the same for keyboards and screen readers: its value is the
   date, the total and every category that isn't zero. Escape closes the details, even
-  when they were opened by hovering.
+  when they were opened by hovering. They also close when a hovering mouse or pen
+  leaves, but stay after a click or tap.
 - Scrolling the page and pinching to zoom can start on the chart, and neither changes
-  its point.
+  its point. Any other action during a press ends it: Escape, another period or metric,
+  moving the slider, focusing or leaving it, or new data. The rest of the press, its
+  click and its `pointercancel` then change nothing.
 - Buttons are at least 44px and wrap on narrow charts. A check mark shows the selected
   one.
 
@@ -385,11 +392,15 @@ video's picture is the backdrop, as on `/music`.
   lazy. Below `sm`, the large ones start with `sddefault` and the small ones with
   `mqdefault`. An unknown length shows as "—". The large pictures reach the edges, so
   the focus ring goes over them, with a dark line inside it for light pictures.
-- **Talents:** in debut order (`getTalents()`), **never by count**. The counts are only
-  information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
+- **Heading:** the number of streams with the tag, and of everyone who hosted one
+  ("hosts", 「配信者」), in the roster or not. Both count every stream, not only the 27.
+- **Talents:** only those in the roster, as is the number in the section's heading. If
+  there are other hosts, a note says they aren't included. They're in debut order
+  (`getTalents()`), **never by count**. The counts are only information. 20 show, and a
+  `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
-  text. With no known talents, the count and the section are left out, so it
-  never says 0.
+  text. With no known talents, the section is left out, so it never says 0. The
+  heading still counts the hosts.
 - The loading placeholder has no links: the real page would replace them and lose focus.
 
 ### 3.6 Growth & trend charts (rich) — Persona B

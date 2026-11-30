@@ -25,9 +25,14 @@ export interface TagView {
   tag: string;
   /** Total streams carrying it, before the `limit` below is applied. */
   streamCount: number;
+  /** Everyone who hosted one of those streams, in the roster or not. */
+  hostCount: number;
   /** Most recent first, capped at `limit`. */
   recent: TaggedStream[];
-  /** Everyone who has streamed it, in **roster order** — see the ordering note. */
+  /**
+   * Everyone **in the roster** who has streamed it, in **roster order** — see the
+   * ordering note. There can be fewer of them than `hostCount`.
+   */
   talents: TagTalent[];
 }
 
@@ -94,5 +99,11 @@ export function buildTagView(
     .filter((talent) => countByTalent.has(talent.id))
     .map((talent) => ({ talentId: talent.id, streamCount: countByTalent.get(talent.id) ?? 0 }));
 
-  return { tag, streamCount: matching.length, recent, talents: talentRows };
+  return {
+    tag,
+    streamCount: matching.length,
+    hostCount: countByTalent.size,
+    recent,
+    talents: talentRows,
+  };
 }

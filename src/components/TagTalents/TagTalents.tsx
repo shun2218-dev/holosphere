@@ -15,6 +15,8 @@ export interface TagTalentItem extends TalentRef {
 export interface TagTalentsProps {
   /** In roster order (debut date), which this keeps. */
   talents: readonly TagTalentItem[];
+  /** Someone who isn't in the roster hosted too, so a note says they're left out. */
+  hasOtherHosts?: boolean;
   locale: Locale;
   labels: TagTalentsLabels;
 }
@@ -23,14 +25,14 @@ export interface TagTalentsProps {
 export const TALENTS_SHOWN = 20;
 
 /**
- * Everyone who has streamed a tag, in debut order. It's **not a ranking**: the counts
+ * Every talent who has streamed a tag, in debut order. It's **not a ranking**: the counts
  * are only information, and every name looks the same (`docs/OOUI_MODEL.md` §6.1).
  *
  * `<details>` opens the rest without JavaScript. Its button stays in place and keeps
  * focus, so the next Tab goes to the first new name. While it's closed, Next doesn't
  * preload their pages.
  */
-export function TagTalents({ talents, locale, labels }: TagTalentsProps) {
+export function TagTalents({ talents, hasOtherHosts = false, locale, labels }: TagTalentsProps) {
   const number = new Intl.NumberFormat(locale);
   const rest = talents.slice(TALENTS_SHOWN);
 
@@ -42,7 +44,10 @@ export function TagTalents({ talents, locale, labels }: TagTalentsProps) {
           ? labels.countOne
           : fillTemplate(labels.countOther, { count: number.format(talents.length) })}
       </h2>
-      <p className="mt-1 text-[13px] text-muted">{labels.sub}</p>
+      <p className="mt-1 text-[13px] text-muted">
+        {labels.sub}
+        {hasOtherHosts ? labels.otherHosts : null}
+      </p>
       <Names
         talents={talents.slice(0, TALENTS_SHOWN)}
         number={number}

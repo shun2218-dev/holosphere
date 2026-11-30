@@ -164,7 +164,9 @@ const checkUnknown: Story['play'] = async ({ canvasElement }) => {
   // Testing Library's arrow keys don't move a range.
   await fireEvent.change(slider, { target: { value: '1' } });
   await expect(canvas.getByTestId('trends-tooltip')).toHaveTextContent(/—.*—$/);
-  await expect(canvas.getByTestId('trends-time-note')).toBeVisible();
+  const note = canvas.getByTestId('trends-time-note');
+  await expect(note).toBeVisible();
+  await expect(slider).toHaveAccessibleDescription(note.textContent ?? '');
 
   // Nothing is drawn at the unknown month, but the months beside it are.
   const band = canvas.getByTestId<SVGPathElement & HTMLElement>(/^trends-band-/);

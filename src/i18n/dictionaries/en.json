@@ -550,6 +550,8 @@
     "separator": ", ",
     "streamOne": "1 stream",
     "streamOther": "{count} streams",
+    "hostOne": "1 host",
+    "hostOther": "{count} hosts",
     "empty": "No streams have this tag yet.",
     "backToTags": "Back to all tags",
     "videos": {
@@ -560,6 +562,7 @@
     "talents": {
       "heading": "Streamed by",
       "sub": "In order of debut. Each number is how many of their streams have this tag. This is not a ranking.",
+      "otherHosts": " Hosts who aren’t on the Talents page aren’t included.",
       "countOne": "1 talent",
       "countOther": "{count} talents",
       "streamOne": "1 stream",
@@ -636,7 +639,7 @@
       "streamOther": "{count} streams",
       "total": "Total",
       "legendAria": "Categories on the chart, from top to bottom",
-      "tableCaption": "Totals by category from {from} to {to}",
+      "tableCaption": "Totals by category from {from} to {to}. Airtime only counts streams of known length.",
       "colCategory": "Category",
       "restWith": "{rest} ({categories})",
       "categories": {

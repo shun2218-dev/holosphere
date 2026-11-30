@@ -30,12 +30,15 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **A tag's page shows its newest videos as pictures** (#329): three large ones, then a
   grid. It shows up to 27 videos instead of 24, so the grid fills three or four
   columns. The talents come below in debut order, never by count: 20 at first, then the
-  rest after a button. It now links back to `/tags`.
+  rest after a button. The heading counts everyone who hosted a stream, and a note
+  says when the list leaves out hosts who aren't in the roster. It now links back to
+  `/tags`.
 - **The category chart is in Japanese and English, on talents' pages too** (#329).
   Keyboard, touch and screen-reader users can also get each point's numbers. Talents'
   pages keep the ten categories and their colours. Its buttons are larger, with a check
   mark on the selected one. Its numbers now match their grid lines, and an unknown
-  airtime shows as "—" and a gap, never as 0. Back links are now 44px high on every page.
+  airtime shows as "—" and a gap, never as 0. The table for screen readers says that
+  airtime only counts streams of known length. Back links are now 44px high on every page.
 
 ### Fixed
 
@@ -44,6 +47,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   change, and an old link with a plain `~` still works unless it contains exactly `~25`
   or `~7E`. Old links with `%25` still don't work: Next rejects many before the page
   runs.
+- **Tags named `.` and `..` now have working pages** (#329). Their links used to lead
+  to another page. They're now written as `~2E` and `~2E~2E`. An old link to a tag
+  named exactly `~2E` or `~2E~2E` now opens one of them instead.
 - **Known spellings of a song are now grouped as one song** (#308). Before, a
   song page redirected from an alternate spelling but left out videos tagged with
   it, and wasn't found when no video used the official name. Home, search, video

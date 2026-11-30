@@ -57,6 +57,25 @@ describe('<TagTalents />', () => {
     expect(screen.getByText('Show 1 more talent')).toBeInTheDocument();
   });
 
+  it.each([
+    [inJapanese, '順位ではありません。タレント一覧にいない配信者は、含めていません。', '2人'],
+    [
+      inEnglish,
+      'This is not a ranking. Hosts who aren’t on the Talents page aren’t included.',
+      '2 talents',
+    ],
+  ])('says when other hosts are left out, and counts only talents', (language, note, count) => {
+    const { unmount } = render(<TagTalents talents={talents(2)} hasOtherHosts {...language} />);
+    expect(screen.getByTestId('tag-talents')).toHaveTextContent(note);
+    expect(screen.getByRole('heading')).toHaveTextContent(count);
+    unmount();
+
+    render(<TagTalents talents={talents(2)} {...language} />);
+    expect(screen.getByTestId('tag-talents')).not.toHaveTextContent(
+      language.labels.otherHosts.trim(),
+    );
+  });
+
   it('shows someone without a page as plain text', () => {
     render(<TagTalents talents={[{ ...talentRef('no-page'), streamCount: 2 }]} {...inJapanese} />);
     expect(screen.getByText('no-page')).toBeInTheDocument();

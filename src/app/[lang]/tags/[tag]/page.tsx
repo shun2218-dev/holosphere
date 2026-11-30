@@ -108,10 +108,8 @@ async function TagContent({ params }: PageProps) {
     value === 1 ? one : fillTemplate(other, { count: number.format(value) });
   const summary = [
     count(view.streamCount, t.streamOne, t.streamOther),
-    // Without any known talents, the number is unknown, not 0.
-    ...(view.talents.length > 0
-      ? [count(view.talents.length, t.talents.countOne, t.talents.countOther)]
-      : []),
+    // Not `talents`: the videos can have hosts who aren't in the roster.
+    count(view.hostCount, t.hostOne, t.hostOther),
   ].join(t.separator);
   const [newest] = view.recent;
 
@@ -158,6 +156,7 @@ async function TagContent({ params }: PageProps) {
                   ...refFor(talentId),
                   streamCount,
                 }))}
+                hasOtherHosts={view.hostCount > view.talents.length}
                 locale={locale}
                 labels={t.talents}
               />

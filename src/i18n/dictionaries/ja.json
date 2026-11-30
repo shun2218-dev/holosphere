@@ -550,6 +550,8 @@
     "separator": "、",
     "streamOne": "1本の配信",
     "streamOther": "{count}本の配信",
+    "hostOne": "配信者1人",
+    "hostOther": "配信者{count}人",
     "empty": "このタグが付いた配信はまだありません。",
     "backToTags": "タグの一覧に戻る",
     "videos": {
@@ -560,6 +562,7 @@
     "talents": {
       "heading": "配信したタレント",
       "sub": "デビュー順。数字はこのタグが付いた配信の本数で、順位ではありません。",
+      "otherHosts": "タレント一覧にいない配信者は、含めていません。",
       "countOne": "1人",
       "countOther": "{count}人",
       "streamOne": "1本",
@@ -636,7 +639,7 @@
       "streamOther": "{count}配信",
       "total": "合計",
       "legendAria": "グラフの分類（上から順）",
-      "tableCaption": "{from}から{to}までの分類ごとの合計",
+      "tableCaption": "{from}から{to}までの分類ごとの合計。配信時間は、長さのわかる配信だけの合計です。",
       "colCategory": "分類",
       "restWith": "{rest}（{categories}）",
       "categories": {

@@ -325,6 +325,41 @@ describe('streams of unknown length', () => {
     );
   });
 
+  it.each([
+    [
+      JA,
+      '2024年1月から2024年2月までの分類ごとの合計。配信時間は、長さのわかる配信だけの合計です。',
+    ],
+    [
+      EN,
+      'Totals by category from January 2024 to February 2024. Airtime only counts streams of known length.',
+    ],
+  ])('are never hidden in a total: the table says so for both metrics', async (language, text) => {
+    const user = userEvent.setup();
+    // Two streams in one month, and only one has a known length.
+    showGroups([streams[0], make('u', '2024-01-05T00:00:00Z', ['game'], 0), streams[2]], language);
+    const caption = () => within(screen.getByRole('table')).getByText(text);
+    expect(caption().tagName).toBe('CAPTION');
+    expect(timeCell()).toHaveTextContent(language === JA ? '2時間' : '2h');
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    expect(caption()).toBeInTheDocument();
+  });
+
+  it('are explained by the chart and the slider while they show airtime', async () => {
+    const user = userEvent.setup();
+    showGroups();
+    const both = () => [screen.getByRole('img'), screen.getByRole('slider')];
+    for (const element of both()) expect(element).not.toHaveAttribute('aria-describedby');
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    for (const element of both()) {
+      expect(element).toHaveAccessibleDescription(
+        screen.getByTestId('trends-time-note').textContent ?? '',
+      );
+    }
+    await user.click(screen.getByTestId('trends-metric-streams'));
+    for (const element of both()) expect(element).not.toHaveAttribute('aria-describedby');
+  });
+
   it('keep a real 0 for a month without streams', async () => {
     const user = userEvent.setup();
     const trends = groupsOf(months(60, 0, 120));
@@ -399,7 +434,7 @@ describe('one point’s numbers', () => {
     vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
     return element;
   };
-  /** jsdom has no `PointerEvent` with a type or a place. */
+  /** jsdom has no `PointerEvent` with a type or a place. `buttons` is 0 without a press. */
   const point = (
     element: HTMLElement,
     type: string,
@@ -408,7 +443,15 @@ describe('one point’s numbers', () => {
     more: Partial<PointerEvent> = {},
   ) => {
     const event = new MouseEvent(type, { bubbles: true, clientX, relatedTarget: document.body });
-    const fields = { pointerType, isPrimary: true, width: 20, height: 20, pressure: 0.5, ...more };
+    const fields = {
+      pointerId: 1,
+      pointerType,
+      isPrimary: true,
+      width: 20,
+      height: 20,
+      pressure: 0.5,
+      ...more,
+    };
     for (const [name, value] of Object.entries(fields)) {
       Object.defineProperty(event, name, { value });
     }
@@ -479,7 +522,7 @@ describe('one point’s numbers', () => {
   it('ignores a second finger, and the first one once there are two', () => {
     showGroups();
     const chart = overlay();
-    const second = { isPrimary: false };
+    const second = { isPrimary: false, pointerId: 2 };
     point(chart, 'pointerdown', 'touch', 100);
     point(chart, 'pointerdown', 'touch', 5, second);
     expect(slider()).toHaveValue('2');
@@ -495,14 +538,204 @@ describe('one point’s numbers', () => {
   it('ignores a second finger that only moves or lifts', () => {
     showGroups();
     const chart = overlay();
-    const second = { isPrimary: false };
+    const second = { isPrimary: false, pointerId: 2 };
     point(chart, 'pointerdown', 'touch', 100);
     point(chart, 'pointermove', 'touch', 5, second);
     point(chart, 'pointerup', 'touch', 5, second);
+    point(chart, 'pointercancel', 'touch', 5, second);
     expect(slider()).toHaveValue('1');
     expect(slider()).not.toHaveFocus();
     point(chart, 'pointermove', 'touch', 5);
     expect(slider()).toHaveValue('0');
+  });
+
+  /** The rest of a press: a move, its end and what follows it. */
+  const finish = (chart: HTMLElement, type: string, end: 'pointerup' | 'pointercancel') => {
+    point(chart, 'pointermove', type, 5, { buttons: 1 });
+    point(chart, end, type, 5);
+    if (end === 'pointerup') fireEvent.click(chart, { clientX: 5, detail: 1 });
+    point(chart, 'pointerout', type);
+  };
+  const tap = (chart: HTMLElement, x: number, type = 'touch') => {
+    point(chart, 'pointerdown', type, x, { buttons: 1 });
+    point(chart, 'pointerup', type, x);
+    fireEvent.click(chart, { clientX: x, detail: 1 });
+    point(chart, 'pointerout', type);
+  };
+  const PRESSES = [
+    ['touch', 'pointerup'],
+    ['touch', 'pointercancel'],
+    ['pen', 'pointerup'],
+    ['pen', 'pointercancel'],
+    ['mouse', 'pointerup'],
+  ] as const;
+
+  it.each(PRESSES)('stays closed after a %s, Escape and then %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    act(() => slider().blur());
+    // Nothing was open before the press, and the slider doesn't have focus.
+    point(chart, 'pointerdown', type, 190, { buttons: 1 });
+    expect(details()).toHaveTextContent('2024年3月');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    finish(chart, type, end);
+    expect(details()).toBeNull();
+    expect(slider()).toHaveValue('2');
+    expect(slider()).not.toHaveFocus();
+
+    // The next press works.
+    tap(chart, 100, type);
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it.each(PRESSES)('stays closed if it was open before a %s, Escape and %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 100);
+    point(chart, 'pointerdown', type, 190, { buttons: 1 });
+    fireEvent.keyDown(slider(), { key: 'Escape' });
+    finish(chart, type, end);
+    expect(details()).toBeNull();
+    expect(slider()).toHaveValue('2');
+  });
+
+  it.each(['mouse', 'pen'])('follows a %s that hovers again after an interrupted press', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 190, { buttons: 1 });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    point(chart, 'pointerup', type, 190);
+    point(chart, 'pointermove', type, 5);
+    expect(details()).toHaveTextContent('2024年1月');
+  });
+
+  it('stays closed when Escape comes between the release and its click', () => {
+    showGroups();
+    const chart = overlay();
+    vi.spyOn(slider(), 'focus').mockImplementationOnce(() => {});
+    point(chart, 'pointerdown', 'touch', 100);
+    point(chart, 'pointerup', 'touch', 100);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.click(chart, { detail: 1 });
+    expect(details()).toBeNull();
+    expect(slider()).not.toHaveFocus();
+    // A screen reader's click doesn't belong to that press.
+    fireEvent.click(chart, { detail: 0 });
+    expect(slider()).toHaveFocus();
+  });
+
+  it.each(PRESSES)('keeps the new period’s point when a %s ends later with %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 5);
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    fireEvent.click(screen.getByTestId('trends-granularity-week'));
+    finish(chart, type, end);
+    expect(slider()).toHaveValue(slider().getAttribute('max'));
+    expect(details()).toBeNull();
+  });
+
+  it.each(
+    PRESSES,
+  )('isn’t reopened or moved when a %s ends after a new metric, with %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    fireEvent.click(screen.getByTestId('trends-metric-minutes'));
+    finish(chart, type, end);
+    expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
+    expect(slider()).not.toHaveFocus();
+  });
+
+  it.each(PRESSES)('isn’t moved when a %s ends after new data, with %s', (type, end) => {
+    const { rerender } = showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    rerender(
+      <GameCategoryTrends
+        grouped
+        trendsByGranularity={groupsOf([...streams, make('n', '2024-04-01T00:00:00Z', ['game'])])}
+        {...JA}
+      />,
+    );
+    finish(chart, type, end);
+    expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
+    expect(slider()).not.toHaveFocus();
+  });
+
+  it.each(PRESSES)('keeps the keyboard’s point when a %s ends later with %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    act(() => slider().focus());
+    point(chart, 'pointerdown', type, 190, { buttons: 1 });
+    fireEvent.change(slider(), { target: { value: '1' } });
+    finish(chart, type, end);
+    expect(slider()).toHaveValue('1');
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it.each(PRESSES)('stays closed when focus moves on before a %s ends with %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    act(() => slider().focus());
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    act(() => screen.getByTestId('trends-metric-streams').focus());
+    finish(chart, type, end);
+    expect(details()).toBeNull();
+    expect(slider()).toHaveValue('1');
+    expect(screen.getByTestId('trends-metric-streams')).toHaveFocus();
+  });
+
+  it('stays open when the slider gets focus before a touch is cancelled', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', 'touch', 100);
+    act(() => slider().focus());
+    finish(chart, 'touch', 'pointercancel');
+    expect(slider()).toHaveValue('1');
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it('keeps focus during a press, so the press doesn’t interrupt itself', () => {
+    showGroups();
+    // `false` means that the browser doesn't move focus.
+    expect(fireEvent.mouseDown(overlay())).toBe(false);
+  });
+
+  it('follows a pen that only hovers, and closes when it leaves', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointermove', 'pen', 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    point(chart, 'pointerout', 'pen');
+    expect(details()).toBeNull();
+  });
+
+  it('stays after a pen hovers, taps and leaves', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointermove', 'pen', 5);
+    tap(chart, 100, 'pen');
+    expect(details()).toHaveTextContent('2024年2月');
+    // Hovering again, then leaving, doesn't close them either.
+    point(chart, 'pointermove', 'pen', 100);
+    point(chart, 'pointerout', 'pen');
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it('closes when a hovering pen’s press is cancelled and it leaves', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointermove', 'pen', 5);
+    point(chart, 'pointerdown', 'pen', 100, { buttons: 1 });
+    point(chart, 'pointercancel', 'pen');
+    expect(details()).toHaveTextContent('2024年1月');
+    point(chart, 'pointerout', 'pen');
+    expect(details()).toBeNull();
   });
 
   it('closes with Escape while hovering, without moving focus', async () => {

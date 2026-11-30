@@ -70,6 +70,17 @@ export const Default: Story = {
 
 export const English: Story = { args: { locale: 'en', labels: en.tag.talents } };
 
+/** Someone else hosted too, so the list says that they are left out. */
+export const OtherHosts: Story = {
+  args: { talents: talents(2), hasOtherHosts: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading')).toHaveTextContent('2人');
+    await expect(canvas.getByText(/タレント一覧にいない配信者は、含めていません/)).toBeVisible();
+    await checkLinks(canvasElement);
+  },
+};
+
 /** No button. */
 export const Twenty: Story = {
   args: { talents: talents(20) },

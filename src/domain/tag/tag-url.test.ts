@@ -55,6 +55,12 @@ describe('a tag’s link and its page', () => {
     '~25',
     '~7E%',
     '＃１',
+    '.',
+    '..',
+    '...',
+    '~2E',
+    '~2E~2E',
+    '~7E2E',
   ])('agree on %s', (tag) => {
     const path = tagPath('ja', tag);
     const url = new URL(path, 'https://example.com');
@@ -69,6 +75,20 @@ describe('a tag’s link and its page', () => {
 
   it('never has an encoded %, which Next answers with a 500', () => {
     expect(tagPath('ja', '100% Orange Juice')).toBe('/ja/tags/100~25%20Orange%20Juice');
+  });
+
+  it('are different for every tag that looks like an escaped one', () => {
+    const tags = ['.', '..', '...', '~2E', '~2E~2E', '~7E2E', '~7E2E~7E2E', '%2E', '%2E%2E', '．'];
+    expect(new Set(tags.map((tag) => tagPath('ja', tag))).size).toBe(tags.length);
+  });
+
+  it('escape a dot only when there is nothing else', () => {
+    expect(tagPath('en', '.')).toBe('/en/tags/~2E');
+    expect(tagPath('en', '..')).toBe('/en/tags/~2E~2E');
+    expect(tagPath('en', '...')).toBe('/en/tags/...');
+    expect(tagPath('en', 'Ver. 1.0')).toBe('/en/tags/Ver.%201.0');
+    expect(tagFromParam('a~2E')).toBe('a~2E');
+    expect(tagFromParam('~2E~2E~2E')).toBe('~2E~2E~2E');
   });
 
   it('still reads a link with a bare ~ from before it was escaped', () => {

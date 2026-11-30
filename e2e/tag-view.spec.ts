@@ -15,6 +15,9 @@ const TAG = 'collab';
 const NEWEST = HOLOLIVE_DATASET.streams
   .filter(({ tags }) => tags.includes(TAG))
   .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt));
+/** The page shows this many videos, but its heading counts them all. */
+const SHOWN = 27;
+const HOSTS = new Set(NEWEST.map(({ hostId }) => hostId)).size;
 
 /** No sideways scrolling, and every link and button is at least 44px high. */
 async function checkLayout(page: Page) {
@@ -50,7 +53,19 @@ test.describe('Tag view', () => {
     await expect(page.getByTestId('tags-category-trends')).toBeVisible();
   });
 
-  for (const tag of ['Ace Attorney 2', 'AC/DC', '100%', '50%2F50', 'C#', 'What?', '歌枠', '~25']) {
+  for (const tag of [
+    'Ace Attorney 2',
+    'AC/DC',
+    '100%',
+    '50%2F50',
+    'C#',
+    'What?',
+    '歌枠',
+    '~25',
+    '.',
+    '..',
+    '~2E',
+  ]) {
     test(`opens the link to a tag named ${tag}`, async ({ page }) => {
       const response = await page.goto(tagPath('en', tag));
       expect(response?.status()).toBe(200);
@@ -62,13 +77,16 @@ test.describe('Tag view', () => {
 
   test('shows the newest videos first, and links to their talents', async ({ page }) => {
     await page.goto(`/en/tags/${TAG}`);
-    await expect(page.getByTestId('tag-summary')).toContainText(`${NEWEST.length} streams`);
+    await expect(page.getByTestId('tag-summary')).toHaveText(
+      `${NEWEST.length} streams, ${HOSTS} hosts`,
+    );
 
     const videos = page.getByTestId(/^tag-video-link-/);
-    await expect(videos).toHaveCount(NEWEST.length);
+    const shown = NEWEST.slice(0, SHOWN);
+    await expect(videos).toHaveCount(shown.length);
     expect(
       await videos.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-    ).toEqual(NEWEST.map(({ id }) => `https://www.youtube.com/watch?v=${id}`));
+    ).toEqual(shown.map(({ id }) => `https://www.youtube.com/watch?v=${id}`));
     await expect(page.getByTestId('tag-videos-large').locator('> li')).toHaveCount(3);
 
     const talent = page.getByTestId('tag-talents').getByRole('link').first();

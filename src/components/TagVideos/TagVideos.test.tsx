@@ -7,12 +7,14 @@ import ja from '@/i18n/dictionaries/ja.json';
 
 import { type TagVideoItem, TagVideos } from './TagVideos';
 
+/** Noon on this machine, since the page also shows its date in the machine's time zone. */
+const STARTED = new Date(2026, 9, 22, 12).toISOString();
 const sora = talentRef('tokino-sora', { name: 'ときのそら' }, '/ja/talents/tokino-sora');
 const videos = (count: number, patch: Partial<TagVideoItem> = {}): TagVideoItem[] =>
   Array.from({ length: count }, (_, index) => ({
     ...videoRef(`v${index}`, `Video ${index}`),
     talent: sora,
-    startedAt: '2026-10-22T03:00:00.000Z',
+    startedAt: STARTED,
     durationMin: 76,
     ...patch,
   }));

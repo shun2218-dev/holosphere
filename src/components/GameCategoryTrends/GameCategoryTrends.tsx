@@ -1,6 +1,15 @@
 'use client';
 
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
@@ -72,6 +81,18 @@ const colorOf = (category: TrendCategory, grouped: boolean): string =>
     ? CATEGORY_GROUP_COLORS[category as keyof typeof CATEGORY_GROUP_COLORS]
     : CATEGORY_COLORS[category];
 
+/** The latest press on the chart. It's kept after its release, for its click. */
+interface Press {
+  id: number;
+  /** Once it's interrupted by another action, the rest of it does nothing. */
+  state: 'held' | 'released' | 'interrupted';
+  /**
+   * While a touch or pen is held: what to go back to if it turns into scrolling or
+   * zooming the page. A mouse never does that, and may be released elsewhere.
+   */
+  before: { point: number | null; open: boolean } | null;
+}
+
 const percent = (share: number) => `${(100 * share).toFixed(2)}%`;
 
 /**
@@ -117,21 +138,33 @@ export function GameCategoryTrends({
   const [point, setPoint] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
-  /**
-   * During a touch or pen press: what to go back to if it turns into scrolling or
-   * zooming the page. A mouse never does that, and may be released elsewhere.
-   */
-  const beforePress = useRef<{ point: number | null; open: boolean } | null>(null);
+  const press = useRef<Press | null>(null);
+  const noteId = useId();
+
+  /** For any other action, so that the rest of a press can't change its result. */
+  const interruptPress = useCallback(() => {
+    const current = press.current;
+    if (!current) return;
+    press.current = { ...current, state: 'interrupted', before: null };
+    // The release would have moved focus here. Without it, nothing would close them.
+    if (current.before && document.activeElement !== slider.current) setOpen(false);
+  }, []);
+
+  // With new data, the same place can be another date.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new data is what this runs for.
+  useLayoutEffect(interruptPress, [trendsByGranularity, interruptPress]);
 
   // On the document, because details opened by hovering don't have focus.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      interruptPress();
+      setOpen(false);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, interruptPress]);
 
   const trends = trendsByGranularity[granularity];
   const { buckets } = trends;
@@ -189,6 +222,8 @@ export function GameCategoryTrends({
 
   const at = Math.min(point ?? last, last);
   const bucket = buckets[at];
+  /** The chart and the slider have totals, which the note below them is about. */
+  const timeNoteId = metric === 'minutes' ? noteId : undefined;
   const isUnknown = (streams: number, minutes: number) =>
     metric === 'minutes' && isUnknownTime(streams, minutes);
   /**
@@ -228,10 +263,11 @@ export function GameCategoryTrends({
     setOpen(true);
   };
   const undoPress = () => {
-    if (!beforePress.current) return;
-    setPoint(beforePress.current.point);
-    setOpen(beforePress.current.open);
-    beforePress.current = null;
+    const before = press.current?.before;
+    interruptPress();
+    if (!before) return;
+    setPoint(before.point);
+    setOpen(before.open);
   };
   /** With focus, the arrow keys go on from here, and moving on hides the details. */
   const focusSlider = () => slider.current?.focus({ preventScroll: true });
@@ -246,6 +282,7 @@ export function GameCategoryTrends({
           names={labels.granularity}
           testId="trends-granularity"
           onSelect={(next) => {
+            interruptPress();
             setGranularity(next);
             // The same place would be another date.
             setPoint(null);
@@ -258,7 +295,10 @@ export function GameCategoryTrends({
           selected={metric}
           names={labels.metric}
           testId="trends-metric"
-          onSelect={setMetric}
+          onSelect={(next) => {
+            interruptPress();
+            setMetric(next);
+          }}
         />
       </div>
 
@@ -307,6 +347,7 @@ export function GameCategoryTrends({
                 peak: periodOf(peak),
                 value: formatValue(bucketTotal(peak, metric)),
               })}
+              aria-describedby={timeNoteId}
               viewBox={`0 0 ${CHART_SIZE} ${CHART_SIZE}`}
               preserveAspectRatio="none"
               className="absolute inset-0 h-full w-full overflow-visible"
@@ -382,12 +423,21 @@ export function GameCategoryTrends({
                   )
                   .join(labels.listSeparator),
               })}
+              aria-describedby={timeNoteId}
               onChange={(event) => {
+                interruptPress();
                 setPoint(event.currentTarget.valueAsNumber);
                 setOpen(true);
               }}
-              onFocus={() => setOpen(true)}
-              onBlur={() => setOpen(false)}
+              // A release or click focuses it too, and that doesn't interrupt anything.
+              onFocus={() => {
+                if (press.current?.state === 'held') interruptPress();
+                setOpen(true);
+              }}
+              onBlur={() => {
+                if (press.current?.state === 'held') interruptPress();
+                setOpen(false);
+              }}
               data-testid="trends-slider"
               className="peer pointer-events-none absolute inset-0 m-0 h-full w-full opacity-0"
             />
@@ -427,29 +477,47 @@ export function GameCategoryTrends({
                 if (!event.isPrimary) {
                   // A second finger: this is a pinch, not a choice.
                   undoPress();
-                } else if (!isScreenReaderPress(event)) {
-                  if (event.pointerType !== 'mouse') beforePress.current = { point, open };
+                } else if (isScreenReaderPress(event)) {
+                  press.current = null;
+                } else {
+                  const before = event.pointerType === 'mouse' ? null : { point, open };
+                  press.current = { id: event.pointerId, state: 'held', before };
                   choose(event);
                 }
               }}
+              // A press would take focus from the slider, and that would count as
+              // another action.
+              onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
+                if (!event.isPrimary) return;
+                const state =
+                  press.current?.id === event.pointerId ? press.current.state : undefined;
                 // Only a mouse or a pen can move without a press.
-                if (event.isPrimary && (event.pointerType !== 'touch' || beforePress.current)) {
-                  choose(event);
-                }
+                const ignored =
+                  event.pointerType === 'touch'
+                    ? state !== 'held'
+                    : state === 'interrupted' && event.buttons !== 0;
+                if (!ignored) choose(event);
               }}
               onPointerUp={(event) => {
-                if (!event.isPrimary || !beforePress.current) return;
-                beforePress.current = null;
-                // A drag doesn't end in a click.
-                focusSlider();
+                const current = press.current;
+                if (current?.id !== event.pointerId || current.state !== 'held') return;
+                press.current = { ...current, state: 'released', before: null };
+                // A drag doesn't end in a click. A mouse waits for its click.
+                if (event.pointerType !== 'mouse') focusSlider();
               }}
-              // After the press itself, which takes focus away. This never changes the
-              // point, so neither does a screen reader's click.
-              onClick={focusSlider}
-              onPointerCancel={undoPress}
+              // This never changes the point, so neither does a screen reader's click,
+              // which has no `detail` and doesn't belong to a press.
+              onClick={(event) => {
+                if (press.current?.state !== 'interrupted' || event.detail === 0) focusSlider();
+              }}
+              onPointerCancel={(event) => {
+                if (press.current?.id === event.pointerId) undoPress();
+              }}
               onPointerLeave={(event) => {
-                if (event.pointerType === 'mouse' && document.activeElement !== slider.current) {
+                // A touch always leaves when it ends. After a tap or a click, the slider
+                // has focus.
+                if (event.pointerType !== 'touch' && document.activeElement !== slider.current) {
                   setOpen(false);
                 }
               }}
@@ -518,8 +586,12 @@ export function GameCategoryTrends({
               </li>
             ))}
           </ul>
-          {metric === 'minutes' ? (
-            <p className="mt-3 text-[13px] text-muted" data-testid="trends-time-note">
+          {timeNoteId ? (
+            <p
+              id={timeNoteId}
+              className="mt-3 text-[13px] text-muted"
+              data-testid="trends-time-note"
+            >
               {labels.timeNote}
               {hasGap ? labels.gapNote : null}
               {hasUnknownBand ? labels.bandNote : null}
