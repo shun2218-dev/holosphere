@@ -96,6 +96,28 @@ export function groupTalentsByBranch(talents: readonly Talent[]): TalentBranchGr
   return groups;
 }
 
+/** The directory's sections, in display order. */
+export interface TalentSections {
+  branches: TalentBranchGroup[];
+  /** People who graduated or ended their activities, in one last section. */
+  ended: Talent[];
+}
+
+/**
+ * Group by branch, but put the talents in `endedIds` in one last section, also
+ * ordered by branch, generation and debut. Everyone is in exactly one section.
+ */
+export function groupTalentsIntoSections(
+  talents: readonly Talent[],
+  endedIds: ReadonlySet<string>,
+): TalentSections {
+  const ended = talents.filter((talent) => endedIds.has(talent.id));
+  return {
+    branches: groupTalentsByBranch(talents.filter((talent) => !endedIds.has(talent.id))),
+    ended: groupTalentsByBranch(ended).flatMap((group) => group.talents),
+  };
+}
+
 /**
  * Per-branch result counts for the filter chips — computed over the roster with
  * the *branch* constraint dropped (the query still applies), so each chip shows
