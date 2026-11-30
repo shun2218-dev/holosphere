@@ -1,6 +1,6 @@
 'use client';
 
-import { type PointerEvent, useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
@@ -13,11 +13,17 @@ import {
   type ChartTrends,
   GROUP_OUTLINE,
   GROUP_SEPARATOR,
+  isUnknownTime,
   REST_CATEGORIES,
   type TrendBucket,
   type TrendCategory,
 } from '@/domain/tag/category-trends';
-import { buildTrendBands, buildYearTicks, CHART_SIZE } from '@/domain/tag/trend-chart';
+import {
+  buildTrendAxis,
+  buildTrendBands,
+  buildYearTicks,
+  CHART_SIZE,
+} from '@/domain/tag/trend-chart';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -51,9 +57,6 @@ export interface GameCategoryTrendsProps {
 
 const GRANULARITIES: TrendsGranularity[] = ['week', 'month', 'year'];
 const METRICS: CategoryMetric[] = ['streams', 'minutes'];
-/** Grid lines, as shares of the height from the top. */
-const GRID = [0, 0.25, 0.5, 0.75, 1];
-
 /**
  * With more points than this, they are under 3px apart on a phone or tablet, and
  * lines as wide as elsewhere would hide the thin bands. Nine years of weeks are
@@ -70,6 +73,20 @@ const colorOf = (category: TrendCategory, grouped: boolean): string =>
     : CATEGORY_COLORS[category];
 
 const percent = (share: number) => `${(100 * share).toFixed(2)}%`;
+
+/**
+ * A press that a screen reader makes, which is always in the middle of the chart. It
+ * has no size, or on Android it's a 1px mouse with no pressure. This follows React
+ * Aria's `isVirtualPointerEvent`, and no devices were tested. Some real touches on
+ * Android have no size either.
+ */
+const isScreenReaderPress = ({ nativeEvent: press }: PointerEvent) =>
+  (press.width === 0 && press.height === 0 && !/Android/i.test(navigator.userAgent)) ||
+  (press.pointerType === 'mouse' &&
+    press.width === 1 &&
+    press.height === 1 &&
+    press.pressure === 0 &&
+    press.detail === 0);
 
 /**
  * Game & Category Trends — a pure-SVG stacked area chart of hololive's stream
@@ -100,12 +117,27 @@ export function GameCategoryTrends({
   const [point, setPoint] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
+  /**
+   * During a touch or pen press: what to go back to if it turns into scrolling or
+   * zooming the page. A mouse never does that, and may be released elsewhere.
+   */
+  const beforePress = useRef<{ point: number | null; open: boolean } | null>(null);
+
+  // On the document, because details opened by hovering don't have focus.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   const trends = trendsByGranularity[granularity];
   const { buckets } = trends;
   const last = buckets.length - 1;
-  const max = metric === 'streams' ? trends.maxTotalStreams : trends.maxTotalMinutes;
 
+  const axis = buildTrendAxis(trends, metric);
   const bands = useMemo(() => buildTrendBands(trends, metric), [trends, metric]);
   const fromTop = useMemo(() => bands.toReversed(), [bands]);
   const yearTicks = useMemo(() => buildYearTicks(buckets), [buckets]);
@@ -134,11 +166,10 @@ export function GameCategoryTrends({
       ? labels.streamOne
       : fillTemplate(labels.streamOther, { count: number.format(value) });
   };
-  const axisMax = metric === 'minutes' ? max / 60 : max;
-  // Short enough for the margin, and no number twice on a small scale.
+  // Every step is exact in two digits. From 100,000, it's shortened to fit the margin.
   const axisNumber = new Intl.NumberFormat(locale, {
-    notation: axisMax >= 100_000 ? 'compact' : 'standard',
-    maximumFractionDigits: axisMax >= 100_000 || axisMax < 10 ? 1 : 0,
+    notation: axis.max >= 100_000 ? 'compact' : 'standard',
+    maximumSignificantDigits: 2,
   });
   const periodOf = (bucket: TrendBucket): string => {
     const date = formatPeriod(bucket.start, granularity, locale);
@@ -158,18 +189,49 @@ export function GameCategoryTrends({
 
   const at = Math.min(point ?? last, last);
   const bucket = buckets[at];
-  /** In the order of the bands, from top to bottom. */
+  const isUnknown = (streams: number, minutes: number) =>
+    metric === 'minutes' && isUnknownTime(streams, minutes);
+  /**
+   * In the order of the bands, from top to bottom. A category whose time is unknown
+   * is here too, even if it has no band.
+   */
   const rows = bucket
-    ? fromTop
-        .map(({ category }) => ({ category, value: bucketCategoryValue(bucket, category, metric) }))
-        .filter(({ value }) => value > 0)
+    ? trends.categories.toReversed().flatMap((category) => {
+        const streams = bucketCategoryValue(bucket, category, 'streams');
+        const value = bucketCategoryValue(bucket, category, metric);
+        const unknown = isUnknown(streams, value);
+        return value > 0 || unknown ? [{ category, value, unknown }] : [];
+      })
     : [];
+  const total = bucket ? bucketTotal(bucket, metric) : 0;
+  const totalUnknown = bucket ? isUnknown(bucket.total, total) : false;
+  const hasGap = buckets.some((b) => isUnknown(b.total, b.totalMinutes));
+  /**
+   * Only some of a period's categories are unknown. A gap would hide the known ones, so
+   * the unknown ones have no height there, and the note explains it.
+   */
+  const hasUnknownBand = buckets.some(
+    (b) =>
+      !isUnknown(b.total, b.totalMinutes) &&
+      trends.categories.some((category) =>
+        isUnknown(
+          bucketCategoryValue(b, category, 'streams'),
+          bucketCategoryValue(b, category, 'minutes'),
+        ),
+      ),
+  );
 
   const choose = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const share = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
     setPoint(Math.round(share * last));
     setOpen(true);
+  };
+  const undoPress = () => {
+    if (!beforePress.current) return;
+    setPoint(beforePress.current.point);
+    setOpen(beforePress.current.open);
+    beforePress.current = null;
   };
   /** With focus, the arrow keys go on from here, and moving on hides the details. */
   const focusSlider = () => slider.current?.focus({ preventScroll: true });
@@ -222,14 +284,15 @@ export function GameCategoryTrends({
             data-testid="trends-plot"
           >
             <div aria-hidden="true">
-              {GRID.map((share) => (
+              {axis.ticks.toReversed().map((tick) => (
                 <div
-                  key={share}
+                  key={tick}
                   className="absolute inset-x-0 border-line border-t"
-                  style={{ top: percent(share) }}
+                  style={{ top: percent(1 - tick / axis.max) }}
+                  data-testid="trends-tick"
                 >
-                  <span className="absolute right-full -translate-y-1/2 whitespace-nowrap pr-2 text-muted text-xs tabular-nums leading-none">
-                    {axisNumber.format(axisMax * (1 - share))}
+                  <span className="absolute right-full -translate-y-1/2 whitespace-nowrap pr-1.5 text-muted text-xs tabular-nums leading-none">
+                    {axisNumber.format(tick)}
                   </span>
                 </div>
               ))}
@@ -309,12 +372,12 @@ export function GameCategoryTrends({
               aria-label={labels.pointAria}
               aria-valuetext={fillTemplate(labels.pointValue, {
                 period: periodOf(bucket),
-                total: formatValue(bucketTotal(bucket, metric)),
+                total: totalUnknown ? labels.unknownTime : formatValue(total),
                 breakdown: rows
-                  .map(({ category, value }) =>
+                  .map(({ category, value, unknown }) =>
                     fillTemplate(labels.pointItem, {
                       category: labels.categories[category],
-                      value: formatValue(value),
+                      value: unknown ? labels.unknownTime : formatValue(value),
                     }),
                   )
                   .join(labels.listSeparator),
@@ -325,14 +388,14 @@ export function GameCategoryTrends({
               }}
               onFocus={() => setOpen(true)}
               onBlur={() => setOpen(false)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setOpen(false);
-              }}
               data-testid="trends-slider"
               className="peer pointer-events-none absolute inset-0 m-0 h-full w-full opacity-0"
             />
             {/* The slider is invisible, so the chart shows its focus. */}
-            <div className="pointer-events-none absolute inset-0 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-4" />
+            <div
+              data-testid="trends-focus"
+              className="pointer-events-none absolute inset-0 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-4"
+            />
 
             {open ? (
               <div
@@ -340,37 +403,51 @@ export function GameCategoryTrends({
                 className="pointer-events-none absolute inset-y-0 border-white/50 border-l border-dashed"
                 style={{ left: percent(at / last) }}
               >
-                {bands.map(({ category, tops }) => (
-                  <span
-                    key={category}
-                    className="absolute -left-[3.5px] h-1.5 w-1.5 -translate-y-1/2 rounded-full border-[1.5px] bg-page"
-                    style={{
-                      top: percent(1 - tops[at]),
-                      borderColor: colorOf(category, grouped),
-                    }}
-                  />
-                ))}
+                {bands.map(({ category, tops }) => {
+                  const top = tops[at];
+                  return top === null ? null : (
+                    <span
+                      key={category}
+                      className="absolute -left-[3.5px] h-1.5 w-1.5 -translate-y-1/2 rounded-full border-[1.5px] bg-page"
+                      style={{ top: percent(1 - top), borderColor: colorOf(category, grouped) }}
+                    />
+                  );
+                })}
               </div>
             ) : null}
 
             {/* One element for the whole chart. The slider does the same for keyboards and
-                screen readers. `pan-y` leaves scrolling the page to the browser. */}
+                screen readers. Scrolling the page and pinching to zoom are left to the browser,
+                which then cancels the press. */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: the slider above is the accessible way to choose a point. */}
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: the slider above handles the keyboard. */}
             <div
-              className="absolute inset-0 touch-pan-y"
-              onPointerDown={choose}
-              onPointerMove={choose}
+              className="absolute inset-0 touch-pan-y touch-pinch-zoom"
+              onPointerDown={(event) => {
+                if (!event.isPrimary) {
+                  // A second finger: this is a pinch, not a choice.
+                  undoPress();
+                } else if (!isScreenReaderPress(event)) {
+                  if (event.pointerType !== 'mouse') beforePress.current = { point, open };
+                  choose(event);
+                }
+              }}
+              onPointerMove={(event) => {
+                // Only a mouse or a pen can move without a press.
+                if (event.isPrimary && (event.pointerType !== 'touch' || beforePress.current)) {
+                  choose(event);
+                }
+              }}
               onPointerUp={(event) => {
+                if (!event.isPrimary || !beforePress.current) return;
+                beforePress.current = null;
                 // A drag doesn't end in a click.
-                if (event.pointerType !== 'mouse') focusSlider();
+                focusSlider();
               }}
-              // After the press itself, which takes focus away.
+              // After the press itself, which takes focus away. This never changes the
+              // point, so neither does a screen reader's click.
               onClick={focusSlider}
-              onPointerCancel={() => {
-                // The browser took over to scroll the page.
-                if (document.activeElement !== slider.current) setOpen(false);
-              }}
+              onPointerCancel={undoPress}
               onPointerLeave={(event) => {
                 if (event.pointerType === 'mouse' && document.activeElement !== slider.current) {
                   setOpen(false);
@@ -388,12 +465,12 @@ export function GameCategoryTrends({
               >
                 <div className="mb-1 font-semibold text-white">{periodOf(bucket)}</div>
                 <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-0.5">
-                  {rows.map(({ category, value }) => (
+                  {rows.map(({ category, value, unknown }) => (
                     <div key={category} className="contents">
                       <Swatch category={category} grouped={grouped} />
                       <dt className="text-muted">{labels.categories[category]}</dt>
                       <dd className="text-right text-white/90 tabular-nums">
-                        {formatValue(value)}
+                        {unknown ? '—' : formatValue(value)}
                       </dd>
                     </div>
                   ))}
@@ -402,7 +479,7 @@ export function GameCategoryTrends({
                     {labels.total}
                   </dt>
                   <dd className="mt-0.5 border-white/10 border-t pt-0.5 text-right font-semibold text-white tabular-nums">
-                    {formatValue(bucketTotal(bucket, metric))}
+                    {totalUnknown ? '—' : formatValue(total)}
                   </dd>
                 </dl>
               </div>
@@ -441,6 +518,13 @@ export function GameCategoryTrends({
               </li>
             ))}
           </ul>
+          {metric === 'minutes' ? (
+            <p className="mt-3 text-[13px] text-muted" data-testid="trends-time-note">
+              {labels.timeNote}
+              {hasGap ? labels.gapNote : null}
+              {hasUnknownBand ? labels.bandNote : null}
+            </p>
+          ) : null}
         </>
       )}
 
@@ -460,7 +544,16 @@ export function GameCategoryTrends({
                 <tr key={category}>
                   <th scope="row">{legendLabel(category)}</th>
                   <td>{formatValue(streams, 'streams')}</td>
-                  <td>{formatValue(minutes, 'minutes')}</td>
+                  <td>
+                    {isUnknownTime(streams, minutes) ? (
+                      <>
+                        <span aria-hidden="true">—</span>
+                        <span>{labels.unknownTime}</span>
+                      </>
+                    ) : (
+                      formatValue(minutes, 'minutes')
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -502,7 +595,7 @@ function Toggle<T extends string>({
   onSelect: (option: T) => void;
 }) {
   return (
-    <div className="flex gap-2" role="group" aria-label={label}>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option}

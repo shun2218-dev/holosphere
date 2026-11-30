@@ -617,6 +617,10 @@
       },
       "empty": "There are no streams to show.",
       "noMinutes": "There is no airtime data.",
+      "unknownTime": "unknown time",
+      "timeNote": "Streams of unknown length aren’t included in the airtime.",
+      "gapNote": " The chart has a gap where every length is unknown.",
+      "bandNote": " A category marked “—” has no height on the chart, but its time is unknown, not 0.",
       "tooShort": {
         "week": "The chart needs data from at least two weeks.",
         "month": "The chart needs data from at least two months.",

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { talentRef, videoRef } from '@/domain/view/refs';
 import en from '@/i18n/dictionaries/en.json';
@@ -74,6 +74,51 @@ const checkCards = async (canvasElement: HTMLElement) => {
       if (Math.abs(box.top - other.top) < 40) await expect(other.top).toBeCloseTo(box.top, 0);
     }
   }
+};
+
+/** Every edge of the ring is on top, so the picture doesn't cover it. */
+const checkFocus = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const link = canvas.getAllByTestId(/^tag-video-link-/)[0];
+  await userEvent.tab();
+  await expect(link).toHaveFocus();
+  const [ring, ...others] = canvas
+    .getAllByTestId('tag-video-focus')
+    .filter((element) => getComputedStyle(element).visibility === 'visible')
+    .filter((element) => getComputedStyle(element).display !== 'none');
+  await expect(others).toHaveLength(0);
+  const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(ring);
+  await expect([outlineStyle, outlineWidth, outlineOffset]).toEqual(['solid', '2px', '-2px']);
+
+  // The ring lets clicks through, so it can only be found without that.
+  ring.style.pointerEvents = 'auto';
+  const { left, right, top, bottom } = ring.getBoundingClientRect();
+  await expect(left).toBeGreaterThanOrEqual(0);
+  await expect(right).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  for (const [edgeX, edgeY] of [
+    [left + 1, y],
+    [right - 1, y],
+    [x, top + 1],
+    [x, bottom - 1],
+  ]) {
+    await expect(document.elementFromPoint(edgeX, edgeY)).toBe(ring);
+  }
+  ring.style.pointerEvents = '';
+  const picture = canvas.getAllByTestId(/^video-art-/)[0].getBoundingClientRect();
+  await expect([left, top, right]).toEqual([picture.left, picture.top, picture.right]);
+  await expect(bottom).toBeGreaterThanOrEqual(picture.bottom);
+};
+
+export const Focused: Story = {
+  args: { videos: videos(3) },
+  play: async ({ canvasElement }) => checkFocus(canvasElement),
+};
+
+/** From 640px, the ring goes around the picture, and the title has its own outline. */
+export const OneFocused: Story = {
+  args: { videos: videos(1) },
+  play: async ({ canvasElement }) => checkFocus(canvasElement),
 };
 
 /** The most the page shows: three large ones, then 24 that fill three or four columns. */

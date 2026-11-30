@@ -34,7 +34,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **The category chart is in Japanese and English, on talents' pages too** (#329).
   Keyboard, touch and screen-reader users can also get each point's numbers. Talents'
   pages keep the ten categories and their colours. Its buttons are larger, with a check
-  mark on the selected one. Back links are now 44px high on every page.
+  mark on the selected one. Its numbers now match their grid lines, and an unknown
+  airtime shows as "—" and a gap, never as 0. Back links are now 44px high on every page.
 
 ### Fixed
 

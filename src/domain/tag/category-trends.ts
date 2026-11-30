@@ -169,6 +169,15 @@ export function bucketTotal(bucket: TrendBucket, metric: CategoryMetric): number
   return metric === 'streams' ? bucket.total : bucket.totalMinutes;
 }
 
+/**
+ * A length of 0 means unknown, so streams without any minutes have an unknown
+ * airtime. Without streams, it really is 0. If only some lengths are unknown, the
+ * minutes are too low, and nothing here can tell.
+ */
+export function isUnknownTime(streams: number, minutes: number): boolean {
+  return streams > 0 && minutes <= 0;
+}
+
 function groupValues(values: Readonly<Record<string, number>>): Record<CategoryGroup, number> {
   const grouped = { game: 0, chatting: 0, singing_stream: 0, shorts: 0, rest: 0 };
   for (const [category, value] of Object.entries(values)) {

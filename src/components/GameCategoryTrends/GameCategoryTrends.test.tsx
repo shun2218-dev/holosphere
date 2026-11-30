@@ -173,8 +173,7 @@ describe('the buttons', () => {
 });
 
 describe('the numbers beside the chart', () => {
-  it('are whole and unshortened up to 99,999', async () => {
-    const user = userEvent.setup();
+  const show = (max: number, language: typeof JA | typeof EN = JA) => {
     const year = (value: number, start: string): CategoryTrendBucket<'game'> => ({
       key: start.slice(0, 4),
       start,
@@ -186,22 +185,158 @@ describe('the numbers beside the chart', () => {
     const trends: CategoryTrends<'game'> = {
       granularity: 'year',
       categories: ['game'],
-      buckets: [year(10, '2024-01-01T00:00:00.000Z'), year(16_905, '2025-01-01T00:00:00.000Z')],
-      maxTotalStreams: 16_905,
-      maxTotalMinutes: 16_905 * 60,
+      buckets: [year(1, '2024-01-01T00:00:00.000Z'), year(max, '2025-01-01T00:00:00.000Z')],
+      maxTotalStreams: max,
+      maxTotalMinutes: max * 60,
     };
-    render(
+    return render(
       <GameCategoryTrends
         grouped
         initialGranularity="year"
         trendsByGranularity={{ week: trends, month: trends, year: trends }}
+        {...language}
+      />,
+    );
+  };
+  const ticks = () =>
+    screen.getAllByTestId('trends-tick').map((tick) => [tick.textContent, tick.style.top]);
+
+  it.each([
+    [1, ['1', '0']],
+    [10, ['10', '5', '0']],
+    [16_905, ['20,000', '15,000', '10,000', '5,000', '0']],
+    [75_000, ['80,000', '60,000', '40,000', '20,000', '0']],
+    [90_000, ['10万', '7.5万', '5万', '2.5万', '0']],
+  ])('are short, round numbers of streams, up to %d', (max, expected) => {
+    show(max);
+    expect(ticks().map(([text]) => text)).toEqual(expected);
+  });
+
+  it('are shortened in English too', () => {
+    show(420_000, EN);
+    expect(ticks().map(([text]) => text)).toEqual(['600K', '400K', '200K', '0']);
+  });
+
+  it('match their lines, even for a few minutes', async () => {
+    const user = userEvent.setup();
+    show(0.05);
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    expect(ticks()).toEqual([
+      ['0.06', '0%'],
+      ['0.04', '33.33%'],
+      ['0.02', '66.67%'],
+      ['0', '100%'],
+    ]);
+  });
+
+  it('have a fraction where a line needs one', async () => {
+    const user = userEvent.setup();
+    show(10);
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    expect(ticks().map(([text]) => text)).toEqual(['10', '7.5', '5', '2.5', '0']);
+  });
+});
+
+describe('streams of unknown length', () => {
+  const months = (...minutes: number[]) =>
+    minutes.map((length, index) =>
+      make(`m${index}`, `2026-0${index + 1}-10T00:00:00Z`, ['game'], length),
+    );
+  const timeCell = () =>
+    within(screen.getByRole('table')).getAllByRole('row')[1].querySelectorAll('td')[1];
+  const spoken = (element: Element) =>
+    [...element.childNodes]
+      .filter((node) => !(node instanceof Element && node.getAttribute('aria-hidden')))
+      .map((node) => node.textContent)
+      .join('');
+
+  it.each([
+    ['groups', true, JA, '時間不明'],
+    ['groups', true, EN, 'unknown time'],
+    ['ten categories', false, JA, '時間不明'],
+    ['ten categories', false, EN, 'unknown time'],
+  ] as const)('never show as 0 in the table, in %s', (_name, grouped, language, unknown) => {
+    const input = months(0, 0, 0);
+    render(
+      <GameCategoryTrends
+        grouped={grouped}
+        trendsByGranularity={grouped ? groupsOf(input) : trendsOf(input)}
+        {...language}
+      />,
+    );
+    expect(timeCell().textContent).toBe(`—${unknown}`);
+    expect(spoken(timeCell())).toBe(unknown);
+  });
+
+  it.each([
+    ['groups', true],
+    ['ten categories', false],
+  ])('leave a gap, and are never 0, in %s', async (_name, grouped) => {
+    const user = userEvent.setup();
+    const input = months(60, 0, 120);
+    render(
+      <GameCategoryTrends
+        grouped={grouped}
+        trendsByGranularity={grouped ? groupsOf(input) : trendsOf(input)}
         {...JA}
       />,
     );
-    const plot = screen.getByTestId('trends-plot');
-    expect(plot).toHaveTextContent(/^16,90512,6798,4534,2260/);
+    expect(screen.queryByTestId('trends-time-note')).toBeNull();
     await user.click(screen.getByTestId('trends-metric-minutes'));
-    expect(plot).toHaveTextContent(/^16,90512,679/);
+    expect(screen.getByTestId('trends-time-note')).toHaveTextContent(
+      '長さのわからない配信は、配信時間に含めていません。長さがすべて不明な期間は、グラフを空けています。',
+    );
+    expect(screen.getByTestId('trends-band-game').getAttribute('d')?.match(/M/g)).toHaveLength(2);
+
+    const slider = screen.getByRole('slider');
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '2026年2月、合計時間不明。ゲーム 時間不明');
+    expect(screen.getByTestId('trends-tooltip')).toHaveTextContent('2026年2月ゲーム—合計—');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain('2026年3月の2時間');
+    expect(timeCell()).toHaveTextContent('3時間');
+    // The number of streams is known.
+    await user.click(screen.getByTestId('trends-metric-streams'));
+    expect(slider).toHaveAttribute('aria-valuetext', '2026年2月、合計1配信。ゲーム 1配信');
+  });
+
+  it('show as unknown for one category, beside another with a known time', async () => {
+    const user = userEvent.setup();
+    showGroups([...streams, make('h', '2024-03-13T00:00:00Z', ['chatting'])], EN);
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    const slider = screen.getByRole('slider');
+    act(() => slider.focus());
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      'March 2024: 3h in total. Everything else 2h, Shorts unknown time, Chatting 1h',
+    );
+    expect(screen.getByTestId('trends-tooltip')).toHaveTextContent('Shorts—Chatting1hTotal3h');
+    // Every month has a known time, so there's no gap.
+    expect(screen.getByTestId('trends-time-note')).toHaveTextContent(
+      /^Streams of unknown length aren’t included in the airtime\. A category marked “—” has no height on the chart, but its time is unknown, not 0\.$/,
+    );
+  });
+
+  it('are only in a short note when every category has a known time', async () => {
+    const user = userEvent.setup();
+    showGroups(streams.slice(0, 5));
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    expect(screen.getByTestId('trends-time-note')).toHaveTextContent(
+      /^長さのわからない配信は、配信時間に含めていません。$/,
+    );
+  });
+
+  it('keep a real 0 for a month without streams', async () => {
+    const user = userEvent.setup();
+    const trends = groupsOf(months(60, 0, 120));
+    const none = { game: 0, chatting: 0, singing_stream: 0, shorts: 0, rest: 0 };
+    trends.month.buckets[1] = { ...trends.month.buckets[1], total: 0, counts: none };
+    render(<GameCategoryTrends grouped trendsByGranularity={trends} {...JA} />);
+    await user.click(screen.getByTestId('trends-metric-minutes'));
+    const slider = screen.getByRole('slider');
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(slider.getAttribute('aria-valuetext')).toContain('2026年2月、合計0分。');
+    expect(screen.getByTestId('trends-tooltip')).toHaveTextContent('合計0分');
+    expect(screen.getByTestId('trends-band-game').getAttribute('d')?.match(/M/g)).toHaveLength(1);
   });
 });
 
@@ -221,7 +356,7 @@ describe('one point’s numbers', () => {
 
     act(() => slider().focus());
     expect(details()).toHaveTextContent('2024年3月');
-    // jsdom doesn't move a range with the arrow keys. A story does, in a real browser.
+    // jsdom doesn't move a range with the arrow keys. `tags-overview.spec.ts` does.
     fireEvent.change(slider(), { target: { value: '1' } });
     expect(slider()).toHaveAttribute(
       'aria-valuetext',
@@ -265,9 +400,18 @@ describe('one point’s numbers', () => {
     return element;
   };
   /** jsdom has no `PointerEvent` with a type or a place. */
-  const point = (element: HTMLElement, type: string, pointerType: string, clientX = 0) => {
+  const point = (
+    element: HTMLElement,
+    type: string,
+    pointerType: string,
+    clientX = 0,
+    more: Partial<PointerEvent> = {},
+  ) => {
     const event = new MouseEvent(type, { bubbles: true, clientX, relatedTarget: document.body });
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    const fields = { pointerType, isPrimary: true, width: 20, height: 20, pressure: 0.5, ...more };
+    for (const [name, value] of Object.entries(fields)) {
+      Object.defineProperty(event, name, { value });
+    }
     fireEvent(element, event);
   };
 
@@ -301,13 +445,126 @@ describe('one point’s numbers', () => {
     expect(details()).toBeNull();
   });
 
-  it('hides when a touch turns into scrolling the page', () => {
+  it('stays after a touch ends, even if the slider can’t be focused', () => {
     showGroups();
     const chart = overlay();
+    vi.spyOn(slider(), 'focus').mockImplementation(() => {});
     point(chart, 'pointerdown', 'touch', 100);
-    expect(details()).toBeInTheDocument();
+    point(chart, 'pointerup', 'touch', 100);
+    point(chart, 'pointerout', 'touch');
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it('goes back to what it was when a touch turns into scrolling the page', () => {
+    showGroups();
+    const chart = overlay();
+    // Nothing was open.
+    point(chart, 'pointerdown', 'touch', 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    point(chart, 'pointermove', 'touch', 5);
     point(chart, 'pointercancel', 'touch');
     expect(details()).toBeNull();
+    expect(slider()).toHaveValue('2');
+
+    // Details were open at another point.
+    point(chart, 'pointerdown', 'touch', 100);
+    point(chart, 'pointerup', 'touch', 100);
+    point(chart, 'pointerdown', 'touch', 5);
+    expect(details()).toHaveTextContent('2024年1月');
+    point(chart, 'pointercancel', 'touch');
+    expect(details()).toHaveTextContent('2024年2月');
+    expect(slider()).toHaveFocus();
+  });
+
+  it('ignores a second finger, and the first one once there are two', () => {
+    showGroups();
+    const chart = overlay();
+    const second = { isPrimary: false };
+    point(chart, 'pointerdown', 'touch', 100);
+    point(chart, 'pointerdown', 'touch', 5, second);
+    expect(slider()).toHaveValue('2');
+    expect(details()).toBeNull();
+    point(chart, 'pointermove', 'touch', 5, second);
+    point(chart, 'pointermove', 'touch', 5);
+    point(chart, 'pointerup', 'touch', 5, second);
+    point(chart, 'pointerup', 'touch', 5);
+    expect(slider()).toHaveValue('2');
+    expect(slider()).not.toHaveFocus();
+  });
+
+  it('ignores a second finger that only moves or lifts', () => {
+    showGroups();
+    const chart = overlay();
+    const second = { isPrimary: false };
+    point(chart, 'pointerdown', 'touch', 100);
+    point(chart, 'pointermove', 'touch', 5, second);
+    point(chart, 'pointerup', 'touch', 5, second);
+    expect(slider()).toHaveValue('1');
+    expect(slider()).not.toHaveFocus();
+    point(chart, 'pointermove', 'touch', 5);
+    expect(slider()).toHaveValue('0');
+  });
+
+  it('closes with Escape while hovering, without moving focus', async () => {
+    const user = userEvent.setup();
+    showGroups();
+    const button = screen.getByTestId('trends-metric-streams');
+    act(() => button.focus());
+    point(overlay(), 'pointermove', 'mouse', 100);
+    expect(details()).toBeInTheDocument();
+    await user.keyboard('a');
+    expect(details()).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(details()).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it('listens for Escape only while open, and leaves it to others too', () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const listeners = (spy: typeof add | typeof remove) =>
+      spy.mock.calls.filter(([type]) => type === 'keydown').length;
+    const { unmount } = showGroups();
+    const chart = overlay();
+    // React's own listeners are on its root, not on the document.
+    const before = listeners(add);
+    point(chart, 'pointermove', 'mouse', 100);
+    expect(listeners(add)).toBe(before + 1);
+
+    const other = vi.fn();
+    window.addEventListener('keydown', other);
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+    expect(other).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', other);
+    expect(listeners(remove)).toBe(1);
+
+    point(chart, 'pointermove', 'mouse', 100);
+    unmount();
+    expect(listeners(remove)).toBe(2);
+    expect(listeners(add)).toBe(before + 2);
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['without a size', 'touch', { width: 0, height: 0 }],
+    ['as a mouse without pressure', 'mouse', { width: 1, height: 1, pressure: 0 }],
+  ])('keeps its point when a screen reader presses the middle %s', (_name, type, more) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, more);
+    point(chart, 'pointerup', type, 100, more);
+    fireEvent.click(chart, { clientX: 100, detail: 0 });
+    expect(slider()).toHaveValue('2');
+    expect(slider()).toHaveFocus();
+    expect(details()).toHaveTextContent('2024年3月');
+  });
+
+  it('still follows a real touch without a size on Android', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Android 16; Mobile)');
+    showGroups();
+    point(overlay(), 'pointerdown', 'touch', 100, { width: 0, height: 0 });
+    expect(slider()).toHaveValue('1');
+    vi.restoreAllMocks();
   });
 });
 

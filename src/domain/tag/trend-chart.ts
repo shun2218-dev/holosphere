@@ -2,25 +2,85 @@ import {
   bucketCategoryValue,
   type CategoryMetric,
   type ChartTrends,
+  isUnknownTime,
   type TrendCategory,
 } from './category-trends';
 
 /** The chart is drawn in a square this size, then stretched to fit its box. */
 export const CHART_SIZE = 1000;
 
+/** The scale's numbers, from 0 up. Each is exactly on its grid line. */
+export interface TrendAxis {
+  /** The top of the chart, at or above the highest total. */
+  max: number;
+  ticks: number[];
+}
+
+/**
+ * Two to five grid lines with round steps (1, 2, 2.5 or 5 times a power of ten), so
+ * no number needs more than two significant digits. Streams have whole steps. `max` is
+ * in the chart's unit: hours for airtime, or 1 without any values.
+ */
+export function buildTrendAxis(trends: ChartTrends, metric: CategoryMetric): TrendAxis {
+  const highest = metric === 'streams' ? trends.maxTotalStreams : trends.maxTotalMinutes / 60;
+  if (highest <= 0) return { max: 1, ticks: [0, 1] };
+
+  const smallest = highest / 4;
+  const power = 10 ** Math.floor(Math.log10(smallest));
+  // The tolerance is for rounding errors, such as 0.3 / 0.1 being just under 3.
+  const step =
+    [1, 2, 2.5, 5, 10]
+      .map((size) => size * power)
+      .find(
+        (size) => size >= smallest * (1 - 1e-9) && (metric === 'minutes' || Number.isInteger(size)),
+      ) ?? 10 * power;
+  const steps = Math.ceil(highest / step - 1e-9);
+  return { max: steps * step, ticks: Array.from({ length: steps + 1 }, (_, i) => i * step) };
+}
+
+/** A place across the chart, in buckets, and the bucket whose values it has. */
+interface Place {
+  x: number;
+  index: number;
+}
+
+/**
+ * The places to join up, in separate runs. A bucket whose airtime is all unknown isn't
+ * in any run, because a dip to 0 there would be a lie. The buckets beside it reach half
+ * way towards it, so even one on its own can be seen.
+ */
+function knownRuns({ buckets }: ChartTrends, metric: CategoryMetric): Place[][] {
+  const last = buckets.length - 1;
+  const runs: Place[][] = [];
+  let run: Place[] | undefined;
+  for (const [index, { total, totalMinutes }] of buckets.entries()) {
+    if (metric === 'minutes' && isUnknownTime(total, totalMinutes)) {
+      run?.push({ x: index - 0.5, index: index - 1 });
+      run = undefined;
+      continue;
+    }
+    if (!run) {
+      run = index > 0 ? [{ x: index - 0.5, index }] : [];
+      runs.push(run);
+    }
+    run.push({ x: index, index });
+  }
+  return last < 1 ? [] : runs;
+}
+
 export interface TrendBand {
   category: TrendCategory;
-  /** The whole band, as a closed path. */
+  /** The whole band, as closed paths: one, or one on each side of every gap. */
   area: string;
   /** Its bottom edge, only where it lies on another band. */
   separator: string;
   /**
-   * Its other edges, only where it has any height: the top, the ends of the chart,
-   * and the bottom where nothing is below it.
+   * Its other edges, only where it has any height: the top, the ends of the chart and
+   * of its gaps, and the bottom where nothing is below it.
    */
   outline: string;
-  /** The top edge at each bucket, from 0 (the bottom) to 1. */
-  tops: number[];
+  /** The top edge at each bucket, from 0 (the bottom) to 1. Null in a gap. */
+  tops: (number | null)[];
 }
 
 /**
@@ -30,41 +90,49 @@ export interface TrendBand {
 export function buildTrendBands(trends: ChartTrends, metric: CategoryMetric): TrendBand[] {
   const { buckets } = trends;
   const last = buckets.length - 1;
-  const max = metric === 'streams' ? trends.maxTotalStreams : trends.maxTotalMinutes;
-  if (last < 1 || max <= 0) return [];
+  const max = buildTrendAxis(trends, metric).max * (metric === 'minutes' ? 60 : 1);
+  const runs = knownRuns(trends, metric);
+  const known = new Set(runs.flat().map(({ index }) => index));
 
-  const point = (index: number, value: number) =>
-    `${((index / last) * CHART_SIZE).toFixed(1)},${(CHART_SIZE * (1 - value / max)).toFixed(1)}`;
+  const point = (x: number, value: number) =>
+    `${((x / last) * CHART_SIZE).toFixed(1)},${(CHART_SIZE * (1 - value / max)).toFixed(1)}`;
 
   const stacked = new Array<number>(buckets.length).fill(0);
   return trends.categories.flatMap((category) => {
     const values = buckets.map((bucket) => bucketCategoryValue(bucket, category, metric));
-    if (!values.some((value) => value > 0)) return [];
+    if (runs.length === 0 || !values.some((value) => value > 0)) return [];
 
     const below = [...stacked];
     for (const [index, value] of values.entries()) stacked[index] += value;
-    const top = stacked.map((value, index) => point(index, value));
-    const bottom = below.map((value, index) => point(index, value));
 
+    const area: string[] = [];
     const separator: string[] = [];
     const outline: string[] = [];
-    if (values[0] > 0) outline.push(`M${bottom[0]}L${top[0]}`);
-    for (let index = 0; index < last; index += 1) {
-      const next = index + 1;
-      if (values[index] <= 0 && values[next] <= 0) continue;
-      outline.push(`M${top[index]}L${top[next]}`);
-      const onABand = below[index] > 0 || below[next] > 0;
-      (onABand ? separator : outline).push(`M${bottom[index]}L${bottom[next]}`);
+    for (const run of runs) {
+      const top = run.map(({ x, index }) => point(x, stacked[index]));
+      const bottom = run.map(({ x, index }) => point(x, below[index]));
+      const value = (at: number) => values[run[at].index];
+      const end = run.length - 1;
+
+      if (value(0) > 0) outline.push(`M${bottom[0]}L${top[0]}`);
+      for (let at = 0; at < end; at += 1) {
+        const next = at + 1;
+        if (value(at) <= 0 && value(next) <= 0) continue;
+        outline.push(`M${top[at]}L${top[next]}`);
+        const onABand = below[run[at].index] > 0 || below[run[next].index] > 0;
+        (onABand ? separator : outline).push(`M${bottom[at]}L${bottom[next]}`);
+      }
+      if (value(end) > 0) outline.push(`M${top[end]}L${bottom[end]}`);
+      area.push(`M${[...top, ...bottom.reverse()].join('L')}Z`);
     }
-    if (values[last] > 0) outline.push(`M${top[last]}L${bottom[last]}`);
 
     return [
       {
         category,
-        area: `M${[...top, ...bottom.reverse()].join('L')}Z`,
+        area: area.join(''),
         separator: separator.join(''),
         outline: outline.join(''),
-        tops: stacked.map((value) => value / max),
+        tops: stacked.map((value, index) => (known.has(index) ? value / max : null)),
       },
     ];
   });
@@ -81,10 +149,10 @@ export interface YearTick {
 
 /**
  * The smallest gaps, as a share of the chart. A label needs about 36px. A narrow
- * chart is at least 198px wide (a 320px screen, inside a card), and a wide one at
+ * chart is at least 182px wide (a talent's page on a 320px screen), and a wide one at
  * least 518px (from 640px).
  */
-export const NARROW_GAP = 0.182;
+export const NARROW_GAP = 0.2;
 export const WIDE_GAP = 0.07;
 
 /**

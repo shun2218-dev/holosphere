@@ -71,12 +71,14 @@ export function TagVideos({ videos, locale, labels }: TagVideosProps) {
                   'sm:relative sm:flex sm:min-h-[min(33.75vw,432px)] sm:flex-col sm:justify-center sm:pl-[60%]',
               )}
             >
-              <VideoLink video={video} className="-outline-offset-2">
+              <VideoLink
+                video={video}
+                // `pb-1` keeps the ring off the title, and `-mt-1` below takes it back.
+                // From `sm`, one video's picture is outside its link's box, so each has a ring.
+                className={cn('pb-1 -outline-offset-2', single ? 'max-sm:relative' : 'relative')}
+              >
                 <span
-                  className={cn(
-                    'block -outline-offset-2',
-                    single && `sm:absolute sm:top-0 sm:left-0 sm:w-[60%] ${ART_FOCUS}`,
-                  )}
+                  className={cn('block', single && 'sm:absolute sm:top-0 sm:left-0 sm:w-[60%]')}
                 >
                   <VideoArt
                     videoId={video.id}
@@ -85,6 +87,7 @@ export function TagVideos({ videos, locale, labels }: TagVideosProps) {
                     accentColor={video.talent.color}
                     eager={index < 2}
                   />
+                  {single ? <FocusRing className="max-sm:hidden" /> : null}
                 </span>
                 <h3
                   className={cn(
@@ -94,12 +97,13 @@ export function TagVideos({ videos, locale, labels }: TagVideosProps) {
                 >
                   {video.title}
                 </h3>
+                <FocusRing className={single ? 'sm:hidden' : undefined} />
               </VideoLink>
               <Details
                 video={video}
                 locale={locale}
                 labels={labels}
-                className={cn('mx-5', !single && 'sm:mx-3.5')}
+                className={cn('-mt-1 mx-5', !single && 'sm:mx-3.5')}
               />
             </article>
           </li>
@@ -139,6 +143,24 @@ export function TagVideos({ videos, locale, labels }: TagVideosProps) {
         </ul>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Focus for a link with a picture that reaches its edges. The picture would cover the
+ * link's own outline, so this one goes over it. It's inside the edges, which may be the
+ * page's. The dark line inside it shows up on light pictures.
+ */
+function FocusRing({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="tag-video-focus"
+      className={cn(
+        'pointer-events-none invisible absolute inset-0 border-4 border-page outline outline-2 outline-focus -outline-offset-2 group-focus-visible:visible forced-colors:border-[Canvas]',
+        className,
+      )}
+    />
   );
 }
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, within } from 'storybook/test';
 
 import { buildCategoryTrends, groupCategoryTrends } from '@/domain/tag/category-trends';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
@@ -42,6 +42,15 @@ const HISTORY: Stream[] = Array.from({ length: 110 }, (_, month) =>
     ),
   ),
 ).flat();
+
+/** Three months of 60 minutes, an unknown length and 120 minutes. */
+const UNKNOWN: Stream[] = [60, 0, 120].map((durationMin, month) => ({
+  ...HISTORY[0],
+  id: `unknown-${month}`,
+  startedAt: new Date(Date.UTC(2026, month, 10)).toISOString(),
+  durationMin,
+  tags: ['other'],
+}));
 
 const meta = {
   title: 'Visualizations/GameCategoryTrends',
@@ -89,7 +98,7 @@ export const Weekly: Story = {
   args: { initialGranularity: 'week' },
 };
 
-/** The five groups of `/tags`. The arrow keys move from point to point. */
+/** The five groups of `/tags`. Focus on the chart shows a point's details. */
 export const Groups: Story = {
   args: {
     trendsByGranularity: groupsOf(HISTORY),
@@ -109,10 +118,82 @@ export const Groups: Story = {
     const slider = canvas.getByRole<HTMLInputElement>('slider');
     slider.focus();
     await expect(slider.value).toBe('109');
-    await userEvent.keyboard('{ArrowLeft}');
+    const focus = getComputedStyle(canvas.getByTestId('trends-focus'));
+    await expect([focus.outlineStyle, focus.outlineWidth]).toEqual(['solid', '2px']);
     await expect(canvas.getByTestId('trends-tooltip')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByTestId('trends-tooltip')).toBeNull();
+
+    // Scrolling the page and pinching to zoom both work from the chart.
+    const { touchAction } = getComputedStyle(canvas.getByTestId('trends-overlay'));
+    await expect(touchAction.split(' ').toSorted()).toEqual(['pan-y', 'pinch-zoom']);
+  },
+};
+
+/** Nine years of weeks on a phone: thinner lines, or they hide the thin bands. */
+export const WeeklyGroups: Story = {
+  args: { ...Groups.args, initialGranularity: 'week' },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const width = () => getComputedStyle(canvas.getByTestId('trends-outline')).strokeWidth;
+    await expect(window.innerWidth).toBeLessThan(768);
+    await expect(width()).toBe('0.5px');
+    await userEvent.click(canvas.getByTestId('trends-granularity-month'));
+    await expect(width()).toBe('1.5px');
+  },
+};
+
+/** On a tablet, they are a little wider. */
+export const WeeklyGroupsOnATablet: Story = {
+  ...WeeklyGroups,
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const outline = within(canvasElement).getByTestId('trends-outline');
+    await expect(window.innerWidth).toBeGreaterThanOrEqual(768);
+    await expect(window.innerWidth).toBeLessThan(1024);
+    await expect(getComputedStyle(outline).strokeWidth).toBe('1px');
+  },
+};
+
+const checkUnknown: Story['play'] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByTestId('trends-metric-minutes'));
+  const slider = canvas.getByRole<HTMLInputElement>('slider');
+  slider.focus();
+  // Testing Library's arrow keys don't move a range.
+  await fireEvent.change(slider, { target: { value: '1' } });
+  await expect(canvas.getByTestId('trends-tooltip')).toHaveTextContent(/—.*—$/);
+  await expect(canvas.getByTestId('trends-time-note')).toBeVisible();
+
+  // Nothing is drawn at the unknown month, but the months beside it are.
+  const band = canvas.getByTestId<SVGPathElement & HTMLElement>(/^trends-band-/);
+  const fills = (x: number) => band.isPointInFill(new DOMPoint(x, 990));
+  await expect([100, 500, 900].map(fills)).toEqual([true, false, true]);
+};
+
+/** The middle month's length is unknown: a gap and "—", never 0. */
+export const UnknownMonth: Story = {
+  args: { trendsByGranularity: trendsOf(UNKNOWN) },
+  play: checkUnknown,
+};
+
+export const UnknownMonthInGroups: Story = {
+  args: { ...Groups.args, trendsByGranularity: groupsOf(UNKNOWN) },
+  play: checkUnknown,
+};
+
+/** Every length is unknown: there's no airtime chart, and the table doesn't say 0. */
+export const AllUnknown: Story = {
+  args: {
+    ...Groups.args,
+    trendsByGranularity: groupsOf(UNKNOWN.map((stream) => ({ ...stream, durationMin: 0 }))),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('trends-metric-minutes'));
+    await expect(canvas.getByTestId('trends-empty')).toBeVisible();
+    await expect(canvas.getByRole('table')).toHaveTextContent('3配信—時間不明');
   },
 };
 
@@ -138,6 +219,32 @@ export const NarrowGroups: Story = {
     const boxes = labels.map((label) => label.getBoundingClientRect());
     for (const [index, box] of boxes.slice(1).entries()) {
       await expect(box.left).toBeGreaterThan(boxes[index].right);
+    }
+  },
+};
+
+/** 182px of chart, as on a talent's page on a 320px screen: the buttons wrap. */
+export const NarrowTalentPage: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: 230 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('trends-plot').clientWidth).toBe(182);
+    const chart = canvas.getByTestId('category-trends').getBoundingClientRect();
+    for (const button of canvas.getAllByRole('button')) {
+      await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(chart.right);
+    }
+    const years = [...canvas.getByTestId('trends-years').children]
+      .filter((label) => !label.classList.contains('max-sm:hidden'))
+      .map((label) => label.getBoundingClientRect());
+    await expect(years.length).toBeGreaterThan(1);
+    for (const [index, box] of years.slice(1).entries()) {
+      await expect(box.left).toBeGreaterThan(years[index].right);
     }
   },
 };

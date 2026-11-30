@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { formatDuration, formatMinutes, formatPeriod } from './format';
 
@@ -36,6 +36,18 @@ describe('formatDuration', () => {
 });
 
 describe('formatPeriod', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('stays in UTC for a viewer west of it', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    const start = '2025-01-01T00:00:00.000Z';
+    // Here, it's still the year before.
+    expect(new Date(start).getFullYear()).toBe(2024);
+    expect(formatPeriod(start, 'year', 'en')).toBe('2025');
+    expect(formatPeriod(start, 'month', 'ja')).toBe('2025年1月');
+    expect(formatPeriod(start, 'week', 'en')).toBe('Jan 1, 2025');
+  });
+
   it.each([
     ['2025-01-01T00:00:00.000Z', 'year', '2025年', '2025'],
     ['2025-07-01T00:00:00.000Z', 'month', '2025年7月', 'July 2025'],

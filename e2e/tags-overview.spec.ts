@@ -69,6 +69,103 @@ test.describe('Tag overview', () => {
     await context.close();
   });
 
+  test('keeps its point when a touch scrolls or zooms the page', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/en/tags');
+    const week = page.getByTestId('trends-granularity-week');
+    await week.tap();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    const overlay = page.getByTestId('trends-overlay');
+    const slider = page.getByTestId('trends-slider');
+    const details = page.getByTestId('trends-tooltip');
+    await overlay.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const box = await overlay.boundingBox();
+    if (!box) throw new Error('The chart has no size');
+    const newest = await slider.inputValue();
+
+    // Playwright can only tap, so these are Chromium's own touches.
+    const browserTouch = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...places: [number, number][]) =>
+      browserTouch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: places.map(([x, y], id) => ({ x, y, id })),
+      });
+    const x = box.x + 20;
+    const y = box.y + box.height / 2;
+
+    const before = await page.evaluate(() => window.scrollY);
+    await touch('touchStart', [x, y]);
+    await expect(details).toBeVisible();
+    for (let moved = 10; moved <= 120; moved += 10) await touch('touchMove', [x + 5, y + moved]);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(before);
+    await expect(details).toHaveCount(0);
+    await expect(slider).toHaveValue(newest);
+
+    await overlay.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const scale = () => page.evaluate(() => window.visualViewport?.scale ?? 1);
+    await touch('touchStart', [x + 80, y]);
+    await touch('touchStart', [x + 80, y], [x + 120, y]);
+    for (let moved = 5; moved <= 60; moved += 5) {
+      await touch('touchMove', [x + 80 - moved, y], [x + 120 + moved, y]);
+    }
+    await touch('touchEnd');
+    await expect.poll(scale).toBeGreaterThan(1.1);
+    await expect(details).toHaveCount(0);
+    await expect(slider).toHaveValue(newest);
+    await context.close();
+  });
+
+  test('follows a sideways drag, and stays when it ends', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/en/tags');
+    const week = page.getByTestId('trends-granularity-week');
+    await week.tap();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    const overlay = page.getByTestId('trends-overlay');
+    const slider = page.getByTestId('trends-slider');
+    await overlay.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const box = await overlay.boundingBox();
+    if (!box) throw new Error('The chart has no size');
+
+    const browserTouch = await context.newCDPSession(page);
+    const y = box.y + box.height / 2;
+    const right = box.x + box.width - 2;
+    const touch = (type: 'touchStart' | 'touchMove', x: number) =>
+      browserTouch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y }] });
+    await touch('touchStart', right);
+    for (let x = right; x > box.x; x -= 20) await touch('touchMove', x);
+    await touch('touchMove', box.x + 2);
+    await browserTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(slider).toHaveValue('0');
+    await expect(slider).toBeFocused();
+    await expect(page.getByTestId('trends-tooltip')).toBeVisible();
+    await context.close();
+  });
+
+  test('closes with Escape while hovering', async ({ page }) => {
+    await page.goto('/en/tags');
+    const week = page.getByTestId('trends-granularity-week');
+    await week.click();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('trends-overlay').hover();
+    const details = page.getByTestId('trends-tooltip');
+    await expect(details).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details).toHaveCount(0);
+    await expect(week).toBeFocused();
+  });
+
   for (const locale of ['ja', 'en']) {
     for (const width of [320, 390, 1280]) {
       test(`fits at ${width}px in ${locale}`, async ({ page }) => {

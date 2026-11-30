@@ -352,10 +352,23 @@ nothing to show for the chosen numbers.
   `md` and 1px below `lg`, or they would hide the thin bands.
 - The chart never scrolls sideways. Its text is HTML, so it keeps its size, and year
   labels that would overlap are left out.
+- **Scale:** the lines have round steps (1, 2, 2.5 or 5 times a power of ten, and whole
+  for streams). The bands use the same scale, so every number is exactly on its line.
+- **Unknown lengths are never 0.** A stream with a length of 0 has an unknown length. A
+  period or category that has streams but 0 minutes shows "—" ("unknown time" to screen
+  readers), and a period without streams is a real 0. If a whole period is unknown, the
+  chart has a gap, and the periods beside it reach half way towards it. If only some of
+  its categories are, the known ones are still drawn and a note says that the others
+  are unknown. The stored totals can't show when only some lengths are unknown, so a
+  note always says that streams of unknown length aren't included in the airtime.
 - Mouse, touch and pen users point at, tap or drag across the chart for a point's numbers.
   An invisible slider does the same for keyboards and screen readers: its value is the
-  date, the total and every category that isn't zero. Escape closes the details.
-- Buttons are at least 44px, and a check mark shows the selected one.
+  date, the total and every category that isn't zero. Escape closes the details, even
+  when they were opened by hovering.
+- Scrolling the page and pinching to zoom can start on the chart, and neither changes
+  its point.
+- Buttons are at least 44px and wrap on narrow charts. A check mark shows the selected
+  one.
 
 The talent page uses the same chart with all ten categories, their own colours and no
 outline (their contrast is #306). The buttons, layout, slider and translations are shared.
@@ -370,7 +383,8 @@ video's picture is the backdrop, as on `/music`.
   end of the last row are fine. With 27 videos, 24 follow the large ones, which fills
   both three and four columns. The first two pictures load early and the rest are
   lazy. Below `sm`, the large ones start with `sddefault` and the small ones with
-  `mqdefault`. An unknown length shows as "—".
+  `mqdefault`. An unknown length shows as "—". The large pictures reach the edges, so
+  the focus ring goes over them, with a dark line inside it for light pictures.
 - **Talents:** in debut order (`getTalents()`), **never by count**. The counts are only
   information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
