@@ -1,8 +1,10 @@
 // @vitest-environment node
 /**
- * Tests for the shell scripts the AWS jobs run (`scripts/jobs/*.sh`). They live
- * here because Vitest only collects tests under `src/`. Fake `curl` and `aws`
- * commands come first on PATH, so nothing reaches the network or AWS.
+ * Tests for the shell scripts the AWS jobs run (`scripts/jobs/*.sh`), and checks
+ * that the two templates (`infra/aws/*.yaml`) match. They live here because Vitest
+ * only collects tests under `src/`. Fake `curl` and `aws` commands come first on
+ * PATH, and the templates are only read as text, so nothing reaches the network
+ * or AWS.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -326,5 +328,107 @@ echo
   it('rejects a missing prefix', () => {
     expect(withSecrets(['FIRST', ...SHOW_ENV], { SECRET_PREFIX: '' }).status).toBe(1);
     expect(read('args')).toBe('');
+  });
+});
+
+/**
+ * The two stacks share fixed names instead of references, so CloudFormation can't
+ * catch a mismatch before deployment. These checks read the templates as text.
+ */
+describe('AWS templates', () => {
+  const read = (name: string) =>
+    readFileSync(path.join(process.cwd(), 'infra/aws', name), 'utf8').replaceAll(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: CloudFormation syntax, not JavaScript.
+      '${AWS::StackName}',
+      'holosphere-jobs',
+    );
+  const jobs = read('scheduled-jobs.yaml');
+  const admin = read('admin.yaml');
+  const resource = (template: string, id: string) =>
+    template.match(new RegExp(`^  ${id}:\\n(?:(?:    .*)?\\n)+`, 'm'))?.[0] ?? '';
+  const all = (text: string, pattern: RegExp) =>
+    [...text.matchAll(pattern)].map((match) => match[1]).sort();
+
+  it.each([
+    ['Metrics', 'metrics'],
+    ['Analytics', 'analytics'],
+    ['IncrementalIngest', 'incremental-ingest'],
+    ['Catchup', 'catchup'],
+    ['Normalize', 'normalize'],
+  ])('%s: the project, role, secrets, log group and schedule match', (id, name) => {
+    const project = resource(jobs, `${id}Project`);
+    const role = resource(admin, `${id}Role`);
+    const schedule = resource(jobs, `${id}Schedule`);
+    const fullName = `holosphere-jobs-${name}`;
+
+    expect(project).toContain(`Name: !Sub ${fullName}\n`);
+    expect(project).toContain(`:role/${fullName}\n`);
+    expect(project).toContain(`'/aws/codebuild/${fullName}'`);
+    expect(resource(admin, `${id}LogGroup`)).toContain(
+      `LogGroupName: /aws/codebuild/${fullName}\n`,
+    );
+
+    expect(role).toContain(`RoleName: ${fullName}\n`);
+    expect(all(role, /aws:SourceArn: .*:project\/(\S+)/g)).toEqual([fullName]);
+    expect(role).toContain('aws:SourceAccount: !Ref AWS::AccountId');
+    expect(role).toContain(`Resource: !GetAtt ${id}LogGroup.Arn`);
+
+    // Each secret is listed twice in the role: to read it, and to decrypt it.
+    const used = all(project, /with-secrets\.sh ([A-Z_ ]+) --/g)[0].split(' ');
+    expect(all(role, /parameter\/holosphere\/jobs\/([A-Z_]+)/g)).toEqual([...used, ...used].sort());
+
+    expect(schedule).toContain(`Arn: !GetAtt ${id}Project.Arn`);
+    expect(schedule).toContain(':role/holosphere-jobs-scheduler\n');
+    expect(schedule).toContain(':holosphere-jobs-dlq');
+    expect(resource(admin, 'SchedulerRole')).toContain(`:project/${fullName}\n`);
+    expect(resource(admin, 'BuildAlertRule')).toContain(`- ${fullName}\n`);
+    expect(jobs).toMatch(new RegExp(`^  ${id}ScheduleState:\\n.*\\n    Default: DISABLED$`, 'm'));
+  });
+
+  it('keeps everything except projects, schedules and alarms in the admin stack', () => {
+    expect([...new Set(all(jobs, /^ {4}Type: (AWS::\S+)$/gm))]).toEqual([
+      'AWS::CloudWatch::Alarm',
+      'AWS::CodeBuild::Project',
+      'AWS::Scheduler::Schedule',
+      'AWS::Scheduler::ScheduleGroup',
+    ]);
+    expect(admin).toContain('QueueName: holosphere-jobs-dlq\n');
+    expect(admin).toContain('TopicName: holosphere-jobs-alerts\n');
+  });
+
+  it('lets the deploy role pass roles, but not change IAM or reach every resource', () => {
+    const statements = resource(admin, 'DeployRole').split('- Sid: ').slice(1);
+    const allows = statements.filter((statement) => statement.includes('Effect: Allow'));
+    const denies = statements.filter((statement) => statement.includes('Effect: Deny'));
+
+    const allowed = allows.join('');
+    expect([
+      ...new Set(all(allowed, /\b((?:iam|sts|ssm|kms|sns|sqs|events):\w+)(?=[,\s\]])/g)),
+    ]).toEqual(['iam:PassRole', 'sqs:GetQueueUrl', 'sqs:PurgeQueue', 'sqs:ReceiveMessage']);
+    expect(allowed).not.toMatch(/Resource: '?\*/);
+    for (const statement of allows.filter((text) => text.includes('iam:PassRole'))) {
+      expect(statement).toContain('iam:PassedToService');
+    }
+
+    // Exact names, so a wildcard can't add another project or role.
+    const jobNames = ['analytics', 'catchup', 'incremental-ingest', 'metrics', 'normalize'].map(
+      (name) => `holosphere-jobs-${name}`,
+    );
+    expect(all(allowed, /:project\/(\S+)/g)).toEqual(jobNames);
+    expect(all(allowed, /:role\/(\S+)/g)).toEqual([...jobNames, 'holosphere-jobs-scheduler']);
+
+    const denied = denies.join('');
+    for (const action of ['iam:Create*', 'iam:Put*', 'iam:Update*', 'iam:Attach*', 'sts:Assume*']) {
+      expect(denied).toContain(action);
+    }
+    expect(denied).toContain(':role/holosphere-deploy\n');
+    expect(denied).toContain(':stack/holosphere-admin/*\n');
+  });
+
+  it('has no default alert address, and hides it', () => {
+    const parameter = resource(admin, 'AlertEmail');
+    expect(parameter).toContain('NoEcho: true');
+    expect(parameter).not.toContain('Default:');
+    expect(jobs).not.toContain('AlertEmail');
   });
 });
