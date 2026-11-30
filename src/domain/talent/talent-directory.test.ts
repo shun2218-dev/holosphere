@@ -165,12 +165,18 @@ describe('groupTalentsIntoSections', () => {
       {},
       { q: 'a' },
       { q: 'クロヱ' },
-    ])('shows as many people as each filter counts, for %o', (filter) => {
+    ])('shows as many people as each filter and the last section count, for %o', (filter) => {
       const counts = branchCounts(TALENTS, filter);
       for (const branch of BRANCHES) {
         const people = shown(filterTalents(TALENTS, { ...filter, branch }));
         expect(people).toHaveLength(counts[branch]);
         expect(people.filter((t) => branchOf(t) !== branch)).toEqual([]);
+        // The last section's own number, which would be 0 with everyone in a branch.
+        const { ended } = groupTalentsIntoSections(
+          filterTalents(TALENTS, { ...filter, branch }),
+          endedIds,
+        );
+        expect(ended).toHaveLength(people.filter((t) => endedIds.has(t.id)).length);
       }
     });
   });

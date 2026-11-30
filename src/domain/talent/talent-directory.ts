@@ -3,9 +3,10 @@
  * roster by name/branch and grouping it for display.
  *
  * **No-shaming rule (UI_SPEC):** the directory is a *finding aid*, never a
- * ranking. Ordering is editorial — branch → generation → debut date → name —
- * and deliberately carries no metric. A talent's position here says nothing
- * about how they are doing.
+ * ranking. People who graduated or ended their activities are in one last
+ * section. Inside each section, ordering is editorial — branch → generation →
+ * debut date → name — and deliberately carries no metric. A talent's position
+ * here says nothing about how they are doing.
  *
  * Pure and framework-free like every `src/domain` module: it takes the roster
  * rows and the already-parsed filter, never a Next.js request object.

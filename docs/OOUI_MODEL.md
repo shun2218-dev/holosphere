@@ -113,8 +113,9 @@ is the address before it.
 | Single | `/{lang}/talents/{id}` | `/{lang}/talents/{id}` | ✅ |
 | Single — music sub-view | `/{lang}/music/talents/{id}` | `/{lang}/talents/{id}/music` | ✅ (old URL redirects) |
 
-The default ordering of the Talent collection is **branch → generation → debut date**, never a
-metric (§6).
+The default Talent collection has one section per branch, then one last section for people who
+graduated or ended their activities. Inside each section, the order is **branch → generation →
+debut date**, never a metric (§6).
 
 **Metadata under `?view=`.** `/orbit` and `/analytics` used to have their own metadata and
 sitemap rows. Now: (a) the old paths **308** to the new URLs, so shared links and search
@@ -277,7 +278,8 @@ OOUI does not relax any existing product rule. Two in particular constrain this 
 
 Making objects listable and sortable must not turn the roster into a scoreboard.
 
-- The **default** order of the Talent collection is branch → generation → debut. Never a metric.
+- In the **default** Talent collection, people who graduated or ended their activities are in
+  one last section. Inside each section, the order is branch → generation → debut. Never a metric.
 - Metric-ordered presentations (airtime, rising, devotion) live behind an **explicit** view
   switch and keep their existing framing and caveats.
 - A Branch or Tag single view may not rank the talents inside it.

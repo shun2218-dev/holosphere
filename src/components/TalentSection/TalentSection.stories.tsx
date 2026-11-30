@@ -4,16 +4,20 @@ import { expect, within } from 'storybook/test';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { groupTalentsIntoSections } from '@/domain/talent/talent-directory';
 
 import { TalentSection } from './TalentSection';
 
-const cards = ENDED_ACTIVITIES.flatMap(({ talentId }) =>
-  TALENTS.filter((talent) => talent.id === talentId).map((talent) => ({
-    talent: { ...talent, name: talent.nameJp ?? talent.name },
-    href: `/ja/talents/${talentId}`,
-    picture: TALENT_PICTURES.find((picture) => picture.talentId === talentId),
-  })),
+/** The same people as on the page, in the same order. */
+const { ended } = groupTalentsIntoSections(
+  TALENTS,
+  new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId)),
 );
+const cards = ended.map((talent) => ({
+  talent: { ...talent, name: talent.nameJp ?? talent.name },
+  href: `/ja/talents/${talent.id}`,
+  picture: TALENT_PICTURES.find((picture) => picture.talentId === talent.id),
+}));
 
 const meta = {
   title: 'Talents/TalentSection',
@@ -39,9 +43,13 @@ export const Populated: Story = {
       name: `卒業・活動終了 ${cards.length}人`,
     });
     const links = within(section).getAllByRole('link');
-    await expect(links.map((link) => link.getAttribute('href'))).toEqual(
-      cards.map((card) => card.href),
+    const hrefs = links.map((link) => link.getAttribute('href'));
+    await expect(hrefs).toEqual(cards.map((card) => card.href));
+    // They debuted on the same day, so they are in order of their English names.
+    const sameDay = ['ceres-fauna', 'nanashi-mumei', 'tsukumo-sana'].map(
+      (id) => `/ja/talents/${id}`,
     );
+    await expect(hrefs.filter((href) => href && sameDay.includes(href))).toEqual(sameDay);
   },
 };
 
