@@ -28,6 +28,21 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** Stored while DEV_IS was a branch, and not recomputed yet: it keeps its own axes. */
+export const StoredBeforeDevIsMerged: Story = {
+  args: {
+    matrixByYear: JSON.parse(
+      JSON.stringify(
+        buildBranchMatrixByYear(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+      ).replaceAll('"ID"', '"DEV_IS"'),
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('columnheader', { name: 'DEV_IS' })).toBeInTheDocument();
+  },
+};
+
 /**
  * Nothing computed yet — the nightly `branch_matrix` rollup has not run (a fresh DB), or
  * the roster genuinely has no collabs. A grid of zeros would read as a measured zero, so

@@ -19,7 +19,7 @@ const meta = {
   args: {
     lang: 'en',
     filter: {},
-    counts: { JP: 42, DEV_IS: 10, EN: 20, ID: 9 },
+    counts: { JP: 45, EN: 20, ID: 9 },
     locale: 'en' as const,
   },
 } satisfies Meta<typeof TalentDirectoryFilters>;
@@ -61,7 +61,7 @@ export const SearchAndBranch: Story = {
 
 /** Empty: a query nothing matches — every chip shows zero, and the counts stay honest. */
 export const NoMatches: Story = {
-  args: { filter: { q: 'zzzz' }, counts: { JP: 0, DEV_IS: 0, EN: 0, ID: 0 } },
+  args: { filter: { q: 'zzzz' }, counts: { JP: 0, EN: 0, ID: 0 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-branch-all')).toHaveTextContent('All (0)');

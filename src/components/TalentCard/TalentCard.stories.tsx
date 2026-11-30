@@ -80,7 +80,7 @@ export const LongName: Story = {
       id: 'long-name-talent',
       name: 'Ceres Fauna the Keeper of the Forest and Very Long Name',
       generation: 'flowglow' as const,
-      branch: 'DEV_IS' as const,
+      branch: 'JP' as const,
       debutDate: '2024-05-18',
       color: '#8FD6A9',
     },

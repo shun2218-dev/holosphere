@@ -63,4 +63,13 @@ describe('<BranchMatrix />', () => {
     expect(yearChip).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('matrix-year-all')).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('still shows a matrix that was stored while DEV_IS was a branch', () => {
+    const old = JSON.parse(
+      JSON.stringify(matrixOf([collab('s', ['jp1', 'en1'])])).replaceAll('"ID"', '"DEV_IS"'),
+    );
+    render(<BranchMatrix matrixByYear={old} />);
+    expect(screen.getByRole('columnheader', { name: 'DEV_IS' })).toBeInTheDocument();
+    expect(screen.getByTestId('matrix-label-JP-EN')).toHaveTextContent('1');
+  });
 });

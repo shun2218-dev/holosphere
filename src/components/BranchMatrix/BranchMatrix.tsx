@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
-import { BRANCH_LABELS } from '@/domain/types';
+import { BRANCH_LABELS, type BranchId } from '@/domain/types';
 
 export interface BranchMatrixProps {
   /**
@@ -23,6 +23,13 @@ const TOP = 24;
 const FILL = '#8fe3ff'; // the site accent
 /** At this fill opacity and above, black labels are easier to read than white ones. */
 const DARK_LABEL_OPACITY = 0.47;
+
+/**
+ * The stored matrix names its own axes. One from before DEV_IS joined JP still has
+ * a DEV_IS row until the next nightly run, and its counts can't be added up
+ * afterwards, so show it as it was counted.
+ */
+const labelOf = (branch: BranchId): string => BRANCH_LABELS[branch] ?? branch;
 
 const chipClass = (active: boolean): string =>
   `rounded-control px-3 py-1 text-sm transition ${
@@ -120,7 +127,7 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
               fontSize={11}
               fill="rgba(255,255,255,0.6)"
             >
-              {BRANCH_LABELS[branch]}
+              {labelOf(branch)}
             </text>
           ))}
           {matrix.branches.map((branch, i) => (
@@ -132,7 +139,7 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
               fontSize={11}
               fill="rgba(255,255,255,0.6)"
             >
-              {BRANCH_LABELS[branch]}
+              {labelOf(branch)}
             </text>
           ))}
           {matrix.branches.map((rowBranch, i) =>
@@ -184,7 +191,7 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
               <th scope="col">Branch</th>
               {matrix.branches.map((b) => (
                 <th key={b} scope="col">
-                  {BRANCH_LABELS[b]}
+                  {labelOf(b)}
                 </th>
               ))}
             </tr>
@@ -192,7 +199,7 @@ export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
           <tbody>
             {matrix.branches.map((rowBranch, i) => (
               <tr key={rowBranch}>
-                <th scope="row">{BRANCH_LABELS[rowBranch]}</th>
+                <th scope="row">{labelOf(rowBranch)}</th>
                 {matrix.branches.map((colBranch, j) => (
                   <td key={colBranch}>{matrix.cells[i * n + j].collabStreams}</td>
                 ))}

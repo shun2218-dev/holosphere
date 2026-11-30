@@ -593,7 +593,6 @@ describe('buildFacetCounts', () => {
         mode: { solo: count({ mode: 'solo' }), collab: count({ mode: 'collab' }) },
         branch: {
           JP: count({ branch: 'JP' }),
-          DEV_IS: count({ branch: 'DEV_IS' }),
           EN: count({ branch: 'EN' }),
           ID: count({ branch: 'ID' }),
         },
@@ -616,7 +615,7 @@ describe('buildFacetCounts', () => {
         for (const mode of [undefined, 'solo', 'collab'] as const) {
           for (const shorts of [undefined, 'only', 'include'] as const) {
             for (const karaoke of [undefined, true]) {
-              for (const branch of [undefined, 'JP', 'DEV_IS', 'EN', 'ID'] as const) {
+              for (const branch of [undefined, 'JP', 'EN', 'ID'] as const) {
                 const filter: MusicFilter = { q, type, mode, shorts, karaoke, branch };
                 expect(
                   buildFacetCounts(videos, filter, roster, NO_IDS),

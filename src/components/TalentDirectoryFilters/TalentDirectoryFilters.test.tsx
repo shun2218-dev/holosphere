@@ -5,7 +5,7 @@ import type { TalentDirectoryFilter } from '@/domain/talent/talent-directory';
 
 import { TalentDirectoryFilters } from './TalentDirectoryFilters';
 
-const COUNTS = { JP: 42, DEV_IS: 10, EN: 20, ID: 9 };
+const COUNTS = { JP: 45, EN: 20, ID: 9 };
 
 const renderFilters = (filter: TalentDirectoryFilter = {}) =>
   render(<TalentDirectoryFilters lang="en" filter={filter} counts={COUNTS} />);
@@ -19,7 +19,7 @@ describe('<TalentDirectoryFilters />', () => {
 
   it('sums the branch counts into the "All" chip', () => {
     renderFilters();
-    expect(screen.getByTestId('talent-branch-all')).toHaveTextContent('All (81)');
+    expect(screen.getByTestId('talent-branch-all')).toHaveTextContent('All (74)');
   });
 
   it('toggles: the active chip links back to the unfiltered view', () => {

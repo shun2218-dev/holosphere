@@ -69,7 +69,7 @@ An object is first-class when a visitor can meaningfully **name it, list it, and
 | **Talent** | `talents.id` (roster slug, e.g. `pekora`) | A hololive talent. The most common reason to visit. |
 | **Song** | `songKey` (canonical, alias-folded) | A musical work, independent of who sang it. Its members are Videos. |
 | **Video** | YouTube video id | One upload — a cover, an original song, or an archived stream. |
-| **Branch** | `BranchId` (`JP` / `DEV_IS` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
+| **Branch** | `BranchId` (`JP` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
 | **Tag** | tag string (game, category, or theme) | What a Video is about. Already the axis of three boards. |
 
 **Stream vs Video.** The DB has one table (`streams`) covering both archived live streams and
@@ -157,13 +157,13 @@ task, not an IA one. Recorded here so it is not mistaken for solved.
 
 | View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | **none — the four singles are linked directly** | decided, see below |
+| Collection | — | **none — the three singles are linked directly** | decided, see below |
 | Single | — | `/{lang}/branches/{branch}` | ✅ |
 | As a filter value | `?branch=` on Talent/Video collections | unchanged | ✅ |
 
-**Decision: Branch has no collection view.** There are exactly four branches and the set is
-effectively fixed, so a collection view would be a page containing four links — navigation
-furniture, not a view of data. The only links to the four singles are in talents' own
+**Decision: Branch has no collection view.** There are exactly three branches and the set is
+effectively fixed, so a collection view would be a page containing three links — navigation
+furniture, not a view of data. The only links to the three singles are in talents' own
 headers: the branch chips on the Talent collection filter it instead.
 
 A Branch single view is a *scoped composition*: its members, in roster order, and the

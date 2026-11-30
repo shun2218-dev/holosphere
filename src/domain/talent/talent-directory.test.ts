@@ -31,7 +31,7 @@ const ROSTER: Talent[] = [
 describe('branchOf', () => {
   it('derives the branch from the generation', () => {
     expect(branchOf({ generation: 'gen3' })).toBe('JP');
-    expect(branchOf({ generation: 'regloss' })).toBe('DEV_IS');
+    expect(branchOf({ generation: 'regloss' })).toBe('JP');
     expect(branchOf({ generation: 'en_promise' })).toBe('EN');
     expect(branchOf({ generation: 'id_gen2' })).toBe('ID');
   });
@@ -65,6 +65,7 @@ describe('filterTalents', () => {
       'sora',
       'fubuki',
       'pekora',
+      'ao',
     ]);
   });
 
@@ -94,8 +95,8 @@ describe('compareTalents', () => {
 describe('groupTalentsByBranch', () => {
   it('groups in canonical branch order and sorts within each group', () => {
     const groups = groupTalentsByBranch(ROSTER);
-    expect(groups.map((g) => g.branch)).toEqual(['JP', 'DEV_IS', 'EN', 'ID']);
-    expect(groups[0].talents.map((t) => t.id)).toEqual(['sora', 'fubuki', 'pekora']);
+    expect(groups.map((g) => g.branch)).toEqual(['JP', 'EN', 'ID']);
+    expect(groups[0].talents.map((t) => t.id)).toEqual(['sora', 'fubuki', 'pekora', 'ao']);
   });
 
   it('omits branches with no members so a filtered view has no hollow headings', () => {
@@ -110,13 +111,12 @@ describe('groupTalentsByBranch', () => {
 
 describe('branchCounts', () => {
   it('counts every branch when unfiltered', () => {
-    expect(branchCounts(ROSTER)).toEqual({ JP: 3, DEV_IS: 1, EN: 1, ID: 1 });
+    expect(branchCounts(ROSTER)).toEqual({ JP: 4, EN: 1, ID: 1 });
   });
 
   it('applies the query but ignores the branch, so each chip shows its own yield', () => {
     expect(branchCounts(ROSTER, { q: 'peko', branch: 'EN' })).toEqual({
       JP: 1,
-      DEV_IS: 0,
       EN: 0,
       ID: 0,
     });

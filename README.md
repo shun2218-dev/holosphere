@@ -76,7 +76,7 @@ views. It only reads cached queries, so it still prerenders.
 
 - `/branches/[branch]` — one branch: its members (roster order, no per-talent
   metric) and how much the branch has streamed. There is deliberately no branch
-  *collection* view — there are four, permanently.
+  *collection* view — there are only three.
 - `/tags` — the tag overview: engagement by tag and category trends, i.e. the
   boards whose axis is the tag rather than the talent.
 - `/tags/[tag]` — one tag: the streams carrying it, newest first, and the

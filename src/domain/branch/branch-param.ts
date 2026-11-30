@@ -9,14 +9,15 @@ import { BRANCHES, type BranchId } from '../types';
 /** Canonical {@link BranchId} → its lowercase URL value. */
 export const BRANCH_PARAM: Record<BranchId, string> = {
   JP: 'jp',
-  DEV_IS: 'dev_is',
   EN: 'en',
   ID: 'id',
 };
 
-const BRANCH_BY_PARAM = new Map<string, BranchId>(
-  BRANCHES.map((branch) => [BRANCH_PARAM[branch], branch]),
-);
+const BRANCH_BY_PARAM = new Map<string, BranchId>([
+  ...BRANCHES.map((branch) => [BRANCH_PARAM[branch], branch] as const),
+  // Merged into JP. Links shared before that still carry it; new ones never do.
+  ['dev_is', 'JP'],
+]);
 
 /** Parse a raw `?branch=` value; `undefined` when absent or unrecognized. */
 export function parseBranchParam(value: string | undefined): BranchId | undefined {
