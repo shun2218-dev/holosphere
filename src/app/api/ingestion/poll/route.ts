@@ -32,14 +32,55 @@ import { streamIngestSchema } from '../../ingest/schema';
  * Body: `{ channelId: string, videoIds?: string[] }`. When `videoIds` is omitted
  * the endpoint reads the channel's RSS feed itself (latest ~15), so it works
  * whether the trigger pre-fetches the feed or just names the channel.
+ *
+ * Its own errors all happen BEFORE `videos.list`, and only they have the marker that
+ * `failedBeforeVideosList` adds. `scripts/jobs/incremental-ingest.sh` treats any other
+ * failure as a lost response, because `youtubeFailed` is unknown (#323).
+ *
+ * Its own errors and its summary always say what happened to the RSS feed (`feed`).
+ * The script never allows an unreadable feed, or an answer without this field (#325).
  */
+
+/**
+ * What happened to the channel's RSS feed. `ok` means it was read and checked, even if
+ * it has no videos. `not-read` means we didn't try, such as when the request lists the
+ * videos. Versions from before #325 don't send it, and reported a broken feed as one
+ * with no videos. Keep the values the same in `scripts/jobs/incremental-ingest.sh`.
+ */
+type FeedResult = 'ok' | 'unreadable' | 'not-read';
 
 /** Cap per request so one invocation can't run unbounded Gemini calls (the rest
  * are picked up on the next poll, since the dedup gate skips what landed). */
 const POLL_MAX_VIDEOS = 12;
 
+/**
+ * When to stop waiting for `videos.list`, including its body, retries and the waits
+ * between them, so that a hanging call is reported as `youtubeFailed` (#323). There is one
+ * call for at most 12 ids, which normally takes far less. The waits between its four
+ * retries add up to 8.5 seconds at most. If it fails, there is nothing to send to
+ * Gemini. Reading the RSS feed first can take up to 15 seconds more (see
+ * `fetchChannelRssVideoIds`). This route doesn't set `maxDuration`, so Vercel's project setting decides
+ * how long the rest can take. It isn't an exact cutoff: a complete, valid response
+ * that is handled just before the timer runs is still used, even if slightly late.
+ */
+const VIDEOS_LIST_TIMEOUT_MS = 30_000;
+
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * An error from before `videos.list`, so no failed video can have been missed (#323).
+ * NEVER use this after that call, or for an exception that could come from after it.
+ * The marker tells the ingest script that the error is from this route: a gateway can
+ * send the same status, or a similar `{ error }` body. Keep both sides the same.
+ */
+function failedBeforeVideosList(
+  status: number,
+  error: string,
+  feed: FeedResult = 'not-read',
+): Response {
+  return Response.json({ error, failedBefore: 'videos.list', feed }, { status });
+}
 
 interface PollBody {
   channelId: string;
@@ -61,28 +102,25 @@ function parseBody(raw: unknown): PollBody | null {
 
 export async function POST(request: Request): Promise<Response> {
   if (!isIngestAuthorized(request)) {
-    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    return failedBeforeVideosList(401, 'Unauthorized');
   }
 
   const youtubeApiKey = process.env.YOUTUBE_API_KEY;
   const geminiApiKey = process.env.GEMINI_API_KEY;
   if (!youtubeApiKey || !geminiApiKey) {
     console.error('[ingestion/poll] YOUTUBE_API_KEY or GEMINI_API_KEY is not configured');
-    return Response.json({ error: 'Server is not configured for polling' }, { status: 503 });
+    return failedBeforeVideosList(503, 'Server is not configured for polling');
   }
 
   let raw: unknown;
   try {
     raw = await request.json();
   } catch {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return failedBeforeVideosList(400, 'Invalid JSON body');
   }
   const body = parseBody(raw);
   if (!body) {
-    return Response.json(
-      { error: 'Body must be { channelId: string, videoIds?: string[] }' },
-      { status: 400 },
-    );
+    return failedBeforeVideosList(400, 'Body must be { channelId: string, videoIds?: string[] }');
   }
 
   // The host is deterministic: the talent that owns this channel.
@@ -92,10 +130,7 @@ export async function POST(request: Request): Promise<Response> {
     .where(eq(talents.youtubeChannelId, body.channelId))
     .limit(1);
   if (!talent) {
-    return Response.json(
-      { error: `No talent is registered for channel "${body.channelId}"` },
-      { status: 404 },
-    );
+    return failedBeforeVideosList(404, `No talent is registered for channel "${body.channelId}"`);
   }
   const hostId = talent.id;
 
@@ -116,9 +151,13 @@ export async function POST(request: Request): Promise<Response> {
   try {
     candidateIds = body.videoIds ?? (await fetchChannelRssVideoIds(body.channelId));
   } catch (error) {
-    return Response.json(
-      { error: `Could not read the channel feed: ${message(error)}` },
-      { status: 502 },
+    console.warn(
+      `[ingestion/poll] could not read the feed of ${body.channelId}: ${message(error)}`,
+    );
+    return failedBeforeVideosList(
+      502,
+      `Could not read the channel feed: ${message(error)}`,
+      'unreadable',
     );
   }
 
@@ -154,6 +193,12 @@ export async function POST(request: Request): Promise<Response> {
   const summary = {
     channelId: body.channelId,
     hostId,
+    feed: (body.videoIds ? 'not-read' : 'ok') satisfies FeedResult,
+    /**
+     * How many videos the feed (or the request) had, saved ones included. 0 means an
+     * empty feed, not "nothing new". The ingest script needs it, and fails if it's 0
+     * for every channel (#325).
+     */
     candidates: candidateIds.length,
     skippedExisting: candidateIds.length - freshAll.length,
     skippedQuarantined: freshAll.length - eligible.length,
@@ -161,6 +206,13 @@ export async function POST(request: Request): Promise<Response> {
     processed: 0,
     ingested: 0,
     skippedNotFinished: 0,
+    /**
+     * New videos whose details we couldn't get because `videos.list` failed
+     * or we stopped waiting for it (#323).
+     * Videos missing from a successful response aren't counted. Always present:
+     * `scripts/jobs/incremental-ingest.sh` rejects a response without it.
+     */
+    youtubeFailed: 0,
     geminiFailed: 0,
     quotaExhausted: 0,
     /**
@@ -179,7 +231,10 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(summary);
   }
 
-  const videos = await fetchVideoDetails(fresh, youtubeApiKey);
+  const { videos, failedCount } = await fetchVideoDetails(fresh, youtubeApiKey, {
+    timeoutMs: VIDEOS_LIST_TIMEOUT_MS,
+  });
+  summary.youtubeFailed = failedCount;
   summary.processed = videos.length;
 
   for (const video of videos) {

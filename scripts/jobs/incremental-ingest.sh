@@ -9,14 +9,40 @@
 # Do NOT run the polls in parallel: that would overload the Vercel Hobby
 # functions and the Postgres connection pool.
 #
-# Two checks are stricter than the workflow's. The run fails if the channel list
+# Six checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
-# have been polled (the workflow stops there).
+# have been polled. The workflow stops there if a successful response is empty or
+# isn't JSON. It can still succeed if `ingestedIds` is an object or counts are missing.
+# The run also fails if YouTube
+# didn't return video details (`youtubeFailed`, #323), which the workflow ignores.
+# A response without that count is malformed: it must never pass as zero.
+# One lost poll response also fails the run, after the other channels have
+# been polled. A response is lost if curl couldn't finish the request (such as a
+# timeout), or got an HTTP error without the marker that only the poll route adds
+# to its own errors ("failedBefore": "videos.list"). Gateways can send the same
+# status, or a similar {"error": "<text>"}. Errors from site versions without the
+# marker are lost too. Nobody knows if videos.list failed, so no limit applies.
+# Marked errors all come before videos.list, so they aren't lost. They count toward
+# MAX_HTTP_FAILED, and the feed rule below can also fail the run. The workflow
+# allows up to four failed polls of any kind.
+#
+# The last two are about the RSS feeds (#325), and have no limit to change:
+# - Every feed the site tries to read must be readable. A marked error must also
+#   say that the feed isn't why it failed ("feed": "not-read"), or it counts as a
+#   feed failure. "not-read" errors only count toward MAX_HTTP_FAILED. A
+#   successful response must say "feed": "ok" and include `candidates`, the number
+#   of videos in the feed, or it's malformed. Site versions from before #325 don't
+#   send `feed`. If a feed loaded but they found no video IDs in it, such as an
+#   error page, they reported 0 candidates.
+# - At least one feed must have videos. Feeds that weren't read never count, so a
+#   run can't pass when the polls that worked found none. One empty feed is fine.
+#   So is a run with nothing new: those feeds still have videos (already saved).
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
-#   MAX_GEMINI_FAILED=10  MAX_QUOTA_EXHAUSTED=1  MAX_DB_FAILED=1  MAX_HTTP_FAILED=5
+#   MAX_YOUTUBE_FAILED=1  MAX_GEMINI_FAILED=10  MAX_QUOTA_EXHAUSTED=1
+#   MAX_DB_FAILED=1  MAX_HTTP_FAILED=5
 set +x
 set -euo pipefail
 
@@ -40,11 +66,15 @@ APP_URL="${APP_URL%/}"
   die 'APP_URL must be an https origin, such as https://holosphere.example.com'
 [[ ! "${INGEST_API_KEY}" =~ [[:space:]] ]] || die 'INGEST_API_KEY contains whitespace'
 
+# The site retries 5xx, network and parsing errors within its time limit, but not
+# 403 or 429. New videos can drop out of the RSS feed before the next run, so even
+# one that failed matters.
+: "${MAX_YOUTUBE_FAILED:=1}"
 : "${MAX_GEMINI_FAILED:=10}"  # scattered blocks clear up by themselves; a spike means trouble
 : "${MAX_QUOTA_EXHAUSTED:=1}" # any hard-cap 429
 : "${MAX_DB_FAILED:=1}"       # the DB should never reject a validated upsert
-: "${MAX_HTTP_FAILED:=5}"     # poll requests that failed outright (5xx, timeout, ...)
-for name in MAX_GEMINI_FAILED MAX_QUOTA_EXHAUSTED MAX_DB_FAILED MAX_HTTP_FAILED; do
+: "${MAX_HTTP_FAILED:=5}"     # failed poll requests, lost ones included
+for name in MAX_YOUTUBE_FAILED MAX_GEMINI_FAILED MAX_QUOTA_EXHAUSTED MAX_DB_FAILED MAX_HTTP_FAILED; do
   # Arithmetic below would otherwise evaluate whatever text is in the variable.
   [[ "${!name}" =~ ^(0|[1-9][0-9]{0,8})$ ]] || die "${name} must be a whole number"
 done
@@ -72,14 +102,30 @@ echo "Registry returned ${count} channel(s)."
 
 summaries='[]'
 http_failed=0
+lost=0
+feed_failed=0
 malformed=0
 while IFS= read -r channel_id; do
   # Generous timeout: a poll that finds 12 new videos sends each one through
   # Gemini before it responds.
-  if ! response=$(api --fail-with-body --max-time 600 -X POST -H 'Content-Type: application/json' \
-    -d "{\"channelId\":\"${channel_id}\"}" "${APP_URL}/api/ingestion/poll" </dev/null); then
+  curl_status=0
+  response=$(api --fail-with-body --max-time 600 -X POST -H 'Content-Type: application/json' \
+    -d "{\"channelId\":\"${channel_id}\"}" "${APP_URL}/api/ingestion/poll" </dev/null) ||
+    curl_status=$?
+  if (( curl_status != 0 )); then
     http_failed=$((http_failed + 1))
     echo "WARNING: POST /api/ingestion/poll failed for channel ${channel_id}" >&2
+    # 22 is an HTTP error. Only the route adds this marker (failedBeforeVideosList).
+    if (( curl_status != 22 )) ||
+      ! jq -es 'length == 1 and (.[0] | type == "object" and (.error | type == "string")
+        and .failedBefore == "videos.list")' \
+        <<<"${response}" >/dev/null 2>&1; then
+      lost=$((lost + 1))
+      echo "WARNING: there was no usable answer for channel ${channel_id} (curl exit code ${curl_status})" >&2
+    elif ! jq -e '.feed == "not-read"' <<<"${response}" >/dev/null 2>&1; then
+      feed_failed=$((feed_failed + 1))
+      echo "WARNING: the site couldn't read the RSS feed of channel ${channel_id}, or didn't say whether it did" >&2
+    fi
     continue
   fi
 
@@ -89,8 +135,8 @@ while IFS= read -r channel_id; do
   # get that high. Real counts are at most about 15.
   if ! summary=$(jq -ces '
     def count: type == "number" and . >= 0 and . <= 1000000 and . == floor;
-    if length == 1 and (.[0] | type == "object"
-      and ([.ingested, .skippedExisting, .deferred, .skippedNotFinished, .geminiFailed,
+    if length == 1 and (.[0] | type == "object" and .feed == "ok"
+      and ([.candidates, .ingested, .skippedExisting, .deferred, .skippedNotFinished, .youtubeFailed, .geminiFailed,
             .invalid, .dbFailed, (.skippedQuarantined // 0), (.quotaExhausted // 0)] | all(count))
       and (.ingestedIds | type == "array" and all(type == "string")))
     then .[0] else error("bad shape") end
@@ -100,7 +146,7 @@ while IFS= read -r channel_id; do
     continue
   fi
 
-  echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
+  echo "${channel_id}: $(jq -c '{candidates, ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
   summaries=$(jq -c --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
 done <<<"${channel_ids}"
 
@@ -109,11 +155,13 @@ agg=$(jq -c '
   def total(f): (map(f) | add // 0) | floor;
   {
     channels: length,
+    candidates: total(.candidates),
     ingested: total(.ingested),
     skippedExisting: total(.skippedExisting),
     skippedQuarantined: total(.skippedQuarantined // 0),
     deferred: total(.deferred),
     skippedNotFinished: total(.skippedNotFinished),
+    youtubeFailed: total(.youtubeFailed),
     geminiFailed: total(.geminiFailed),
     quotaExhausted: total(.quotaExhausted // 0),
     quotaReason: ([.[].quotaReason // empty]
@@ -123,17 +171,25 @@ agg=$(jq -c '
   }' <<<"${summaries}")
 echo "Aggregate: ${agg}"
 echo "HTTP-failed channel polls: ${http_failed} / ${count}"
+echo "Lost poll responses: ${lost} / ${count}"
+echo "RSS feed failures: ${feed_failed} / ${count}"
 echo "Malformed poll responses: ${malformed} / ${count}"
 ingested_ids=$(jq -r '[.[].ingestedIds[]] | join(", ")' <<<"${summaries}")
 if [[ -n "${ingested_ids}" ]]; then
   echo "Ingested: ${ingested_ids}"
 fi
 
+candidates=$(jq -r '.candidates' <<<"${agg}")
+youtube_failed=$(jq -r '.youtubeFailed' <<<"${agg}")
 gemini_failed=$(jq -r '.geminiFailed' <<<"${agg}")
 quota_exhausted=$(jq -r '.quotaExhausted' <<<"${agg}")
 db_failed=$(jq -r '.dbFailed' <<<"${agg}")
 
 fail=0
+if (( youtube_failed >= MAX_YOUTUBE_FAILED )); then
+  error "youtubeFailed=${youtube_failed} breached the threshold (${MAX_YOUTUBE_FAILED}) — videos.list failed or timed out for that many new videos; check the site's logs for the cause, such as the YouTube daily quota or the API key"
+  fail=1
+fi
 if (( gemini_failed >= MAX_GEMINI_FAILED )); then
   error "geminiFailed=${gemini_failed} breached the threshold (${MAX_GEMINI_FAILED})"
   fail=1
@@ -160,6 +216,18 @@ if (( db_failed >= MAX_DB_FAILED )); then
 fi
 if (( http_failed >= MAX_HTTP_FAILED )); then
   error "${http_failed} channel poll(s) failed over HTTP (threshold ${MAX_HTTP_FAILED})"
+  fail=1
+fi
+if (( lost > 0 )); then
+  error "${lost} poll response(s) were lost, so it is unknown whether videos.list failed; check the site's logs for a timeout or crash"
+  fail=1
+fi
+if (( feed_failed > 0 )); then
+  error "${feed_failed} RSS feed(s) couldn't be read, or the site didn't say, so new videos may be missed; check the site's logs for the cause, and that it includes #325"
+  fail=1
+fi
+if (( candidates == 0 )); then
+  error "no RSS feed had any videos (feeds read: $(jq 'length' <<<"${summaries}") of ${count}); the feed format may have changed"
   fail=1
 fi
 if (( malformed > 0 )); then

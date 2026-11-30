@@ -34,7 +34,8 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    turn its GitHub workflow off, wait until GitHub has no unfinished run, run it once on
    AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
    Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
-   are live. That includes its test run. Catch-up and normalize tags aren't approved.
+   are live. That includes its test run. Its AWS schedule must also stay off until the #325
+   fix is live. Catch-up and normalize tags aren't approved.
 
 ---
 
@@ -106,7 +107,8 @@ Returns the title + the `contentDetails.relatedPlaylists.uploads` id.
 
 `https://www.youtube.com/feeds/videos.xml?channel_id=<UC…>` returns the latest ~15 video
 ids with **no API key and no quota cost**. Used by the incremental poll to discover new
-ids before hydrating them with one `videos.list` call. Prefer RSS for *discovery* of
+ids before hydrating them with one `videos.list` call. A feed that can't be read or isn't
+valid is an error, never "no new videos" (#325). Prefer RSS for *discovery* of
 recent uploads; use the API for *hydration* and *metrics*.
 
 ---
@@ -124,7 +126,7 @@ When writing any code that calls the YouTube API:
    (`withRetry`, `HttpError`, `isRetryableError`). Today the YouTube client retries 5xx
    responses, network errors and malformed JSON, with increasing waits. **It doesn't read
    `Retry-After`, and fails straight away on a 403 or any 429** (do not hammer). #326
-   covers changing this.
+   covers changing this. Unlike the API calls, RSS reads also retry a 404 and an invalid feed.
 4. **Key management.** The API key is `YOUTUBE_API_KEY`, supplied as a **GitHub Actions
    secret** (or, for AWS jobs, an **SSM SecureString**) and `.env.local` for local scripts. Never hardcode it; never expose
    it to the client bundle (`server-only` boundary).

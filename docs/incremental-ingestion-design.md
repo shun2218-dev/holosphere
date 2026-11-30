@@ -28,7 +28,7 @@ missing.
 | Channel registry | `GET /api/ingestion/channels` | Returns every rostered talent that has a `youtube_channel_id` (~73 channels), each with an RSS URL. Bearer-authed with `INGEST_API_KEY`. |
 | Per-channel poll | `POST /api/ingestion/poll` | For ONE channel: read RSS (latest ~15) → dedup vs DB → hydrate via `videos.list` → Gemini extract → validate → upsert → `revalidateTag(STREAMS_TAG)`. Capped at `POLL_MAX_VIDEOS = 12` per call. |
 | Shared core | `src/ingestion/*` | `extract.ts`, `youtube.ts`, `retry.ts`, `candidate.ts` — reused by **both** the backfill CLI and the poll endpoint, so the prompt/logic can never drift. `candidate.ts` also applies two fixed rules that remove people Gemini wrongly named: `_decollab.ts` (original artists named in a cover's title) and `_generation-links.ts` (generation-mates who are only in a description's profile links, #336). When unsure, both keep the person. Manual overrides and `POST /api/ingest` don't use them. |
-| Scheduler (DEV ONLY) | `n8n/incremental-poll.workflow.json` | `active: false`. Every 30 min: GET channels → split → POST poll per channel. Points at `host.docker.internal:3000` — i.e. a **local Docker** n8n, not a deployed scheduler. |
+| Scheduler (DEV ONLY) | `n8n/incremental-poll.workflow.json` | `active: false`. Every 30 min: GET channels → split → POST poll per channel. Points at `host.docker.internal:3000` — i.e. a **local Docker** n8n, not a deployed scheduler. Its POST node has no setting to continue after an error, so one failed poll, such as a 502 for an invalid feed, may stop the remaining channels. |
 | Auth | `src/ingestion/auth.ts` | Constant-time Bearer check against `INGEST_API_KEY`; fails closed when unset. |
 
 **The gap:** nothing drives `/api/ingestion/poll` in production. The n8n flow
@@ -266,7 +266,10 @@ vercel.json:
 
 - **Per-run aggregation:** sum the poll summaries (`ingested`, `geminiFailed`,
   `quotaExhausted`, `invalid`, `dbFailed`) per scheduler run; log them and
-  alert on threshold breaches.
+  alert on threshold breaches. The AWS job also adds up `youtubeFailed` (new videos
+  in `videos.list` calls that failed or that we stopped waiting for). It fails on any, and on any lost
+  poll response (#323). It also adds up `candidates` (the videos in each feed, saved
+  ones included). It fails if any feed can't be read, or if no feed has videos (#325).
 - **Liveness:** alert if no successful run in > 2 cadences, or if
   `last_successful_ingest` is stale (ties to the optional "data last updated"
   surface).

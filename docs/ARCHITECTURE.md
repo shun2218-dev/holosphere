@@ -421,12 +421,14 @@ Two more facts that make this clean:
 > three workflows are disabled. AWS (EventBridge Scheduler → one CodeBuild project per
 > job) is ready to take over one job at a time. It has not been deployed, and every
 > schedule is off by default. Metrics and analytics are approved for it, and so is
-> incremental ingest once the fixes for #308 and #323 are live. Catch-up and normalize
+> incremental ingest once the fixes for #308 and #323 are live. Its schedule also waits for
+> the #325 fix. Catch-up and normalize
 > tags are not. To move a job, its GitHub workflow is turned off first. Once GitHub has
 > no unfinished run, the job is tested once on AWS, and then its AWS schedule is turned
-> on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits and quota
+> on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits GitHub has and the quota
 > rules stay the same. Incremental ingest has its own script on AWS, which is stricter
-> about malformed responses and an empty channel list. AWS adds an alert for jobs that run at least daily but don't
+> about malformed responses, an empty channel list, `youtubeFailed`, lost responses and
+> RSS feeds that can't be read or have no videos. AWS adds an alert for jobs that run at least daily but don't
 > succeed in time. See [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). §6.1–§6.5 are
 > the June design, which used only GitHub Actions.
 

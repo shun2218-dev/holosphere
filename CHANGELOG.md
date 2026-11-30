@@ -85,6 +85,50 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   the same, but the rule doesn't depend on it. Manual overrides and `POST /api/ingest`
   don't use the rule. **This only affects streams ingested after it's live. Existing
   rows don't change.** There is no migration.
+- **Incremental ingest no longer succeeds on AWS when an RSS feed can't be read**
+  (#325). Before, up to four channels could fail, and an error page counted as no
+  new videos. Now one unreadable feed fails the job, after every channel has been
+  tried. So does a run where no feed has any videos, even if some polls failed.
+  One empty feed is fine, and so is a run with nothing new. The site tries each
+  feed up to 3 times, for up to 5 seconds each and 15 seconds in total. Unlike the
+  API calls, it also retries a 404 and an invalid feed. It checks
+  each feed against six real ones. The namespaces must be the same, and the header
+  can only have fields we know. It rejects malformed XML (such as a feed that's cut
+  off, a repeated attribute or an unknown `&` entity), comments, CDATA, DOCTYPEs,
+  other prefixes, renamed entries and other channels' feeds. Entries can have other
+  fields, so it can't notice a video that's only there in a form we don't know.
+  Video IDs only count inside entries, and each entry needs exactly one valid ID
+  that matches its `<id>`. The header's own IDs decide whose feed it is, and must all
+  agree. Without any, the entries decide, or a self link with exactly this channel's
+  feed URL if there are none. The reading time grows in line with the feed's size.
+  When a feed gets an HTTP error, the site asks for the response's body to be
+  cancelled, but doesn't wait for that.
+  `POST /api/ingestion/poll` now always says what happened to the feed (`feed`).
+  The script needs that and `candidates`, so it fails with older versions of the
+  site. Errors that already existed keep their text and status code. An invalid feed
+  that YouTube sent with a 200 used to give a 200 from the route too. It now gives a
+  502 with a new error text. There are no extra YouTube Data API calls. The GitHub
+  workflow hasn't changed, so it doesn't check `feed` or `candidates`. But with the
+  new site, invalid feeds also count toward its `MAX_HTTP_FAILED`, so it fails when
+  five or more polls fail. **Incremental ingest's AWS schedule must stay off until this is
+  live.** Its test run still only waits for #308 and #323.
+- **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
+  video details** (#323). `POST /api/ingestion/poll` now always returns
+  `youtubeFailed`: how many new videos were in `videos.list` calls that failed, or
+  that we stopped waiting for after about 30 seconds (body, retries and waits
+  included). Deleted
+  or private videos missing from a successful response don't count.
+  `scripts/jobs/incremental-ingest.sh` fails if the count is 1 or more, or if it's
+  missing. It also fails if even one poll response is lost, such as when Vercel
+  ends the request, because the count is then unknown. Errors the route reports
+  itself, such as an unregistered channel, keep their limit of five (RSS feeds
+  don't, see #325). They now have a
+  marker (`failedBefore`), with the same text and status. An HTTP error without it,
+  such as a gateway's, counts as lost. There are no
+  extra API calls. Which errors are retried hasn't changed: 5xx, network and
+  parsing errors are, but 403 and 429 aren't. The GitHub workflow hasn't changed
+  either, so it ignores the new count and still allows four failed polls.
+  Catch-up, metrics and the single-video override have no new time limit.
 - **The list on `/tags` leaves out tags known to be talents' names** (#335). `Anya` was
   in it, and all five of its streams were Anya Melfissa's. Full names in the roster are
   left out too, except `Roboco`, which is also a manga character. Other short names stay

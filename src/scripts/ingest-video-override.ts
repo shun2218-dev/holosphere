@@ -130,7 +130,9 @@ async function main(): Promise<void> {
       );
     }
 
-    const [video] = await fetchVideoDetails([options.video], youtubeApiKey);
+    const {
+      videos: [video],
+    } = await fetchVideoDetails([options.video], youtubeApiKey);
     if (!video) throw new Error(`YouTube returned no video for id "${options.video}"`);
     if (video.durationMin <= 0 || !video.startedAt) {
       throw new Error(

@@ -231,7 +231,8 @@ and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
 CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
 schedule is off by default, and **metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live. Catch-up and normalize tags aren't approved. To move a job, turn
+#308 and #323 are live. Its schedule must also stay off until the #325 fix is live.
+Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
 [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) to set it up, move a job
@@ -248,7 +249,9 @@ every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
 validate → upsert → cache revalidation — happens server-side in the poll
 endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
-(`n8n/incremental-poll.workflow.json`). Vercel Cron is not used because the Hobby
+(`n8n/incremental-poll.workflow.json`). Unlike the workflow, the blueprint's POST node
+has no setting to continue after an error, so one failed poll, such as a 502 for an
+invalid feed, may stop the remaining channels. Vercel Cron is not used because the Hobby
 plan caps it at once per day. The AWS version of this job is
 [`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
 the workflow is removed, make any change to the limits or messages in both.
@@ -301,7 +304,14 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 - Each scheduler run prints a per-channel summary line and writes the
   **aggregate** (ingested / skippedQuarantined / geminiFailed / quotaExhausted /
-  invalid / dbFailed) to the run's step summary.
+  invalid / dbFailed) to the run's step summary. The poll response also has
+  `youtubeFailed`: the new videos whose details YouTube's `videos.list` failed to
+  return, or that weren't returned before the site stopped waiting (after about 30
+  seconds). Only the AWS version of the job checks
+  it, and it fails if the count is 1 or more, is missing, or is unknown because a
+  poll response was lost (a timeout, a crash, or a gateway error, which doesn't have
+  the route's own marker). It also fails if any channel's RSS feed can't be read, or if
+  no feed has any videos (`candidates`, saved videos included).
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
