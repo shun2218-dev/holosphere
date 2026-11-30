@@ -2,7 +2,12 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
-import { talentTheme } from '@/domain/talent/talent-theme';
+import {
+  contrastRatio,
+  LIGHTEST_BACKDROP,
+  talentNameColor,
+  talentTheme,
+} from '@/domain/talent/talent-theme';
 
 import { Backdrop } from './Backdrop';
 
@@ -64,6 +69,12 @@ describe('Backdrop', () => {
     expect(contrast([255, 255, 255], worst)).toBeGreaterThan(4.5);
     expect(contrast([195, 205, 226], worst)).toBeGreaterThan(4.5); // muted
     expect(contrast([143, 227, 255], worst)).toBeGreaterThan(4.5); // accent
+    // `talentNameColor` counts on this colour, and rounding mustn't make it darker.
+    const assumed = [1, 3, 5].map((at) =>
+      Number.parseInt(LIGHTEST_BACKDROP.slice(at, at + 2), 16),
+    ) as Rgb;
+    expect(luminance(assumed)).toBeGreaterThanOrEqual(luminance(worst));
+    expect(luminance(assumed)).toBeCloseTo(luminance(worst), 3);
   });
 
   // Colours that exist only in the production database can't be listed here, so
@@ -74,6 +85,16 @@ describe('Backdrop', () => {
       STEPS.map((b) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`),
     ),
   );
+
+  it.each([
+    ...TALENTS.map((talent) => [talent.id, talent.color] as const),
+    ...synthetic.map((color) => ['synthetic', color] as const),
+  ])('keeps the name of %s (%s) readable on the page and over any picture', (_, color) => {
+    const name = talentNameColor(color);
+    if (!name) throw new Error('no colour');
+    expect(contrastRatio(name, LIGHTEST_BACKDROP)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(name, '#0b1226')).toBeGreaterThanOrEqual(4.5);
+  });
 
   it.each([
     ...TALENTS.map((talent) => [talent.id, talent.color] as const),

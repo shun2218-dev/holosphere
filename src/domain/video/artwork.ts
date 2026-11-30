@@ -34,6 +34,36 @@ export function artworkSources(videoId: string, size: ArtworkSize): ArtworkSourc
     : common;
 }
 
+/** The size of `maxresdefault`. Crops are measured in its pixels. */
+export const ARTWORK_WIDTH = 1280;
+export const ARTWORK_HEIGHT = 720;
+
+/** A 3:4 part of a picture, and the square inside it with the same `x` and `width`. */
+export interface ArtworkCrop {
+  x: number;
+  y: number;
+  /** The height is 4/3 of it. */
+  width: number;
+  /** The top of the square. */
+  squareY: number;
+}
+
+const percent = (part: number, whole: number) => `${(100 * part) / whole}%`;
+
+/**
+ * Where to put the whole 16:9 picture so that its crop fills the box. `width` is a
+ * share of the box. The rest are shares of the picture, for `translate`, so they
+ * don't depend on the shape of the box.
+ */
+export function cropFrame(crop: ArtworkCrop) {
+  return {
+    width: percent(ARTWORK_WIDTH, crop.width),
+    x: percent(-crop.x, ARTWORK_WIDTH),
+    y: percent(-crop.y, ARTWORK_HEIGHT),
+    squareY: percent(-crop.squareY, ARTWORK_HEIGHT),
+  };
+}
+
 /** A small 16:9 file for the blurred page background. */
 export function backdropUrl(videoId: string): string {
   return jpg(videoId, 'mqdefault');

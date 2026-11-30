@@ -54,6 +54,36 @@ describe('VideoArt', () => {
     await waitFor(() => expect(image(container).getAttribute('src')).toContain('sddefault'));
   });
 
+  it('puts the crop in the box, with the same frame for every file', () => {
+    const { container } = render(
+      <VideoArt
+        videoId="abc"
+        shape="portrait"
+        size="lg"
+        crop={{ x: 160, y: 72, width: 320, squareY: 180 }}
+        fallback={<span data-testid="own-fallback" />}
+      />,
+    );
+    const frame = () => image(container).parentElement as HTMLElement;
+    const check = () => {
+      expect(frame()).toHaveStyle({ width: '400%' });
+      expect(frame().style.getPropertyValue('--x')).toBe('-12.5%');
+      expect(frame().style.getPropertyValue('--y')).toBe('-10%');
+      expect(frame().style.getPropertyValue('--square-y')).toBe('-25%');
+      expect(frame()).toHaveClass('aspect-video');
+    };
+    check();
+    fireEvent.error(image(container));
+    expect(image(container).getAttribute('src')).toContain('sddefault');
+    check();
+    expect(frame()).not.toHaveClass('h-[133.34%]');
+
+    fireEvent.error(image(container));
+    fireEvent.error(image(container));
+    expect(screen.getByTestId('own-fallback')).toBeInTheDocument();
+    expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
+  });
+
   it('shows the placeholder without an id', () => {
     render(<VideoArt videoId="" shape="wide" />);
     expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
