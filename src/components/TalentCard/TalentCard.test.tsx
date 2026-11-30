@@ -72,9 +72,17 @@ describe('<TalentCard />', () => {
     expect(name).toHaveClass('text-[min(15px,3.8vw)]');
   });
 
+  it('makes a part of seven letters smaller only below 360px', () => {
+    const { container } = renderCard({ talent: { ...TALENT, name: 'アキ・ローゼンタール' } });
+    const name = container.querySelector('wbr')?.parentElement;
+    expect(name).toHaveClass('text-base', 'max-[360px]:text-[13px]');
+  });
+
   it("doesn't shrink other names", () => {
     renderCard({ talent: { ...TALENT, name: 'ラプラス・ダークネス' } });
-    expect(screen.getByText('ラプラス・ダークネス')).toHaveClass('text-base');
+    const name = screen.getByText('ラプラス・ダークネス');
+    expect(name).toHaveClass('text-base');
+    expect(name).not.toHaveClass('max-[360px]:text-[13px]');
   });
 
   it('shows no number: the list is not a ranking', () => {

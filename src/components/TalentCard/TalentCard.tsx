@@ -29,6 +29,9 @@ export interface TalentCardProps {
 /** Eight or more wide letters in a row, such as 「ブラッドフレイム」. */
 const LONG_PART = /[\u0080-\uffff]{8}/;
 
+/** Seven, such as 「ローゼンタール」: too long only below 360px. */
+const FAIRLY_LONG_PART = /[\u0080-\uffff]{7}/;
+
 /**
  * One talent on `/talents`: their picture, name and generation, all one link. It
  * shows no number, because the list isn't a ranking. The picture is decorative, so
@@ -37,7 +40,10 @@ const LONG_PART = /[\u0080-\uffff]{8}/;
 export function TalentCard({ talent, href, picture, eager = false }: TalentCardProps) {
   const nameParts = talent.name.split(/(?<=・)/);
   // In a narrow column, a long part would leave its last letter alone on the next line.
-  const isLong = nameParts.some((part) => LONG_PART.test(part.replace('・', '')));
+  const hasPart = (pattern: RegExp) =>
+    nameParts.some((part) => pattern.test(part.replace('・', '')));
+  const isLong = hasPart(LONG_PART);
+  const isFairlyLong = !isLong && hasPart(FAIRLY_LONG_PART);
   const panel = <ColourPanel color={talent.color} />;
 
   return (
@@ -45,8 +51,9 @@ export function TalentCard({ talent, href, picture, eager = false }: TalentCardP
       href={href}
       data-testid={`talent-card-${talent.id}`}
       // Two lines, drawn over the picture: one light, one dark, so one always shows.
-      // The outline, which they cover, is for forced colours, which drop shadows.
-      className="group relative block min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2 focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:shadow-[inset_0_0_0_2px_var(--hs-focus,var(--hs-accent)),inset_0_0_0_4px_var(--hs-page)]"
+      // They're on `::after`, because the picture would cover the link's own outline.
+      // Forced colours drop shadows, so there they are an outline and a border instead.
+      className="group relative block min-w-0 outline-none focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:shadow-[inset_0_0_0_2px_var(--hs-focus,var(--hs-accent)),inset_0_0_0_4px_var(--hs-page)] forced-colors:focus-visible:after:border-4 forced-colors:focus-visible:after:border-[Canvas] forced-colors:focus-visible:after:outline-2 forced-colors:focus-visible:after:outline-[CanvasText] forced-colors:focus-visible:after:-outline-offset-2"
     >
       {picture ? (
         <VideoArt
@@ -66,6 +73,7 @@ export function TalentCard({ talent, href, picture, eager = false }: TalentCardP
             // Breaks after 「・」 or a space, and inside a word only if it must.
             'block break-keep leading-[1.3] tracking-[-0.03em] decoration-1 underline-offset-[5px] [overflow-wrap:anywhere] group-hover:underline sm:font-light xl:text-[22px]',
             isLong ? 'text-[min(15px,3.8vw)] sm:text-base md:text-lg' : 'text-base sm:text-lg',
+            isFairlyLong && 'max-[360px]:text-[13px]',
           )}
           style={{ color: talentNameColor(talent.color) ?? undefined }}
         >
