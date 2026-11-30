@@ -167,7 +167,7 @@ so the browser chooses and downloads only one. From 640px the order is
 last. A file that fails at one width isn't tried at the other, and after the last one
 the card shows its gradient. Chromium doesn't report an error if it changes file
 after a resize and the new one fails. So `VideoArt` makes a new `<img>` whenever the
-width crosses 640px.
+width crosses 640px, even if that happened while another page was open.
 
 The first 12 pictures load early and the rest are lazy. Chromium starts lazy images
 well before they are on screen. These are its downloads from YouTube on 2026-11-30,

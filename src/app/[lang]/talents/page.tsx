@@ -115,7 +115,7 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
           <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
         </Suspense>
       </div>
-      {/* Empty, to suit every view, and a full screen tall, so the scrollbar doesn't come and go. */}
+      {/* Empty, to suit every view, and a full screen tall, as most of them are. */}
       <Suspense fallback={<div className="min-h-dvh" aria-busy="true" />}>
         <SelectedView locale={locale} dict={dict} searchParams={searchParams} />
       </Suspense>

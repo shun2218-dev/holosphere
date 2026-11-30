@@ -137,13 +137,14 @@ test.describe('Talents directory pictures', () => {
       return route.fulfill({
         status: answers[file] === 'grey' ? 404 : 200,
         contentType: 'image/svg+xml',
-        // Without this, an error before hydration is asked for again.
-        headers: { 'cache-control': 'max-age=3600' },
         body: svg(width, height),
       });
     });
     return requests;
   }
+
+  /** Time for late or repeated requests. The network being idle once doesn't rule them out. */
+  const settle = (page: Page) => page.waitForTimeout(1000);
 
   const firstCard = (page: Page) => page.getByTestId(/^talent-card-/).first();
   const shown = (page: Page) =>
@@ -171,7 +172,7 @@ test.describe('Talents directory pictures', () => {
       await page.goto('/en/talents');
       await expect.poll(() => shown(page)).toBe(file);
       await page.getByTestId('talent-directory-note').scrollIntoViewIfNeeded();
-      await page.waitForLoadState('networkidle');
+      await settle(page);
 
       expect(count(requests, file)).toBe(new Set(requests).size);
       for (const other of others) expect(count(requests, other)).toBe(0);
@@ -186,6 +187,25 @@ test.describe('Talents directory pictures', () => {
     await page.setViewportSize(PC);
     await expect.poll(() => shown(page)).toBe('maxres');
     await page.setViewportSize(PHONE);
+    await expect.poll(() => shown(page)).toBe('sd');
+  });
+
+  test('a grey file is replaced when the width changed on another page', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await servePictures(page, { maxres: 'grey', sd: 'ok', hq: 'ok' });
+    await page.goto('/en/talents');
+    await expect.poll(() => shown(page)).toBe('sd');
+
+    // Next keeps the list, hidden, while another page is open.
+    await firstCard(page).click();
+    await expect(page).toHaveURL(/\/en\/talents\/[^/?]+$/);
+    await expect(firstCard(page)).toBeHidden();
+    await page.setViewportSize(PC);
+    await settle(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/en\/talents$/);
+    await expect(firstCard(page)).toBeVisible();
+    await settle(page);
     await expect.poll(() => shown(page)).toBe('sd');
   });
 
@@ -233,7 +253,7 @@ test.describe('Talents directory pictures', () => {
         await page.goto('/en/talents');
         const panel = firstCard(page).getByTestId('talent-colour-panel');
         await expect(panel).toBeVisible();
-        await page.waitForLoadState('networkidle');
+        await settle(page);
 
         // `next/image` asks once more for a file that failed before hydration.
         const times = new Map<string, number>();
@@ -242,6 +262,7 @@ test.describe('Talents directory pictures', () => {
 
         const before = requests.filter((url) => times.has(url)).length;
         await page.setViewportSize(size === PHONE ? PC : PHONE);
+        await settle(page);
         await expect(panel).toBeVisible();
         expect(requests.filter((url) => times.has(url)).length).toBe(before);
       });

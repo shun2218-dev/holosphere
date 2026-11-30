@@ -49,6 +49,11 @@ export const Portrait: Story = {
 export const PortraitOnAPhone: Story = {
   ...Portrait,
   globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector('[data-testid^="video-art-"]') as HTMLElement;
+    await expect(box.clientHeight).toBe(box.clientWidth);
+    await expect(canvasElement.querySelector('img')?.src).toContain('sddefault');
+  },
 };
 
 /** The caller's own placeholder. */

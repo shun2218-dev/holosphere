@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Activity } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VideoArt } from './VideoArt';
@@ -122,6 +123,24 @@ describe('VideoArt, with a smaller file on phones', () => {
         fallback={<span data-testid="own-fallback" />}
       />,
     ).container;
+  /** Starts below `sm`. `resize(true)` goes above it. */
+  const stubWidth = () => {
+    const listeners = new Set<() => void>();
+    let matches = false;
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() {
+        return matches;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    const resize = (wide: boolean) =>
+      act(() => {
+        matches = wide;
+        for (const listener of listeners) listener();
+      });
+    return { listeners, resize };
+  };
   /** [the file from `sm` up, the file below it] */
   const files = (container: HTMLElement) => [
     container.querySelector('source')?.getAttribute('srcset') ?? image(container).src,
@@ -153,17 +172,10 @@ describe('VideoArt, with a smaller file on phones', () => {
   });
 
   it('makes a new image when the width changes, so its errors and loads are reported', async () => {
-    const listeners = new Set<() => void>();
-    vi.stubGlobal('matchMedia', (media: string) => ({
-      media,
-      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
-      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
-    }));
+    const { listeners, resize } = stubWidth();
     const container = renderCard();
     const first = image(container);
-    act(() => {
-      for (const listener of listeners) listener();
-    });
+    resize(true);
     const second = chose(image(container), MAXRES);
     expect(second).not.toBe(first);
     expect(files(container)).toEqual([MAXRES, SD]);
@@ -173,5 +185,30 @@ describe('VideoArt, with a smaller file on phones', () => {
     await waitFor(() => expect(files(container)).toEqual([SD, SD]));
     // Both widths now use the same file, so there's nothing left to watch.
     expect(listeners.size).toBe(0);
+  });
+
+  it('makes a new image if the width changed while the page was hidden, and only then', () => {
+    const { listeners, resize } = stubWidth();
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <VideoArt
+          videoId="abc"
+          shape="portrait"
+          size="lg"
+          crop={{ x: 160, y: 72, width: 320, squareY: 180 }}
+        />
+      </Activity>
+    );
+    const { container, rerender } = render(page('visible'));
+    const first = image(container);
+    rerender(page('hidden'));
+    expect(listeners.size).toBe(0);
+    rerender(page('visible'));
+    expect(image(container)).toBe(first);
+
+    rerender(page('hidden'));
+    resize(true);
+    rerender(page('visible'));
+    expect(image(container)).not.toBe(first);
   });
 });

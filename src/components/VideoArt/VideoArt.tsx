@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { MusicThumbnailFallback } from '@/components/MusicThumbnail/MusicThumbnail';
 import {
@@ -131,14 +131,23 @@ function Picture({
 
   // The browser chooses the file. But when the screen's width makes it switch,
   // Chromium reports no error if the new file fails, and `next/image` reports only
-  // one load for each `src`. A new element reports both.
+  // one load for each `src`. A new element reports both. Next hides this page, and
+  // stops its effects, while another is open. So the last width is remembered, and
+  // compared again when they restart.
   const [switches, setSwitches] = useState(0);
+  const wasWide = useRef<boolean | null>(null);
   useEffect(() => {
     if (!responsive) return;
     const query = window.matchMedia(FROM_SM);
-    const onSwitch = () => setSwitches((count) => count + 1);
-    query.addEventListener('change', onSwitch);
-    return () => query.removeEventListener('change', onSwitch);
+    const check = () => {
+      if (wasWide.current !== null && wasWide.current !== query.matches) {
+        setSwitches((count) => count + 1);
+      }
+      wasWide.current = query.matches;
+    };
+    check();
+    query.addEventListener('change', check);
+    return () => query.removeEventListener('change', check);
   }, [responsive]);
 
   if (!source || !phoneSource) return fallback;
