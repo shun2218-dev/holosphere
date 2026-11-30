@@ -53,9 +53,10 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
   response is malformed, it polls the other channels first, then fails. The GitHub
   workflow stops and fails at a response that is empty or isn't JSON. If it's JSON but
-  not an object, or has no `ingestedIds` list, the workflow polls the other channels,
-  then fails. **If only counts are missing, the workflow treats them as 0**, so it can
-  still succeed. AWS allows only `skippedQuarantined` and `quotaExhausted` to be missing.
+  not an object, or `ingestedIds` is neither a list nor an object, the workflow polls the
+  other channels, then fails. **It can still succeed if `ingestedIds` is an object, such
+  as `{}`, or if counts are missing**, which it treats as 0. On AWS, `ingestedIds` must
+  be a list of text, and only `skippedQuarantined` and `quotaExhausted` may be missing.
   Each job runs one build at a time. If the last build is still running when the next one
   is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
   would keep it waiting).
@@ -1404,8 +1405,15 @@ answer.
 Once all five schedules are off or gone, note the time. **Wait at least 75 minutes from
 then**, unless you know that all of them have been off or gone for at least 75 minutes.
 Deleting a schedule may not cancel its retries. Then follow §9 step 4 for **every** job,
-including the second check. **A missing schedule doesn't mean that its builds have
-finished.** If a project is gone too, follow the next section. Once all five projects
+including the second check. Because the deploy role may be gone, use this command for
+**both** checks, with each job's project name. Paste the function from §7 first:
+
+```bash
+AWS_PROFILE="$ADMIN_PROFILE" AWS_REGION=ap-northeast-1 \
+  unfinished_builds holosphere-jobs-metrics
+```
+
+**A missing schedule doesn't mean that its builds have finished.** If a project is gone too, follow the next section. Once all five projects
 are checked, go back to "Then do step 5" in §12 step 1. The 44-hour wait in the next
 section still applies to GitHub.
 

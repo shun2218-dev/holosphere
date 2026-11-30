@@ -862,6 +862,37 @@ process.exitCode = has(ids, fake.failOn) ? fake.failExit : 0;
     });
   });
 
+  it.skipIf(skip)('checks the builds in §12 with the admin profile, in Tokyo', () => {
+    write(
+      'aws',
+      `#!/bin/sh
+echo "$AWS_PROFILE $AWS_REGION $*" >> "$FAKE_DIR/calls"
+case "$2" in
+  list-builds-for-project) echo '{"ids":["b:1"]}' ;;
+  *) echo '{"found":[{"id":"b:1","done":true}],"missing":[]}' ;;
+esac
+`,
+      true,
+    );
+    const guide = readFileSync(path.join(process.cwd(), 'docs/AWS_SCHEDULED_JOBS.md'), 'utf8');
+    const section = guide.slice(guide.indexOf('\n## 12. '), guide.indexOf('\n## 13. '));
+    const blocks = [...section.matchAll(/^ *```bash\n([\s\S]*?)^ *```$/gm)]
+      .map((match) => match[1])
+      .filter((block) => block.includes('unfinished_builds '));
+    expect(blocks).toHaveLength(1);
+    const setup = 'export AWS_PROFILE=holosphere AWS_REGION=us-east-1; ADMIN_PROFILE="my admin"';
+    expect(check(`${setup}\n${blocks[0]}`)).toEqual({
+      status: 0,
+      output: 'OK: checked 1 builds, none unfinished\n',
+    });
+    const calls = read('calls').trim().split('\n');
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toBe(
+      'my admin ap-northeast-1 codebuild list-builds-for-project --project-name holosphere-jobs-metrics --output json',
+    );
+    expect(calls[1]).toMatch(/^my admin ap-northeast-1 codebuild batch-get-builds .* b:1$/);
+  });
+
   it.skipIf(skip)('finds an old unfinished build in a later batch', () => {
     aws({ ids: builds(250), unfinished: ['holosphere-jobs-metrics:249'] });
     expect(check('unfinished_builds p')).toEqual({
