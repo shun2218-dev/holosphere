@@ -52,11 +52,13 @@ done
 # curl reads the header from a pipe, so the key is not in its arguments, which
 # other processes can see. `printf` is a shell builtin.
 api() {
-  curl -sS --fail-with-body --proto '=https' \
+  curl -sS --proto '=https' \
     -H @<(printf 'Authorization: Bearer %s\n' "${INGEST_API_KEY}") "$@"
 }
 
-channels=$(api --max-time 60 --retry 2 "${APP_URL}/api/ingestion/channels") ||
+# --fail, because --fail-with-body would also print the body of each try that is
+# retried, in front of the list.
+channels=$(api --fail --max-time 60 --retry 2 "${APP_URL}/api/ingestion/channels") ||
   die 'GET /api/ingestion/channels failed'
 channel_ids=$(jq -ers '
   if length == 1 and (.[0] | type == "object" and (.channels | type == "array")) then .[0] else error("bad shape") end
@@ -74,16 +76,19 @@ malformed=0
 while IFS= read -r channel_id; do
   # Generous timeout: a poll that finds 12 new videos sends each one through
   # Gemini before it responds.
-  if ! response=$(api --max-time 600 -X POST -H 'Content-Type: application/json' \
+  if ! response=$(api --fail-with-body --max-time 600 -X POST -H 'Content-Type: application/json' \
     -d "{\"channelId\":\"${channel_id}\"}" "${APP_URL}/api/ingestion/poll" </dev/null); then
     http_failed=$((http_failed + 1))
     echo "WARNING: POST /api/ingestion/poll failed for channel ${channel_id}" >&2
     continue
   fi
 
-  # A missing or non-numeric count must not pass as zero.
+  # A missing or non-numeric count must not pass as zero. Nor can a huge one: bash
+  # arithmetic breaks above 2^63 - 1, which would skip the limit checks below. With
+  # at most 1,000,000 a channel, the totals would need over 9 trillion channels to
+  # get that high. Real counts are at most about 15.
   if ! summary=$(jq -ces '
-    def count: type == "number" and . >= 0 and . == floor;
+    def count: type == "number" and . >= 0 and . <= 1000000 and . == floor;
     if length == 1 and (.[0] | type == "object"
       and ([.ingested, .skippedExisting, .deferred, .skippedNotFinished, .geminiFailed,
             .invalid, .dbFailed, (.skippedQuarantined // 0), (.quotaExhausted // 0)] | all(count))

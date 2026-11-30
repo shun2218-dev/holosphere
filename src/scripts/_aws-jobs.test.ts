@@ -135,6 +135,26 @@ exit "$status"
     expect(output).not.toContain(KEY);
   });
 
+  // The fake curl doesn't retry. With --fail-with-body, the real one also prints the
+  // body of each failed try, so a retry that works would still look malformed.
+  it('retries only the channel list, without the bodies of failed tries', () => {
+    ingest();
+
+    const [list, ...polls] = read('args')
+      .trim()
+      .split('\n')
+      .map((call) => call.split(' '));
+    expect(list).toContain('--fail');
+    expect(list).not.toContain('--fail-with-body');
+    expect(list[list.indexOf('--retry') + 1]).toBe('2');
+    expect(polls).toHaveLength(2);
+    for (const poll of polls) {
+      expect(poll).toContain('--fail-with-body');
+      expect(poll).not.toContain('--fail');
+      expect(poll).not.toContain('--retry');
+    }
+  });
+
   it('keeps going after failed polls and succeeds below the limit', () => {
     setChannels(['UCx1', 'UCx2', 'UCx3', 'UCx4', 'UCb']);
     const { status, output } = ingest();
@@ -177,6 +197,31 @@ exit "$status"
     write('UCa.json', summary({ geminiFailed: 5 }));
     write('UCb.json', summary({ geminiFailed: 5 }));
     expect(ingest().status).toBe(1);
+  });
+
+  // Bash arithmetic breaks above 2^63 - 1, and the limit checks would then pass.
+  describe.each(['geminiFailed', 'quotaExhausted', 'dbFailed'])('a huge %s', (field) => {
+    const withCount = (value: string) => summary({ [field]: 'COUNT' }).replace('"COUNT"', value);
+
+    it('still works at the largest count allowed, in every channel', () => {
+      write('UCa.json', withCount('1000000'));
+      write('UCb.json', withCount('1000000'));
+      const { status, output } = ingest();
+
+      expect(output).toContain('Malformed poll responses: 0 / 2');
+      expect(output).toContain(`ERROR: ${field}=2000000 `);
+      expect(status).toBe(1);
+    });
+
+    it.each(['1000001', '1e19', '1e400'])('is malformed when it is %s', (value) => {
+      write('UCa.json', withCount(value));
+      const { status, output } = ingest();
+
+      expect(output).toContain('malformed response for channel UCa');
+      expect(output).toContain('Malformed poll responses: 1 / 2');
+      expect(output).toContain('UCb: {');
+      expect(status).toBe(1);
+    });
   });
 
   it('lets the environment change a limit', () => {
@@ -578,11 +623,11 @@ describe.each([
   const FAKE_GH = `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-const { state, pages, failAfter } = JSON.parse(fs.readFileSync(process.env.FAKE_DIR + '/gh.json'));
+const { state, stateExit, pages, failAfter } = JSON.parse(fs.readFileSync(process.env.FAKE_DIR + '/gh.json'));
 if (args.includes('--jq')) {
   if (state === undefined) { console.log('{"message":"Not Found"}'); process.exit(1); }
   console.log(state);
-  process.exit(0);
+  process.exit(stateExit || 0);
 }
 let out = args.includes('--paginate') ? pages : pages.slice(0, 1);
 if (failAfter !== undefined) out = out.slice(0, failAfter);
@@ -604,6 +649,10 @@ if (args[1] === 'list-builds-for-project') {
 const ids = args.slice(args.indexOf('--ids') + 1);
 fs.appendFileSync(dir + '/batches', ids.length + '\\n');
 if (ids.length < 1 || ids.length > 100) process.exit(255);
+if (fake.found) {
+  console.log(JSON.stringify({ found: fake.found, missing: [] }));
+  process.exit(0);
+}
 const has = (list, id) => (list || []).includes(id);
 console.log(JSON.stringify({
   found: ids.filter((id) => !has(fake.missing, id) && !has(fake.dropped, id))
@@ -666,6 +715,56 @@ process.exitCode = has(ids, fake.failOn) ? fake.failExit : 0;
       expect(output).toMatch(/^STOP: x\.yml is /);
     },
   );
+
+  it.skipIf(skip)('stops if gh prints an accepted state but fails', () => {
+    gh({ state: 'disabled_manually', stateExit: 1 });
+    const { status, output } = check('workflow_is_off x.yml');
+    expect(status).toBe(1);
+    expect(output).toMatch(/^STOP: x\.yml is not readable/);
+  });
+
+  // The same ID can come back twice, such as when it changes while being read.
+  it.skipIf(skip).each([
+    ['first', 0],
+    ['last', 1],
+  ])('finds an unfinished copy of a repeated ID when it comes %s', (_, unfinished) => {
+    const states = [0, 1].map((i) => i === unfinished);
+    gh({
+      pages: states.map((isUnfinished) => ({
+        total_count: 1,
+        workflow_runs: [
+          { ...runs(1)[0].workflow_runs[0], status: isUnfinished ? 'queued' : 'completed' },
+        ],
+      })),
+    });
+    aws({
+      ids: builds(1),
+      found: states.map((isUnfinished) => ({
+        id: builds(1)[0],
+        done: !isUnfinished,
+        phase: 'BUILD',
+      })),
+    });
+
+    expect(check('unfinished_runs x.yml')).toEqual({
+      status: 1,
+      output: 'WAIT: 1 of 1 runs unfinished\n0 queued schedule 2026-01-01T00:00:00Z\n',
+    });
+    expect(check('unfinished_builds p')).toEqual({
+      status: 1,
+      output: 'WAIT: 1 of 1 builds unfinished\nholosphere-jobs-metrics:0 BUILD\n',
+    });
+  });
+
+  it.skipIf(skip)('lists an ID once when every copy is unfinished', () => {
+    const run = { ...runs(1)[0].workflow_runs[0], status: 'queued' };
+    gh({ pages: [{ total_count: 1, workflow_runs: [run, run] }] });
+    const build = { id: builds(1)[0], done: false, phase: 'BUILD' };
+    aws({ ids: builds(1), found: [build, build] });
+
+    expect(check('unfinished_runs x.yml').output).toMatch(/^WAIT: 1 of 1 .*\n0 queued .*\n$/);
+    expect(check('unfinished_builds p').output).toMatch(/^WAIT: 1 of 1 .*\n\S+:0 BUILD\n$/);
+  });
 
   it.skipIf(skip)('accepts no runs and no builds', () => {
     gh({ pages: runs(0) });
@@ -741,6 +840,10 @@ process.exitCode = has(ids, fake.failOn) ? fake.failExit : 0;
     [
       'a build missing from the response',
       { ids: builds(150), dropped: ['holosphere-jobs-metrics:149'] },
+    ],
+    [
+      'text instead of true or false',
+      { ids: builds(1), found: [{ id: builds(1)[0], done: 'false', phase: 'BUILD' }] },
     ],
     ['an incomplete list', { raw: '{"ids":[],"nextToken":"x"}' }],
     ['a list without IDs', { raw: '{}' }],

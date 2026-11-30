@@ -773,13 +773,14 @@ unfinished_runs() {
     result=$(printf '%s\n' "$pages" | jq -ers '
       if length == 1 then .[0] else error("bad output") end
       | (map(.total_count) | unique) as $total
-      | (map(.workflow_runs[]) | unique_by(.id)) as $runs
+      | map(.workflow_runs[]) as $runs
+      | ($runs | map(.id) | unique | length) as $count
       | if ($total | length) == 1 and ($total[0] | type) == "number"
-          and $total[0] == ($runs | length)
+          and $total[0] == $count
           and all($runs[]; (.id | type) == "number" and (.status | type) == "string")
-        then $runs | map(select(.status != "completed"))
-          | if length == 0 then "OK: checked \($runs | length) runs, none unfinished"
-            else "WAIT: \(length) of \($runs | length) runs unfinished",
+        then $runs | map(select(.status != "completed")) | unique_by(.id)
+          | if length == 0 then "OK: checked \($count) runs, none unfinished"
+            else "WAIT: \(length) of \($count) runs unfinished",
               (.[] | "\(.id) \(.status) \(.event) \(.created_at)") end
         else error("some runs are missing or invalid") end') || {
     echo "STOP: could not check every run of $1. This does not mean there are none."
@@ -806,10 +807,10 @@ unfinished_builds() {
     fi &&
     result=$(printf '%s\n' "$ids" "$builds" | jq -ers '
       (.[0].ids | unique) as $ids
-      | (map(.found // [] | .[]) | unique_by(.id)) as $builds
-      | if all(.[]; (.missing // []) == []) and ($builds | map(.id)) == $ids
+      | map(.found // [] | .[]) as $builds
+      | if all(.[]; (.missing // []) == []) and ($builds | map(.id) | unique) == $ids
           and all($builds[]; .done | type == "boolean")
-        then $builds | map(select(.done | not))
+        then $builds | map(select(.done | not)) | unique_by(.id)
           | if length == 0 then "OK: checked \($ids | length) builds, none unfinished"
             else "WAIT: \(length) of \($ids | length) builds unfinished",
               (.[] | "\(.id) \(.phase)") end
@@ -1284,7 +1285,8 @@ email you again. Messages that aren't deleted expire after 14 days.
    check. If its schedule is already off, skip the change in step 1. If you don't know
    that it has been off for at least 75 minutes, wait 75 minutes from now. Check **all
    five** projects with `unfinished_builds` (§7), because builds can also be started by
-   hand. Each one must print `OK`.
+   hand. Each one must print `OK`. For a project that has already been deleted, follow
+   [If a project is already gone](#if-a-project-is-already-gone).
    Then do step 5 for metrics and analytics only, if they should run on GitHub again.
    Leave everything else off on GitHub.
 2. Save any logs or dead-letter messages you need. Check the account and role (§4).
@@ -1339,6 +1341,45 @@ email you again. Messages that aren't deleted expire after 14 days.
 
 7. Delete any budget you created. If the database URL or keys aren't needed elsewhere,
    turn them off where they were issued.
+
+### If a project is already gone
+
+`unfinished_builds` can only print `STOP` for a deleted project. **As the
+administrator**, check the account (§3, step 2), then check that project in Tokyo, using
+its exact name:
+
+```bash
+aws codebuild batch-get-projects --profile "$ADMIN_PROFILE" --region ap-northeast-1 \
+  --names holosphere-jobs-metrics --output json \
+  --query '{Found:projects[].name,Missing:projectsNotFound}'
+```
+
+You can skip `unfinished_builds` for that project **only if the command succeeds and its
+exact name is listed under `Missing`**. `AccessDenied`, any other error or an empty
+answer doesn't count. Check the other projects as usual.
+
+**A missing project can still have running builds.** AWS's docs say that deleting a
+project doesn't delete its builds. They don't say whether a running build stops, so
+that's unconfirmed. For each build ID you know, such as from an alert email or a saved
+`BUILD_ID`, also run this:
+
+```bash
+printf 'Build ID: '; IFS= read -r BUILD_ID
+```
+
+```bash
+aws codebuild batch-get-builds --profile "$ADMIN_PROFILE" --region ap-northeast-1 \
+  --ids "$BUILD_ID" --output json \
+  --query '{Found:builds[].[id,buildComplete,buildStatus],Missing:buildsNotFound}'
+```
+
+If `buildComplete` is `false`, wait until it's `true`. An error, an empty answer or an ID
+under `Missing` doesn't prove that the build has finished. We haven't confirmed that this
+works after a project is deleted. It can't find builds whose IDs you don't know, so
+**record what you couldn't check**. Then wait at least **44 hours** after the check above
+before you turn that job on again anywhere, including on GitHub. CodeBuild lets a build
+queue for up to 8 hours and run for up to 36. This makes an overlap less likely, but
+doesn't prove that nothing is still running.
 
 ## 13. If the secrets may have leaked
 
@@ -1423,7 +1464,8 @@ account and region), because the deploy role may be what was misused.
    2. **Delete `holosphere-jobs`** instead of trusting its projects. Do this as the
       administrator, with the command from §12 and `--profile "$ADMIN_PROFILE"`. First
       check all five projects with `unfinished_builds` (§7), using the admin profile
-      (`AWS_PROFILE="$ADMIN_PROFILE" unfinished_builds …`). Each one must print `OK`.
+      (`AWS_PROFILE="$ADMIN_PROFILE" unfinished_builds …`). Each one must print `OK`,
+      except one that [is already gone](#if-a-project-is-already-gone).
       Save the evidence first (step 3). Then check that the stack is gone.
 
       **Then check that its resources are gone too.** A changed template could have used
