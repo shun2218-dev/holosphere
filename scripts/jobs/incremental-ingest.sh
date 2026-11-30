@@ -28,11 +28,13 @@
 # allows up to four failed polls of any kind.
 #
 # The last two are about the RSS feeds (#325), and have no limit to change:
-# - Every channel's feed must be read. A marked error must also say that the feed
-#   isn't why it failed ("feed": "not-read"), or it counts as a feed failure. A
+# - Every feed the site tries to read must be readable. A marked error must also
+#   say that the feed isn't why it failed ("feed": "not-read"), or it counts as a
+#   feed failure. "not-read" errors only count toward MAX_HTTP_FAILED. A
 #   successful response must say "feed": "ok" and include `candidates`, the number
 #   of videos in the feed, or it's malformed. Site versions from before #325 don't
-#   send `feed`. They reported a broken feed as one with 0 candidates.
+#   send `feed`. If a feed loaded but they found no video IDs in it, such as an
+#   error page, they reported 0 candidates.
 # - At least one feed must have videos. Feeds that weren't read never count, so a
 #   run can't pass when the polls that worked found none. One empty feed is fine.
 #   So is a run with nothing new: those feeds still have videos (already saved).
