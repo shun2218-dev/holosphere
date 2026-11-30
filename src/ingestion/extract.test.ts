@@ -74,6 +74,46 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('omit the sub-tag');
   });
 
+  // #336. These only check that the prompt says this, not what Gemini does with it.
+  describe('the rule for lists of profile links (#336)', () => {
+    const text = prompt.replace(/\s+/g, ' ');
+
+    it("covers only standard lists for the host's generation-mates or unit", () => {
+      expect(text).toContain(
+        "a standard list of profile/social links for the host's generation-mates (or unit)",
+      );
+      expect(text).toContain('not, by itself, evidence that someone took part');
+      expect(text).toContain('This rule covers ONLY such lists');
+    });
+
+    it('counts any sign of taking part, and says that its examples are only examples', () => {
+      expect(text).toContain('never outweighs a sign that someone took part');
+      expect(text).toContain('in any language and anywhere in the title or description');
+      expect(text).toContain('Examples, NOT a complete list:');
+      for (const example of [
+        'a nickname',
+        'a unit name used for who is taking part',
+        'guest, collab or "with"',
+        'a POV/視点 heading',
+        'a cast or singer credit',
+        'an @mention',
+        'wording for the group or the number of people',
+      ]) {
+        expect(text).toContain(example);
+      }
+      expect(text).toContain('The song-source rule above still applies.');
+    });
+
+    it('includes the people in a participant list, and in an unclear one', () => {
+      expect(text).toContain(
+        "A list presented as this video's guests, members or POVs IS evidence for the people in it.",
+      );
+      expect(text).toContain(
+        "If it is unclear whether a list is standard text or this video's participants, INCLUDE the people in it.",
+      );
+    });
+  });
+
   it('caps an over-long description', () => {
     const long = buildExtractionPrompt(
       { title: 't', description: 'x'.repeat(10_000), durationMin: 1 },

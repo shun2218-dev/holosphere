@@ -145,6 +145,19 @@ Return JSON with two fields:
       the stream. Crediting someone's song ("X / <song>", "<song> by X", "X先輩の曲")
       does not make X a participant. A real duet/group cover where both perform
       together DOES include all performers.
+    * Some channels paste a standard list of profile/social links for the host's
+      generation-mates (or unit) into many descriptions. Being in such a list is
+      not, by itself, evidence that someone took part. Neither are the list's own
+      names, handles and "Support <unit>" heading. This rule covers ONLY such
+      lists, and never outweighs a sign that someone took part.
+      Any such sign counts, in any language and anywhere in the title or
+      description. Examples, NOT a complete list: a nickname, or a unit name used
+      for who is taking part; guest, collab or "with"; a POV/視点 heading; a cast
+      or singer credit; an @mention; wording for the group or the number of
+      people. The song-source rule above still applies.
+      A list presented as this video's guests, members or POVs IS evidence for
+      the people in it. If it is unclear whether a list is standard text or this
+      video's participants, INCLUDE the people in it.
 - "tags": 1 to ${MAX_TAGS} items total, built like this:
     * Include 1-2 MAIN CATEGORY tags, spelled EXACTLY as in this fixed list:
       ${STREAM_CATEGORIES.join(' | ')}
