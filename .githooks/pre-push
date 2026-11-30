@@ -2,12 +2,13 @@
 #
 # HoloSphere — protected-branch guard.
 #
-# GitHub server-side rulesets require a public repo or GitHub Pro; this repo is
-# private, so direct pushes to the protected branches are blocked client-side
-# instead. All changes to these branches MUST land via a reviewed Pull Request.
+# GitHub also protects these branches: changes need a PR with a passing `verify`
+# check. This hook stops a direct push earlier, before it leaves your machine. All
+# changes to these branches MUST land via a reviewed Pull Request.
 #
 # Enabled via:  git config core.hooksPath .githooks   (see scripts/setup-hooks.sh)
-# Emergency bypass (discouraged):  git push --no-verify
+# Skip only this local hook (discouraged):  git push --no-verify
+# GitHub's protection still applies.
 #
 set -euo pipefail
 

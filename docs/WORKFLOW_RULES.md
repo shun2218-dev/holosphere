@@ -301,8 +301,9 @@ gh release create vX.Y.Z \
 
 ### 3.8 Sync `develop` and clean up
 
-- Merge the release branch **back into `develop`** so the version bump and any
-  release-time fixes are not lost.
+- Open a PR to merge the release branch **back into `develop`**, so the version bump
+  and any release-time fixes are not lost. `develop` is protected on GitHub, so you
+  can't push the merge directly. Merge the PR once `verify` passes.
 - **Delete merged branches** (feature, fix, chore, and release) to keep the
   repository clean:
 

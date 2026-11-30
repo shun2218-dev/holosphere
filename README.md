@@ -343,8 +343,10 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 **Direct pushes to `main` and `develop` are prohibited** — all changes land via a
 reviewed Pull Request.
 
-> GitHub itself doesn't block these pushes: neither branch has server-side
-> protection. A tracked `pre-push` hook blocks them locally. After cloning, run:
+> GitHub protects both branches, for admins too. Changes need a PR with a passing
+> `verify` check, but no approval. Force pushes and deletion are blocked. A tracked
+> `pre-push` hook also stops direct pushes before they leave your machine. After
+> cloning, run:
 >
 > ```bash
 > bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
