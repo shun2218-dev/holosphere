@@ -363,21 +363,17 @@
   },
   "talents": {
     "heading": "Talents",
-    "intro": "Everyone HoloSphere tracks, grouped by branch. Pick a talent for their analytics, or jump straight to their music. Listing order is editorial — branch, then debut — never a ranking.",
-    "countLine": "{count} of {total} talents",
+    "countOne": "1 talent",
+    "countOther": "{count} talents",
+    "note": "Listed by branch, then by generation and debut. This isn't a ranking. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",
     "empty": "No talents match that search yet — try a different name or clear the filters.",
-    "card": {
-      "debuted": "Debuted {date}",
-      "musicLink": "Music",
-      "musicLinkAria": "{name}'s music"
-    },
     "filters": {
       "searchLabel": "Search talents",
-      "searchPlaceholder": "Search by name…",
+      "searchPlaceholder": "Talent name",
       "searchSubmit": "Search",
       "branchGroup": "Branch",
       "allBranches": "All",
-      "withCount": "{label} ({count})",
+      "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
       "clearAll": "Clear all filters"
     },

@@ -1,138 +1,103 @@
 import Link from 'next/link';
-import { Badge } from '@/components/ui/Badge';
-import { Icon } from '@/components/ui/Icon';
-import type { BranchId, GenerationId } from '@/domain/types';
-import { BRANCH_LABELS, GENERATION_LABELS } from '@/domain/types';
-import type { Locale } from '@/i18n/config';
-import type { Dictionary } from '@/i18n/types';
-import { cn } from '@/utils/cn';
+import { Fragment } from 'react';
 
-/**
- * One talent's card in the `/talents` directory (epic #222, issue #224). A pure
- * Server Component — no client JS.
- *
- * Deliberately carries **no metric**: the directory is a finding aid, not a
- * leaderboard (UI_SPEC's no-shaming rule), so the card shows identity (brand
- * color, name, branch/unit, debut) and two destinations, never a number that
- * invites comparison.
- *
- * Link structure: the name is the card's single stretched link (the
- * `after:absolute` overlay makes the whole surface a pointer target while
- * keeping one accessible link), and the music link sits above the overlay via
- * `relative z-10` so it stays independently clickable. Nested `<a>` would be
- * invalid HTML, which is why the card itself is not a link.
- */
-export type TalentCardLabels = Dictionary['talents']['card'];
+import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { talentNameColor, talentTheme } from '@/domain/talent/talent-theme';
+import { GENERATION_LABELS, type GenerationId } from '@/domain/types';
+import type { ArtworkCrop } from '@/domain/video/artwork';
+import { cn } from '@/utils/cn';
 
 export interface TalentCardData {
   id: string;
-  /** Locale-resolved display name. */
+  /** In the page's language. */
   name: string;
   generation: GenerationId;
-  branch: BranchId;
-  /** ISO-8601 (YYYY-MM-DD). */
-  debutDate: string;
-  /** Brand / oshi-mark color (hex). */
+  /** Their colour (hex). */
   color: string;
 }
 
 export interface TalentCardProps {
   talent: TalentCardData;
-  /** Href to the talent's detail page (`talentPath`), built by the page. */
+  /** Their page (`talentPath`), built by the page. */
   href: string;
-  /** Href to the talent's music page (`musicTalentPath`), built by the page. */
-  musicHref: string;
-  /** Locale-resolved strings. Defaults to English so the component stands alone. */
-  labels?: TalentCardLabels;
-  /** Active locale — drives `Intl` date formatting. */
-  locale?: Locale;
-  className?: string;
+  /** Leave out when the talent has no picture yet. */
+  picture?: { videoId: string; crop: ArtworkCrop };
+  /** Load the picture straight away: only for the first rows. */
+  eager?: boolean;
 }
 
-export const DEFAULT_LABELS: TalentCardLabels = {
-  debuted: 'Debuted {date}',
-  musicLink: 'Music',
-  musicLinkAria: "{name}'s music",
-};
+/** Eight or more wide letters in a row, such as 「ブラッドフレイム」. */
+const LONG_PART = /[\u0080-\uffff]{8}/;
 
-/** Debut date in the active locale; the raw ISO string is kept for `<time>`. */
-function formatDebut(iso: string, locale: Locale): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
-}
+/**
+ * One talent on `/talents`: their picture, name and generation, all one link. It
+ * shows no number, because the list isn't a ranking. The picture is decorative, so
+ * screen readers hear the name once.
+ */
+export function TalentCard({ talent, href, picture, eager = false }: TalentCardProps) {
+  const nameParts = talent.name.split(/(?<=・)/);
+  // In a narrow column, a long part would leave its last letter alone on the next line.
+  const isLong = nameParts.some((part) => LONG_PART.test(part.replace('・', '')));
+  const panel = <ColourPanel color={talent.color} />;
 
-export function TalentCard({
-  talent,
-  href,
-  musicHref,
-  labels = DEFAULT_LABELS,
-  locale = 'en',
-  className,
-}: TalentCardProps) {
   return (
-    <article
+    <Link
+      href={href}
       data-testid={`talent-card-${talent.id}`}
-      className={cn(
-        'group relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/20 hover:bg-white/[0.05] motion-reduce:transition-none',
-        className,
-      )}
+      // Two lines, drawn over the picture: one light, one dark, so one always shows.
+      // The outline, which they cover, is for forced colours, which drop shadows.
+      className="group relative block min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2 focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:shadow-[inset_0_0_0_2px_var(--hs-focus,var(--hs-accent)),inset_0_0_0_4px_var(--hs-page)]"
     >
-      {/* Brand-color spine — identity, not a value bar: fixed size for everyone. */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-1"
-        style={{ backgroundColor: talent.color }}
-      />
-
-      <div className="flex items-start gap-3 pl-2">
-        <span
-          aria-hidden="true"
-          className="mt-0.5 h-9 w-9 shrink-0 rounded-full ring-2 ring-white/15"
-          style={{ backgroundColor: talent.color }}
+      {picture ? (
+        <VideoArt
+          videoId={picture.videoId}
+          shape="portrait"
+          crop={picture.crop}
+          size="lg"
+          eager={eager}
+          fallback={panel}
         />
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="truncate font-semibold text-base text-white/90">
-            {/* Stretched link: the after-overlay makes the whole card the pointer
-                target while this stays the card's single accessible link. */}
-            <Link
-              href={href}
-              data-testid={`talent-card-link-${talent.id}`}
-              className="rounded after:absolute after:inset-0 after:content-[''] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {talent.name}
-            </Link>
-          </h3>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted text-xs">
-            <Badge size="sm">{BRANCH_LABELS[talent.branch]}</Badge>
-            <span>{GENERATION_LABELS[talent.generation]}</span>
-          </p>
-        </div>
-      </div>
-
-      <p className="pl-2 text-muted text-xs">
-        <time dateTime={talent.debutDate}>
-          {labels.debuted.replace('{date}', formatDebut(talent.debutDate, locale))}
-        </time>
-      </p>
-
-      {/* Above the stretched overlay so it stays independently clickable. */}
-      <p className="relative z-10 pl-2">
-        <Link
-          href={musicHref}
-          aria-label={labels.musicLinkAria.replace('{name}', talent.name)}
-          data-testid={`talent-card-music-${talent.id}`}
-          className="inline-flex items-center gap-1 rounded text-accent text-xs underline-offset-2 transition hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+      ) : (
+        <span className="relative block aspect-square sm:aspect-[3/4]">{panel}</span>
+      )}
+      <span className="block pt-[7px] pr-1 pl-2 sm:pt-3 sm:pr-2 sm:pl-3.5">
+        <span
+          className={cn(
+            // Breaks after 「・」 or a space, and inside a word only if it must.
+            'block break-keep leading-[1.3] tracking-[-0.03em] decoration-1 underline-offset-[5px] [overflow-wrap:anywhere] group-hover:underline sm:font-light xl:text-[22px]',
+            isLong ? 'text-[min(15px,3.8vw)] sm:text-base md:text-lg' : 'text-base sm:text-lg',
+          )}
+          style={{ color: talentNameColor(talent.color) ?? undefined }}
         >
-          {labels.musicLink}
-          <Icon name="arrow-right" />
-        </Link>
-      </p>
-    </article>
+          {nameParts.map((part, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts never move.
+            <Fragment key={index}>
+              {index > 0 ? <wbr /> : null}
+              {part}
+            </Fragment>
+          ))}
+        </span>{' '}
+        <span className="mt-0.5 block text-[13px] text-muted leading-normal">
+          {GENERATION_LABELS[talent.generation]}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** Stands in for a picture: only the talent's colour, never a letter or an outline. */
+function ColourPanel({ color }: { color: string }) {
+  const theme = talentTheme(color);
+  const base = theme?.base ?? 'var(--hs-page)';
+  const glow = theme?.accent ?? 'var(--hs-accent)';
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="talent-colour-panel"
+      className="absolute inset-0"
+      style={{
+        background: `linear-gradient(to top, color-mix(in oklab, ${glow} 48%, ${base}), ${base} 78%)`,
+      }}
+    />
   );
 }

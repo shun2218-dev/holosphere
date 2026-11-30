@@ -19,7 +19,7 @@ describe('<TalentDirectoryFilters />', () => {
 
   it('sums the branch counts into the "All" chip', () => {
     renderFilters();
-    expect(screen.getByTestId('talent-branch-all')).toHaveTextContent('All (74)');
+    expect(screen.getByTestId('talent-branch-all')).toHaveTextContent('All 74');
   });
 
   it('toggles: the active chip links back to the unfiltered view', () => {
@@ -50,13 +50,18 @@ describe('<TalentDirectoryFilters />', () => {
     renderFilters({ branch: 'JP' });
     const chip = screen.getByTestId('talent-branch-JP');
     expect(chip).toHaveAttribute('aria-current', 'true');
-    // A check icon (decorative) plus an sr-only hint — three channels, not just color.
-    expect(chip.querySelector('[data-testid="icon-check"]')).toBeInTheDocument();
+    // Underlined too, and an sr-only hint.
+    expect(chip).toHaveClass('underline');
+    expect(screen.getByTestId('talent-branch-EN')).not.toHaveClass('underline');
     expect(chip).toHaveTextContent(/Selected/);
   });
 
-  it('shows the clear-all link once anything is filtered', () => {
-    renderFilters({ q: 'fubu' });
+  it('offers clear-all only with a search: otherwise "All" does the same', () => {
+    const { unmount } = renderFilters({ q: 'fubu', branch: 'JP' });
     expect(screen.getByTestId('talent-clear-filters')).toHaveAttribute('href', '/en/talents');
+    unmount();
+    renderFilters({ branch: 'JP' });
+    expect(screen.queryByTestId('talent-clear-filters')).toBeNull();
+    expect(screen.getByTestId('talent-branch-all')).toHaveAttribute('href', '/en/talents');
   });
 });

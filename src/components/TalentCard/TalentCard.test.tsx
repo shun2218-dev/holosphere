@@ -1,61 +1,84 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { TalentCard, type TalentCardData } from './TalentCard';
+import { TalentCard, type TalentCardData, type TalentCardProps } from './TalentCard';
 
 const TALENT: TalentCardData = {
   id: 'pekora',
   name: 'Usada Pekora',
   generation: 'gen3',
-  branch: 'JP',
-  debutDate: '2019-07-17',
-  color: '#4FC3F7',
+  color: '#7EC2FE',
 };
+const PICTURE = { videoId: 'qY3i8L-YmPU', crop: { x: 206, y: 0, width: 432, squareY: 29 } };
 
-const renderCard = (talent: TalentCardData = TALENT) =>
-  render(
-    <TalentCard
-      talent={talent}
-      href={`/en/talents/${talent.id}`}
-      musicHref={`/en/talents/${talent.id}/music`}
-    />,
-  );
+const renderCard = (props: Partial<TalentCardProps> = {}) =>
+  render(<TalentCard talent={TALENT} href="/en/talents/pekora" {...props} />);
 
 describe('<TalentCard />', () => {
-  it('renders the name as the detail link and keeps the music link separate', () => {
-    renderCard();
-    expect(screen.getByTestId('talent-card-link-pekora')).toHaveAttribute(
+  it('is one link, read as the name and the generation', () => {
+    renderCard({ picture: PICTURE });
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Usada Pekora Gen 3' })).toHaveAttribute(
       'href',
       '/en/talents/pekora',
     );
-    expect(screen.getByTestId('talent-card-music-pekora')).toHaveAttribute(
-      'href',
-      '/en/talents/pekora/music',
-    );
-    // Exactly two links — nested anchors would be invalid HTML.
-    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 
-  it('shows the branch and generation labels', () => {
-    renderCard();
-    expect(screen.getByText('JP')).toBeInTheDocument();
-    expect(screen.getByText('Gen 3')).toBeInTheDocument();
+  it("doesn't repeat the name for the picture", () => {
+    const { container } = renderCard({ picture: PICTURE });
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
   });
 
-  it('renders the debut date as a machine-readable <time>', () => {
-    renderCard();
-    const time = screen.getByText(/Debuted/).closest('time');
-    expect(time).toHaveAttribute('datetime', '2019-07-17');
+  it('loads the picture early only when asked to', () => {
+    const { container, unmount } = renderCard({ picture: PICTURE });
+    expect(container.querySelector('img')).toHaveAttribute('loading', 'lazy');
+    unmount();
+    const eager = renderCard({ picture: PICTURE, eager: true });
+    expect(eager.container.querySelector('img')).toHaveAttribute('loading', 'eager');
   });
 
-  it('falls back to the raw string when the debut date is unparseable', () => {
-    renderCard({ ...TALENT, debutDate: 'unknown' });
-    expect(screen.getByText('Debuted unknown')).toBeInTheDocument();
-    expect(screen.queryByText(/Invalid Date/)).toBeNull();
-  });
-
-  it('carries no metric — the directory is a finding aid, not a ranking', () => {
+  it('shows only their colour without a picture', () => {
     const { container } = renderCard();
-    expect(container.textContent).not.toMatch(/\d+\s*(views|streams|min)/i);
+    expect(screen.getByTestId('talent-colour-panel')).toBeEmptyDOMElement();
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('shows the same when no file of the picture loads', () => {
+    const { container } = renderCard({ picture: PICTURE });
+    for (let img = container.querySelector('img'); img; img = container.querySelector('img')) {
+      fireEvent.error(img);
+    }
+    expect(screen.getByTestId('talent-colour-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
+  });
+
+  it('lightens the name until it can be read', () => {
+    renderCard({ talent: { ...TALENT, name: 'Sora', color: '#266AFF' } });
+    expect(screen.getByText('Sora')).toHaveStyle({ color: '#90b6fe' });
+  });
+
+  it('keeps the site colours when the colour is malformed', () => {
+    renderCard({ talent: { ...TALENT, name: 'Sora', color: 'oops' } });
+    expect(screen.getByText('Sora').getAttribute('style')).toBeNull();
+    expect(screen.getByTestId('talent-colour-panel')).toBeInTheDocument();
+  });
+
+  it('can break a name only after 「・」, and makes a long part a little smaller', () => {
+    const { container } = renderCard({
+      talent: { ...TALENT, name: 'アイラニ・イオフィフティーン' },
+    });
+    const name = container.querySelector('wbr')?.parentElement;
+    expect(name?.innerHTML).toBe('アイラニ・<wbr>イオフィフティーン');
+    expect(name).toHaveClass('text-[min(15px,3.8vw)]');
+  });
+
+  it("doesn't shrink other names", () => {
+    renderCard({ talent: { ...TALENT, name: 'ラプラス・ダークネス' } });
+    expect(screen.getByText('ラプラス・ダークネス')).toHaveClass('text-base');
+  });
+
+  it('shows no number: the list is not a ranking', () => {
+    const { container } = renderCard({ talent: { ...TALENT, generation: 'holox' } });
+    expect(container.textContent).not.toMatch(/\d/);
   });
 });

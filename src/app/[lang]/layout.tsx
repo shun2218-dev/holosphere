@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { NavBrand } from '@/components/SiteNav/NavBrand';
+import { NavLinks } from '@/components/SiteNav/NavLinks';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -137,6 +138,10 @@ export default async function RootLayout({
               <div className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
                 <div className="flex items-center justify-between gap-3 py-4">
                   <NavBrand lang={lang} homeLabel={dict.nav.home} />
+                  {/* Without JS, a nav that streams in late never shows. */}
+                  <noscript>
+                    <NavLinks lang={lang} labels={dict.nav} pathname="" />
+                  </noscript>
                 </div>
               </div>
             </header>

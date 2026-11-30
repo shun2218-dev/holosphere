@@ -18,8 +18,8 @@ import { cn } from '@/utils/cn';
  * Rules (pinned by the URL-codec tests):
  *   - Searching preserves the selected branch (it rides along as a hidden input).
  *   - A chip *toggles*: selecting the active branch again clears it.
- *   - Selection is never conveyed by color alone — the active chip also gets
- *     `aria-current="true"`, a check icon, and an sr-only hint.
+ *   - Selection is never conveyed by color alone — the active link is also
+ *     underlined, and gets `aria-current="true"` and an sr-only hint.
  *   - Counts are how many talents choosing that chip would show, given the
  *     current query.
  */
@@ -40,22 +40,20 @@ export interface TalentDirectoryFiltersProps {
 
 export const DEFAULT_LABELS: TalentDirectoryFiltersLabels = {
   searchLabel: 'Search talents',
-  searchPlaceholder: 'Search by name…',
+  searchPlaceholder: 'Talent name',
   searchSubmit: 'Search',
   branchGroup: 'Branch',
   allBranches: 'All',
-  withCount: '{label} ({count})',
+  withCount: '{label} {count}',
   selectedHint: 'Selected — select again to remove',
   clearAll: 'Clear all filters',
 };
 
-const chipClass = (active: boolean) =>
-  cn(
-    'inline-flex items-center gap-1 rounded-control border px-3 py-1 text-sm transition motion-reduce:transition-none',
-    active
-      ? 'border-accent/60 bg-accent/15 text-white'
-      : 'border-white/10 bg-white/5 text-muted hover:border-white/20 hover:text-white',
-  );
+const LINK =
+  'inline-flex min-h-11 min-w-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+
+const branchClass = (active: boolean) =>
+  cn(LINK, active ? 'text-accent underline decoration-1 underline-offset-8' : 'text-ink');
 
 export function TalentDirectoryFilters({
   lang,
@@ -70,16 +68,15 @@ export function TalentDirectoryFilters({
   const withCount = (label: string, count: number) =>
     labels.withCount.replace('{label}', label).replace('{count}', format(count));
   const total = BRANCHES.reduce((sum, branch) => sum + counts[branch], 0);
-  const hasFilter = Boolean(filter.q || filter.branch);
 
   return (
-    <div className={cn('flex flex-col gap-4', className)}>
+    <div className={className}>
       <form
         method="GET"
         action={`/${lang}/talents`}
         role="search"
         aria-label={labels.searchLabel}
-        className="flex w-full max-w-xl items-center gap-2"
+        className="flex w-full items-center gap-4 border-accent border-b-2"
         data-testid="talent-search-form"
       >
         {talentHiddenFormParams(filter).map(([name, value]) => (
@@ -94,25 +91,28 @@ export function TalentDirectoryFilters({
           name="q"
           defaultValue={filter.q ?? ''}
           placeholder={labels.searchPlaceholder}
-          className="min-w-0 flex-1 rounded-control border border-white/40 bg-white/5 px-4 py-2 text-sm text-white/90 placeholder:text-muted focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40"
+          className="min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-3 font-light text-[30px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:text-[60px]"
           data-testid="talent-search-input"
         />
         <button
           type="submit"
-          className="shrink-0 rounded-control border border-white/10 bg-white/10 px-4 py-2 font-medium text-sm text-white/80 transition hover:bg-white/15 hover:text-white motion-reduce:transition-none"
+          aria-label={labels.searchSubmit}
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 motion-reduce:transition-none"
         >
-          {labels.searchSubmit}
+          <Icon name="search" size="lg" />
         </button>
       </form>
 
-      <nav aria-label={labels.branchGroup} className="flex flex-wrap items-center gap-2">
+      <nav
+        aria-label={labels.branchGroup}
+        className="mt-3 flex flex-wrap gap-x-4 text-[15px] tabular-nums md:gap-x-7 md:text-base"
+      >
         <Link
           href={talentsHref(lang, { ...filter, branch: undefined })}
           aria-current={filter.branch ? undefined : 'true'}
           data-testid="talent-branch-all"
-          className={chipClass(!filter.branch)}
+          className={branchClass(!filter.branch)}
         >
-          {!filter.branch && <Icon name="check" />}
           {withCount(labels.allBranches, total)}
         </Link>
 
@@ -121,28 +121,28 @@ export function TalentDirectoryFilters({
           return (
             <Link
               key={branch}
-              // Toggling: selecting the active chip again clears the branch.
+              // Toggling: selecting the active branch again clears it.
               href={talentsHref(lang, { ...filter, branch: active ? undefined : branch })}
               aria-current={active ? 'true' : undefined}
               data-testid={`talent-branch-${branch}`}
-              className={chipClass(active)}
+              className={branchClass(active)}
             >
-              {active && <Icon name="check" />}
               {withCount(BRANCH_LABELS[branch], counts[branch])}
               {active && <span className="sr-only"> — {labels.selectedHint}</span>}
             </Link>
           );
         })}
 
-        {hasFilter && (
+        {/* Without a search, "All" already does the same. */}
+        {filter.q ? (
           <Link
             href={talentsHref(lang)}
             data-testid="talent-clear-filters"
-            className="rounded-control px-3 py-1 text-sm text-muted underline-offset-2 transition hover:text-white hover:underline motion-reduce:transition-none"
+            className={cn(LINK, 'text-muted')}
           >
             {labels.clearAll}
           </Link>
-        )}
+        ) : null}
       </nav>
     </div>
   );
