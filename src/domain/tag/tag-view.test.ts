@@ -83,7 +83,58 @@ describe('buildTagView', () => {
 
   it('returns an empty view for a tag nobody has used — not an error', () => {
     const view = buildTagView(streams, roster, 'no-such-tag');
-    expect(view).toEqual({ tag: 'no-such-tag', streamCount: 0, recent: [], talents: [] });
+    expect(view).toEqual({
+      tag: 'no-such-tag',
+      streamCount: 0,
+      hostCount: 0,
+      recent: [],
+      talents: [],
+    });
+  });
+
+  it('marks Shorts, whose pictures have dark sides', () => {
+    const short = stream('s5', 'late', '2024-05-01T00:00:00Z', ['minecraft', 'shorts']);
+    const view = buildTagView([...streams, short], roster, 'minecraft');
+    expect(view.recent.map((s) => s.vertical)).toEqual([true, false, false, false]);
+  });
+
+  it('counts a host missing from the roster and their stream, but doesn’t list them', () => {
+    const unknown = stream('s6', 'not-in-roster', '2024-06-01T00:00:00Z', ['minecraft']);
+    const view = buildTagView([...streams, unknown], roster, 'minecraft');
+    expect(view.streamCount).toBe(4);
+    expect(view.hostCount).toBe(3);
+    expect(view.recent[0].hostId).toBe('not-in-roster');
+    expect(view.talents.map((t) => t.talentId)).toEqual(['early', 'late']);
+  });
+
+  it('counts every host once, including those only in older streams', () => {
+    const view = buildTagView(streams, roster, 'minecraft', { limit: 1 });
+    expect(view.recent).toHaveLength(1);
+    expect(view.hostCount).toBe(2);
+  });
+
+  it('still counts the hosts without a roster', () => {
+    const view = buildTagView(streams, [], 'minecraft');
+    expect(view.hostCount).toBe(2);
+    expect(view.talents).toEqual([]);
+  });
+
+  it.each([
+    [5, 5],
+    [8, 8],
+    [24, 24],
+    [27, 27],
+    [28, 27],
+    [30, 27],
+  ])('with %d videos, keeps the newest %d, newest first, and the true total', (total, kept) => {
+    const many = Array.from({ length: total }, (_, i) =>
+      stream(`m${i}`, 'late', `2024-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`, ['many']),
+    );
+    const view = buildTagView(many, roster, 'many');
+    expect(view.recent.map(({ id }) => id)).toEqual(
+      Array.from({ length: kept }, (_, i) => `m${total - 1 - i}`),
+    );
+    expect(view.streamCount).toBe(total);
   });
 
   it('handles an empty dataset', () => {

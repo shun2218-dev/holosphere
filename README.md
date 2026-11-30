@@ -53,10 +53,13 @@ views. It only reads cached queries, so it still prerenders.
 
 **Talents**
 
-- `/talents` — the roster **directory**: cards grouped by branch, with a name
-  search and branch chips. Like the music catalog the URL is the single source
-  of truth (`?q=` `?branch=`), so filtering is zero-JS and shareable. Ordering is
-  editorial (branch → generation → debut) and carries no metric.
+- `/talents` — the roster **directory**: a picture of each talent, grouped by
+  branch, with a name search and branch links. People who graduated or ended their
+  activities are in one last section. The pictures and that section come from
+  reviewed lists (`docs/UI_SPEC.md` §1.2). Like the music catalog the URL is the
+  single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
+  Inside each section, ordering is editorial (branch → generation → debut) and
+  carries no metric.
 - `/talents?view=collab` — the collaboration orbit + activity timeline, built
   from the full dataset (`getDataset()`).
 - `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
@@ -76,9 +79,9 @@ views. It only reads cached queries, so it still prerenders.
 
 - `/branches/[branch]` — one branch: its members (roster order, no per-talent
   metric) and how much the branch has streamed. There is deliberately no branch
-  *collection* view — there are four, permanently.
-- `/tags` — the tag overview: engagement by tag and category trends, i.e. the
-  boards whose axis is the tag rather than the talent.
+  *collection* view — there are only three.
+- `/tags` — the tag overview: the tags with the highest response rates, each
+  linked to its page, and how the mix of streams has changed.
 - `/tags/[tag]` — one tag: the streams carrying it, newest first, and the
   talents who stream it (roster order — a tag page is not a leaderboard).
 

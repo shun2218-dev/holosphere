@@ -22,7 +22,7 @@ describe('parseMusicSearchParams', () => {
       mode: 'collab',
       shorts: 'include',
       karaoke: '1',
-      branch: 'dev_is',
+      branch: 'en',
       page: '3',
     });
     expect(filter).toEqual({
@@ -31,16 +31,23 @@ describe('parseMusicSearchParams', () => {
       mode: 'collab',
       shorts: 'include',
       karaoke: true,
-      branch: 'DEV_IS',
+      branch: 'EN',
     });
     expect(page).toBe(3);
   });
 
   it('maps every branch param to its canonical id', () => {
     expect(parseMusicSearchParams({ branch: 'jp' }).filter.branch).toBe('JP');
-    expect(parseMusicSearchParams({ branch: 'dev_is' }).filter.branch).toBe('DEV_IS');
     expect(parseMusicSearchParams({ branch: 'en' }).filter.branch).toBe('EN');
     expect(parseMusicSearchParams({ branch: 'id' }).filter.branch).toBe('ID');
+  });
+
+  it('reads the old DEV_IS branch as JP, and never writes it back', () => {
+    for (const branch of ['dev_is', 'DEV_IS']) {
+      const { filter } = parseMusicSearchParams({ branch });
+      expect(filter.branch).toBe('JP');
+      expect(musicCatalogHref('en', filter)).toBe('/en/music?branch=jp');
+    }
   });
 
   it('drops unknown or malformed values instead of throwing', () => {
@@ -85,10 +92,10 @@ describe('musicCatalogHref', () => {
       mode: 'solo',
       shorts: 'only',
       karaoke: true,
-      branch: 'DEV_IS',
+      branch: 'JP',
     };
     expect(musicCatalogHref('en', filter, 2)).toBe(
-      '/en/music?q=Stellar+Stellar&type=original&mode=solo&shorts=only&karaoke=1&branch=dev_is&page=2',
+      '/en/music?q=Stellar+Stellar&type=original&mode=solo&shorts=only&karaoke=1&branch=jp&page=2',
     );
   });
 

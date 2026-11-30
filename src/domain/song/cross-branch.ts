@@ -1,6 +1,6 @@
 /**
  * Cross-branch discovery (epic #153, issue #176) — groups one song's versions by
- * the **host's** hololive branch (JP / DEV_IS / EN / ID) so the song hub can
+ * the **host's** hololive branch (JP / EN / ID) so the song hub can
  * surface when a song has travelled across the org. Pure and framework-free like
  * every `src/domain/` builder.
  *

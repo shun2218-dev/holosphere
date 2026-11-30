@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { Icon } from '@/components/ui/Icon';
+
 import { Breadcrumb } from './Breadcrumb';
 
 const meta = {
@@ -24,6 +26,58 @@ export const BackToTalents: Story = {
   play: async ({ canvasElement }) => {
     const nav = within(canvasElement).getByRole('navigation', { name: 'Breadcrumb' });
     await expect(nav).toBeInTheDocument();
+    const { height } = within(nav).getByRole('link').getBoundingClientRect();
+    await expect(height).toBeGreaterThanOrEqual(44);
+  },
+};
+
+/**
+ * The link is 44px high without moving anything: its text and what follows are where a
+ * plain 20px link would put them. What follows doesn't cover its lower edge.
+ */
+export const WithContentBelow: Story = {
+  args: { href: '/en/talents', label: 'Back to talents' },
+  decorators: [
+    (Story) => (
+      <div className="grid grid-cols-2">
+        <div>
+          <Story />
+          <h1 data-testid="after" className="text-5xl leading-none">
+            Songs, songs, songs, songs
+          </h1>
+        </div>
+        <div>
+          <nav>
+            <span data-testid="plain" className="inline-flex items-center gap-1 text-sm">
+              <Icon name="arrow-left" />
+              Back to talents
+            </span>
+          </nav>
+          <h1 data-testid="plain-after" className="text-5xl leading-none">
+            Songs
+          </h1>
+        </div>
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = canvas.getByRole('link');
+    const box = link.getBoundingClientRect();
+    await expect(box.height).toBeGreaterThanOrEqual(44);
+    for (const y of [box.top + 1, box.bottom - 1]) {
+      const hit = document.elementFromPoint(box.left + box.width / 2, y);
+      await expect(link.contains(hit)).toBe(true);
+    }
+
+    const top = (id: string) => canvas.getByTestId(id).getBoundingClientRect().top;
+    await expect(top('after')).toBeCloseTo(top('plain-after'), 0);
+    const textTop = (element: HTMLElement) => {
+      const text = document.createRange();
+      text.selectNode(element.lastChild as Node);
+      return text.getBoundingClientRect().top;
+    };
+    await expect(textTop(link)).toBeCloseTo(textTop(canvas.getByTestId('plain')), 0);
   },
 };
 

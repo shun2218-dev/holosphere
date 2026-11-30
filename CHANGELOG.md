@@ -37,6 +37,36 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **Scheduled YouTube fetching may now run on AWS as well as GitHub Actions**
   (#322), but never both for the same job. Pages still never fetch, and the
   quota, batching and no-Vercel-Cron rules haven't changed.
+- **`/talents` now shows a picture of each talent** (#328): six in a row on a PC and
+  three on a phone, with each name in that talent's colour. Every crop was checked
+  by eye, and view counts never change them. The rules are in `docs/UI_SPEC.md`
+  §1.2. Below 640px, the pictures use a smaller file. Debut dates, branch badges and
+  music links are no longer on the cards.
+- **`/talents` ends with a section for people who have graduated or ended their
+  activities** (#338). It has the same cards and order as the rest, and search and
+  the branch filter include it. Each person is in the list because of an official
+  announcement, in `src/data/ended-activities.ts`. There is no migration.
+- **DEV_IS is now part of JP** (#328). ReGLOSS and FLOW GLOW count as JP on every
+  page, including the music filters, branch totals and "By branch" on song pages.
+  `/branches/dev_is` redirects to `/branches/jp`, and `?branch=dev_is` means JP.
+  The stored branch matrix on `/talents?view=activity` keeps its DEV_IS row until
+  the next nightly run. There is no migration.
+- **`/tags` is now a list of large links** (#329). Every tag leads to its page, with
+  its response rate and number of streams. The chart below has five groups instead of
+  ten categories, with the same totals. Lines separate the groups, and it fits a phone
+  without scrolling sideways. The stored snapshot doesn't change.
+- **A tag's page shows its newest videos as pictures** (#329): three large ones, then a
+  grid. It shows up to 27 videos instead of 24, so the grid fills three or four
+  columns. The talents come below in debut order, never by count: 20 at first, then the
+  rest after a button. The heading counts everyone who hosted a stream, and a note
+  says when the list leaves out hosts who aren't in the roster. It now links back to
+  `/tags`.
+- **The category chart is in Japanese and English, on talents' pages too** (#329).
+  Keyboard, touch and screen-reader users can also get each point's numbers. Talents'
+  pages keep the ten categories and their colours. Its buttons are larger, with a check
+  mark on the selected one. Its numbers now match their grid lines, and an unknown
+  airtime shows as "—" and a gap, never as 0. The table for screen readers says that
+  airtime only counts streams of known length. Back links are now 44px high on every page.
 
 ### Fixed
 
@@ -56,6 +86,21 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   parsing errors are, but 403 and 429 aren't. The GitHub workflow hasn't changed
   either, so it ignores the new count and still allows four failed polls.
   Catch-up, metrics and the single-video override have no new time limit.
+- **The list on `/tags` leaves out tags known to be talents' names** (#335). `Anya` was
+  in it, and all five of its streams were Anya Melfissa's. Full names in the roster are
+  left out too, except `Roboco`, which is also a manga character. Other short names stay
+  unless they've been reviewed (`src/data/talent-name-tags.ts`), because they can also be
+  games, songs or characters. The next tags move up, and the note below the list says
+  that names are left out. This doesn't wait for a nightly run. Tag pages, stored tags
+  and the stored snapshot don't change. There is no migration.
+- **A tag with a `%` in its name now has a working page** (#329). Its link used to
+  answer 500. `tagPath` now writes `%` as `~25` and `~` as `~7E`. Other links don't
+  change, and an old link with a plain `~` still works unless it contains exactly `~25`
+  or `~7E`. Old links with `%25` still don't work: Next rejects many before the page
+  runs.
+- **Tags named `.` and `..` now have working pages** (#329). Their links used to lead
+  to another page. They're now written as `~2E` and `~2E~2E`. An old link to a tag
+  named exactly `~2E` or `~2E~2E` now opens one of them instead.
 - **Known spellings of a song are now grouped as one song** (#308). Before, a
   song page redirected from an alternate spelling but left out videos tagged with
   it, and wasn't found when no video used the official name. Home, search, video
@@ -451,7 +496,7 @@ the new surfaces are compositions of the cached reads the app already shared.
   all: the only way to reach one was to notice a cross-link on a video card.
 - **A view switch on `/talents`** (#257 → #261) — the directory (default), the
   collaboration map, and the activity dashboard, as `?view=` presentations. The
-  switch is `<Link>`s, so changing view stays zero-JS and shareable, and the
+  switch is `<Link>`s, so each view has a URL that can be shared, and the
   default serializes to the bare collection URL.
 - **A shared `Breadcrumb`** (#244 → #249) — three pages had grown their own copy
   with three different markups, one not even wrapped in a `<nav>`.
@@ -528,8 +573,8 @@ are derived from video ids already in the database.
 
 - **`/talents` roster directory** (#224 → #228) — cards grouped by branch with a
   name search and branch chips. The URL is the only view state (`?q=` `?branch=`),
-  so the whole surface is a GET form plus `<Link>`s: **zero client JS**, correct
-  back-button, shareable. Names match in either script, so "Fubuki" and "フブキ"
+  so the whole surface is a GET form plus `<Link>`s, with a correct
+  back-button and URLs that can be shared. Names match in either script, so "Fubuki" and "フブキ"
   find the same person regardless of locale. Ordering is editorial (branch →
   generation → debut) and the cards carry no metric — the directory is a finding
   aid, not a leaderboard (the no-shaming rule).

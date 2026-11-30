@@ -609,7 +609,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               heading={t.activityHeading}
               sub={fillTemplate(t.activitySub, { name: talent.name })}
             >
-              <GameCategoryTrends trendsByGranularity={hostedTrends} />
+              <GameCategoryTrends
+                trendsByGranularity={hostedTrends}
+                locale={locale}
+                labels={dict.categoryTrends.chart}
+              />
             </DashboardCard>
 
             {/* Growth & trends — the same scoped `getTalentGrowth` series, rendered two

@@ -1,6 +1,6 @@
 # HoloSphere — Frontend UI & Visualization Spec
 
-_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-29 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
+_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
 
 This document specifies **how the analytics data shipped by the data pipeline epic
 ([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
@@ -69,8 +69,9 @@ analytics specs. They are not negotiable; a component that violates one is wrong
 
 ### 1.1 A talent's colours
 
-The talent page and its music view use the talent's own colours; every other page
-uses the site's. Only the colours change, never the type, layout or logo.
+The talent page and its music view use the talent's own colours. Every other page
+uses the site's, except for the names on `/talents` (§1.2). Only the colours
+change, never the type, layout or logo.
 
 - `talentTheme` works them out, and `TalentTheme` applies them to the whole
   document, including the nav. Its `<style>` is off while Next keeps the page
@@ -93,6 +94,118 @@ uses the site's. Only the colours change, never the type, layout or logo.
   even without a chip for it (`?branch=`). It keeps the search text.
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
+
+### 1.2 The talent list and its pictures
+
+`/talents` shows one picture per talent: six in a row from 1024px (3:4), four from
+640px (3:4) and three below that (square). The page is at most 1280px wide, because
+wider pictures would look blurry. Names are in the talents' own colours, made
+lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
+(`talentNameColor`). The rest of the page keeps the site's colours. Inside each
+section, the order is branch, generation, debut, then name. It is never a ranking.
+
+**Graduated or ended activities.** These people are in one section after the
+branches, with the same order and cards. Each branch's number counts only the people
+in its own section. The filters also count the last section. A section with nobody
+in it isn't shown. The list is `src/data/ended-activities.ts`. Add someone only when
+the day in an official announcement has passed, and record that day, the link and
+the review date. This includes 配信活動終了 (conclusion of streaming activities),
+even if the person stays affiliated, because COVER calls it a form of 卒業. It
+doesn't include breaks, a change of agency, or anyone whose activities officially
+continue. If it's unclear, leave them in their branch. Never record a reason.
+Someone must check every added or changed entry against its announcement. The tests
+check IDs, duplicates, links and dates, but can't tell who belongs on the list.
+
+**The pictures** are in `src/data/talent-pictures.ts`. Each entry has a talent, a video and
+a crop in pixels of its 1280×720 thumbnail. `x`, `y` and `width` set the 3:4 crop.
+The square one has the same `x` and `width`, and starts at `squareY`. Someone must
+look at both crops of every new or changed entry. The unit tests check IDs,
+duplicates and bounds. An e2e test replaces the pictures with test ones. At 390px
+and 1280px, it checks the position and size of each card's crop in the source
+picture, and nine points inside the box: each must show the right part of the
+picture, not a bar. At 1280px, it checks both `maxresdefault` and the barred
+`sddefault`. It doesn't check where the box is on the page, or the rest of the
+box, such as its edges. No test can tell whether a crop is a good one. We load
+thumbnails from i.ytimg.com and don't keep copies.
+
+**Choosing a picture.** Go through the videos in this order, and use the first that
+meets every condition, not a favourite. Within 1–4, go through that talent's own
+videos, most viewed first, then newer first. Videos with unknown views come last.
+Never compare talents' views.
+
+1. A solo original song on their own channel.
+2. A solo cover there.
+3. A song there with other people, in the same order, if the crop can show only
+   them.
+4. Another video there, such as a new outfit or an anniversary. If the site has no
+   views for these, start with the newest.
+5. The same order again, without conditions G, H and I. Record it as an exception.
+6. An official picture that shows their face, such as their channel icon. Conditions
+   G, H and I don't apply, but the others do where they can. Record it as an
+   exception. The list only takes videos, so this would need a code change.
+
+If nothing fits, leave them out of the list. Never use Shorts, and in 1–3 never use
+karaoke streams or dance covers without singing. A unit's channel isn't a
+member's own. If two people share one channel, it counts as both people's own. A
+video there is solo if its title says it is one person's version and only that
+person is in the picture. "Solo" follows the site's data, unless the title or
+picture shows that other people took part.
+
+| | Condition |
+| --- | --- |
+| A | Recognisably them as they look now, not an earlier look or another character. |
+| B | Only one face in the crop, and not the same person twice. Mascots don't count. |
+| C | In both shapes, both eyes and the mouth show, and nothing cuts off or mostly covers the face. In profile, the visible eye and the mouth show. Closed eyes are fine. With glasses or hair in front, the eyes' shape must still be clear. |
+| D | No text or logo on the face, and no cut-off title or large text. Small text at the edge may cover up to a tenth of the crop. |
+| E | The thumbnail is 1280px wide, the 3:4 crop is at least 65% of its height, and the picture isn't blurry at its real size. |
+| F | No blood, injury, crying, heavy blushing or similar. |
+| G | Forehead to chin is at least 25% of the 3:4 crop's height. If the forehead is hidden, use twice the distance from the middle of the eyes to the chin. |
+| H | In colour, so their hair or eye colour is clear: no monochrome, line art or strong tint. |
+| I | Not super-deformed (chibi). Pixel art and hand-drawn styles are fine. |
+| J | No bands, borders or margins from outside the picture, in either shape. Decoration drawn as part of the picture may stay. |
+
+**Changing a picture.** View counts never change one. Review a picture only when its
+video is no longer available or the talent's look has changed a lot. A new talent
+also needs one.
+
+**No picture.** If a talent isn't in the list, or none of a picture's files load, the
+card shows a plain gradient in their colour. It never shows a first letter, an
+outline or someone else. Finding YouTube's grey "missing" picture needs JS.
+
+**Loading.** Cards load their files straight from YouTube, without Vercel's image
+optimisation. From 640px they use `maxresdefault` WebP (1280×720). The crops are
+351–540px wide in that file, but only about half that in the next size down, which
+would look soft on high-density screens. Below 640px, where the squares are small,
+they use `sddefault` WebP (640×480, with bars). On 2026-11-30, all 74 pictures had
+both files.
+
+A `<picture>` changes file at the same width as the crop's shape (Tailwind's `sm`),
+so the browser chooses and downloads only one. From 640px the order is
+`maxresdefault`, `sddefault`, then `hqdefault` JPG. Below that, `maxresdefault` comes
+last. A file that fails at one width isn't tried at the other, and after the last one
+the card shows its gradient. Chromium doesn't report an error if it changes file
+after a resize and the new one fails. So `VideoArt` makes a new `<img>` whenever the
+width crosses 640px, even if that happened while another page was open.
+
+The first 12 pictures load early and the rest are lazy. Chromium starts lazy images
+well before they are on screen. These are its downloads from YouTube on 2026-11-30,
+in Japanese, including the backdrop (about 13 KB). In English, they differed by less
+than 0.02 MB.
+
+| Screen | Before scrolling | After scrolling to the end |
+| --- | --- | --- |
+| 390×844, 3x | 2.14 MB (54 pictures) | 2.98 MB |
+| 820×1180, 2x | 4.44 MB (44 pictures) | 7.37 MB |
+| 1024×768, 1x | 6.19 MB (63 pictures) | 7.37 MB |
+| 1280×800, 1x | 5.10 MB (52 pictures) | 7.37 MB |
+
+**Streaming.** The page is partially prerendered. Everything that reads the search
+params is under `<Suspense>`, so the prerendered part has the names of the views, but
+not their links. The links replace the names when they stream in, so a prerendered
+link would lose keyboard focus. The names look the same, can't be focused and are
+hidden from screen readers. The content's placeholder is empty and a full screen tall,
+because the prerendered part is the same for all three views. If the roster is slow
+to load, boxes the size of the search and the first pictures show until it's ready.
 
 ---
 
@@ -216,19 +329,120 @@ snapshot itself stores counts, not ids).
 | **Serves** | Persona B · tag overview (`/[lang]/tags`) |
 | **Consumes** | `analytics_snapshots['tag_engagement']` → `TagEngagementPayload` (`_associations.ts`) |
 | **Payload** | `{ metric: 'median_engagement_density', formula, minSampleSize, tags: [{ tag, medianDensity, sampleSize }] }` |
-| **Render** | Custom SVG horizontal bars (per-tag **median density**), sorted by density |
-| **Framing** | **Association, not ranking** — this ranks *tags/games*, never *talents* |
+| **Render** | Large links to each tag's page (up to 20), in the snapshot's order: the name, its **median density** and its number of streams |
+| **Framing** | **Association, not ranking** — this ranks *tags*, never *talents* |
 
-Which games/themes correlate with higher **median engagement density** across the roster.
+Which tags (games, themes and others) go with a higher **median engagement density** across the roster.
 **This is the most ranking-adjacent component, so the framing rules are strict:** it ranks
-**tags**, never **talents**; it is labelled as an **association** ("games fans engage with
-most"), never a leaderboard; each tag shows its `sampleSize` and the published
+**tags**, never **talents**; the page says it isn't a ranking of talents; each tag shows its `sampleSize` and the published
 `minSampleSize` gate so a thinly-sampled tag is visibly caveated; and density is the
 **normalized** `(likes+comments)/views`, never raw counts. **Drill-in** (a tag → the streams
 / talents carrying it) needs a **separate read** — the snapshot payload stores only the
 aggregate (`{ tag, medianDensity, sampleSize }`), not ids, exactly like the heatmap (§3.4).
 `/tags/{tag}` does this: it reads every stream (`getStreams()`) and picks out the tag in
-memory. The chart doesn't link to it yet.
+memory. Each name links there through `tagPath`, which writes a `%` as `~25`: Next
+answers an encoded `%` with a 500 before the page runs. A tag that is only `.` or `..`
+becomes `~2E` or `~2E~2E`, because URL parsers drop those segments. The heading uses the real
+number of tags. From `md`, the numbers are below each name. On phones they are to its
+right, or below it under 360px. Streams only count here if their views, likes and comments
+are all known, so the numbers can be lower than on the tag's own page. The note says so.
+
+**Talents' names.** The ingest prompt asks for no names, but the code only removes a tag
+that exactly matches a participant's id. So the list leaves out the names in
+`src/data/talent-name-tags.ts` when the page renders, and the note says so. The stored
+snapshot has every tag that meets the minimum, so the next tags move up, and an old
+snapshot works too. Only this list changes: those tags keep their pages.
+
+- **Full names** in the roster, in English and Japanese, are left out unless they can mean
+  something else (`Roboco`).
+- **Any other name** needs evidence that its tag always means the talent: check every
+  stream with it, and record what they are, how many, and any other use. The tag page
+  only shows the latest 27, so a tag with more stays listed unless the rest can be checked
+  too. If it also means a game, song or character, the tag stays.
+- A name must match the whole tag, compared as on the tag's page (NFKC, without case or
+  spaces at the ends). A name that isn't in the file, or is spelled
+  differently (`SakuraMiko`, `Amelia Watson`), can still be listed.
+- **If no tag is left,** the empty message only says that no tag meets the conditions. It
+  fits both missing numbers and a list where every tag was a name.
+
+**The chart on `/tags`** (`GameCategoryTrends`, `grouped`) puts the ten categories in
+five groups when the page renders (`groupCategoryTrends`). The stored snapshot and the
+totals don't change. From bottom to top: game `#8FE3FF`, chatting `#4FA3D9`, singing
+`#C9B6FF`, Shorts `#6E6BD6`, and everything else `#3A4766`. The legend, the details and
+the hidden table run from top to bottom. The chart and its legend leave out a group with
+nothing to show for the chosen numbers.
+
+- The fills are too close to each other, and "everything else" is only 2.0:1 against the
+  page. So a dark line separates bands (at least 3:1 against one of its two sides), and
+  a light one goes around "everything else" (at least 3:1 against the page and against
+  it). Every legend swatch has the light outline.
+- Lines are 1.5px. With more than 200 points (nine years of weeks), they are 0.5px below
+  `md` and 1px below `lg`, or they would hide the thin bands.
+- The chart never scrolls sideways. Its text is HTML, so it keeps its size, and year
+  labels that would overlap are left out.
+- **Scale:** the lines have round steps (1, 2, 2.5 or 5 times a power of ten, and whole
+  for streams). The bands use the same scale, so every number is exactly on its line.
+- **Unknown lengths are never 0.** A stream with a length of 0 has an unknown length. A
+  period or category that has streams but 0 minutes shows "—" ("unknown time" to screen
+  readers), and a period without streams is a real 0. If a whole period is unknown, the
+  chart has a gap, and the periods beside it reach half way towards it. If only some of
+  its categories are, the known ones are still drawn and a note says that the others
+  are unknown. The stored totals can't show when only some lengths are unknown, so a
+  note always says that streams of unknown length aren't included in the airtime.
+  It shows with the airtime, and describes the chart and the slider
+  (`aria-describedby`). The hidden table always has airtime, so its caption always says
+  that it only counts streams of known length.
+- Mouse, touch and pen users point at, tap or drag across the chart for a point's numbers.
+  An invisible slider does the same for keyboards and screen readers: its value is the
+  date, the total and every category that isn't zero. Escape closes the details, even
+  when they were opened by hovering. They also close when a mouse or pen leaves, but
+  stay after a click or tap, while the slider has focus. They close when the window
+  loses focus. If the slider was focused, coming back to the window focuses it again,
+  which opens them even if Escape had closed them. They also close when the chart goes
+  away, so they're closed when it comes back: with nothing to draw, or on a page that
+  Next.js hides and shows again.
+- Scrolling the page and pinching to zoom can start on the chart, and neither changes
+  its point. Any other action during a press ends it, even while the details are closed:
+  Escape, another period or metric, moving the slider, moving focus, the window losing
+  focus, or new data. So does releasing a mouse or pen outside the chart. If a release was
+  lost, the press ends with a new press anywhere, or when the mouse or pen next moves
+  without a button. The rest of the press, its click and its `pointercancel` then can't
+  choose a point or open the details. Between a release and its click, the same actions
+  stop the click from taking focus. A press that the browser cancels goes back to the
+  point before it, and only opens details that had focus.
+- A finger can slide past the chart's edge and lift there. The nearest point stays
+  chosen, with its details open, because a touch belongs to where it started.
+- Presses keep the browser's own behaviour, such as middle-click scrolling and clearing
+  selected text. So a drag from the chart to the text below it selects that text.
+  Dragging in from outside doesn't choose a point.
+- Buttons are at least 44px and wrap on narrow charts. A check mark shows the selected
+  one.
+
+The talent page uses the same chart with all ten categories, their own colours and no
+outline (their contrast is #306). The buttons, layout, slider and translations are shared.
+
+**A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is large, and the newest
+video's picture is the backdrop, as on `/music`.
+
+- **Videos:** the newest 27. The first three are large (or a 2×2 for four videos, two
+  columns for two, and the text beside the picture from `sm` for one). The rest are rows
+  with a 148px picture on phones, then three columns from `md` and four from `lg`. They
+  all use the same layout, left-aligned: no card spans columns, and empty cells at the
+  end of the last row are fine. With 27 videos, 24 follow the large ones, which fills
+  both three and four columns. The first two pictures load early and the rest are
+  lazy. Below `sm`, the large ones start with `sddefault` and the small ones with
+  `mqdefault`. An unknown length shows as "—". The large pictures reach the edges, so
+  the focus ring goes over them, with a dark line inside it for light pictures.
+- **Heading:** the number of streams with the tag, and of everyone who hosted one
+  ("hosts", 「配信者」), in the roster or not. Both count every stream, not only the 27.
+- **Talents:** only those in the roster, as is the number in the section's heading. If
+  there are other hosts, a note says they aren't included. They're in debut order
+  (`getTalents()`), **never by count**. The counts are only information. 20 show, and a
+  `<details>` opens the rest, whose button keeps focus.
+- Links to talents are at least 44px high. A host who isn't in the roster is plain
+  text. With no known talents, the section is left out, so it never says 0. The
+  heading still counts the hosts.
+- The loading placeholder has no links: the real page would replace them and lose focus.
 
 ### 3.6 Growth & trend charts (rich) — Persona B
 
@@ -253,7 +467,8 @@ week / what changed".
 | Word Cloud | A | Talent Detail | `talent_terms` | Custom SVG (+ table fallback) |
 | Growth sparkline | A | Talent Detail | `talent_growth` | Custom SVG |
 | Activity Heatmap | B | `/talents?view=activity` | `analytics_snapshots['activity_heatmap']` | Custom SVG 7×24 |
-| Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Custom SVG bars |
+| Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Links |
+| Category trends | B | `/tags`, Talent Detail | `analytics_snapshots['category_trends']`; on Talent Detail, the talent's own streams | Custom SVG stacked areas |
 | Growth/trend (rich) | B | Talent Detail (1024px and wider) | `talent_growth` | **Recharts** (dynamic) |
 
 ---
@@ -333,8 +548,8 @@ Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`)
 ## 6. Phasing & child issues
 
 > **The original plan.** Its `/analytics` boards are now on `/talents?view=activity` and
-> `/tags`, and growth data comes from `talent_growth`. The planned links from the heatmap
-> and the engagement chart don't exist yet.
+> `/tags`, and growth data comes from `talent_growth`. The tags link to their own pages.
+> The planned links from the heatmap don't exist yet.
 
 Each phase ships as its own granular branch/PR referencing `Part of #75` (per
 `WORKFLOW_RULES.md` §1.3). Phases are ordered to deliver Persona A's high-frequency mobile
@@ -364,7 +579,7 @@ Each child issue:
 
 | # | Risk / question | Disposition |
 | --- | --- | --- |
-| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, never talents; labelled an *association*; shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
+| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, and says it isn't a ranking of talents and leaves out known talent names, though others can still be listed (§3.5); shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
 | R2 | **Recharts bundle reaching Persona A's mobile page** | `next/dynamic`, desktop-only routes, per-route code-split; verified in each child PR. A lighter lib may substitute. |
 | R3 | **`video_stats_history` whole-table derivation on render** | Forbidden — pages read the nightly `talent_growth` table instead (`ARCHITECTURE.md` §4.5.1). |
 | R4 | **Word-cloud a11y / mobile** | Binding §3.4 contract: table fallback, `prefers-reduced-motion`, mobile degradation. |

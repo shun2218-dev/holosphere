@@ -1,22 +1,20 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
-import { TalentChip } from '@/components/TalentChip/TalentChip';
+import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { TagTalents } from '@/components/TagTalents/TagTalents';
+import { TagVideos } from '@/components/TagVideos/TagVideos';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
-import { Card } from '@/components/ui/Card';
-import { DashboardCard } from '@/components/ui/DashboardCard';
-import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { VideoRow } from '@/components/VideoRow/VideoRow';
 import { getStreams, getTalents } from '@/db/queries';
-import { tagFromParam } from '@/domain/tag/tag-url';
+import { tagFromParam, tagSegment } from '@/domain/tag/tag-url';
 import { buildTagView } from '@/domain/tag/tag-view';
-import { talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { talentPath } from '@/domain/talent/talent-url';
 import { talentRef, videoRef } from '@/domain/view/refs';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
-import { formatMinutes } from '@/utils/format';
+import { cn } from '@/utils/cn';
+import { displayTitleClass } from '@/utils/display-title';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -28,12 +26,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const tag = tagFromParam(rawTag);
-  if (!tag) return { title: dict.tag.heading.replace('{tag}', '') };
+  if (!tag) return { title: dict.tags.title };
 
   return {
     title: fillTemplate(dict.tag.heading, { tag }),
     description: fillTemplate(dict.tag.intro, { tag }),
-    alternates: localeAlternates(locale, `/tags/${encodeURIComponent(tag)}`),
+    alternates: localeAlternates(locale, `/tags/${tagSegment(tag)}`),
   };
 }
 
@@ -41,19 +39,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 // is unbounded and changes with every ingest. Rendered on demand; the `use
 // cache` reads below make that cheap.
 
+const MAIN = 'mx-auto w-full max-w-[1280px] flex-1 text-ink';
+const HEAD = 'px-5 pt-5 md:px-10 md:pt-8';
+
 /**
  * `/tags/[tag]` — one tag's view: the streams carrying it and the talents who
  * stream it.
  *
- * Tags were the axis of three boards (`EngagementByTag`, `GameCategoryTrends`,
- * a talent's top games) with nowhere to go — you could see that a talent
- * streams a game, but not who else does (`docs/OOUI_MODEL.md` §3.5).
+ * The tag list and a talent's top games lead here (`docs/OOUI_MODEL.md` §3.5).
+ * The newest video's picture is the backdrop.
  *
  * Data is the two cached slices the rest of the app already shares, filtered in
  * memory by a pure builder: no new query, no request-path fetching. The whole
  * body is `<Suspense>`-bound because the params only exist at request time
  * (Cache Components' blocking-route rule), and because the `getStreams()` read
- * is the heavy one — the frame paints while it resolves.
+ * is the heavy one — the frame paints while it resolves. The placeholder has no
+ * links: the real ones replace it, so a link in it would lose keyboard focus.
  *
  * **No-shaming:** the talent list is in roster order and carries no rank. See
  * `buildTagView`'s ordering note.
@@ -62,11 +63,13 @@ export default function TagPage({ params }: PageProps) {
   return (
     <Suspense
       fallback={
-        <PageContainer gap="md" aria-busy="true">
-          <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
-        </PageContainer>
+        <main className={MAIN} aria-busy="true">
+          <div className={HEAD}>
+            <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
+            <div className="mt-5 h-16 w-72 max-w-full animate-pulse rounded bg-white/10 motion-reduce:animate-none md:h-28" />
+          </div>
+          <div className="mt-28 h-dvh animate-pulse bg-white/[0.04] motion-reduce:animate-none md:mt-36" />
+        </main>
       }
     >
       <TagContent params={params} />
@@ -88,90 +91,79 @@ async function TagContent({ params }: PageProps) {
   const view = buildTagView(streams, roster, tag);
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
 
-  // An ingested host with no roster row degrades to its id and the neutral
-  // color (`talentRef`'s fallback) rather than vanishing — the stream is real.
+  // A host with no roster row keeps its id as its name. It has no page, so no link.
   const refFor = (talentId: string) => {
     const talent = talentsById.get(talentId);
-    return talentRef(
-      talentId,
-      talent ? { name: localizedTalentName(talent, locale), color: talent.color } : null,
-      talentPath(locale, talentId),
-    );
+    return talent
+      ? talentRef(
+          talentId,
+          { name: localizedTalentName(talent, locale), color: talent.color },
+          talentPath(locale, talentId),
+        )
+      : talentRef(talentId);
   };
 
+  const number = new Intl.NumberFormat(locale);
+  const count = (value: number, one: string, other: string) =>
+    value === 1 ? one : fillTemplate(other, { count: number.format(value) });
+  const summary = [
+    count(view.streamCount, t.streamOne, t.streamOther),
+    // Not `talents`: the videos can have hosts who aren't in the roster.
+    count(view.hostCount, t.hostOne, t.hostOther),
+  ].join(t.separator);
+  const [newest] = view.recent;
+
   return (
-    <PageContainer gap="md">
-      <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
+    <main className={MAIN}>
+      {newest ? <Backdrop art={[{ videoId: newest.id, vertical: newest.vertical }]} /> : null}
+      <div className={HEAD}>
+        <Breadcrumb href={`/${locale}/tags`} label={t.backToTags} testId="back-to-tags" />
+        <h1
+          className={cn(
+            'mt-5 font-light text-accent [overflow-wrap:anywhere]',
+            displayTitleClass(tag || dict.tags.title, 'tag'),
+          )}
+        >
+          {tag ? fillTemplate(t.heading, { tag }) : dict.tags.title}
+        </h1>
+        {newest ? (
+          <p className="mt-3 text-[17px] tabular-nums" data-testid="tag-summary">
+            {summary}
+          </p>
+        ) : (
+          <p className="mt-6 pb-16 text-[17px]" data-testid="tag-empty">
+            {t.empty}
+          </p>
+        )}
+      </div>
 
-      <PageHeader title={fillTemplate(t.heading, { tag })} intro={fillTemplate(t.intro, { tag })} />
-
-      {view.streamCount === 0 ? (
-        <Card as="p" padding="sm" className="text-sm text-muted" data-testid="tag-empty">
-          {t.empty}
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <DashboardCard
-            padding="sm"
-            heading={t.talentsHeading}
-            sub={t.talentsSub}
-            data-testid="tag-talents"
-          >
-            <ul
-              className="flex flex-col gap-1"
-              aria-label={fillTemplate(t.talentsAria, { tag })}
-              data-testid="tag-talent-list"
-            >
-              {view.talents.map((row) => (
-                <li key={row.talentId} className="flex items-center gap-3 py-1">
-                  <TalentChip talent={refFor(row.talentId)} size="sm" className="flex-1" />
-                  <span className="shrink-0 text-xs tabular-nums text-muted">
-                    {fillTemplate(t.talentStreams, { count: row.streamCount })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </DashboardCard>
-
-          <DashboardCard
-            padding="sm"
-            heading={t.recentHeading}
-            sub={fillTemplate(t.streamCount, {
-              count: new Intl.NumberFormat(locale).format(view.streamCount),
-            })}
-            data-testid="tag-recent"
-          >
-            <ol
-              className="flex flex-col divide-y divide-white/5"
-              aria-label={fillTemplate(t.recentAria, { tag })}
-            >
-              {view.recent.map((stream) => (
-                <VideoRow
-                  key={stream.id}
-                  testIdPrefix="tag-stream"
-                  video={videoRef(stream.id, stream.title)}
-                  talent={refFor(stream.hostId)}
-                >
-                  <span className="text-muted tabular-nums">
-                    {formatStreamDay(stream.startedAt, locale)}
-                  </span>
-                  <span className="text-muted tabular-nums">
-                    {formatMinutes(stream.durationMin)}
-                  </span>
-                </VideoRow>
-              ))}
-            </ol>
-          </DashboardCard>
+      {newest ? (
+        <div className="pt-9 pb-12 md:pt-12 md:pb-16">
+          <TagVideos
+            videos={view.recent.map((stream) => ({
+              ...videoRef(stream.id, stream.title),
+              talent: refFor(stream.hostId),
+              startedAt: stream.startedAt,
+              durationMin: stream.durationMin,
+            }))}
+            locale={locale}
+            labels={t.videos}
+          />
+          {view.talents.length > 0 ? (
+            <div className="mx-5 mt-10 border-line border-t pt-8 md:mx-10 md:mt-16 md:pt-12">
+              <TagTalents
+                talents={view.talents.map(({ talentId, streamCount }) => ({
+                  ...refFor(talentId),
+                  streamCount,
+                }))}
+                hasOtherHosts={view.hostCount > view.talents.length}
+                locale={locale}
+                labels={t.talents}
+              />
+            </div>
+          ) : null}
         </div>
-      )}
-    </PageContainer>
+      ) : null}
+    </main>
   );
-}
-
-function formatStreamDay(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(iso));
 }

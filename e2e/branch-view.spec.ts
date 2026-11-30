@@ -22,9 +22,24 @@ test.describe('Branch view', () => {
   });
 
   test('an id outside the closed vocabulary not-founds', async ({ page }) => {
-    // Unlike a tag, a branch id that is not one of the four is a wrong URL.
+    // Unlike a tag, a branch id that is not one of the three is a wrong URL.
     await page.goto('/en/branches/zz-not-a-branch');
     await expect(page.getByText('This page could not be found')).toBeVisible();
+  });
+
+  test('the old DEV_IS URLs lead to JP', async ({ page, request }) => {
+    // The first response, because a browser hides a redirect.
+    for (const path of ['/ja/branches/dev_is', '/ja/branches/DEV_IS']) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(308);
+      expect(response.headers().location).toBe('/ja/branches/jp');
+    }
+    for (const branch of ['dev_is', 'DEV_IS']) {
+      await page.goto(`/en/talents?branch=${branch}`);
+      await expect(page.getByTestId('talent-branch-JP')).toHaveAttribute('aria-current', 'true');
+      await page.goto(`/en/music?branch=${branch}`);
+      await expect(page.getByTestId('facet-branch-jp')).toHaveAttribute('aria-current', 'true');
+    }
   });
 
   test('a talent page links to its branch', async ({ page }) => {

@@ -1,6 +1,6 @@
 # HoloSphere — Object Model & View Matrix (OOUI)
 
-_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-29 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
+_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
 
 This document is the **canon for HoloSphere's object-oriented UI (OOUI)**. It names the
 objects the product is made of, fixes the views each object gets, and defines how a visitor
@@ -69,7 +69,7 @@ An object is first-class when a visitor can meaningfully **name it, list it, and
 | **Talent** | `talents.id` (roster slug, e.g. `pekora`) | A hololive talent. The most common reason to visit. |
 | **Song** | `songKey` (canonical, alias-folded) | A musical work, independent of who sang it. Its members are Videos. |
 | **Video** | YouTube video id | One upload — a cover, an original song, or an archived stream. |
-| **Branch** | `BranchId` (`JP` / `DEV_IS` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
+| **Branch** | `BranchId` (`JP` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
 | **Tag** | tag string (game, category, or theme) | What a Video is about. Already the axis of three boards. |
 
 **Stream vs Video.** The DB has one table (`streams`) covering both archived live streams and
@@ -113,8 +113,9 @@ is the address before it.
 | Single | `/{lang}/talents/{id}` | `/{lang}/talents/{id}` | ✅ |
 | Single — music sub-view | `/{lang}/music/talents/{id}` | `/{lang}/talents/{id}/music` | ✅ (old URL redirects) |
 
-The default ordering of the Talent collection is **branch → generation → debut date**, never a
-metric (§6).
+The default Talent collection has one section per branch, then one last section for people who
+graduated or ended their activities. Inside each section, the order is **branch → generation →
+debut date**, never a metric (§6).
 
 **Metadata under `?view=`.** `/orbit` and `/analytics` used to have their own metadata and
 sitemap rows. Now: (a) the old paths **308** to the new URLs, so shared links and search
@@ -157,14 +158,14 @@ task, not an IA one. Recorded here so it is not mistaken for solved.
 
 | View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | **none — the four singles are linked directly** | decided, see below |
+| Collection | — | **none — the three singles are linked directly** | decided, see below |
 | Single | — | `/{lang}/branches/{branch}` | ✅ |
 | As a filter value | `?branch=` on Talent/Video collections | unchanged | ✅ |
 
-**Decision: Branch has no collection view.** There are exactly four branches and the set is
-effectively fixed, so a collection view would be a page containing four links — navigation
-furniture, not a view of data. The only links to the four singles are in talents' own
-headers: the branch chips on the Talent collection filter it instead.
+**Decision: Branch has no collection view.** There are exactly three branches and the set is
+effectively fixed, so a collection view would be a page containing three links — navigation
+furniture, not a view of data. The only links to the three singles are in talents' own
+headers: the branch links on the Talent collection filter it instead.
 
 A Branch single view is a *scoped composition*: its members, in roster order, and the
 branch's total streams and airtime.
@@ -177,7 +178,7 @@ branch's total streams and airtime.
 | Single | — | `/{lang}/tags/{tag}` | ✅ |
 
 A Tag single view lists recent Videos carrying it and the Talents who stream it. A talent's
-top games (`topGames`) link to it. `EngagementByTag` should too (A-6), but doesn't yet.
+top games (`topGames`) and the tags on `/tags` (`EngagementByTag`) link to it.
 **Not** `WordCloud`: those are terms extracted from stream titles, not tags, so most of them have no tag view to reach.
 
 **Revised in Phase 4: Tag does get a collection view.** The original decision here was that
@@ -220,10 +221,10 @@ is a defect. Known gaps are listed after the rules.
   │ /{branch}│ │              │
   └────┬─────┘ └──────┬───────┘
        │              │
-       └──────────────┴────────► back to Talents, or to one Talent
-                                 (a Tag's videos open on YouTube)
+       └──────────────┴────────► one Talent. A Branch also goes back to
+                                 Talents (a Tag's videos open on YouTube)
 
-  Home ──► Tags (/tags), which has no links to single tags yet
+  Home ──► Tags (/tags) ◄──► Tag (/tags/{tag})
 ```
 
 Rules the graph implies:
@@ -241,11 +242,10 @@ Rules the graph implies:
 
 Gaps found while preparing v1.20.0 (there may be others):
 
-- **Rule 1:** the tags in `EngagementByTag` aren't links. Nor are the branches in
-  `BranchMatrix`, on talent cards and in a song page's "By branch" section.
+- **Rule 1:** the branches in `BranchMatrix`, in the headings on `/talents` and in a song
+  page's "By branch" section aren't links.
   A video title on a talent's page opens YouTube, but only their music page links to songs.
-- **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`. A tag page's goes
-  to `/talents`, not `/tags`.
+- **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`.
 
 ---
 
@@ -276,7 +276,8 @@ OOUI does not relax any existing product rule. Two in particular constrain this 
 
 Making objects listable and sortable must not turn the roster into a scoreboard.
 
-- The **default** order of the Talent collection is branch → generation → debut. Never a metric.
+- In the **default** Talent collection, people who graduated or ended their activities are in
+  one last section. Inside each section, the order is branch → generation → debut. Never a metric.
 - Metric-ordered presentations (airtime, rising, devotion) live behind an **explicit** view
   switch and keep their existing framing and caveats.
 - A Branch or Tag single view may not rank the talents inside it.

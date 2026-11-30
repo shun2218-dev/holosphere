@@ -8,7 +8,7 @@
 
 /**
  * Canonical generation/unit identifiers across every hololive branch, ordered
- * branch-by-branch (JP → DEV_IS → EN → ID), roughly by debut within each branch.
+ * branch-by-branch (JP → EN → ID), roughly by debut within each branch.
  * This order is also the orbital ring order in the visualization. Values are
  * Anglicized unit names; the JP block keeps its original order/values so existing
  * data and ring positions are stable.
@@ -23,7 +23,6 @@ export const GENERATIONS = [
   'gen4',
   'gen5',
   'holox',
-  // hololive DEV_IS
   'regloss',
   'flowglow',
   // hololive English
@@ -40,18 +39,20 @@ export const GENERATIONS = [
 export type GenerationId = (typeof GENERATIONS)[number];
 
 /**
- * Top-level hololive branches, in the same JP → DEV_IS → EN → ID order as the
+ * Top-level hololive branches, in the same JP → EN → ID order as the
  * generations above. Used as the coarse axis when filtering the collaboration
  * map (toggle a whole branch on/off at once).
+ *
+ * ReGLOSS and FLOW GLOW used to be a fourth branch, DEV_IS. They are part of JP
+ * now. Its old URLs still work (`branch-param.ts`, `next.config.ts`).
  */
-export const BRANCHES = ['JP', 'DEV_IS', 'EN', 'ID'] as const;
+export const BRANCHES = ['JP', 'EN', 'ID'] as const;
 
 export type BranchId = (typeof BRANCHES)[number];
 
 /** Display labels for each branch. */
 export const BRANCH_LABELS: Record<BranchId, string> = {
   JP: 'JP',
-  DEV_IS: 'DEV_IS',
   EN: 'EN',
   ID: 'ID',
 };
@@ -90,8 +91,8 @@ export const GENERATION_BRANCH: Record<GenerationId, BranchId> = {
   gen4: 'JP',
   gen5: 'JP',
   holox: 'JP',
-  regloss: 'DEV_IS',
-  flowglow: 'DEV_IS',
+  regloss: 'JP',
+  flowglow: 'JP',
   en_myth: 'EN',
   en_promise: 'EN',
   en_advent: 'EN',
