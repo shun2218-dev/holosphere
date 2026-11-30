@@ -21,8 +21,9 @@
 # to its own errors ("failedBefore": "videos.list"). Gateways can send the same
 # status, or a similar {"error": "<text>"}. Errors from site versions without the
 # marker are lost too. Nobody knows if videos.list failed, so no limit applies.
-# Marked errors all come before videos.list, so they only count toward
-# MAX_HTTP_FAILED. The workflow allows up to four failures of either kind.
+# Marked errors all come before videos.list, so they aren't lost. They count toward
+# MAX_HTTP_FAILED, and the feed rule below can also fail the run. The workflow
+# allows up to four failed polls of any kind.
 #
 # The last two are about the RSS feeds (#325), and have no limit to change:
 # - Every channel's feed must be read. A marked error must also say that the feed

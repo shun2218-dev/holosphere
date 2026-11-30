@@ -1114,8 +1114,9 @@ without a video ID, or another channel's feed. YouTube doesn't document this fee
   being about the feed if they say `"feed": "not-read"`. A successful response must say
   `"feed": "ok"` and include `candidates`. **The new script can't succeed with a version of
   the site from before #325**, even though that version also sent `candidates`.
-  An older script with the new site works as it did before #325, so it still allows up to
-  four unreadable feeds.
+  An older script has no check for feeds, so it still allows up to four unreadable ones.
+  With the new site, that includes invalid feeds. They used to pass as having no videos,
+  but now give a 502, which counts toward `MAX_HTTP_FAILED`.
 - **The job fails if no feed has any videos** (`candidates` is 0 in total). Feeds that
   weren't read don't count as having videos, whatever the reason. One empty feed doesn't
   fail the job unless no other feed has videos. **Nothing new is normal:** the feeds still
@@ -1707,7 +1708,7 @@ full details may include private information, so don't share them.
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
 change to the limits or messages in both. The AWS version is stricter in six ways,
 which its header explains. **The workflow doesn't check `youtubeFailed`**, so it can still
-succeed when YouTube fails. It can also succeed after up to four lost responses or unreadable RSS feeds, or when no feed has any videos. That is another reason to leave it off. If you change a job's schedule, command or limits, update its
+succeed when YouTube fails. It can also succeed after up to four lost responses or unreadable RSS feeds, or when no feed has any videos. With the new site, invalid feeds give a 502, so they count toward its limit of five failed polls too. That is another reason to leave it off. If you change a job's schedule, command or limits, update its
 workflow and the template together. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

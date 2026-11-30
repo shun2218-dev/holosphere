@@ -46,13 +46,19 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   tried. So does a run where no feed has any videos, even if some polls failed.
   One empty feed is fine, and so is a run with nothing new. The site tries each
   feed up to 3 times, for up to 5 seconds each and 15 seconds in total. Unlike the
-  API calls, it also retries a 404. It rejects pages that aren't feeds, feeds that
-  are cut off, entries without a video ID, and other channels' feeds.
+  API calls, it also retries a 404 and an invalid feed. It rejects pages that aren't
+  feeds, feeds that are cut off, entries without a video ID, and other channels'
+  feeds. The feed's own IDs decide whose it is. Without any, the entries decide, or
+  the self link if there are none. Odd input can't make these checks slow, and
+  the body of an HTTP error is cancelled, so its connection doesn't stay open.
   `POST /api/ingestion/poll` now always says what happened to the feed (`feed`).
   The script needs that and `candidates`, so it fails with older versions of the
-  site. Error texts and status codes haven't changed, and there are no extra
-  YouTube Data API calls. The GitHub workflow hasn't changed, so it doesn't check
-  any of this. **Incremental ingest's AWS schedule must stay off until this is
+  site. Errors that already existed keep their text and status code. An invalid feed
+  that YouTube sent with a 200 used to give a 200 from the route too. It now gives a
+  502 with a new error text. There are no extra YouTube Data API calls. The GitHub
+  workflow hasn't changed, so it doesn't check `feed` or `candidates`. But with the
+  new site, invalid feeds also count toward its `MAX_HTTP_FAILED`, so it fails when
+  five or more polls fail. **Incremental ingest's AWS schedule must stay off until this is
   live.** Its test run still only waits for #308 and #323.
 - **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
   video details** (#323). `POST /api/ingestion/poll` now always returns

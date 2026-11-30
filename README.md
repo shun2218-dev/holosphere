@@ -242,7 +242,9 @@ every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
 validate → upsert → cache revalidation — happens server-side in the poll
 endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
-(`n8n/incremental-poll.workflow.json`). Vercel Cron is not used because the Hobby
+(`n8n/incremental-poll.workflow.json`). Unlike the workflow, the blueprint's POST node
+has no setting to continue after an error, so one failed poll, such as a 502 for an
+invalid feed, may stop the remaining channels. Vercel Cron is not used because the Hobby
 plan caps it at once per day. The AWS version of this job is
 [`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
 the workflow is removed, make any change to the limits or messages in both.
