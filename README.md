@@ -198,6 +198,10 @@ wipe it — this destroys **both** the Postgres data and your saved n8n workflow
 On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
 in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
 
+[`vercel.json`](vercel.json) runs the functions in Singapore (`sin1`), in the same
+region as the production database. If the database moves, change this too. The Hobby
+plan allows only one region.
+
 ## Ingestion webhook
 
 `POST /api/ingest` accepts a single structured `Stream` payload from the external
