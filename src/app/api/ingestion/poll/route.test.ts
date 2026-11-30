@@ -214,7 +214,7 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     expect(summary).toMatchObject({ youtubeFailed: 0, processed: 1, ingested: 1 });
   });
 
-  it('answers with the count when videos.list hangs, within 30 seconds', async () => {
+  it('stops waiting for a videos.list that hangs after 30 seconds, and answers with the count', async () => {
     const { fetchVideoDetails } =
       await vi.importActual<typeof import('@/ingestion/youtube')>('@/ingestion/youtube');
     h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
@@ -241,15 +241,65 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     }
   });
 
-  it('answers a feed error as text, before it calls YouTube', async () => {
-    h.fetchRss.mockRejectedValue(new Error('RSS HTTP 500'));
+  // The ingest script trusts this marker: it means videos.list was never called.
+  it.each<[number, string, () => Request]>([
+    [
+      401,
+      'Unauthorized',
+      () => new Request('http://localhost/api/ingestion/poll', { method: 'POST' }),
+    ],
+    [
+      503,
+      'Server is not configured for polling',
+      () => {
+        delete process.env.GEMINI_API_KEY;
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+    [
+      400,
+      'Invalid JSON body',
+      () =>
+        new Request('http://localhost/api/ingestion/poll', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${KEY}` },
+          body: '{',
+        }),
+    ],
+    [400, 'Body must be { channelId: string, videoIds?: string[] }', () => makeRequest({})],
+    [
+      404,
+      `No talent is registered for channel "${CHANNEL}"`,
+      () => {
+        h.state.hostRows = [];
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+    [
+      502,
+      'Could not read the channel feed: RSS HTTP 500',
+      () => {
+        h.fetchRss.mockRejectedValue(new Error('RSS HTTP 500'));
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+  ])('marks its own %i error (%s) as before videos.list', async (status, error, request) => {
+    const res = await POST(request());
 
-    const res = await POST(makeRequest({ channelId: CHANNEL }));
-
-    // The ingest script treats { error: text } as "failed before videos.list".
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: expect.any(String) });
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error, failedBefore: 'videos.list' });
     expect(h.fetchDetails).not.toHaveBeenCalled();
+  });
+
+  it('never marks a summary, or turns an unexpected error into a marked response', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1']);
+    h.fetchDetails.mockResolvedValueOnce({ videos: [], failedCount: 1 });
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+    expect(await res.json()).not.toHaveProperty('failedBefore');
+
+    // Uncaught, so Next.js answers without the marker.
+    h.fetchDetails.mockRejectedValueOnce(new Error('unexpected'));
+    await expect(POST(makeRequest({ channelId: CHANNEL }))).rejects.toThrow('unexpected');
   });
 
   it('includes the count even when there is nothing new to fetch', async () => {
@@ -261,6 +311,7 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     // The ingest script rejects a response without this count.
     expect(summary.youtubeFailed).toBe(0);
     expect(h.fetchDetails).not.toHaveBeenCalled();
+    expect(summary).not.toHaveProperty('failedBefore');
   });
 });
 

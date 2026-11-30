@@ -49,10 +49,12 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   no GitHub token, so a release needs no AWS deployment unless the template changed.
   `main` isn't protected on GitHub, so anyone who can push there controls what runs. The
   same is true of the GitHub jobs.
-- **Limits:** the `MAX_*` values are the same as on GitHub. **Incremental ingest is
+- **Limits:** the `MAX_*` values that GitHub also has are the same. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
   response is malformed, it polls the other channels first, then fails. The GitHub
-  workflow stops at that response. Each job runs one build at
+  workflow stops at that response. It also fails on AWS if `youtubeFailed` is 1 or more
+  (`MAX_YOUTUBE_FAILED=1`, which GitHub doesn't have) or missing, or if even one poll
+  response is lost (§8). Each job runs one build at
   a time. If the last build is still running when the next one is due, AWS retries for a
   while, then sends the event to the dead-letter queue (GitHub would keep it waiting).
 - **Secrets:** only the final command gets them, after `npm ci --ignore-scripts`. Each
@@ -1037,23 +1039,26 @@ test fails, leave it off in both places.**
 YouTube and Gemini quota through the site.
 
 **Check all of these in the test run's log**, as well as the general checks in §7. A
-build can succeed even when some of them fail, because up to 9 Gemini errors and 4 failed
-polls are allowed:
+build can succeed even when some of them fail, because up to 9 Gemini errors and 4 polls
+that failed before `videos.list` are allowed:
 
 - `Registry returned N channel(s).` shows the number of channels you expect.
 - There is one `<channel id>: {…}` line for each of the N channels, and `channels` in the
   `Aggregate:` line is also N.
 - In the `Aggregate:` line, `youtubeFailed`, `geminiFailed`, `quotaExhausted`, `dbFailed`
   and `invalid` are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
-- The log has `HTTP-failed channel polls: 0 / N` and `Malformed poll responses: 0 / N`.
+- The log has `HTTP-failed channel polls: 0 / N`, `Lost poll responses: 0 / N` and
+  `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
 - If `ingested` is above 0, `Ingested:` lists the new video IDs. It's normal to have no
   such line if there were no new videos.
 
 `youtubeFailed` counts new videos whose details couldn't be fetched because YouTube's
-`videos.list` failed, or took more than 30 seconds including retries. **Even one fails
+`videos.list` failed, or because the site stopped waiting. It stops after about 30 seconds,
+including retries. That isn't an exact cutoff: a complete response that arrives slightly
+late may still be used, and no failure is hidden. **Even one fails
 the job**, because a video can drop out of the RSS feed before the next run. The site
-retries 5xx, network and parsing errors within those 30 seconds. **It doesn't retry 403
+retries 5xx, network and parsing errors in that time. **It doesn't retry 403
 or 429**, so one short rate limit can fail a run. Deleted or private videos that are just
 missing from a successful response don't count. The site's logs show the cause, such as
 the daily quota or the API key. The job also fails if a
@@ -1072,8 +1077,11 @@ plan, fluid compute or limit. Check them in Vercel before the test run. If the l
 about 30 seconds or less, Vercel can end a hanging `videos.list` call first. The job then
 still fails, but only as a lost response.
 
-Errors that the site reports itself, such as an RSS feed it can't read, happen before
-`videos.list`. They still only fail the job when five or more polls fail. So **up to four
+Errors that the poll route reports itself, such as an RSS feed it can't read, happen
+before `videos.list`. Only the route adds `"failedBefore": "videos.list"` to these
+errors. **An HTTP error without it counts as lost**, whatever its status or `error` text:
+it may come from a gateway, a crash, or a version of the site without the marker. Marked
+errors still only fail the job when five or more polls fail. So **up to four
 channels can be skipped in a successful run**. An RSS feed that loads but has no video
 IDs counts as no new videos, so the job can't detect that. In the test run, check that
 `HTTP-failed channel polls` is 0.

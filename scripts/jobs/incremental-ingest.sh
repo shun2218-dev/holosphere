@@ -17,10 +17,12 @@
 # A response without that count is malformed: it must never pass as zero.
 # Finally, one lost poll response fails the run, after the other channels have
 # been polled. A response is lost if curl couldn't finish the request (such as a
-# timeout), or got an HTTP error that isn't the route's own {"error": "<text>"}
-# (such as a Vercel timeout). Nobody knows if videos.list failed, so no limit
-# applies. The route's own errors all come before videos.list, so they only count
-# toward MAX_HTTP_FAILED. The workflow allows up to four failures of either kind.
+# timeout), or got an HTTP error without the marker that only the poll route adds
+# to its own errors ("failedBefore": "videos.list"). Gateways can send the same
+# status, or a similar {"error": "<text>"}. Errors from site versions without the
+# marker are lost too. Nobody knows if videos.list failed, so no limit applies.
+# Marked errors all come before videos.list, so they only count toward
+# MAX_HTTP_FAILED. The workflow allows up to four failures of either kind.
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
@@ -97,9 +99,10 @@ while IFS= read -r channel_id; do
   if (( curl_status != 0 )); then
     http_failed=$((http_failed + 1))
     echo "WARNING: POST /api/ingestion/poll failed for channel ${channel_id}" >&2
-    # 22 is an HTTP error. Only the route itself answers with "error" as text.
+    # 22 is an HTTP error. Only the route adds this marker (failedBeforeVideosList).
     if (( curl_status != 22 )) ||
-      ! jq -es 'length == 1 and (.[0] | type == "object" and (.error | type == "string"))' \
+      ! jq -es 'length == 1 and (.[0] | type == "object" and (.error | type == "string")
+        and .failedBefore == "videos.list")' \
         <<<"${response}" >/dev/null 2>&1; then
       lost=$((lost + 1))
       echo "WARNING: there was no usable answer for channel ${channel_id} (curl exit code ${curl_status})" >&2

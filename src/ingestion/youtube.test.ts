@@ -220,7 +220,9 @@ describe('fetchVideoDetails', () => {
       expect(await settle(pending, 999)).not.toHaveBeenCalled();
       expect(await settle(pending, 1)).toHaveBeenCalledWith({ videos: [], failedCount: 2 });
 
-      // The request is cancelled, it isn't retried, and no retry is left waiting.
+      // The request is cancelled, it isn't retried, no retry is left waiting, and
+      // the log doesn't say that there will be one.
+      expect(console.warn).not.toHaveBeenCalledWith(expect.stringContaining('[retry]'));
       expect(vi.getTimerCount()).toBe(0);
       expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
       await vi.runAllTimersAsync();
@@ -235,6 +237,8 @@ describe('fetchVideoDetails', () => {
       const pending = fetchVideoDetails(ids(2), 'key', { timeoutMs: 1200 });
       expect(await settle(pending, 1200)).toHaveBeenCalledWith({ videos: [], failedCount: 2 });
 
+      // Straight after the abort, the wait for the next try is already cancelled.
+      expect(vi.getTimerCount()).toBe(0);
       await vi.runAllTimersAsync();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });

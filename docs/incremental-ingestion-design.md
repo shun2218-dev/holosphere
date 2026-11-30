@@ -267,7 +267,7 @@ vercel.json:
 - **Per-run aggregation:** sum the poll summaries (`ingested`, `geminiFailed`,
   `quotaExhausted`, `invalid`, `dbFailed`) per scheduler run; log them and
   alert on threshold breaches. The AWS job also adds up `youtubeFailed` (new videos
-  in `videos.list` calls that failed or timed out). It fails on any, and on any lost
+  in `videos.list` calls that failed or that we stopped waiting for). It fails on any, and on any lost
   poll response (#323).
 - **Liveness:** alert if no successful run in > 2 cadences, or if
   `last_successful_ingest` is stale (ties to the optional "data last updated"

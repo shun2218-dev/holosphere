@@ -193,8 +193,8 @@ export async function listPlaylistVideoIds(
 export interface VideoDetailsResult {
   videos: VideoDetails[];
   /**
-   * How many requested ids were in batches whose `videos.list` call failed or ran
-   * out of time, after any retries. An id that is only missing from a successful
+   * How many requested ids were in batches whose `videos.list` call failed, or that
+   * we stopped waiting for, after any retries. An id that is only missing from a successful
    * response (deleted or private, for example) isn't a failure.
    */
   failedCount: number;
@@ -202,9 +202,10 @@ export interface VideoDetailsResult {
 
 export interface FetchVideoDetailsOptions {
   /**
-   * One time limit for the whole call: every batch, response body, retry and wait
-   * between retries. When it runs out, the batch in progress and those not sent yet
-   * count as failed. The default is no limit.
+   * When to stop waiting for the whole call: every batch, response body, retry and
+   * wait between retries. The batch in progress and those not sent yet then count as
+   * failed. It isn't an exact cutoff: the timer can run late, and a complete response
+   * handled before it runs is used. The default is to wait for as long as it takes.
    */
   timeoutMs?: number;
 }

@@ -46,17 +46,28 @@ afterEach(() => {
 });
 
 describe('incremental-ingest.sh', () => {
+  // One of the poll route's own errors, with the marker only the route adds.
+  const ROUTE_ERROR = JSON.stringify({
+    error: 'Could not read the channel feed: RSS HTTP 500',
+    failedBefore: 'videos.list',
+  });
+
   // Saves its arguments, the header it was given and its environment, then answers
   // with `<channel id>.json`, or fails if that file doesn't exist. If there is a
-  // `<channel id>.exit`, it answers, then exits with that code. Two calls at
-  // once would both try to create `busy`, and the second one records that.
+  // `<channel id>.exit`, it exits with that code. Like the real curl, it treats an
+  // HTTP error (22) differently for each option: --fail-with-body keeps the body,
+  // --fail drops it, and without either it succeeds. Two calls at once would both
+  // try to create `busy`, and the second one records that.
   const FAKE_CURL = `#!/usr/bin/env bash
 mkdir "$FAKE_DIR/busy" 2>/dev/null || echo overlap >> "$FAKE_DIR/overlap"
 printf '%s\\n' "$*" >> "$FAKE_DIR/args"
 env >> "$FAKE_DIR/env"
 name=channels
+fail=none
 while (( $# > 0 )); do
   case "$1" in
+    --fail-with-body) fail=body ;;
+    --fail|-f) fail=empty ;;
     -H) [[ "$2" == @* ]] && cat "\${2#@}" >> "$FAKE_DIR/headers"; shift ;;
     -d) name=$(jq -r .channelId <<<"$2"); shift ;;
   esac
@@ -65,13 +76,20 @@ done
 sleep 0.02
 status=0
 if [[ -f "$FAKE_DIR/$name.json" ]]; then
-  cat "$FAKE_DIR/$name.json"
+  body=$(<"$FAKE_DIR/$name.json")
   [[ ! -f "$FAKE_DIR/$name.exit" ]] || status=$(<"$FAKE_DIR/$name.exit")
 else
-  echo '{"error":"server error"}'
-  echo 'curl: (22) The requested URL returned error: 500' >&2
+  body='${ROUTE_ERROR}'
   status=22
 fi
+if (( status == 22 )); then
+  case "$fail" in
+    none) status=0 ;;
+    empty) body= ;;
+  esac
+fi
+(( status == 0 )) || echo "curl: ($status) request failed" >&2
+printf '%s' "$body"
 rmdir "$FAKE_DIR/busy"
 exit "$status"
 `;
@@ -180,6 +198,17 @@ exit "$status"
   // videos.list failed (#323).
   it.each([
     ['a Vercel timeout', 22, 'An error occurred\n\nFUNCTION_INVOCATION_TIMEOUT\n'],
+    // A gateway can answer with any status, so the status can't tell them apart.
+    ['a gateway 502', 22, '{"error":"bad gateway"}'],
+    ['a gateway 503', 22, '{"error":"service unavailable"}'],
+    ['a gateway 504', 22, '{"error":"upstream timeout"}'],
+    ['a gateway error with extra keys', 22, '{"error":"upstream timeout","status":504,"id":"x"}'],
+    ['a route error from before the marker', 22, '{"error":"Could not read the channel feed: x"}'],
+    ['a different marker', 22, '{"error":"x","failedBefore":"unknown"}'],
+    ['a marker that is not text', 22, '{"error":"x","failedBefore":true}'],
+    ['a marker without an error', 22, '{"failedBefore":"videos.list"}'],
+    ['a marked error, then something else', 22, `${ROUTE_ERROR}{}`],
+    ['a marked error that was cut off', 18, ROUTE_ERROR],
     ['a Vercel timeout as JSON', 22, '{"error":{"code":"504","message":"timed out"}}'],
     ['an empty HTTP error', 22, ''],
     ['an HTML error', 22, '<html></html>'],
@@ -203,7 +232,7 @@ exit "$status"
   });
 
   it('keeps the limit of five for errors the route reports itself', () => {
-    write('UCa.json', '{"error":"Could not read the channel feed: RSS HTTP 500"}');
+    write('UCa.json', ROUTE_ERROR);
     write('UCa.exit', '22');
     const { status, output } = ingest();
 

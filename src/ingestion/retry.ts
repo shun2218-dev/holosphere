@@ -132,6 +132,18 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): 
   });
 }
 
+/**
+ * Wait `ms`, or until the signal aborts. An abort rejects with its reason and
+ * clears the timer, so it can't keep a process or a function running.
+ */
+function waitFor(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const elapsed = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  return untilAborted(elapsed, signal).finally(() => clearTimeout(timer));
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
   const {
     retries = 4,
@@ -158,7 +170,7 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
       console.warn(
         `[retry] ${label}: attempt ${attempt + 1}/${retries + 1} failed, retrying in ${Math.round(wait)}ms — ${detail}`,
       );
-      await untilAborted(new Promise((resolve) => setTimeout(resolve, wait)), signal);
+      await waitFor(wait, signal);
       attempt += 1;
     }
   }
