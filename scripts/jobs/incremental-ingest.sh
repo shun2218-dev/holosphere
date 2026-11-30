@@ -12,8 +12,8 @@
 # Four checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
-# have been polled. The workflow stops there if the response is empty or isn't
-# JSON. It can still succeed if `ingestedIds` is an object or counts are missing.
+# have been polled. The workflow stops there if a successful response is empty or
+# isn't JSON. It can still succeed if `ingestedIds` is an object or counts are missing.
 # The run also fails if YouTube
 # didn't return video details (`youtubeFailed`, #323), which the workflow ignores.
 # A response without that count is malformed: it must never pass as zero.

@@ -52,8 +52,8 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 - **Limits:** the `MAX_*` values that GitHub also has are the same. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
   response is malformed, it polls the other channels first, then fails. The GitHub
-  workflow stops and fails at a response that is empty or isn't JSON. If it's JSON but
-  not an object, or `ingestedIds` is neither a list nor an object, the workflow polls the
+  workflow stops and fails if a **successful** response is empty or isn't JSON (an HTTP
+  error only counts towards its limit of five). If it's JSON but not an object, or `ingestedIds` is neither a list nor an object, the workflow polls the
   other channels, then fails. **It can still succeed if `ingestedIds` is an object, such
   as `{}`, or if counts are missing**, which it treats as 0. On AWS, `ingestedIds` must
   be a list of text, and only `skippedQuarantined` and `quotaExhausted` may be missing.
