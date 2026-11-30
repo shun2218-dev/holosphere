@@ -3,9 +3,13 @@
 _Status: ready to deploy, not deployed (#322) · Audience: the operator · Last updated: 2026-11-30_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
-at a time, and undoing it. The jobs are in
-[`infra/aws/scheduled-jobs.yaml`](../infra/aws/scheduled-jobs.yaml), and the role
-that deploys them is in [`infra/aws/deploy-role.yaml`](../infra/aws/deploy-role.yaml).
+at a time, and undoing it. There are two CloudFormation stacks:
+
+| Stack | Template | Who changes it | What it has |
+| --- | --- | --- | --- |
+| `holosphere-admin` | [`admin.yaml`](../infra/aws/admin.yaml) | Only the administrator | All 8 IAM roles, the log groups, the dead-letter queue and its alarm, the alert topic and its email, and the rule for failed builds |
+| `holosphere-jobs` | [`scheduled-jobs.yaml`](../infra/aws/scheduled-jobs.yaml) | The deploy role | The build projects, the schedules and the no-success alarms |
+
 The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md)).
 
 > **Which jobs may run:**
@@ -140,7 +144,7 @@ You need the AWS CLI v2, `gh`, and a copy of this repository.
      --query 'sourceCredentialsInfos[].serverType'
    # Expect two errors saying that the stack does not exist.
    aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role --query 'Stacks[0].StackStatus'
+     --stack-name holosphere-admin --query 'Stacks[0].StackStatus'
    aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
      --stack-name holosphere-jobs --query 'Stacks[0].StackStatus'
    ```
@@ -153,38 +157,47 @@ You need the AWS CLI v2, `gh`, and a copy of this repository.
    count too. With 1, jobs that start together take turns, waiting up to 60 minutes. If
    analytics moves to a larger machine, check that size too.
 
-## 4. Create the deploy role (once, as the administrator)
+## 4. Create the admin stack (once, as the administrator)
 
-This creates two things, and no new users or access keys:
+This creates all 8 roles, plus the logs, dead-letter queue and alerts. It creates no
+users or access keys. One of the roles, **`holosphere-deploy`**, is used for everything
+else in this guide, except the steps marked *as the administrator*. Only the one user or
+role you name can use it, and each session lasts up to an hour. It can manage and check
+only `holosphere-jobs`. It can't change any IAM role or policy, or the admin stack.
 
-- **`holosphere-deploy`**, the role used for everything else in this guide, except the
-  steps marked *as the administrator*. Only the one user or role you name can use it, and
-  each session lasts up to an hour. It can manage and check only `holosphere-jobs`.
-- **`holosphere-jobs-boundary`**, the most that the job, scheduler and alert roles can
-  ever do. The deploy role can't create or change one of those roles without this
-  boundary, and can't change or remove the boundary. It also can't change itself or its
-  own stack.
+### Risks you should know about
 
-**Limits you should know about:**
+1. **Anyone who can edit or start a build can get that job's secrets.** A build runs any
+   commands it's given, using its job role, and that role can read the job's secrets. The
+   deploy role can edit and start all five jobs, so **it can get every secret you've
+   entered**. It can't read them directly, but that doesn't prevent this. **Permissions
+   can't block this while the role can still manage builds.** Anyone who can push to `main`
+   can do the same, because builds run that code. The database URL and API keys also work
+   outside AWS. Treat the `holosphere` profile as if it could read every secret. If you
+   suspect misuse, follow
+   [If the secrets may have leaked](#13-if-the-secrets-may-have-leaked).
+2. **The admin user can still change or read everything**, HoloSphere included. The
+   deploy role only limits work done with the `holosphere` profile. Both profiles use
+   the same access key or sign-in, so **someone who gets that still has admin access**.
+3. **It can run up costs.** The deploy role can start large or long builds, which cost
+   money and use the account's shared build limit. An AWS Budgets alert can warn you,
+   but doesn't stop them.
+4. **It can interfere with the jobs and their alerts.** The deploy role can turn the
+   schedules and no-success alarms off, empty the dead-letter queue and set an alarm's
+   state. It can't change the failed-build rule, the queue's alarm, or who gets alerts.
+   Failed builds still send an email.
+5. **Stored GitHub credentials.** If another project adds GitHub credentials to CodeBuild
+   later, HoloSphere's builds might use them. Run that check from §3 again if you use
+   CodeBuild for anything else.
+6. **There is still one bill for the account.** The `project=holosphere` tag can separate
+   HoloSphere's costs, but only after it's turned on as a cost allocation tag, and only
+   for resources and charges that support tags (§11).
 
-- **The admin user can still change or read everything**, HoloSphere included. The new
-  role only limits work done with the `holosphere` profile. Both profiles use the same
-  access key or sign-in, so **someone who gets that still has admin access**.
-- **The deploy role can't read the secrets directly, but it can still get at them.** It
-  can run its own commands in a build that can read them, or change who may use a job
-  role, even to allow someone outside the account. The boundary limits what a job role
-  can reach: the four secrets and the jobs' own logs, builds, queue and alerts. The
-  database URL and API keys also work outside AWS. Treat the `holosphere` profile as if
-  it could read all four.
-- **It can't enter or replace secrets.** The administrator does that (§5).
-- **A few things reach beyond HoloSphere.** The role can see the names and settings of
-  every log group in Tokyo, but not their contents. Its alert rule could be changed to
-  send other projects' CodeBuild events to the alert topic, and those can include plain
-  environment variables. It can also start large or long builds, which cost money and use
-  the shared build limit.
-- **There is still one bill for the account.** The `project=holosphere` tag can separate
-  HoloSphere's costs, but only after it's turned on as a cost allocation tag, and only
-  for resources and charges that support tags (§11).
+There is no permissions boundary. A boundary limits what someone who can change a role
+can give it. Only the administrator can change these roles, and they could change the
+boundary too, so it would only repeat the roles' own policies.
+
+### Create it
 
 1. **Choose who can use the role.** Normally this is the admin user you just checked.
    This should print `user/` and its name:
@@ -200,42 +213,67 @@ This creates two things, and no new users or access keys:
    include it. If the user is ever deleted and created again, update this stack, because
    the role won't accept the new one.
 
-2. **Create the change set.** Only add `RequireMfa=true` after `DeployerPrincipal` if
-   this is an IAM user with an MFA device. Without one, nobody could use the role.
+2. **Enter the alert address. Keep it private.** Never put it in an issue, PR, commit,
+   chat, file in this repository or saved parameter file, and don't type it into a
+   command. Where an example needs one, write `<alert-email>`. This prompt doesn't show
+   it or save it in your shell history. Don't use `--debug` or `set -x`. If you leave it
+   empty, nobody gets the alerts.
+
+   ```bash
+   printf 'AlertEmail (hidden): '; IFS= read -rs ALERT_EMAIL; echo
+   ```
+
+3. **Create the change set.** Only add `RequireMfa=true` before `AlertEmail` if
+   `DEPLOYER` is an IAM user with an MFA device. Without one, nobody could use the role.
+   While this command runs, other programs on your computer could see the address in its
+   arguments, so use a computer you trust.
 
    ```bash
    aws cloudformation deploy --no-execute-changeset --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role \
-     --template-file infra/aws/deploy-role.yaml \
+     --stack-name holosphere-admin \
+     --template-file infra/aws/admin.yaml \
      --capabilities CAPABILITY_NAMED_IAM --tags project=holosphere \
-     --parameter-overrides DeployerPrincipal="$DEPLOYER"
+     --parameter-overrides DeployerPrincipal="$DEPLOYER" AlertEmail="$ALERT_EMAIL"
+   unset ALERT_EMAIL
    ```
+
+   This creates an empty stack, marked `REVIEW_IN_PROGRESS`, but no resources. It prints
+   the change set's ARN (its full AWS name). Save the ARN:
 
    ```bash
    printf 'Change set ARN: '; IFS= read -r CHANGE_SET
    ```
 
-3. **Review it.** There must be exactly two changes, both `Add`: `JobsBoundary` and
-   `DeployRole`. Check the two parameters, and read the permissions in
-   `deploy-role.yaml`. Don't run it until you agree with all of them.
+4. **Review it, then run it:**
 
    ```bash
    aws cloudformation describe-change-set --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role --change-set-name "$CHANGE_SET" \
+     --stack-name holosphere-admin --change-set-name "$CHANGE_SET" \
      --query '{Status:Status,Parameters:Parameters,Changes:Changes[].ResourceChange.[Action,LogicalResourceId,ResourceType]}'
    ```
 
-4. **Run it:**
+   There must be exactly 19 changes, all `Add`, or 18 without an alert address:
+   - 8 IAM roles and 5 log groups;
+   - 1 each of: queue, alarm, SNS topic, topic policy, EventBridge rule and, with an
+     address, subscription.
+
+   Check the parameters (`AlertEmail` must show only asterisks), and read the permissions
+   in `admin.yaml`. Don't run it until you agree with all of them.
 
    ```bash
    aws cloudformation execute-change-set --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role --change-set-name "$CHANGE_SET"
+     --stack-name holosphere-admin --change-set-name "$CHANGE_SET"
    ```
 
    ```bash
    aws cloudformation wait stack-create-complete --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role && echo OK
+     --stack-name holosphere-admin && echo OK
    ```
+
+   If it fails, use `describe-stack-events` as in §6, but with `--profile "$ADMIN_PROFILE"`
+   and this stack's name. AWS sometimes rejects a new IAM role for a short time after it
+   is created. If that was the only cause, delete the failed stack (`ROLLBACK_COMPLETE`)
+   and try again.
 
 5. **Set up the `holosphere` profile.** It has no keys of its own. It signs in with the
    admin profile, then switches to the role. These commands only change `~/.aws/config`,
@@ -243,7 +281,7 @@ This creates two things, and no new users or access keys:
 
    ```bash
    ROLE_ARN=$(aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role \
+     --stack-name holosphere-admin \
      --query "Stacks[0].Outputs[?OutputKey=='DeployRoleArn'].OutputValue" --output text)
    aws configure set role_arn "$ROLE_ARN" --profile holosphere
    aws configure set source_profile "$ADMIN_PROFILE" --profile holosphere
@@ -252,7 +290,20 @@ This creates two things, and no new users or access keys:
 
    With `RequireMfa=true`, also set `mfa_serial` to the MFA device's ARN.
 
-6. **Check it.** `Account` must be the same as before, and `Arn` must contain
+6. **Confirm the alert subscription.** Open the email from AWS Notifications and confirm
+   it. Until then, no alerts are sent. Then check it. This command doesn't print the
+   address, but SNS shows it to anyone who can read the subscription, so don't share
+   other SNS output. It must print an ARN, not `PendingConfirmation`:
+
+   ```bash
+   TOPIC=$(aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
+     --stack-name holosphere-admin \
+     --query "Stacks[0].Outputs[?OutputKey=='AlertTopicArn'].OutputValue" --output text)
+   aws sns list-subscriptions-by-topic --profile "$ADMIN_PROFILE" \
+     --topic-arn "$TOPIC" --query 'Subscriptions[].SubscriptionArn'
+   ```
+
+7. **Check the new profile.** `Account` must be the same as before, and `Arn` must contain
    `assumed-role/holosphere-deploy/`. **If not, stop.**
 
    ```bash
@@ -269,7 +320,7 @@ export AWS_PROFILE=holosphere AWS_REGION=ap-northeast-1
 The steps marked *as the administrator* use `--profile "$ADMIN_PROFILE"` instead, so set
 that variable again first (§3). If the `holosphere` profile gets `AccessDenied`, **don't
 switch to the admin profile to get past it.** Find the missing permission, review it,
-and have the administrator update `holosphere-deploy-role` with a change set. Console
+and have the administrator update `holosphere-admin` with a change set. Console
 steps use your normal console sign-in, so the role's limits don't apply there.
 
 ## 5. Enter the secrets
@@ -342,15 +393,6 @@ has three separate steps: create it, review it, and run it.
    `.git`, without a username or token. For `AppUrl`, use the production site's origin,
    with no slash at the end.
 
-   **Keep the alert address private.** Never put it in an issue, PR, commit, chat, file
-   in this repository or saved parameter file, and don't type it into a command. Where an
-   example needs one, write `<alert-email>`. The prompt below doesn't show it or save it
-   in your shell history. Don't use `--debug` or `set -x`. While the deploy command runs,
-   other programs on your computer could see the address in its arguments, so use a
-   computer you trust. CloudFormation shows it as `****`, but SNS shows it to anyone who
-   can read the subscription, so don't share that output. If you leave it empty, nobody
-   gets the alerts.
-
    ```bash
    printf 'RepositoryUrl: '; IFS= read -r REPOSITORY_URL
    ```
@@ -360,18 +402,16 @@ has three separate steps: create it, review it, and run it.
    ```
 
    ```bash
-   printf 'AlertEmail (hidden): '; IFS= read -rs ALERT_EMAIL; echo
-   ```
-
-   ```bash
    aws cloudformation deploy --no-execute-changeset \
      --stack-name holosphere-jobs \
      --template-file infra/aws/scheduled-jobs.yaml \
-     --capabilities CAPABILITY_NAMED_IAM --tags project=holosphere \
+     --tags project=holosphere \
      --parameter-overrides RepositoryUrl="$REPOSITORY_URL" \
-       AppUrl="$APP_ORIGIN" AlertEmail="$ALERT_EMAIL"
-   unset ALERT_EMAIL
+       AppUrl="$APP_ORIGIN"
    ```
+
+   Don't add `--capabilities`. This stack has no IAM resources, so CloudFormation refuses
+   a change that adds one.
 
    This doesn't create any resources. It does create the stack itself, empty and marked
    `REVIEW_IN_PROGRESS`. The command prints the change set's ARN (its full AWS name).
@@ -390,12 +430,10 @@ has three separate steps: create it, review it, and run it.
 
    Check that:
    - the status is `CREATE_COMPLETE`, which here means only that the change set is ready;
-   - all five `…ScheduleState` parameters are `DISABLED`, `RepositoryUrl` and `AppUrl` are right, and
-     `AlertEmail` shows only asterisks;
-   - every action is `Add`, and there are no `NoSuccessAlarm` resources;
-   - the list has only log groups, IAM roles, CodeBuild projects, schedules and their
-     group, a queue, an SNS topic with its policy and subscription, an EventBridge rule
-     and one alarm.
+   - all five `…ScheduleState` parameters are `DISABLED`, and `RepositoryUrl` and `AppUrl`
+     are right;
+   - there are exactly 11 changes, all `Add`: 5 CodeBuild projects, 1 schedule group and
+     5 schedules.
 
    If anything is different, don't run it. On a first deployment, you can delete the
    empty stack and start again (`aws cloudformation delete-stack --stack-name holosphere-jobs`).
@@ -420,21 +458,10 @@ has three separate steps: create it, review it, and run it.
      --output table
    ```
 
-   AWS sometimes rejects a new IAM role for a short time after it is created. If that was
-   the only cause, delete the failed stack (`ROLLBACK_COMPLETE`) and deploy again.
+   Delete a failed first deployment (`ROLLBACK_COMPLETE`) before you try again. If a role
+   is rejected, wait a few minutes and check that §4 finished.
 
-4. **Confirm the alert subscription.** Open the email from AWS Notifications and confirm
-   the subscription. Until then, no alerts are sent. Check it:
-
-   ```bash
-   TOPIC=$(aws cloudformation describe-stacks --stack-name holosphere-jobs \
-     --query "Stacks[0].Outputs[?OutputKey=='AlertTopicArn'].OutputValue" --output text)
-   aws sns list-subscriptions-by-topic --topic-arn "$TOPIC" --query 'Subscriptions[].SubscriptionArn'
-   ```
-
-   It must show an ARN, not `PendingConfirmation`.
-
-5. **Test both kinds of alert.** Both commands should send an email. The first goes
+4. **Test both kinds of alert.** Both commands should send an email. The first goes
    through an alarm, which returns to normal by itself. The second starts a build that
    only runs `exit 1`. It doesn't run the job or read any secrets. This tests the rule
    for failed builds:
@@ -531,17 +558,14 @@ in §7 have passed**. These steps are for metrics. For analytics, use
    aws cloudformation deploy --no-execute-changeset \
      --stack-name holosphere-jobs \
      --template-file infra/aws/scheduled-jobs.yaml \
-     --capabilities CAPABILITY_NAMED_IAM --tags project=holosphere \
+     --tags project=holosphere \
      --parameter-overrides MetricsScheduleState=ENABLED
    ```
 
 4. Save the ARN and review the change set as in §6. Only `MetricsScheduleState` should
    change. Expect one `Modify` (`MetricsSchedule`) and one `Add`
    (`MetricsNoSuccessAlarm`). The template must be the version that is deployed now.
-   If it changed, deploy that change first, as a separate change set. CloudFormation
-   hides `AlertEmail`, so it might also list `AlertSubscription` as changed. If it does,
-   don't run the change set until you know why. Replacing the subscription means
-   confirming it again.
+   If it changed, deploy that change first, as a separate change set.
 
 5. Check the account and role again (§4), run the change set, then wait for it to finish:
 
@@ -642,7 +666,9 @@ In an emergency, you can turn the schedule off in the EventBridge Scheduler cons
 Make the same change with a change set as soon as you can. CloudFormation may not notice
 a change made in the console, so check the schedule's actual state afterwards.
 
-## 10. Change a secret
+## 10. Change a secret or a role
+
+### Change a secret
 
 A new value is used from the job's next build. In the console, open the parameter and
 choose **Edit**. In a terminal, use the function from §5 with `--overwrite`. Leave out
@@ -659,6 +685,37 @@ put_secret YOUTUBE_API_KEY --overwrite
 - Then run the job once (§7). Turn off the old value where it was issued. Parameter
   Store keeps old versions, so replacing the value here doesn't disable the old one.
 
+### Change a role or anything else in the admin stack
+
+Only the administrator can do this. The deploy role can't. Review the change to
+`admin.yaml` in a PR, then use the `main` version. Create, review and run the change set
+as in §4, with these differences:
+
+- Leave out `--parameter-overrides` unless a parameter should change. The others keep
+  their values, including the hidden address. CloudFormation hides `AlertEmail`, so it
+  might list `AlertSubscription` as changed. If it does, don't run the change set until
+  you know why. Replacing the subscription means confirming it again.
+- Check that only the roles and resources you meant to change are listed. If a role's
+  `Replacement` isn't `False`, stop. Add `Replacement` to the `ResourceChange` list in
+  the `--query` to see it.
+- Wait for `stack-update-complete` instead of `stack-create-complete`.
+
+**Keep the order right**, because the two stacks share fixed names and neither knows
+about the other:
+
+- **To give a job more access** (such as a new secret): enter the secret, update
+  `holosphere-admin`, then `holosphere-jobs`. Builds always run the latest `main`, so do
+  both updates before releasing a script that needs the new access. If one release
+  changes the templates and the script, turn the job off until both stacks are updated.
+- **To take access away:** first release a script that doesn't need it and update
+  `holosphere-jobs`. Then update `holosphere-admin`, and delete the secret if nothing
+  else uses it.
+- **To rename a job, or add or remove one,** change both templates. Add in
+  `holosphere-admin` first, and remove from it last. `npm test` checks that the two
+  templates match, but not what's deployed.
+
+Run the job once afterwards (§7).
+
 ## 11. Check the cost and the alerts
 
 **Cost:** after the first few runs, and then every month, open **Billing and Cost
@@ -671,9 +728,10 @@ administrator, because the deploy role can't see billing. CodeBuild's **Metrics*
 how long builds take. A monthly AWS Budgets alert is a good idea, but the template
 doesn't create one.
 
-**Change the alert address:** use the hidden prompt from §6, then create a change set with
-only `AlertEmail="$ALERT_EMAIL"`, and run `unset ALERT_EMAIL`. Review and run it as in §6,
-then confirm the new subscription. Check that the old address no longer gets alerts.
+**Change the alert address (as the administrator):** use the hidden prompt from §4. Then
+create a change set for `holosphere-admin` with only `AlertEmail="$ALERT_EMAIL"`, and run
+`unset ALERT_EMAIL`. Review and run it as in §10, then confirm the new subscription.
+Check that the old address no longer gets alerts.
 
 **Failed build:** check its log and fix the cause. Run the job again only if needed. The
 jobs can safely be repeated, but each extra metrics run uses more quota.
@@ -682,8 +740,8 @@ jobs can safely be repeated, but each extra metrics run uses more quota.
 (`SCHEDULE_ARN`, `ERROR_CODE` and `ERROR_MESSAGE`). Reading it doesn't delete it:
 
 ```bash
-QUEUE=$(aws cloudformation describe-stacks --stack-name holosphere-jobs \
-  --query "Stacks[0].Outputs[?OutputKey=='DeadLetterQueueUrl'].OutputValue" --output text)
+QUEUE=$(aws sqs get-queue-url --queue-name holosphere-jobs-dlq \
+  --query QueueUrl --output text)
 aws sqs receive-message --queue-url "$QUEUE" --message-attribute-names All \
   --max-number-of-messages 10
 ```
@@ -700,8 +758,8 @@ aws sqs purge-queue --queue-url "$QUEUE"
 
 1. Move each job back to GitHub (§9), and check that no build is running. If a job
    should stop completely, turn its AWS schedule off and leave its GitHub schedule off.
-2. Check the account and role (§4). **With the `holosphere` profile**, delete the
-   stack, including its logs, unread dead-letter messages and alert subscription:
+2. Save any logs or dead-letter messages you need. Check the account and role (§4).
+   **With the `holosphere` profile**, delete the jobs stack first:
 
    ```bash
    aws cloudformation delete-stack --stack-name holosphere-jobs
@@ -711,26 +769,27 @@ aws sqs purge-queue --queue-url "$QUEUE"
    aws cloudformation wait stack-delete-complete --stack-name holosphere-jobs && echo OK
    ```
 
-3. **As the administrator**, delete the secrets. They aren't part of the stack. Include `GEMINI_API_KEY` if you
-   created it:
+3. **As the administrator**, delete the secrets. They aren't part of either stack.
+   Include `GEMINI_API_KEY` if you created it:
 
    ```bash
    aws ssm delete-parameters --profile "$ADMIN_PROFILE" --names /holosphere/jobs/POSTGRES_URL \
      /holosphere/jobs/YOUTUBE_API_KEY /holosphere/jobs/INGEST_API_KEY
    ```
 
-4. **As the administrator**, delete the deploy role and the boundary, but only after
-   `holosphere-jobs` is gone. The job roles use the boundary, and without the deploy
-   role, only the administrator could clean up the rest:
+4. **As the administrator**, delete the admin stack, but only after `holosphere-jobs` is
+   gone. The projects and schedules use its roles, and CloudFormation won't stop you from
+   deleting them in the wrong order. This deletes all 8 roles, the logs, unread
+   dead-letter messages and the alert subscription:
 
    ```bash
    aws cloudformation delete-stack --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role
+     --stack-name holosphere-admin
    ```
 
    ```bash
    aws cloudformation wait stack-delete-complete --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-deploy-role && echo OK
+     --stack-name holosphere-admin && echo OK
    ```
 
 5. Run `unset AWS_PROFILE`. Remove only the `[profile holosphere]` section from
@@ -749,6 +808,106 @@ aws sqs purge-queue --queue-url "$QUEUE"
 7. Delete any budget you created. If the database URL or keys aren't needed elsewhere,
    turn them off where they were issued.
 
+## 13. If the secrets may have leaked
+
+Do this if someone may have misused the `holosphere` profile, the admin user, a build
+project or `main`. If the deploy role or `main` was misused, **treat every secret you've
+entered as leaked**. Start steps 1 and 2 straight away. Don't wait to finish the
+investigation. Do the AWS steps **as the administrator**, in the console (check the
+account and region), because the deploy role may be what was misused.
+
+1. **Stop further access.**
+   - If the admin user's access key or sign-in may have leaked, **deal with that first**,
+     using one you know is safe. Turn the old access key off, change the password and end
+     its sessions. The admin user's access covers the whole account, so check the other
+     project too.
+   - In IAM, attach the AWS managed policy `AWSDenyAll` to `holosphere-deploy` and all
+     five job roles. This also blocks sessions that have already started, but can take a
+     short time to take effect. It stops the jobs too. Copied job credentials could
+     otherwise keep working until they expire.
+   - Turn off all the schedules in EventBridge Scheduler, then stop running builds. On
+     GitHub, turn off the fallback workflows too. If `main` may be affected, secure the
+     GitHub account and put `main` back to a version you trust **before entering a new
+     secret anywhere**. Vercel and the GitHub jobs run that code too. Don't let that
+     delay turning off the old secrets, even if the site goes down.
+2. **Replace every secret, then turn off the old one.** Blocking AWS access doesn't help
+   here, because a copied secret also works outside AWS.
+   - **`POSTGRES_URL`:** reset the database password at the database provider, and end
+     existing connections. Check for database users you don't know.
+   - **`YOUTUBE_API_KEY`**, and **`GEMINI_API_KEY`** if you entered it: create a new key,
+     then delete the old one.
+   - **`INGEST_API_KEY`:** create a new random value.
+
+   Update every place that uses each value, such as Vercel (then redeploy), GitHub
+   secrets and local files. **Don't enter the new values in Parameter Store until step 4
+   says to.** A changed build could steal them too. The site may be down until Vercel has
+   the new database password.
+3. **Save the evidence and check what happened.** Download the CloudTrail events (see
+   below) and save the build details and logs before deleting anything. Logs are kept for
+   30 days by default, and deleting `holosphere-admin` deletes them. Also check the
+   database for changed or missing data, the database provider's logs, and YouTube and
+   Gemini usage and costs.
+4. **Make AWS safe again.** Check the commits on `main`, and compare both templates with
+   a version you trust. Check that `holosphere-admin` and its roles match `admin.yaml`.
+   Even CloudFormation drift detection can miss some changes, so delete and recreate
+   `holosphere-jobs` (§6) instead of trusting its current projects. You need the
+   administrator for the delete. Then, with every schedule still off, remove `AWSDenyAll`
+   from `holosphere-deploy` only, and recreate the stack. Check the new projects, enter
+   the new secrets (§5), then remove `AWSDenyAll` from the job roles. Test each approved
+   job (§7) before turning its schedule back on (§8). `AWSDenyAll` isn't part of either
+   stack. Detach it from every role before you ever delete `holosphere-admin`, or the
+   deletion will fail.
+
+### What CloudTrail records by default
+
+CloudTrail's **Event history** is on in every account, and viewing it is free. Nobody can
+edit it. It keeps **90 days of management events, separately for each region**. It shows
+who made a call, when, and from which IP address. This guide doesn't create a *trail*,
+which you need to keep events longer. The account may already have one, so check.
+Storing its files in S3 costs money.
+
+| What to check | Where and what to look for |
+| --- | --- |
+| Changed or started builds | Tokyo, `codebuild.amazonaws.com`: `CreateProject`, `UpdateProject`, `StartBuild` |
+| Secrets read or decrypted | Tokyo: `GetParameter` (`ssm.amazonaws.com`; AWS's docs imply this but don't name it, so compare with a normal run) and `Decrypt` (`kms.amazonaws.com`; its encryption context shows which parameter). Normal runs do this too, so look for unexpected times, IP addresses, roles or builds |
+| Changes to stacks or schedules | Tokyo, `cloudformation.amazonaws.com` and `scheduler.amazonaws.com` |
+| Logs read | Tokyo, `logs.amazonaws.com`: `FilterLogEvents`, `GetLogEvents`. We haven't confirmed that Event history includes these, so finding none proves nothing |
+| Who used a role | `sts.amazonaws.com`: `AssumeRole`, in both Tokyo and `us-east-1`. It depends on which STS endpoint was used |
+| Changed roles or policies | **`us-east-1`** (N. Virginia), `iam.amazonaws.com`, because IAM is a global service |
+
+For example, as the administrator:
+
+```bash
+aws cloudtrail lookup-events --profile "$ADMIN_PROFILE" --region ap-northeast-1 \
+  --lookup-attributes AttributeKey=EventName,AttributeValue=UpdateProject \
+  --query 'Events[].[EventTime,Username,EventName]' --output table
+```
+
+Each search uses one filter and one region. Events can take a few minutes to appear. The
+full details may include private information, so don't share them.
+
+**It doesn't record:**
+
+- **Data events**, such as reading messages from the queue. These aren't in Event
+  history. They need a separate trail or event data store, which costs extra.
+- **The commands a build ran, or what it sent elsewhere.** Check the build's log and
+  buildspec, although a build can hide what it does. Don't rely on CloudTrail to show a
+  buildspec that replaced the normal one. This shows who started recent builds, and
+  the buildspec AWS returns for each one. Run it for every project, before deleting
+  `holosphere-jobs`:
+
+  ```bash
+  aws codebuild batch-get-builds --profile "$ADMIN_PROFILE" \
+    --query 'builds[].[id,startTime,initiator,resolvedSourceVersion,source.buildspec]' \
+    --ids $(aws codebuild list-builds-for-project --profile "$ADMIN_PROFILE" \
+      --project-name holosphere-jobs-metrics --max-items 20 \
+      --query 'ids' --output text | grep '^holosphere')
+  ```
+
+- **Any use of a secret outside AWS**, such as a database login, a YouTube or Gemini
+  request, or a call to the site. **Nothing suspicious in CloudTrail doesn't prove that a
+  secret wasn't used.** Check the provider's own logs, and replace the secret anyway.
+
 ## Keep in sync
 
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
@@ -756,5 +915,6 @@ aws sqs purge-queue --queue-url "$QUEUE"
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
 change to the limits or messages in both. The AWS version is stricter in two ways,
 which its header explains. If you change a job's schedule, command or limits, update its
-workflow and the template together. A longer interval, retry time, queue time or time
-limit also needs a longer alarm window.
+workflow and the template together. Job names, secrets and roles must also match between
+`admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
+retry time, queue time or time limit also needs a longer alarm window.

@@ -20,8 +20,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   every schedule is off by default. Metrics and analytics are approved, and so
   is incremental ingest once #308 is fixed. Catch-up and normalize tags are not.
   GitHub Actions still runs metrics and analytics, and the workflow files stay
-  as a fallback. A second template creates a deploy role just for HoloSphere, with
-  no new users or keys, and a permissions boundary for every role it creates.
+  as a fallback. A second template, which only an administrator changes, has every
+  IAM role, the logs, the dead-letter queue and the alerts. Its deploy role can
+  only manage and check the jobs stack, and can't change IAM. There are no new
+  users or keys. Anyone who can edit or start a build can still get that job's
+  secrets, so the guide covers what to do if they leak.
   `docs/AWS_SCHEDULED_JOBS.md` is the operator's guide. `scripts/jobs/` has a
   version of incremental ingest that doesn't depend on GitHub. The workflow still
   has its own copy.
