@@ -44,17 +44,20 @@ const makeVideo = (overrides: Partial<MusicVideo>): MusicVideo => ({
 
 const KEY = songKeyFromTag('フォニイ');
 
+/** No alternate spellings. */
+const same = (key: string) => key;
+
 describe('collectSongHub', () => {
   it('returns null for a key no video carries (the 404 signal)', () => {
     const videos = [makeVideo({})];
-    expect(collectSongHub(videos, STOPLIST, songKeyFromTag('存在しない曲'))).toBeNull();
+    expect(collectSongHub(videos, STOPLIST, songKeyFromTag('存在しない曲'), same)).toBeNull();
   });
 
   it('returns null for a stoplisted tag key — same predicate as the catalog grouping', () => {
     // A video IS tagged `singing_stream`, but the stoplist removes it from
     // songTagsOf, so `/songs/singing_stream` must 404 rather than group.
     const videos = [makeVideo({ tags: ['cover', 'singing_stream'] })];
-    expect(collectSongHub(videos, STOPLIST, songKeyFromTag('singing_stream'))).toBeNull();
+    expect(collectSongHub(videos, STOPLIST, songKeyFromTag('singing_stream'), same)).toBeNull();
   });
 
   it('collects only the videos whose song tag matches the key, canonically', () => {
@@ -62,7 +65,7 @@ describe('collectSongHub', () => {
     // NFKC width-folding: the half-width spelling canonicalizes to the same key.
     const widthVariant = makeVideo({ id: 'match002', tags: ['cover', 'ﾌｫﾆｲ'] });
     const other = makeVideo({ id: 'other001', tags: ['cover', 'ビビデバ'] });
-    const hub = collectSongHub([match, widthVariant, other], STOPLIST, KEY);
+    const hub = collectSongHub([match, widthVariant, other], STOPLIST, KEY, same);
     expect(hub?.covers.map((v) => v.id).sort()).toEqual(['match001', 'match002']);
   });
 
@@ -74,14 +77,14 @@ describe('collectSongHub', () => {
       tags: ['original', 'フォニイ'],
       startedAt: '2021-05-01T00:00:00.000Z',
     });
-    const hub = collectSongHub([coverLate, original, coverEarly], STOPLIST, KEY);
+    const hub = collectSongHub([coverLate, original, coverEarly], STOPLIST, KEY, same);
     expect(hub?.originals.map((v) => v.id)).toEqual(['orig0001']);
     expect(hub?.covers.map((v) => v.id)).toEqual(['c-early', 'c-late']);
   });
 
   it('treats cover ∩ original as an original (ruling D8)', () => {
     const both = makeVideo({ id: 'both0001', tags: ['cover', 'original', 'フォニイ'] });
-    const hub = collectSongHub([both], STOPLIST, KEY);
+    const hub = collectSongHub([both], STOPLIST, KEY, same);
     expect(hub?.originals.map((v) => v.id)).toEqual(['both0001']);
     expect(hub?.covers).toEqual([]);
   });
@@ -97,7 +100,7 @@ describe('collectSongHub', () => {
       tags: ['original', 'フォニイ'],
       startedAt: '2020-02-01T00:00:00.000Z',
     });
-    const hub = collectSongHub([origLate, origEarly], STOPLIST, KEY);
+    const hub = collectSongHub([origLate, origEarly], STOPLIST, KEY, same);
     expect(hub?.originals.map((v) => v.id)).toEqual(['o-early', 'o-late']);
   });
 
@@ -120,7 +123,7 @@ describe('collectSongHub', () => {
           startedAt: '2022-01-01T00:00:00.000Z',
         }),
       ];
-      expect(collectSongHub(videos, STOPLIST, KEY)?.displayName).toBe('フォニイ');
+      expect(collectSongHub(videos, STOPLIST, KEY, same)?.displayName).toBe('フォニイ');
     });
 
     it('breaks a frequency tie toward the chronologically first spelling', () => {
@@ -136,7 +139,7 @@ describe('collectSongHub', () => {
           startedAt: '2020-01-01T00:00:00.000Z',
         }),
       ];
-      expect(collectSongHub(videos, STOPLIST, KEY)?.displayName).toBe('ﾌｫﾆｲ');
+      expect(collectSongHub(videos, STOPLIST, KEY, same)?.displayName).toBe('ﾌｫﾆｲ');
     });
   });
 
@@ -148,12 +151,12 @@ describe('collectSongHub', () => {
         hostId: 'pekora',
         participantIds: ['pekora', 'suisei'],
       });
-      expect(collectSongHub([solo, collab], STOPLIST, KEY)?.talentCount).toBe(2);
+      expect(collectSongHub([solo, collab], STOPLIST, KEY, same)?.talentCount).toBe(2);
     });
 
     it('counts a host missing from participantIds exactly once', () => {
       const odd = makeVideo({ id: 'a0000001', hostId: 'pekora', participantIds: ['suisei'] });
-      expect(collectSongHub([odd], STOPLIST, KEY)?.talentCount).toBe(2);
+      expect(collectSongHub([odd], STOPLIST, KEY, same)?.talentCount).toBe(2);
     });
   });
 });

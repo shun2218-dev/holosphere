@@ -11,6 +11,46 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **Known spellings of a song are now grouped as one song** (#308). Before, a
+  song page redirected from an alternate spelling but left out videos tagged with
+  it, and wasn't found when no video used the official name. Home, search, video
+  cards, talents' music pages and the nightly `music_songs` and `music_rankings`
+  now use the same rule (`src/domain/song/song-tags.ts`). A video or person counts
+  once, and a known alternate spelling shows under the official name. A known
+  spelling without a hyphen also matches with extra spaces (`Odo Rupu`). A song key
+  can't tell a space from a hyphen, so `Odo-Rupu` matches too. A known spelling
+  with a hyphen needs it, or a space, in the same place: `Kyu kurarin` matches
+  `Kyu-kurarin`, but `Kyu-kura rin` doesn't. Unknown spellings are still separate
+  songs.
+- **A search on `/music` or a talent's music page now finds a song's videos
+  whichever spelling they use** (#308). The video list and the filter counts now
+  include every video of the songs that match. Typed text can match part of any
+  spelling a song's videos use. If it's a known spelling, it also finds the song
+  with that official name, but not songs whose names only contain it: `IDOL` finds
+  アイドル, not 王道アイドル. Before, the song match included those too. Text with a
+  hyphen at either end (`love-`) matches only whole song names. Titles, tags and
+  names still match as typed, and the filters still apply.
+- **The "Passed down" board on `/music` is now built from the music catalog**
+  (#308). A song whose spellings were stored separately could be missing from the
+  stored top rows. Candidates are still chosen by videos, then people, then
+  key. But the database and the page can sort keys differently, so when songs are
+  equal on the first two, a different one may be chosen.
+
+`/music/songs` and Home's song total still come from `music_songs`, a nightly
+snapshot. **New videos, under any spelling, aren't counted there until the next
+run**, so those numbers can differ from the song pages, and a new song can be
+missing. Rows that still have an old key are the exception. Until the next run,
+they are replaced with the song page's numbers, and only then does `/music/songs`
+read the catalog.
+
+The rising boards are nightly too. If any of a song's stored rows is under an
+alternate spelling, the song is left out until the next run, even if its gain was
+right. Today's tags can't show which videos that gain covered. Until then, a song
+stored only under its official name can still show a gain that is too high or too
+low, and a song can be missing from the stored top rows. There is no migration.
+
 ## [1.20.1] - 2026-11-30
 
 **Unknown URLs return 404 again.** There are no migrations.

@@ -4,10 +4,11 @@
  * of the song-hub route `/[lang]/music/songs/[songKey]`.
  *
  * The key is a *canonical form*, not the original spelling: NFKC + lower-case
- * with whitespace/hyphen runs folded to a single `-`. Matching is always
- * canonical-vs-canonical (`songKeyFromTag(tag) === key`), and the display name
- * comes from the actual tag spelling on the videos — so the key can be lossy
- * about case/width without ever showing a mangled title.
+ * with whitespace/hyphen runs folded to a single `-`. To match a tag to a song,
+ * use `songOf`/`songsOf` (`song-tags.ts`), which also resolve known spellings:
+ * comparing keys alone misses them. The display name is the official name, or a
+ * tag spelling from the videos, so the key can be lossy about case/width without
+ * ever showing a mangled title.
  *
  * ⚠️ COMPATIBILITY: these keys become public URLs (the song hub is an SEO
  * landing page). Any change to the normalization below breaks every previously
@@ -44,9 +45,4 @@ export function tagFromSongKey(rawSegment: string): string | null {
   }
   const key = songKeyFromTag(decoded);
   return key === '' ? null : key;
-}
-
-/** Does this tag belong to the hub identified by `key`? */
-export function matchesSongKey(tag: string, key: string): boolean {
-  return songKeyFromTag(tag) === key;
 }

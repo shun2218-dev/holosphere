@@ -8,10 +8,10 @@
  * a song, talents appear in posting order, never by views.
  */
 
-import { isShorts, type MusicVideo, songTagsOf } from '../video/music';
+import { isShorts, type MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
-import { songKeyFromTag } from './song-key';
 import { chronoCompare } from './song-lineage';
+import type { CanonicalTag, SongGroup } from './song-tags';
 
 export interface StageArt {
   videoId: string;
@@ -59,41 +59,28 @@ export function pickSongArt(
 
 /** The songs the most talents have performed. Needs at least two talents. */
 export function buildStageSongs(
-  videos: readonly MusicVideo[],
+  groups: ReadonlyMap<string, SongGroup>,
   stoplist: ReadonlySet<string>,
   limit: number,
+  canonicalTag: CanonicalTag,
 ): StageSong[] {
-  const groups = new Map<string, { videos: Set<string>; talents: Set<string> }>();
-  for (const video of videos) {
-    for (const tag of songTagsOf(video, stoplist)) {
-      const key = songKeyFromTag(tag);
-      if (key === '') continue;
-      let group = groups.get(key);
-      if (!group) {
-        group = { videos: new Set(), talents: new Set() };
-        groups.set(key, group);
-      }
-      group.videos.add(video.id);
-      group.talents.add(video.hostId);
-      for (const id of video.participantIds) group.talents.add(id);
-    }
-  }
-
   return [...groups]
     .filter(([, group]) => group.talents.size >= 2)
     .sort(
       ([keyA, a], [keyB, b]) =>
-        b.talents.size - a.talents.size || b.videos.size - a.videos.size || (keyA < keyB ? -1 : 1),
+        b.talents.size - a.talents.size ||
+        b.videos.length - a.videos.length ||
+        (keyA < keyB ? -1 : 1),
     )
     .slice(0, limit)
     .flatMap(([songKey, group]) => {
-      const hub = collectSongHub(videos, stoplist, songKey);
+      const hub = collectSongHub(group.videos, stoplist, songKey, canonicalTag);
       if (!hub) return [];
       return [
         {
           songKey,
           displayName: hub.displayName,
-          videoCount: group.videos.size,
+          videoCount: group.videos.length,
           talentCount: hub.talentCount,
           art: pickSongArt([...hub.originals, ...hub.covers]),
         },

@@ -457,7 +457,7 @@ export const talentGrowth = pgTable('talent_growth', {
  * basis the future "same-song" hub and the rising boards read instead of re-grouping the whole
  * `cover`/`original` slice on every request (ARCHITECTURE §3, ruling D2). The nightly analytics job
  * (`src/scripts/refresh-analytics.ts`) groups the music slice with the **same #01 predicate** the
- * catalog uses (`songTagsOf` / `songKeyFromTag`, so the two never drift) and UPSERTs one row per key.
+ * catalog uses (`songsOf`, so the two never drift) and UPSERTs one row per key.
  * The pure grouping (incl. the cover∩original single-count and the display-name tie-break) lives in
  * the unit-tested `_music.ts`. **Zero YouTube API cost**: it reads only `streams` + `video_stats`.
  *

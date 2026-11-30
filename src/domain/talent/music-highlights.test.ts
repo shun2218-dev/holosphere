@@ -110,7 +110,7 @@ describe('buildMusicHighlights', () => {
       // What the music page itself does with the URL this filter becomes.
       const query = new URL(musicHrefAt('https://x.test/music', songsFilter)).searchParams;
       const { filter } = parseMusicSearchParams(Object.fromEntries(query));
-      expect(filterMusicItems(videos, filter, []).some((v) => !isDance(v))).toBe(true);
+      expect(filterMusicItems(videos, filter, [], new Set()).some((v) => !isDance(v))).toBe(true);
     }
   });
 

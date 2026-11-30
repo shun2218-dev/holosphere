@@ -79,7 +79,7 @@ async function resolveSongHub(rawSongKey: string): Promise<{
     seriesTags: KNOWN_SERIES.map((series) => series.canonical),
   });
 
-  const hub = collectSongHub(catalog.videos, stoplist, key);
+  const hub = collectSongHub(catalog.videos, stoplist, key, canonicalTagForSongKey);
   if (!hub) return null;
   return { key, requestedKey, hub, roster, statsAsOf: catalog.statsAsOf };
 }

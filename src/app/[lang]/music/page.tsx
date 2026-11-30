@@ -12,15 +12,17 @@ import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCa
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
-import { getMostCoveredSongs, getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
-import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
+import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub } from '@/domain/song/song-hub';
 import { pioneerOf } from '@/domain/song/song-lineage';
-import { buildPassedDownRows } from '@/domain/song/song-ranking';
-import { searchSongKeys, videosOfSongs } from '@/domain/song/song-search';
+import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking';
+import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { pickSongArt } from '@/domain/song/song-stage';
+import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
+import { currentRisingSongs } from '@/domain/song/stored-songs';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { filterTalents, groupTalentsByBranch } from '@/domain/talent/talent-directory';
 import { talentPath } from '@/domain/talent/talent-url';
@@ -138,30 +140,22 @@ async function MusicCatalog({
 }) {
   const { filter, page } = parseMusicSearchParams(await searchParams);
 
-  // Cached (`use cache`) reads: the whole-slice catalog + roster, plus the two nightly-derived
-  // discovery boards (#159) — the rising snapshot and the most-covered songs. All read the DB only.
-  const [catalog, roster, rankings, coveredSongs] = await Promise.all([
+  // Cached (`use cache`) reads: the whole-slice catalog + roster, plus the nightly rising snapshot
+  // (#159). The passed-down board is built from the catalog. All read the DB only.
+  const [catalog, roster, rankings] = await Promise.all([
     getMusicCatalog(),
     getTalents(),
-    // The boards show only without a search, and these rows are large.
+    // The boards show only without a search.
     filter.q ? null : getMusicRankings(),
-    filter.q ? [] : getMostCoveredSongs(),
   ]);
 
   // Dance covers (踊ってみた) carry the ambiguous `cover` category tag but are neither
   // 歌ってみた nor オリジナル曲, so they are excluded from the catalog grid + facet counts
   // (issue #185). Applied HERE, not inside `filterMusicItems`, because the song hub shares
-  // that helper and must keep dance versions (with a 踊ってみた label). The full slice still
-  // feeds `coverCounts` + the nightly discovery boards below, so the "see other covers (N)"
-  // figure stays consistent with the hub.
+  // that helper and must keep dance versions (with a 踊ってみた label). `songGroups` below
+  // still uses the full slice, so the "see other covers (N)" figure and the passed-down board
+  // stay consistent with the hub.
   const catalogVideos = catalog.videos.filter((video) => !isDance(video));
-
-  // Filter/counts use the RAW roster: `filterMusicItems` searches both `name`
-  // and `nameJp` itself, so pre-localizing here would only *lose* the romanized
-  // name from ja-locale search. Display names are localized per card below.
-  const filtered = filterMusicItems(catalogVideos, filter, roster);
-  const counts = buildFacetCounts(catalogVideos, filter, roster);
-  const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
   // Song-name tags = tags minus the stoplist (categories + format markers +
   // series + talent names). `KNOWN_SERIES` names are composed HERE — the domain
@@ -172,24 +166,28 @@ async function MusicCatalog({
     seriesTags: KNOWN_SERIES.map((series) => series.canonical),
   });
 
-  // Catalog-wide cover count per canonical song key (self included) — the (N)
-  // behind "see other covers". Built over the *whole* slice, not the current
-  // filter, so the count is stable across views.
-  const coverCounts = coverCountsBySongKey(catalog.videos, stoplist);
+  // Every song in the *whole* slice, not the current filter, so the (N) behind
+  // "see other covers" (self included) is stable across views. Search and the
+  // passed-down board use it too, so the catalog is grouped only once.
+  const songGroups = groupSongs(catalog.videos, stoplist, canonicalTagForSongKey);
+  const matchedKeys = searchSongKeys(filter.q, songGroups, canonicalTagForSongKey);
+  const songVideoIds = videoIdsOfSongs(songGroups, matchedKeys);
+
+  // Filter/counts use the RAW roster: `filterMusicItems` searches both `name`
+  // and `nameJp` itself, so pre-localizing here would only *lose* the romanized
+  // name from ja-locale search. Display names are localized per card below.
+  const filtered = filterMusicItems(catalogVideos, filter, roster, songVideoIds);
+  const counts = buildFacetCounts(catalogVideos, filter, roster, songVideoIds);
+  const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
   const number = new Intl.NumberFormat(locale);
 
   // The songs and talents this search is about. They ignore the filters: they
   // answer "what is this", and the video list below answers "which videos".
-  const matchedKeys = searchSongKeys(filter.q, coverCounts, {
-    limit: SONG_MATCHES,
-    canonicalKey: canonicalTagForSongKey,
-  });
-  // Narrow the catalog once, instead of scanning all of it for every song.
-  const matchedVideos = videosOfSongs(catalog.videos, stoplist, matchedKeys);
-  const songMatches = matchedKeys.flatMap((key) => {
-    const hub = collectSongHub(matchedVideos, stoplist, key);
+  const songMatches = matchedKeys.slice(0, SONG_MATCHES).flatMap((key) => {
+    const videos = songGroups.get(key)?.videos ?? [];
+    const hub = collectSongHub(videos, stoplist, key, canonicalTagForSongKey);
     return hub ? [{ key, hub }] : [];
   });
   const [topMatch, ...otherMatches] = songMatches;
@@ -233,7 +231,7 @@ async function MusicCatalog({
   const now = new Date();
   const cards: VideoCardData[] = items.map((video) => {
     const talent = talentsById.get(video.hostId);
-    const songKey = primarySongKeyOf(video, stoplist);
+    const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
     return {
       id: video.id,
       title: video.title,
@@ -246,7 +244,7 @@ async function MusicCatalog({
       durationMin: video.durationMin,
       viewCount: video.viewCount,
       songKey,
-      coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
+      coverCount: songKey ? (songGroups.get(songKey)?.videos.length ?? 0) : 0,
       // A view milestone would only repeat the view count on the card.
       badges: anniversaryBadges(video, now).filter((badge) => badge.kind === 'anniversary'),
     };
@@ -290,7 +288,10 @@ async function MusicCatalog({
   // Now Rising: Music (#159) — the top rising songs by recent view growth, each linking to its hub
   // (play is hub → version, within 3 taps). Metric + provenance notes are localized here so the card
   // stays a thin renderer; the "since tracking began" note carries the young-history caveat.
-  const risingRows: SongRankingRow[] = (rankings?.rising7d ?? [])
+  const risingRows: SongRankingRow[] = currentRisingSongs(
+    rankings?.rising7d ?? [],
+    canonicalTagForSongKey,
+  )
     .slice(0, RISING_BOARD_SIZE)
     .map((entry) => ({
       songKey: entry.songKey,
@@ -317,13 +318,8 @@ async function MusicCatalog({
   // sample size (N versions · M singers). M counts everyone who took part, like the song pages, and
   // "+N more" is the rest of that same number.
   const passedRows: SongRankingRow[] = buildPassedDownRows(
-    coveredSongs.map((song) => ({
-      songKey: song.songKey,
-      displayName: song.displayName,
-      videoCount: song.videoCount,
-      talentCount: song.talentCount,
-      versions: song.videos.map((video) => ({ hostId: video.hostId, startedAt: video.startedAt })),
-    })),
+    // Shown on every page without a search, like the rising songs.
+    filter.q ? [] : passedDownSongs(songGroups, stoplist, canonicalTagForSongKey),
   ).map((row) => {
     const visible = row.singerIds.slice(0, MAX_VISIBLE_SINGERS);
     const shown = visible

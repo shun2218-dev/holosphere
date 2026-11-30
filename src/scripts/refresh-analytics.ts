@@ -91,7 +91,7 @@ import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
 import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
 import { buildSongTagStoplist, MUSIC_SLICE_CATEGORIES } from '@/domain/video/music';
-import { KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 
 import {
   accumulateActivityHeatmap,
@@ -1235,7 +1235,7 @@ async function main(): Promise<void> {
       seriesTags: KNOWN_SERIES.map((series) => series.canonical),
     });
     const musicVideos = await fetchMusicInputs(db);
-    const songs = groupMusicSongs(musicVideos, stoplist);
+    const songs = groupMusicSongs(musicVideos, stoplist, canonicalTagForSongKey);
     const songRows = songs.map((song) => ({
       songKey: song.songKey,
       displayName: song.displayName,
