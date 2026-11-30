@@ -10,7 +10,7 @@ import { cn } from '@/utils/cn';
 
 /**
  * The `/talents` directory's controls (epic #222, issue #224): a name search and
- * the branch chips. A pure Server Component with **zero client JS** — the search
+ * the branch chips. A Server Component with no client code of its own: the search
  * is a plain `GET` form and every chip is a real `<Link>`, so the URL stays the
  * single source of truth and back/forward and shared links just work. Same
  * grammar and the same trade-offs as the music catalog's controls.

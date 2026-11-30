@@ -42,16 +42,11 @@ const GUTTER = 'px-5 md:px-10';
 const GRID =
   'grid grid-cols-3 gap-x-0.5 gap-y-[18px] sm:grid-cols-4 sm:gap-x-1 sm:gap-y-8 lg:grid-cols-6';
 
-/**
- * Lets this page wait for its search params, so the list is in the HTML itself.
- * Next streams anything under `<Suspense>` into a hidden element that a script then
- * shows, so with JS off the search and the list would never appear.
- */
-export const unstable_instant = false;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 interface PageProps {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: SearchParams;
 }
 
 /**
@@ -84,15 +79,15 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  * Talents section was missing: before this, a talent's detail page was only
  * reachable by drilling in from a dashboard board.
  *
- * A Server Component: only the pictures use client JS, to replace one that fails.
+ * A Server Component. The pictures are client components, to replace one that fails.
  * The search is a `GET` form and the branches are `<Link>`s, so `?q=`/`?branch=`
  * in the URL is the only view state (shareable, back-button-correct). Data is the
  * single cached `getTalents()` read the rest of the app already shares — no new
  * query, no request-path fetching.
  *
- * Rendering: the list isn't under `<Suspense>`, so it works with JS off (see
- * `unstable_instant` above). The cost is that nothing is prerendered: the page
- * waits for the cached read. The other two views still stream.
+ * Rendering: everything that reads the search params is under `<Suspense>`, so the
+ * rest is prerendered. That includes the view links, but not which one is selected.
+ * The heading and the backdrop depend on the view, so they stream with the content.
  *
  * **No-shaming:** the default presentation groups talents by branch and orders
  * them by generation and debut date. Nothing there is sorted by a metric, and
@@ -109,34 +104,84 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  * routes 308 here.
  */
 export default async function TalentsDirectoryPage({ params, searchParams }: PageProps) {
-  const [{ lang }, sp] = await Promise.all([params, searchParams]);
+  const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  const view = parseTalentView(sp.view);
 
   return (
     <main className="flex w-full flex-1 flex-col text-ink">
       <div className="mx-auto w-full max-w-[1280px] px-5 pt-1.5 md:px-10 md:pt-7">
-        <ViewSwitch locale={locale} dict={dict} active={view} />
-      </div>
-      {view === 'roster' ? (
-        <>
-          <Backdrop art={[TALENTS_BACKDROP]} />
-          <h1 className="sr-only">{dict.talents.heading}</h1>
-          <TalentDirectory locale={locale} dict={dict} filter={parseTalentSearchParams(sp)} />
-        </>
-      ) : (
-        <Suspense fallback={<div className="h-64" aria-busy="true" />}>
-          <PageContainer as="div" gap="md">
-            {view === 'collab' ? <CollabView locale={locale} /> : <ActivityView locale={locale} />}
-          </PageContainer>
+        <Suspense fallback={<ViewSwitch locale={locale} dict={dict} />}>
+          <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
         </Suspense>
-      )}
+      </div>
+      {/* Empty, to suit every view, and a full screen tall, so the scrollbar doesn't come and go. */}
+      <Suspense fallback={<div className="min-h-dvh" aria-busy="true" />}>
+        <SelectedView locale={locale} dict={dict} searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }
 
-/** The presentation picker — `<Link>`s, so switching views stays zero-JS and shareable. */
+interface ViewProps {
+  locale: Locale;
+  dict: Dictionary;
+  searchParams: SearchParams;
+}
+
+async function SelectedViewSwitch({ locale, dict, searchParams }: ViewProps) {
+  const { view } = await searchParams;
+  return <ViewSwitch locale={locale} dict={dict} active={parseTalentView(view)} />;
+}
+
+async function SelectedView({ locale, dict, searchParams }: ViewProps) {
+  const sp = await searchParams;
+  const view = parseTalentView(sp.view);
+
+  if (view !== 'roster') {
+    return (
+      <PageContainer as="div" gap="md">
+        {view === 'collab' ? <CollabView locale={locale} /> : <ActivityView locale={locale} />}
+      </PageContainer>
+    );
+  }
+  return (
+    <>
+      <Backdrop art={[TALENTS_BACKDROP]} />
+      <h1 className="sr-only">{dict.talents.heading}</h1>
+      <Suspense fallback={<DirectoryFallback />}>
+        <TalentDirectory locale={locale} dict={dict} filter={parseTalentSearchParams(sp)} />
+      </Suspense>
+    </>
+  );
+}
+
+/** The same heights as the search, the branches and the first heading, then the first pictures. */
+function DirectoryFallback() {
+  return (
+    <div className="mx-auto min-h-dvh w-full max-w-[1280px]" aria-busy="true">
+      <div className={cn(GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}>
+        <div className="h-[61px] border-accent border-b-2 md:h-[100px]" />
+        <div className="mt-3 h-11" />
+      </div>
+      <div className="h-[48px] md:h-[63px]" />
+      <div className={GRID}>
+        {Array.from({ length: EAGER_PICTURES }, (_, index) => `picture-${index}`).map((id) => (
+          <div
+            key={id}
+            className="aspect-square animate-pulse bg-surface motion-reduce:animate-none sm:aspect-[3/4]"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The presentation picker: `<Link>`s, so each view has a URL to share. Without
+ * `active` it's the prerendered version. That one has no test IDs, because both
+ * versions are in the page for a moment while the real one streams in.
+ */
 function ViewSwitch({
   locale,
   dict,
@@ -144,20 +189,20 @@ function ViewSwitch({
 }: {
   locale: Locale;
   dict: Dictionary;
-  active: TalentView;
+  active?: TalentView;
 }) {
   return (
     <nav
       aria-label={dict.talents.viewSwitchAria}
       className="flex flex-wrap gap-x-6"
-      data-testid="talent-view-switch"
+      data-testid={active && 'talent-view-switch'}
     >
       {TALENT_VIEWS.map((view) => (
         <Link
           key={view}
           href={talentViewHref(locale, view)}
           aria-current={view === active ? 'true' : undefined}
-          data-testid={`talent-view-${view}`}
+          data-testid={active && `talent-view-${view}`}
           className={cn(
             // The padding makes 「一覧」 wide enough to tap, without widening the gaps.
             '-mx-1.5 inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus',

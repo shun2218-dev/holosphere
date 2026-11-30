@@ -41,9 +41,7 @@ Key configuration facts:
 
 - `next.config.ts` enables **`cacheComponents: true`** — i.e. the `use cache`
   directive + Partial Prerendering (PPR). The `runtime` route-segment config is
-  **not allowed** under Cache Components. `/talents` is the exception to PPR: it
-  sets `unstable_instant = false` and renders on each request, from cached reads,
-  so its list works with JS off (`docs/UI_SPEC.md` §1.2).
+  **not allowed** under Cache Components.
 - `next.config.ts` also sends unknown URLs to a 404 (#316). An `afterFiles` rewrite
   sends any first segment that is not a locale or `_next` to `/en/missing`, if the
   proxy didn't already redirect it (`/xx` goes to `/en/xx` or `/ja/xx`) and unless it is a real

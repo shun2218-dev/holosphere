@@ -56,7 +56,7 @@ views. It only reads cached queries, so it still prerenders.
 - `/talents` — the roster **directory**: a picture of each talent, grouped by
   branch, with a name search and branch links. The pictures come from a reviewed
   list (`docs/UI_SPEC.md` §1.2). Like the music catalog the URL is the single source
-  of truth (`?q=` `?branch=`), so filtering is zero-JS and shareable. Ordering is
+  of truth (`?q=` `?branch=`), so a filtered list can be shared. Ordering is
   editorial (branch → generation → debut) and carries no metric.
 - `/talents?view=collab` — the collaboration orbit + activity timeline, built
   from the full dataset (`getDataset()`).
