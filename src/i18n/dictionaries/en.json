@@ -402,6 +402,7 @@
     "streamOther": "{count} streams",
     "counted": "Only streams with public views, likes and comments are counted.",
     "minSampleNote": "Tags with fewer than {min} of these streams aren't included.",
+    "namesNote": "Tags known to be talents' names aren't included.",
     "dataAsOf": "As of {date}",
     "separator": ", "
   },

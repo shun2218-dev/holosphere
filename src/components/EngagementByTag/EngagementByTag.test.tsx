@@ -61,22 +61,26 @@ describe('<EngagementByTag />', () => {
     expect(screen.getByRole('heading')).toHaveTextContent(new RegExp(`^${inEnglish}$`));
   });
 
-  it('explains the numbers: the formula, the streams counted, the minimum and the date', () => {
+  it('explains the numbers: the formula, the streams counted, the minimum, the names and the date', () => {
     const { unmount } = show();
     expect(screen.getByText(/「（高評価＋コメント）÷再生数」の中央値/)).toBeInTheDocument();
     const notes = screen.getByTestId('engagement-notes');
-    expect(notes).toHaveTextContent('5配信未満のタグは除いています。2026年10月25日時点');
+    expect(notes).toHaveTextContent(
+      '5配信未満のタグは除いています。タレント名だと分かっているタグは除いています。2026年10月25日時点',
+    );
     expect(notes).toHaveTextContent('再生数、高評価、コメント数がそろっている配信だけ');
     unmount();
     show(english);
     expect(screen.getByTestId('engagement-notes')).toHaveTextContent(
-      "Tags with fewer than 5 of these streams aren't included. As of Oct 25, 2026",
+      "Tags with fewer than 5 of these streams aren't included. Tags known to be talents' names aren't included. As of Oct 25, 2026",
     );
   });
 
   it('leaves out a minimum or a date it doesn’t know', () => {
     show({ minSampleSize: 0, computedAt: null });
-    expect(screen.getByTestId('engagement-notes').textContent).toBe(ja.engagementByTag.counted);
+    expect(screen.getByTestId('engagement-notes').textContent).toBe(
+      ja.engagementByTag.counted + ja.engagementByTag.namesNote,
+    );
   });
 
   it('never calls the tags games', () => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { TALENT_NAME_TAGS } from '@/data/talent-name-tags';
+
 import {
   type ActivityHeatmapPayload,
   activityHeatmapFromSnapshot,
@@ -31,8 +33,8 @@ const heatmapPayload = (grid: number[][]): ActivityHeatmapPayload => ({
 
 describe('topEngagementTags', () => {
   it('has no tags without a payload, or when the payload has none', () => {
-    expect(topEngagementTags(null)).toEqual({ tags: [], minSampleSize: 0 });
-    expect(topEngagementTags(tagPayload([], 5))).toEqual({ tags: [], minSampleSize: 5 });
+    expect(topEngagementTags(null, [])).toEqual({ tags: [], minSampleSize: 0 });
+    expect(topEngagementTags(tagPayload([], 5), [])).toEqual({ tags: [], minSampleSize: 5 });
   });
 
   it('keeps the order and the values of the payload', () => {
@@ -41,7 +43,7 @@ describe('topEngagementTags', () => {
       { tag: 'Karaoke', medianDensity: 0.04, sampleSize: 30 },
       { tag: 'Chatting', medianDensity: 0.01, sampleSize: 8 },
     ];
-    expect(topEngagementTags(tagPayload(tags))).toEqual({ tags, minSampleSize: 5 });
+    expect(topEngagementTags(tagPayload(tags), [])).toEqual({ tags, minSampleSize: 5 });
   });
 
   it('keeps 20 tags unless told otherwise', () => {
@@ -50,8 +52,57 @@ describe('topEngagementTags', () => {
       medianDensity: (30 - i) / 1000,
       sampleSize: 10,
     }));
-    expect(topEngagementTags(tagPayload(tags)).tags).toEqual(tags.slice(0, 20));
-    expect(topEngagementTags(tagPayload(tags), { limit: 5 }).tags).toEqual(tags.slice(0, 5));
+    expect(topEngagementTags(tagPayload(tags), []).tags).toEqual(tags.slice(0, 20));
+    expect(topEngagementTags(tagPayload(tags), [], { limit: 5 }).tags).toEqual(tags.slice(0, 5));
+  });
+
+  describe('with the names of talents', () => {
+    const left = (tags: string[], limit?: number) =>
+      topEngagementTags(
+        tagPayload(tags.map((tag) => ({ tag, medianDensity: 0.1, sampleSize: 5 }))),
+        TALENT_NAME_TAGS,
+        { limit },
+      ).tags.map(({ tag }) => tag);
+
+    it.each([
+      ['an English full name', 'Anya Melfissa'],
+      ['a Japanese full name', 'アーニャ・メルフィッサ'],
+      ['a full name of one word', 'IRyS'],
+      ['a reviewed short name', 'Anya'],
+      ['upper case', 'ANYA'],
+      ['full-width letters', 'Ａｎｙａ'],
+      ['half-width katakana', 'ｱｰﾆｬ･ﾒﾙﾌｨｯｻ'],
+      ['spaces around it', ' Tokino Sora '],
+    ])('leaves out %s', (_, tag) => {
+      expect(left(['Okami', tag])).toEqual(['Okami']);
+    });
+
+    // `Anya` is in each list to check that the names were applied.
+    it.each([
+      ['given names', ['Sora', 'Flare', 'Nova', 'Iris', 'Ao', 'Coco']],
+      ['a full name that is also a character', ['Roboco']],
+      ['works and characters with similar names', ['Okami', 'Anya Forger', 'アーニャ']],
+      ['tags that only contain a name', ['Anya Melfissa 3D', 'Anyaland', 'Tokino Sora Live']],
+      ['parts of a name', ['Melfissa', 'Tokino', 'すいせい']],
+    ])('keeps %s', (_, tags) => {
+      expect(left(['Anya', ...tags])).toEqual(tags);
+    });
+
+    it('lets the next tags move up', () => {
+      expect(left(['Crystar', 'Anya', 'Gnosia', 'Okami', 'Pulse'], 3)).toEqual([
+        'Crystar',
+        'Gnosia',
+        'Okami',
+      ]);
+    });
+
+    it('shows fewer tags than the limit when there are no more', () => {
+      expect(left(['Crystar', 'Anya', 'Gnosia'], 3)).toEqual(['Crystar', 'Gnosia']);
+    });
+
+    it('can leave out every tag', () => {
+      expect(left(['Anya', 'ときのそら'])).toEqual([]);
+    });
   });
 });
 

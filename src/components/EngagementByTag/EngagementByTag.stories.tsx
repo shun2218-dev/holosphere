@@ -64,6 +64,9 @@ export const Default: Story = {
       'href',
       '/ja/tags/AC%2FDC%20100~25%3F%23',
     );
+    await expect(canvas.getByTestId('engagement-notes')).toHaveTextContent(
+      'タレント名だと分かっているタグは除いています。',
+    );
     await checkLinks(canvasElement);
   },
 };
@@ -74,6 +77,9 @@ export const English: Story = {
     await expect(
       within(canvasElement).getByTestId('engagement-tag-AC/DC 100%?#'),
     ).toHaveTextContent('24.2%, 1 stream');
+    await expect(within(canvasElement).getByTestId('engagement-notes')).toHaveTextContent(
+      "Tags known to be talents' names aren't included.",
+    );
     await checkLinks(canvasElement);
   },
 };
@@ -113,5 +119,6 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('engagement-empty')).toBeInTheDocument();
     await expect(canvas.queryByRole('list')).toBeNull();
+    await expect(canvas.queryByTestId('engagement-notes')).toBeNull();
   },
 };

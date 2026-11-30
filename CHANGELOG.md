@@ -46,6 +46,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **The list on `/tags` leaves out tags known to be talents' names** (#335). `Anya` was
+  in it, and all five of its streams were Anya Melfissa's. Full names in the roster are
+  left out too, except `Roboco`, which is also a manga character. Other short names stay
+  unless they've been reviewed (`src/data/talent-name-tags.ts`), because they can also be
+  games, songs or characters. The next tags move up, and the note below the list says
+  that names are left out. This doesn't wait for a nightly run. Tag pages, stored tags
+  and the stored snapshot don't change. There is no migration.
 - **A tag with a `%` in its name now has a working page** (#329). Its link used to
   answer 500. `tagPath` now writes `%` as `~25` and `~` as `~7E`. Other links don't
   change, and an old link with a plain `~` still works unless it contains exactly `~25`

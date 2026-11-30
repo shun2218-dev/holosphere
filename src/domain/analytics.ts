@@ -14,6 +14,7 @@
 import type { BranchMatrixByYear } from './branch/branch-matrix';
 import type { ActivityHeatmap, HeatmapCell } from './heatmap';
 import type { CategoryTrends } from './tag/category-trends';
+import { normalizeTagName } from './tag/tag-view';
 import type { AirtimeTotals } from './talent/leaderboard';
 
 const DAYS_PER_WEEK = 7;
@@ -60,14 +61,22 @@ export interface TopEngagementTagsOptions {
 /**
  * The first tags of the snapshot payload, which is already sorted by density, then
  * tag. A missing or empty payload gives no tags, so the page shows its empty state.
+ *
+ * `talentNames` are left out, so the list doesn't rank talents. A name only matches a
+ * whole tag, compared as on the tag's page. The payload has every tag, so leaving
+ * them out before the limit lets the next tags move up.
  */
 export function topEngagementTags(
   payload: TagEngagementPayload | null,
+  talentNames: readonly string[],
   options: TopEngagementTagsOptions = {},
 ): TopEngagementTags {
   const limit = Math.max(0, options.limit ?? 20);
+  const names = new Set(talentNames.map(normalizeTagName));
   return {
-    tags: (payload?.tags ?? []).slice(0, limit),
+    tags: (payload?.tags ?? [])
+      .filter(({ tag }) => !names.has(normalizeTagName(tag)))
+      .slice(0, limit),
     minSampleSize: payload?.minSampleSize ?? 0,
   };
 }

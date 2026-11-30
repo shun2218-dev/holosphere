@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
+import { TALENT_NAME_TAGS } from '@/data/talent-name-tags';
 import { getAnalyticsSnapshots, getCategoryTrends } from '@/db/queries';
 import { topEngagementTags } from '@/domain/analytics';
 import { emptyCategoryTrends, groupCategoryTrends } from '@/domain/tag/category-trends';
@@ -36,7 +37,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * rather than an object, where they sat among six views of the *talent roster*.
  * They are not views of talents — their axis is the tag — so they get the
  * surface their own object owns (`docs/OOUI_MODEL.md` §3.5), and each tag links
- * to its own view. The order is of tags, never of talents.
+ * to its own view. The order is of tags, never of talents, so tags that are talents'
+ * names are left out (`src/data/talent-name-tags.ts`).
  *
  * The chart uses five groups. They are put together here, so the stored snapshot
  * stays as it is and the browser gets only what it draws.
@@ -76,7 +78,7 @@ export default async function TagsPage({ params }: PageProps) {
 
       <div className="mt-9 md:mt-14">
         <EngagementByTag
-          {...topEngagementTags(snapshots.tagEngagement)}
+          {...topEngagementTags(snapshots.tagEngagement, TALENT_NAME_TAGS)}
           computedAt={snapshots.computedAt}
           labels={dict.engagementByTag}
           locale={locale}

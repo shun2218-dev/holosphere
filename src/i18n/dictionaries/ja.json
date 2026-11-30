@@ -402,6 +402,7 @@
     "streamOther": "{count}配信",
     "counted": "配信数は、再生数、高評価、コメント数がそろっている配信だけを数えています。",
     "minSampleNote": "{min}配信未満のタグは除いています。",
+    "namesNote": "タレント名だと分かっているタグは除いています。",
     "dataAsOf": "{date}時点",
     "separator": "、"
   },

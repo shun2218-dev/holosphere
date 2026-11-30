@@ -39,6 +39,7 @@ export function EngagementByTag({
   const notes = [
     labels.counted,
     minSampleSize > 0 && fillTemplate(labels.minSampleNote, { min: number.format(minSampleSize) }),
+    labels.namesNote,
     computedAt &&
       fillTemplate(labels.dataAsOf, {
         date: new Intl.DateTimeFormat(locale, {
