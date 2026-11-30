@@ -16,11 +16,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **`/talents` now shows a picture of each talent** (#328): six in a row on a PC and
   three on a phone, with each name in that talent's colour. Every crop was checked
   by eye, and view counts never change them. The rules are in `docs/UI_SPEC.md`
-  §1.2. Debut dates, branch badges and music links are no longer on the cards.
-- **Search and branch filters on `/talents` now work with JavaScript off** (#328).
-  Before, the list never appeared. The page is now rendered on each request from
-  the cached roster, not partly prerendered. On any page where the site nav is
-  streamed in, its links now show with JavaScript off too.
+  §1.2. Below 640px, the pictures use a smaller file. Debut dates, branch badges and
+  music links are no longer on the cards.
 - **DEV_IS is now part of JP** (#328). ReGLOSS and FLOW GLOW count as JP on every
   page, including the music filters, branch totals and "By branch" on song pages.
   `/branches/dev_is` redirects to `/branches/jp`, and `?branch=dev_is` means JP.
@@ -424,7 +421,7 @@ the new surfaces are compositions of the cached reads the app already shared.
   all: the only way to reach one was to notice a cross-link on a video card.
 - **A view switch on `/talents`** (#257 → #261) — the directory (default), the
   collaboration map, and the activity dashboard, as `?view=` presentations. The
-  switch is `<Link>`s, so changing view stays zero-JS and shareable, and the
+  switch is `<Link>`s, so each view has a URL that can be shared, and the
   default serializes to the bare collection URL.
 - **A shared `Breadcrumb`** (#244 → #249) — three pages had grown their own copy
   with three different markups, one not even wrapped in a `<nav>`.
@@ -501,8 +498,8 @@ are derived from video ids already in the database.
 
 - **`/talents` roster directory** (#224 → #228) — cards grouped by branch with a
   name search and branch chips. The URL is the only view state (`?q=` `?branch=`),
-  so the whole surface is a GET form plus `<Link>`s: **zero client JS**, correct
-  back-button, shareable. Names match in either script, so "Fubuki" and "フブキ"
+  so the whole surface is a GET form plus `<Link>`s, with a correct
+  back-button and URLs that can be shared. Names match in either script, so "Fubuki" and "フブキ"
   find the same person regardless of locale. Ordering is editorial (branch →
   generation → debut) and the cards carry no metric — the directory is a finding
   aid, not a leaderboard (the no-shaming rule).

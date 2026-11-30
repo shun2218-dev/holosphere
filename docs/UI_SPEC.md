@@ -154,19 +154,38 @@ also needs one.
 card shows a plain gradient in their colour. It never shows a first letter, an
 outline or someone else. Finding YouTube's grey "missing" picture needs JS.
 
-**Loading.** Cards load the `lg` file straight from YouTube, without Vercel's image
-optimisation. The crops are 351–540px wide in that file, but only about half that
-in the next size down, which would look soft on high-density screens. The first 12
-load early and the rest are lazy. In total, the 74 pictures are about 7.4 MB
-(WebP, measured on 2026-11-30). Chromium downloaded 4.5–6.3 MB before any
-scrolling, because it starts lazy images well before they are on screen. With JS
-off, it downloads them all.
+**Loading.** Cards load their files straight from YouTube, without Vercel's image
+optimisation. From 640px they use `maxresdefault` WebP (1280×720). The crops are
+351–540px wide in that file, but only about half that in the next size down, which
+would look soft on high-density screens. Below 640px, where the squares are small,
+they use `sddefault` WebP (640×480, with bars). On 2026-11-30, all 74 pictures had
+both files.
 
-**Without JS,** the list, search and branches still work. That is why the list isn't
-under `<Suspense>` and the page sets `unstable_instant = false`: Next needs a script
-to show what it streams. So the page isn't prerendered. The collab and activity
-views still stream, and need JS. The option is unstable, so check the JS-off tests
-in `e2e/talents-directory.spec.ts` whenever Next is upgraded.
+A `<picture>` changes file at the same width as the crop's shape (Tailwind's `sm`),
+so the browser chooses and downloads only one. From 640px the order is
+`maxresdefault`, `sddefault`, then `hqdefault` JPG. Below that, `maxresdefault` comes
+last. A file that fails at one width isn't tried at the other, and after the last one
+the card shows its gradient. Chromium doesn't report an error if it changes file
+after a resize and the new one fails. So `VideoArt` makes a new `<img>` whenever the
+width crosses 640px.
+
+The first 12 pictures load early and the rest are lazy. Chromium starts lazy images
+well before they are on screen. These are its downloads from YouTube on 2026-11-30,
+in Japanese, including the backdrop (about 13 KB). In English, they differed by less
+than 0.02 MB.
+
+| Screen | Before scrolling | After scrolling to the end |
+| --- | --- | --- |
+| 390×844, 3x | 2.14 MB (54 pictures) | 2.98 MB |
+| 820×1180, 2x | 4.44 MB (44 pictures) | 7.37 MB |
+| 1024×768, 1x | 6.19 MB (63 pictures) | 7.37 MB |
+| 1280×800, 1x | 5.10 MB (52 pictures) | 7.37 MB |
+
+**Streaming.** The page is partially prerendered. Everything that reads the search
+params is under `<Suspense>`, so the prerendered part has the view links, but not
+which one is selected. The content's placeholder is empty and a full screen tall,
+because the prerendered part is the same for all three views. If the roster is slow
+to load, boxes the size of the search and the first pictures show until it's ready.
 
 ---
 

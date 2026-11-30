@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 /**
  * Smoke journeys for the `/talents` directory (epic #222, issue #224). Like the
@@ -11,8 +11,8 @@ import { expect, test } from '@playwright/test';
  * both worlds: structural checks accept results-or-empty, and anything that
  * depends on *which* talents exist stays in unit/story tests.
  *
- * Zero-JS contract: the search is a GET form and every chip is a `<Link>`, so
- * each interaction is proven by the URL it produces.
+ * The URL holds the search and the branch (a GET form and `<Link>`s), so each
+ * interaction is proven by the URL it produces.
  */
 test.describe('Talents directory', () => {
   test('renders the heading, search form, branches and pictures', async ({ page }) => {
@@ -110,27 +110,141 @@ test.describe('Talents directory', () => {
   }
 });
 
-test.describe('Talents directory without JavaScript', () => {
-  test.use({ javaScriptEnabled: false });
+/**
+ * Only a real browser chooses a file, so these replace YouTube's host. They follow
+ * the first picture, which always loads early.
+ */
+test.describe('Talents directory pictures', () => {
+  const PHONE = { width: 390, height: 844 };
+  const PC = { width: 1280, height: 800 };
+  type File = 'maxres' | 'sd' | 'hq';
+  type Answer = 'ok' | 'grey' | 'blocked';
 
-  test('the whole list and the site links show', async ({ page }) => {
-    await page.goto('/ja/talents');
-    await expect(page.getByTestId(/^talent-card-/).last()).toBeVisible();
-    await expect(page.getByTestId('talent-directory-note')).toBeVisible();
-    await expect(page.getByRole('link', { name: '楽曲', exact: true })).toBeVisible();
+  const svg = (width: number, height: number) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`;
+
+  /** Answers for every video, and returns what was requested. */
+  async function servePictures(page: Page, answers: Record<File, Answer>) {
+    const requests: string[] = [];
+    await page.route('https://i.ytimg.com/**', async (route) => {
+      const url = route.request().url();
+      const file = (/(maxres|sd|hq)default/.exec(url)?.[1] ?? null) as File | null;
+      if (!file) return route.abort();
+      requests.push(url);
+      if (answers[file] === 'blocked') return route.abort();
+      const [width, height] =
+        answers[file] === 'grey' ? [120, 90] : file === 'maxres' ? [1280, 720] : [640, 480];
+      return route.fulfill({
+        status: answers[file] === 'grey' ? 404 : 200,
+        contentType: 'image/svg+xml',
+        // Without this, an error before hydration is asked for again.
+        headers: { 'cache-control': 'max-age=3600' },
+        body: svg(width, height),
+      });
+    });
+    return requests;
+  }
+
+  const firstCard = (page: Page) => page.getByTestId(/^talent-card-/).first();
+  const shown = (page: Page) =>
+    firstCard(page)
+      .locator('img')
+      .evaluate((img: HTMLImageElement) =>
+        img.complete && img.naturalWidth > 120
+          ? /(maxres|sd|hq)default/.exec(img.currentSrc)?.[1]
+          : 'none',
+      );
+  const count = (requests: string[], file: File) =>
+    requests.filter((url) => url.includes(`${file}default`)).length;
+
+  for (const [size, file, others] of [
+    [PHONE, 'sd', ['maxres', 'hq']],
+    [{ width: 639, height: 844 }, 'sd', ['maxres', 'hq']],
+    [{ width: 640, height: 844 }, 'maxres', ['sd', 'hq']],
+    [PC, 'maxres', ['sd', 'hq']],
+  ] as const) {
+    test(`at ${size.width}px only ${file} is downloaded, once for each picture`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const requests = await servePictures(page, { maxres: 'ok', sd: 'ok', hq: 'ok' });
+      await page.goto('/en/talents');
+      await expect.poll(() => shown(page)).toBe(file);
+      await page.getByTestId('talent-directory-note').scrollIntoViewIfNeeded();
+      await page.waitForLoadState('networkidle');
+
+      expect(count(requests, file)).toBe(new Set(requests).size);
+      for (const other of others) expect(count(requests, other)).toBe(0);
+    });
+  }
+
+  test('each width keeps its own file when the window is resized', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await servePictures(page, { maxres: 'ok', sd: 'ok', hq: 'ok' });
+    await page.goto('/en/talents');
+    await expect.poll(() => shown(page)).toBe('sd');
+    await page.setViewportSize(PC);
+    await expect.poll(() => shown(page)).toBe('maxres');
+    await page.setViewportSize(PHONE);
+    await expect.poll(() => shown(page)).toBe('sd');
   });
 
-  test('search and branches still work', async ({ page }) => {
-    await page.goto('/en/talents?branch=jp');
-    await expect(page.getByTestId('talent-branch-JP')).toHaveAttribute('aria-current', 'true');
+  for (const broken of ['grey', 'blocked'] as const) {
+    test(`a ${broken} largest file falls back, at first or after a resize`, async ({ page }) => {
+      const requests = await servePictures(page, { maxres: broken, sd: 'ok', hq: 'ok' });
+      await page.setViewportSize(PHONE);
+      await page.goto('/en/talents');
+      await expect.poll(() => shown(page)).toBe('sd');
+      await page.setViewportSize(PC);
+      await expect.poll(() => count(requests, 'maxres')).toBeGreaterThan(0);
+      await expect.poll(() => shown(page)).toBe('sd');
 
-    await page.getByTestId('talent-search-input').fill('zzz-no-such-talent-e2e');
-    await page.getByTestId('talent-search-form').getByRole('button').click();
-    await expect(page).toHaveURL(/\/en\/talents\?branch=jp&q=zzz-no-such-talent-e2e$/);
-    await expect(page.getByTestId('talent-directory-empty')).toBeVisible();
+      await page.goto('/en/talents');
+      await expect.poll(() => shown(page)).toBe('sd');
+      await page.setViewportSize(PHONE);
+      await expect.poll(() => shown(page)).toBe('sd');
+    });
 
-    await page.getByTestId('talent-clear-filters').click();
-    await expect(page).toHaveURL(/\/en\/talents$/);
-    await expect(page.getByTestId(/^talent-card-/).first()).toBeVisible();
-  });
+    test(`a ${broken} phone file falls back, at first or after a resize`, async ({ page }) => {
+      const requests = await servePictures(page, { maxres: 'ok', sd: broken, hq: 'ok' });
+      await page.setViewportSize(PHONE);
+      await page.goto('/en/talents');
+      await expect.poll(() => shown(page)).toBe('hq');
+      await page.setViewportSize(PC);
+      await expect.poll(() => shown(page)).toBe('maxres');
+      await page.setViewportSize(PHONE);
+      await expect.poll(() => shown(page)).toBe('hq');
+
+      requests.length = 0;
+      await page.setViewportSize(PC);
+      await page.goto('/en/talents');
+      await expect.poll(() => shown(page)).toBe('maxres');
+      await page.setViewportSize(PHONE);
+      await expect.poll(() => count(requests, 'sd')).toBeGreaterThan(0);
+      await expect.poll(() => shown(page)).toBe('hq');
+    });
+
+    for (const size of [PHONE, PC]) {
+      test(`all ${broken} at ${size.width}px ends in the colour panel, without a loop`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const requests = await servePictures(page, { maxres: broken, sd: broken, hq: broken });
+        await page.goto('/en/talents');
+        const panel = firstCard(page).getByTestId('talent-colour-panel');
+        await expect(panel).toBeVisible();
+        await page.waitForLoadState('networkidle');
+
+        // `next/image` asks once more for a file that failed before hydration.
+        const times = new Map<string, number>();
+        for (const url of requests) times.set(url, (times.get(url) ?? 0) + 1);
+        expect(Math.max(...times.values())).toBeLessThanOrEqual(2);
+
+        const before = requests.filter((url) => times.has(url)).length;
+        await page.setViewportSize(size === PHONE ? PC : PHONE);
+        await expect(panel).toBeVisible();
+        expect(requests.filter((url) => times.has(url)).length).toBe(before);
+      });
+    }
+  }
 });
