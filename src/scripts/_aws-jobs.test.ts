@@ -1,0 +1,330 @@
+// @vitest-environment node
+/**
+ * Tests for the shell scripts the AWS jobs run (`scripts/jobs/*.sh`). They live
+ * here because Vitest only collects tests under `src/`. Fake `curl` and `aws`
+ * commands come first on PATH, so nothing reaches the network or AWS.
+ */
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+const JOBS_DIR = path.resolve(process.cwd(), 'scripts/jobs');
+const KEY = 'test-ingest-key';
+const APP_URL = 'https://app.example.com';
+
+let dir: string;
+
+function write(name: string, content: string, executable = false): void {
+  const file = path.join(dir, name);
+  writeFileSync(file, content);
+  if (executable) chmodSync(file, 0o755);
+}
+
+function read(name: string): string {
+  const file = path.join(dir, name);
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+function run(script: string, args: string[], env: Record<string, string>) {
+  const result = spawnSync('bash', [path.join(JOBS_DIR, script), ...args], {
+    encoding: 'utf8',
+    env: { PATH: `${dir}:${process.env.PATH}`, FAKE_DIR: dir, NODE_ENV: 'test', ...env },
+  });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'aws-jobs-'));
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('incremental-ingest.sh', () => {
+  // Saves its arguments, the header it was given and its environment, then answers
+  // with `<channel id>.json`, or fails if that file doesn't exist. Two calls at
+  // once would both try to create `busy`, and the second one records that.
+  const FAKE_CURL = `#!/usr/bin/env bash
+mkdir "$FAKE_DIR/busy" 2>/dev/null || echo overlap >> "$FAKE_DIR/overlap"
+printf '%s\\n' "$*" >> "$FAKE_DIR/args"
+env >> "$FAKE_DIR/env"
+name=channels
+while (( $# > 0 )); do
+  case "$1" in
+    -H) [[ "$2" == @* ]] && cat "\${2#@}" >> "$FAKE_DIR/headers"; shift ;;
+    -d) name=$(jq -r .channelId <<<"$2"); shift ;;
+  esac
+  shift
+done
+sleep 0.02
+status=0
+if [[ -f "$FAKE_DIR/$name.json" ]]; then
+  cat "$FAKE_DIR/$name.json"
+else
+  echo '{"error":"server error"}'
+  echo 'curl: (22) The requested URL returned error: 500' >&2
+  status=22
+fi
+rmdir "$FAKE_DIR/busy"
+exit "$status"
+`;
+
+  const summary = (overrides: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      ingested: 0,
+      skippedExisting: 15,
+      skippedQuarantined: 0,
+      deferred: 0,
+      skippedNotFinished: 0,
+      geminiFailed: 0,
+      quotaExhausted: 0,
+      quotaReason: null,
+      invalid: 0,
+      dbFailed: 0,
+      ingestedIds: [],
+      ...overrides,
+    });
+
+  function setChannels(ids: string[]): void {
+    write(
+      'channels.json',
+      JSON.stringify({ count: ids.length, channels: ids.map((channelId) => ({ channelId })) }),
+    );
+  }
+
+  const ingest = (env: Record<string, string> = {}) =>
+    run('incremental-ingest.sh', [], { APP_URL, INGEST_API_KEY: KEY, ...env });
+
+  beforeEach(() => {
+    write('curl', FAKE_CURL, true);
+    setChannels(['UCa', 'UCb']);
+    write('UCa.json', summary({ ingested: 1, ingestedIds: ['video1'] }));
+    write('UCb.json', summary());
+  });
+
+  it('polls every channel in order, one at a time, and succeeds', () => {
+    const { status, output } = ingest({ APP_URL: `${APP_URL}/` });
+
+    expect(output).toContain('Registry returned 2 channel(s).');
+    expect(output).toContain('"channels":2,"ingested":1,"skippedExisting":30');
+    expect(output).toContain('HTTP-failed channel polls: 0 / 2');
+    expect(output).toContain('Ingested: video1');
+    expect(status).toBe(0);
+
+    const calls = read('args').trim().split('\n');
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toContain(`${APP_URL}/api/ingestion/channels`);
+    expect(calls[1]).toContain('{"channelId":"UCa"}');
+    expect(calls[2]).toContain('{"channelId":"UCb"}');
+    expect(read('overlap')).toBe('');
+  });
+
+  it('sends the key only in the header, not in arguments, the environment or output', () => {
+    const { output } = ingest();
+
+    expect(read('headers').trim().split('\n')).toEqual(
+      Array(3).fill(`Authorization: Bearer ${KEY}`),
+    );
+    expect(read('args')).not.toContain(KEY);
+    expect(read('env')).not.toContain(KEY);
+    expect(output).not.toContain(KEY);
+  });
+
+  it('keeps going after failed polls and succeeds below the limit', () => {
+    setChannels(['UCx1', 'UCx2', 'UCx3', 'UCx4', 'UCb']);
+    const { status, output } = ingest();
+
+    expect(output).toContain('failed for channel UCx1');
+    expect(output).toContain('HTTP-failed channel polls: 4 / 5');
+    expect(status).toBe(0);
+  });
+
+  it('fails when five polls fail', () => {
+    setChannels(['UCx1', 'UCx2', 'UCx3', 'UCx4', 'UCx5']);
+    const { status, output } = ingest();
+
+    expect(output).toContain('5 channel poll(s) failed over HTTP (threshold 5)');
+    expect(status).toBe(1);
+  });
+
+  it('fails when the channel list request fails', () => {
+    rmSync(path.join(dir, 'channels.json'));
+    const { status, output } = ingest();
+
+    expect(output).toContain('GET /api/ingestion/channels failed');
+    expect(status).toBe(1);
+  });
+
+  it.each([
+    ['geminiFailed', 9, 0],
+    ['geminiFailed', 10, 1],
+    ['dbFailed', 1, 1],
+    ['quotaExhausted', 1, 1],
+  ])('with %s=%i, exits with %i', (field, value, expected) => {
+    write('UCb.json', summary({ [field]: value }));
+    const { status, output } = ingest();
+
+    expect(status).toBe(expected);
+    expect(output.includes(`ERROR: ${field}=${value}`)).toBe(expected === 1);
+  });
+
+  it('adds the counts up across channels before checking a limit', () => {
+    write('UCa.json', summary({ geminiFailed: 5 }));
+    write('UCb.json', summary({ geminiFailed: 5 }));
+    expect(ingest().status).toBe(1);
+  });
+
+  it('lets the environment change a limit', () => {
+    write('UCb.json', summary({ geminiFailed: 2 }));
+    expect(ingest({ MAX_GEMINI_FAILED: '2' }).status).toBe(1);
+    expect(ingest({ MAX_GEMINI_FAILED: '3' }).status).toBe(0);
+  });
+
+  it.each([
+    ['billing-depleted', 'does NOT reset at midnight'],
+    ['daily-quota', 'resets at midnight Pacific'],
+    [null, 'check the quota AND the billing balance'],
+  ])('explains what to do when quotaReason is %s', (quotaReason, expected) => {
+    write('UCb.json', summary({ quotaExhausted: 1, quotaReason }));
+    expect(ingest().output).toContain(expected);
+  });
+
+  it('accepts responses without the two optional counts', () => {
+    write('UCb.json', summary({ skippedQuarantined: undefined, quotaExhausted: undefined }));
+    expect(ingest().status).toBe(0);
+  });
+
+  it.each([
+    ['APP_URL', ''],
+    ['INGEST_API_KEY', ''],
+    ['APP_URL', 'http://app.example.com'],
+    ['INGEST_API_KEY', `${KEY}\nextra`],
+    ['MAX_DB_FAILED', 'a[0]'],
+  ])('rejects %s=%j before sending anything', (name, value) => {
+    const { status, output } = ingest({ [name]: value });
+
+    expect(output).toContain(name);
+    expect(output).not.toContain(KEY);
+    expect(status).toBe(1);
+    expect(read('args')).toBe('');
+  });
+
+  it.each([
+    ['HTML', '<html></html>'],
+    ['an empty body', ''],
+    ['no channels array', '{"count":1}'],
+    ['an empty list', '{"count":0,"channels":[]}'],
+    ['a wrong count', '{"count":2,"channels":[{"channelId":"UCa"}]}'],
+    ['a channel without an id', '{"count":1,"channels":[{"channelId":null}]}'],
+    ['an unsafe id', '{"count":1,"channels":[{"channelId":"UCa\\"}"}]}'],
+  ])('fails if the channel list has %s', (_label, body) => {
+    write('channels.json', body);
+    const { status, output } = ingest();
+
+    expect(output).toContain('malformed or empty list');
+    expect(status).toBe(1);
+    expect(read('args').trim().split('\n')).toHaveLength(1);
+  });
+
+  it.each([
+    ['HTML', '<html></html>'],
+    ['an empty body', ''],
+    ['a missing count', JSON.stringify({ ingested: 0, ingestedIds: [] })],
+    ['a count that is a string', summary({ dbFailed: '1' })],
+    ['a negative count', summary({ dbFailed: -1 })],
+    ['a fraction', summary({ geminiFailed: 0.5 })],
+    ['no list of ingested ids', summary({ ingestedIds: undefined })],
+  ])('polls the other channels, then fails, if a response has %s', (_label, body) => {
+    write('UCa.json', body);
+    const { status, output } = ingest();
+
+    expect(output).toContain('malformed response for channel UCa');
+    expect(output).toContain('UCb: {');
+    expect(output).toContain('1 poll response(s) were malformed');
+    expect(status).toBe(1);
+  });
+});
+
+describe('with-secrets.sh', () => {
+  const SECRET = 'postgres://user:pa$$"w`ord@db.example.com/app?a=1&b=2';
+  // `${name}` holds the value of that parameter; a missing file is an access error.
+  const FAKE_AWS = `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$FAKE_DIR/args"
+[[ "$1 $2 $3" == 'ssm get-parameter --name' ]] || exit 2
+file="$FAKE_DIR/param-\${4##*/}"
+[[ -f "$file" ]] || { echo 'AccessDeniedException' >&2; exit 254; }
+cat "$file"
+echo
+`;
+  const SHOW_ENV = ['--', 'bash', '-c', 'printf "%s" "$FIRST" > "$FAKE_DIR/first"; exit 7'];
+
+  const withSecrets = (args: string[], env: Record<string, string> = {}) =>
+    run('with-secrets.sh', args, { SECRET_PREFIX: '/test/jobs', ...env });
+
+  beforeEach(() => {
+    write('aws', FAKE_AWS, true);
+    write('param-FIRST', SECRET);
+    write('param-SECOND', 'second-secret');
+  });
+
+  it('passes the exact value on, and keeps the exit status of the command', () => {
+    const { status, output } = withSecrets(['FIRST', 'SECOND', ...SHOW_ENV]);
+
+    expect(status).toBe(7);
+    expect(read('first')).toBe(SECRET);
+    expect(output).toBe('');
+    expect(read('args')).toBe(
+      ['FIRST', 'SECOND']
+        .map(
+          (name) =>
+            `ssm get-parameter --name /test/jobs/${name} --with-decryption --query Parameter.Value --output text\n`,
+        )
+        .join(''),
+    );
+  });
+
+  it('reads only the parameters it is given', () => {
+    withSecrets(['FIRST', ...SHOW_ENV]);
+    expect(read('args')).not.toContain('SECOND');
+  });
+
+  it('keeps secrets out of the output under bash tracing', () => {
+    const { output } = withSecrets(['FIRST', ...SHOW_ENV], { SHELLOPTS: 'xtrace' });
+    expect(output).not.toContain(SECRET);
+  });
+
+  it.each([
+    ['cannot be read', undefined, 'could not read'],
+    ['is empty', '', 'is empty'],
+    ['contains a newline', 'secret-part\nmore', 'contains whitespace'],
+  ])('does not run the command if a parameter %s', (_label, value, expected) => {
+    if (value === undefined) rmSync(path.join(dir, 'param-SECOND'));
+    else write('param-SECOND', value);
+    const { status, output } = withSecrets(['FIRST', 'SECOND', ...SHOW_ENV]);
+
+    expect(output).toContain(`${expected}`);
+    expect(output).toContain('SECOND');
+    expect(output).not.toContain('secret-part');
+    expect(output).not.toContain(SECRET);
+    expect(status).toBe(1);
+    expect(existsSync(path.join(dir, 'first'))).toBe(false);
+  });
+
+  it.each([
+    ['no separator', ['FIRST']],
+    ['no names', ['--', 'true']],
+    ['no command', ['FIRST', '--']],
+    ['a bad name', ['first;x', '--', 'true']],
+  ])('rejects %s', (_label, args) => {
+    expect(withSecrets(args).status).toBe(1);
+    expect(read('args')).toBe('');
+  });
+
+  it('rejects a missing prefix', () => {
+    expect(withSecrets(['FIRST', ...SHOW_ENV], { SECRET_PREFIX: '' }).status).toBe(1);
+    expect(read('args')).toBe('');
+  });
+});
