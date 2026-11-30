@@ -1,4 +1,5 @@
 import type { Stream, Talent } from '../types';
+import { isShorts } from '../video/music';
 
 /** One stream on the tag view, reduced to what the page renders. */
 export interface TaggedStream {
@@ -6,7 +7,10 @@ export interface TaggedStream {
   title: string;
   hostId: string;
   startedAt: string;
+  /** 0 when unknown. */
   durationMin: number;
+  /** A Short: the sides of its thumbnail are dark. */
+  vertical: boolean;
 }
 
 /** A talent who has streamed this tag, with how often. */
@@ -78,6 +82,7 @@ export function buildTagView(
       hostId: stream.hostId,
       startedAt: stream.startedAt,
       durationMin: stream.durationMin,
+      vertical: isShorts(stream),
     }));
 
   // Roster order, not count order — see the ordering note above.

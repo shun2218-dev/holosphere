@@ -86,6 +86,30 @@ describe('buildTagView', () => {
     expect(view).toEqual({ tag: 'no-such-tag', streamCount: 0, recent: [], talents: [] });
   });
 
+  it('marks Shorts, whose pictures have dark sides', () => {
+    const short = stream('s5', 'late', '2024-05-01T00:00:00Z', ['minecraft', 'shorts']);
+    const view = buildTagView([...streams, short], roster, 'minecraft');
+    expect(view.recent.map((s) => s.vertical)).toEqual([true, false, false, false]);
+  });
+
+  it('counts a stream by a host missing from the roster, but doesn’t list them', () => {
+    const unknown = stream('s6', 'not-in-roster', '2024-06-01T00:00:00Z', ['minecraft']);
+    const view = buildTagView([...streams, unknown], roster, 'minecraft');
+    expect(view.streamCount).toBe(4);
+    expect(view.recent[0].hostId).toBe('not-in-roster');
+    expect(view.talents.map((t) => t.talentId)).toEqual(['early', 'late']);
+  });
+
+  it('keeps today’s limit of 24 videos', () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      stream(`m${i}`, 'late', `2024-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`, ['many']),
+    );
+    const view = buildTagView(many, roster, 'many');
+    expect(view.recent).toHaveLength(24);
+    expect(view.recent[0].id).toBe('m29');
+    expect(view.streamCount).toBe(30);
+  });
+
   it('handles an empty dataset', () => {
     expect(buildTagView([], [], 'minecraft').streamCount).toBe(0);
   });

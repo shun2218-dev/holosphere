@@ -44,57 +44,32 @@ export interface TagEngagementPayload {
   tags: TagEngagementDatum[];
 }
 
-/** One horizontal bar: the tag, its datum, and the width fraction for the SVG. */
-export interface EngagementBar {
-  tag: string;
-  medianDensity: number;
-  sampleSize: number;
-  /** `medianDensity / maxDensity`, in [0, 1] — drives the bar width. */
-  fraction: number;
-}
-
-/** Prebuilt engagement-bar geometry the component renders verbatim. */
-export interface EngagementBarsLayout {
-  /** Bars in descending density order (the payload's order, top-N capped). */
-  bars: EngagementBar[];
-  /** Largest median density among the shown bars (0 when empty). */
-  maxDensity: number;
+/** The tags that `EngagementByTag` lists. */
+export interface TopEngagementTags {
+  /** In the payload's order (highest density first), at most `limit`. */
+  tags: TagEngagementDatum[];
   /** The min-sample gate the snapshot applied, for the caveat (0 when unknown). */
   minSampleSize: number;
-  /** Total published tags before the top-N cap, so the UI can say "top N of M". */
-  totalTags: number;
 }
 
-export interface EngagementBarsOptions {
+export interface TopEngagementTagsOptions {
   /** Keep only the top-N densest tags (the payload is pre-sorted desc). Default 20. */
   limit?: number;
 }
 
 /**
- * Build the engagement-by-tag bar geometry from the snapshot payload.
- *
- * Accepts `null` (snapshot absent) and an empty `tags` array (the common case until
- * the YouTube metrics sweep populates `video_stats`, since density needs view
- * counts) — both yield an empty layout so the component renders its empty state,
- * never a fabricated bar. Widths are normalized to the densest shown tag; the
- * payload is already sorted by density desc then tag asc, so the output is
- * deterministic.
+ * The first tags of the snapshot payload, which is already sorted by density, then
+ * tag. A missing or empty payload gives no tags, so the page shows its empty state.
  */
-export function buildEngagementBars(
+export function topEngagementTags(
   payload: TagEngagementPayload | null,
-  options: EngagementBarsOptions = {},
-): EngagementBarsLayout {
+  options: TopEngagementTagsOptions = {},
+): TopEngagementTags {
   const limit = Math.max(0, options.limit ?? 20);
-  const all = payload?.tags ?? [];
-  const shown = all.slice(0, limit);
-  const maxDensity = shown.reduce((max, t) => Math.max(max, t.medianDensity), 0);
-  const bars: EngagementBar[] = shown.map((t) => ({
-    tag: t.tag,
-    medianDensity: t.medianDensity,
-    sampleSize: t.sampleSize,
-    fraction: maxDensity > 0 ? t.medianDensity / maxDensity : 0,
-  }));
-  return { bars, maxDensity, minSampleSize: payload?.minSampleSize ?? 0, totalTags: all.length };
+  return {
+    tags: (payload?.tags ?? []).slice(0, limit),
+    minSampleSize: payload?.minSampleSize ?? 0,
+  };
 }
 
 // --------------------------------------------------------------------------

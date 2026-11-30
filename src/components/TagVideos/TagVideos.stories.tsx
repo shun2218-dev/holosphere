@@ -1,0 +1,145 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { talentRef, videoRef } from '@/domain/view/refs';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { type TagVideoItem, TagVideos } from './TagVideos';
+
+const talent = talentRef(
+  'tokino-sora',
+  { name: 'ときのそら', color: '#0146ea' },
+  '/ja/talents/tokino-sora',
+);
+// These ids aren't real, so the pictures end in their placeholder.
+const videos = (count: number, patch: Partial<TagVideoItem> = {}): TagVideoItem[] =>
+  Array.from({ length: count }, (_, index) => ({
+    ...videoRef(`story${index}`, `【Minecraft】マイクラでかくれんぼ？ ${index + 1}`),
+    talent,
+    startedAt: '2026-10-22T03:00:00.000Z',
+    durationMin: 76,
+    ...patch,
+  }));
+
+const meta = {
+  title: 'Tags/TagVideos',
+  component: TagVideos,
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-[1280px] bg-page py-8 text-ink">
+        <Story />
+      </div>
+    ),
+  ],
+  args: { videos: videos(24), locale: 'ja', labels: ja.tag.videos },
+} satisfies Meta<typeof TagVideos>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Nothing runs off the side, no card overlaps the next, and links are tall enough. */
+const checkCards = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const section = canvas.getByTestId('tag-recent');
+  await expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
+  for (const link of canvas.queryAllByRole('link', { name: talent.name })) {
+    const { width, height } = link.getBoundingClientRect();
+    await expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  }
+  const boxes = canvas
+    .getAllByTestId(/^video-art-/)
+    .map((picture) => picture.getBoundingClientRect());
+  for (const [index, box] of boxes.entries()) {
+    await expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+    for (const other of boxes.slice(index + 1)) {
+      const apart =
+        box.right <= other.left + 0.5 ||
+        other.right <= box.left + 0.5 ||
+        box.bottom <= other.top + 0.5;
+      await expect(apart).toBe(true);
+      // Pictures that share a row start at the same height.
+      if (Math.abs(box.top - other.top) < 40) await expect(other.top).toBeCloseTo(box.top, 0);
+    }
+  }
+};
+
+/** The usual 24: the last one takes the rest of its row. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('tag-videos-large').children).toHaveLength(3);
+    await checkCards(canvasElement);
+  },
+};
+
+export const English: Story = { args: { locale: 'en', labels: en.tag.videos } };
+
+/** The text is beside the picture from 640px, so there's no empty half. */
+export const One: Story = {
+  args: { videos: videos(1) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+export const Two: Story = {
+  args: { videos: videos(2) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+export const Three: Story = {
+  args: { videos: videos(3) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+/** Two rows of two from 640px. */
+export const Four: Story = {
+  args: { videos: videos(4) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+export const Five: Story = {
+  args: { videos: videos(5) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+export const Six: Story = {
+  args: { videos: videos(6) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+/** Long text, with no pictures, lengths or talent pages. */
+export const LongAndUnknown: Story = {
+  args: {
+    videos: videos(8, {
+      title: `${'W'.repeat(80)} ${'とても長いタイトル'.repeat(10)}`,
+      talent: talentRef('a-talent-who-is-not-in-the-roster'.repeat(3)),
+      durationMin: 0,
+    }).map((video, index) => ({ ...video, id: `missing${index}` })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText('—')).toHaveLength(8);
+    await expect(canvas.getAllByRole('link')).toHaveLength(8);
+    await checkCards(canvasElement);
+  },
+};
+
+/** An id that can't have a picture always shows the placeholder, with its title. */
+export const MissingPicture: Story = {
+  args: { videos: [{ ...videos(1)[0], id: '' }] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('music-thumbnail-fallback')).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 3 })).toBeVisible();
+  },
+};
+
+/** The page shows its own message instead of this section when there are no videos. */
+export const Empty: Story = {
+  args: { videos: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('link')).toBeNull();
+    await expect(canvas.queryByTestId('tag-videos-rest')).toBeNull();
+  },
+};

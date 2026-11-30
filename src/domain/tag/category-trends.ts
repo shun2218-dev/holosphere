@@ -38,6 +38,40 @@ export const CATEGORY_COLORS: Record<StreamCategory, string> = {
   other: '#94a3b8', // slate-400
 };
 
+/**
+ * The groups on `/tags`, from the bottom of the chart to the top. `rest` is every
+ * category that isn't one of the others.
+ */
+export const CATEGORY_GROUPS = ['game', 'chatting', 'singing_stream', 'shorts', 'rest'] as const;
+
+export type CategoryGroup = (typeof CATEGORY_GROUPS)[number];
+
+/** Any band a trend chart can show. */
+export type TrendCategory = StreamCategory | CategoryGroup;
+
+const isNamedGroup = (category: string): boolean =>
+  category !== 'rest' && (CATEGORY_GROUPS as readonly string[]).includes(category);
+
+/** The categories in `rest`, in their usual order. */
+export const REST_CATEGORIES: readonly StreamCategory[] = STREAM_CATEGORIES.filter(
+  (category) => !isNamedGroup(category),
+);
+
+/** Approved colours. Neighbours are too alike to tell apart without `GROUP_SEPARATOR`. */
+export const CATEGORY_GROUP_COLORS: Record<CategoryGroup, string> = {
+  game: '#8fe3ff',
+  chatting: '#4fa3d9',
+  singing_stream: '#c9b6ff',
+  shorts: '#6e6bd6',
+  rest: '#3a4766',
+};
+
+/** Behind the grouped chart, and between its bands. The same as `--hs-page`. */
+export const GROUP_SEPARATOR = '#0b1226';
+
+/** Around `rest`, which is only about 2:1 against the page. The same as `--hs-muted`. */
+export const GROUP_OUTLINE = '#c3cde2';
+
 /** Short, human-friendly label for a category id (the raw ids are snake_case). */
 export const CATEGORY_LABELS: Record<StreamCategory, string> = {
   game: 'Game',
@@ -68,7 +102,7 @@ export function primaryCategory(stream: Pick<Stream, 'tags'>): StreamCategory {
   return 'other';
 }
 
-export interface CategoryTrendBucket {
+export interface CategoryTrendBucket<C extends TrendCategory = StreamCategory> {
   /** Sortable bucket key, e.g. "2024-03" (month) or "2024" (year). */
   key: string;
   /** ISO date of the bucket start (UTC). */
@@ -78,17 +112,17 @@ export interface CategoryTrendBucket {
   /** Total live-minutes in the bucket (== sum of `minutes`). */
   totalMinutes: number;
   /** Per-category stream counts (primary attribution). */
-  counts: Record<StreamCategory, number>;
+  counts: Record<C, number>;
   /** Per-category live-minutes (primary attribution). */
-  minutes: Record<StreamCategory, number>;
+  minutes: Record<C, number>;
 }
 
-export interface CategoryTrends {
+export interface CategoryTrends<C extends TrendCategory = StreamCategory> {
   granularity: Granularity;
-  /** Categories that actually occur, in canonical `STREAM_CATEGORIES` order. */
-  categories: StreamCategory[];
+  /** The ones that occur, from the bottom of the chart to the top. */
+  categories: C[];
   /** Buckets sorted ascending by key; empty intervals omitted. */
-  buckets: CategoryTrendBucket[];
+  buckets: CategoryTrendBucket<C>[];
   /** Largest stacked stream-count across buckets — y-scale for the streams metric. */
   maxTotalStreams: number;
   /** Largest stacked live-minutes across buckets — y-scale for the minutes metric. */
@@ -109,18 +143,55 @@ function zeroRecord(): Record<StreamCategory, number> {
   return Object.fromEntries(STREAM_CATEGORIES.map((c) => [c, 0])) as Record<StreamCategory, number>;
 }
 
+/** A bucket of any chart: it may lack categories that the chart doesn't show. */
+export interface TrendBucket extends Omit<CategoryTrendBucket, 'counts' | 'minutes'> {
+  counts: Readonly<Partial<Record<TrendCategory, number>>>;
+  minutes: Readonly<Partial<Record<TrendCategory, number>>>;
+}
+
+/** What the chart draws: all ten categories, or the groups. */
+export interface ChartTrends extends Omit<CategoryTrends, 'categories' | 'buckets'> {
+  categories: readonly TrendCategory[];
+  buckets: readonly TrendBucket[];
+}
+
 /** Read the per-category value for a bucket under the chosen metric. */
 export function bucketCategoryValue(
-  bucket: CategoryTrendBucket,
-  category: StreamCategory,
+  bucket: TrendBucket,
+  category: TrendCategory,
   metric: CategoryMetric,
 ): number {
-  return metric === 'streams' ? bucket.counts[category] : bucket.minutes[category];
+  return (metric === 'streams' ? bucket.counts[category] : bucket.minutes[category]) ?? 0;
 }
 
 /** Read a bucket's stacked total under the chosen metric. */
-export function bucketTotal(bucket: CategoryTrendBucket, metric: CategoryMetric): number {
+export function bucketTotal(bucket: TrendBucket, metric: CategoryMetric): number {
   return metric === 'streams' ? bucket.total : bucket.totalMinutes;
+}
+
+function groupValues(values: Readonly<Record<string, number>>): Record<CategoryGroup, number> {
+  const grouped = { game: 0, chatting: 0, singing_stream: 0, shorts: 0, rest: 0 };
+  for (const [category, value] of Object.entries(values)) {
+    grouped[isNamedGroup(category) ? (category as CategoryGroup) : 'rest'] += value;
+  }
+  return grouped;
+}
+
+/**
+ * The same trends in the groups of `/tags`. Every value goes into exactly one
+ * group, so the totals stay the same. Groups without any streams are left out.
+ */
+export function groupCategoryTrends(trends: CategoryTrends): CategoryTrends<CategoryGroup> {
+  const buckets = trends.buckets.map((bucket) => ({
+    ...bucket,
+    counts: groupValues(bucket.counts),
+    minutes: groupValues(bucket.minutes),
+  }));
+  return {
+    ...trends,
+    categories: CATEGORY_GROUPS.filter((group) => buckets.some((b) => b.counts[group] > 0)),
+    buckets,
+  };
 }
 
 /**

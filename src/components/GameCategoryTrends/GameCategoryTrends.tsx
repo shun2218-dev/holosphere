@@ -1,20 +1,33 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useMemo, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import {
   bucketCategoryValue,
   bucketTotal,
   CATEGORY_COLORS,
-  CATEGORY_LABELS,
+  CATEGORY_GROUP_COLORS,
   type CategoryMetric,
-  type CategoryTrends,
-  type Granularity,
+  type ChartTrends,
+  GROUP_OUTLINE,
+  GROUP_SEPARATOR,
+  REST_CATEGORIES,
+  type TrendBucket,
+  type TrendCategory,
 } from '@/domain/tag/category-trends';
+import { buildTrendBands, buildYearTicks, CHART_SIZE } from '@/domain/tag/trend-chart';
+import type { Locale } from '@/i18n/config';
+import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { formatDuration, formatPeriod } from '@/utils/format';
+import { fillTemplate } from '@/utils/template';
 
 /** The granularities the toggle offers — one prebuilt trend set per entry. */
 export type TrendsGranularity = 'week' | 'month' | 'year';
+
+export type GameCategoryTrendsLabels = Dictionary['categoryTrends']['chart'];
 
 export interface GameCategoryTrendsProps {
   /**
@@ -23,397 +36,489 @@ export interface GameCategoryTrendsProps {
    * (at ~70k streams they once bloated the page by tens of MB). Each series is
    * a few hundred buckets at most.
    */
-  trendsByGranularity: Record<TrendsGranularity, CategoryTrends>;
+  trendsByGranularity: Record<TrendsGranularity, ChartTrends>;
+  /**
+   * The trends are in the five groups of `/tags` (`groupCategoryTrends`), which have
+   * their own colours, outline and separators. Otherwise they are in all ten
+   * categories.
+   */
+  grouped?: boolean;
   initialGranularity?: TrendsGranularity;
+  locale: Locale;
+  labels: GameCategoryTrendsLabels;
   className?: string;
 }
 
 const GRANULARITIES: TrendsGranularity[] = ['week', 'month', 'year'];
 const METRICS: CategoryMetric[] = ['streams', 'minutes'];
+/** Grid lines, as shares of the height from the top. */
+const GRID = [0, 0.25, 0.5, 0.75, 1];
 
-// SVG geometry. The chart renders at intrinsic size and scales responsively via
-// the viewBox; the left/bottom margins hold the y/x axis labels.
-const PAD_L = 40;
-const PAD_R = 14;
-const PAD_T = 10;
-const PAD_B = 22;
-const PLOT_W = 660;
-const PLOT_H = 200;
-const VIEW_W = PAD_L + PLOT_W + PAD_R;
-const VIEW_H = PAD_T + PLOT_H + PAD_B;
-const Y_TICKS = 4;
+/**
+ * With more points than this, they are under 3px apart on a phone or tablet, and
+ * lines as wide as elsewhere would hide the thin bands. Nine years of weeks are
+ * about 480 points.
+ */
+const DENSE = 200;
 
-const chipClass = (active: boolean): string =>
-  `rounded-control px-3 py-1 text-sm capitalize transition ${
-    active ? 'bg-white text-black' : 'bg-white/10 text-muted hover:bg-white/20'
-  }`;
+/** The plot's left margin, which holds the numbers. */
+const AXIS = 'ml-12';
 
-const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+const colorOf = (category: TrendCategory, grouped: boolean): string =>
+  category === 'rest' || (grouped && category in CATEGORY_GROUP_COLORS)
+    ? CATEGORY_GROUP_COLORS[category as keyof typeof CATEGORY_GROUP_COLORS]
+    : CATEGORY_COLORS[category];
 
-function formatMinutes(min: number): string {
-  if (min < 60) return `${Math.round(min)}m`;
-  const h = min / 60;
-  return h >= 100 ? `${Math.round(h)}h` : `${h.toFixed(h < 10 ? 1 : 0)}h`;
-}
-
-const formatValue = (v: number, metric: CategoryMetric): string =>
-  metric === 'streams' ? `${v}` : formatMinutes(v);
-
-/** Full, year-bearing title for the hover card (the axis only marks years). */
-function formatBucketTitle(key: string, granularity: Granularity): string {
-  if (granularity === 'week') return `Week of ${key}`;
-  return key; // month "2024-03", year "2024"
-}
+const percent = (share: number) => `${(100 * share).toFixed(2)}%`;
 
 /**
  * Game & Category Trends — a pure-SVG stacked area chart of hololive's stream
- * mix over time. Aggregation is delegated to the deterministic
- * `buildCategoryTrends`; this component owns only the granularity + metric
- * toggles, the hover readout, and the SVG rendering.
+ * mix over time. The pure domain layer aggregates the streams and works out the
+ * shapes. This component owns the toggles and the chosen point.
  *
  * Each stream is attributed to a single primary category, so the stacked height
- * of a bucket equals its stream count (or live-minutes). One `<path>` per
- * category keeps the DOM small regardless of how many buckets are shown; a
- * single transparent overlay handles hover (no per-point elements). Screen
- * readers get a summary `aria-label` plus a per-category totals table.
+ * of a bucket equals its stream count (or airtime). One `<path>` per category
+ * keeps the DOM small regardless of how many buckets are shown. The shapes stretch
+ * to fit the box, but the text is HTML, so it stays the same size on phones.
+ *
+ * Colour is never the only sign: the legend and the details run in the same order
+ * as the bands. Everyone can get each point's numbers: point at or tap the chart,
+ * or use the slider over it. Screen readers get its value in words, as well as a
+ * summary and a table of totals.
  */
 export function GameCategoryTrends({
   trendsByGranularity,
+  grouped = false,
   initialGranularity = 'month',
+  locale,
+  labels,
   className,
 }: GameCategoryTrendsProps) {
   const [granularity, setGranularity] = useState<TrendsGranularity>(initialGranularity);
   const [metric, setMetric] = useState<CategoryMetric>('streams');
-  const [hover, setHover] = useState<{ idx: number; x: number } | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  /** The slider's value. Null until a point is chosen, which means the newest. */
+  const [point, setPoint] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const slider = useRef<HTMLInputElement>(null);
 
   const trends = trendsByGranularity[granularity];
-  const { buckets, categories } = trends;
-  const n = buckets.length;
+  const { buckets } = trends;
+  const last = buckets.length - 1;
   const max = metric === 'streams' ? trends.maxTotalStreams : trends.maxTotalMinutes;
 
-  // x for bucket index i; a lone bucket sits centered (handled by the <2 guard).
-  const xAt = (i: number): number => (n <= 1 ? PAD_L + PLOT_W / 2 : PAD_L + (i / (n - 1)) * PLOT_W);
-  const yAt = (v: number): number => PAD_T + PLOT_H * (1 - (max === 0 ? 0 : v / max));
-
-  // y-axis gridline descriptors, keyed by fraction (a stable, non-index key).
-  const yGrid = Array.from({ length: Y_TICKS + 1 }, (_, i) => {
-    const frac = i / Y_TICKS;
-    return { frac, value: max * (1 - frac), y: PAD_T + PLOT_H * frac };
-  });
-
-  // One stacked band (an SVG polygon) per category: forward along its top edge,
-  // then back along the edge below it. Computed bottom-to-top in canonical order
-  // so each band sits on the running cumulative height. x/y are inlined (not the
-  // render-scope helpers) so the memo's dependency list is exact.
-  const bands = useMemo(() => {
-    if (n < 2) return [];
-    const x = (i: number): number => PAD_L + (i / (n - 1)) * PLOT_W;
-    const y = (v: number): number => PAD_T + PLOT_H * (1 - (max === 0 ? 0 : v / max));
-    const cumulative = new Array<number>(n).fill(0); // running stack height
-    return categories.map((category) => {
-      const topEdge: string[] = [];
-      const bottomEdge: string[] = [];
-      for (let i = 0; i < n; i += 1) {
-        const below = cumulative[i];
-        cumulative[i] = below + bucketCategoryValue(buckets[i], category, metric);
-        topEdge.push(`${x(i).toFixed(1)},${y(cumulative[i]).toFixed(1)}`);
-        bottomEdge.push(`${x(i).toFixed(1)},${y(below).toFixed(1)}`);
-      }
-      bottomEdge.reverse(); // walk the lower edge right-to-left to close the polygon
-      return { category, d: `M${[...topEdge, ...bottomEdge].join('L')}Z` };
-    });
-  }, [buckets, categories, metric, n, max]);
-
-  // One x-axis tick per year boundary, regardless of granularity — keeps the
-  // axis legible whether there are 12 buckets or 200.
-  const yearTicks = useMemo(() => {
-    const ticks: { i: number; year: string }[] = [];
-    let lastYear = '';
-    buckets.forEach((b, i) => {
-      const year = b.key.slice(0, 4);
-      if (year !== lastYear) {
-        ticks.push({ i, year });
-        lastYear = year;
-      }
-    });
-    return ticks;
-  }, [buckets]);
-
-  // Per-category totals across the visible range (for the legend + sr-table).
+  const bands = useMemo(() => buildTrendBands(trends, metric), [trends, metric]);
+  const fromTop = useMemo(() => bands.toReversed(), [bands]);
+  const yearTicks = useMemo(() => buildYearTicks(buckets), [buckets]);
   const totals = useMemo(
     () =>
-      categories.map((category) => ({
+      trends.categories.toReversed().map((category) => ({
         category,
-        streams: buckets.reduce((s, b) => s + b.counts[category], 0),
-        minutes: buckets.reduce((s, b) => s + b.minutes[category], 0),
+        streams: buckets.reduce((sum, b) => sum + bucketCategoryValue(b, category, 'streams'), 0),
+        minutes: buckets.reduce((sum, b) => sum + bucketCategoryValue(b, category, 'minutes'), 0),
       })),
-    [categories, buckets],
+    [trends.categories, buckets],
   );
-
   const peak = useMemo(
     () =>
-      buckets.reduce(
-        (best, b) => (bucketTotal(b, metric) > bucketTotal(best, metric) ? b : best),
-        buckets[0],
+      buckets.reduce<TrendBucket | undefined>(
+        (best, b) => (best && bucketTotal(best, metric) >= bucketTotal(b, metric) ? best : b),
+        undefined,
       ),
     [buckets, metric],
   );
 
-  const onMove = (event: React.MouseEvent<SVGRectElement>) => {
-    if (n < 2) return;
-    const plot = event.currentTarget.getBoundingClientRect();
-    const ratio = clamp((event.clientX - plot.left) / plot.width, 0, 1);
-    const idx = Math.round(ratio * (n - 1));
-    const container = containerRef.current;
-    if (!container) return;
-    const cRect = container.getBoundingClientRect();
-    const half = 100; // half the hover card width (w-50 = 12.5rem = 200px)
-    // Snap the card to the bucket's screen x (not the raw cursor) so it stays
-    // centered over the dashed guide line even when the chart is scrolled.
-    const bucketX = plot.left + (idx / (n - 1)) * plot.width;
-    setHover({ idx, x: clamp(bucketX - cRect.left, half, cRect.width - half) });
+  const number = new Intl.NumberFormat(locale);
+  const formatValue = (value: number, unit: CategoryMetric = metric): string => {
+    if (unit === 'minutes') return formatDuration(value, locale);
+    return value === 1
+      ? labels.streamOne
+      : fillTemplate(labels.streamOther, { count: number.format(value) });
   };
+  const axisMax = metric === 'minutes' ? max / 60 : max;
+  // Short enough for the margin, and no number twice on a small scale.
+  const axisNumber = new Intl.NumberFormat(locale, {
+    notation: axisMax >= 100_000 ? 'compact' : 'standard',
+    maximumFractionDigits: axisMax >= 100_000 || axisMax < 10 ? 1 : 0,
+  });
+  const periodOf = (bucket: TrendBucket): string => {
+    const date = formatPeriod(bucket.start, granularity, locale);
+    return granularity === 'week' ? fillTemplate(labels.weekOf, { date }) : date;
+  };
+  const range = {
+    from: buckets[0] ? periodOf(buckets[0]) : '',
+    to: buckets[last] ? periodOf(buckets[last]) : '',
+  };
+  const legendLabel = (category: TrendCategory): string =>
+    category === 'rest'
+      ? fillTemplate(labels.restWith, {
+          rest: labels.categories.rest,
+          categories: REST_CATEGORIES.map((c) => labels.categories[c]).join(labels.listSeparator),
+        })
+      : labels.categories[category];
 
-  const metricLabel = metric === 'streams' ? 'streams' : 'live-minutes';
-  const unit = granularity;
-  const ariaLabel =
-    n >= 2
-      ? `Stacked area chart of stream ${metricLabel} by category per ${unit}. Busiest ${unit}: ${peak.key} with ${formatValue(bucketTotal(peak, metric), metric)}.`
-      : `Stacked area chart of stream ${metricLabel} by category. Not enough history to plot a trend.`;
+  const at = Math.min(point ?? last, last);
+  const bucket = buckets[at];
+  /** In the order of the bands, from top to bottom. */
+  const rows = bucket
+    ? fromTop
+        .map(({ category }) => ({ category, value: bucketCategoryValue(bucket, category, metric) }))
+        .filter(({ value }) => value > 0)
+    : [];
+
+  const choose = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const share = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+    setPoint(Math.round(share * last));
+    setOpen(true);
+  };
+  /** With focus, the arrow keys go on from here, and moving on hides the details. */
+  const focusSlider = () => slider.current?.focus({ preventScroll: true });
 
   return (
     <figure className={className} data-testid="category-trends">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2" role="group" aria-label="Bucket granularity">
-          {GRANULARITIES.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => setGranularity(g)}
-              aria-pressed={granularity === g}
-              data-testid={`trends-granularity-${g}`}
-              className={chipClass(granularity === g)}
-            >
-              {g}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2" role="group" aria-label="Trend metric">
-          {METRICS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMetric(m)}
-              aria-pressed={metric === m}
-              data-testid={`trends-metric-${m}`}
-              className={chipClass(metric === m)}
-            >
-              {m === 'streams' ? 'Streams' : 'Live-minutes'}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap justify-between gap-x-6 gap-y-2">
+        <Toggle
+          label={labels.granularityAria}
+          options={GRANULARITIES}
+          selected={granularity}
+          names={labels.granularity}
+          testId="trends-granularity"
+          onSelect={(next) => {
+            setGranularity(next);
+            // The same place would be another date.
+            setPoint(null);
+            setOpen(false);
+          }}
+        />
+        <Toggle
+          label={labels.metricAria}
+          options={METRICS}
+          selected={metric}
+          names={labels.metric}
+          testId="trends-metric"
+          onSelect={setMetric}
+        />
       </div>
 
-      {n < 2 ? (
+      {bands.length === 0 || !bucket || !peak ? (
         <p className="py-8 text-center text-sm text-muted" data-testid="trends-empty">
-          {n === 0
-            ? 'No stream activity to display.'
-            : `Not enough history yet for a trend — need at least two ${unit}s.`}
+          {buckets.length === 0
+            ? labels.empty
+            : last < 1
+              ? labels.tooShort[granularity]
+              : labels.noMinutes}
         </p>
       ) : (
-        <div className="relative" ref={containerRef}>
-          <div className="overflow-x-auto">
+        <>
+          <p
+            aria-hidden="true"
+            className="mt-4 mb-3 text-muted text-xs"
+            data-testid="trends-axis-unit"
+          >
+            {labels.axis[metric]}
+          </p>
+          <div
+            className={cn('relative h-[260px] md:h-[380px]', AXIS, grouped && 'bg-page')}
+            data-testid="trends-plot"
+          >
+            <div aria-hidden="true">
+              {GRID.map((share) => (
+                <div
+                  key={share}
+                  className="absolute inset-x-0 border-line border-t"
+                  style={{ top: percent(share) }}
+                >
+                  <span className="absolute right-full -translate-y-1/2 whitespace-nowrap pr-2 text-muted text-xs tabular-nums leading-none">
+                    {axisNumber.format(axisMax * (1 - share))}
+                  </span>
+                </div>
+              ))}
+            </div>
+
             <svg
               role="img"
-              aria-label={ariaLabel}
-              viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-              className="w-full"
-              style={{ minWidth: 520 }}
+              aria-label={fillTemplate(labels.aria, {
+                ...range,
+                unit: labels.granularity[granularity],
+                metric: labels.metric[metric],
+                peak: periodOf(peak),
+                value: formatValue(bucketTotal(peak, metric)),
+              })}
+              viewBox={`0 0 ${CHART_SIZE} ${CHART_SIZE}`}
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full overflow-visible"
             >
-              {/* y gridlines + labels */}
-              {yGrid.map((tick) => (
-                <g key={tick.frac}>
-                  <line
-                    x1={PAD_L}
-                    y1={tick.y}
-                    x2={PAD_L + PLOT_W}
-                    y2={tick.y}
-                    stroke="rgba(255,255,255,0.08)"
-                    strokeWidth={1}
-                  />
-                  <text
-                    x={PAD_L - 6}
-                    y={tick.y + 3}
-                    textAnchor="end"
-                    fontSize={9}
-                    fill="var(--hs-muted)"
-                  >
-                    {formatValue(Math.round(tick.value), metric)}
-                  </text>
-                </g>
-              ))}
-
-              {/* stacked category bands */}
-              {bands.map((band) => (
+              {bands.map(({ category, area }) => (
                 <path
-                  key={band.category}
-                  d={band.d}
-                  fill={CATEGORY_COLORS[band.category]}
-                  fillOpacity={0.82}
-                  stroke={CATEGORY_COLORS[band.category]}
-                  strokeOpacity={0.25}
-                  strokeWidth={0.5}
+                  key={category}
+                  d={area}
+                  fill={colorOf(category, grouped)}
+                  data-testid={`trends-band-${category}`}
+                  {...(grouped
+                    ? {}
+                    : {
+                        fillOpacity: 0.82,
+                        stroke: colorOf(category, grouped),
+                        strokeOpacity: 0.25,
+                        strokeWidth: 0.5,
+                        vectorEffect: 'non-scaling-stroke',
+                      })}
                 />
               ))}
-
-              {/* x-axis year ticks */}
-              {yearTicks.map((tick) => (
-                <text
-                  key={tick.year}
-                  x={xAt(tick.i)}
-                  y={PAD_T + PLOT_H + 14}
-                  textAnchor="middle"
-                  fontSize={10}
-                  fill="var(--hs-muted)"
+              {grouped ? (
+                <g
+                  fill="none"
+                  strokeLinecap="round"
+                  className={cn(
+                    '[stroke-width:1.5px]',
+                    buckets.length > DENSE &&
+                      'max-md:[stroke-width:0.5px] md:max-lg:[stroke-width:1px]',
+                  )}
                 >
-                  {tick.year}
-                </text>
-              ))}
-
-              {/* hover guide + per-band markers (only the hovered slice).
-                  Inside a role="img" svg, so the descendants are already
-                  presentational — no aria-hidden needed. */}
-              {hover && (
-                <g>
-                  <line
-                    x1={xAt(hover.idx)}
-                    y1={PAD_T}
-                    x2={xAt(hover.idx)}
-                    y2={PAD_T + PLOT_H}
-                    stroke="rgba(255,255,255,0.5)"
-                    strokeWidth={1}
-                    strokeDasharray="3 3"
-                  />
-                  {(() => {
-                    let acc = 0;
-                    return categories.map((category) => {
-                      acc += bucketCategoryValue(buckets[hover.idx], category, metric);
-                      return (
-                        <circle
-                          key={category}
-                          cx={xAt(hover.idx)}
-                          cy={yAt(acc)}
-                          r={2.5}
-                          fill="var(--hs-page)"
-                          stroke={CATEGORY_COLORS[category]}
-                          strokeWidth={1.5}
-                        />
-                      );
-                    });
-                  })()}
-                </g>
-              )}
-
-              {/* single transparent overlay drives hover — one element, not N */}
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer-only hover on a decorative chart overlay; the data is exposed via the svg aria-label and the sr-only table. */}
-              <rect
-                x={PAD_L}
-                y={PAD_T}
-                width={PLOT_W}
-                height={PLOT_H}
-                fill="transparent"
-                onMouseMove={onMove}
-                onMouseLeave={() => setHover(null)}
-                data-testid="trends-overlay"
-              />
-            </svg>
-          </div>
-
-          {hover && (
-            <div
-              aria-hidden="true"
-              data-testid="trends-tooltip"
-              className="pointer-events-none absolute top-0 z-20 w-50 -translate-x-1/2 rounded-lg border border-white/10 bg-[#15151f] px-3 py-2 text-xs shadow-xl"
-              style={{ left: hover.x }}
-            >
-              <div className="mb-1 font-semibold text-white">
-                {formatBucketTitle(buckets[hover.idx].key, granularity)}
-              </div>
-              <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-0.5">
-                {categories
-                  .map((category) => ({
-                    category,
-                    value: bucketCategoryValue(buckets[hover.idx], category, metric),
-                  }))
-                  .filter((row) => row.value > 0)
-                  .sort((a, b) => b.value - a.value)
-                  .map((row) => (
-                    <div key={row.category} className="contents">
-                      <span
-                        className="h-2 w-2 rounded-sm"
-                        style={{ backgroundColor: CATEGORY_COLORS[row.category] }}
+                  {bands.map(({ category, separator }) => (
+                    <path
+                      key={category}
+                      d={separator}
+                      stroke={GROUP_SEPARATOR}
+                      vectorEffect="non-scaling-stroke"
+                      data-testid={`trends-separator-${category}`}
+                    />
+                  ))}
+                  {bands
+                    .filter(({ category }) => category === 'rest')
+                    .map(({ category, outline }) => (
+                      <path
+                        key={category}
+                        d={outline}
+                        stroke={GROUP_OUTLINE}
+                        vectorEffect="non-scaling-stroke"
+                        data-testid="trends-outline"
                       />
-                      <dt className="text-muted">{CATEGORY_LABELS[row.category]}</dt>
-                      <dd className="text-right tabular-nums text-white/90">
-                        {formatValue(row.value, metric)}
+                    ))}
+                </g>
+              ) : null}
+            </svg>
+
+            <input
+              ref={slider}
+              type="range"
+              min={0}
+              max={last}
+              step={1}
+              value={at}
+              aria-label={labels.pointAria}
+              aria-valuetext={fillTemplate(labels.pointValue, {
+                period: periodOf(bucket),
+                total: formatValue(bucketTotal(bucket, metric)),
+                breakdown: rows
+                  .map(({ category, value }) =>
+                    fillTemplate(labels.pointItem, {
+                      category: labels.categories[category],
+                      value: formatValue(value),
+                    }),
+                  )
+                  .join(labels.listSeparator),
+              })}
+              onChange={(event) => {
+                setPoint(event.currentTarget.valueAsNumber);
+                setOpen(true);
+              }}
+              onFocus={() => setOpen(true)}
+              onBlur={() => setOpen(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setOpen(false);
+              }}
+              data-testid="trends-slider"
+              className="peer pointer-events-none absolute inset-0 m-0 h-full w-full opacity-0"
+            />
+            {/* The slider is invisible, so the chart shows its focus. */}
+            <div className="pointer-events-none absolute inset-0 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-4" />
+
+            {open ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 border-white/50 border-l border-dashed"
+                style={{ left: percent(at / last) }}
+              >
+                {bands.map(({ category, tops }) => (
+                  <span
+                    key={category}
+                    className="absolute -left-[3.5px] h-1.5 w-1.5 -translate-y-1/2 rounded-full border-[1.5px] bg-page"
+                    style={{
+                      top: percent(1 - tops[at]),
+                      borderColor: colorOf(category, grouped),
+                    }}
+                  />
+                ))}
+              </div>
+            ) : null}
+
+            {/* One element for the whole chart. The slider does the same for keyboards and
+                screen readers. `pan-y` leaves scrolling the page to the browser. */}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: the slider above is the accessible way to choose a point. */}
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: the slider above handles the keyboard. */}
+            <div
+              className="absolute inset-0 touch-pan-y"
+              onPointerDown={choose}
+              onPointerMove={choose}
+              onPointerUp={(event) => {
+                // A drag doesn't end in a click.
+                if (event.pointerType !== 'mouse') focusSlider();
+              }}
+              // After the press itself, which takes focus away.
+              onClick={focusSlider}
+              onPointerCancel={() => {
+                // The browser took over to scroll the page.
+                if (document.activeElement !== slider.current) setOpen(false);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse' && document.activeElement !== slider.current) {
+                  setOpen(false);
+                }
+              }}
+              data-testid="trends-overlay"
+            />
+
+            {open ? (
+              <div
+                aria-hidden="true"
+                data-testid="trends-tooltip"
+                className="pointer-events-none absolute top-0 z-20 w-48 -translate-x-1/2 rounded-lg border border-white/10 bg-[#15151f] px-3 py-2 text-xs shadow-xl"
+                style={{ left: `clamp(6rem, ${percent(at / last)}, calc(100% - 6rem))` }}
+              >
+                <div className="mb-1 font-semibold text-white">{periodOf(bucket)}</div>
+                <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-0.5">
+                  {rows.map(({ category, value }) => (
+                    <div key={category} className="contents">
+                      <Swatch category={category} grouped={grouped} />
+                      <dt className="text-muted">{labels.categories[category]}</dt>
+                      <dd className="text-right text-white/90 tabular-nums">
+                        {formatValue(value)}
                       </dd>
                     </div>
                   ))}
-                <span className="mt-0.5 h-px" />
-                <dt className="mt-0.5 border-t border-white/10 pt-0.5 text-muted">Total</dt>
-                <dd className="mt-0.5 border-t border-white/10 pt-0.5 text-right tabular-nums font-semibold text-white">
-                  {formatValue(bucketTotal(buckets[hover.idx], metric), metric)}
-                </dd>
-              </dl>
-            </div>
-          )}
-        </div>
-      )}
+                  <span className="mt-0.5 h-px" />
+                  <dt className="mt-0.5 border-white/10 border-t pt-0.5 text-muted">
+                    {labels.total}
+                  </dt>
+                  <dd className="mt-0.5 border-white/10 border-t pt-0.5 text-right font-semibold text-white tabular-nums">
+                    {formatValue(bucketTotal(bucket, metric))}
+                  </dd>
+                </dl>
+              </div>
+            ) : null}
+          </div>
 
-      {/* legend */}
-      {categories.length > 0 && (
-        <ul
-          className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted"
-          aria-label="Category legend"
-        >
-          {categories.map((category) => (
-            <li key={category} className="flex items-center gap-1.5">
+          <div
+            aria-hidden="true"
+            className={cn('relative mt-2 h-[18px] text-muted text-xs tabular-nums', AXIS)}
+            data-testid="trends-years"
+          >
+            {yearTicks.map(({ year, at: place, narrow, wide }) => (
               <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-sm"
-                style={{ backgroundColor: CATEGORY_COLORS[category] }}
-              />
-              {CATEGORY_LABELS[category]}
-            </li>
-          ))}
-        </ul>
+                key={year}
+                className={cn(
+                  'absolute -translate-x-1/2',
+                  !narrow && 'max-sm:hidden',
+                  !wide && 'sm:hidden',
+                )}
+                style={{ left: percent(place) }}
+              >
+                {year}
+              </span>
+            ))}
+          </div>
+
+          <ul
+            className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm"
+            aria-label={labels.legendAria}
+            data-testid="trends-legend"
+          >
+            {fromTop.map(({ category }) => (
+              <li key={category} className="flex items-center gap-2">
+                <Swatch category={category} grouped={grouped} />
+                {legendLabel(category)}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
-      <VisuallyHidden>
-        <table>
-          <caption>
-            Stream totals by category
-            {buckets.length > 0 ? ` from ${buckets[0].key} to ${buckets[n - 1].key}` : ''}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Category</th>
-              <th scope="col">Streams</th>
-              <th scope="col">Live-minutes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {totals.map((row) => (
-              <tr key={row.category}>
-                <th scope="row">{CATEGORY_LABELS[row.category]}</th>
-                <td>{row.streams}</td>
-                <td>{row.minutes}</td>
+      {totals.length > 0 ? (
+        <VisuallyHidden>
+          <table>
+            <caption>{fillTemplate(labels.tableCaption, range)}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{labels.colCategory}</th>
+                <th scope="col">{labels.metric.streams}</th>
+                <th scope="col">{labels.metric.minutes}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </VisuallyHidden>
+            </thead>
+            <tbody>
+              {totals.map(({ category, streams, minutes }) => (
+                <tr key={category}>
+                  <th scope="row">{legendLabel(category)}</th>
+                  <td>{formatValue(streams, 'streams')}</td>
+                  <td>{formatValue(minutes, 'minutes')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </VisuallyHidden>
+      ) : null}
     </figure>
+  );
+}
+
+/** Keeps its colour in forced-colours mode. In a group chart, it also has an outline. */
+function Swatch({ category, grouped }: { category: TrendCategory; grouped: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="box-border h-3 w-3 shrink-0 rounded-sm forced-color-adjust-none"
+      style={{
+        backgroundColor: colorOf(category, grouped),
+        border: grouped ? `1.5px solid ${GROUP_OUTLINE}` : undefined,
+      }}
+    />
+  );
+}
+
+/** The selected choice has a check mark, so it doesn't depend on colour. */
+function Toggle<T extends string>({
+  label,
+  options,
+  selected,
+  names,
+  testId,
+  onSelect,
+}: {
+  label: string;
+  options: readonly T[];
+  selected: T;
+  names: Record<T, string>;
+  testId: string;
+  onSelect: (option: T) => void;
+}) {
+  return (
+    <div className="flex gap-2" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onSelect(option)}
+          aria-pressed={option === selected}
+          data-testid={`${testId}-${option}`}
+          className={cn(
+            'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-control px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2',
+            option === selected ? 'bg-accent text-on-accent' : 'bg-inset text-ink hover:bg-line',
+          )}
+        >
+          {option === selected ? <Icon name="check" /> : null}
+          {names[option]}
+        </button>
+      ))}
+    </div>
   );
 }
