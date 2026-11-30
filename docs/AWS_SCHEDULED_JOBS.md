@@ -52,9 +52,13 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 - **Limits:** the `MAX_*` values are the same as on GitHub. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
   response is malformed, it polls the other channels first, then fails. The GitHub
-  workflow stops at that response. Each job runs one build at
-  a time. If the last build is still running when the next one is due, AWS retries for a
-  while, then sends the event to the dead-letter queue (GitHub would keep it waiting).
+  workflow stops and fails at a response that is empty or isn't JSON. If it's JSON but
+  not an object, or has no `ingestedIds` list, the workflow polls the other channels,
+  then fails. **If only counts are missing, the workflow treats them as 0**, so it can
+  still succeed. AWS allows only `skippedQuarantined` and `quotaExhausted` to be missing.
+  Each job runs one build at a time. If the last build is still running when the next one
+  is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
+  would keep it waiting).
 - **Secrets:** only the final command gets them, after `npm ci --ignore-scripts`. Each
   job can read only its own. CodeBuild does **not** hide their values in these logs
   (it only hides ones it loaded itself), so a script must never print them. This is the
@@ -771,7 +775,8 @@ unfinished_runs() {
   pages=$(gh api --paginate --slurp \
     "repos/{owner}/{repo}/actions/workflows/$1/runs?per_page=100") &&
     result=$(printf '%s\n' "$pages" | jq -ers '
-      if length == 1 then .[0] else error("bad output") end
+      if length == 1 and (.[0] | type == "array" and all(.workflow_runs | type == "array"))
+        then .[0] else error("bad output") end
       | (map(.total_count) | unique) as $total
       | map(.workflow_runs[]) as $runs
       | ($runs | map(.id) | unique | length) as $count
@@ -1281,16 +1286,38 @@ email you again. Messages that aren't deleted expire after 14 days.
 
 ## 12. Delete everything
 
-1. For **every** job, follow §9 steps 1 to 4, including the 75-minute wait and the second
-   check. If its schedule is already off, skip the change in step 1. If you don't know
+1. **If a deletion may already have started, start again from this step, but don't
+   create a change set.** If the stack is gone, §9 step 1 would start a new one. Follow
+   [If a schedule is already gone](#if-a-schedule-is-already-gone) instead of §9 steps
+   1 to 4.
+
+   Otherwise, for **every** job, follow §9 steps 1 to 4, including the 75-minute wait and
+   the second check. If its schedule is already off, skip the change in step 1. If you don't know
    that it has been off for at least 75 minutes, wait 75 minutes from now. Check **all
    five** projects with `unfinished_builds` (§7), because builds can also be started by
    hand. Each one must print `OK`. For a project that has already been deleted, follow
    [If a project is already gone](#if-a-project-is-already-gone).
    Then do step 5 for metrics and analytics only, if they should run on GitHub again.
    Leave everything else off on GitHub.
-2. Save any logs or dead-letter messages you need. Check the account and role (§4).
-   **With the `holosphere` profile**, delete the jobs stack first:
+2. Save any logs or dead-letter messages you need. **If a deletion may already have
+   started**, check the stack first. Do this **as the administrator**, because the deploy
+   role may be gone. Check the account (§3, step 2), then run:
+
+   ```bash
+   aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" --region ap-northeast-1 \
+     --stack-name holosphere-jobs --query 'Stacks[0].StackStatus'
+   ```
+
+   - **An error saying that the stack does not exist:** it's gone, so go to step 3.
+   - **`DELETE_IN_PROGRESS`:** wait, then check again.
+   - **`DELETE_FAILED`:** find the cause with `describe-stack-events` (§6, step 3) and fix
+     it. Then delete the stack again below. Don't choose to keep any resources.
+   - **Any other status:** delete the stack below.
+   - **Any other error, such as `AccessDenied`, or an empty answer:** stop. It doesn't
+     prove that the stack is gone.
+
+   To delete the jobs stack, check the account and role (§4). Then,
+   **with the `holosphere` profile**:
 
    ```bash
    aws cloudformation delete-stack --stack-name holosphere-jobs
@@ -1341,6 +1368,46 @@ email you again. Messages that aren't deleted expire after 14 days.
 
 7. Delete any budget you created. If the database URL or keys aren't needed elsewhere,
    turn them off where they were issued.
+
+### If a schedule is already gone
+
+§9 step 2 can't print `DISABLED` for a deleted schedule, and the deploy role may be gone
+too. **As the administrator**, check the account (§3, step 2). **If it's the wrong one,
+stop.** In the wrong account or region, AWS also says that a schedule doesn't exist, so
+keep `--region` in both commands. Check the group in Tokyo first:
+
+```bash
+aws scheduler get-schedule-group --profile "$ADMIN_PROFILE" --region ap-northeast-1 \
+  --name holosphere-jobs --query State
+```
+
+- **`ResourceNotFoundException`:** the group and every schedule in it are gone.
+- **`DELETING`:** its schedules may still run, so wait and check again. Don't continue
+  until it gives `ResourceNotFoundException`.
+- **`ACTIVE`:** check each job's schedule, using its exact name:
+
+  ```bash
+  aws scheduler get-schedule --profile "$ADMIN_PROFILE" --region ap-northeast-1 \
+    --group-name holosphere-jobs --name holosphere-jobs-metrics --query State
+  ```
+
+  - **`ResourceNotFoundException`:** this schedule is gone. Still check the others.
+  - **`DISABLED`:** it's off.
+  - **`ENABLED`:** it's still on. Turn it off in the EventBridge Scheduler console, as the
+    administrator, then check again. Don't use a change set here, whatever §9 says. Don't
+    continue until it's `DISABLED` or gone.
+
+**Any other error or answer doesn't prove that something is gone. Stop and find the
+cause.** That includes `AccessDenied`, an expired login, a connection error and an empty
+answer.
+
+Once all five schedules are off or gone, note the time. **Wait at least 75 minutes from
+then**, unless you know that all of them have been off or gone for at least 75 minutes.
+Deleting a schedule may not cancel its retries. Then follow §9 step 4 for **every** job,
+including the second check. **A missing schedule doesn't mean that its builds have
+finished.** If a project is gone too, follow the next section. Once all five projects
+are checked, go back to "Then do step 5" in §12 step 1. The 44-hour wait in the next
+section still applies to GitHub.
 
 ### If a project is already gone
 
@@ -1630,8 +1697,8 @@ full details may include private information, so don't share them.
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
 [`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml), because the
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
-change to the limits or messages in both. The AWS version is stricter in two ways,
-which its header explains. If you change a job's schedule, command or limits, update its
+change to the limits or messages in both. The AWS version is stricter in two ways
+(see *Limits* in §1). If you change a job's schedule, command or limits, update its
 workflow and the template together. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.
