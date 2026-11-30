@@ -42,12 +42,17 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
   video details** (#323). `POST /api/ingestion/poll` now always returns
-  `youtubeFailed`: how many new videos were in failed `videos.list` calls. Deleted
+  `youtubeFailed`: how many new videos were in `videos.list` calls that failed or
+  took more than 30 seconds, including the body, retries and waits. Deleted
   or private videos missing from a successful response don't count.
   `scripts/jobs/incremental-ingest.sh` fails if the count is 1 or more, or if it's
-  missing. There are no extra API calls, and retries haven't changed. The GitHub
-  workflow hasn't changed either, so it ignores the new count. Catch-up and the
-  single-video override work as before.
+  missing. It also fails if even one poll response is lost, such as when Vercel
+  ends the request, because the count is then unknown. Errors the route reports
+  itself, such as an unreadable RSS feed, keep their limit of five. There are no
+  extra API calls. Which errors are retried hasn't changed: 5xx, network and
+  parsing errors are, but 403 and 429 aren't. The GitHub workflow hasn't changed
+  either, so it ignores the new count and still allows four failed polls.
+  Catch-up, metrics and the single-video override have no new time limit.
 - **Known spellings of a song are now grouped as one song** (#308). Before, a
   song page redirected from an alternate spelling but left out videos tagged with
   it, and wasn't found when no video used the official name. Home, search, video

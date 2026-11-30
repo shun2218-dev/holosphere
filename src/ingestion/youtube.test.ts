@@ -172,6 +172,127 @@ describe('fetchVideoDetails', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['429', () => Promise.resolve({ ...quotaExceeded(), status: 429 }), 1],
+    ['403', () => Promise.resolve(quotaExceeded()), 1],
+    ['500', () => Promise.resolve({ ...quotaExceeded(), status: 500 }), 5],
+    ['network error', () => Promise.reject(new Error('network down')), 5],
+    ['invalid body', () => Promise.resolve({ ok: true, json: () => Promise.reject('bad') }), 5],
+  ])('after a %s, counts the batch as failed', async (_, respond, calls) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockImplementation(respond);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = fetchVideoDetails(['v0'], 'key');
+    await vi.runAllTimersAsync();
+
+    expect((await pending).failedCount).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+  });
+
+  describe('with a time limit (#323)', () => {
+    // None of these react to the abort signal, so only the limit itself can end the wait.
+    const never = () => new Promise<never>(() => {});
+
+    async function settle(pending: Promise<unknown>, ms: number) {
+      const done = vi.fn();
+      pending.then(done);
+      await vi.advanceTimersByTimeAsync(ms);
+      return done;
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    it.each([
+      ['fetch never responds', never],
+      ['the body never finishes', async () => ({ ok: true, json: never })],
+      [
+        'the body of an error never finishes',
+        async () => ({ ok: false, status: 500, text: never }),
+      ],
+    ])('counts the batch as failed when %s', async (_, respond) => {
+      const fetchMock = vi.fn().mockImplementation(respond);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(ids(2), 'key', { timeoutMs: 1000 });
+      expect(await settle(pending, 999)).not.toHaveBeenCalled();
+      expect(await settle(pending, 1)).toHaveBeenCalledWith({ videos: [], failedCount: 2 });
+
+      // The request is cancelled, it isn't retried, and no retry is left waiting.
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      await vi.runAllTimersAsync();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('covers the waits between retries, and sends nothing after the limit', async () => {
+      // Tries at 0 and 0.5-0.75 seconds. The next would be at 1.5-2 seconds.
+      const fetchMock = vi.fn().mockRejectedValue(new Error('network down'));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(ids(2), 'key', { timeoutMs: 1200 });
+      expect(await settle(pending, 1200)).toHaveBeenCalledWith({ videos: [], failedCount: 2 });
+
+      await vi.runAllTimersAsync();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('covers a retry that hangs', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockImplementation(never);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(ids(2), 'key', { timeoutMs: 1000 });
+      expect(await settle(pending, 1000)).toHaveBeenCalledWith({ videos: [], failedCount: 2 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('is one limit for every batch, and keeps what was already fetched', async () => {
+      const all = ids(120);
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(ok(all.slice(0, 50)))
+        .mockImplementation(never);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(all, 'key', { timeoutMs: 1000 });
+      await vi.advanceTimersByTimeAsync(1000);
+
+      const { videos, failedCount } = await pending;
+      expect(videos).toHaveLength(50);
+      expect(failedCount).toBe(70);
+      expect(fetchMock).toHaveBeenCalledTimes(2); // the third batch is never sent
+    });
+
+    it('still allows a retry within the limit, and leaves no timer behind', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockResolvedValueOnce(ok(['v0']));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(['v0'], 'key', { timeoutMs: 30_000 });
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(await pending).toMatchObject({ videos: [{ id: 'v0' }], failedCount: 0 });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('changes nothing for callers that do not set one', async () => {
+      const fetchMock = vi.fn().mockImplementation(never);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(['v0'], 'key');
+      expect(await settle(pending, 3_600_000)).not.toHaveBeenCalled();
+      expect(fetchMock.mock.calls[0][1]?.signal).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('returns nothing for no ids without calling the API', async () => {
     const fetchMock = stubFetch();
 

@@ -9,12 +9,18 @@
 # Do NOT run the polls in parallel: that would overload the Vercel Hobby
 # functions and the Postgres connection pool.
 #
-# Three checks are stricter than the workflow's. The run fails if the channel list
+# Four checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
 # have been polled (the workflow stops there). The run also fails if YouTube
 # didn't return video details (`youtubeFailed`, #323), which the workflow ignores.
 # A response without that count is malformed: it must never pass as zero.
+# Finally, one lost poll response fails the run, after the other channels have
+# been polled. A response is lost if curl couldn't finish the request (such as a
+# timeout), or got an HTTP error that isn't the route's own {"error": "<text>"}
+# (such as a Vercel timeout). Nobody knows if videos.list failed, so no limit
+# applies. The route's own errors all come before videos.list, so they only count
+# toward MAX_HTTP_FAILED. The workflow allows up to four failures of either kind.
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
@@ -43,13 +49,14 @@ APP_URL="${APP_URL%/}"
   die 'APP_URL must be an https origin, such as https://holosphere.example.com'
 [[ ! "${INGEST_API_KEY}" =~ [[:space:]] ]] || die 'INGEST_API_KEY contains whitespace'
 
-# The API has already retried what it can. New videos can drop out of the RSS feed
-# before the next run, so even one that failed matters.
+# The site retries 5xx, network and parsing errors within its time limit, but not
+# 403 or 429. New videos can drop out of the RSS feed before the next run, so even
+# one that failed matters.
 : "${MAX_YOUTUBE_FAILED:=1}"
 : "${MAX_GEMINI_FAILED:=10}"  # scattered blocks clear up by themselves; a spike means trouble
 : "${MAX_QUOTA_EXHAUSTED:=1}" # any hard-cap 429
 : "${MAX_DB_FAILED:=1}"       # the DB should never reject a validated upsert
-: "${MAX_HTTP_FAILED:=5}"     # poll requests that failed outright (5xx, timeout, ...)
+: "${MAX_HTTP_FAILED:=5}"     # failed poll requests, lost ones included
 for name in MAX_YOUTUBE_FAILED MAX_GEMINI_FAILED MAX_QUOTA_EXHAUSTED MAX_DB_FAILED MAX_HTTP_FAILED; do
   # Arithmetic below would otherwise evaluate whatever text is in the variable.
   [[ "${!name}" =~ ^(0|[1-9][0-9]{0,8})$ ]] || die "${name} must be a whole number"
@@ -78,14 +85,25 @@ echo "Registry returned ${count} channel(s)."
 
 summaries='[]'
 http_failed=0
+lost=0
 malformed=0
 while IFS= read -r channel_id; do
   # Generous timeout: a poll that finds 12 new videos sends each one through
   # Gemini before it responds.
-  if ! response=$(api --fail-with-body --max-time 600 -X POST -H 'Content-Type: application/json' \
-    -d "{\"channelId\":\"${channel_id}\"}" "${APP_URL}/api/ingestion/poll" </dev/null); then
+  curl_status=0
+  response=$(api --fail-with-body --max-time 600 -X POST -H 'Content-Type: application/json' \
+    -d "{\"channelId\":\"${channel_id}\"}" "${APP_URL}/api/ingestion/poll" </dev/null) ||
+    curl_status=$?
+  if (( curl_status != 0 )); then
     http_failed=$((http_failed + 1))
     echo "WARNING: POST /api/ingestion/poll failed for channel ${channel_id}" >&2
+    # 22 is an HTTP error. Only the route itself answers with "error" as text.
+    if (( curl_status != 22 )) ||
+      ! jq -es 'length == 1 and (.[0] | type == "object" and (.error | type == "string"))' \
+        <<<"${response}" >/dev/null 2>&1; then
+      lost=$((lost + 1))
+      echo "WARNING: there was no usable answer for channel ${channel_id} (curl exit code ${curl_status})" >&2
+    fi
     continue
   fi
 
@@ -130,6 +148,7 @@ agg=$(jq -c '
   }' <<<"${summaries}")
 echo "Aggregate: ${agg}"
 echo "HTTP-failed channel polls: ${http_failed} / ${count}"
+echo "Lost poll responses: ${lost} / ${count}"
 echo "Malformed poll responses: ${malformed} / ${count}"
 ingested_ids=$(jq -r '[.[].ingestedIds[]] | join(", ")' <<<"${summaries}")
 if [[ -n "${ingested_ids}" ]]; then
@@ -143,7 +162,7 @@ db_failed=$(jq -r '.dbFailed' <<<"${agg}")
 
 fail=0
 if (( youtube_failed >= MAX_YOUTUBE_FAILED )); then
-  error "youtubeFailed=${youtube_failed} breached the threshold (${MAX_YOUTUBE_FAILED}) — videos.list failed for that many new videos; check the site's logs for the cause, such as the YouTube daily quota or the API key"
+  error "youtubeFailed=${youtube_failed} breached the threshold (${MAX_YOUTUBE_FAILED}) — videos.list failed or timed out for that many new videos; check the site's logs for the cause, such as the YouTube daily quota or the API key"
   fail=1
 fi
 if (( gemini_failed >= MAX_GEMINI_FAILED )); then
@@ -172,6 +191,10 @@ if (( db_failed >= MAX_DB_FAILED )); then
 fi
 if (( http_failed >= MAX_HTTP_FAILED )); then
   error "${http_failed} channel poll(s) failed over HTTP (threshold ${MAX_HTTP_FAILED})"
+  fail=1
+fi
+if (( lost > 0 )); then
+  error "${lost} poll response(s) were lost, so it is unknown whether videos.list failed; check the site's logs for a timeout or crash"
   fail=1
 fi
 if (( malformed > 0 )); then

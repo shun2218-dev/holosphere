@@ -32,11 +32,25 @@ import { streamIngestSchema } from '../../ingest/schema';
  * Body: `{ channelId: string, videoIds?: string[] }`. When `videoIds` is omitted
  * the endpoint reads the channel's RSS feed itself (latest ~15), so it works
  * whether the trigger pre-fetches the feed or just names the channel.
+ *
+ * Every error this returns as `{ error: "<text>" }` happens BEFORE `videos.list`.
+ * Keep it that way: `scripts/jobs/incremental-ingest.sh` relies on it. It treats any
+ * other failure as a lost response, because `youtubeFailed` is unknown (#323).
  */
 
 /** Cap per request so one invocation can't run unbounded Gemini calls (the rest
  * are picked up on the next poll, since the dedup gate skips what landed). */
 const POLL_MAX_VIDEOS = 12;
+
+/**
+ * Time limit for `videos.list`, including its body, retries and the waits between
+ * them, so that a hanging call is reported as `youtubeFailed` (#323). There is one
+ * call for at most 12 ids, which normally takes far less. The waits between its four
+ * retries add up to 8.5 seconds at most. If it fails, there is nothing to send to
+ * Gemini. This route doesn't set `maxDuration`, so Vercel's project setting decides
+ * how long the rest can take.
+ */
+const VIDEOS_LIST_TIMEOUT_MS = 30_000;
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -155,7 +169,8 @@ export async function POST(request: Request): Promise<Response> {
     ingested: 0,
     skippedNotFinished: 0,
     /**
-     * New videos whose details we couldn't get because `videos.list` failed (#323).
+     * New videos whose details we couldn't get because `videos.list` failed
+     * or ran out of time (#323).
      * Videos missing from a successful response aren't counted. Always present:
      * `scripts/jobs/incremental-ingest.sh` rejects a response without it.
      */
@@ -178,7 +193,9 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(summary);
   }
 
-  const { videos, failedCount } = await fetchVideoDetails(fresh, youtubeApiKey);
+  const { videos, failedCount } = await fetchVideoDetails(fresh, youtubeApiKey, {
+    timeoutMs: VIDEOS_LIST_TIMEOUT_MS,
+  });
   summary.youtubeFailed = failedCount;
   summary.processed = videos.length;
 

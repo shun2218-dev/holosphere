@@ -145,7 +145,7 @@ describe('POST /api/ingestion/poll — quarantine gate', () => {
     expect(summary.skippedQuarantined).toBe(1);
     expect(summary.ingested).toBe(1);
     // The quarantined id never reaches hydration, extraction, or the DB.
-    expect(h.fetchDetails).toHaveBeenCalledWith(['vid-new'], 'yt-key');
+    expect(h.fetchDetails).toHaveBeenCalledWith(['vid-new'], 'yt-key', { timeoutMs: 30_000 });
     expect(h.extract).toHaveBeenCalledTimes(1);
     expect(h.ingestStream).toHaveBeenCalledTimes(1);
   });
@@ -212,6 +212,44 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
 
     expect(summary).toMatchObject({ youtubeFailed: 0, processed: 1, ingested: 1 });
+  });
+
+  it('answers with the count when videos.list hangs, within 30 seconds', async () => {
+    const { fetchVideoDetails } =
+      await vi.importActual<typeof import('@/ingestion/youtube')>('@/ingestion/youtube');
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    h.fetchDetails.mockImplementation(fetchVideoDetails);
+    const fetchMock = vi.fn(() => new Promise<never>(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const done = vi.fn();
+      POST(makeRequest({ channelId: CHANNEL })).then(done);
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(done).toHaveBeenCalledTimes(1);
+      const res: Response = done.mock.calls[0][0];
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ youtubeFailed: 2, processed: 0, ingested: 0 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(h.extract).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('answers a feed error as text, before it calls YouTube', async () => {
+    h.fetchRss.mockRejectedValue(new Error('RSS HTTP 500'));
+
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+
+    // The ingest script treats { error: text } as "failed before videos.list".
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: expect.any(String) });
+    expect(h.fetchDetails).not.toHaveBeenCalled();
   });
 
   it('includes the count even when there is nothing new to fetch', async () => {

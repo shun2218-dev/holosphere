@@ -113,6 +113,23 @@ export interface RetryOptions {
   maxMs?: number;
   label?: string;
   isRetryable?: (error: unknown) => boolean;
+  /**
+   * Stop as soon as this aborts, even during a try that never settles or a wait
+   * between tries. The signal's reason is thrown, and there are no more tries.
+   * Pass the same signal to `fetch` so that the request is cancelled too.
+   */
+  signal?: AbortSignal;
+}
+
+/** Settle like `promise`, but reject with the signal's reason if it aborts first. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    if (signal.aborted) onAbort();
+  });
 }
 
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
@@ -122,14 +139,16 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
     maxMs = 30_000,
     label = 'request',
     isRetryable = isRetryableError,
+    signal,
   } = opts;
 
   let attempt = 0;
   for (;;) {
+    signal?.throwIfAborted();
     try {
-      return await fn();
+      return await untilAborted(fn(), signal);
     } catch (error) {
-      if (attempt >= retries || !isRetryable(error)) throw error;
+      if (signal?.aborted || attempt >= retries || !isRetryable(error)) throw error;
       // Honour a server-advised delay (e.g. a 429 `retryDelay`) when present —
       // it reflects the real window to wait — otherwise exponential backoff.
       const advised = error instanceof HttpError ? error.retryAfterMs : undefined;
@@ -139,7 +158,7 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
       console.warn(
         `[retry] ${label}: attempt ${attempt + 1}/${retries + 1} failed, retrying in ${Math.round(wait)}ms — ${detail}`,
       );
-      await new Promise((resolve) => setTimeout(resolve, wait));
+      await untilAborted(new Promise((resolve) => setTimeout(resolve, wait)), signal);
       attempt += 1;
     }
   }

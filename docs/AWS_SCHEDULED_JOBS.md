@@ -1051,13 +1051,32 @@ polls are allowed:
   such line if there were no new videos.
 
 `youtubeFailed` counts new videos whose details couldn't be fetched because YouTube's
-`videos.list` failed. **Even one fails the job**: YouTube's temporary errors have already
-been retried, and a video can drop out of the RSS feed before the next run. Deleted or
-private videos that are just missing from a successful response don't count. The site's
-logs show the cause, such as the daily quota or the API key. The job also fails if a
+`videos.list` failed, or took more than 30 seconds including retries. **Even one fails
+the job**, because a video can drop out of the RSS feed before the next run. The site
+retries 5xx, network and parsing errors within those 30 seconds. **It doesn't retry 403
+or 429**, so one short rate limit can fail a run. Deleted or private videos that are just
+missing from a successful response don't count. The site's logs show the cause, such as
+the daily quota or the API key. The job also fails if a
 response doesn't include the count, so **it can't succeed with a version of the site from
 before the #323 fix**, including after a rollback. Videos already saved stay saved, and
 the next run tries the rest again if they are still in the feed.
+
+**One lost poll response also fails the job**, after the other channels have been
+polled. Only `videos.list` has a time limit. If Gemini, the database or the RSS feed takes
+too long, Vercel can end the request, or the script gives up after 600 seconds. Then
+nobody knows the count, so the log shows `Lost poll responses`. The first runs have the
+most new videos, so this may happen then. Vercel's documented limit with fluid compute is
+300 seconds by default, and 300 (Hobby) or 800 (Pro and Enterprise) at most without its
+longer beta limit. The route doesn't set its own. We haven't confirmed this project's
+plan, fluid compute or limit. Check them in Vercel before the test run. If the limit is
+about 30 seconds or less, Vercel can end a hanging `videos.list` call first. The job then
+still fails, but only as a lost response.
+
+Errors that the site reports itself, such as an RSS feed it can't read, happen before
+`videos.list`. They still only fail the job when five or more polls fail. So **up to four
+channels can be skipped in a successful run**. An RSS feed that loads but has no video
+IDs counts as no new videos, so the job can't detect that. In the test run, check that
+`HTTP-failed channel polls` is 0.
 
 **It won't fill every gap.** Ingestion has been off since 2026-10-25. The job only sees
 the videos in each channel's RSS feed: about the latest 15, including streams that are
@@ -1639,9 +1658,9 @@ full details may include private information, so don't share them.
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
 [`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml), because the
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
-change to the limits or messages in both. The AWS version is stricter in three ways,
+change to the limits or messages in both. The AWS version is stricter in four ways,
 which its header explains. **The workflow doesn't check `youtubeFailed`**, so it can still
-succeed when YouTube fails. That is another reason to leave it off. If you change a job's schedule, command or limits, update its
+succeed when YouTube fails. It can also succeed after up to four lost responses. That is another reason to leave it off. If you change a job's schedule, command or limits, update its
 workflow and the template together. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

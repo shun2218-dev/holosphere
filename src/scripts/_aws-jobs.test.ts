@@ -47,7 +47,8 @@ afterEach(() => {
 
 describe('incremental-ingest.sh', () => {
   // Saves its arguments, the header it was given and its environment, then answers
-  // with `<channel id>.json`, or fails if that file doesn't exist. Two calls at
+  // with `<channel id>.json`, or fails if that file doesn't exist. If there is a
+  // `<channel id>.exit`, it answers, then exits with that code. Two calls at
   // once would both try to create `busy`, and the second one records that.
   const FAKE_CURL = `#!/usr/bin/env bash
 mkdir "$FAKE_DIR/busy" 2>/dev/null || echo overlap >> "$FAKE_DIR/overlap"
@@ -65,6 +66,7 @@ sleep 0.02
 status=0
 if [[ -f "$FAKE_DIR/$name.json" ]]; then
   cat "$FAKE_DIR/$name.json"
+  [[ ! -f "$FAKE_DIR/$name.exit" ]] || status=$(<"$FAKE_DIR/$name.exit")
 else
   echo '{"error":"server error"}'
   echo 'curl: (22) The requested URL returned error: 500' >&2
@@ -171,6 +173,44 @@ exit "$status"
 
     expect(output).toContain('5 channel poll(s) failed over HTTP (threshold 5)');
     expect(status).toBe(1);
+  });
+
+  // curl exits with 22 for an HTTP error, 28 for a timeout, and 18 or 56 if the
+  // connection ends early. Without the route's own error, nobody knows whether
+  // videos.list failed (#323).
+  it.each([
+    ['a Vercel timeout', 22, 'An error occurred\n\nFUNCTION_INVOCATION_TIMEOUT\n'],
+    ['a Vercel timeout as JSON', 22, '{"error":{"code":"504","message":"timed out"}}'],
+    ['an empty HTTP error', 22, ''],
+    ['an HTML error', 22, '<html></html>'],
+    ['two JSON values', 22, '{"error":"a"}{"error":"b"}'],
+    ['a curl timeout', 28, ''],
+    ['a connection that ends early', 18, '{"error":"cut off"}'],
+    ['a connection that is reset', 56, summary()],
+  ])('polls the other channels, then fails, after %s', (_label, code, body) => {
+    write('UCa.json', body);
+    write('UCa.exit', String(code));
+    const { status, output } = ingest();
+
+    expect(output).toContain('no usable answer for channel UCa');
+    expect(output).toContain('UCb: {');
+    expect(output).toContain('HTTP-failed channel polls: 1 / 2');
+    expect(output).toContain('Lost poll responses: 1 / 2');
+    expect(output).toContain('ERROR: 1 poll response(s) were lost');
+    expect(output).not.toContain(KEY);
+    expect(status).toBe(1);
+    expect(ingest({ MAX_HTTP_FAILED: '100' }).status).toBe(1);
+  });
+
+  it('keeps the limit of five for errors the route reports itself', () => {
+    write('UCa.json', '{"error":"Could not read the channel feed: RSS HTTP 500"}');
+    write('UCa.exit', '22');
+    const { status, output } = ingest();
+
+    expect(output).toContain('Lost poll responses: 0 / 2');
+    expect(output).toContain('HTTP-failed channel polls: 1 / 2');
+    expect(status).toBe(0);
+    expect(ingest({ MAX_HTTP_FAILED: '1' }).status).toBe(1);
   });
 
   it('fails when the channel list request fails', () => {

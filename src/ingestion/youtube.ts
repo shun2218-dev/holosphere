@@ -68,13 +68,19 @@ async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * GET/POST a JSON endpoint with exponential-backoff retries on transient failures
- * (429 / 5xx / network). A permanent 4xx — notably 403 `quotaExceeded` once the
- * daily YouTube quota is gone — is NOT retried; it surfaces immediately so the
- * caller can skip rather than spin.
+ * GET/POST a JSON endpoint with exponential-backoff retries on 5xx, network and
+ * parsing errors. A 4xx is NOT retried: not 403 `quotaExceeded` (the daily YouTube
+ * quota is gone), and not 429 either, because this client doesn't read
+ * `Retry-After`. It surfaces immediately so the caller can skip rather than spin.
+ *
+ * There is no time limit unless `init.signal` sets one. It covers the request, the
+ * body, every retry and the waits between them.
  */
 async function fetchJson<T>(url: string, init?: RequestInit, label = 'youtube'): Promise<T> {
-  return withRetry(() => fetchJsonOnce<T>(url, init), { label });
+  return withRetry(() => fetchJsonOnce<T>(url, init), {
+    label,
+    signal: init?.signal ?? undefined,
+  });
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -187,11 +193,20 @@ export async function listPlaylistVideoIds(
 export interface VideoDetailsResult {
   videos: VideoDetails[];
   /**
-   * How many requested ids were in batches whose `videos.list` call failed, after
-   * any retries. An id that is only missing from a successful response (deleted or
-   * private, for example) isn't a failure.
+   * How many requested ids were in batches whose `videos.list` call failed or ran
+   * out of time, after any retries. An id that is only missing from a successful
+   * response (deleted or private, for example) isn't a failure.
    */
   failedCount: number;
+}
+
+export interface FetchVideoDetailsOptions {
+  /**
+   * One time limit for the whole call: every batch, response body, retry and wait
+   * between retries. When it runs out, the batch in progress and those not sent yet
+   * count as failed. The default is no limit.
+   */
+  timeoutMs?: number;
 }
 
 /**
@@ -202,6 +217,26 @@ export interface VideoDetailsResult {
 export async function fetchVideoDetails(
   videoIds: string[],
   apiKey: string,
+  { timeoutMs }: FetchVideoDetailsOptions = {},
+): Promise<VideoDetailsResult> {
+  if (timeoutMs === undefined) return fetchVideoBatches(videoIds, apiKey);
+
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new Error(`gave up after ${timeoutMs}ms`)),
+    timeoutMs,
+  );
+  try {
+    return await fetchVideoBatches(videoIds, apiKey, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchVideoBatches(
+  videoIds: string[],
+  apiKey: string,
+  signal?: AbortSignal,
 ): Promise<VideoDetailsResult> {
   const videos: VideoDetails[] = [];
   let failedCount = 0;
@@ -218,6 +253,7 @@ export async function fetchVideoDetails(
           },
           apiKey,
         ),
+        signal && { signal },
       );
     } catch (error) {
       failedCount += batch.length;
