@@ -1101,12 +1101,20 @@ polled. `RSS feed failures` counts them, and the site's logs show the cause. The
 each feed up to 3 times, for up to 5 seconds each, and stops after 15 seconds in total. It
 retries when there's no answer, and after network errors, 404s, 5xx errors and invalid
 feeds, but **not after 403 or 429**. YouTube doesn't document this feed, so the
-site only accepts the structure seen in real feeds. Anything else counts as unreadable: an
-error page, a feed that was cut off, another channel's feed, a comment, CDATA, a new header
-field, a renamed entry, or an entry without exactly one valid video ID that matches its
-`<id>`. So **a format change can fail the job even if no videos are missing**. New fields
-inside an entry are normally fine.
+site checks it against what six real feeds have in common. These all count as unreadable:
 
+- an error page, another channel's feed, or malformed XML, such as a feed that was cut off
+- comments, CDATA, or namespaces or prefixes that the real feeds don't have
+- a header field or link type that we don't know, or an ID or link URL in another form
+- a renamed entry, or one without exactly one valid video ID that matches its `<id>`
+
+Entries can have other fields if they use a prefix we know or none. So the site can't
+notice a video that's only there in a form we don't know.
+
+- **A harmless format change by YouTube can make every feed fail**, even if no videos are
+  missing. Nothing new is ingested until someone updates `parseChannelFeed` in
+  `src/ingestion/youtube.ts` and it's released. New videos can drop out of the feeds in the
+  meantime. Check a real feed first, and don't just remove the check that failed.
 - **Some normal runs may fail.** Other people have reported 404s for active channels,
   sometimes for hours, and possibly more often from servers like Vercel's. Retries may not
   help. A registered channel that was deleted, or whose feed always gives an error, fails

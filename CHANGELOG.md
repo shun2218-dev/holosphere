@@ -46,9 +46,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   tried. So does a run where no feed has any videos, even if some polls failed.
   One empty feed is fine, and so is a run with nothing new. The site tries each
   feed up to 3 times, for up to 5 seconds each and 15 seconds in total. Unlike the
-  API calls, it also retries a 404 and an invalid feed. It only accepts the structure seen in
-  real feeds, and rejects anything else. That includes feeds that are cut off, other
-  channels' feeds, comments, CDATA, DOCTYPEs, renamed entries and new header fields.
+  API calls, it also retries a 404 and an invalid feed. It checks
+  each feed against six real ones. The namespaces must be the same, and the header
+  can only have fields we know. It rejects malformed XML (such as a feed that's cut
+  off, a repeated attribute or an unknown `&` entity), comments, CDATA, DOCTYPEs,
+  other prefixes, renamed entries and other channels' feeds. Entries can have other
+  fields, so it can't notice a video that's only there in a form we don't know.
   Video IDs only count inside entries, and each entry needs exactly one valid ID
   that matches its `<id>`. The header's own IDs decide whose feed it is, and must all
   agree. Without any, the entries decide, or a self link with exactly this channel's
