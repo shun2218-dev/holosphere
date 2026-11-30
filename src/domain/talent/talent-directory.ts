@@ -105,7 +105,7 @@ export function branchCounts(
   talents: readonly Talent[],
   filter: TalentDirectoryFilter = {},
 ): Record<BranchId, number> {
-  const counts = { JP: 0, DEV_IS: 0, EN: 0, ID: 0 } satisfies Record<BranchId, number>;
+  const counts = { JP: 0, EN: 0, ID: 0 } satisfies Record<BranchId, number>;
   for (const talent of talents) {
     if (!matchesTalentQuery(talent, filter.q ?? '')) continue;
     counts[branchOf(talent)] += 1;

@@ -1,11 +1,22 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Activity } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VideoArt } from './VideoArt';
 
 const image = (container: HTMLElement) => {
   const el = container.querySelector('img');
   if (!el) throw new Error('no image');
+  return el;
+};
+
+const MAXRES = 'https://i.ytimg.com/vi_webp/abc/maxresdefault.webp';
+const SD = 'https://i.ytimg.com/vi_webp/abc/sddefault.webp';
+const HQ = 'https://i.ytimg.com/vi/abc/hqdefault.jpg';
+
+/** jsdom never picks a file, so say which one the browser would have chosen. */
+const chose = (el: HTMLImageElement, url: string) => {
+  Object.defineProperty(el, 'currentSrc', { value: url, configurable: true });
   return el;
 };
 
@@ -54,8 +65,150 @@ describe('VideoArt', () => {
     await waitFor(() => expect(image(container).getAttribute('src')).toContain('sddefault'));
   });
 
+  it('puts the crop in the box, with the same frame for every file', () => {
+    const { container } = render(
+      <VideoArt
+        videoId="abc"
+        shape="portrait"
+        size="lg"
+        crop={{ x: 160, y: 72, width: 320, squareY: 180 }}
+        fallback={<span data-testid="own-fallback" />}
+      />,
+    );
+    const frame = () => image(container).closest('span') as HTMLElement;
+    const check = () => {
+      expect(frame()).toHaveStyle({ width: '400%' });
+      expect(frame().style.getPropertyValue('--x')).toBe('-12.5%');
+      expect(frame().style.getPropertyValue('--y')).toBe('-10%');
+      expect(frame().style.getPropertyValue('--square-y')).toBe('-25%');
+      expect(frame()).toHaveClass('aspect-video');
+    };
+    check();
+    fireEvent.error(image(container));
+    expect(image(container).getAttribute('src')).toContain('hqdefault');
+    check();
+    expect(frame()).not.toHaveClass('h-[133.34%]');
+
+    fireEvent.error(image(container));
+    fireEvent.error(image(container));
+    expect(screen.getByTestId('own-fallback')).toBeInTheDocument();
+    expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
+  });
+
+  it('has no second file outside a cropped portrait', () => {
+    for (const shape of ['tall', 'wide', 'fill', 'portrait'] as const) {
+      const { container, unmount } = render(<VideoArt videoId="abc" shape={shape} size="lg" />);
+      expect(container.querySelector('picture')).toBeNull();
+      expect(image(container)).toHaveAttribute('src', MAXRES);
+      unmount();
+    }
+  });
+
   it('shows the placeholder without an id', () => {
     render(<VideoArt videoId="" shape="wide" />);
     expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+  });
+});
+
+describe('VideoArt, with a smaller file on phones', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const renderCard = () =>
+    render(
+      <VideoArt
+        videoId="abc"
+        shape="portrait"
+        size="lg"
+        crop={{ x: 160, y: 72, width: 320, squareY: 180 }}
+        fallback={<span data-testid="own-fallback" />}
+      />,
+    ).container;
+  /** Starts below `sm`. `resize(true)` goes above it. */
+  const stubWidth = () => {
+    const listeners = new Set<() => void>();
+    let matches = false;
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() {
+        return matches;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    const resize = (wide: boolean) =>
+      act(() => {
+        matches = wide;
+        for (const listener of listeners) listener();
+      });
+    return { listeners, resize };
+  };
+  /** [the file from `sm` up, the file below it] */
+  const files = (container: HTMLElement) => [
+    container.querySelector('source')?.getAttribute('srcset') ?? image(container).src,
+    image(container).src,
+  ];
+
+  it('offers the largest file only from Tailwind’s sm', () => {
+    const container = renderCard();
+    expect(files(container)).toEqual([MAXRES, SD]);
+    expect(container.querySelector('source')).toHaveAttribute('media', '(min-width: 40rem)');
+  });
+
+  it('drops only the file that failed, so the other width keeps its own', () => {
+    const phone = renderCard();
+    fireEvent.error(chose(image(phone), SD));
+    expect(files(phone)).toEqual([MAXRES, HQ]);
+    fireEvent.error(chose(image(phone), HQ));
+    expect(files(phone)).toEqual([MAXRES, MAXRES]);
+    fireEvent.error(image(phone));
+    expect(screen.getByTestId('own-fallback')).toBeInTheDocument();
+  });
+
+  it('never offers a failed file again after the width changes', () => {
+    const container = renderCard();
+    fireEvent.error(chose(image(container), MAXRES));
+    expect(files(container)).toEqual([SD, SD]);
+    fireEvent.error(image(container));
+    expect(files(container)).toEqual([HQ, HQ]);
+  });
+
+  it('makes a new image when the width changes, so its errors and loads are reported', async () => {
+    const { listeners, resize } = stubWidth();
+    const container = renderCard();
+    const first = image(container);
+    resize(true);
+    const second = chose(image(container), MAXRES);
+    expect(second).not.toBe(first);
+    expect(files(container)).toEqual([MAXRES, SD]);
+
+    Object.defineProperty(second, 'naturalWidth', { value: 120 });
+    fireEvent.load(second);
+    await waitFor(() => expect(files(container)).toEqual([SD, SD]));
+    // Both widths now use the same file, so there's nothing left to watch.
+    expect(listeners.size).toBe(0);
+  });
+
+  it('makes a new image if the width changed while the page was hidden, and only then', () => {
+    const { listeners, resize } = stubWidth();
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <VideoArt
+          videoId="abc"
+          shape="portrait"
+          size="lg"
+          crop={{ x: 160, y: 72, width: 320, squareY: 180 }}
+        />
+      </Activity>
+    );
+    const { container, rerender } = render(page('visible'));
+    const first = image(container);
+    rerender(page('hidden'));
+    expect(listeners.size).toBe(0);
+    rerender(page('visible'));
+    expect(image(container)).toBe(first);
+
+    rerender(page('hidden'));
+    resize(true);
+    rerender(page('visible'));
+    expect(image(container)).not.toBe(first);
   });
 });

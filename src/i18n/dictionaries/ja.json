@@ -363,21 +363,17 @@
   },
   "talents": {
     "heading": "タレント",
-    "intro": "HoloSphereが追跡している全タレントを支部ごとに掲載。名前を選ぶとアナリティクス、楽曲のリンクからはその人の楽曲ページへ移動します。並び順は支部ごと、その中はデビュー順で、ランキングではありません。",
-    "countLine": "{total}人中{count}人を表示",
+    "countOne": "1人",
+    "countOther": "{count}人",
+    "note": "支部ごとに、期とデビューの順に並べています。順位ではありません。絵は、本人のチャンネルの動画から選んでいます。ReGLOSSとFLOW GLOWはJPに含めています。",
     "empty": "該当するタレントが見つかりませんでした。別の名前で検索するか、絞り込みを解除してください。",
-    "card": {
-      "debuted": "{date} デビュー",
-      "musicLink": "楽曲",
-      "musicLinkAria": "{name}の楽曲"
-    },
     "filters": {
       "searchLabel": "タレントを検索",
-      "searchPlaceholder": "名前で検索…",
+      "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
       "branchGroup": "支部",
       "allBranches": "すべて",
-      "withCount": "{label}({count})",
+      "withCount": "{label} {count}",
       "selectedHint": "選択中 — もう一度選ぶと解除",
       "clearAll": "絞り込みを解除"
     },

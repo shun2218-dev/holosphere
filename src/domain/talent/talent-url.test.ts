@@ -47,7 +47,15 @@ describe('parseTalentSearchParams', () => {
   });
 
   it('is case-insensitive on the branch value', () => {
-    expect(parseTalentSearchParams({ branch: 'DEV_IS' })).toEqual({ branch: 'DEV_IS' });
+    expect(parseTalentSearchParams({ branch: 'EN' })).toEqual({ branch: 'EN' });
+  });
+
+  it('reads the old DEV_IS branch as JP, and never writes it back', () => {
+    for (const branch of ['dev_is', 'DEV_IS']) {
+      const filter = parseTalentSearchParams({ q: 'ao', branch });
+      expect(filter).toEqual({ q: 'ao', branch: 'JP' });
+      expect(talentsHref('en', filter)).toBe('/en/talents?q=ao&branch=jp');
+    }
   });
 });
 

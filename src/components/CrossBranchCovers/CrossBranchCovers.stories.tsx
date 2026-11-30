@@ -87,8 +87,8 @@ export const EdgeCases: Story = {
         ],
       },
       {
-        branch: 'DEV_IS',
-        branchLabel: 'DEV_IS',
+        branch: 'EN',
+        branchLabel: 'EN',
         versionCount: 1,
         talents: [{ id: 'd', name: 'Talent D', color: '#10b981' }],
       },
@@ -97,7 +97,7 @@ export const EdgeCases: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('4 versions');
-    await expect(canvas.getByTestId('cross-branch-DEV_IS')).toBeVisible();
+    await expect(canvas.getByTestId('cross-branch-EN')).toBeVisible();
   },
 };
 

@@ -5,6 +5,7 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildBranchMatrixByYear, emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 
 import { BranchMatrix } from './BranchMatrix';
+import { OLD_BRANCHES, OLD_COUNTS, STORED_BEFORE_MERGE } from './stored-before-merge';
 
 const meta = {
   title: 'Visualizations/BranchMatrix',
@@ -27,6 +28,31 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** Stored while DEV_IS was a branch, and not recomputed yet: it keeps its own axes. */
+export const StoredBeforeDevIsMerged: Story = {
+  args: { matrixByYear: STORED_BEFORE_MERGE },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Each number is under its column's name and beside its row's.
+    const centre = (el: Element) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const svg = canvas.getByRole('img');
+    for (const [row, rowBranch] of OLD_BRANCHES.entries()) {
+      for (const [column, columnBranch] of OLD_BRANCHES.entries()) {
+        const cell = canvas.getByTestId(`matrix-label-${rowBranch}-${columnBranch}`);
+        await expect(cell).toHaveTextContent(String(OLD_COUNTS[row][column]));
+        const [columnName, rowName] = [columnBranch, rowBranch].map((branch) =>
+          within(svg as HTMLElement).getAllByText(branch),
+        );
+        await expect(Math.abs(centre(cell).x - centre(columnName[0]).x)).toBeLessThan(2);
+        await expect(Math.abs(centre(cell).y - centre(rowName[1]).y)).toBeLessThan(4);
+      }
+    }
+  },
+};
 
 /**
  * Nothing computed yet — the nightly `branch_matrix` rollup has not run (a fresh DB), or

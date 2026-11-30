@@ -35,8 +35,8 @@ const cell = (m: BranchCollabMatrix, source: BranchId, target: BranchId) =>
 describe('buildBranchCollabMatrix', () => {
   it('returns a full square matrix in branch order', () => {
     const m = buildBranchCollabMatrix(talents, []);
-    expect(m.branches).toEqual(['JP', 'DEV_IS', 'EN', 'ID']);
-    expect(m.cells).toHaveLength(16);
+    expect(m.branches).toEqual(['JP', 'EN', 'ID']);
+    expect(m.cells).toHaveLength(9);
     expect(m.max).toBe(0);
   });
 

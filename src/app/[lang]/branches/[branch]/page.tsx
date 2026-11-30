@@ -25,8 +25,8 @@ interface PageProps {
 }
 
 /**
- * Branches are a **closed vocabulary** of four, so unlike tags every path is
- * known ahead of time and worth prerendering — one per branch per locale, 8
+ * Branches are a **closed vocabulary** of three, so unlike tags every path is
+ * known ahead of time and worth prerendering — one per branch per locale, 6
  * pages, which is bounded no matter how the roster grows.
  */
 export function generateStaticParams() {
@@ -56,7 +56,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * A branch had `BRANCHES`, `BRANCH_LABELS`, a URL param codec and a whole
  * collaboration matrix built on it, yet no view of its own — it existed only as
  * a filter value (`docs/OOUI_MODEL.md` §3.4). There is deliberately **no branch
- * collection view**: there are four, permanently, so a page listing them would
+ * collection view**: there are three, so a page listing them would
  * be navigation furniture rather than a view of data.
  *
  * An unknown segment is a 404, unlike the tag view's empty state: branches are
