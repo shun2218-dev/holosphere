@@ -103,6 +103,11 @@ Resources:
             Statement:
               # Changes only go through change sets: there is no CreateStack or
               # UpdateStack. This doesn't cover the holosphere-admin stack.
+              # DescribeEvents explains why a change set failed validation. It also
+              # supports changeSet ARNs, but those don't include the stack's name.
+              # `deploy` names every stack's change sets the same way, so a wildcard
+              # would also cover holosphere-admin's and other projects' change sets.
+              # That is why only the stack is listed. Look events up by stack name.
               - Sid: ManageJobsStack
                 Effect: Allow
                 Action:
@@ -110,6 +115,7 @@ Resources:
                   - cloudformation:DeleteChangeSet
                   - cloudformation:DeleteStack
                   - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeEvents
                   - cloudformation:DescribeStackEvents
                   - cloudformation:DescribeStackResources
                   - cloudformation:DescribeStacks

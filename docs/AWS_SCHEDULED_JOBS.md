@@ -109,14 +109,43 @@ price first. Check the estimate again after the first runs (§11).
 
 You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
 
-1. **Check that the job scripts are on `main`.** Builds use them from there, so the
-   release that includes them must come first:
+1. **Switch to the latest `main`, at the root of the repository.** Builds use the job
+   scripts from `main`, and you must deploy the templates from there too. The release
+   that includes them must come first:
 
    ```bash
-   git fetch origin
-   git cat-file -e origin/main:scripts/jobs/with-secrets.sh && echo OK
-   git switch --detach origin/main   # deploy the template from main, too
+   git fetch origin && git switch --detach origin/main
    ```
+
+   **Then check that it worked.** This function checks that you are on the latest
+   `origin/main`, that there are no changed or new files, and that the job scripts and
+   both templates are there. Paste it into every new terminal. The commands that create
+   a change set run it first, and don't continue if it fails or isn't defined:
+
+   ```bash
+   on_latest_main() {
+     local head main changes
+     if git fetch --quiet origin &&
+       head=$(git rev-parse --verify --quiet HEAD) &&
+       main=$(git rev-parse --verify --quiet refs/remotes/origin/main) &&
+       changes=$(git status --short --untracked-files=all) &&
+       [ "$head" = "$main" ] && [ -z "$changes" ] &&
+       [ -f scripts/jobs/with-secrets.sh ] &&
+       [ -f infra/aws/admin.yaml ] && [ -f infra/aws/scheduled-jobs.yaml ]; then
+       echo "OK: $head"
+       return 0
+     fi
+     echo 'STOP: this is not a clean copy of the latest origin/main. Do not deploy.'
+     return 1
+   }
+   ```
+
+   ```bash
+   on_latest_main
+   ```
+
+   **If it doesn't print `OK`, don't deploy anything.** Check `git status --short`, and
+   that you are at the root of the repository. Don't discard changes you need.
 
 2. **Sign in as the administrator and check the account.** HoloSphere shares its AWS
    account with another project. The existing admin user does only the steps in this
@@ -125,6 +154,9 @@ You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
 
    ```bash
    printf 'Admin profile: '; IFS= read -r ADMIN_PROFILE
+   ```
+
+   ```bash
    export AWS_REGION=ap-northeast-1
    ```
 
@@ -137,13 +169,18 @@ You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
    commit. Make sure `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
    `AWS_SESSION_TOKEN` aren't set. They can override the profile.
 
-3. **As the administrator, check for things that could get in the way:**
+3. **As the administrator, check for things that could get in the way.** Do this just
+   before the first deployment, even if someone checked earlier, because the account can
+   change. The first command must print an empty list:
 
    ```bash
-   # Expect an empty list.
    aws codebuild list-source-credentials --profile "$ADMIN_PROFILE" \
      --query 'sourceCredentialsInfos[].serverType'
-   # Expect two errors saying that the stack does not exist.
+   ```
+
+   The next two must each give an error saying that the stack does not exist:
+
+   ```bash
    aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
      --stack-name holosphere-admin --query 'Stacks[0].StackStatus'
    aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
@@ -170,14 +207,14 @@ You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
    database. Only the config of the profile you use turns it on. That includes the same
    profile in the credentials file, and any files set by `AWS_CONFIG_FILE` or
    `AWS_SHARED_CREDENTIALS_FILE`. `AWS_CLI_HISTORY_FILE` only changes where it is saved.
-   This function checks them all for the admin profile. Paste it into every new terminal
-   where you'll enter a hidden value:
+   This function checks them all for the admin profile. Exit code 1 with no output means
+   it isn't set. Any other error, such as a missing profile, fails the check. Paste it
+   into every new terminal where you'll enter a hidden value:
 
    ```bash
    cli_history_is_off() {
      local value code=0
      value=$(aws configure get cli_history --profile "$ADMIN_PROFILE") || code=$?
-     # 1 with no output: not set. Any other error, such as a missing profile, is a failure.
      [ "$code" -eq 1 ] && [ -z "$value" ] && return 0
      [ "$code" -eq 0 ] && [ "$value" = disabled ] && return 0
      echo 'STOP: CLI history is on, or could not be checked. Use the console.'
@@ -220,7 +257,14 @@ only `holosphere-jobs`. It can't change any IAM role or policy, or the admin sta
    build limit. An AWS Budgets alert can warn you, but doesn't stop them.
 4. **It can interfere with the jobs and their alerts.** The deploy role can turn the
    schedules and no-success alarms off, delete dead-letter messages one at a time, and
-   set the state of the four alarms. It can't change the failed-build rule, the queue's
+   set the state of the four alarms. **It can also create other schedules in the
+   `holosphere-jobs` group.** They can use the scheduler role to start any of the five
+   jobs again and again, even ones that aren't approved, or to put fake messages in the
+   dead-letter queue. They can't do more than the scheduler role allows: start those five
+   projects, within the CodeBuild limits (see 5), and send messages to that queue. **So
+   don't trust a message just because it's in the queue** (§11). If you suspect misuse,
+   check every schedule in the group, not just the five in the template (§13). The
+   deploy role can't change the failed-build rule, the queue's
    alarm, or who gets alerts. Failed builds still send an email. The no-success alarms
    can only notify the alert topic when they go off. **That may not cover the actions for
    the OK and insufficient-data states.** AWS's docs suggest that the condition
@@ -292,7 +336,8 @@ boundary too, so it would only repeat the roles' own policies.
    cli_history_is_off && { printf 'AlertEmail (hidden): '; IFS= read -rs ALERT_EMAIL; echo; }
    ```
 
-   **If the check fails, use the console instead of step 3.** In CloudFormation, check
+   **If the check fails, use the console instead of step 3.** First run
+   `on_latest_main` (§3), and only continue if it prints `OK`. In CloudFormation, check
    the account and region (Tokyo). Choose **Create stack → With new resources** and upload
    `infra/aws/admin.yaml`. Name the stack `holosphere-admin`, and enter the parameters and
    the tag `project` = `holosphere`. Don't choose an IAM role under *Permissions*. On the
@@ -306,7 +351,7 @@ boundary too, so it would only repeat the roles' own policies.
    arguments, so use a computer you trust.
 
    ```bash
-   cli_history_is_off && aws cloudformation deploy --no-execute-changeset \
+   on_latest_main && cli_history_is_off && aws cloudformation deploy --no-execute-changeset \
      --profile "$ADMIN_PROFILE" --stack-name holosphere-admin \
      --template-file infra/aws/admin.yaml \
      --capabilities CAPABILITY_NAMED_IAM --tags project=holosphere \
@@ -332,8 +377,9 @@ boundary too, so it would only repeat the roles' own policies.
      --query '{Status:Status,Parameters:Parameters,Changes:Changes[].ResourceChange.[Action,LogicalResourceId,ResourceType]}'
    ```
 
+   The next command must print `null`, because this stack has no service role (§3):
+
    ```bash
-   # Must print null: this stack has no service role (§3).
    aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
      --stack-name holosphere-admin --query 'Stacks[0].RoleARN'
    ```
@@ -356,7 +402,8 @@ boundary too, so it would only repeat the roles' own policies.
      --stack-name holosphere-admin && echo OK
    ```
 
-   If it fails, use `describe-stack-events` as in §6, but with `--profile "$ADMIN_PROFILE"`
+   If the change set or the deployment fails, follow
+   [If something fails](#if-something-fails) in §6, but with `--profile "$ADMIN_PROFILE"`
    and this stack's name. AWS sometimes rejects a new IAM role for a short time after it
    is created. If that was the only cause, delete the failed stack (`ROLLBACK_COMPLETE`)
    and try again.
@@ -504,7 +551,7 @@ has three separate steps: create it, review it, and run it.
    ```
 
    ```bash
-   aws cloudformation deploy --no-execute-changeset \
+   on_latest_main && aws cloudformation deploy --no-execute-changeset \
      --stack-name holosphere-jobs \
      --template-file infra/aws/scheduled-jobs.yaml \
      --tags project=holosphere \
@@ -568,6 +615,8 @@ has three separate steps: create it, review it, and run it.
    Delete a failed first deployment (`ROLLBACK_COMPLETE`) before you try again. If a role
    is rejected, wait a few minutes and check that §4 finished.
 
+   For anything else, see [If something fails](#if-something-fails).
+
 4. **Test both kinds of alert.** Both commands should send an email. The first goes
    through an alarm, which returns to normal by itself. The second starts a build that
    only runs `exit 1`. It doesn't run the job or read any secrets. This tests the rule
@@ -583,6 +632,48 @@ has three separate steps: create it, review it, and run it.
      --buildspec-override $'version: 0.2\nphases:\n  build:\n    commands:\n      - exit 1\n' \
      --query build.id --output text
    ```
+
+### If something fails
+
+**Never use the admin profile to get past an error, and don't turn validation off.**
+AWS hasn't run these permissions yet, so the first change set, build or alarm may need
+one that's missing. Find the **denied action and the exact resource ARN** in the error,
+and whether it was an *explicit deny*. Work out which step needs it. If it really is
+needed, review the smallest possible change to `admin.yaml` in a PR, then have the
+administrator update `holosphere-admin` (§10). Don't add it just in case. Remove account
+IDs before you share an error.
+
+- **A change set fails before it runs.** CloudFormation checks the template first, such
+  as for invalid settings and names already in use. `deploy` then prints
+  `Failed to create the changeset` and the reason, but may not print the ARN. Don't run
+  that change set. If the reason mentions validation, this lists the details, newest
+  attempts included:
+
+  ```bash
+  aws cloudformation describe-events --stack-name holosphere-jobs \
+    --query "OperationEvents[?ValidationStatus=='FAILED'].[Timestamp,OperationId,LogicalResourceId,ValidationName,ValidationFailureMode,ValidationStatusReason,ValidationPath]" \
+    --output table
+  ```
+
+  Match the time to your attempt, because it can also list older ones. The deploy role
+  can read these events **by stack name only**, so don't add `--change-set-name`. We
+  haven't confirmed that AWS always includes a failed change set's events this way. **An
+  empty list doesn't mean validation passed.** If it's empty or denied, the administrator
+  can open the failed change set in the console and read its *Deployment validations*
+  tab. They must only read it, not run or recreate it.
+
+  Fix the cause, get the fix onto `main`, and create a new change set. If a name is
+  already in use, find out who owns that resource before you change or delete it. On a
+  first deployment, delete the empty stack first, but only if its status is
+  `REVIEW_IN_PROGRESS`. **Never delete the stack because a later change set failed.**
+- **The deployment fails.** Use `describe-stack-events` (step 3) to find the first
+  failure, then check its reason for the action and ARN.
+- **A build fails, or has no log.** Use the build command in §7. It prints each phase's
+  error messages, even without a log. Check the action, the ARN, and which role was used.
+- **An alarm fails.** No-success alarms are only created when their schedule is turned on
+  (§8), so a missing alarm permission can first show up then. Check the stack's status
+  and the schedule's actual state before you do anything else. If the schedule is on,
+  don't turn GitHub on. Use §9 to go back.
 
 ## 7. Turn GitHub off, then run a job once
 
@@ -649,7 +740,9 @@ unfinished_builds() {
    for them to finish. Then **wait 15 minutes and check again**, in case a run was created
    just before you turned the workflow off and wasn't listed yet. If one appears, let it
    finish, then start this step again. GitHub doesn't say how long that can take. We
-   chose 15 minutes, so also check again right before you start the AWS build.
+   chose 15 minutes, so also check again right before you start the AWS build. **This
+   makes an overlap less likely, but can't rule one out.** If a GitHub run appears later,
+   stop the AWS build, wait until both have finished, and start again from step 1.
 
    Then check that no AWS build is unfinished, and start the job once. Keep its build
    ID:
@@ -671,11 +764,31 @@ unfinished_builds() {
 
    ```bash
    aws codebuild batch-get-builds --ids "$BUILD_ID" \
-     --query 'builds[0].{Status:buildStatus,Commit:resolvedSourceVersion,Phases:phases[].[phaseType,phaseStatus,durationInSeconds]}'
+     --query 'builds[0].{Status:buildStatus,Commit:resolvedSourceVersion,Phases:phases[].[phaseType,phaseStatus,durationInSeconds,contexts[].message]}'
    ```
+
+   **Check that this build wrote its own log.** Older builds use the same log group, so
+   don't rely on `tail`. The last command must print a number above 0:
+
+   ```bash
+   LOG_STREAM=$(aws codebuild batch-get-builds --ids "$BUILD_ID" \
+     --query 'builds[0].logs.streamName' --output text)
+   printf '%s\n' "$LOG_STREAM"
+   ```
+
+   ```bash
+   aws logs get-log-events --log-group-name /aws/codebuild/holosphere-jobs-metrics \
+     --log-stream-name "$LOG_STREAM" --start-from-head --limit 10 \
+     --query 'length(events)'
+   ```
+
+   If it gives an error, or prints `0`, wait a minute and try both commands again. If
+   there's still no log, **the test has failed, even if the build succeeded**. Follow
+   [If something fails](#if-something-fails), and don't turn the schedule on.
 
 Check all of these:
 
+- **Log:** this build wrote its own log (step 3).
 - **Result:** the status is `SUCCEEDED`, the commit is the latest on `main`, and the log
   shows Node `v24`.
 - **Metrics log:** `Done.` and `Channels.` show plausible numbers, and every `…Failed`
@@ -734,7 +847,7 @@ analytics are in §7.
    current values:
 
    ```bash
-   aws cloudformation deploy --no-execute-changeset \
+   on_latest_main && aws cloudformation deploy --no-execute-changeset \
      --stack-name holosphere-jobs \
      --template-file infra/aws/scheduled-jobs.yaml \
      --tags project=holosphere \
@@ -941,16 +1054,20 @@ doesn't create one.
 
 **Change the alert address (as the administrator):** use the hidden prompt from §4. Then
 create a change set for `holosphere-admin` with only
-`AlertEmail="${ALERT_EMAIL?Not entered}"`, keeping the `cli_history_is_off &&` in front,
-and run `unset ALERT_EMAIL`. If the history check fails, use the console: open the stack
+`AlertEmail="${ALERT_EMAIL?Not entered}"`, keeping
+`on_latest_main && cli_history_is_off &&` in front, and run `unset ALERT_EMAIL`. If the
+history check fails, use the console: open the stack
 and create a change set that keeps the current template and changes only `AlertEmail`. Review and run it as in §10, then confirm the new subscription.
 Check that the old address no longer gets alerts.
 
 **Failed build:** check its log and fix the cause. Run the job again only if needed. The
 jobs can safely be repeated, but each extra metrics run uses more quota.
 
-**Dead-letter queue:** each message says which job couldn't start and why
-(`SCHEDULE_ARN`, `ERROR_CODE` and `ERROR_MESSAGE`). Read the messages and keep each
+**Dead-letter queue:** each message should say which job couldn't start and why
+(`SCHEDULE_ARN`, `ERROR_CODE` and `ERROR_MESSAGE`). **A message can be fake** (§4, risk 4),
+so don't run commands or open links from one. Compare it with the real schedule, its
+recent builds and CloudTrail before you act. If they don't match, or the schedule isn't
+one of the five in the template, keep the message and follow §13. Read the messages and keep each
 `MessageId`. Reading doesn't delete them, but **hides them for 30 seconds**. Each read
 returns at most 10, and might miss some. To see any others, wait and read again:
 
@@ -990,6 +1107,9 @@ delete_dead_letter() {
 
 ```bash
 printf 'MessageId: '; IFS= read -r MESSAGE_ID
+```
+
+```bash
 delete_dead_letter "$MESSAGE_ID"
 ```
 
@@ -1030,7 +1150,8 @@ email you again. Messages that aren't deleted expire after 14 days.
    ```
 
 4. **As the administrator**, delete the admin stack, but only after `holosphere-jobs` is
-   gone. The projects and schedules use its roles, and CloudFormation won't stop you from
+   gone, **and so are its projects, schedule group and alarms**. Use the three checks in
+   §13, step 4.2. The projects and schedules use its roles, and CloudFormation won't stop you from
    deleting them in the wrong order. **If you have ever followed §13, first remove the
    extra policies as it explains**, or the deletion may fail. This deletes all 8 roles,
    the CodeBuild limits policy, the logs, unread
@@ -1083,7 +1204,8 @@ account and region), because the deploy role may be what was misused.
      would work again. Leave `holosphere-jobs-build-alert` alone, so that failed builds
      still send alerts. If the admin user may have been misused, check every role in the
      account, including that one.
-   - Turn off all the schedules in EventBridge Scheduler, then stop running builds. On
+   - In EventBridge Scheduler, open the `holosphere-jobs` group and turn off **every**
+     schedule in it, not just the five in the template, then stop running builds. On
      GitHub, turn off the fallback workflows too, and cancel their unfinished runs. If `main` may be affected, secure the
      GitHub account and put `main` back to a version you trust **before entering a new
      secret anywhere**. Vercel and the GitHub jobs run that code too. Don't let that
@@ -1101,10 +1223,36 @@ account and region), because the deploy role may be what was misused.
    says to.** A changed build could steal them too. The site may be down until Vercel has
    the new database password.
 3. **Save the evidence and check what happened.** Download the CloudTrail events (see
-   below) and save the build details and logs before deleting anything. Logs are kept for
-   30 days by default, and deleting `holosphere-admin` deletes them. Also check the
-   database for changed or missing data, the database provider's logs, and YouTube and
-   Gemini usage and costs.
+   below) and save the build details and logs before deleting anything. Save the jobs
+   stack's template and events too, and the settings of the five projects, the three
+   no-success alarms and **every schedule in the group**. Deleting the group deletes
+   every schedule in it, even ones that aren't in the stack. List them all:
+
+   ```bash
+   aws scheduler list-schedules --profile "$ADMIN_PROFILE" --group-name holosphere-jobs \
+     --query 'Schedules[].[Name,State,Target.Arn,CreationDate,LastModificationDate]' --output table
+   ```
+
+   Then save the full settings of each one. Run this once for each name in the list:
+
+   ```bash
+   printf 'Schedule name: '; IFS= read -r SCHEDULE_NAME
+   ```
+
+   ```bash
+   aws scheduler get-schedule --profile "$ADMIN_PROFILE" \
+     --group-name holosphere-jobs --name "$SCHEDULE_NAME"
+   ```
+
+   The template has five: `holosphere-jobs-` followed by `metrics`, `analytics`,
+   `incremental-ingest`, `catchup` and `normalize`. Look into any others. Compare the
+   target, role, input, times and dead-letter queue of **all** of them with the template.
+   A schedule can also delete itself after its last run, so check CloudTrail for
+   `CreateSchedule`, `UpdateSchedule` and `DeleteSchedule` too.
+
+   Logs are kept for 30 days by default, and deleting `holosphere-admin` deletes them.
+   Also check the database for changed or missing data, the database provider's logs, and
+   YouTube and Gemini usage and costs.
 4. **Make AWS safe again, in this order.** Keep every schedule, and all five GitHub
    workflows, off until the end.
 
@@ -1118,6 +1266,43 @@ account and region), because the deploy role may be what was misused.
       check with `unfinished_builds` that all five projects have no unfinished builds,
       using the admin profile (`AWS_PROFILE="$ADMIN_PROFILE" unfinished_builds …`).
       Save the evidence first (step 3). Then check that the stack is gone.
+
+      **Then check that its resources are gone too.** A changed template could have used
+      `DeletionPolicy: Retain`, which keeps a resource after its stack is deleted.
+
+      All five projects must be listed under `Missing`, and `Found` must be empty:
+
+      ```bash
+      aws codebuild batch-get-projects --profile "$ADMIN_PROFILE" \
+        --names holosphere-jobs-metrics holosphere-jobs-analytics \
+        holosphere-jobs-incremental-ingest holosphere-jobs-catchup holosphere-jobs-normalize \
+        --query '{Found:projects[].name,Missing:projectsNotFound}'
+      ```
+
+      This must give `ResourceNotFoundException`, which means the group and every
+      schedule in it are gone. While it's `DELETING`, its schedules may still run, so
+      wait and check again:
+
+      ```bash
+      aws scheduler get-schedule-group --profile "$ADMIN_PROFILE" --name holosphere-jobs
+      ```
+
+      This must print an empty list:
+
+      ```bash
+      aws cloudwatch describe-alarms --profile "$ADMIN_PROFILE" \
+        --alarm-names holosphere-jobs-metrics-no-success \
+        holosphere-jobs-analytics-no-success holosphere-jobs-incremental-ingest-no-success \
+        --query 'MetricAlarms[].AlarmName'
+      ```
+
+      **Any other error, such as `AccessDenied`, doesn't prove that something is gone.** If
+      anything is left, the administrator saves its settings (for the group, every schedule
+      in it, as in step 3) and works out why it was kept. Then they delete it in the
+      console, as long as it's HoloSphere's. Stop any unfinished builds before deleting a
+      project, and wait until they have finished. Run all three checks again. **Don't
+      continue, recreate the stack or let the job roles work again until everything is
+      gone.**
    3. **Only now, cut off every older session.** `AWSDenyAll` must still be on all seven
       roles. For each one, open **IAM → Roles → (role) → Revoke sessions** and choose
       **Revoke active sessions**, **even if you did this earlier**. This adds an inline
@@ -1178,7 +1363,7 @@ account and region), because the deploy role may be what was misused.
    - **After every `holosphere-admin` update,** check that all seven roles still have
      `AWSRevokeOlderSessions` and that its time hasn't moved back. We haven't confirmed
      that an update always keeps it. If it's missing, attach `AWSDenyAll` to that role
-     straight away. Then repeat steps 3 to 5 for that role, test it, and remove
+     straight away. Then repeat steps 4.3 to 4.5 for that role, test it, and remove
      `AWSDenyAll` as above. If a change set would replace a role, stop.
    - **Before deleting `holosphere-admin`,** follow §12 steps 1 to 3 first. The jobs stack
      and the secrets must be gone, and no builds may be running. At least 1 hour must

@@ -405,7 +405,33 @@ describe('AWS templates', () => {
     expect(schedule).toContain(':holosphere-jobs-dlq');
     expect(resource(admin, 'SchedulerRole')).toContain(`:project/${fullName}\n`);
     expect(resource(admin, 'BuildAlertRule')).toContain(`- ${fullName}\n`);
+    // Each schedule must use its own parameter, so the defaults below turn them all off.
+    expect(all(schedule, /^ +State: *(.*)$/gm)).toEqual([`!Ref ${id}ScheduleState`]);
     expect(jobs).toMatch(new RegExp(`^  ${id}ScheduleState:\\n.*\\n    Default: DISABLED$`, 'm'));
+  });
+
+  it('has no schedules except the five checked above', () => {
+    expect(all(jobs, /^ {2}(\w+):\n {4}Type: AWS::Scheduler::Schedule$/gm)).toEqual([
+      'AnalyticsSchedule',
+      'CatchupSchedule',
+      'IncrementalIngestSchedule',
+      'MetricsSchedule',
+      'NormalizeSchedule',
+    ]);
+  });
+
+  it('lets the deploy role read CloudFormation details for the jobs stack only', () => {
+    const statements = resource(admin, 'DeployRole').split('- Sid: ').slice(1);
+    const withEvents = statements.filter((text) =>
+      text.includes('- cloudformation:DescribeEvents\n'),
+    );
+    expect(withEvents).toHaveLength(1);
+    expect(all(withEvents[0], /^ +Resource: (.*)$/gm)).toEqual([
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: CloudFormation syntax, not JavaScript.
+      '!Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/holosphere-jobs/*',
+    ]);
+    // Change set ARNs don't name their stack, so they can't be limited to this one.
+    expect(statements.join('')).not.toMatch(/:changeSet\//);
   });
 
   it('keeps everything except projects, schedules and alarms in the admin stack', () => {
@@ -507,6 +533,15 @@ describe('AWS templates', () => {
     expect(limits.find((limit) => limit.includes('NoPrivilegedMode'))).toContain(
       "Bool: { 'codebuild:environment.privilegedMode': 'true' }",
     );
+  });
+
+  // zsh doesn't allow comments in pasted commands by default. They become arguments
+  // or commands, so a step can fail while the steps around it still run.
+  it('has no comments in the command blocks of the guide', () => {
+    const guide = readFileSync(path.join(process.cwd(), 'docs/AWS_SCHEDULED_JOBS.md'), 'utf8');
+    const blocks = all(guide, /^ *```bash\n([\s\S]*?)^ *```$/gm);
+    expect(blocks.length).toBeGreaterThan(50);
+    expect(blocks.filter((block) => /(^|\s)#/m.test(block))).toEqual([]);
   });
 
   it('has no default alert address, and hides it', () => {
