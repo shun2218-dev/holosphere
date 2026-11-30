@@ -30,9 +30,11 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    Vercel Cron (Hobby plan = once/day max) and never a user-triggered endpoint that fans
    out unbounded calls. GitHub Actions runs each job until that job is moved to AWS, one
    at a time. **Never leave both schedules on for the same job.** A job needs the
-   operator's approval before its AWS schedule is turned on. Metrics and
-   analytics have it. Incremental ingest has it too, but only after #308 is fixed.
-   Catch-up and normalize tags don't.
+   operator's approval before its first AWS run, including a test. Then keep this order:
+   turn its GitHub workflow off, wait until GitHub has no unfinished run, run it once on
+   AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
+   Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
+   are live. That includes its test run. Catch-up and normalize tags aren't approved.
 
 ---
 
@@ -136,7 +138,7 @@ When writing any code that calls the YouTube API:
 | Context | YouTube API allowed? |
 | --- | --- |
 | GitHub Actions scheduled job (`*.yml` → script/endpoint) | ✅ Yes — for each job that hasn't moved to AWS |
-| AWS scheduled job (`infra/aws/scheduled-jobs.yaml` → script/endpoint) | ✅ Yes — only for approved jobs, with their GitHub schedule off. Periodic fetching happens only here and in the row above |
+| AWS scheduled job (`infra/aws/scheduled-jobs.yaml` → script/endpoint) | ✅ Yes — only for approved jobs, with their GitHub workflow off and no unfinished GitHub run, **including test runs**. Periodic fetching happens only here and in the row above |
 | `src/scripts/*.ts` run by an operator or a scheduled job | ✅ Yes |
 | `src/ingestion/*` modules (called by the above) | ✅ Yes (library code) |
 | Page Server Components / `use cache` reads / `src/proxy.ts` | ❌ **Never** — read the DB only |
@@ -147,7 +149,7 @@ When writing any code that calls the YouTube API:
 ## 6. Checklist before writing YouTube-touching code
 
 - [ ] Is this on a background job (GitHub Actions / AWS job / script), not the request path?
-- [ ] If it is scheduled, is only one of its two schedules (GitHub Actions or AWS) on?
+- [ ] If it is scheduled, is only one of its two schedules (GitHub Actions or AWS) on? Before any AWS run, including a test, is its GitHub workflow off with no unfinished run?
 - [ ] Am I using `videos.list` / `playlistItems.list` / `channels.list` (1 unit), never `search.list` (100)?
 - [ ] Are ids batched to ≤50 per call?
 - [ ] Am I reusing `src/ingestion/youtube.ts` + `src/ingestion/retry.ts`?

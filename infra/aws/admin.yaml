@@ -35,7 +35,8 @@ Description: >-
 #
 # To decrypt them, it can use kms:Decrypt only for those parameters, and only
 # through Parameter Store. AWS's documentation says this permission is needed. The
-# conditions limit it, so the key ID, which isn't known in advance, isn't needed.
+# key ID isn't known in advance, so it covers any key in this account and region,
+# within those conditions. It isn't limited to the default aws/ssm key.
 
 Parameters:
   DeployerPrincipal:
@@ -80,7 +81,10 @@ Resources:
     Properties:
       RoleName: holosphere-deploy
       Description: Deploys, changes, checks and deletes the holosphere-jobs stack
-      MaxSessionDuration: 3600 # one hour, the shortest maximum IAM allows
+      # One hour, the shortest maximum IAM allows. It only limits sessions that
+      # people start, not those AWS services start with the other roles.
+      MaxSessionDuration: 3600
+      ManagedPolicyArns: [!Ref CodeBuildLimits]
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -182,21 +186,28 @@ Resources:
                   - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/holosphere-jobs/*
                   - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/holosphere-jobs
 
-              # Read and empty the queue. It can't change its settings or policy.
-              - Sid: ReadAndEmptyDeadLetterQueue
+              # Read messages and delete them one at a time. There is no PurgeQueue,
+              # which would also delete messages nobody has read. It can't change the
+              # queue's settings or policy.
+              - Sid: ReadAndDeleteDeadLetters
                 Effect: Allow
-                Action: [sqs:GetQueueUrl, sqs:PurgeQueue, sqs:ReceiveMessage]
+                Action: [sqs:DeleteMessage, sqs:GetQueueUrl, sqs:ReceiveMessage]
                 Resource: !GetAtt DeadLetterQueue.Arn
 
-              # SetAlarmState is for testing alerts. It is the only thing this role
-              # can do to the queue's alarm, apart from reading it.
+              # Exact names only: the alarms in the two templates. SetAlarmState is
+              # for testing alerts. It is the only thing this role can do to the
+              # queue's alarm, apart from reading it.
               - Sid: ReadAndTestAlarms
                 Effect: Allow
                 Action:
                   - cloudwatch:DescribeAlarmHistory
                   - cloudwatch:DescribeAlarms
                   - cloudwatch:SetAlarmState
-                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-dlq-not-empty
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
               - Sid: ManageNoSuccessAlarms
                 Effect: Allow
                 Action:
@@ -204,13 +215,22 @@ Resources:
                   - cloudwatch:ListTagsForResource
                   - cloudwatch:TagResource
                   - cloudwatch:UntagResource
-                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-*-no-success
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
               # An alarm can also stop or terminate EC2 instances, for example. This
-              # condition only lets it notify the alert topic, or do nothing.
+              # condition limits that to notifying the alert topic, or doing nothing.
+              # AWS's docs suggest that this key covers the actions for every state,
+              # but don't say that it includes OKActions and InsufficientDataActions.
+              # There is no other key for them, so that part is unconfirmed.
               - Sid: PutAlarmsThatOnlyNotifyTopic
                 Effect: Allow
                 Action: cloudwatch:PutMetricAlarm
-                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-*-no-success
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
                 Condition:
                   ForAllValues:StringEquals:
                     cloudwatch:AlarmActions: !Ref AlertTopic
@@ -258,6 +278,53 @@ Resources:
                 Resource: '*'
       Tags:
         - { Key: project, Value: holosphere }
+
+  # ---------------------------------------------------------------------------
+  # CodeBuild settings this design never uses. Both roles that can start a build
+  # need this policy: a schedule's Input can override StartBuild settings, and that
+  # call uses the scheduler role, so limits on the deploy role alone could be
+  # avoided. Only the administrator can change this policy.
+  #
+  # If a key is missing (for example, StartBuild without that override), these
+  # conditions don't match, so nothing is denied. Two kinds of check are used:
+  #   - "Is it set to this, or to any text?" A missing key doesn't match, and '?*'
+  #     needs at least one character, so an empty value doesn't match either.
+  #   - "Is it something other than these?" A missing key WOULD match, so each of
+  #     these also has Null: false, which means the key must exist.
+  # The keys and their actions are from AWS's list of CodeBuild condition keys
+  # (checked 2026-11-30). It doesn't explain the true/false keys for whole settings,
+  # such as codebuild:vpcConfig, so they aren't used.
+  #
+  # THIS DOESN'T PROTECT THE SECRETS. Whoever can edit or start a build can still
+  # change its commands and get that job's secrets. The guide lists other gaps.
+  # ---------------------------------------------------------------------------
+  CodeBuildLimits:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: holosphere-codebuild-limits
+      Description: Denies CodeBuild settings that HoloSphere never uses
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: NoPrivilegedMode, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { Bool: { 'codebuild:environment.privilegedMode': 'true' } } }
+          - { Sid: NoInsecureSsl, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { Bool: { 'codebuild:source.insecureSsl': 'true' } } }
+          - { Sid: OnlyAwsImages, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringNotLike: { 'codebuild:environment.image': 'aws/codebuild/*' }, 'Null': { 'codebuild:environment.image': 'false' } } }
+          - { Sid: OnlyLinuxContainers, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringNotEquals: { 'codebuild:environment.type': LINUX_CONTAINER }, 'Null': { 'codebuild:environment.type': 'false' } } }
+          - { Sid: OnlyListedSizes, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringNotEquals: { 'codebuild:environment.computeType': [BUILD_GENERAL1_SMALL, BUILD_GENERAL1_MEDIUM, BUILD_GENERAL1_LARGE] }, 'Null': { 'codebuild:environment.computeType': 'false' } } }
+          - { Sid: NoFleet, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { ArnLike: { 'codebuild:environment.fleet.fleetArn': 'arn:*:codebuild:*:*:fleet/*' } } }
+          - { Sid: NoRegistryCredential, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:environment.registryCredential.credential': '?*' } } }
+          - { Sid: NoCertificate, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:environment.certificate': '?*' } } }
+          - { Sid: NoSourceAuth, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:source.auth.type': '?*' } } }
+          - { Sid: NoArtifacts, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:artifacts.location': '?*' } } }
+          - { Sid: NoSecondaryArtifacts, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { 'ForAnyValue:StringLike': { 'codebuild:secondaryArtifacts.artifactIdentifier': '?*' } } }
+          - { Sid: NoSecondarySources, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { 'ForAnyValue:StringLike': { 'codebuild:secondarySources.sourceIdentifier': '?*' } } }
+          - { Sid: NoCache, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringEquals: { 'codebuild:cache.type': [S3, LOCAL] } } }
+          - { Sid: NoS3Logs, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringEquals: { 'codebuild:logsConfig.s3Logs.status': ENABLED } } }
+          - { Sid: NoAutoRetry, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { NumericGreaterThan: { 'codebuild:autoRetryLimit': '0' } } }
+          - { Sid: NoVpc, Effect: Deny, Action: [codebuild:CreateProject, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:vpcConfig.vpcId': '?*' } } }
+          - { Sid: NoFileSystems, Effect: Deny, Action: [codebuild:CreateProject, codebuild:UpdateProject], Resource: '*', Condition: { 'ForAnyValue:StringLike': { 'codebuild:fileSystemLocations.location': '?*' } } }
+          - { Sid: NoBatchRole, Effect: Deny, Action: [codebuild:CreateProject, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:buildBatchConfig.serviceRole': '?*' } } }
+          - { Sid: NoRoleOverride, Effect: Deny, Action: codebuild:StartBuild, Resource: '*', Condition: { StringLike: { 'codebuild:serviceRole': '?*' } } }
 
   # ---------------------------------------------------------------------------
   # Roles for the jobs and their schedules. Each job role only accepts CodeBuild
@@ -481,6 +548,7 @@ Resources:
     Properties:
       RoleName: holosphere-jobs-scheduler
       Description: Lets the HoloSphere schedules start their CodeBuild projects
+      ManagedPolicyArns: [!Ref CodeBuildLimits]
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -601,8 +669,8 @@ Resources:
       Protocol: email
       Endpoint: !Ref AlertEmail
 
-  # Replaces the topic's default policy. Only alarms named holosphere-jobs-* can
-  # publish through it. The rule below publishes with its own role.
+  # Replaces the topic's default policy. Only the four alarms in the two templates
+  # can publish through it. The rule below publishes with its own role.
   AlertTopicPolicy:
     Type: AWS::SNS::TopicPolicy
     Properties:
@@ -619,7 +687,11 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
               ArnLike:
-                aws:SourceArn: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-*
+                aws:SourceArn:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-dlq-not-empty
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
 
   BuildAlertRole:
     Type: AWS::IAM::Role

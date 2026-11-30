@@ -255,6 +255,7 @@ describe('with-secrets.sh', () => {
   // `${name}` holds the value of that parameter; a missing file is an access error.
   const FAKE_AWS = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_DIR/args"
+env >> "$FAKE_DIR/env"
 [[ "$1 $2 $3" == 'ssm get-parameter --name' ]] || exit 2
 file="$FAKE_DIR/param-\${4##*/}"
 [[ -f "$file" ]] || { echo 'AccessDeniedException' >&2; exit 254; }
@@ -293,6 +294,25 @@ echo
     expect(read('args')).not.toContain('SECOND');
   });
 
+  it('reads every value before it exports any, so later aws calls inherit none', () => {
+    write('param-SECOND', 'second-secret');
+    const { status } = withSecrets(['FIRST', 'SECOND', ...SHOW_ENV]);
+
+    expect(status).toBe(7);
+    expect(read('args').trim().split('\n')).toHaveLength(2);
+    expect(read('env')).not.toContain(SECRET);
+  });
+
+  it.each([
+    ['SHELLOPTS turns on allexport', { SHELLOPTS: 'allexport' }],
+    ['a variable it uses is already exported', { value: 'x', values: 'x', raw: 'x' }],
+  ])('keeps secrets from later aws calls if %s', (_label, env) => {
+    const { status } = withSecrets(['FIRST', 'SECOND', ...SHOW_ENV], env);
+
+    expect(status).toBe(7);
+    expect(read('env')).not.toContain(SECRET);
+  });
+
   it('keeps secrets out of the output under bash tracing', () => {
     const { output } = withSecrets(['FIRST', ...SHOW_ENV], { SHELLOPTS: 'xtrace' });
     expect(output).not.toContain(SECRET);
@@ -302,6 +322,9 @@ echo
     ['cannot be read', undefined, 'could not read'],
     ['is empty', '', 'is empty'],
     ['contains a newline', 'secret-part\nmore', 'contains whitespace'],
+    ['ends in a newline', 'secret-part\n', 'contains whitespace'],
+    ['ends in two newlines', 'secret-part\n\n', 'contains whitespace'],
+    ['is only a newline', '\n', 'contains whitespace'],
   ])('does not run the command if a parameter %s', (_label, value, expected) => {
     if (value === undefined) rmSync(path.join(dir, 'param-SECOND'));
     else write('param-SECOND', value);
@@ -404,7 +427,7 @@ describe('AWS templates', () => {
     const allowed = allows.join('');
     expect([
       ...new Set(all(allowed, /\b((?:iam|sts|ssm|kms|sns|sqs|events):\w+)(?=[,\s\]])/g)),
-    ]).toEqual(['iam:PassRole', 'sqs:GetQueueUrl', 'sqs:PurgeQueue', 'sqs:ReceiveMessage']);
+    ]).toEqual(['iam:PassRole', 'sqs:DeleteMessage', 'sqs:GetQueueUrl', 'sqs:ReceiveMessage']);
     expect(allowed).not.toMatch(/Resource: '?\*/);
     for (const statement of allows.filter((text) => text.includes('iam:PassRole'))) {
       expect(statement).toContain('iam:PassedToService');
@@ -423,6 +446,67 @@ describe('AWS templates', () => {
     }
     expect(denied).toContain(':role/holosphere-deploy\n');
     expect(denied).toContain(':stack/holosphere-admin/*\n');
+  });
+
+  it('names every alarm exactly, in the deploy role and the topic policy', () => {
+    const noSuccess = all(jobs, /AlarmName: !Sub (\S+)/g);
+    const everyAlarm = [...noSuccess, ...all(admin, /AlarmName: (\S+)/g)].sort();
+    expect(noSuccess).toHaveLength(3);
+    expect(everyAlarm).toHaveLength(4);
+
+    const statements = resource(admin, 'DeployRole').split('- Sid: ');
+    const alarmsIn = (text = '') => all(text, /:alarm:(\S+)/g);
+    const statement = (sid: string) => statements.find((text) => text.startsWith(`${sid}\n`));
+    expect(alarmsIn(statement('ReadAndTestAlarms'))).toEqual(everyAlarm);
+    expect(alarmsIn(statement('ManageNoSuccessAlarms'))).toEqual(noSuccess);
+    expect(alarmsIn(statement('PutAlarmsThatOnlyNotifyTopic'))).toEqual(noSuccess);
+    expect(alarmsIn(resource(admin, 'AlertTopicPolicy'))).toEqual(everyAlarm);
+  });
+
+  // A schedule's Input can override StartBuild settings, using the scheduler role.
+  it('denies unused CodeBuild settings to both roles that can start a build', () => {
+    for (const id of ['DeployRole', 'SchedulerRole']) {
+      expect(resource(admin, id)).toContain('ManagedPolicyArns: [!Ref CodeBuildLimits]\n');
+    }
+
+    const limits = resource(admin, 'CodeBuildLimits').match(/^ +- \{ Sid: .*$/gm) ?? [];
+    expect(all(limits.join('\n'), /Sid: (\w+)/g)).toEqual([
+      'NoArtifacts',
+      'NoAutoRetry',
+      'NoBatchRole',
+      'NoCache',
+      'NoCertificate',
+      'NoFileSystems',
+      'NoFleet',
+      'NoInsecureSsl',
+      'NoPrivilegedMode',
+      'NoRegistryCredential',
+      'NoRoleOverride',
+      'NoS3Logs',
+      'NoSecondaryArtifacts',
+      'NoSecondarySources',
+      'NoSourceAuth',
+      'NoVpc',
+      'OnlyAwsImages',
+      'OnlyLinuxContainers',
+      'OnlyListedSizes',
+    ]);
+    for (const limit of limits) {
+      expect(limit).toContain('Effect: Deny');
+      expect(limit).toContain("Resource: '*'");
+      // Project-only settings have no StartBuild key.
+      expect(limit.includes('codebuild:StartBuild')).toBe(
+        !/Sid: (NoVpc|NoFileSystems|NoBatchRole),/.test(limit),
+      );
+      // A negated condition is also true when the key is missing, which would deny
+      // every plain StartBuild.
+      const negated = limit.match(/StringNot\w+: \{ '([^']+)'/);
+      expect(limit.includes("'Null'")).toBe(negated !== null);
+      if (negated) expect(limit).toContain(`'Null': { '${negated[1]}': 'false' }`);
+    }
+    expect(limits.find((limit) => limit.includes('NoPrivilegedMode'))).toContain(
+      "Bool: { 'codebuild:environment.privilegedMode': 'true' }",
+    );
   });
 
   it('has no default alert address, and hides it', () => {

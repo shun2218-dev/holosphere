@@ -7,7 +7,7 @@ at a time, and undoing it. There are two CloudFormation stacks:
 
 | Stack | Template | Who changes it | What it has |
 | --- | --- | --- | --- |
-| `holosphere-admin` | [`admin.yaml`](../infra/aws/admin.yaml) | Only the administrator | All 8 IAM roles, the log groups, the dead-letter queue and its alarm, the alert topic and its email, and the rule for failed builds |
+| `holosphere-admin` | [`admin.yaml`](../infra/aws/admin.yaml) | Only the administrator | All 8 IAM roles, the policy that limits CodeBuild settings, the log groups, the dead-letter queue and its alarm, the alert topic and its email, and the rule for failed builds |
 | `holosphere-jobs` | [`scheduled-jobs.yaml`](../infra/aws/scheduled-jobs.yaml) | The deploy role | The build projects, the schedules and the no-success alarms |
 
 The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md)).
@@ -15,9 +15,9 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > **Which jobs may run:**
 >
 > - **Metrics and analytics** are approved.
-> - **Incremental ingest** is approved, but **only after #308 is fixed** and the fix is
->   live in production. Keep it off until then, on AWS and GitHub. Read §8 first: turning
->   it on doesn't fill every gap.
+> - **Incremental ingest** is approved **on AWS only**, and **only once the fixes for both
+>   #308 and #323 are live in production**. Until then, don't test it on AWS, and keep it
+>   off on AWS and GitHub. Read §8 first: turning it on doesn't fill every gap.
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
@@ -25,7 +25,8 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 >   this check, but incremental ingest has its own alarm on AWS.
 >
 > Until a job is moved, GitHub Actions is still where it runs, if its workflow is on.
-> Never leave both schedules on for the same job.
+> Never leave both on for the same job. **Turn the GitHub workflow off before the first
+> test run on AWS**, not just before turning on the AWS schedule (§7).
 
 ## 1. What it does
 
@@ -40,7 +41,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the sa
 | --- | --- | --- | --- | --- |
 | `metrics` — **approved** | 00:00 and 12:00 | 30 min | `refresh-metrics.yml` | `POSTGRES_URL`, `YOUTUBE_API_KEY` |
 | `analytics` — **approved** | 00:30 daily | 45 min (30 on GitHub) | `refresh-analytics.yml` | `POSTGRES_URL`, `INGEST_API_KEY` |
-| `incremental-ingest` — **approved after #308** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
+| `incremental-ingest` — **approved after #308 and #323** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
 | `catchup` | Monday 18:00 | 300 min | `catchup-sweep.yml` (without its liveness check) | `POSTGRES_URL`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY` |
 | `normalize` | Sunday 02:00 | 30 min | `normalize-tags.yml` | `POSTGRES_URL` |
 
@@ -96,7 +97,7 @@ minute**.
 | Jobs | Minutes a month | Cost a month |
 | --- | --- | --- |
 | Metrics and analytics | about 660 to 960 | **$3 to $5** |
-| Incremental ingest, after #308 | about 720 to 1,800 more | **$4 to $9** more |
+| Incremental ingest, after #308 and #323 | about 720 to 1,800 more | **$4 to $9** more |
 | Catch-up and normalize, if approved | | well under $1 more |
 
 These come from **GitHub** run times, on a larger machine. The time and memory on
@@ -106,7 +107,7 @@ price first. Check the estimate again after the first runs (§11).
 
 ## 3. Before you start
 
-You need the AWS CLI v2, `gh`, and a copy of this repository.
+You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
 
 1. **Check that the job scripts are on `main`.** Builds use them from there, so the
    release that includes them must come first:
@@ -152,14 +153,48 @@ You need the AWS CLI v2, `gh`, and a copy of this repository.
    **If the first list isn't empty, stop.** CodeBuild might use another project's stored
    GitHub credentials for these builds. The deploy role could then use them too.
 
+   **If either stack exists, stop, whatever its status is**, unless you created it with
+   this guide. An error such as `AccessDenied` doesn't prove that a stack doesn't exist.
+   CloudFormation keeps using the service role a stack was created with. It can't be
+   removed, and anyone who can change the stack uses it, even without permission to pass
+   that role. An old `holosphere-jobs` stack could give the deploy role much more access
+   than this guide allows.
+
    In the console, under **Service Quotas → AWS CodeBuild**, check that *Concurrently
    running builds for Linux/Small environment* is at least 1. Other projects' builds
    count too. With 1, jobs that start together take turns, waiting up to 60 minutes. If
    analytics moves to a larger machine, check that size too.
 
+4. **Check that the AWS CLI doesn't save its history.** If `cli_history` is on, the CLI
+   saves every value you send, including secrets and the alert address, in a local
+   database. Only the config of the profile you use turns it on. That includes the same
+   profile in the credentials file, and any files set by `AWS_CONFIG_FILE` or
+   `AWS_SHARED_CREDENTIALS_FILE`. `AWS_CLI_HISTORY_FILE` only changes where it is saved.
+   This function checks them all for the admin profile. Paste it into every new terminal
+   where you'll enter a hidden value:
+
+   ```bash
+   cli_history_is_off() {
+     local value code=0
+     value=$(aws configure get cli_history --profile "$ADMIN_PROFILE") || code=$?
+     # 1 with no output: not set. Any other error, such as a missing profile, is a failure.
+     [ "$code" -eq 1 ] && [ -z "$value" ] && return 0
+     [ "$code" -eq 0 ] && [ "$value" = disabled ] && return 0
+     echo 'STOP: CLI history is on, or could not be checked. Use the console.'
+     return 1
+   }
+   ```
+
+   ```bash
+   cli_history_is_off && echo OK
+   ```
+
+   If it doesn't print `OK`, enter the secrets and the alert address **in the console**
+   (§4 and §5), not in the terminal.
+
 ## 4. Create the admin stack (once, as the administrator)
 
-This creates all 8 roles, plus the logs, dead-letter queue and alerts. It creates no
+This creates all 8 roles, a policy that limits CodeBuild settings, and the logs, dead-letter queue and alerts. It creates no
 users or access keys. One of the roles, **`holosphere-deploy`**, is used for everything
 else in this guide, except the steps marked *as the administrator*. Only the one user or
 role you name can use it, and each session lasts up to an hour. It can manage and check
@@ -179,17 +214,49 @@ only `holosphere-jobs`. It can't change any IAM role or policy, or the admin sta
 2. **The admin user can still change or read everything**, HoloSphere included. The
    deploy role only limits work done with the `holosphere` profile. Both profiles use
    the same access key or sign-in, so **someone who gets that still has admin access**.
-3. **It can run up costs.** The deploy role can start large or long builds, which cost
-   money and use the account's shared build limit. An AWS Budgets alert can warn you,
-   but doesn't stop them.
+3. **It can run up costs.** The `holosphere-codebuild-limits` policy blocks machines
+   larger than Large, other machine types and fleets. The deploy role can still start
+   many builds, each up to 36 hours long. They cost money and use the account's shared
+   build limit. An AWS Budgets alert can warn you, but doesn't stop them.
 4. **It can interfere with the jobs and their alerts.** The deploy role can turn the
-   schedules and no-success alarms off, empty the dead-letter queue and set an alarm's
-   state. It can't change the failed-build rule, the queue's alarm, or who gets alerts.
-   Failed builds still send an email.
-5. **Stored GitHub credentials.** If another project adds GitHub credentials to CodeBuild
+   schedules and no-success alarms off, delete dead-letter messages one at a time, and
+   set the state of the four alarms. It can't change the failed-build rule, the queue's
+   alarm, or who gets alerts. Failed builds still send an email. The no-success alarms
+   can only notify the alert topic when they go off. **That may not cover the actions for
+   the OK and insufficient-data states.** AWS's docs suggest that the condition
+   (`cloudwatch:AlarmActions`) covers every state, but don't name those two settings, and
+   there is no other condition for them.
+5. **The CodeBuild limits don't cover every setting, and don't protect the secrets (see
+   1).** The policy applies to the deploy role and the scheduler role. The scheduler role
+   needs it because a schedule can change a build's settings, and that build starts with
+   the scheduler role. The policy denies:
+   - **Containers and machines:** privileged mode, images that aren't AWS's own, anything
+     but Linux containers, sizes above Large, fleets, registry credentials and custom
+     certificates.
+   - **Source and output:** source authentication set on the build or project, extra
+     sources, insecure SSL, artifact locations and extra artifacts, caches and S3 logs.
+   - **Other:** automatic retries, VPCs, file systems, a batch role, and replacing a
+     build's role when it starts.
+
+   It **doesn't** limit:
+   - **Settings the jobs need:** commands, the main source, environment variables and
+     CloudWatch logs. AWS can only check whether a build's commands were replaced, not
+     what they say, and the alert test (§6) replaces them.
+   - **Settings with no condition key that we found:** the branch or commit, source type,
+     time limits, debug sessions, the host kernel, the Docker server and build status
+     reports.
+   - **The encryption key and the concurrent build limit**, which have condition keys.
+     CloudFormation may set the encryption key itself, so denying it could break a
+     deployment. The jobs need the build limit, and this policy doesn't stop it being
+     changed.
+
+   AWS hasn't evaluated this policy yet. If the first deployment fails with an *explicit
+   deny*, don't use the admin profile to get past it. Find the setting and review the
+   policy.
+6. **Stored GitHub credentials.** If another project adds GitHub credentials to CodeBuild
    later, HoloSphere's builds might use them. Run that check from §3 again if you use
    CodeBuild for anything else.
-6. **There is still one bill for the account.** The `project=holosphere` tag can separate
+7. **There is still one bill for the account.** The `project=holosphere` tag can separate
    HoloSphere's costs, but only after it's turned on as a cost allocation tag, and only
    for resources and charges that support tags (§11).
 
@@ -217,11 +284,21 @@ boundary too, so it would only repeat the roles' own policies.
    chat, file in this repository or saved parameter file, and don't type it into a
    command. Where an example needs one, write `<alert-email>`. This prompt doesn't show
    it or save it in your shell history. Don't use `--debug` or `set -x`. If you leave it
-   empty, nobody gets the alerts.
+   empty, nobody gets the alerts. It only asks for the address if the history check from
+   §3 passes:
 
    ```bash
-   printf 'AlertEmail (hidden): '; IFS= read -rs ALERT_EMAIL; echo
+   unset ALERT_EMAIL
+   cli_history_is_off && { printf 'AlertEmail (hidden): '; IFS= read -rs ALERT_EMAIL; echo; }
    ```
+
+   **If the check fails, use the console instead of step 3.** In CloudFormation, check
+   the account and region (Tokyo). Choose **Create stack → With new resources** and upload
+   `infra/aws/admin.yaml`. Name the stack `holosphere-admin`, and enter the parameters and
+   the tag `project` = `holosphere`. Don't choose an IAM role under *Permissions*. On the
+   last page, allow named IAM resources and choose **Create change set**, not *Submit*.
+   Copy the change set's ARN, then continue from the `printf 'Change set ARN: '` command
+   in step 3.
 
 3. **Create the change set.** Only add `RequireMfa=true` before `AlertEmail` if
    `DEPLOYER` is an IAM user with an MFA device. Without one, nobody could use the role.
@@ -229,11 +306,14 @@ boundary too, so it would only repeat the roles' own policies.
    arguments, so use a computer you trust.
 
    ```bash
-   aws cloudformation deploy --no-execute-changeset --profile "$ADMIN_PROFILE" \
-     --stack-name holosphere-admin \
+   cli_history_is_off && aws cloudformation deploy --no-execute-changeset \
+     --profile "$ADMIN_PROFILE" --stack-name holosphere-admin \
      --template-file infra/aws/admin.yaml \
      --capabilities CAPABILITY_NAMED_IAM --tags project=holosphere \
-     --parameter-overrides DeployerPrincipal="$DEPLOYER" AlertEmail="$ALERT_EMAIL"
+     --parameter-overrides DeployerPrincipal="$DEPLOYER" AlertEmail="${ALERT_EMAIL?Not entered}"
+   ```
+
+   ```bash
    unset ALERT_EMAIL
    ```
 
@@ -252,8 +332,14 @@ boundary too, so it would only repeat the roles' own policies.
      --query '{Status:Status,Parameters:Parameters,Changes:Changes[].ResourceChange.[Action,LogicalResourceId,ResourceType]}'
    ```
 
-   There must be exactly 19 changes, all `Add`, or 18 without an alert address:
-   - 8 IAM roles and 5 log groups;
+   ```bash
+   # Must print null: this stack has no service role (§3).
+   aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
+     --stack-name holosphere-admin --query 'Stacks[0].RoleARN'
+   ```
+
+   There must be exactly 20 changes, all `Add`, or 19 without an alert address:
+   - 8 IAM roles, 1 IAM managed policy and 5 log groups;
    - 1 each of: queue, alarm, SNS topic, topic policy, EventBridge rule and, with an
      address, subscription.
 
@@ -343,17 +429,24 @@ issue or chat.**
 
 **In the console (simplest):** go to **Systems Manager → Parameter Store → Create
 parameter**. Check the account and the region (top right). Choose *Standard*,
-*SecureString* and the default key, `alias/aws/ssm`. The roles can't use any other key.
+*SecureString* and the default key, `alias/aws/ssm`. This guide only uses that key, but
+the roles aren't limited to it. Each job role can decrypt with any key in this account
+and region, but only through Parameter Store and only for its own parameters. The key's
+own policy must allow it too. A customer managed key could also work, so check the key in
+the list below. Don't add a line break at the end of the value, or the job will stop
+before it starts.
 Add the tag `project` = `holosphere`.
 
 **Or in a terminal:** this function doesn't show the value or save it in your shell
 history. It sends the value to the AWS CLI through a pipe, so it isn't in the process
-arguments either. Don't add `--debug`, and don't use `set -x`. Paste the function
-first, then run each command on its own:
+arguments either. It stops before asking if the history check from §3 fails, or if that
+function isn't defined. **If it stops, use the console.** Don't add `--debug`, and don't
+use `set -x`. Paste the function first, then run each command on its own:
 
 ```bash
 put_secret() {
   local name="$1" value; shift
+  cli_history_is_off || return 1
   printf '%s: ' "$name"
   IFS= read -rs value; echo
   [ -n "$value" ] || { echo 'Empty: nothing was saved.'; return 1; }
@@ -381,7 +474,7 @@ Check the names and types. This command doesn't show the values, and you shouldn
 ```bash
 aws ssm describe-parameters --profile "$ADMIN_PROFILE" \
   --parameter-filters Key=Path,Option=Recursive,Values=/holosphere/jobs \
-  --query 'Parameters[].[Name,Type,KeyId]' --output table
+  --query 'Parameters[].[Name,Type,KeyId,Version,LastModifiedDate]' --output table
 ```
 
 ## 6. Deploy with every schedule off
@@ -389,7 +482,16 @@ aws ssm describe-parameters --profile "$ADMIN_PROFILE" \
 A **change set** lists what CloudFormation would do without doing it. Every deployment
 has three separate steps: create it, review it, and run it.
 
-1. **Create it.** For `RepositoryUrl`, use the repository's HTTPS address ending in
+1. **Check again that `holosphere-jobs` doesn't exist**, as the administrator. Expect an
+   error saying that the stack does not exist. **If it exists, or you get any other
+   error, stop.** It may have a service role, which this deployment would use (§3):
+
+   ```bash
+   aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
+     --stack-name holosphere-jobs --query 'Stacks[0].[StackStatus,RoleARN]'
+   ```
+
+   **Then create the change set.** For `RepositoryUrl`, use the repository's HTTPS address ending in
    `.git`, without a username or token. For `AppUrl`, use the production site's origin,
    with no slash at the end.
 
@@ -428,7 +530,12 @@ has three separate steps: create it, review it, and run it.
      --query '{Status:Status,Parameters:Parameters,Changes:Changes[].ResourceChange.[Action,LogicalResourceId,ResourceType,Replacement]}'
    ```
 
+   ```bash
+   aws cloudformation describe-stacks --stack-name holosphere-jobs --query 'Stacks[0].RoleARN'
+   ```
+
    Check that:
+   - the second command prints `null`: the stack has no service role;
    - the status is `CREATE_COMPLETE`, which here means only that the change set is ready;
    - all five `…ScheduleState` parameters are `DISABLED`, and `RepositoryUrl` and `AppUrl`
      are right;
@@ -477,20 +584,79 @@ has three separate steps: create it, review it, and run it.
      --query build.id --output text
    ```
 
-## 7. Run a job once and check it
+## 7. Turn GitHub off, then run a job once
 
-**This writes to the production database.** Only do it for an approved job. Metrics also
+**A test run writes to the production database.** Only do it for an approved job. For
+incremental ingest, the fixes for #308 and #323 must both be live first. Metrics also
 uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
 the 10,000 units, so don't repeat the test more than needed.
 
-1. Check that GitHub isn't running the job and has no run waiting. Its runs can start
-   many hours late, so also check right before you start:
+**Keep this order for every job.** CodeBuild's limit of one build at a time doesn't count
+GitHub's runs, so GitHub has to be off first:
+
+1. turn the GitHub workflow off;
+2. wait until GitHub has no unfinished run;
+3. run the job once on AWS and check it;
+4. turn the AWS schedule on (§8).
+
+Start soon after a run has finished, and at least 15 minutes from any scheduled time
+(§1). Until step 4, neither schedule is on, so a scheduled run in that time is missed.
+These steps are for metrics. For analytics, use `refresh-analytics.yml`,
+`holosphere-jobs-analytics` and `AnalyticsScheduleState`. Use the same order for later
+tests. If the job already runs on AWS, its GitHub workflow must already be off. Check
+that, and stay at least 15 minutes from its scheduled times.
+
+Paste these two functions first. They list unfinished runs and builds, and say how many
+they checked. **An error doesn't mean there are none.** `--all` is needed because `gh`
+can leave out disabled workflows:
+
+```bash
+unfinished_runs() {
+  gh run list --all --workflow "$1" --limit 100 \
+    --json databaseId,status,event,createdAt \
+    --jq '{checked: length, unfinished: map(select(.status != "completed"))}'
+}
+```
+
+```bash
+unfinished_builds() {
+  local ids
+  ids=$(aws codebuild list-builds-for-project --project-name "$1" \
+    --no-paginate --query 'ids' --output text) || return 1
+  case "$ids" in ''|None) echo 'Checked: 0 builds'; return 0 ;; esac
+  aws codebuild batch-get-builds --ids $(printf '%s' "$ids") \
+    --query '{Checked:length(builds),Unfinished:builds[?!buildComplete].[id,currentPhase]}'
+}
+```
+
+1. **Turn the GitHub workflow off.** This also turns off its manual runs. Incremental
+   ingest is already off on GitHub, so just check it. Check that the workflow is
+   `disabled_manually`:
 
    ```bash
-   gh run list --workflow refresh-metrics.yml --limit 5
+   gh workflow disable refresh-metrics.yml
+   gh workflow list --all
    ```
 
-2. Start the job once, and keep its build ID:
+2. **Wait until GitHub has no unfinished run.** That includes runs that are queued,
+   waiting, pending or in progress:
+
+   ```bash
+   unfinished_runs refresh-metrics.yml
+   ```
+
+   `checked` must be more than 0, and `unfinished` must be empty. If there are any, wait
+   for them to finish. Then **wait 15 minutes and check again**, in case a run was created
+   just before you turned the workflow off and wasn't listed yet. If one appears, let it
+   finish, then start this step again. GitHub doesn't say how long that can take. We
+   chose 15 minutes, so also check again right before you start the AWS build.
+
+   Then check that no AWS build is unfinished, and start the job once. Keep its build
+   ID:
+
+   ```bash
+   unfinished_builds holosphere-jobs-metrics
+   ```
 
    ```bash
    BUILD_ID=$(aws codebuild start-build --project-name holosphere-jobs-metrics \
@@ -522,6 +688,20 @@ Check all of these:
 - **Time and memory:** open the build's **Resource utilization** tab in the CodeBuild
   console, and write down its peak memory and duration.
 
+**If the test fails, or you stop here:** these steps are only for a job whose AWS
+schedule is off. **If it's already on, don't turn GitHub on. Follow §9 instead.**
+Otherwise, leave the AWS schedule off. Run
+`unfinished_builds holosphere-jobs-metrics` until `Unfinished` is empty. You can stop a
+build with `aws codebuild stop-build --id "$BUILD_ID"`, but **wait until it has actually
+finished**. Then:
+
+- **Metrics or analytics:** if its GitHub workflow was on before the test, turn it back
+  on with `gh workflow enable refresh-metrics.yml`. Follow the order above again before
+  the next test.
+- **Incremental ingest:** leave it off on **both** AWS and GitHub. It's only approved to
+  run on AWS.
+- **Catch-up and normalize** aren't approved, so never test them or turn them on.
+
 **Analytics may need a larger machine.** `general1.small` has 4 GiB of memory and 2 vCPUs.
 Signs of too little memory are `JavaScript heap out of memory`, exit code 134 or 137, or
 peak memory above about 3 GiB. If that happens, or a run takes more than 30 minutes,
@@ -530,25 +710,24 @@ Then test again. Node's own memory limit can be lower than the machine's, so a l
 machine may not be enough. If `heap out of memory` continues, look into it before
 you move the job.
 
-## 8. Move one job at a time
+## 8. Turn on the AWS schedule, one job at a time
 
 Move metrics first. Move analytics after metrics has run on its AWS schedule without
-problems. Start each move well before the job's next run, and **only after the checks
-in §7 have passed**. These steps are for metrics. For analytics, use
-`refresh-analytics.yml`, `holosphere-jobs-analytics` and `AnalyticsScheduleState`.
+problems. **Only do this once every check in §7 has passed**, with the GitHub workflow
+still off. Stay at least 15 minutes from the job's scheduled times. The names for
+analytics are in §7.
 
-1. **Turn the GitHub schedule off.** This also turns off its manual runs.
-
-   ```bash
-   gh workflow disable refresh-metrics.yml
-   ```
-
-2. Check that the workflow is `disabled_manually` and that no run is in progress or
-   waiting. If there is one, wait for it to finish:
+1. Check that the workflow is still `disabled_manually`:
 
    ```bash
    gh workflow list --all
-   gh run list --workflow refresh-metrics.yml --limit 5
+   ```
+
+2. Check both lists again. Neither may have anything unfinished:
+
+   ```bash
+   unfinished_runs refresh-metrics.yml
+   unfinished_builds holosphere-jobs-metrics
    ```
 
 3. **Create the change set for the AWS schedule.** Parameters you don't list keep their
@@ -584,15 +763,19 @@ in §7 have passed**. These steps are for metrics. For analytics, use
 
 6. After the next scheduled time, check the new build as in §7.
 
-If you stop after step 1, neither schedule is on. Either finish the move or turn
-GitHub's schedule back on.
+If you stop before step 5, neither schedule is on. Either finish the move or follow "If
+the test fails, or you stop here" in §7. If you have already run the change set, follow
+§9 instead.
 
 ### Before you turn on incremental ingest
 
-Only do this after the #308 fix is live in production. Then follow §6 to §8 using
-`incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
-`IncrementalIngestScheduleState`. The GitHub workflow is already off, so just check it.
-**A test run adds videos to production**, so #308 applies to it too. It also uses
+Only do this, **including the test run**, once the fixes for both #308 and #323 are live
+in production. Without #323, a run that couldn't get any video details from YouTube would
+still succeed. Then follow §6 to §8 using `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
+`IncrementalIngestScheduleState`. The GitHub workflow is already off. Check that, and still
+check for unfinished runs. Never turn it on: ingestion is only approved on AWS. **If the
+test fails, leave it off in both places.**
+**A test run adds videos to production**, so it has to wait for both fixes too. It also uses
 YouTube and Gemini quota through the site. In the log, check that each channel's
 `geminiFailed`, `quotaExhausted` and `dbFailed` counts are 0. Also check `invalid`,
 because those videos aren't saved and don't fail the job.
@@ -640,21 +823,39 @@ but still calls Gemini for every missing video.
 
 ## 9. Go back to GitHub
 
-Do it in the opposite order, so the two never run together:
+AWS has to be completely finished before GitHub starts. These steps are for metrics and
+analytics only. **Don't turn on the other three GitHub workflows**, because they aren't
+approved. To stop incremental ingest on AWS, follow steps 1 to 4 and leave it off on
+GitHub too.
 
-1. Create, review and run a change set with `MetricsScheduleState=DISABLED`, as in §8.
-   This also removes the no-success alarm. A schedule change can take a minute or so to
-   take effect.
-2. Check that no AWS build is still running. If one is, wait for it to finish:
+1. **Choose a time at least 15 minutes from any of the job's scheduled times** (§1). AWS
+   says a change made close to one may not apply to that run. Then create, review and run
+   a change set with `MetricsScheduleState=DISABLED`, as in §8. This also removes the
+   no-success alarm.
+
+2. **Check that it's `DISABLED`**, and note the time:
 
    ```bash
-   aws codebuild batch-get-builds --query 'builds[].[id,buildStatus]' --output text --ids \
-     "$(aws codebuild list-builds-for-project --project-name holosphere-jobs-metrics \
-       --query 'ids[0]' --output text)"
+   aws scheduler get-schedule --group-name holosphere-jobs --name holosphere-jobs-metrics \
+     --query State
    ```
 
-3. Turn GitHub's schedule back on. This is only for metrics and analytics. The other
-   three need the operator's approval on GitHub too.
+3. **Wait at least 75 minutes from then.** AWS only says a change takes "a short period"
+   to take effect, so we allow 15 minutes. A run that couldn't start can be retried for
+   up to 60 more. We don't know whether turning a schedule off cancels those retries, so
+   assume it doesn't.
+
+4. **Check every recent build, not just the latest.** This checks up to 100:
+
+   ```bash
+   unfinished_builds holosphere-jobs-metrics
+   ```
+
+   If there are any, wait for them to finish. A build can wait in the queue for up to 60
+   minutes, then run until its time limit (§1). **Once there are none, wait 5 minutes and
+   check again.** Don't continue if the command gives an error.
+
+5. **Only then turn the GitHub workflow back on**, if it was on before the move:
 
    ```bash
    gh workflow enable refresh-metrics.yml
@@ -663,7 +864,8 @@ Do it in the opposite order, so the two never run together:
 GitHub still turns off schedules in public repositories after 60 days without activity.
 
 In an emergency, you can turn the schedule off in the EventBridge Scheduler console.
-Make the same change with a change set as soon as you can. CloudFormation may not notice
+Make the same change with a change set as soon as you can. Then follow steps 2 to 5
+above, counting the 75 minutes from when you turned it off. CloudFormation may not notice
 a change made in the console, so check the schedule's actual state afterwards.
 
 ## 10. Change a secret or a role
@@ -677,6 +879,12 @@ choose **Edit**. In a terminal, use the function from §5 with `--overwrite`. Le
 ```bash
 put_secret YOUTUBE_API_KEY --overwrite
 ```
+
+**Check that each change worked.** Run the parameter list command from §5 before and
+after. For each secret you changed, `Version` must go up, `LastModifiedDate` must be the
+time you changed it, and the type and key must be `SecureString` and `alias/aws/ssm`. If
+`put_secret` gives an error, or the version is the same, **the old value is still
+there**. Don't use `--with-decryption` to check.
 
 - Update the same value in every place that uses it. **`INGEST_API_KEY` must be the same
   on Vercel, AWS and GitHub**, and a Vercel change only takes effect after a new
@@ -695,6 +903,8 @@ as in §4, with these differences:
   their values, including the hidden address. CloudFormation hides `AlertEmail`, so it
   might list `AlertSubscription` as changed. If it does, don't run the change set until
   you know why. Replacing the subscription means confirming it again.
+- If you have ever followed §13, check after the update that `AWSRevokeOlderSessions` is
+  still on all seven roles (§13).
 - Check that only the roles and resources you meant to change are listed. If a role's
   `Replacement` isn't `False`, stop. Add `Replacement` to the `ResourceChange` list in
   the `--query` to see it.
@@ -710,7 +920,8 @@ about the other:
 - **To take access away:** first release a script that doesn't need it and update
   `holosphere-jobs`. Then update `holosphere-admin`, and delete the secret if nothing
   else uses it.
-- **To rename a job, or add or remove one,** change both templates. Add in
+- **To rename a job, or add or remove one,** change both templates. If you use an alarm
+  for it, list its exact name in `admin.yaml` too. Add in
   `holosphere-admin` first, and remove from it last. `npm test` checks that the two
   templates match, but not what's deployed.
 
@@ -729,35 +940,76 @@ how long builds take. A monthly AWS Budgets alert is a good idea, but the templa
 doesn't create one.
 
 **Change the alert address (as the administrator):** use the hidden prompt from §4. Then
-create a change set for `holosphere-admin` with only `AlertEmail="$ALERT_EMAIL"`, and run
-`unset ALERT_EMAIL`. Review and run it as in §10, then confirm the new subscription.
+create a change set for `holosphere-admin` with only
+`AlertEmail="${ALERT_EMAIL?Not entered}"`, keeping the `cli_history_is_off &&` in front,
+and run `unset ALERT_EMAIL`. If the history check fails, use the console: open the stack
+and create a change set that keeps the current template and changes only `AlertEmail`. Review and run it as in §10, then confirm the new subscription.
 Check that the old address no longer gets alerts.
 
 **Failed build:** check its log and fix the cause. Run the job again only if needed. The
 jobs can safely be repeated, but each extra metrics run uses more quota.
 
-**Dead-letter queue:** the message says which job couldn't start and why
-(`SCHEDULE_ARN`, `ERROR_CODE` and `ERROR_MESSAGE`). Reading it doesn't delete it:
+**Dead-letter queue:** each message says which job couldn't start and why
+(`SCHEDULE_ARN`, `ERROR_CODE` and `ERROR_MESSAGE`). Read the messages and keep each
+`MessageId`. Reading doesn't delete them, but **hides them for 30 seconds**. Each read
+returns at most 10, and might miss some. To see any others, wait and read again:
 
 ```bash
 QUEUE=$(aws sqs get-queue-url --queue-name holosphere-jobs-dlq \
   --query QueueUrl --output text)
-aws sqs receive-message --queue-url "$QUEUE" --message-attribute-names All \
-  --max-number-of-messages 10
 ```
-
-After you have dealt with **every** message, empty the queue. Otherwise the next one
-won't send an email. Messages that aren't deleted expire after 14 days. This deletes all
-messages:
 
 ```bash
-aws sqs purge-queue --queue-url "$QUEUE"
+aws sqs receive-message --queue-url "$QUEUE" --message-attribute-names All \
+  --max-number-of-messages 10 --visibility-timeout 30 --wait-time-seconds 10 \
+  --query 'Messages[].{Id:MessageId,Body:Body,Attributes:MessageAttributes}'
 ```
+
+**Delete only the messages you've dealt with, one at a time.** Don't empty (purge) the
+queue. That would also delete messages nobody has read, and the deploy role isn't
+allowed to do it. Deleting needs a *receipt handle*, which changes every time a message
+is read. With an old one, AWS can **report success without deleting the message**. This
+function reads the queue again, finds the message by its ID and uses its new handle
+straight away. It hides what it reads for 60 seconds:
+
+```bash
+delete_dead_letter() {
+  local messages handle
+  messages=$(aws sqs receive-message --queue-url "$QUEUE" --max-number-of-messages 10 \
+    --visibility-timeout 60 --wait-time-seconds 10 --output json) || return 1
+  handle=$(printf '%s' "$messages" | jq -er --arg id "$1" \
+    '.Messages[]? | select(.MessageId == $id) | .ReceiptHandle') || handle=''
+  if [ -z "$handle" ]; then
+    echo 'Not found this time, so nothing was deleted. Wait 60 seconds and try again.'
+    return 1
+  fi
+  aws sqs delete-message --queue-url "$QUEUE" --receipt-handle "$handle" &&
+    echo 'Delete request sent. Wait 60 seconds and read the queue again.'
+}
+```
+
+```bash
+printf 'MessageId: '; IFS= read -r MESSAGE_ID
+delete_dead_letter "$MESSAGE_ID"
+```
+
+Afterwards, wait at least 60 seconds so that hidden messages can be read again, then read
+the queue a few times. If the message comes back, delete it again with the function. On
+rare occasions, SQS can return a message that was already deleted. Never reuse a saved
+receipt handle.
+
+Deal with every message this way. While any are left, a new one won't send an email.
+Reading can hide every message for a moment, so the alarm may go back to normal and then
+email you again. Messages that aren't deleted expire after 14 days.
 
 ## 12. Delete everything
 
-1. Move each job back to GitHub (§9), and check that no build is running. If a job
-   should stop completely, turn its AWS schedule off and leave its GitHub schedule off.
+1. For **every** job, follow §9 steps 1 to 4, including the 75-minute wait and the second
+   check. If its schedule is already off, skip the change in step 1. If you don't know
+   that it has been off for at least 75 minutes, wait 75 minutes from now. Check **all
+   five** projects with `unfinished_builds`, because builds can also be started by hand.
+   Then do step 5 for metrics and analytics only, if they should run on GitHub again.
+   Leave everything else off on GitHub.
 2. Save any logs or dead-letter messages you need. Check the account and role (§4).
    **With the `holosphere` profile**, delete the jobs stack first:
 
@@ -779,7 +1031,9 @@ aws sqs purge-queue --queue-url "$QUEUE"
 
 4. **As the administrator**, delete the admin stack, but only after `holosphere-jobs` is
    gone. The projects and schedules use its roles, and CloudFormation won't stop you from
-   deleting them in the wrong order. This deletes all 8 roles, the logs, unread
+   deleting them in the wrong order. **If you have ever followed §13, first remove the
+   extra policies as it explains**, or the deletion may fail. This deletes all 8 roles,
+   the CodeBuild limits policy, the logs, unread
    dead-letter messages and the alert subscription:
 
    ```bash
@@ -821,12 +1075,16 @@ account and region), because the deploy role may be what was misused.
      using one you know is safe. Turn the old access key off, change the password and end
      its sessions. The admin user's access covers the whole account, so check the other
      project too.
-   - In IAM, attach the AWS managed policy `AWSDenyAll` to `holosphere-deploy` and all
-     five job roles. This also blocks sessions that have already started, but can take a
-     short time to take effect. It stops the jobs too. Copied job credentials could
-     otherwise keep working until they expire.
+   - In IAM, attach the AWS managed policy `AWSDenyAll` to these **seven roles**:
+     `holosphere-deploy`, the five job roles and `holosphere-jobs-scheduler`. This also
+     blocks sessions that have already started, and stops the scheduler's retries from
+     starting builds. It can take a short time to take effect. **Don't remove it until
+     step 4 says to.** Without the cutoff there, any copied session that hasn't expired
+     would work again. Leave `holosphere-jobs-build-alert` alone, so that failed builds
+     still send alerts. If the admin user may have been misused, check every role in the
+     account, including that one.
    - Turn off all the schedules in EventBridge Scheduler, then stop running builds. On
-     GitHub, turn off the fallback workflows too. If `main` may be affected, secure the
+     GitHub, turn off the fallback workflows too, and cancel their unfinished runs. If `main` may be affected, secure the
      GitHub account and put `main` back to a version you trust **before entering a new
      secret anywhere**. Vercel and the GitHub jobs run that code too. Don't let that
      delay turning off the old secrets, even if the site goes down.
@@ -847,16 +1105,89 @@ account and region), because the deploy role may be what was misused.
    30 days by default, and deleting `holosphere-admin` deletes them. Also check the
    database for changed or missing data, the database provider's logs, and YouTube and
    Gemini usage and costs.
-4. **Make AWS safe again.** Check the commits on `main`, and compare both templates with
-   a version you trust. Check that `holosphere-admin` and its roles match `admin.yaml`.
-   Even CloudFormation drift detection can miss some changes, so delete and recreate
-   `holosphere-jobs` (§6) instead of trusting its current projects. You need the
-   administrator for the delete. Then, with every schedule still off, remove `AWSDenyAll`
-   from `holosphere-deploy` only, and recreate the stack. Check the new projects, enter
-   the new secrets (§5), then remove `AWSDenyAll` from the job roles. Test each approved
-   job (§7) before turning its schedule back on (§8). `AWSDenyAll` isn't part of either
-   stack. Detach it from every role before you ever delete `holosphere-admin`, or the
-   deletion will fail.
+4. **Make AWS safe again, in this order.** Keep every schedule, and all five GitHub
+   workflows, off until the end.
+
+   1. **Secure everything that can start a session.** Finish steps 1 to 3. Check the
+      commits on `main`, and compare both templates with a version you trust. Check that
+      `holosphere-admin` matches `admin.yaml`, including **who can use each role** (its
+      trust policy), its policies and its maximum session length. `holosphere-deploy`
+      must be 1 hour. CloudFormation drift detection can miss some changes.
+   2. **Delete `holosphere-jobs`** instead of trusting its projects. Do this as the
+      administrator, with the command from §12 and `--profile "$ADMIN_PROFILE"`. First
+      check with `unfinished_builds` that all five projects have no unfinished builds,
+      using the admin profile (`AWS_PROFILE="$ADMIN_PROFILE" unfinished_builds …`).
+      Save the evidence first (step 3). Then check that the stack is gone.
+   3. **Only now, cut off every older session.** `AWSDenyAll` must still be on all seven
+      roles. For each one, open **IAM → Roles → (role) → Revoke sessions** and choose
+      **Revoke active sessions**, **even if you did this earlier**. This adds an inline
+      policy named `AWSRevokeOlderSessions`. It denies everything to sessions started
+      before its `aws:TokenIssueTime`, which is about 30 seconds after you choose it.
+      Doing it again moves that time forward, so it also covers sessions the attacker
+      started during the incident.
+
+      In each role, open the policy. It must deny `*` on `*`, using `DateLessThan` and a
+      time **later than when you finished step 2**. Note the latest time. Then wait at
+      least 5 minutes **after that time**, so the change can take effect. Don't start
+      any sessions or builds while you wait.
+   4. **Leave `AWSRevokeOlderSessions` on until the roles are deleted.** It doesn't affect
+      newer sessions. Don't use a waiting time to decide when to remove it:
+
+      | Sessions | Longest they can last |
+      | --- | --- |
+      | `holosphere-deploy`, used through the CLI, API or console | 1 hour, if its maximum session length hasn't been changed |
+      | Job roles (started by CodeBuild) and `holosphere-jobs-scheduler` (started by Scheduler) | **Unknown.** AWS says a role's maximum session length doesn't limit sessions that AWS services start. We found no documented limit for these |
+
+   5. **Let only the deploy role work again.** Remove `AWSDenyAll` from
+      `holosphere-deploy`, but **keep `AWSRevokeOlderSessions`**. The CLI may still have
+      an old session saved, so clear its cache. Other profiles only need to sign in again:
+
+      ```bash
+      rm -rf ~/.aws/cli/cache
+      ```
+
+      Check that a new session works. `get-caller-identity` isn't enough, because it
+      works even when everything is denied. This must print the queue's address:
+
+      ```bash
+      aws sqs get-queue-url --profile holosphere --queue-name holosphere-jobs-dlq
+      ```
+
+      If it's denied, wait a few minutes, clear the cache and try again. **Don't remove
+      `AWSRevokeOlderSessions` to fix it.**
+   6. **Recreate `holosphere-jobs`** (§6) with every schedule off. Start with the check
+      that the stack doesn't exist. Check the new projects. Skip the alert test that
+      starts a build, because the job roles are still blocked.
+   7. **Replace the values in Parameter Store.** The parameters still exist, so creating
+      them again (§5) would fail and **leave the leaked values there**. Follow **§10**
+      instead, with `--overwrite` and without `--tags`. Check the version and time of
+      **every** secret you entered, as §10 says. Don't continue until all of them worked.
+   8. **Let the jobs work again.** Remove `AWSDenyAll` from the five job roles and
+      `holosphere-jobs-scheduler`. Check that all seven roles still have
+      `AWSRevokeOlderSessions`. With GitHub still off, test each approved job (§7). A
+      successful run shows that its new session can read the secrets and write logs.
+      Then turn its schedule on (§8), and check that **the first scheduled build starts**.
+      That is the only test of the scheduler's new session.
+
+      If a job or schedule is denied, turn its schedule off and look into it. AWS might
+      still be using an older session, but we haven't confirmed whether it reuses them.
+      **Keep `AWSRevokeOlderSessions`**, wait, and test again.
+
+   **The extra policies aren't in either stack**, so CloudFormation doesn't manage them:
+
+   - **After every `holosphere-admin` update,** check that all seven roles still have
+     `AWSRevokeOlderSessions` and that its time hasn't moved back. We haven't confirmed
+     that an update always keeps it. If it's missing, attach `AWSDenyAll` to that role
+     straight away. Then repeat steps 3 to 5 for that role, test it, and remove
+     `AWSDenyAll` as above. If a change set would replace a role, stop.
+   - **Before deleting `holosphere-admin`,** follow §12 steps 1 to 3 first. The jobs stack
+     and the secrets must be gone, and no builds may be running. At least 1 hour must
+     also have passed since the deploy role's cutoff, so its old sessions have expired.
+     If its maximum session length was ever changed, wait 12 hours, the most IAM allows.
+     Then remove `AWSRevokeOlderSessions`, and `AWSDenyAll` if it's still there, from all
+     seven roles. IAM won't delete a role that still has them. **Delete the stack straight
+     away.** Until it's gone, an old job session that hasn't expired could write to that
+     job's logs, but there are no secrets left to read.
 
 ### What CloudTrail records by default
 

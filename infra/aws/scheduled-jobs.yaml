@@ -15,6 +15,9 @@ Description: >-
 # There are no IAM resources here, so deploy it without --capabilities.
 # CloudFormation then refuses a change that adds one.
 #
+# For each job: turn its GitHub workflow off, wait until GitHub has no unfinished
+# run, run the job once here, and only then turn its schedule on.
+#
 # Secrets are not in either template. An administrator creates them as SSM
 # SecureStrings under /holosphere/jobs, with the default aws/ssm key.
 
@@ -23,7 +26,7 @@ Metadata:
     ParameterGroups:
       - Label: { default: Required }
         Parameters: [RepositoryUrl, AppUrl]
-      - Label: { default: 'Schedules (turn the GitHub schedule off first)' }
+      - Label: { default: 'Schedules (GitHub workflow off, then a test run, then this)' }
         Parameters:
           - MetricsScheduleState
           - AnalyticsScheduleState
@@ -69,7 +72,7 @@ Parameters:
     Type: String
     Default: DISABLED
     AllowedValues: [ENABLED, DISABLED]
-    Description: "Schedule for incremental ingest. Approved, but only after #308 is fixed (#322). Keep it off until then."
+    Description: "Schedule for incremental ingest. Approved, but only once the fixes for #308 and #323 are live (#322). Keep it off until then, and do not test it."
   CatchupScheduleState:
     Type: String
     Default: DISABLED

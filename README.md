@@ -223,10 +223,10 @@ Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch
 and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
 CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
 schedule is off by default, and **metrics and analytics** are approved.
-**Incremental ingest** is approved too, but only after #308 is fixed. Catch-up and
-normalize tags aren't approved. Turn a
-job's GitHub schedule off before turning its AWS schedule on, and never leave both
-on. The workflow files stay as a fallback. Follow
+**Incremental ingest** is approved too, but only on AWS, and only once the fixes for
+#308 and #323 are live. Catch-up and normalize tags aren't approved. To move a job, turn
+its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
+and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
 [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) to set it up, move a job
 or go back. Turning ingestion on won't fill every gap, as that guide explains.
 
