@@ -13,7 +13,7 @@
  */
 import { primaryCategory } from '../tag/category-trends';
 import { isStreamCategory, type StreamCategory } from '../tag/tags';
-import { type BranchId, GENERATION_BRANCH, type Stream, type Talent } from '../types';
+import { type BranchId, GENERATION_BRANCH, type StreamFacts, type Talent } from '../types';
 
 export interface CategoryCount {
   category: StreamCategory;
@@ -75,7 +75,7 @@ const DEFAULT_COLLABORATORS = 8;
 export function buildTalentProfile(
   talent: Talent,
   talents: readonly Talent[],
-  streams: readonly Stream[],
+  streams: readonly StreamFacts[],
   options: TalentProfileOptions = {},
 ): TalentProfile {
   const byId = new Map(talents.map((t) => [t.id, t]));

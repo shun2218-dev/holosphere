@@ -158,6 +158,9 @@ export interface Stream {
   description?: string;
 }
 
+/** A stream without its text, which can be most of its size. Enough for a talent's profile. */
+export type StreamFacts = Omit<Stream, 'title' | 'description'>;
+
 /** A self-contained dataset: the talents and their streams. */
 export interface FandomDataset {
   talents: Talent[];

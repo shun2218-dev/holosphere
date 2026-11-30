@@ -33,6 +33,7 @@ import {
   GENERATIONS,
   type GenerationId,
   type Stream,
+  type StreamFacts,
   type StreamKind,
   type Talent,
 } from '@/domain/types';
@@ -94,7 +95,8 @@ export function toTalent(row: TalentRow): Talent {
 }
 
 /**
- * Map a stream row plus its participant ids into the domain `Stream`.
+ * Map a stream row plus its participant ids into the domain `StreamFacts`, which
+ * doesn't need the title. {@link toStream} adds it.
  *
  * - `startedAt` (a DB `Date`) is normalized to an ISO-8601 string, matching the
  *   domain contract and keeping the value serializable across the RSC boundary.
@@ -102,10 +104,12 @@ export function toTalent(row: TalentRow): Talent {
  *   regardless of join/row order; the downstream graph builder is already
  *   order-independent, but determinism keeps snapshots and tests stable.
  */
-export function toStream(row: StreamRow, participantIds: readonly string[]): Stream {
+export function toStreamFacts(
+  row: Omit<StreamRow, 'title'>,
+  participantIds: readonly string[],
+): StreamFacts {
   return {
     id: row.id,
-    title: row.title,
     hostId: row.hostId,
     startedAt: row.startedAt.toISOString(),
     durationMin: row.durationMin,
@@ -113,6 +117,11 @@ export function toStream(row: StreamRow, participantIds: readonly string[]): Str
     participantIds: Array.from(new Set(participantIds)).sort((a, b) => a.localeCompare(b)),
     tags: row.tags,
   };
+}
+
+/** Map a stream row plus its participant ids into the domain `Stream`. */
+export function toStream(row: StreamRow, participantIds: readonly string[]): Stream {
+  return { ...toStreamFacts(row, participantIds), title: row.title };
 }
 
 /** Structural shape of a `talent_milestones` row (decoupled from Drizzle). */
