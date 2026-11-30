@@ -214,8 +214,9 @@ describe('VideoArt, with a smaller file on phones', () => {
     Object.defineProperty(second, 'naturalWidth', { value: 120 });
     fireEvent.load(second);
     await waitFor(() => expect(files(container)).toEqual([SD, SD]));
-    // Both widths now use the same file, so there's nothing left to watch.
-    expect(listeners.size).toBe(0);
+    // Both widths now use the same file, so there's nothing left to watch. React stops
+    // watching just after it changes the page.
+    await waitFor(() => expect(listeners.size).toBe(0));
   });
 
   it('makes a new image if the width changed while the page was hidden, and only then', () => {
