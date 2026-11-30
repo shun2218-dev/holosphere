@@ -35,8 +35,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 ### Changed
 
 - **Vercel functions now run in Singapore (`sin1`), close to the production database**
-  (#341). This is set in `vercel.json` and applies to every page and `/api`. Before, the
-  repository didn't set a region. The effect will be measured after the release. There
+  (#341). This is set in `vercel.json`. It applies to everything that runs on the
+  server, including `/api` and page regeneration, but not to pages served from the
+  CDN's cache. Before, the repository didn't set a region. The effect will be measured after the release. There
   is no migration.
 - **Scheduled YouTube fetching may now run on AWS as well as GitHub Actions**
   (#322), but never both for the same job. Pages still never fetch, and the
