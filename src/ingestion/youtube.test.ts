@@ -43,14 +43,186 @@ const selfLink = (channel: string) =>
   `<link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=${channel}"/>`;
 const authorXml = (channel: string) =>
   `<author><name>Name</name><uri>https://www.youtube.com/channel/${channel}</uri></author>`;
+const alternateLink = (channel: string) =>
+  `<link rel="alternate" href="https://www.youtube.com/channel/${channel}"/>`;
 const feedXml = (...parts: string[]) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">${parts.join('\n')}</feed>\n`;
 const header = `${selfLink(FEED_CHANNEL)}<id>yt:channel:${FEED_CHANNEL}</id><yt:channelId>${FEED_CHANNEL}</yt:channelId><title>Name</title>${authorXml(FEED_CHANNEL)}`;
 const goodFeed = feedXml(header, entryXml('v1'), entryXml('v2'));
 
+// Laid out like six real feeds read in November 2026. The header's own ids have no UC.
+const realisticEntry = (id: string, channel = FEED_CHANNEL) => ` <entry>
+  <id>yt:video:${id}</id>
+  <yt:videoId>${id}</yt:videoId>
+  <yt:channelId>${channel}</yt:channelId>
+  <title>Made-up stream ${id}</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=${id}"/>
+  <author>
+   <name>Made-up channel</name>
+   <uri>https://www.youtube.com/channel/${channel}</uri>
+  </author>
+  <published>2026-01-02T03:04:05+00:00</published>
+  <updated>2026-01-02T04:05:06+00:00</updated>
+  <media:group>
+   <media:title>Made-up stream ${id}</media:title>
+   <media:content url="https://www.youtube.com/v/${id}?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/${id}/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Guest: https://www.youtube.com/channel/${OTHER_CHANNEL}
+&lt;entry&gt; &amp; more</media:description>
+   <media:community>
+    <media:starRating count="84" average="5.00" min="1" max="5"/>
+    <media:statistics views="0"/>
+   </media:community>
+  </media:group>
+ </entry>`;
+const realisticFeed = (...entries: string[]) => `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ ${selfLink(FEED_CHANNEL)}
+ <id>yt:channel:${FEED_CHANNEL.slice(2)}</id>
+ <yt:channelId>${FEED_CHANNEL.slice(2)}</yt:channelId>
+ <title>Made-up channel</title>
+ ${alternateLink(FEED_CHANNEL)}
+ <author>
+  <name>Made-up channel</name>
+  <uri>https://www.youtube.com/channel/${FEED_CHANNEL}</uri>
+ </author>
+ <published>2020-01-02T03:04:05+00:00</published>
+${entries.join('\n')}
+</feed>
+`;
+
 describe('parseChannelFeed (#325)', () => {
   it('returns the ids in feed order', () => {
     expect(parseChannelFeed(goodFeed, FEED_CHANNEL)).toEqual(['v1', 'v2']);
+  });
+
+  it('reads a feed laid out like the real ones, but only for its own channel', () => {
+    const xml = realisticFeed(
+      realisticEntry('v2'),
+      realisticEntry('v3', OTHER_CHANNEL),
+      realisticEntry('v1'),
+    );
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual(['v2', 'v3', 'v1']);
+    expect(parseChannelFeed(realisticFeed(), FEED_CHANNEL)).toEqual([]);
+    expect(() => parseChannelFeed(xml, OTHER_CHANNEL)).toThrow(/not for channel/);
+  });
+
+  // Each of these fields is enough to say whose feed it is, even with no entries.
+  const idFields: [string, (channel: string) => string][] = [
+    ['channel id', (channel) => `<yt:channelId>${channel}</yt:channelId>`],
+    ['channel id without UC', (channel) => `<yt:channelId>${channel.slice(2)}</yt:channelId>`],
+    ['feed id', (channel) => `<id>yt:channel:${channel}</id>`],
+    ['feed id without UC', (channel) => `<id>yt:channel:${channel.slice(2)}</id>`],
+    ['author link', authorXml],
+    ['alternate link', alternateLink],
+    ['alternate link in single quotes', (channel) => alternateLink(channel).replaceAll('"', "'")],
+  ];
+  const self = selfLink(FEED_CHANNEL);
+
+  it.each(idFields)('lets the %s decide, not the self link or the entries', (_, field) => {
+    const other = field(OTHER_CHANNEL);
+    for (const xml of [
+      feedXml(self, other),
+      feedXml(other, self),
+      feedXml(self, other, entryXml('v1')),
+    ]) {
+      expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+    }
+    const own = feedXml(
+      selfLink(OTHER_CHANNEL),
+      field(FEED_CHANNEL),
+      entryXml('v1', OTHER_CHANNEL),
+    );
+    expect(parseChannelFeed(own, FEED_CHANNEL)).toEqual(['v1']);
+    expect(parseChannelFeed(feedXml(field(FEED_CHANNEL)), FEED_CHANNEL)).toEqual([]);
+  });
+
+  it("rejects another channel's empty feed whose self link repeats the request", () => {
+    const xml = feedXml(
+      self,
+      `<id>yt:channel:${OTHER_CHANNEL}</id><yt:channelId>${OTHER_CHANNEL}</yt:channelId>`,
+      alternateLink(OTHER_CHANNEL),
+      authorXml(OTHER_CHANNEL),
+    );
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+  });
+
+  it('rejects a header whose ids disagree', () => {
+    const xml = feedXml(self, authorXml(FEED_CHANNEL), alternateLink(OTHER_CHANNEL));
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+  });
+
+  // Anyone can choose their own title and name, so these never say whose feed it is.
+  it.each([
+    ['an id', (channel: string) => channel],
+    ['an id without UC', (channel: string) => channel.slice(2)],
+    ['a channel URL', (channel: string) => `https://www.youtube.com/channel/${channel}`],
+    ['a feed id', (channel: string) => `yt:channel:${channel}`],
+  ])('ignores a title and an author name that look like %s', (_, text) => {
+    const named = (channel: string) =>
+      `<title>${text(channel)}</title><author><name>${text(channel)}</name><uri></uri></author>`;
+    const id = (channel: string) => `<yt:channelId>${channel}</yt:channelId>`;
+
+    const own = feedXml(named(OTHER_CHANNEL), id(FEED_CHANNEL));
+    expect(parseChannelFeed(own, FEED_CHANNEL)).toEqual([]);
+    expect(parseChannelFeed(feedXml(self, named(OTHER_CHANNEL)), FEED_CHANNEL)).toEqual([]);
+    for (const xml of [
+      feedXml(named(FEED_CHANNEL), id(OTHER_CHANNEL)),
+      feedXml(named(FEED_CHANNEL), entryXml('v1', OTHER_CHANNEL)),
+      feedXml(named(FEED_CHANNEL)),
+    ]) {
+      expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+    }
+  });
+
+  it('ignores empty ids, and then uses the entries, or the self link if there are none', () => {
+    const empty =
+      '<id>yt:channel:</id><yt:channelId> </yt:channelId><author><uri></uri></author>' +
+      '<link rel="alternate" href="https://www.youtube.com/channel/"/>';
+    expect(parseChannelFeed(feedXml(self, empty), FEED_CHANNEL)).toEqual([]);
+    expect(parseChannelFeed(feedXml(empty, entryXml('v1')), FEED_CHANNEL)).toEqual(['v1']);
+    for (const xml of [
+      feedXml(empty),
+      feedXml(selfLink(OTHER_CHANNEL), empty),
+      feedXml(self, empty, entryXml('v1', OTHER_CHANNEL)),
+      feedXml(self, empty, entryXml('v1'), entryXml('v2', OTHER_CHANNEL)),
+    ]) {
+      expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/not for channel/);
+    }
+  });
+
+  // No timer can stop a slow regex. Links, entries and closing tags first used to take
+  // seconds. The sizes keep those three well over the limit if they get slow again, and
+  // a slow machine still has plenty of time, because they now take milliseconds.
+  const fill = (text: string, size = 400_000) => text.repeat(Math.ceil(size / text.length));
+  const id = `<yt:channelId>${FEED_CHANNEL}</yt:channelId>`;
+  it.each([
+    ['unclosed links', feedXml(id, fill('<link ')), true],
+    ['a link with no end and many hrefs', feedXml(self, '<link ', fill('href="/channel/" ')), true],
+    ['unclosed entries', feedXml(id, fill('<entry>', 1_500_000)), false],
+    [
+      'closing tags before opening tags',
+      // The same number of each, so comparing the counts wouldn't be enough.
+      feedXml(id, '</entry>'.repeat(250_000), '<entry>'.repeat(250_000)),
+      false,
+    ],
+    ['unclosed closing tags', feedXml(id, '<entry>', fill('</entry ')), false],
+    ['unclosed video ids', feedXml(id, '<entry>', fill('<yt:videoId>'), '</entry>'), false],
+    ['unclosed channel ids', feedXml(self, fill('<yt:channelId> ')), true],
+    ['a long gap in the last tag', `${feedXml(id).trimEnd().slice(0, -1)}${fill(' ')}`, false],
+  ])('is quick with 400 KB or more of %s', (_, xml, accepted) => {
+    const start = performance.now();
+    if (accepted) expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([]);
+    else expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  it('is quick with thousands of entries', () => {
+    const ids = Array.from({ length: 5_000 }, (_, i) => `v${i}`);
+    const xml = feedXml(header, ...ids.map((videoId) => entryXml(videoId)));
+    const start = performance.now();
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual(ids);
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 
   // None of these differences mean that videos are missing.
@@ -88,6 +260,10 @@ describe('parseChannelFeed (#325)', () => {
   it.each([
     ['a full header', feedXml(header)],
     ['only a self link', feedXml(selfLink(FEED_CHANNEL))],
+    [
+      'only a self link with more parameters',
+      feedXml(selfLink(FEED_CHANNEL).replace('?', '?a=b&amp;')),
+    ],
   ])('accepts a feed for the channel with no videos and %s', (_, xml) => {
     expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([]);
   });
@@ -106,6 +282,10 @@ describe('parseChannelFeed (#325)', () => {
     ['a feed cut off in its last tag', goodFeed.trimEnd().slice(0, -1)],
     ['a feed followed by a page', `${goodFeed}<html></html>`],
     ['an entry that never ends', feedXml(header, '<entry>', entryXml('v1'))],
+    ['a last entry that never ends', feedXml(header, entryXml('v1'), '<entry>')],
+    ['an entry inside another', feedXml(header, '<entry>', entryXml('v1'), '</entry>')],
+    ['an entry that closes itself', feedXml(header, entryXml('v1'), '<entry/>')],
+    ['an entry tag with no end', feedXml(header, entryXml('v1'), '<entry ')],
     ['an entry without a video id', feedXml(header, entryXml('v1'), '<entry><id>x</id></entry>')],
     [
       'an entry with an empty video id',
@@ -199,6 +379,37 @@ describe('fetchChannelRssVideoIds (#325)', () => {
     const result = await read(vi.fn().mockImplementation(respond));
     expect(result).toMatchObject({ tries, timers: 0, error: expect.any(String) });
     expect(result.ms).toBeLessThan(2_500);
+  });
+
+  // An unread body can keep its connection open.
+  it.each([
+    ['works', async () => {}],
+    ['fails', async () => Promise.reject(new Error('cancel failed'))],
+    ['never finishes', never],
+    [
+      'throws',
+      () => {
+        throw new Error('cancel threw');
+      },
+    ],
+  ])('cancels the body of each HTTP error, and carries on if that %s', async (_, respond) => {
+    const cancel = vi.fn(respond);
+    const failed = { ...httpError(404), body: { cancel } };
+    const fetchMock = vi.fn().mockResolvedValueOnce(failed).mockResolvedValue(ok());
+    expect(await read(fetchMock)).toMatchObject({ ids: ['v1', 'v2'], tries: 2, timers: 0 });
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    const result = await read(vi.fn().mockResolvedValue(failed));
+    expect(result).toMatchObject({ tries: 3, timers: 0, error: expect.stringContaining('404') });
+    expect(result.ms).toBeLessThan(2_500);
+    expect(cancel).toHaveBeenCalledTimes(4);
+  });
+
+  it('cancels the body of an HTTP error that it does not retry', async () => {
+    const cancel = vi.fn(async () => {});
+    const failed = { ...httpError(403), body: { cancel } };
+    expect(await read(vi.fn().mockResolvedValue(failed))).toMatchObject({ tries: 1 });
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   it.each([

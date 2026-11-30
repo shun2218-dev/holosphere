@@ -467,6 +467,14 @@ export function parseRssVideoIds(xml: string): string[] {
 }
 
 /**
+ * A channel id in one of the feed's own id fields: `<yt:channelId>`, `<id>`, or a
+ * channel URL in the author's `<uri>` or a `<link>`. The self link has a different
+ * URL, so it doesn't match. Each part stops at the next tag, which keeps this fast.
+ */
+const HEADER_CHANNEL_ID =
+  /(?:<yt:channelId>\s*|<id>\s*yt:channel:|<uri>[^<>]*\/channel\/|<link\s[^<>]*href=["'][^"'<>]*\/channel\/)([\w-]+)/g;
+
+/**
  * Check that `xml` is this channel's whole feed, and return its video ids. Throws if
  * it isn't, so that it can't pass as "no videos" (#325): an error or consent page, a
  * response that was cut off, a changed format, or another channel's feed. A feed
@@ -475,6 +483,8 @@ export function parseRssVideoIds(xml: string): string[] {
  * This isn't an XML parser. YouTube doesn't document this feed, so it only checks
  * what finding every video depends on, and accepts harmless differences. For
  * example, public parsers have seen channel ids that are empty or have no `UC`.
+ * It doesn't understand CDATA or comments: tags inside them can make it reject a
+ * valid feed, which fails visibly. Real feeds read in November 2026 had neither.
  */
 export function parseChannelFeed(xml: string, channelId: string): string[] {
   // The first tag (not a declaration or comment) and the last closing tag.
@@ -483,24 +493,44 @@ export function parseChannelFeed(xml: string, channelId: string): string[] {
     throw new Error('the response is not a complete feed');
   }
 
-  const entries = xml.match(/<entry[\s>][\s\S]*?<\/entry\s*>/g) ?? [];
-  const started = xml.match(/<entry[\s/>]/g)?.length ?? 0;
-  if (entries.length !== started || entries.some((e) => parseRssVideoIds(e).length === 0)) {
+  // One pass, so that no input can make this slow. The time limits can't stop a regex.
+  const entries: string[] = [];
+  let header = '';
+  let entryStart = -1;
+  let entryEnd = 0;
+  for (const { 0: tag, index } of xml.matchAll(/<entry[\s/>]|<\/entry\s*>/g)) {
+    const opens = !tag.startsWith('</');
+    if (opens && entryStart === -1) {
+      entryStart = index;
+    } else if (opens) {
+      throw new Error('the feed has an entry inside another, or one that is cut off');
+    } else if (entryStart !== -1) {
+      header += xml.slice(entryEnd, entryStart);
+      entryEnd = index + tag.length;
+      entries.push(xml.slice(entryStart, entryEnd));
+      entryStart = -1;
+    }
+  }
+  header += xml.slice(entryEnd);
+  if (entryStart !== -1 || entries.some((e) => parseRssVideoIds(e).length === 0)) {
     throw new Error('the feed has an entry that is cut off or has no video id');
   }
 
-  // Only the feed's own fields count. Entries can link to other channels, and a
-  // collab can belong to one. Any field will do, because some may be empty.
+  // Only the feed's own id fields count, not its title or author name. Entries can
+  // link to other channels, and a collab can belong to one. Some fields may be empty,
+  // but the others must all agree.
   const bareId = channelId.replace(/^UC(?=[\w-]{22}$)/, '');
   const isChannel = (id: string | undefined) => id === channelId || id === bareId;
-  const header = entries.reduce((rest, entry) => rest.replace(entry, ''), xml);
-  const names = (text: string) => (text.match(/[\w-]+/g) ?? []).some(isChannel);
-  // The self link may only repeat the requested URL, so it's the last resort.
-  const named =
-    names(header.replace(/<link\s[^>]*rel=["']self["'][^>]*>/g, '')) ||
-    (entries.length > 0
-      ? entries.every((e) => isChannel(/<yt:channelId>\s*([\w-]+)/.exec(e)?.[1]))
-      : names(header));
+  const headerIds = Array.from(header.matchAll(HEADER_CHANNEL_ID), (match) => match[1]);
+  let named: boolean;
+  if (headerIds.length > 0) {
+    named = headerIds.every(isChannel);
+  } else if (entries.length > 0) {
+    named = entries.every((e) => isChannel(/<yt:channelId>\s*([\w-]+)/.exec(e)?.[1]));
+  } else {
+    // The self link may only repeat the requested URL, so it's the last resort.
+    named = isChannel(/<link\s[^<>]*\bchannel_id=([\w-]+)/.exec(header)?.[1]);
+  }
   if (!named) throw new Error(`the feed is not for channel "${channelId}"`);
 
   return parseRssVideoIds(xml);
@@ -526,6 +556,11 @@ export function fetchChannelRssVideoIds(channelId: string): Promise<string[]> {
   const read = async (signal: AbortSignal) => {
     const res = await fetch(channelRssUrl(channelId), { signal });
     if (!res.ok) {
+      // An unread body can keep its connection open. Nothing waits for this or needs
+      // it to work, so it can't hold up the retry or the time limit.
+      void Promise.resolve()
+        .then(() => res.body?.cancel())
+        .catch(() => {});
       throw new HttpError(
         res.status,
         `RSS HTTP ${res.status} ${res.statusText} for channel "${channelId}"`,
