@@ -17,7 +17,7 @@ It is governed by — and must not contradict — two normative documents:
 - [`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md) — quota & endpoint rules
   (`videos.list` only, batch ≤50, **never `search.list`**, off the request path).
 - [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) §6 — the `video_stats` baseline and
-  the GitHub Actions cron architecture, and §3 (never derive over the whole dataset
+  the scheduled job architecture, and §3 (never derive over the whole dataset
   on render).
 
 It serves the personas in [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md): **A — Oshi
@@ -42,7 +42,8 @@ Contents:
 The brainstorm converged on five principles that constrain every decision below.
 
 1. **Never on the request path.** All external fetching **and** all whole-dataset
-   derivation run in GitHub Actions jobs. Pages read the DB only (via the `use cache`
+   derivation run in scheduled jobs: on GitHub Actions, or on AWS for each job that has
+   been moved there ([`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md)). Pages read the DB only (via the `use cache`
    layer). Per-talent derivations that are cheap and scoped may run inside the
    per-talent scoped cache (`getTalentPageData`, `ARCHITECTURE.md` §4.1); anything
    cross-talent or whole-dataset is **precomputed by a job**.
@@ -328,6 +329,11 @@ Add the new tables to the relevant `cacheTag(...)` sets when the read layer is w
 
 ## 5. GitHub Actions cron strategy
 
+> **Update (#322).** GitHub Actions still runs both jobs. AWS can take them over, one at
+> a time, with the same scripts and times, once the operator turns each one on. See
+> [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). The rest of this section describes
+> the GitHub setup.
+
 Two jobs, both **script-driven (Option B** from `ARCHITECTURE.md` §6.3) — runs in the
 Actions Node runner with no serverless time limit, mirroring
 [`catchup-sweep.yml`](../.github/workflows/catchup-sweep.yml). Both reuse
@@ -457,7 +463,7 @@ cards / OG images (the UX-strategy §5 backlog).
 
 ## Appendix — checklist for the implementing child issues
 
-- [ ] Is all fetching + whole-dataset derivation on a GitHub Actions job (never on render)?
+- [ ] Is all fetching + whole-dataset derivation in a scheduled job on GitHub Actions or AWS (never on render)?
 - [ ] `videos.list` only, batched ≤50, **no `search.list`** (`YOUTUBE_API_RULES.md` §1)?
 - [ ] Writes are idempotent UPSERTs keyed on the YouTube id?
 - [ ] Hideable counts (`likeCount`, `commentCount`) nullable; derived metrics null-safe & zero-safe?

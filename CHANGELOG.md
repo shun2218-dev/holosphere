@@ -11,8 +11,32 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **The scheduled jobs can move from GitHub Actions to AWS, one at a time**
+  (#322). This adds a CloudFormation template for EventBridge Scheduler and
+  CodeBuild, with alerts for failed builds, jobs that can't start, and jobs that
+  run at least daily but don't succeed in time. Nothing has been deployed, and
+  every schedule is off by default. Metrics and analytics are approved, and so
+  is incremental ingest, on AWS only, once the fixes for #308 and #323 are live.
+  Catch-up and normalize tags are not. Each job's GitHub workflow is turned off,
+  and its runs must finish, before its first test run on AWS.
+  GitHub Actions still runs metrics and analytics, and the workflow files stay
+  as a fallback. A second template, which only an administrator changes, has every
+  IAM role, the logs, the dead-letter queue and the alerts. Its deploy role can
+  only manage and check the jobs stack, and can't change IAM. It and the
+  scheduler role can't use CodeBuild settings the jobs never need, such as
+  privileged mode. There are no new users or keys. Anyone who can edit or start a build can still get that job's
+  secrets, so the guide covers what to do if they leak.
+  `docs/AWS_SCHEDULED_JOBS.md` is the operator's guide. `scripts/jobs/` has a
+  version of incremental ingest that doesn't depend on GitHub. The workflow still
+  has its own copy.
+
 ### Changed
 
+- **Scheduled YouTube fetching may now run on AWS as well as GitHub Actions**
+  (#322), but never both for the same job. Pages still never fetch, and the
+  quota, batching and no-Vercel-Cron rules haven't changed.
 - **`/talents` now shows a picture of each talent** (#328): six in a row on a PC and
   three on a phone, with each name in that talent's colour. Every crop was checked
   by eye, and view counts never change them. The rules are in `docs/UI_SPEC.md`

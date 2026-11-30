@@ -1,0 +1,512 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  HoloSphere scheduled data jobs: EventBridge Scheduler starts CodeBuild, with
+  alerts through SNS. Every schedule is off by default. Read
+  docs/AWS_SCHEDULED_JOBS.md before deploying.
+
+# Stack name: holosphere-jobs. Region: ap-northeast-1. Both are required: admin.yaml
+# uses the same names. This stack has only the CodeBuild projects, the schedules and
+# the no-success alarms.
+#
+# Create the stack from admin.yaml (holosphere-admin) first. It has the roles, log
+# groups, dead-letter queue and alert topic, which this template refers to by fixed
+# ARN or name. When a job needs a new secret, update that stack first too.
+#
+# There are no IAM resources here, so deploy it without --capabilities.
+# CloudFormation then refuses a change that adds one.
+#
+# For each job: turn its GitHub workflow off, wait until GitHub has no unfinished
+# run, run the job once here, and only then turn its schedule on.
+#
+# Secrets are not in either template. An administrator creates them as SSM
+# SecureStrings under /holosphere/jobs, with the default aws/ssm key.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Required }
+        Parameters: [RepositoryUrl, AppUrl]
+      - Label: { default: 'Schedules (GitHub workflow off, then a test run, then this)' }
+        Parameters:
+          - MetricsScheduleState
+          - AnalyticsScheduleState
+          - IncrementalIngestScheduleState
+          - CatchupScheduleState
+          - NormalizeScheduleState
+      - Label: { default: Optional }
+        Parameters: [ComputeType, AnalyticsComputeType]
+
+Parameters:
+  RepositoryUrl:
+    Type: String
+    Description: HTTPS clone URL of the public GitHub repository, ending in .git, without credentials.
+    AllowedPattern: '^https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+\.git$'
+  AppUrl:
+    # Not a secret: it is the public site's address. As a parameter, it shows up in
+    # the change set, where a mistake is easier to see. That matters because
+    # INGEST_API_KEY is sent to this address. It must be https.
+    Type: String
+    Description: Production site origin, such as https://holosphere.example.com (no path or trailing slash).
+    AllowedPattern: '^https://[A-Za-z0-9.-]+$'
+  ComputeType:
+    Type: String
+    Default: BUILD_GENERAL1_SMALL
+    AllowedValues: [BUILD_GENERAL1_SMALL, BUILD_GENERAL1_MEDIUM, BUILD_GENERAL1_LARGE]
+    Description: Machine size for every job except analytics.
+  AnalyticsComputeType:
+    Type: String
+    Default: BUILD_GENERAL1_SMALL
+    AllowedValues: [BUILD_GENERAL1_SMALL, BUILD_GENERAL1_MEDIUM, BUILD_GENERAL1_LARGE]
+    Description: Machine size for analytics. Its memory use on CodeBuild has not been measured.
+  MetricsScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: "Schedule for refresh metrics. Approved to run (#322)."
+  AnalyticsScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: "Schedule for refresh analytics. Approved to run (#322)."
+  IncrementalIngestScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: "Schedule for incremental ingest. Approved, but only once the fixes for #308 and #323 are live (#322). Keep it off until then, and do not test it."
+  CatchupScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: "Schedule for catch-up sweep. Not approved. Keep it off."
+  NormalizeScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: "Schedule for normalize tags. Not approved. Keep it off."
+
+Conditions:
+  MetricsIsScheduled: !Equals [!Ref MetricsScheduleState, ENABLED]
+  AnalyticsIsScheduled: !Equals [!Ref AnalyticsScheduleState, ENABLED]
+  IncrementalIngestIsScheduled: !Equals [!Ref IncrementalIngestScheduleState, ENABLED]
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # Jobs: a CodeBuild project for each. Its role and log group are in admin.yaml.
+  #
+  # - Each build runs the latest commit on `main` from the public repository,
+  #   without a webhook or a GitHub token. The scripts in scripts/jobs/ must
+  #   already be on `main`.
+  # - The amazonlinux-x86_64-standard:6.0 image includes Node 24, the AWS CLI, jq
+  #   and curl, according to the CodeBuild runtime list and the Dockerfile
+  #   (checked 2026-11-30).
+  # - `npm ci --ignore-scripts` runs no package scripts. tsx needs none: it loads
+  #   esbuild's binary from an optional dependency. Only the last command gets the
+  #   secrets (scripts/jobs/with-secrets.sh). Package scripts could otherwise read
+  #   them from SSM themselves, through the build's role.
+  # - Each role trusts only the project with the same name.
+  # ---------------------------------------------------------------------------
+
+  MetricsProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub ${AWS::StackName}-metrics
+      Description: HoloSphere refresh metrics
+      ServiceRole: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-metrics
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 30
+      QueuedTimeoutInMinutes: 60
+      Artifacts: { Type: NO_ARTIFACTS }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Sub '/aws/codebuild/${AWS::StackName}-metrics' }
+      Environment:
+        Type: LINUX_CONTAINER
+        Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
+        ImagePullCredentialsType: CODEBUILD
+        ComputeType: !Ref ComputeType
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - { Name: SECRET_PREFIX, Value: /holosphere/jobs }
+          - { Name: MAX_QUOTA_EXHAUSTED, Value: '1' }
+          - { Name: MAX_DB_FAILED, Value: '1' }
+          - { Name: MAX_HTTP_FAILED, Value: '5' }
+      SourceVersion: main
+      Source:
+        Type: GITHUB
+        Location: !Ref RepositoryUrl
+        GitCloneDepth: 1
+        ReportBuildStatus: false
+        BuildSpec: |
+          version: 0.2
+          env:
+            shell: bash
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 24
+              commands:
+                - node --version
+                - npm ci --ignore-scripts --no-audit --no-fund
+            build:
+              commands:
+                - bash scripts/jobs/with-secrets.sh POSTGRES_URL YOUTUBE_API_KEY -- npx --no-install tsx src/scripts/refresh-metrics.ts
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  AnalyticsProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub ${AWS::StackName}-analytics
+      Description: HoloSphere refresh analytics
+      ServiceRole: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-analytics
+      ConcurrentBuildLimit: 1
+      # GitHub allows 30 minutes, and recent runs took 12 to 20. This is longer
+      # because the machine here may be slower.
+      TimeoutInMinutes: 45
+      QueuedTimeoutInMinutes: 60
+      Artifacts: { Type: NO_ARTIFACTS }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Sub '/aws/codebuild/${AWS::StackName}-analytics' }
+      Environment:
+        Type: LINUX_CONTAINER
+        Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
+        ImagePullCredentialsType: CODEBUILD
+        ComputeType: !Ref AnalyticsComputeType
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - { Name: SECRET_PREFIX, Value: /holosphere/jobs }
+          - { Name: MAX_DB_FAILED, Value: '1' }
+          - { Name: APP_URL, Value: !Ref AppUrl }
+      SourceVersion: main
+      Source:
+        Type: GITHUB
+        Location: !Ref RepositoryUrl
+        GitCloneDepth: 1
+        ReportBuildStatus: false
+        BuildSpec: |
+          version: 0.2
+          env:
+            shell: bash
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 24
+              commands:
+                - node --version
+                - npm ci --ignore-scripts --no-audit --no-fund
+            build:
+              commands:
+                - bash scripts/jobs/with-secrets.sh POSTGRES_URL INGEST_API_KEY -- npx --no-install tsx src/scripts/refresh-analytics.ts
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  # This job only needs curl and jq, so it installs no packages, as on GitHub.
+  IncrementalIngestProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub ${AWS::StackName}-incremental-ingest
+      Description: HoloSphere incremental ingest
+      ServiceRole: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-incremental-ingest
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 30
+      QueuedTimeoutInMinutes: 60
+      Artifacts: { Type: NO_ARTIFACTS }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Sub '/aws/codebuild/${AWS::StackName}-incremental-ingest' }
+      Environment:
+        Type: LINUX_CONTAINER
+        Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
+        ImagePullCredentialsType: CODEBUILD
+        ComputeType: !Ref ComputeType
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - { Name: SECRET_PREFIX, Value: /holosphere/jobs }
+          - { Name: MAX_GEMINI_FAILED, Value: '10' }
+          - { Name: MAX_QUOTA_EXHAUSTED, Value: '1' }
+          - { Name: MAX_DB_FAILED, Value: '1' }
+          - { Name: MAX_HTTP_FAILED, Value: '5' }
+          - { Name: APP_URL, Value: !Ref AppUrl }
+      SourceVersion: main
+      Source:
+        Type: GITHUB
+        Location: !Ref RepositoryUrl
+        GitCloneDepth: 1
+        ReportBuildStatus: false
+        BuildSpec: |
+          version: 0.2
+          env:
+            shell: bash
+          phases:
+            build:
+              commands:
+                - bash scripts/jobs/with-secrets.sh INGEST_API_KEY -- bash scripts/jobs/incremental-ingest.sh
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  CatchupProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub ${AWS::StackName}-catchup
+      Description: HoloSphere catch-up sweep
+      ServiceRole: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-catchup
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 300
+      QueuedTimeoutInMinutes: 60
+      Artifacts: { Type: NO_ARTIFACTS }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Sub '/aws/codebuild/${AWS::StackName}-catchup' }
+      Environment:
+        Type: LINUX_CONTAINER
+        Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
+        ImagePullCredentialsType: CODEBUILD
+        ComputeType: !Ref ComputeType
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - { Name: SECRET_PREFIX, Value: /holosphere/jobs }
+      SourceVersion: main
+      Source:
+        Type: GITHUB
+        Location: !Ref RepositoryUrl
+        GitCloneDepth: 1
+        ReportBuildStatus: false
+        BuildSpec: |
+          version: 0.2
+          env:
+            shell: bash
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 24
+              commands:
+                - node --version
+                - npm ci --ignore-scripts --no-audit --no-fund
+            build:
+              commands:
+                - bash scripts/jobs/with-secrets.sh POSTGRES_URL YOUTUBE_API_KEY GEMINI_API_KEY -- npx --no-install tsx src/scripts/seed-historical.ts --all
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  NormalizeProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub ${AWS::StackName}-normalize
+      Description: HoloSphere normalize tags
+      ServiceRole: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-normalize
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 30
+      QueuedTimeoutInMinutes: 60
+      Artifacts: { Type: NO_ARTIFACTS }
+      LogsConfig:
+        CloudWatchLogs: { Status: ENABLED, GroupName: !Sub '/aws/codebuild/${AWS::StackName}-normalize' }
+      Environment:
+        Type: LINUX_CONTAINER
+        Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
+        ImagePullCredentialsType: CODEBUILD
+        ComputeType: !Ref ComputeType
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - { Name: SECRET_PREFIX, Value: /holosphere/jobs }
+      SourceVersion: main
+      Source:
+        Type: GITHUB
+        Location: !Ref RepositoryUrl
+        GitCloneDepth: 1
+        ReportBuildStatus: false
+        BuildSpec: |
+          version: 0.2
+          env:
+            shell: bash
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 24
+              commands:
+                - node --version
+                - npm ci --ignore-scripts --no-audit --no-fund
+            build:
+              commands:
+                - bash scripts/jobs/with-secrets.sh POSTGRES_URL -- npx --no-install tsx src/scripts/normalize-tags.ts
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  # ---------------------------------------------------------------------------
+  # Schedules, in UTC: the same times as the GitHub cron lines, and no daylight
+  # saving time. If StartBuild fails, it is retried up to 3 times within an hour,
+  # then the event goes to the dead-letter queue. That includes a job whose last
+  # run hasn't finished: ConcurrentBuildLimit rejects the new run, while GitHub
+  # would keep it waiting.
+  # ---------------------------------------------------------------------------
+  ScheduleGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: !Ref AWS::StackName
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  MetricsSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${AWS::StackName}-metrics
+      GroupName: !Ref ScheduleGroup
+      State: !Ref MetricsScheduleState
+      ScheduleExpression: cron(0 0/12 * * ? *) # GitHub: 0 */12 * * *
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt MetricsProject.Arn
+        RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-scheduler
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+        DeadLetterConfig: { Arn: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-dlq' }
+
+  AnalyticsSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${AWS::StackName}-analytics
+      GroupName: !Ref ScheduleGroup
+      State: !Ref AnalyticsScheduleState
+      ScheduleExpression: cron(30 0 * * ? *) # GitHub: 30 0 * * *
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt AnalyticsProject.Arn
+        RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-scheduler
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+        DeadLetterConfig: { Arn: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-dlq' }
+
+  IncrementalIngestSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${AWS::StackName}-incremental-ingest
+      GroupName: !Ref ScheduleGroup
+      State: !Ref IncrementalIngestScheduleState
+      ScheduleExpression: cron(0 0/2 * * ? *) # GitHub: 0 */2 * * *
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt IncrementalIngestProject.Arn
+        RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-scheduler
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+        DeadLetterConfig: { Arn: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-dlq' }
+
+  CatchupSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${AWS::StackName}-catchup
+      GroupName: !Ref ScheduleGroup
+      State: !Ref CatchupScheduleState
+      ScheduleExpression: cron(0 18 ? * MON *) # GitHub: 0 18 * * 1
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt CatchupProject.Arn
+        RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-scheduler
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+        DeadLetterConfig: { Arn: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-dlq' }
+
+  NormalizeSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${AWS::StackName}-normalize
+      GroupName: !Ref ScheduleGroup
+      State: !Ref NormalizeScheduleState
+      ScheduleExpression: cron(0 2 ? * SUN *) # GitHub: 0 2 * * 0
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt NormalizeProject.Arn
+        RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-scheduler
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+        DeadLetterConfig: { Arn: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-dlq' }
+
+  # ---------------------------------------------------------------------------
+  # Alerts. The rule for failed builds and the queue's alarm are in admin.yaml.
+  # ---------------------------------------------------------------------------
+  # No success in time. Each alarm looks at complete clock hours, and missing data
+  # counts as no success.
+  #
+  # - A sliding window can also look further back when data is missing, so an old
+  #   success could delay the alert. A wall clock window looks at exactly its own
+  #   hours.
+  # - The window covers the time between two runs, plus the slowest normal run
+  #   (up to 1 hour of retries, 1 hour in the queue, and the timeout), and at least
+  #   1 spare hour. CloudWatch allows at most 7 days.
+  # - The alarm only exists while its schedule is on. Its warm-up is as long as its
+  #   window, so turning a schedule on can't raise an alert about the hours before.
+  #
+  # The weekly jobs have no such alarm yet: see docs/AWS_SCHEDULED_JOBS.md.
+  MetricsNoSuccessAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: MetricsIsScheduled
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-metrics-no-success
+      AlarmDescription: HoloSphere refresh metrics has not succeeded in 16 hours. It should run every 12 hours.
+      Namespace: AWS/CodeBuild
+      MetricName: SucceededBuilds
+      Dimensions:
+        - { Name: ProjectName, Value: !Ref MetricsProject }
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 16
+      DatapointsToAlarm: 16
+      EvaluationWindow:
+        WallClockWindow: { Timezone: UTC }
+      WarmUpConfiguration:
+        WarmUpPeriodDurationInMinutes: 960
+        OnlyStartEvaluatingAfterWarmUpPeriodEnds: true
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-alerts']
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  AnalyticsNoSuccessAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: AnalyticsIsScheduled
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-analytics-no-success
+      AlarmDescription: HoloSphere refresh analytics has not succeeded in 29 hours. It should run every day.
+      Namespace: AWS/CodeBuild
+      MetricName: SucceededBuilds
+      Dimensions:
+        - { Name: ProjectName, Value: !Ref AnalyticsProject }
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 29
+      DatapointsToAlarm: 29
+      EvaluationWindow:
+        WallClockWindow: { Timezone: UTC }
+      WarmUpConfiguration:
+        WarmUpPeriodDurationInMinutes: 1740
+        OnlyStartEvaluatingAfterWarmUpPeriodEnds: true
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-alerts']
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  IncrementalIngestNoSuccessAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IncrementalIngestIsScheduled
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-incremental-ingest-no-success
+      AlarmDescription: HoloSphere incremental ingest has not succeeded in 6 hours. It should run every 2 hours.
+      Namespace: AWS/CodeBuild
+      MetricName: SucceededBuilds
+      Dimensions:
+        - { Name: ProjectName, Value: !Ref IncrementalIngestProject }
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 6
+      DatapointsToAlarm: 6
+      EvaluationWindow:
+        WallClockWindow: { Timezone: UTC }
+      WarmUpConfiguration:
+        WarmUpPeriodDurationInMinutes: 360
+        OnlyStartEvaluatingAfterWarmUpPeriodEnds: true
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-alerts']
+      Tags:
+        - { Key: project, Value: holosphere }
