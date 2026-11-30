@@ -525,7 +525,7 @@ export function buildFacetCounts(
   const counts: MusicFacetCounts = {
     type: { cover: 0, original: 0 },
     mode: { solo: 0, collab: 0 },
-    branch: { JP: 0, DEV_IS: 0, EN: 0, ID: 0 },
+    branch: { JP: 0, EN: 0, ID: 0 },
     shortsOnly: 0,
     shortsAdditional: 0,
     karaokeAdditional: 0,

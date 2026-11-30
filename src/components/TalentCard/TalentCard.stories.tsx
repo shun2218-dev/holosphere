@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
-import ja from '@/i18n/dictionaries/ja.json';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
 
 import { TalentCard } from './TalentCard';
+
+const pictureOf = (talentId: string) =>
+  TALENT_PICTURES.find((picture) => picture.talentId === talentId);
 
 const meta = {
   title: 'Talents/TalentCard',
@@ -11,104 +14,109 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white" style={{ maxWidth: 340 }}>
-        <Story />
+      <div className="bg-page p-8 text-ink">
+        {/* As wide as one of six on a 1280px screen. */}
+        <div style={{ width: 210 }}>
+          <Story />
+        </div>
       </div>
     ),
   ],
   args: {
     talent: {
-      id: 'hoshimachi-suisei',
-      name: 'Hoshimachi Suisei',
+      id: 'miko',
+      name: 'さくらみこ',
       generation: 'gen0' as const,
-      branch: 'JP' as const,
-      debutDate: '2018-03-22',
-      color: '#5EB0E5',
+      color: '#FF8FDF',
     },
-    href: '/en/talents/hoshimachi-suisei',
-    musicHref: '/en/talents/hoshimachi-suisei/music',
-    locale: 'en' as const,
+    href: '/ja/talents/miko',
+    picture: pictureOf('miko'),
   },
 } satisfies Meta<typeof TalentCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Populated: the default card — identity + both destinations, and no metric. */
+/** Populated: one link, named after the talent and their generation. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('talent-card-link-hoshimachi-suisei')).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: 'さくらみこ Gen 0' })).toHaveAttribute(
       'href',
-      '/en/talents/hoshimachi-suisei',
-    );
-    await expect(canvas.getByTestId('talent-card-music-hoshimachi-suisei')).toHaveAttribute(
-      'href',
-      '/en/talents/hoshimachi-suisei/music',
+      '/ja/talents/miko',
     );
   },
 };
 
-/**
- * Japanese locale: the localized name, the JA labels, and a JA-formatted debut
- * date. Nothing about the layout changes — the card is identity only.
- */
-export const Japanese: Story = {
+/** English, with a dark colour that has to be lightened. */
+export const English: Story = {
   args: {
     talent: {
-      id: 'shirakami-fubuki',
-      name: '白上フブキ',
-      generation: 'gamers' as const,
-      branch: 'JP' as const,
-      debutDate: '2018-06-01',
-      color: '#7ED8E8',
+      id: 'sora',
+      name: 'Tokino Sora',
+      generation: 'gen0' as const,
+      color: '#266AFF',
     },
-    href: '/ja/talents/shirakami-fubuki',
-    musicHref: '/ja/talents/shirakami-fubuki/music',
-    labels: ja.talents.card,
-    locale: 'ja' as const,
+    href: '/en/talents/sora',
+    picture: pictureOf('sora'),
   },
 };
 
-/**
- * Edge case — a long name and the longest branch/unit labels. The name truncates
- * to one line instead of pushing the two links out of the card.
- */
-export const LongName: Story = {
-  args: {
-    talent: {
-      id: 'long-name-talent',
-      name: 'Ceres Fauna the Keeper of the Forest and Very Long Name',
-      generation: 'flowglow' as const,
-      branch: 'DEV_IS' as const,
-      debutDate: '2024-05-18',
-      color: '#8FD6A9',
-    },
-    href: '/en/talents/long-name-talent',
-    musicHref: '/en/talents/long-name-talent/music',
-  },
-};
-
-/**
- * Edge case — a malformed debut date. The formatter falls back to the raw string
- * rather than rendering "Invalid Date".
- */
-export const UnparseableDebutDate: Story = {
-  args: {
-    talent: {
-      id: 'unknown-debut',
-      name: 'Unknown Debut',
-      generation: 'id_gen3' as const,
-      branch: 'ID' as const,
-      debutDate: 'unknown',
-      color: '#E8A0BF',
-    },
-    href: '/en/talents/unknown-debut',
-    musicHref: '/en/talents/unknown-debut/music',
-  },
+/** Empty: a talent whose picture hasn't been chosen yet. */
+export const NoPicture: Story = {
+  args: { picture: undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Debuted unknown')).toBeInTheDocument();
-    await expect(canvas.queryByText(/Invalid Date/)).toBeNull();
+    await expect(canvas.getByTestId('talent-colour-panel')).toBeEmptyDOMElement();
+    await expect(canvasElement.querySelector('img')).toBeNull();
+  },
+};
+
+/** Every file of the picture failed to load: the same panel as with no picture. */
+export const PictureFailed: Story = {
+  args: {
+    picture: { videoId: '___________', crop: { x: 176, y: 36, width: 378, squareY: 112 } },
+    eager: true,
+  },
+  play: async ({ canvasElement }) => {
+    // Doesn't depend on the network: each event stands for one file that failed.
+    await waitFor(() => {
+      canvasElement.querySelector('img')?.dispatchEvent(new Event('error'));
+      expect(within(canvasElement).getByTestId('talent-colour-panel')).toBeVisible();
+    });
+  },
+};
+
+/** The longest parts between 「・」, at the width of a phone's three columns. */
+export const LongNameOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 105 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    talent: {
+      id: 'elizabeth-rose-bloodflame',
+      name: 'エリザベス・ローズ・ブラッドフレイム',
+      generation: 'en_justice' as const,
+      color: '#C7383B',
+    },
+    href: '/ja/talents/elizabeth-rose-bloodflame',
+    picture: pictureOf('elizabeth-rose-bloodflame'),
+  },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole('link');
+    await expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth);
+  },
+};
+
+/** A colour the theme can't read: the site's colours are used. */
+export const MalformedColour: Story = {
+  args: {
+    talent: { id: 'miko', name: 'Sakura Miko', generation: 'gen0' as const, color: 'oops' },
+    picture: undefined,
   },
 };

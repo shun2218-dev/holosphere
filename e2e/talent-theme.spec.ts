@@ -57,7 +57,7 @@ test.describe("A talent's colours", () => {
     await onTalents(page);
 
     // A link, not the search form: that would load the page afresh.
-    await page.getByTestId('talent-card-link-sora').click();
+    await page.getByTestId('talent-card-sora').click();
     await expect(page).toHaveURL(/\/en\/talents\/sora$/);
     await navColour(page).toHaveCSS('color', SORA);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('color', SORA);

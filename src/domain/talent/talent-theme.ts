@@ -30,6 +30,13 @@ const MUTED = '#e3e8f3';
 const ACCENT_CONTRAST = 6.1;
 const MAX_LIGHTNESS = 0.98;
 
+/**
+ * The lightest the site's `Backdrop` can be behind text: a pure white picture.
+ * `Backdrop.test.tsx` checks it.
+ */
+export const LIGHTEST_BACKDROP = '#334675';
+const TEXT_CONTRAST = 4.5;
+
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -92,6 +99,26 @@ export function contrastRatio(one: string, other: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** The colour, made lighter only until it has this contrast with the background. */
+function lightenUntil(color: string, background: string, contrast: number): string {
+  const [start, a, b] = labOf(color);
+  let lightness = start;
+  let result = color.toLowerCase();
+  while (contrastRatio(result, background) < contrast && lightness < MAX_LIGHTNESS) {
+    lightness += 0.01;
+    result = hexOf([lightness, a, b]);
+  }
+  return result;
+}
+
+/**
+ * A talent's colour for their name on a page in the site's colours. It can be read
+ * on the plain page and anywhere on the backdrop. Null when it isn't `#rrggbb`.
+ */
+export function talentNameColor(color: string): string | null {
+  return HEX.test(color) ? lightenUntil(color, LIGHTEST_BACKDROP, TEXT_CONTRAST) : null;
+}
+
 /** Null when the colour isn't `#rrggbb`, so the page keeps the site's colours. */
 export function talentTheme(color: string): TalentTheme | null {
   if (!HEX.test(color)) return null;
@@ -102,12 +129,6 @@ export function talentTheme(color: string): TalentTheme | null {
     (navy[1] + own[1] * 0.55) / 2,
     (navy[2] + own[2] * 0.55) / 2,
   ]);
-
-  let lightness = own[0];
-  let accent = color.toLowerCase();
-  while (contrastRatio(accent, base) < ACCENT_CONTRAST && lightness < MAX_LIGHTNESS) {
-    lightness += 0.01;
-    accent = hexOf([lightness, own[1], own[2]]);
-  }
+  const accent = lightenUntil(color, base, ACCENT_CONTRAST);
   return { base, accent, onAccent: NAVY, muted: MUTED };
 }

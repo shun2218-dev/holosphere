@@ -268,7 +268,7 @@ function threshold(name: string, fallback: number): number {
 /**
  * Which language Latin-script terms are labelled as. A single token cannot be told
  * apart EN-vs-ID, but the *hosting talent's* hololive branch can: ID branch → 'id',
- * everything else (JP / DEV_IS / EN) → 'en'. Japanese-script terms are always 'ja'
+ * everything else (JP / EN) → 'en'. Japanese-script terms are always 'ja'
  * regardless of branch (decided by script in `_terms.ts`).
  */
 function latinLangFor(generation: GenerationId): LatinLang {
@@ -953,7 +953,7 @@ async function main(): Promise<void> {
     // Dashboard rollups (#190): the three boards that used to re-derive themselves from
     // the whole `streams` table on every request. All three fold per stream, so they ride
     // along on this same scan and their state stays table-size-agnostic (a bucket table
-    // per granularity, a 4×4 matrix per year, two integers per talent).
+    // per granularity, a 3×3 matrix per year, two integers per talent).
     const categoryTrends: CategoryTrendsAccumulator[] = [
       createCategoryTrendsAccumulator('week'),
       createCategoryTrendsAccumulator('month'),
