@@ -1115,7 +1115,7 @@ without a video ID, or another channel's feed. YouTube doesn't document this fee
   `"feed": "ok"` and include `candidates`. **The new script can't succeed with a version of
   the site from before #325**, even though that version also sent `candidates`.
   An older script has no check for feeds, so it still allows up to four unreadable ones.
-  With the new site, that includes invalid feeds. They used to pass as having no videos,
+  With the new site, that includes invalid feeds. They used to count as read,
   but now give a 502, which counts toward `MAX_HTTP_FAILED`.
 - **The job fails if no feed has any videos** (`candidates` is 0 in total). Feeds that
   weren't read don't count as having videos, whatever the reason. One empty feed doesn't
