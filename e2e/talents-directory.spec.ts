@@ -1,5 +1,9 @@
+import { createServer, request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { expect, type Page, test } from '@playwright/test';
 
+import { HOLOLIVE_DATASET } from '../src/data/hololive';
 import { TALENT_PICTURES } from '../src/data/talent-pictures';
 
 /**
@@ -23,8 +27,22 @@ type Answer = 'ok' | 'grey' | 'blocked';
 const svg = (width: number, height: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`;
 
+/**
+ * A 16:9 picture whose colours say where each point is: red grows from left to
+ * right and green from top to bottom. A 4:3 file has blue bars, as YouTube's have
+ * black ones.
+ */
+const map = (width: number, height: number) => {
+  const picture = (width * 9) / 16;
+  const fade = (id: string, end: string, to: string) =>
+    `<linearGradient id="${id}" x1="0" y1="0" ${end}><stop stop-color="#000"/><stop offset="1" stop-color="${to}"/></linearGradient>`;
+  const rect = (fill: string, style = '') =>
+    `<rect y="${(height - picture) / 2}" width="${width}" height="${picture}" fill="${fill}" style="${style}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>${fade('x', 'x2="1" y2="0"', '#f00')}${fade('y', 'x2="0" y2="1"', '#0f0')}</defs><rect width="100%" height="100%" fill="#00f"/>${rect('url(#x)')}${rect('url(#y)', 'mix-blend-mode:screen')}</svg>`;
+};
+
 /** Answers for every video, and returns what was requested. */
-async function servePictures(page: Page, answers: Record<File, Answer>) {
+async function servePictures(page: Page, answers: Record<File, Answer>, draw = svg) {
   const requests: string[] = [];
   await page.route('https://i.ytimg.com/**', async (route) => {
     const url = route.request().url();
@@ -37,7 +55,7 @@ async function servePictures(page: Page, answers: Record<File, Answer>) {
     return route.fulfill({
       status: answers[file] === 'grey' ? 404 : 200,
       contentType: 'image/svg+xml',
-      body: svg(width, height),
+      body: draw(width, height),
     });
   });
   return requests;
@@ -277,41 +295,230 @@ test.describe('Talents directory pictures', () => {
   }
 
   for (const size of [PHONE, PC]) {
-    test(`every crop is in the right place at ${size.width}px`, async ({ page }) => {
+    test(`every picture shows exactly its crop at ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size);
-      await servePictures(page, ALL_OK);
+      await servePictures(page, ALL_OK, map);
       await page.goto('/en/talents');
       await expect.poll(() => shown(page)).not.toBe('none');
 
+      // Everyone with a picture who is in the roster, whatever the page shows.
+      const roster = new Set(HOLOLIVE_DATASET.talents.map((talent) => talent.id));
+      const expected = TALENT_PICTURES.filter(({ talentId }) => roster.has(talentId));
+      expect(expected.length).toBeGreaterThan(0);
+      const ids = expected.map(({ talentId }) => talentId);
+
+      // Scroll to the lazy pictures that are still missing, one after another, until
+      // every one is drawn. Scrolling at a fixed speed can pass some too quickly.
+      let round = 0;
+      const missing = () =>
+        page.evaluate(
+          async ({ all, turn }) => {
+            const bad: string[] = [];
+            for (const id of all) {
+              const img = document.querySelector<HTMLImageElement>(
+                `[data-testid="talent-card-${id}"] [data-testid^="video-art-"] img`,
+              );
+              if (!img?.complete || img.naturalWidth <= 120) bad.push(id);
+              else await img.decode();
+            }
+            const next = bad[turn % bad.length];
+            document.querySelector(`[data-testid="talent-card-${next}"]`)?.scrollIntoView();
+            return bad;
+          },
+          { all: ids, turn: round++ },
+        );
+      await expect.poll(missing, { intervals: [50], timeout: 10_000 }).toEqual([]);
+      await page.evaluate(() => window.scrollTo(0, 0));
+
+      const boxes = await page.evaluate(
+        (all) =>
+          all.map((id) => {
+            const card = document.querySelector(`[data-testid="talent-card-${id}"]`);
+            const art = card?.querySelector('[data-testid^="video-art-"]');
+            const own = art?.getBoundingClientRect() as DOMRect;
+            const frame = art?.querySelector('img')?.getBoundingClientRect() as DOMRect;
+            return {
+              box: { x: own.x + scrollX, y: own.y + scrollY, width: own.width, height: own.height },
+              // The part that shows, in pixels of the 1280x720 picture.
+              x: ((own.left - frame.left) / frame.width) * 1280,
+              y: ((own.top - frame.top) / frame.height) * 720,
+              width: (own.width / frame.width) * 1280,
+              height: (own.height / frame.height) * 720,
+            };
+          }),
+        ids,
+      );
+
+      const shot = (await page.screenshot({ fullPage: true })).toString('base64');
+      const SHARES = [0.1, 0.5, 0.9];
+      const pixels = await page.evaluate(
+        async ({ shot, areas, shares }) => {
+          const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+          context.drawImage(bitmap, 0, 0);
+          return areas.map((area) =>
+            shares.flatMap((down) =>
+              shares.map((across) => {
+                const x = Math.floor(area.x + area.width * across);
+                const y = Math.floor(area.y + area.height * down);
+                return [...context.getImageData(x, y, 1, 1).data];
+              }),
+            ),
+          );
+        },
+        { shot, areas: boxes.map(({ box }) => box), shares: SHARES },
+      );
+
       let different = 0;
-      for (const { talentId, crop } of TALENT_PICTURES) {
-        const art = page
-          .getByTestId(`talent-card-${talentId}`)
-          .locator('[data-testid^="video-art-"]');
-        if ((await art.count()) === 0) continue;
-        // The part that shows, in pixels of the 1280x720 picture.
-        const place = await art.evaluate((box) => {
-          const frame = box.querySelector('img')?.getBoundingClientRect() as DOMRect;
-          const own = box.getBoundingClientRect();
-          return {
-            x: ((own.left - frame.left) / frame.width) * 1280,
-            y: ((own.top - frame.top) / frame.height) * 720,
-            width: (own.width / frame.width) * 1280,
-            height: (own.height / frame.height) * 720,
-          };
-        });
-        const square = size === PHONE;
-        // Within 2 of the picture's 1280x720 pixels: boxes are rounded to 1/64px.
-        const near = (actual: number, expected: number, what: string) =>
-          expect(Math.abs(actual - expected), `${talentId} ${what}`).toBeLessThan(2);
-        near(place.x, crop.x, 'x');
-        near(place.y, square ? crop.squareY : crop.y, 'y');
-        near(place.width, crop.width, 'width');
-        near(place.height, square ? crop.width : (crop.width * 4) / 3, 'height');
+      for (const [index, { talentId, crop }] of expected.entries()) {
+        const near = (actual: number, wanted: number, within: number, what: string) =>
+          expect(Math.abs(actual - wanted), `${talentId} ${what}`).toBeLessThan(within);
+        const top = size === PHONE ? crop.squareY : crop.y;
+        const cropHeight = size === PHONE ? crop.width : (crop.width * 4) / 3;
+
+        // Within 2 of the picture's pixels: boxes are rounded to 1/64px.
+        const place = boxes[index];
+        near(place.x, crop.x, 2, 'x');
+        near(place.y, top, 2, 'y');
+        near(place.width, crop.width, 2, 'width');
+        near(place.height, cropHeight, 2, 'height');
+
+        // Each colour step is 5px across or 2.8px down, and a point can be off by one
+        // screen pixel, which is up to 4.2px of the picture.
+        for (const [point, [red, green, blue]] of pixels[index].entries()) {
+          const across = SHARES[point % SHARES.length];
+          const down = SHARES[Math.floor(point / SHARES.length)];
+          const what = `at ${across}, ${down}`;
+          expect(blue, `${talentId} ${what}: a bar shows`).toBeLessThan(20);
+          near((red / 255) * 1280, crop.x + crop.width * across, 12, `across ${what}`);
+          near((green / 255) * 720, top + cropHeight * down, 10, `down ${what}`);
+        }
         if (Math.abs(crop.squareY - crop.y) > 10) different += 1;
       }
       // Otherwise swapping `y` and `squareY` would go unnoticed.
       expect(different).toBeGreaterThan(0);
+    });
+  }
+});
+
+/**
+ * Serves the app on another port, but holds back everything that streams in after
+ * the prerendered part of `path` until `release` is called.
+ */
+async function holdStream(baseURL: string, path: string) {
+  const target = new URL(baseURL);
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const server = createServer((incoming, outgoing) => {
+    const upstream = httpRequest(
+      {
+        hostname: target.hostname,
+        port: target.port,
+        path: incoming.url,
+        method: incoming.method,
+        // Uncompressed, so the HTML can be split.
+        headers: { ...incoming.headers, host: target.host, 'accept-encoding': 'identity' },
+      },
+      async (response) => {
+        outgoing.writeHead(response.statusCode ?? 502, response.headers);
+        if (incoming.url !== path || incoming.headers.rsc) {
+          response.pipe(outgoing);
+          return;
+        }
+        const chunks: Buffer[] = [];
+        for await (const chunk of response) chunks.push(chunk as Buffer);
+        const html = Buffer.concat(chunks);
+        // React puts each streamed part in a hidden element with an ID like this.
+        const split = html.indexOf('<div hidden id="S:');
+        outgoing.write(html.subarray(0, Math.max(split, 0)));
+        await released;
+        outgoing.end(html.subarray(Math.max(split, 0)));
+      },
+    );
+    upstream.on('error', () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`,
+    release,
+    close: () => {
+      release();
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+test.describe('Talents directory while the page streams in', () => {
+  const LABELS = ['Directory', 'Collaborations', 'Activity'];
+
+  for (const [path, view] of [
+    ['/en/talents', 'roster'],
+    ['/en/talents?view=collab', 'collab'],
+  ]) {
+    test(`nothing in ${path} can lose focus, and the view links don't move`, async ({
+      page,
+      baseURL,
+    }) => {
+      const held = await holdStream(baseURL as string, path);
+      try {
+        await page.goto(held.url, { waitUntil: 'commit' });
+        const main = page.locator('main');
+        for (const label of LABELS) {
+          await expect(main.getByText(label, { exact: true })).toBeVisible();
+        }
+        await expect(page.getByTestId('talent-view-switch')).toHaveCount(0);
+        const places = async () => {
+          // Text is a little narrower until its web font arrives. `fonts.ready` can
+          // resolve before the browser has asked for that font, so ask for it here.
+          const loadFont = () =>
+            main.evaluate(async (el, text) => {
+              const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
+              const font = `${fontWeight} ${fontSize} ${fontFamily}`;
+              const faces = await document.fonts.load(font, text);
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+              return faces.length;
+            }, LABELS.join(''));
+          await expect.poll(loadFont).toBeGreaterThan(0);
+          return Promise.all(
+            LABELS.map(async (label) => {
+              const box = await main
+                .getByText(label, { exact: true })
+                .filter({ visible: true })
+                .first()
+                .boundingBox();
+              return box && [box.x, box.y, box.width, box.height].map(Math.round);
+            }),
+          );
+        };
+        const before = await places();
+
+        // Nothing that is about to be replaced can be focused or read out.
+        await expect(main.locator('a, button, input, [tabindex]')).toHaveCount(0);
+        await expect(main.getByRole('navigation')).toHaveCount(0);
+
+        held.release();
+        const links = page.getByTestId('talent-view-switch').getByRole('link');
+        await expect(links).toHaveCount(3);
+        await expect(
+          main.getByRole('navigation', { name: 'Choose how to view the roster' }),
+        ).toHaveCount(1);
+        await expect(page.getByTestId(`talent-view-${view}`)).toHaveAttribute(
+          'aria-current',
+          'true',
+        );
+        await expect(page.locator('[data-testid="talent-view-switch"] [aria-current]')).toHaveCount(
+          1,
+        );
+        expect(await places()).toEqual(before);
+      } finally {
+        held.close();
+      }
     });
   }
 });

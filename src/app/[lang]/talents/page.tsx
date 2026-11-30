@@ -86,7 +86,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  * query, no request-path fetching.
  *
  * Rendering: everything that reads the search params is under `<Suspense>`, so the
- * rest is prerendered. That includes the view links, but not which one is selected.
+ * rest is prerendered. That includes the names of the views, but not their links.
  * The heading and the backdrop depend on the view, so they stream with the content.
  *
  * **No-shaming:** the default presentation groups talents by branch and orders
@@ -111,7 +111,7 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
   return (
     <main className="flex w-full flex-1 flex-col text-ink">
       <div className="mx-auto w-full max-w-[1280px] px-5 pt-1.5 md:px-10 md:pt-7">
-        <Suspense fallback={<ViewSwitch locale={locale} dict={dict} />}>
+        <Suspense fallback={<ViewSwitchFallback dict={dict} />}>
           <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
         </Suspense>
       </div>
@@ -177,11 +177,29 @@ function DirectoryFallback() {
   );
 }
 
+const VIEW_SWITCH = 'flex flex-wrap gap-x-6';
+
+/** The padding makes 「一覧」 wide enough to tap, without widening the gaps. */
+const VIEW_LINK = '-mx-1.5 inline-flex min-h-11 min-w-11 items-center justify-center px-1.5';
+
 /**
- * The presentation picker: `<Link>`s, so each view has a URL to share. Without
- * `active` it's the prerendered version. That one has no test IDs, because both
- * versions are in the page for a moment while the real one streams in.
+ * The prerendered picker: it looks the same as the real one, but has no links. The
+ * real one replaces it when it streams in, so a link with keyboard focus would lose
+ * it. It's hidden from screen readers, which get the real one.
  */
+function ViewSwitchFallback({ dict }: { dict: Dictionary }) {
+  return (
+    <div aria-hidden="true" className={VIEW_SWITCH}>
+      {TALENT_VIEWS.map((view) => (
+        <span key={view} className={VIEW_LINK}>
+          {dict.talents.views[view]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The presentation picker: `<Link>`s, so each view has a URL to share. */
 function ViewSwitch({
   locale,
   dict,
@@ -189,23 +207,23 @@ function ViewSwitch({
 }: {
   locale: Locale;
   dict: Dictionary;
-  active?: TalentView;
+  active: TalentView;
 }) {
   return (
     <nav
       aria-label={dict.talents.viewSwitchAria}
-      className="flex flex-wrap gap-x-6"
-      data-testid={active && 'talent-view-switch'}
+      className={VIEW_SWITCH}
+      data-testid="talent-view-switch"
     >
       {TALENT_VIEWS.map((view) => (
         <Link
           key={view}
           href={talentViewHref(locale, view)}
           aria-current={view === active ? 'true' : undefined}
-          data-testid={active && `talent-view-${view}`}
+          data-testid={`talent-view-${view}`}
           className={cn(
-            // The padding makes 「一覧」 wide enough to tap, without widening the gaps.
-            '-mx-1.5 inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus',
+            VIEW_LINK,
+            'hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus',
             view === active && 'text-accent underline decoration-1 underline-offset-8',
           )}
         >

@@ -107,8 +107,11 @@ branch, generation, debut, then name. It is never a ranking.
 **The list** is `src/data/talent-pictures.ts`. Each entry has a talent, a video and
 a crop in pixels of its 1280×720 thumbnail. `x`, `y` and `width` set the 3:4 crop.
 The square one has the same `x` and `width`, and starts at `squareY`. Someone must
-look at both crops of every new or changed entry. The tests check only IDs,
-duplicates and bounds. We load thumbnails from i.ytimg.com and don't keep copies.
+look at both crops of every new or changed entry. The unit tests check IDs,
+duplicates and bounds. An e2e test replaces the pictures with test ones and checks
+that each card at 390px and 1280px shows exactly its crop, without bars. No test can
+tell whether a crop is a good one. We load thumbnails from i.ytimg.com and don't
+keep copies.
 
 **Choosing a picture.** Go through the videos in this order, and use the first that
 meets every condition, not a favourite. Within 1–4, go through that talent's own
@@ -182,8 +185,10 @@ than 0.02 MB.
 | 1280×800, 1x | 5.10 MB (52 pictures) | 7.37 MB |
 
 **Streaming.** The page is partially prerendered. Everything that reads the search
-params is under `<Suspense>`, so the prerendered part has the view links, but not
-which one is selected. The content's placeholder is empty and a full screen tall,
+params is under `<Suspense>`, so the prerendered part has the names of the views, but
+not their links. The links replace the names when they stream in, so a prerendered
+link would lose keyboard focus. The names look the same, can't be focused and are
+hidden from screen readers. The content's placeholder is empty and a full screen tall,
 because the prerendered part is the same for all three views. If the roster is slow
 to load, boxes the size of the search and the first pictures show until it's ready.
 
