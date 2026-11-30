@@ -148,12 +148,12 @@ export interface YearTick {
 }
 
 /**
- * The smallest gaps, as a share of the chart. A label needs about 36px. A narrow
- * chart is at least 182px wide (a talent's page on a 320px screen), and a wide one at
- * least 518px (from 640px).
+ * The smallest gaps, as a share of the chart. A label needs about 36px. Charts are
+ * narrowest on a talent's page: 182px on a 320px screen, and 502px on a 640px screen,
+ * where the wide gap starts.
  */
 export const NARROW_GAP = 0.2;
-export const WIDE_GAP = 0.07;
+export const WIDE_GAP = 0.072;
 
 /**
  * One label where each year starts. If they are too close together, the later one

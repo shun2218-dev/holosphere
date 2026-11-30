@@ -368,12 +368,18 @@ nothing to show for the chosen numbers.
 - Mouse, touch and pen users point at, tap or drag across the chart for a point's numbers.
   An invisible slider does the same for keyboards and screen readers: its value is the
   date, the total and every category that isn't zero. Escape closes the details, even
-  when they were opened by hovering. They also close when a hovering mouse or pen
-  leaves, but stay after a click or tap.
+  when they were opened by hovering. They also close when a mouse or pen leaves, but
+  stay after a click or tap, while the slider has focus.
 - Scrolling the page and pinching to zoom can start on the chart, and neither changes
   its point. Any other action during a press ends it: Escape, another period or metric,
-  moving the slider, focusing or leaving it, or new data. The rest of the press, its
-  click and its `pointercancel` then change nothing.
+  moving the slider, focusing or leaving it, or new data. So does a release outside the
+  chart, or a new press anywhere if the release was lost. The rest of the press, its
+  click and its `pointercancel` then can't choose a point or open the details. A press
+  that the browser cancels goes back to the point before it, and only opens details
+  that had focus.
+- Presses keep the browser's own behaviour, such as middle-click scrolling and clearing
+  selected text. So a drag from the chart to the text below it selects that text.
+  Dragging in from outside doesn't choose a point.
 - Buttons are at least 44px and wrap on narrow charts. A check mark shows the selected
   one.
 

@@ -89,6 +89,14 @@ const checkFocus = async (canvasElement: HTMLElement) => {
   await expect(others).toHaveLength(0);
   const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(ring);
   await expect([outlineStyle, outlineWidth, outlineOffset]).toEqual(['solid', '2px', '-2px']);
+  // The outline covers the outer half of the border, which leaves a 2px dark line.
+  const { borderTopStyle, borderTopWidth, borderTopColor } = getComputedStyle(ring);
+  const page = canvasElement.querySelector('.bg-page') as Element;
+  await expect([borderTopStyle, borderTopWidth, borderTopColor]).toEqual([
+    'solid',
+    '4px',
+    getComputedStyle(page).backgroundColor,
+  ]);
 
   // The ring lets clicks through, so it can only be found without that.
   ring.style.pointerEvents = 'auto';

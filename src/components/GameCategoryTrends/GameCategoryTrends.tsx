@@ -81,14 +81,12 @@ const colorOf = (category: TrendCategory, grouped: boolean): string =>
     ? CATEGORY_GROUP_COLORS[category as keyof typeof CATEGORY_GROUP_COLORS]
     : CATEGORY_COLORS[category];
 
-/** The latest press on the chart. It's kept after its release, for its click. */
+/** A press that started on the chart. It's kept after its release, for its click. */
 interface Press {
   id: number;
-  /** Once it's interrupted by another action, the rest of it does nothing. */
-  state: 'held' | 'released' | 'interrupted';
   /**
-   * While a touch or pen is held: what to go back to if it turns into scrolling or
-   * zooming the page. A mouse never does that, and may be released elsewhere.
+   * While it's held: what to go back to if it turns into scrolling or zooming the page.
+   * Only details with focus are opened again, because nothing else would close them.
    */
   before: { point: number | null; open: boolean } | null;
 }
@@ -138,17 +136,61 @@ export function GameCategoryTrends({
   const [point, setPoint] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
   const noteId = useId();
 
-  /** For any other action, so that the rest of a press can't change its result. */
+  /** With focus, the arrow keys go on from here, and moving on hides the details. */
+  const focusSlider = useCallback(() => slider.current?.focus({ preventScroll: true }), []);
+
+  /** For any other action. The rest of the press then does nothing. */
   const interruptPress = useCallback(() => {
-    const current = press.current;
-    if (!current) return;
-    press.current = { ...current, state: 'interrupted', before: null };
+    const before = press.current?.before;
+    press.current = null;
     // The release would have moved focus here. Without it, nothing would close them.
-    if (current.before && document.activeElement !== slider.current) setOpen(false);
+    if (before && document.activeElement !== slider.current) setOpen(false);
   }, []);
+
+  const undoPress = useCallback(() => {
+    const before = press.current?.before;
+    press.current = null;
+    if (!before) return;
+    setPoint(before.point);
+    if (before.open) focusSlider();
+    setOpen(before.open);
+  }, [focusSlider]);
+
+  // A press can end anywhere, or its end can be lost. On the window, before anything
+  // else can stop these events.
+  useEffect(() => {
+    const isHeld = (event: globalThis.PointerEvent) =>
+      press.current?.before && press.current.id === event.pointerId;
+    const onDown = (event: globalThis.PointerEvent) => {
+      // A new gesture, so the last one is over.
+      if (event.isPrimary) interruptPress();
+    };
+    const onUp = (event: globalThis.PointerEvent) => {
+      if (isHeld(event) && event.target !== overlay.current) interruptPress();
+    };
+    const onCancel = (event: globalThis.PointerEvent) => {
+      if (isHeld(event)) undoPress();
+    };
+    // A press only takes focus away. A release or click gives it to the slider, but
+    // nothing is held by then.
+    const onFocusIn = () => {
+      if (press.current?.before) interruptPress();
+    };
+    window.addEventListener('focusin', onFocusIn, true);
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onCancel, true);
+    return () => {
+      window.removeEventListener('focusin', onFocusIn, true);
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onCancel, true);
+    };
+  }, [interruptPress, undoPress]);
 
   // With new data, the same place can be another date.
   // biome-ignore lint/correctness/useExhaustiveDependencies: new data is what this runs for.
@@ -262,15 +304,6 @@ export function GameCategoryTrends({
     setPoint(Math.round(share * last));
     setOpen(true);
   };
-  const undoPress = () => {
-    const before = press.current?.before;
-    interruptPress();
-    if (!before) return;
-    setPoint(before.point);
-    setOpen(before.open);
-  };
-  /** With focus, the arrow keys go on from here, and moving on hides the details. */
-  const focusSlider = () => slider.current?.focus({ preventScroll: true });
 
   return (
     <figure className={className} data-testid="category-trends">
@@ -429,13 +462,12 @@ export function GameCategoryTrends({
                 setPoint(event.currentTarget.valueAsNumber);
                 setOpen(true);
               }}
-              // A release or click focuses it too, and that doesn't interrupt anything.
-              onFocus={() => {
-                if (press.current?.state === 'held') interruptPress();
-                setOpen(true);
-              }}
-              onBlur={() => {
-                if (press.current?.state === 'held') interruptPress();
+              onFocus={() => setOpen(true)}
+              onBlur={(event) => {
+                // A press takes focus away, which changes nothing while it's held. If the
+                // whole window loses focus, this is still the active element.
+                if (press.current?.before && document.activeElement !== event.currentTarget) return;
+                if (press.current?.before) interruptPress();
                 setOpen(false);
               }}
               data-testid="trends-slider"
@@ -472,47 +504,40 @@ export function GameCategoryTrends({
             {/* biome-ignore lint/a11y/noStaticElementInteractions: the slider above is the accessible way to choose a point. */}
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: the slider above handles the keyboard. */}
             <div
+              ref={overlay}
               className="absolute inset-0 touch-pan-y touch-pinch-zoom"
               onPointerDown={(event) => {
                 if (!event.isPrimary) {
                   // A second finger: this is a pinch, not a choice.
                   undoPress();
                 } else if (isScreenReaderPress(event)) {
-                  press.current = null;
+                  // Only its click matters.
+                  press.current = { id: event.pointerId, before: null };
                 } else {
-                  const before = event.pointerType === 'mouse' ? null : { point, open };
-                  press.current = { id: event.pointerId, state: 'held', before };
+                  const focused = document.activeElement === slider.current;
+                  press.current = { id: event.pointerId, before: { point, open: open && focused } };
                   choose(event);
                 }
               }}
-              // A press would take focus from the slider, and that would count as
-              // another action.
-              onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
-                if (!event.isPrimary) return;
-                const state =
-                  press.current?.id === event.pointerId ? press.current.state : undefined;
-                // Only a mouse or a pen can move without a press.
-                const ignored =
-                  event.pointerType === 'touch'
-                    ? state !== 'held'
-                    : state === 'interrupted' && event.buttons !== 0;
-                if (!ignored) choose(event);
+                const { pointerId, pointerType, buttons } = event;
+                const held = press.current?.before && press.current.id === pointerId;
+                // Only a mouse or a pen can move without a press. If it was held, its
+                // release was lost.
+                const hovering = pointerType !== 'touch' && buttons === 0;
+                if (held && hovering) press.current = null;
+                if (held || hovering) choose(event);
               }}
               onPointerUp={(event) => {
-                const current = press.current;
-                if (current?.id !== event.pointerId || current.state !== 'held') return;
-                press.current = { ...current, state: 'released', before: null };
+                if (!press.current?.before || press.current.id !== event.pointerId) return;
+                press.current.before = null;
                 // A drag doesn't end in a click. A mouse waits for its click.
                 if (event.pointerType !== 'mouse') focusSlider();
               }}
               // This never changes the point, so neither does a screen reader's click,
-              // which has no `detail` and doesn't belong to a press.
+              // which may have no press, and then has no `detail`.
               onClick={(event) => {
-                if (press.current?.state !== 'interrupted' || event.detail === 0) focusSlider();
-              }}
-              onPointerCancel={(event) => {
-                if (press.current?.id === event.pointerId) undoPress();
+                if (press.current || event.detail === 0) focusSlider();
               }}
               onPointerLeave={(event) => {
                 // A touch always leaves when it ends. After a tap or a click, the slider

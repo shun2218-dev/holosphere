@@ -121,6 +121,88 @@ test.describe('Tag overview', () => {
     await context.close();
   });
 
+  test('forgets a pen released outside the chart', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/en/tags');
+    const week = page.getByTestId('trends-granularity-week');
+    await week.click();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    const overlay = page.getByTestId('trends-overlay');
+    const slider = page.getByTestId('trends-slider');
+    const details = page.getByTestId('trends-tooltip');
+    await overlay.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const box = await overlay.boundingBox();
+    if (!box) throw new Error('The chart has no size');
+    const y = box.y + box.height / 2;
+    const outside = box.y - 20;
+
+    const input = await context.newCDPSession(page);
+    const pen = (
+      type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
+      share: number,
+      top: number,
+      buttons: number,
+    ) =>
+      input.send('Input.dispatchMouseEvent', {
+        type,
+        x: box.x + box.width * share,
+        y: top,
+        button: type === 'mouseMoved' ? 'none' : 'left',
+        buttons,
+        clickCount: type === 'mouseMoved' ? 0 : 1,
+        pointerType: 'pen',
+      });
+    await pen('mouseMoved', 0.1, y, 0);
+    await expect(details).toBeVisible();
+    const hovered = await slider.inputValue();
+    await pen('mousePressed', 0.1, y, 1);
+    await pen('mouseMoved', 0.6, y, 1);
+    await expect(slider).not.toHaveValue(hovered);
+    const dragged = await slider.inputValue();
+    await pen('mouseMoved', 0.6, outside, 1);
+    await pen('mouseReleased', 0.6, outside, 0);
+    await expect(details).toHaveCount(0);
+
+    // The second finger is on the chart, but the press it would undo is over.
+    const first = { x: box.x + 100, y: outside, id: 1 };
+    const second = { x: box.x + 200, y, id: 2 };
+    await overlay.evaluate((element) => {
+      element.addEventListener('pointerdown', (event) => {
+        element.setAttribute('data-down', String((event as PointerEvent).isPrimary));
+      });
+    });
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+    await input.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [first, second],
+    });
+    await expect(overlay).toHaveAttribute('data-down', 'false');
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(slider).toHaveValue(dragged);
+    await expect(details).toHaveCount(0);
+    await context.close();
+  });
+
+  for (const button of ['left', 'middle', 'right'] as const) {
+    test(`clears selected text when the ${button} button is pressed`, async ({ page }) => {
+      await page.goto('/en/tags');
+      const week = page.getByTestId('trends-granularity-week');
+      await week.click();
+      await expect(week).toHaveAttribute('aria-pressed', 'true');
+      const selected = () => page.evaluate(() => getSelection()?.toString());
+      await page.evaluate(() =>
+        getSelection()?.selectAllChildren(document.querySelector('h1') as Element),
+      );
+      expect(await selected()).toBe('Tags');
+      await page.getByTestId('trends-overlay').click({ button });
+      expect(await selected()).toBe('');
+    });
+  }
+
   test('follows a sideways drag, and stays when it ends', async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },

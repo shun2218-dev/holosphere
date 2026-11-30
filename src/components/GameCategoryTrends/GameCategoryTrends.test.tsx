@@ -700,10 +700,205 @@ describe('one point’s numbers', () => {
     expect(details()).toHaveTextContent('2024年2月');
   });
 
-  it('keeps focus during a press, so the press doesn’t interrupt itself', () => {
+  it.each([0, 1, 2])('leaves what else a press does to the browser, with button %d', (button) => {
     showGroups();
-    // `false` means that the browser doesn't move focus.
-    expect(fireEvent.mouseDown(overlay())).toBe(false);
+    // Such as clearing selected text (any button) or scrolling (the middle one).
+    expect(fireEvent.mouseDown(overlay(), { button })).toBe(true);
+  });
+
+  it.each(['pen', 'mouse'])('isn’t interrupted when a %s press takes its focus away', (type) => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 5);
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    act(() => slider().blur());
+    expect(details()).toHaveTextContent('2024年2月');
+    point(chart, 'pointermove', type, 190, { buttons: 1 });
+    point(chart, 'pointerup', type, 190);
+    fireEvent.click(chart, { detail: 1 });
+    point(chart, 'pointerout', type);
+    expect(details()).toHaveTextContent('2024年3月');
+    expect(slider()).toHaveFocus();
+  });
+
+  it.each(PRESSES)('leaves focus where it moved after a %s press took it, with %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 5);
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    act(() => slider().blur());
+    const button = screen.getByTestId('trends-metric-streams');
+    act(() => button.focus());
+    finish(chart, type, end);
+    expect(button).toHaveFocus();
+    expect(details()).toBeNull();
+    expect(slider()).toHaveValue('1');
+  });
+
+  it('gets its focus back when the press that took it is cancelled', () => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 5);
+    point(chart, 'pointerdown', 'pen', 100, { buttons: 1 });
+    act(() => slider().blur());
+    point(chart, 'pointercancel', 'pen');
+    point(chart, 'pointerout', 'pen');
+    expect(details()).toHaveTextContent('2024年1月');
+    expect(slider()).toHaveFocus();
+  });
+
+  it('stays closed when the window loses focus before a touch is cancelled', () => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 5);
+    point(chart, 'pointerdown', 'touch', 100);
+    // The slider is still the active element then.
+    fireEvent.blur(slider());
+    finish(chart, 'touch', 'pointercancel');
+    expect(details()).toBeNull();
+    expect(slider()).toHaveValue('1');
+  });
+
+  it('stays open after an interruption if the slider has focus', () => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 5);
+    point(chart, 'pointerdown', 'touch', 100);
+    fireEvent.click(screen.getByTestId('trends-metric-minutes'));
+    expect(details()).toHaveTextContent('2024年2月');
+    expect(slider()).toHaveFocus();
+  });
+
+  /** Finger 1 is outside the chart and finger 2 is on it, so neither is a press on it. */
+  const pinchFromOutside = (chart: HTMLElement) => {
+    point(document.body, 'pointerdown', 'touch', 0, { pointerId: 8 });
+    point(chart, 'pointerdown', 'touch', 5, { pointerId: 9, isPrimary: false });
+  };
+
+  it('keeps focus after a tap, although its mouse events come after its release', () => {
+    showGroups();
+    const chart = overlay();
+    // The second time, the slider already has focus.
+    for (const x of [5, 100]) {
+      point(chart, 'pointerdown', 'touch', x);
+      point(chart, 'pointerup', 'touch', x);
+      point(chart, 'pointerout', 'touch');
+      act(() => slider().blur());
+      expect(details()).toBeNull();
+      fireEvent.click(chart, { detail: 1 });
+      expect(slider()).toHaveFocus();
+    }
+    // It's over, so it can't be cancelled.
+    point(chart, 'pointercancel', 'touch');
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it('closes when the mouse leaves after a middle or right click', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', 'mouse', 100, { buttons: 2 });
+    point(chart, 'pointerup', 'mouse', 100);
+    expect(slider()).not.toHaveFocus();
+    point(chart, 'pointerout', 'mouse');
+    expect(details()).toBeNull();
+  });
+
+  it('isn’t changed by a pinch from outside after a tap', () => {
+    showGroups();
+    const chart = overlay();
+    tap(chart, 100);
+    pinchFromOutside(chart);
+    expect(slider()).toHaveValue('1');
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it.each(['mouse', 'pen', 'touch'])('closes when a %s is released outside the chart', (type) => {
+    showGroups();
+    const chart = overlay();
+    if (type !== 'touch') point(chart, 'pointermove', type, 5);
+    point(chart, 'pointerdown', type, 5, { buttons: 1 });
+    point(chart, 'pointermove', type, 100, { buttons: 1 });
+    point(chart, 'pointerout', type);
+    // Even if something else stops the event.
+    const stop = (event: Event) => event.stopPropagation();
+    document.body.addEventListener('pointerup', stop, true);
+    point(document.body, 'pointerup', type);
+    document.body.removeEventListener('pointerup', stop, true);
+    expect(details()).toBeNull();
+    expect(slider()).not.toHaveFocus();
+
+    // Nothing is left of that press.
+    point(chart, 'pointermove', type, 190, { buttons: 1 });
+    pinchFromOutside(chart);
+    expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
+  });
+
+  it.each(['mouse', 'pen', 'touch'])('goes back when a %s is cancelled outside', (type) => {
+    showGroups();
+    const chart = overlay();
+    // Opened by hovering, so nothing would close them if they came back.
+    if (type !== 'touch') point(chart, 'pointermove', type, 5);
+    const before = slider().getAttribute('value');
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    point(chart, 'pointerout', type);
+    point(document.body, 'pointercancel', type);
+    expect(slider().getAttribute('value')).toBe(before);
+    expect(details()).toBeNull();
+  });
+
+  it.each(['mouse', 'pen'])('follows a hovering %s whose release was lost, then closes', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 5, { buttons: 1 });
+    point(chart, 'pointerout', type);
+    point(chart, 'pointermove', type, 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    // A press that is over can't be released or cancelled.
+    point(chart, 'pointerup', type);
+    point(chart, 'pointercancel', type);
+    expect(slider()).toHaveValue('1');
+    expect(slider()).not.toHaveFocus();
+    point(chart, 'pointerout', type);
+    expect(details()).toBeNull();
+    pinchFromOutside(chart);
+    expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
+  });
+
+  it.each([
+    'mouse',
+    'pen',
+    'touch',
+  ])('closes at the next press if a %s’s release is lost', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    expect(details()).toHaveTextContent('2024年2月');
+    pinchFromOutside(chart);
+    expect(details()).toBeNull();
+    expect(slider()).toHaveValue('1');
+  });
+
+  it('ignores a mouse that is dragged in from outside, as when selecting text', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointermove', 'mouse', 100, { buttons: 1 });
+    expect(details()).toBeNull();
+    point(chart, 'pointermove', 'mouse', 100);
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it('stops listening for presses when it’s removed', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const pointer = (spy: typeof add | typeof remove) =>
+      spy.mock.calls.filter(([type]) => /^(pointer|focusin)/.test(type)).map(([type]) => type);
+    const { unmount } = showGroups();
+    expect(pointer(add)).toEqual(['focusin', 'pointerdown', 'pointerup', 'pointercancel']);
+    unmount();
+    expect(pointer(remove)).toEqual(pointer(add));
+    vi.restoreAllMocks();
   });
 
   it('follows a pen that only hovers, and closes when it leaves', () => {
@@ -727,15 +922,14 @@ describe('one point’s numbers', () => {
     expect(details()).toHaveTextContent('2024年2月');
   });
 
-  it('closes when a hovering pen’s press is cancelled and it leaves', () => {
+  it('closes when a hovering pen’s press is cancelled', () => {
     showGroups();
     const chart = overlay();
     point(chart, 'pointermove', 'pen', 5);
     point(chart, 'pointerdown', 'pen', 100, { buttons: 1 });
     point(chart, 'pointercancel', 'pen');
-    expect(details()).toHaveTextContent('2024年1月');
-    point(chart, 'pointerout', 'pen');
     expect(details()).toBeNull();
+    expect(slider()).toHaveValue('0');
   });
 
   it('closes with Escape while hovering, without moving focus', async () => {
@@ -790,6 +984,19 @@ describe('one point’s numbers', () => {
     expect(slider()).toHaveValue('2');
     expect(slider()).toHaveFocus();
     expect(details()).toHaveTextContent('2024年3月');
+  });
+
+  it('gets focus from a screen reader’s click after an interrupted press', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', 'touch', 100);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    point(chart, 'pointerup', 'touch', 100);
+    point(chart, 'pointerdown', 'touch', 100, { pointerId: 2, width: 0, height: 0 });
+    point(chart, 'pointerup', 'touch', 100, { pointerId: 2, width: 0, height: 0 });
+    fireEvent.click(chart, { detail: 1 });
+    expect(slider()).toHaveFocus();
+    expect(slider()).toHaveValue('1');
   });
 
   it('still follows a real touch without a size on Android', () => {

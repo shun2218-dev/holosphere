@@ -206,7 +206,7 @@ describe('buildTrendAxis', () => {
 describe('buildYearTicks', () => {
   it('leaves room for a 36px label on the narrowest charts', () => {
     expect(NARROW_GAP * 182).toBeGreaterThanOrEqual(36);
-    expect(WIDE_GAP * 518).toBeGreaterThanOrEqual(36);
+    expect(WIDE_GAP * 502).toBeGreaterThanOrEqual(36);
   });
 
   const months = (from: number, count: number) =>
