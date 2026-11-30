@@ -1105,7 +1105,8 @@ site checks it against what six real feeds have in common. These all count as un
 
 - an error page, another channel's feed, or malformed XML, such as a feed that was cut off
 - comments, CDATA, or namespaces or prefixes that the real feeds don't have
-- a header field or link type that we don't know, or an ID or link URL in another form
+- a header field or link type that we don't know, or an ID or alternate link's URL in another
+  form (the self link's URL is only checked if there are no header IDs and no entries)
 - a renamed entry, or one without exactly one valid video ID that matches its `<id>`
 
 Entries can have other fields if they use a prefix we know or none. So the site can't

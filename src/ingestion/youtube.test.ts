@@ -381,6 +381,11 @@ describe('parseChannelFeed only accepts the structure it knows (#325)', () => {
     ...['short', `${V1}x`, 'madeUp.id.1', 'madeUp id 1', '&#109;adeUp-id_1'].map(
       (id): [string, string] => [`"${id}" as a video id`, feedXml(header, entryXml(id))],
     ),
+    // Its <id> is fine, so only the <yt:videoId> check can reject it.
+    [
+      'an escaped <yt:videoId>',
+      feedXml(header, entryXml(V1).replace(`>${V1}<`, '>&#109;adeUp-id_1<')),
+    ],
     ['a tag in a video id', feedXml(header, entryXml(V1).replace(`>${V1}<`, `><b>${V1}</b><`))],
     ['an entry without its <id>', feedXml(header, entryWith(`<yt:videoId>${V1}</yt:videoId>`))],
     [
