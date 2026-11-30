@@ -541,6 +541,21 @@ describe('buildFacetCounts', () => {
 
   // The counts are defined as "how many results if I set this choice", so the
   // one-pass tally must equal re-running the filter for every choice (#289).
+  it('adds the given song videos to the title, tag and name matches', () => {
+    const titled = makeVideo({ title: 'zzz', tags: ['cover'] });
+    const videos = [...all, titled];
+    const ids = new Set([original.id]);
+    for (const [q, found] of [
+      ['zzz', [original, titled]],
+      ['フォニイ', [cover, original]],
+      ['no such song', [original]],
+    ] as const) {
+      expect(filterMusicItems(videos, { q }, roster, ids)).toEqual(found);
+      const { type } = buildFacetCounts(videos, { q }, roster, ids);
+      expect(type.cover + type.original).toBe(found.length);
+    }
+  });
+
   it('matches re-running filterMusicItems for every choice, in every state', () => {
     const videos: MusicVideo[] = [];
     for (const hostId of [suisei.id, gura.id, moona.id, 'not-on-the-roster']) {

@@ -2,20 +2,26 @@ import { describe, expect, it } from 'vitest';
 
 import type { MusicVideo } from '../video/music';
 import { songKeyFromTag } from './song-key';
-import { searchSongKeys, videosOfSongs } from './song-search';
+import { searchSongKeys, videoIdsOfSongs } from './song-search';
+import { groupSongs } from './song-tags';
 
-const COUNTS = new Map([
-  ['アイドル', 30],
-  ['アイドル戦士', 2],
-  ['王道アイドル', 9],
-  ['可愛いアイドル', 12],
-  ['iris-out', 40],
-  ['踊', 1],
-  ['踊り子', 5],
-  ['フォニイ', 8],
+const same = (key: string) => key;
+const group = (count: number, ...spellings: string[]) => ({
+  videos: Array.from({ length: count }, () => ({}) as MusicVideo),
+  spellings: new Set(spellings),
+});
+const GROUPS = new Map([
+  ['アイドル', group(30, 'アイドル')],
+  ['アイドル戦士', group(2, 'アイドル戦士')],
+  ['王道アイドル', group(9, '王道アイドル')],
+  ['可愛いアイドル', group(12, '可愛いアイドル')],
+  ['iris-out', group(40, 'iris-out')],
+  ['踊', group(1, '踊')],
+  ['踊り子', group(5, '踊り子')],
+  ['フォニイ', group(8, 'フォニイ')],
 ]);
-const search = (q: string | undefined, canonicalKey?: (key: string) => string) =>
-  searchSongKeys(q, COUNTS, { limit: 10, canonicalKey });
+const search = (q: string | undefined, canonicalKey = same) =>
+  searchSongKeys(q, GROUPS, canonicalKey);
 
 describe('searchSongKeys', () => {
   it('orders exact, prefix, then partial matches, each by video count', () => {
@@ -39,17 +45,12 @@ describe('searchSongKeys', () => {
     expect(search('ふぉにい')).toEqual(['フォニイ']);
   });
 
-  it('returns the song a page would show, once, for leftover spellings', () => {
-    const canonicalKey = (key: string) => (key === 'phony' ? 'フォニイ' : key);
-    const counts = new Map([
-      ['phony', 1],
-      ['フォニイ', 8],
-    ]);
-    expect(searchSongKeys('phony', counts, { limit: 5, canonicalKey })).toEqual(['フォニイ']);
-    // Its page would be empty, so it isn't offered.
-    expect(searchSongKeys('phony', new Map([['phony', 1]]), { limit: 5, canonicalKey })).toEqual(
-      [],
-    );
+  it('finds a song once, by any spelling its videos use', () => {
+    const groups = new Map([['フォニイ', group(8, 'phony', 'フォニイ')]]);
+    for (const q of ['phony', 'phon', 'フォニイ']) {
+      expect(searchSongKeys(q, groups, same)).toEqual(['フォニイ']);
+    }
+    expect(searchSongKeys('phony', new Map(), same)).toEqual([]);
   });
 
   it('needs the whole name for a single character', () => {
@@ -57,25 +58,23 @@ describe('searchSongKeys', () => {
     expect(search('ア')).toEqual([]);
   });
 
-  it('returns nothing for an empty search, and respects the limit', () => {
+  it('returns nothing for an empty search', () => {
     expect(search(undefined)).toEqual([]);
     expect(search('  ')).toEqual([]);
-    expect(searchSongKeys('アイドル', COUNTS, { limit: 1 })).toEqual(['アイドル']);
   });
 });
 
-describe('videosOfSongs', () => {
-  const same = (key: string) => key;
+describe('videoIdsOfSongs', () => {
   const video = (id: string, ...songs: string[]) =>
-    ({ id, tags: ['cover', ...songs] }) as MusicVideo;
+    ({ id, hostId: 'a', participantIds: ['a'], tags: ['cover', ...songs] }) as MusicVideo;
   const all = [video('1', 'Idol'), video('2', 'Other'), video('3', 'Other', 'IDOL'), video('4')];
+  const groups = groupSongs(all, new Set(['cover']), same);
 
-  it('keeps every video of the songs, medleys included, in order', () => {
-    const found = videosOfSongs(all, new Set(['cover']), [songKeyFromTag('Idol')], same);
-    expect(found.map((v) => v.id)).toEqual(['1', '3']);
+  it('gives every video of the songs, medleys included', () => {
+    expect([...videoIdsOfSongs(groups, [songKeyFromTag('Idol')])]).toEqual(['1', '3']);
   });
 
-  it('keeps nothing without a song', () => {
-    expect(videosOfSongs(all, new Set(['cover']), [], same)).toEqual([]);
+  it('gives nothing without a song', () => {
+    expect(videoIdsOfSongs(groups, []).size).toBe(0);
   });
 });

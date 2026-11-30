@@ -17,10 +17,12 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
-import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
+import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { buildOshiTop } from '@/domain/song/oshi-song-top';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { buildSongHistory } from '@/domain/song/song-history';
+import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
+import { groupSongs } from '@/domain/song/song-tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildMusicHighlights } from '@/domain/talent/music-highlights';
 import { talentTheme } from '@/domain/talent/talent-theme';
@@ -247,10 +249,6 @@ async function TalentMusicCatalog({
 }) {
   const { filter, page } = parseMusicSearchParams(await searchParams);
 
-  const filtered = filterMusicItems(talentVideos, filter, roster);
-  const counts = buildFacetCounts(talentVideos, filter, roster);
-  const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
-
   const stoplist = buildSongTagStoplist({
     categories: STREAM_CATEGORIES,
     roster,
@@ -260,7 +258,16 @@ async function TalentMusicCatalog({
   // "(N) other covers" counts span the WHOLE catalog — the hub link promises
   // the song's full story, not this talent's slice — so count on all videos.
   const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
-  const coverCounts = coverCountsBySongKey(allVideos, stoplist, canonicalTagForSongKey);
+  const songGroups = groupSongs(allVideos, stoplist, canonicalTagForSongKey);
+
+  // A search also finds this talent's videos of the songs it matches.
+  const songVideoIds = videoIdsOfSongs(
+    songGroups,
+    searchSongKeys(filter.q, songGroups, canonicalTagForSongKey),
+  );
+  const filtered = filterMusicItems(talentVideos, filter, roster, songVideoIds);
+  const counts = buildFacetCounts(talentVideos, filter, roster, songVideoIds);
+  const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
   // Request-time "today" for the anniversary badges — derived here in the
   // dynamic (Suspense-bound) body, never inside a `use cache` read.
@@ -283,7 +290,7 @@ async function TalentMusicCatalog({
       durationMin: video.durationMin,
       viewCount: video.viewCount,
       songKey,
-      coverCount: songKey ? (coverCounts.get(songKey) ?? 0) : 0,
+      coverCount: songKey ? (songGroups.get(songKey)?.videos.length ?? 0) : 0,
       badges: anniversaryBadges(video, now),
     };
   });

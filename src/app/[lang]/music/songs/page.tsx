@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getMusicCatalog, getSongCatalog, getTalents } from '@/db/queries';
+import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { hasOldSongKeys, mergeStoredSongs } from '@/domain/song/stored-songs';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
@@ -92,7 +93,8 @@ async function listSongs() {
     roster,
     seriesTags: KNOWN_SERIES.map((series) => series.canonical),
   });
-  return mergeStoredSongs(stored, catalog.videos, stoplist, canonicalTagForSongKey);
+  const groups = groupSongs(catalog.videos, stoplist, canonicalTagForSongKey);
+  return mergeStoredSongs(stored, groups, stoplist, canonicalTagForSongKey);
 }
 
 async function SongCollection({

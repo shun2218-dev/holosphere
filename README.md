@@ -101,8 +101,9 @@ database, so they use **no YouTube API quota**:
   song pages and talents' music pages search, filter and group it in memory
   (`src/domain/{video,song}/`).
 - `/music/songs` and the "All songs" count on Home read the nightly `music_songs`
-  table. Rows stored under an alternate spelling are corrected from the catalog.
-  The "Passed down" board on `/music` is built from the catalog.
+  table, so new videos wait for the next run and the numbers can differ from the
+  song pages. Only rows stored under an alternate spelling are replaced from the
+  catalog. The "Passed down" board on `/music` is built from the catalog.
 - `src/domain/song/song-tags.ts` decides which song a tag names. Pages and the
   nightly job pass it the list of alternate spellings (`canonicalTagForSongKey`).
 - The rising-song boards on Home and `/music` read the nightly `music_rankings`

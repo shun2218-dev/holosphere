@@ -338,11 +338,19 @@ export function canonicalizeTag(tag: string): string {
  * Resolve a decoded song-hub URL segment (or tag) through the synonym seed in
  * song-key space (#200). Unlike {@link canonicalizeTag}, this matches even when
  * the input already went through `songKeyFromTag`'s space→hyphen folding
- * (`kyoufuu-all-back` → `強風オールバック`). Falls back to the tag-space lookup,
- * then to the input unchanged — a no-op for anything outside the seed.
+ * (`kyoufuu-all-back` → `強風オールバック`). Ingestion stores tags as written, so
+ * a spelling may also have extra spaces (`Odo Rupu`), which its key has as
+ * hyphens. The tag-space lookup ignores spaces, so it is tried without the
+ * hyphens. A key can't tell a space from a hyphen, so `Odo-Rupu` matches too.
+ * Falls back to the input unchanged — a no-op for anything outside the seed.
  */
 export function canonicalTagForSongKey(tag: string): string {
-  return SONG_KEY_SYNONYM_LOOKUP.get(songKeyFromTag(tag)) ?? canonicalizeTag(tag);
+  const key = songKeyFromTag(tag);
+  return (
+    SONG_KEY_SYNONYM_LOOKUP.get(key) ??
+    SYNONYM_LOOKUP.get(key.replaceAll('-', '')) ??
+    canonicalizeTag(tag)
+  );
 }
 
 /**

@@ -7,29 +7,23 @@
  * no extra database read, and no cache entry per search.
  */
 
-import { type MusicVideo, normalizeForSearch } from '../video/music';
+import { normalizeForSearch } from '../video/music';
 import { songKeyFromTag } from './song-key';
-import { type CanonicalTag, songsOf } from './song-tags';
+import type { CanonicalTag, SongGroup } from './song-tags';
 
 /** Same folding as the video search, so both find the same spellings. */
 const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
 
 /**
  * Matching song keys: exact, then prefix, then partial. Within each, songs with
- * more videos come first. `canonicalKey` maps known alternative spellings to
- * their song, as the song page does; it is passed in because it lives in the
- * ingestion layer. `videoCounts` has each song once, so `spellings` adds the
- * other keys the videos use, which a search may match in part. A match is
- * returned as the song its page would show.
+ * more videos come first. A song matches by its own key or by any spelling its
+ * videos use. `canonicalKey` also maps a known spelling that no video uses. It
+ * is passed in because it lives in the ingestion layer.
  */
 export function searchSongKeys(
   q: string | undefined,
-  videoCounts: ReadonlyMap<string, number>,
-  {
-    limit,
-    canonicalKey = (key) => key,
-    spellings = [],
-  }: { limit: number; canonicalKey?: CanonicalTag; spellings?: Iterable<string> },
+  groups: ReadonlyMap<string, Pick<SongGroup, 'videos' | 'spellings'>>,
+  canonicalKey: CanonicalTag,
 ): string[] {
   const typed = songKeyFromTag(q ?? '');
   if (typed === '') return [];
@@ -40,37 +34,33 @@ export function searchSongKeys(
   }));
 
   const ranks = new Map<string, number>();
-  for (const key of new Set([...videoCounts.keys(), ...spellings])) {
-    const name = fold(key);
+  for (const [key, { spellings }] of groups) {
     let rank = Number.POSITIVE_INFINITY;
-    for (const { text, exactOnly } of queries) {
-      if (name === text) rank = 0;
-      else if (exactOnly) continue;
-      else if (name.startsWith(text)) rank = Math.min(rank, 1);
-      else if (name.includes(text)) rank = Math.min(rank, 2);
+    for (const spelling of new Set([key, ...spellings])) {
+      const name = fold(spelling);
+      for (const { text, exactOnly } of queries) {
+        if (name === text) rank = 0;
+        else if (exactOnly) continue;
+        else if (name.startsWith(text)) rank = Math.min(rank, 1);
+        else if (name.includes(text)) rank = Math.min(rank, 2);
+      }
     }
-    if (rank === Number.POSITIVE_INFINITY) continue;
-    const song = songKeyFromTag(canonicalKey(key));
-    if (videoCounts.has(song)) ranks.set(song, Math.min(rank, ranks.get(song) ?? rank));
+    if (rank !== Number.POSITIVE_INFINITY) ranks.set(key, rank);
   }
 
-  const count = (key: string) => videoCounts.get(key) ?? 0;
+  const count = (key: string) => groups.get(key)?.videos.length ?? 0;
   return [...ranks]
     .sort(([a, rankA], [b, rankB]) => rankA - rankB || count(b) - count(a) || (a < b ? -1 : 1))
-    .slice(0, limit)
     .map(([key]) => key);
 }
 
-/** Every video of the given songs, in the original order. */
-export function videosOfSongs(
-  videos: readonly MusicVideo[],
-  stoplist: ReadonlySet<string>,
+/**
+ * The videos of the given songs. The video search adds them to its own matches,
+ * so a search finds the same videos of a song whichever spelling they use.
+ */
+export function videoIdsOfSongs(
+  groups: ReadonlyMap<string, Pick<SongGroup, 'videos'>>,
   songKeys: readonly string[],
-  canonicalTag: CanonicalTag,
-): MusicVideo[] {
-  if (songKeys.length === 0) return [];
-  const wanted = new Set(songKeys);
-  return videos.filter((video) =>
-    [...songsOf(video, stoplist, canonicalTag).keys()].some((key) => wanted.has(key)),
-  );
+): Set<string> {
+  return new Set(songKeys.flatMap((key) => groups.get(key)?.videos.map(({ id }) => id) ?? []));
 }

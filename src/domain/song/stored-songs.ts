@@ -1,13 +1,12 @@
 /**
  * Corrects songs the nightly job stored under an alternate spelling, so that
- * pages show the right songs before the job next runs (#308). Rows whose keys
- * are all current come back unchanged.
+ * pages link to the right songs before the job next runs (#308). Songs whose
+ * keys are all current come back unchanged: they are a nightly snapshot, so new
+ * videos wait for the next run, whichever spelling they use.
  */
 
-import type { MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
-import { videosOfSongs } from './song-search';
-import { type CanonicalTag, songOf } from './song-tags';
+import { type CanonicalTag, type SongGroup, songOf } from './song-tags';
 
 export interface StoredSong {
   songKey: string;
@@ -34,7 +33,7 @@ export function hasOldSongKeys(songs: readonly StoredSong[], canonicalTag: Canon
  */
 export function mergeStoredSongs(
   songs: readonly StoredSong[],
-  videos: readonly MusicVideo[],
+  groups: ReadonlyMap<string, SongGroup>,
   stoplist: ReadonlySet<string>,
   canonicalTag: CanonicalTag,
 ): StoredSong[] {
@@ -45,17 +44,16 @@ export function mergeStoredSongs(
   }
   if (changed.size === 0) return [...songs];
 
-  const keys = [...changed].filter((key) => key !== undefined);
-  const songVideos = videosOfSongs(videos, stoplist, keys, canonicalTag);
-  const merged = keys.flatMap((songKey) => {
-    const hub = collectSongHub(songVideos, stoplist, songKey, canonicalTag);
+  const merged = [...changed].flatMap((songKey) => {
+    const group = songKey && groups.get(songKey);
+    const hub = group && collectSongHub(group.videos, stoplist, songKey, canonicalTag);
     if (!hub) return [];
     return [
       {
         songKey,
         displayName: hub.displayName,
-        videoCount: hub.originals.length + hub.covers.length,
-        talentCount: hub.talentCount,
+        videoCount: group.videos.length,
+        talentCount: group.talents.size,
       },
     ];
   });
@@ -71,24 +69,32 @@ export function mergeStoredSongs(
 }
 
 /**
- * Shows each rising song once, under its current key. `entries` is in order of
- * views gained, so the largest gain is kept. Gains can't be added: a video with
- * two spellings is in both. The kept gain may therefore be too low, never too
- * high, until the job next runs.
+ * The rising songs under their current keys. A gain stored under an alternate
+ * spelling covers only the videos tagged with it, so it is the song's gain only
+ * when no video uses another spelling. Otherwise the song is left out until the
+ * job next runs: adding the gains up, or showing one of them, could be too high
+ * or too low. A song stored only under its official name can't be checked, so
+ * its gain may be wrong until then, and songs outside the stored top rows may
+ * be missing.
  */
 export function mergeRisingSongs<T extends Pick<StoredSong, 'songKey' | 'displayName'>>(
   entries: readonly T[],
-  stoplist: ReadonlySet<string>,
+  groups: ReadonlyMap<string, SongGroup>,
   canonicalTag: CanonicalTag,
 ): T[] {
-  const merged = new Map<string, T>();
-  for (const entry of entries) {
-    const song = songOf(entry.songKey, stoplist, canonicalTag);
-    if (!song || merged.has(song.key)) continue;
-    merged.set(
-      song.key,
-      song.key === entry.songKey ? entry : { ...entry, songKey: song.key, displayName: song.name },
-    );
-  }
-  return [...merged.values()];
+  const songs = entries.map((entry) => ({
+    entry,
+    song: songOf(entry.songKey, NO_STOPLIST, canonicalTag),
+  }));
+  const changed = new Set(
+    songs.filter(({ entry, song }) => song?.key !== entry.songKey).map(({ song }) => song?.key),
+  );
+  return songs.flatMap(({ entry, song }) => {
+    if (!song) return [];
+    if (!changed.has(song.key)) return [entry];
+    const spellings = groups.get(song.key)?.spellings;
+    return spellings?.size === 1 && spellings.has(entry.songKey)
+      ? [{ ...entry, songKey: song.key, displayName: song.name }]
+      : [];
+  });
 }

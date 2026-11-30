@@ -11,7 +11,7 @@
 import { isShorts, type MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
 import { chronoCompare } from './song-lineage';
-import { type CanonicalTag, songsOf } from './song-tags';
+import type { CanonicalTag, SongGroup } from './song-tags';
 
 export interface StageArt {
   videoId: string;
@@ -59,25 +59,11 @@ export function pickSongArt(
 
 /** The songs the most talents have performed. Needs at least two talents. */
 export function buildStageSongs(
-  videos: readonly MusicVideo[],
+  groups: ReadonlyMap<string, SongGroup>,
   stoplist: ReadonlySet<string>,
   limit: number,
   canonicalTag: CanonicalTag,
 ): StageSong[] {
-  const groups = new Map<string, { videos: MusicVideo[]; talents: Set<string> }>();
-  for (const video of videos) {
-    for (const key of songsOf(video, stoplist, canonicalTag).keys()) {
-      let group = groups.get(key);
-      if (!group) {
-        group = { videos: [], talents: new Set() };
-        groups.set(key, group);
-      }
-      group.videos.push(video);
-      group.talents.add(video.hostId);
-      for (const id of video.participantIds) group.talents.add(id);
-    }
-  }
-
   return [...groups]
     .filter(([, group]) => group.talents.size >= 2)
     .sort(

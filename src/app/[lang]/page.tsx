@@ -5,6 +5,7 @@ import { RisingSongs } from '@/components/RisingSongs/RisingSongs';
 import { SongStage } from '@/components/SongStage/SongStage';
 import { getMusicCatalog, getMusicRankings, getSongCatalog, getTalents } from '@/db/queries';
 import { buildStageSongs } from '@/domain/song/song-stage';
+import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { mergeRisingSongs, mergeStoredSongs } from '@/domain/song/stored-songs';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
@@ -59,8 +60,9 @@ export default async function Home({ params }: PageParams) {
     roster,
     seriesTags: KNOWN_SERIES.map((series) => series.canonical),
   });
+  const songGroups = groupSongs(catalog.videos, stoplist, canonicalTagForSongKey);
   // The same list as `/music/songs`, so both show the same total.
-  const songs = mergeStoredSongs(storedSongs, catalog.videos, stoplist, canonicalTagForSongKey);
+  const songs = mergeStoredSongs(storedSongs, songGroups, stoplist, canonicalTagForSongKey);
 
   // The same default view as `/music`, so each number matches the page it opens.
   const counts = buildFacetCounts(
@@ -87,7 +89,7 @@ export default async function Home({ params }: PageParams) {
     { href: `/${locale}/music/songs`, text: t.songs, count: songs.length },
   ];
 
-  const stage = buildStageSongs(catalog.videos, stoplist, STAGE_SONGS, canonicalTagForSongKey).map(
+  const stage = buildStageSongs(songGroups, stoplist, STAGE_SONGS, canonicalTagForSongKey).map(
     (song) => ({
       songKey: song.songKey,
       title: song.displayName,
@@ -100,7 +102,7 @@ export default async function Home({ params }: PageParams) {
     }),
   );
 
-  const rising = mergeRisingSongs(rankings.rising7d, stoplist, canonicalTagForSongKey)
+  const rising = mergeRisingSongs(rankings.rising7d, songGroups, canonicalTagForSongKey)
     .slice(0, RISING_SONGS)
     .map((entry) => ({
       songKey: entry.songKey,

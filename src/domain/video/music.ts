@@ -363,10 +363,12 @@ const talentSearchText = (talent: Talent): string =>
 /**
  * Build the free-text predicate shared by the results and the facet counts, so the two
  * can never disagree. Name text is normalized once per talent; a blank query matches all.
+ * `songVideoIds` are videos of the songs the query found, which match under any spelling.
  */
 function createQueryMatcher(
   q: string | undefined,
   byId: ReadonlyMap<string, Talent>,
+  songVideoIds: ReadonlySet<string>,
 ): (video: MusicVideo) => boolean {
   const query = q ? normalizeForSearch(q) : '';
   if (!query) return () => true;
@@ -375,6 +377,7 @@ function createQueryMatcher(
   for (const [id, talent] of byId) nameText.set(id, talentSearchText(talent));
 
   return (video) => {
+    if (songVideoIds.has(video.id)) return true;
     const names = video.participantIds
       .map((id) => nameText.get(id))
       .filter((text): text is string => text !== undefined)
@@ -383,8 +386,11 @@ function createQueryMatcher(
   };
 }
 
+const NO_VIDEOS: ReadonlySet<string> = new Set();
+
 /**
- * Apply the whole facet/search state to the catalog in memory (ruling D1).
+ * Apply the whole facet/search state to the catalog in memory (ruling D1). For a
+ * search, pass the same `songVideoIds` (`videoIdsOfSongs`) to {@link buildFacetCounts}.
  *
  * Branch and name matching need the roster; pass the same `Talent[]` the page
  * already loads. A video whose host is unknown to the roster fails a branch
@@ -394,9 +400,10 @@ export function filterMusicItems(
   videos: readonly MusicVideo[],
   filter: MusicFilter,
   roster: readonly Talent[],
+  songVideoIds = NO_VIDEOS,
 ): MusicVideo[] {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
-  const matchesQuery = createQueryMatcher(filter.q, byId);
+  const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
   const shorts = filter.shorts ?? 'exclude';
 
   return videos.filter((video) => {
@@ -502,9 +509,10 @@ export function buildFacetCounts(
   videos: readonly MusicVideo[],
   filter: MusicFilter,
   roster: readonly Talent[],
+  songVideoIds = NO_VIDEOS,
 ): MusicFacetCounts {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
-  const matchesQuery = createQueryMatcher(filter.q, byId);
+  const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
   const shorts = filter.shorts ?? 'exclude';
 
   const counts: MusicFacetCounts = {

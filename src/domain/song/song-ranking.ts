@@ -11,10 +11,8 @@
  * The board answers "which songs has the roster kept singing", not "who sang it best".
  */
 
-import type { MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
-import { videosOfSongs } from './song-search';
-import type { CanonicalTag } from './song-tags';
+import type { CanonicalTag, SongGroup } from './song-tags';
 
 /** One version reference the builder reads. */
 export interface SongVersionRef {
@@ -65,6 +63,8 @@ export interface PassedDownOptions {
 /** Default board size — a short, glanceable list. */
 export const DEFAULT_LIMIT = 5;
 const DEFAULT_MIN_VIDEOS = 2;
+/** How many songs {@link buildPassedDownRows} chooses its rows from. */
+const CANDIDATES = 12;
 
 /**
  * Distinct singer (host) ids of a song, ordered by the earliest version each first appears on.
@@ -84,36 +84,39 @@ export function orderedSingerIds(versions: readonly SongVersionRef[]): string[] 
 }
 
 /**
- * The board's songs, taken from the catalog so that they match the song pages. `counts` is
- * `coverCountsBySongKey` over the same videos. The stored `music_songs` top rows can't be used: a
- * song whose spellings were stored apart may only reach the top once they are combined (#308).
+ * The songs the board chooses from, taken from the catalog so that they match the song pages. The
+ * stored `music_songs` top rows can't be used: a song whose spellings were stored apart may only
+ * reach the top once they are combined (#308). Songs with the most videos come first. On a tie, a
+ * song more people took part in comes first. This only decides which songs are candidates: the
+ * board then orders ties by `songKey`, and no talent is ranked.
  */
 export function passedDownSongs(
-  videos: readonly MusicVideo[],
+  groups: ReadonlyMap<string, SongGroup>,
   stoplist: ReadonlySet<string>,
-  counts: ReadonlyMap<string, number>,
   canonicalTag: CanonicalTag,
 ): PassedDownSong[] {
-  const keys = [...counts]
-    .filter(([, count]) => count >= DEFAULT_MIN_VIDEOS)
-    .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
-    .slice(0, DEFAULT_LIMIT)
-    .map(([key]) => key);
-  const songVideos = videosOfSongs(videos, stoplist, keys, canonicalTag);
-  return keys.flatMap((songKey) => {
-    const hub = collectSongHub(songVideos, stoplist, songKey, canonicalTag);
-    if (!hub) return [];
-    const versions = [...hub.originals, ...hub.covers];
-    return [
-      {
-        songKey,
-        displayName: hub.displayName,
-        videoCount: versions.length,
-        talentCount: hub.talentCount,
-        versions,
-      },
-    ];
-  });
+  return [...groups]
+    .filter(([, { videos }]) => videos.length >= DEFAULT_MIN_VIDEOS)
+    .sort(
+      ([keyA, a], [keyB, b]) =>
+        b.videos.length - a.videos.length ||
+        b.talents.size - a.talents.size ||
+        (keyA < keyB ? -1 : 1),
+    )
+    .slice(0, CANDIDATES)
+    .flatMap(([songKey, { videos, talents }]) => {
+      const hub = collectSongHub(videos, stoplist, songKey, canonicalTag);
+      if (!hub) return [];
+      return [
+        {
+          songKey,
+          displayName: hub.displayName,
+          videoCount: videos.length,
+          talentCount: talents.size,
+          versions: videos,
+        },
+      ];
+    });
 }
 
 /**
