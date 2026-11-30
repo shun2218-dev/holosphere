@@ -33,13 +33,16 @@ const meta = {
       </div>
     ),
   ],
-  args: { videos: videos(24), locale: 'ja', labels: ja.tag.videos },
+  args: { videos: videos(27), locale: 'ja', labels: ja.tag.videos },
 } satisfies Meta<typeof TagVideos>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Nothing runs off the side, no card overlaps the next, and links are tall enough. */
+/**
+ * Nothing runs off the side, no card overlaps the next, links are tall enough, and
+ * every card after the large ones is as wide as the others.
+ */
 const checkCards = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
   const section = canvas.getByTestId('tag-recent');
@@ -47,6 +50,14 @@ const checkCards = async (canvasElement: HTMLElement) => {
   for (const link of canvas.queryAllByRole('link', { name: talent.name })) {
     const { width, height } = link.getBoundingClientRect();
     await expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  }
+  const rest = [...(canvas.queryByTestId('tag-videos-rest')?.children ?? [])];
+  for (const card of rest) {
+    await expect(getComputedStyle(card).gridColumn).toBe('auto');
+    await expect(card.getBoundingClientRect().width).toBeCloseTo(
+      rest[0].getBoundingClientRect().width,
+      0,
+    );
   }
   const boxes = canvas
     .getAllByTestId(/^video-art-/)
@@ -65,10 +76,15 @@ const checkCards = async (canvasElement: HTMLElement) => {
   }
 };
 
-/** The usual 24: the last one takes the rest of its row. */
+/** The most the page shows: three large ones, then 24 that fill three or four columns. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('tag-videos-large').children).toHaveLength(3);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('tag-videos-large').children).toHaveLength(3);
+    const rest = canvas.getByTestId('tag-videos-rest');
+    await expect(rest.children).toHaveLength(24);
+    const columns = getComputedStyle(rest).gridTemplateColumns.split(' ').length;
+    await expect(24 % columns).toBe(0);
     await checkCards(canvasElement);
   },
 };
@@ -97,13 +113,19 @@ export const Four: Story = {
   play: async ({ canvasElement }) => checkCards(canvasElement),
 };
 
+/** Two cards after the large ones, on the left. The rest of their row is empty. */
 export const Five: Story = {
   args: { videos: videos(5) },
   play: async ({ canvasElement }) => checkCards(canvasElement),
 };
 
-export const Six: Story = {
-  args: { videos: videos(6) },
+export const Eight: Story = {
+  args: { videos: videos(8) },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};
+
+export const TwentyFour: Story = {
+  args: { videos: videos(24) },
   play: async ({ canvasElement }) => checkCards(canvasElement),
 };
 

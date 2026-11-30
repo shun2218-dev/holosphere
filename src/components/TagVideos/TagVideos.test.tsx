@@ -26,7 +26,9 @@ describe('<TagVideos />', () => {
     [3, 3],
     [4, 4],
     [5, 3],
+    [8, 3],
     [24, 3],
+    [27, 3],
   ])('shows %d videos in order, %d of them large', (count, large) => {
     show(videos(count));
     const links = screen.getAllByTestId(/^tag-video-link-/);
@@ -36,23 +38,14 @@ describe('<TagVideos />', () => {
     expect(rest?.children.length ?? 0).toBe(count - large);
   });
 
-  it.each([
-    5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24,
-  ])('fills every row of three and of four with %d videos', (count) => {
+  it.each([5, 8, 24, 27])('lays out every card after the large ones the same, of %d', (count) => {
     show(videos(count));
     const cards = [...screen.getByTestId('tag-videos-rest').children];
-    for (const [columns, span] of [
-      [3, /(?:^| )md:max-lg:col-span-(\d)/],
-      [4, /(?:^| )lg:col-span-(\d)/],
-    ] as const) {
-      const cells = cards.reduce(
-        (sum, card) => sum + Number(span.exec(card.className)?.[1] ?? 1),
-        0,
-      );
-      expect(cells % columns).toBe(0);
-      // The text goes beside the picture of exactly the cards that span.
-      const spanning = cards.filter((card) => span.test(card.className));
-      expect(spanning).toEqual((count - 3) % columns === 0 ? [] : [cards.at(-1)]);
+    for (const card of cards) {
+      expect(card.className).toBe(cards[0].className);
+      expect(card.className).not.toContain('col-span');
+      expect(card).not.toHaveAttribute('style');
+      expect(card.firstElementChild?.className).toBe(cards[0].firstElementChild?.className);
     }
   });
 
@@ -66,23 +59,23 @@ describe('<TagVideos />', () => {
   });
 
   it('loads only the first two pictures early, and small files for phones', () => {
-    const { container } = show(videos(24));
+    const { container } = show(videos(27));
     const images = [...container.querySelectorAll('img')];
     expect(images.map((img) => img.getAttribute('loading'))).toEqual([
       'eager',
       'eager',
-      ...new Array(22).fill('lazy'),
+      ...new Array(25).fill('lazy'),
     ]);
     // `src` is the phone's file. Wider screens use the `<source>`.
     const filesOf = (elements: Element[], attribute: string) =>
       elements.map((element) => element.getAttribute(attribute)?.split('/').pop());
     expect(filesOf(images, 'src')).toEqual([
       ...new Array(3).fill('sddefault.webp'),
-      ...new Array(21).fill('mqdefault.jpg'),
+      ...new Array(24).fill('mqdefault.jpg'),
     ]);
     expect(filesOf([...container.querySelectorAll('source')], 'srcset')).toEqual([
       ...new Array(3).fill('maxresdefault.webp'),
-      ...new Array(21).fill('sddefault.webp'),
+      ...new Array(24).fill('sddefault.webp'),
     ]);
   });
 

@@ -28,7 +28,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   ten categories, with the same totals. Lines separate the groups, and it fits a phone
   without scrolling sideways. The stored snapshot doesn't change.
 - **A tag's page shows its newest videos as pictures** (#329): three large ones, then a
-  grid. The talents come below in debut order, never by count: 20 at first, then the
+  grid. It shows up to 27 videos instead of 24, so the grid fills three or four
+  columns. The talents come below in debut order, never by count: 20 at first, then the
   rest after a button. It now links back to `/tags`.
 - **The category chart is in Japanese and English, on talents' pages too** (#329).
   Keyboard, touch and screen-reader users can also get each point's numbers. Talents'

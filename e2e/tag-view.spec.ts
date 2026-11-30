@@ -87,12 +87,14 @@ test.describe('Tag view', () => {
         await checkLayout(page);
 
         // Columns: text beside a small picture on phones, then three, then four.
-        const tops = await page
+        const cards = await page
           .getByTestId('tag-videos-rest')
           .locator('> li')
-          .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
-        const inFirstRow = tops.filter((top) => Math.abs(top - tops[0]) < 1).length;
+          .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+        const inFirstRow = cards.filter(({ top }) => Math.abs(top - cards[0].top) < 1).length;
         expect(inFirstRow).toBe(width < 768 ? 1 : width < 1024 ? 3 : 4);
+        // No card spans columns, even when its row has empty cells.
+        for (const card of cards) expect(card.width).toBeCloseTo(cards[0].width, 0);
       });
     }
   }

@@ -363,13 +363,14 @@ outline (their contrast is #306). The buttons, layout, slider and translations a
 **A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is large, and the newest
 video's picture is the backdrop, as on `/music`.
 
-- **Videos:** the newest 24. The first three are large (or a 2×2 for four videos, two
+- **Videos:** the newest 27. The first three are large (or a 2×2 for four videos, two
   columns for two, and the text beside the picture from `sm` for one). The rest are rows
-  with a 148px picture on phones, then three columns from `md` and four from `lg`. The
-  last card takes the rest of its row, with its text beside the picture, so no cell is
-  empty. The first two pictures load early and the rest are lazy. Below `sm`, the large
-  ones start with `sddefault` and the small ones with `mqdefault`. An unknown length
-  shows as "—".
+  with a 148px picture on phones, then three columns from `md` and four from `lg`. They
+  all use the same layout, left-aligned: no card spans columns, and empty cells at the
+  end of the last row are fine. With 27 videos, 24 follow the large ones, which fills
+  both three and four columns. The first two pictures load early and the rest are
+  lazy. Below `sm`, the large ones start with `sddefault` and the small ones with
+  `mqdefault`. An unknown length shows as "—".
 - **Talents:** in debut order (`getTalents()`), **never by count**. The counts are only
   information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain

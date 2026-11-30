@@ -32,11 +32,15 @@ export interface TagView {
 }
 
 export interface TagViewOptions {
-  /** How many recent streams to keep. Default 24. */
+  /** How many recent streams to keep. Default 27. */
   limit?: number;
 }
 
-const DEFAULT_LIMIT = 24;
+/**
+ * The tag page shows three large videos, then a grid of three or four columns. The 24
+ * left for the grid fill its last row either way.
+ */
+const DEFAULT_LIMIT = 27;
 
 /** Tag matching is case-insensitive and width-insensitive, like the rest of the tag vocabulary. */
 const normalize = (value: string): string => value.normalize('NFKC').toLowerCase().trim();

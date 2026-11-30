@@ -100,14 +100,22 @@ describe('buildTagView', () => {
     expect(view.talents.map((t) => t.talentId)).toEqual(['early', 'late']);
   });
 
-  it('keeps today’s limit of 24 videos', () => {
-    const many = Array.from({ length: 30 }, (_, i) =>
+  it.each([
+    [5, 5],
+    [8, 8],
+    [24, 24],
+    [27, 27],
+    [28, 27],
+    [30, 27],
+  ])('with %d videos, keeps the newest %d, newest first, and the true total', (total, kept) => {
+    const many = Array.from({ length: total }, (_, i) =>
       stream(`m${i}`, 'late', `2024-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`, ['many']),
     );
     const view = buildTagView(many, roster, 'many');
-    expect(view.recent).toHaveLength(24);
-    expect(view.recent[0].id).toBe('m29');
-    expect(view.streamCount).toBe(30);
+    expect(view.recent.map(({ id }) => id)).toEqual(
+      Array.from({ length: kept }, (_, i) => `m${total - 1 - i}`),
+    );
+    expect(view.streamCount).toBe(total);
   });
 
   it('handles an empty dataset', () => {
