@@ -356,10 +356,14 @@ snapshot works too. Only this list changes: those tags keep their pages.
 - **Full names** in the roster, in English and Japanese, are left out unless they can mean
   something else (`Roboco`).
 - **Any other name** needs evidence that its tag always means the talent: check every
-  stream on its tag page, and record what they are, how many, and any other use. If it
-  also means a game, song or character, the tag stays.
+  stream with it, and record what they are, how many, and any other use. The tag page
+  only shows the latest 27, so a tag with more stays listed unless the rest can be checked
+  too. If it also means a game, song or character, the tag stays.
 - A name must match the whole tag, compared as on the tag's page (NFKC, without case or
-  spaces at the ends). A name that isn't in the file can still be listed.
+  spaces at the ends). A name that isn't in the file, or is spelled
+  differently (`SakuraMiko`, `Amelia Watson`), can still be listed.
+- **If no tag is left,** the empty message only says that no tag meets the conditions. It
+  fits both missing numbers and a list where every tag was a name.
 
 **The chart on `/tags`** (`GameCategoryTrends`, `grouped`) puts the ten categories in
 five groups when the page renders (`groupCategoryTrends`). The stored snapshot and the

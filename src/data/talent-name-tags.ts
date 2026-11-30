@@ -11,8 +11,9 @@ export interface ReviewedNameTag {
 
 /**
  * Short names that mean a talent. A given name can also be a game, song or character,
- * so never add one without checking every stream on its tag page. If the tag means
- * both, leave it out of this list. See `docs/UI_SPEC.md` §3.5.
+ * so never add one without checking every stream with the tag. Its page only shows the
+ * latest 27, so if it has more, leave it out unless the rest can be checked too. If the
+ * tag means both, leave it out of this list. See `docs/UI_SPEC.md` §3.5.
  */
 export const REVIEWED_NAME_TAGS: readonly ReviewedNameTag[] = [
   {
@@ -25,7 +26,7 @@ export const REVIEWED_NAME_TAGS: readonly ReviewedNameTag[] = [
 
 /**
  * Full names in the roster that can also mean something else, so a tag with one stays.
- * `Roboco` is one word, and the main character of the manga 僕とロボコ has the same name.
+ * `Roboco` is one word, and a main character of the manga 僕とロボコ has the same name.
  */
 export const AMBIGUOUS_FULL_NAMES: readonly string[] = ['Roboco'];
 
