@@ -81,6 +81,7 @@ exit "$status"
       skippedQuarantined: 0,
       deferred: 0,
       skippedNotFinished: 0,
+      youtubeFailed: 0,
       geminiFailed: 0,
       quotaExhausted: 0,
       quotaReason: null,
@@ -181,6 +182,9 @@ exit "$status"
   });
 
   it.each([
+    ['youtubeFailed', 0, 0],
+    ['youtubeFailed', 1, 1],
+    ['youtubeFailed', 12, 1],
     ['geminiFailed', 9, 0],
     ['geminiFailed', 10, 1],
     ['dbFailed', 1, 1],
@@ -224,6 +228,19 @@ exit "$status"
     });
   });
 
+  it('adds YouTube failures up, shows them, and still reports what was ingested', () => {
+    write('UCa.json', summary({ youtubeFailed: 3, ingested: 1, ingestedIds: ['video1'] }));
+    write('UCb.json', summary({ youtubeFailed: 4 }));
+    const { status, output } = ingest();
+
+    expect(output).toMatch(/UCa: \{.*"youtubeFailed":3/);
+    expect(output).toMatch(/Aggregate: \{.*"youtubeFailed":7/);
+    expect(output).toContain('ERROR: youtubeFailed=7');
+    expect(output).toContain('Ingested: video1');
+    expect(status).toBe(1);
+    expect(ingest({ MAX_YOUTUBE_FAILED: '8' }).status).toBe(0);
+  });
+
   it('lets the environment change a limit', () => {
     write('UCb.json', summary({ geminiFailed: 2 }));
     expect(ingest({ MAX_GEMINI_FAILED: '2' }).status).toBe(1);
@@ -250,6 +267,7 @@ exit "$status"
     ['APP_URL', 'http://app.example.com'],
     ['INGEST_API_KEY', `${KEY}\nextra`],
     ['MAX_DB_FAILED', 'a[0]'],
+    ['MAX_YOUTUBE_FAILED', 'a[0]'],
   ])('rejects %s=%j before sending anything', (name, value) => {
     const { status, output } = ingest({ [name]: value });
 
@@ -280,6 +298,8 @@ exit "$status"
     ['HTML', '<html></html>'],
     ['an empty body', ''],
     ['a missing count', JSON.stringify({ ingested: 0, ingestedIds: [] })],
+    ['no youtubeFailed count', summary({ youtubeFailed: undefined })],
+    ['a null youtubeFailed count', summary({ youtubeFailed: null })],
     ['a count that is a string', summary({ dbFailed: '1' })],
     ['a negative count', summary({ dbFailed: -1 })],
     ['a fraction', summary({ geminiFailed: 0.5 })],

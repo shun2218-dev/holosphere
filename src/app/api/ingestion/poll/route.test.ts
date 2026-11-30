@@ -119,7 +119,10 @@ beforeEach(() => {
   h.state.failureUpserts = [];
   h.state.failureDeletes = 0;
 
-  h.fetchDetails.mockImplementation(async (ids: string[]) => ids.map(makeVideo));
+  h.fetchDetails.mockImplementation(async (ids: string[]) => ({
+    videos: ids.map(makeVideo),
+    failedCount: 0,
+  }));
   h.extract.mockResolvedValue({ participantIds: ['flare'], tags: ['game'] });
   h.ingestStream.mockResolvedValue(undefined);
 });
@@ -171,6 +174,55 @@ describe('POST /api/ingestion/poll — quarantine gate', () => {
     expect(summary.skippedExisting).toBe(1);
     expect(summary.skippedQuarantined).toBe(0);
     expect(h.extract).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
+  it('reports the videos it could not get details for, and changes nothing', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    h.fetchDetails.mockResolvedValue({ videos: [], failedCount: 2 });
+
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+    const summary = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(summary).toMatchObject({ youtubeFailed: 2, processed: 0, ingested: 0 });
+    // This is YouTube's failure, not Gemini's, and says nothing about the videos.
+    expect(summary).toMatchObject({ geminiFailed: 0, quotaExhausted: 0, quotaReason: null });
+    expect(h.extract).not.toHaveBeenCalled();
+    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(h.revalidateTag).not.toHaveBeenCalled();
+    expect(h.fetchDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('still ingests the videos it did get when others failed', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2', 'vid-3']);
+    h.fetchDetails.mockResolvedValue({ videos: [makeVideo('vid-1')], failedCount: 2 });
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary).toMatchObject({ youtubeFailed: 2, processed: 1, ingested: 1 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+  });
+
+  it('reports 0 when a video is only missing from a successful response', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-deleted']);
+    h.fetchDetails.mockResolvedValue({ videos: [makeVideo('vid-1')], failedCount: 0 });
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary).toMatchObject({ youtubeFailed: 0, processed: 1, ingested: 1 });
+  });
+
+  it('includes the count even when there is nothing new to fetch', async () => {
+    h.fetchRss.mockResolvedValue(['vid-landed']);
+    h.state.existingRows = [{ id: 'vid-landed' }];
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    // The ingest script rejects a response without this count.
+    expect(summary.youtubeFailed).toBe(0);
+    expect(h.fetchDetails).not.toHaveBeenCalled();
   });
 });
 

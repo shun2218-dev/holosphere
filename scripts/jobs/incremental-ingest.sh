@@ -9,14 +9,17 @@
 # Do NOT run the polls in parallel: that would overload the Vercel Hobby
 # functions and the Postgres connection pool.
 #
-# Two checks are stricter than the workflow's. The run fails if the channel list
+# Three checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
-# have been polled (the workflow stops there).
+# have been polled (the workflow stops there). The run also fails if YouTube
+# didn't return video details (`youtubeFailed`, #323), which the workflow ignores.
+# A response without that count is malformed: it must never pass as zero.
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
-#   MAX_GEMINI_FAILED=10  MAX_QUOTA_EXHAUSTED=1  MAX_DB_FAILED=1  MAX_HTTP_FAILED=5
+#   MAX_YOUTUBE_FAILED=1  MAX_GEMINI_FAILED=10  MAX_QUOTA_EXHAUSTED=1
+#   MAX_DB_FAILED=1  MAX_HTTP_FAILED=5
 set +x
 set -euo pipefail
 
@@ -40,11 +43,14 @@ APP_URL="${APP_URL%/}"
   die 'APP_URL must be an https origin, such as https://holosphere.example.com'
 [[ ! "${INGEST_API_KEY}" =~ [[:space:]] ]] || die 'INGEST_API_KEY contains whitespace'
 
+# The API has already retried what it can. New videos can drop out of the RSS feed
+# before the next run, so even one that failed matters.
+: "${MAX_YOUTUBE_FAILED:=1}"
 : "${MAX_GEMINI_FAILED:=10}"  # scattered blocks clear up by themselves; a spike means trouble
 : "${MAX_QUOTA_EXHAUSTED:=1}" # any hard-cap 429
 : "${MAX_DB_FAILED:=1}"       # the DB should never reject a validated upsert
 : "${MAX_HTTP_FAILED:=5}"     # poll requests that failed outright (5xx, timeout, ...)
-for name in MAX_GEMINI_FAILED MAX_QUOTA_EXHAUSTED MAX_DB_FAILED MAX_HTTP_FAILED; do
+for name in MAX_YOUTUBE_FAILED MAX_GEMINI_FAILED MAX_QUOTA_EXHAUSTED MAX_DB_FAILED MAX_HTTP_FAILED; do
   # Arithmetic below would otherwise evaluate whatever text is in the variable.
   [[ "${!name}" =~ ^(0|[1-9][0-9]{0,8})$ ]] || die "${name} must be a whole number"
 done
@@ -90,7 +96,7 @@ while IFS= read -r channel_id; do
   if ! summary=$(jq -ces '
     def count: type == "number" and . >= 0 and . <= 1000000 and . == floor;
     if length == 1 and (.[0] | type == "object"
-      and ([.ingested, .skippedExisting, .deferred, .skippedNotFinished, .geminiFailed,
+      and ([.ingested, .skippedExisting, .deferred, .skippedNotFinished, .youtubeFailed, .geminiFailed,
             .invalid, .dbFailed, (.skippedQuarantined // 0), (.quotaExhausted // 0)] | all(count))
       and (.ingestedIds | type == "array" and all(type == "string")))
     then .[0] else error("bad shape") end
@@ -100,7 +106,7 @@ while IFS= read -r channel_id; do
     continue
   fi
 
-  echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
+  echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
   summaries=$(jq -c --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
 done <<<"${channel_ids}"
 
@@ -114,6 +120,7 @@ agg=$(jq -c '
     skippedQuarantined: total(.skippedQuarantined // 0),
     deferred: total(.deferred),
     skippedNotFinished: total(.skippedNotFinished),
+    youtubeFailed: total(.youtubeFailed),
     geminiFailed: total(.geminiFailed),
     quotaExhausted: total(.quotaExhausted // 0),
     quotaReason: ([.[].quotaReason // empty]
@@ -129,11 +136,16 @@ if [[ -n "${ingested_ids}" ]]; then
   echo "Ingested: ${ingested_ids}"
 fi
 
+youtube_failed=$(jq -r '.youtubeFailed' <<<"${agg}")
 gemini_failed=$(jq -r '.geminiFailed' <<<"${agg}")
 quota_exhausted=$(jq -r '.quotaExhausted' <<<"${agg}")
 db_failed=$(jq -r '.dbFailed' <<<"${agg}")
 
 fail=0
+if (( youtube_failed >= MAX_YOUTUBE_FAILED )); then
+  error "youtubeFailed=${youtube_failed} breached the threshold (${MAX_YOUTUBE_FAILED}) — videos.list failed for that many new videos; check the site's logs for the cause, such as the YouTube daily quota or the API key"
+  fail=1
+fi
 if (( gemini_failed >= MAX_GEMINI_FAILED )); then
   error "geminiFailed=${gemini_failed} breached the threshold (${MAX_GEMINI_FAILED})"
   fail=1

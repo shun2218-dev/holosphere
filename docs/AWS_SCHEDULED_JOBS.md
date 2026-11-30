@@ -1043,12 +1043,21 @@ polls are allowed:
 - `Registry returned N channel(s).` shows the number of channels you expect.
 - There is one `<channel id>: {…}` line for each of the N channels, and `channels` in the
   `Aggregate:` line is also N.
-- In the `Aggregate:` line, `geminiFailed`, `quotaExhausted`, `dbFailed` and `invalid`
-  are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
+- In the `Aggregate:` line, `youtubeFailed`, `geminiFailed`, `quotaExhausted`, `dbFailed`
+  and `invalid` are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
 - The log has `HTTP-failed channel polls: 0 / N` and `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
 - If `ingested` is above 0, `Ingested:` lists the new video IDs. It's normal to have no
   such line if there were no new videos.
+
+`youtubeFailed` counts new videos whose details couldn't be fetched because YouTube's
+`videos.list` failed. **Even one fails the job**: YouTube's temporary errors have already
+been retried, and a video can drop out of the RSS feed before the next run. Deleted or
+private videos that are just missing from a successful response don't count. The site's
+logs show the cause, such as the daily quota or the API key. The job also fails if a
+response doesn't include the count, so **it can't succeed with a version of the site from
+before the #323 fix**, including after a rollback. Videos already saved stay saved, and
+the next run tries the rest again if they are still in the feed.
 
 **It won't fill every gap.** Ingestion has been off since 2026-10-25. The job only sees
 the videos in each channel's RSS feed: about the latest 15, including streams that are
@@ -1630,8 +1639,9 @@ full details may include private information, so don't share them.
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
 [`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml), because the
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
-change to the limits or messages in both. The AWS version is stricter in two ways,
-which its header explains. If you change a job's schedule, command or limits, update its
+change to the limits or messages in both. The AWS version is stricter in three ways,
+which its header explains. **The workflow doesn't check `youtubeFailed`**, so it can still
+succeed when YouTube fails. That is another reason to leave it off. If you change a job's schedule, command or limits, update its
 workflow and the template together. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

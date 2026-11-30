@@ -294,7 +294,10 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 - Each scheduler run prints a per-channel summary line and writes the
   **aggregate** (ingested / skippedQuarantined / geminiFailed / quotaExhausted /
-  invalid / dbFailed) to the run's step summary.
+  invalid / dbFailed) to the run's step summary. The poll response also has
+  `youtubeFailed`: the new videos whose details YouTube's `videos.list` failed to
+  return. Only the AWS version of the job checks it, and it fails if the count is 1
+  or more, or is missing.
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure

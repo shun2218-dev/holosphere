@@ -154,6 +154,12 @@ export async function POST(request: Request): Promise<Response> {
     processed: 0,
     ingested: 0,
     skippedNotFinished: 0,
+    /**
+     * New videos whose details we couldn't get because `videos.list` failed (#323).
+     * Videos missing from a successful response aren't counted. Always present:
+     * `scripts/jobs/incremental-ingest.sh` rejects a response without it.
+     */
+    youtubeFailed: 0,
     geminiFailed: 0,
     quotaExhausted: 0,
     /**
@@ -172,7 +178,8 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(summary);
   }
 
-  const videos = await fetchVideoDetails(fresh, youtubeApiKey);
+  const { videos, failedCount } = await fetchVideoDetails(fresh, youtubeApiKey);
+  summary.youtubeFailed = failedCount;
   summary.processed = videos.length;
 
   for (const video of videos) {

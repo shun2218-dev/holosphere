@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   channelRssUrl,
   fetchChannelStats,
+  fetchVideoDetails,
   fetchVideoStats,
   isoDurationToMinutes,
   listPlaylistVideoIds,
@@ -56,6 +57,126 @@ describe('isoDurationToMinutes', () => {
     ['garbage', 0],
   ])('%s -> %i min', (iso, expected) => {
     expect(isoDurationToMinutes(iso as string | undefined)).toBe(expected);
+  });
+});
+
+describe('fetchVideoDetails', () => {
+  const ids = (count: number) => Array.from({ length: count }, (_, i) => `v${i}`);
+  const item = (id: string) => ({
+    id,
+    snippet: { title: `Title ${id}`, publishedAt: '2026-06-10T11:00:00Z' },
+    contentDetails: { duration: 'PT1H' },
+  });
+  const ok = (found: string[]) => ({ ok: true, json: async () => ({ items: found.map(item) }) });
+  // 403 quotaExceeded isn't retried, so these tests don't wait for a backoff.
+  const quotaExceeded = () => ({
+    ok: false,
+    status: 403,
+    statusText: 'Forbidden',
+    text: async () => 'quotaExceeded',
+  });
+
+  function stubFetch(...responses: unknown[]) {
+    const fetchMock = vi.fn();
+    for (const response of responses) fetchMock.mockResolvedValueOnce(response);
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reports no failures when every video is returned', async () => {
+    const fetchMock = stubFetch(ok(['v0', 'v1']));
+
+    const { videos, failedCount } = await fetchVideoDetails(['v0', 'v1'], 'key');
+
+    expect(videos.map((video) => video.id)).toEqual(['v0', 'v1']);
+    expect(videos[0]).toMatchObject({ startedAt: '2026-06-10T11:00:00Z', durationMin: 60 });
+    expect(failedCount).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['one', ['v0']],
+    ['every', []],
+  ])('does not count %s missing video as a failure when the call succeeds', async (_, found) => {
+    stubFetch(ok(found));
+
+    const result = await fetchVideoDetails(['v0', 'v1'], 'key');
+
+    expect(result.videos.map((video) => video.id)).toEqual(found);
+    expect(result.failedCount).toBe(0);
+  });
+
+  it('counts every requested video when the only call fails, without retrying a 403', async () => {
+    const fetchMock = stubFetch(quotaExceeded());
+
+    expect(await fetchVideoDetails(ids(3), 'key')).toEqual({ videos: [], failedCount: 3 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts only the failed batch, and keeps the videos from the others', async () => {
+    // 120 ids = batches of 50, 50 and 20. The last one fails, so a fixed 50 would be wrong.
+    const all = ids(120);
+    const fetchMock = stubFetch(ok(all.slice(0, 50)), ok(all.slice(50, 99)), quotaExceeded());
+
+    const { videos, failedCount } = await fetchVideoDetails(all, 'key');
+
+    expect(videos).toHaveLength(99); // one of the second batch was deleted
+    expect(failedCount).toBe(20);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('carries on after a failed batch, and adds up several failures', async () => {
+    const all = ids(120);
+    stubFetch(quotaExceeded(), ok(all.slice(50, 100)), quotaExceeded());
+
+    const { videos, failedCount } = await fetchVideoDetails(all, 'key');
+
+    expect(videos.map((video) => video.id)).toEqual(all.slice(50, 100));
+    expect(failedCount).toBe(70);
+  });
+
+  it('counts a batch once, after its retries run out', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockRejectedValue(new Error('network down'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = fetchVideoDetails(ids(2), 'key');
+    await vi.runAllTimersAsync();
+
+    expect(await pending).toEqual({ videos: [], failedCount: 2 });
+    expect(fetchMock).toHaveBeenCalledTimes(5); // the first try + withRetry's 4 retries
+  });
+
+  it('does not count a batch that succeeds on a retry', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(ok(['v0']));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = fetchVideoDetails(['v0'], 'key');
+    await vi.runAllTimersAsync();
+
+    expect((await pending).failedCount).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns nothing for no ids without calling the API', async () => {
+    const fetchMock = stubFetch();
+
+    expect(await fetchVideoDetails([], 'key')).toEqual({ videos: [], failedCount: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

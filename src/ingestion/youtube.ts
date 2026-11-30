@@ -184,12 +184,27 @@ export async function listPlaylistVideoIds(
   return ids;
 }
 
-/** Hydrate video ids (in batches of 50) into `VideoDetails`. */
+export interface VideoDetailsResult {
+  videos: VideoDetails[];
+  /**
+   * How many requested ids were in batches whose `videos.list` call failed, after
+   * any retries. An id that is only missing from a successful response (deleted or
+   * private, for example) isn't a failure.
+   */
+  failedCount: number;
+}
+
+/**
+ * Hydrate video ids (in batches of 50) into `VideoDetails`. A failed batch doesn't
+ * stop the others. Its ids are added to `failedCount`, so callers can tell a failed
+ * call from videos that no longer exist (#323).
+ */
 export async function fetchVideoDetails(
   videoIds: string[],
   apiKey: string,
-): Promise<VideoDetails[]> {
-  const details: VideoDetails[] = [];
+): Promise<VideoDetailsResult> {
+  const videos: VideoDetails[] = [];
+  let failedCount = 0;
 
   for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
     let page: VideosListResponse;
@@ -205,6 +220,7 @@ export async function fetchVideoDetails(
         ),
       );
     } catch (error) {
+      failedCount += batch.length;
       console.warn(
         `videos.list failed for a batch of ${batch.length} — skipping it: ${errMessage(error)}`,
       );
@@ -215,7 +231,7 @@ export async function fetchVideoDetails(
       const id = item.id;
       const title = item.snippet?.title?.trim();
       if (!id || !title) continue;
-      details.push({
+      videos.push({
         id,
         title,
         description: item.snippet?.description ?? '',
@@ -226,7 +242,7 @@ export async function fetchVideoDetails(
     }
   }
 
-  return details;
+  return { videos, failedCount };
 }
 
 /** A video's public engagement counts. Hideable counts are `null` when absent. */
@@ -272,7 +288,7 @@ function parseCount(value: string | undefined): number | null {
  *
  * Chunking to ≤50 ids is the *caller's* job (it owns per-batch quota/threshold
  * accounting and the quota-exhaustion abort); this helper validates the bound and
- * fetches exactly one batch. Unlike `fetchVideoDetails`, which swallows a failed
+ * fetches exactly one batch. Unlike `fetchVideoDetails`, which counts a failed
  * batch and moves on, this **throws** on a failed call (via the shared `withRetry`
  * in `fetchJson`, which fails fast on a hard 429) so the sweep can categorise the
  * error — hard-quota vs. transient HTTP — and decide whether to stop.
