@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { TALENT_PICTURES } from '../src/data/talent-pictures';
+
 /**
  * Smoke journeys for the `/talents` directory (epic #222, issue #224). Like the
  * music suite, e2e stays a thin smoke layer — the exhaustive matrix lives in
@@ -14,8 +16,39 @@ import { expect, type Page, test } from '@playwright/test';
  * The URL holds the search and the branch (a GET form and `<Link>`s), so each
  * interaction is proven by the URL it produces.
  */
+
+type File = 'maxres' | 'sd' | 'hq';
+type Answer = 'ok' | 'grey' | 'blocked';
+
+const svg = (width: number, height: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`;
+
+/** Answers for every video, and returns what was requested. */
+async function servePictures(page: Page, answers: Record<File, Answer>) {
+  const requests: string[] = [];
+  await page.route('https://i.ytimg.com/**', async (route) => {
+    const url = route.request().url();
+    const file = (/(maxres|sd|hq)default/.exec(url)?.[1] ?? null) as File | null;
+    if (!file) return route.abort();
+    requests.push(url);
+    if (answers[file] === 'blocked') return route.abort();
+    const [width, height] =
+      answers[file] === 'grey' ? [120, 90] : file === 'maxres' ? [1280, 720] : [640, 480];
+    return route.fulfill({
+      status: answers[file] === 'grey' ? 404 : 200,
+      contentType: 'image/svg+xml',
+      body: svg(width, height),
+    });
+  });
+  return requests;
+}
+
+const ALL_OK: Record<File, Answer> = { maxres: 'ok', sd: 'ok', hq: 'ok' };
+
 test.describe('Talents directory', () => {
   test('renders the heading, search form, branches and pictures', async ({ page }) => {
+    // Without YouTube, every early picture would soon become a colour panel.
+    await servePictures(page, ALL_OK);
     await page.goto('/en/talents');
 
     await expect(page.getByRole('heading', { name: 'Talents', level: 1 })).toBeAttached();
@@ -78,7 +111,7 @@ test.describe('Talents directory', () => {
     }
   });
 
-  for (const width of [360, 390, 820, 1024, 1280]) {
+  for (const width of [320, 360, 390, 820, 1024, 1280]) {
     test(`fits the screen at ${width}px, with targets of at least 44px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       for (const lang of ['ja', 'en']) {
@@ -117,32 +150,6 @@ test.describe('Talents directory', () => {
 test.describe('Talents directory pictures', () => {
   const PHONE = { width: 390, height: 844 };
   const PC = { width: 1280, height: 800 };
-  type File = 'maxres' | 'sd' | 'hq';
-  type Answer = 'ok' | 'grey' | 'blocked';
-
-  const svg = (width: number, height: number) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`;
-
-  /** Answers for every video, and returns what was requested. */
-  async function servePictures(page: Page, answers: Record<File, Answer>) {
-    const requests: string[] = [];
-    await page.route('https://i.ytimg.com/**', async (route) => {
-      const url = route.request().url();
-      const file = (/(maxres|sd|hq)default/.exec(url)?.[1] ?? null) as File | null;
-      if (!file) return route.abort();
-      requests.push(url);
-      if (answers[file] === 'blocked') return route.abort();
-      const [width, height] =
-        answers[file] === 'grey' ? [120, 90] : file === 'maxres' ? [1280, 720] : [640, 480];
-      return route.fulfill({
-        status: answers[file] === 'grey' ? 404 : 200,
-        contentType: 'image/svg+xml',
-        body: svg(width, height),
-      });
-    });
-    return requests;
-  }
-
   /** Time for late or repeated requests. The network being idle once doesn't rule them out. */
   const settle = (page: Page) => page.waitForTimeout(1000);
 
@@ -267,5 +274,105 @@ test.describe('Talents directory pictures', () => {
         expect(requests.filter((url) => times.has(url)).length).toBe(before);
       });
     }
+  }
+
+  for (const size of [PHONE, PC]) {
+    test(`every crop is in the right place at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await servePictures(page, ALL_OK);
+      await page.goto('/en/talents');
+      await expect.poll(() => shown(page)).not.toBe('none');
+
+      let different = 0;
+      for (const { talentId, crop } of TALENT_PICTURES) {
+        const art = page
+          .getByTestId(`talent-card-${talentId}`)
+          .locator('[data-testid^="video-art-"]');
+        if ((await art.count()) === 0) continue;
+        // The part that shows, in pixels of the 1280x720 picture.
+        const place = await art.evaluate((box) => {
+          const frame = box.querySelector('img')?.getBoundingClientRect() as DOMRect;
+          const own = box.getBoundingClientRect();
+          return {
+            x: ((own.left - frame.left) / frame.width) * 1280,
+            y: ((own.top - frame.top) / frame.height) * 720,
+            width: (own.width / frame.width) * 1280,
+            height: (own.height / frame.height) * 720,
+          };
+        });
+        const square = size === PHONE;
+        // Within 2 of the picture's 1280x720 pixels: boxes are rounded to 1/64px.
+        const near = (actual: number, expected: number, what: string) =>
+          expect(Math.abs(actual - expected), `${talentId} ${what}`).toBeLessThan(2);
+        near(place.x, crop.x, 'x');
+        near(place.y, square ? crop.squareY : crop.y, 'y');
+        near(place.width, crop.width, 'width');
+        near(place.height, square ? crop.width : (crop.width * 4) / 3, 'height');
+        if (Math.abs(crop.squareY - crop.y) > 10) different += 1;
+      }
+      // Otherwise swapping `y` and `squareY` would go unnoticed.
+      expect(different).toBeGreaterThan(0);
+    });
+  }
+});
+
+test.describe('Talents directory focus in forced colours', () => {
+  for (const kind of ['picture', 'colour panel'] as const) {
+    test(`both lines go all the way round a card with a ${kind}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.emulateMedia({ forcedColors: 'active' });
+      const answer = kind === 'picture' ? 'ok' : 'blocked';
+      await servePictures(page, { maxres: answer, sd: answer, hq: answer });
+      await page.goto('/en/talents');
+      const card = page.getByTestId(/^talent-card-/).nth(1);
+      if (kind === 'picture') {
+        await expect
+          .poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+          .toBe(1280);
+      } else {
+        await expect(card.getByTestId('talent-colour-panel')).toBeVisible();
+      }
+
+      // From the keyboard, so `:focus-visible` applies.
+      await page
+        .getByTestId(/^talent-card-/)
+        .first()
+        .focus();
+      await page.keyboard.press('Tab');
+      await expect(card).toBeFocused();
+
+      const box = await card.boundingBox();
+      if (!box) throw new Error('no card');
+      const shot = (await page.screenshot()).toString('base64');
+      // Points along each side, 1px (the outline) and 3px (the border) from the edge.
+      const colours = await page.evaluate(
+        async ({ shot, box }) => {
+          const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+          context.drawImage(bitmap, 0, 0);
+          const at = (x: number, y: number) =>
+            context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.join();
+          return [1, 3].map((inset) => {
+            const found = new Set<string>();
+            for (let share = 0.1; share < 0.95; share += 0.1) {
+              const x = box.x + box.width * share;
+              const y = box.y + box.height * share;
+              found.add(at(x, box.y + inset));
+              found.add(at(x, box.y + box.height - inset));
+              found.add(at(box.x + inset, y));
+              found.add(at(box.x + box.width - inset, y));
+            }
+            return [...found];
+          });
+        },
+        { shot, box },
+      );
+      const [outline, border] = colours;
+      expect(outline).toHaveLength(1);
+      expect(border).toHaveLength(1);
+      expect(outline[0]).not.toBe(border[0]);
+    });
   }
 });
