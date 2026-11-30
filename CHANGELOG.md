@@ -11,6 +11,22 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **`/talents` now shows a picture of each talent** (#328): six in a row on a PC and
+  three on a phone, with each name in that talent's colour. Every crop was checked
+  by eye, and view counts never change them. The rules are in `docs/UI_SPEC.md`
+  §1.2. Debut dates, branch badges and music links are no longer on the cards.
+- **Search and branch filters on `/talents` now work with JavaScript off** (#328).
+  Before, the list never appeared. The page is now rendered on each request from
+  the cached roster, not partly prerendered. On any page where the site nav is
+  streamed in, its links now show with JavaScript off too.
+- **DEV_IS is now part of JP** (#328). ReGLOSS and FLOW GLOW count as JP on every
+  page, including the music filters, branch totals and "By branch" on song pages.
+  `/branches/dev_is` redirects to `/branches/jp`, and `?branch=dev_is` means JP.
+  The stored branch matrix on `/talents?view=activity` keeps its DEV_IS row until
+  the next nightly run. There is no migration.
+
 ### Fixed
 
 - **Known spellings of a song are now grouped as one song** (#308). Before, a

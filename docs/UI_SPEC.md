@@ -1,6 +1,6 @@
 # HoloSphere — Frontend UI & Visualization Spec
 
-_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-29 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
+_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
 
 This document specifies **how the analytics data shipped by the data pipeline epic
 ([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
@@ -69,8 +69,9 @@ analytics specs. They are not negotiable; a component that violates one is wrong
 
 ### 1.1 A talent's colours
 
-The talent page and its music view use the talent's own colours; every other page
-uses the site's. Only the colours change, never the type, layout or logo.
+The talent page and its music view use the talent's own colours. Every other page
+uses the site's, except for the names on `/talents` (§1.2). Only the colours
+change, never the type, layout or logo.
 
 - `talentTheme` works them out, and `TalentTheme` applies them to the whole
   document, including the nav. Its `<style>` is off while Next keeps the page
@@ -93,6 +94,79 @@ uses the site's. Only the colours change, never the type, layout or logo.
   even without a chip for it (`?branch=`). It keeps the search text.
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
+
+### 1.2 The talent list and its pictures
+
+`/talents` shows one picture per talent: six in a row from 1024px (3:4), four from
+640px (3:4) and three below that (square). The page is at most 1280px wide, because
+wider pictures would look blurry. Names are in the talents' own colours, made
+lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
+(`talentNameColor`). The rest of the page keeps the site's colours. The order is
+branch, generation, debut, then name. It is never a ranking.
+
+**The list** is `src/data/talent-pictures.ts`. Each entry has a talent, a video and
+a crop in pixels of its 1280×720 thumbnail. `x`, `y` and `width` set the 3:4 crop.
+The square one has the same `x` and `width`, and starts at `squareY`. Someone must
+look at both crops of every new or changed entry. The tests check only IDs,
+duplicates and bounds. We load thumbnails from i.ytimg.com and don't keep copies.
+
+**Choosing a picture.** Go through the videos in this order, and use the first that
+meets every condition, not a favourite. Within 1–4, go through that talent's own
+videos, most viewed first, then newer first. Videos with unknown views come last.
+Never compare talents' views.
+
+1. A solo original song on their own channel.
+2. A solo cover there.
+3. A song there with other people, in the same order, if the crop can show only
+   them.
+4. Another video there, such as a new outfit or an anniversary. If the site has no
+   views for these, start with the newest.
+5. The same order again, without conditions G, H and I. Record it as an exception.
+6. An official picture that shows their face, such as their channel icon. Conditions
+   G, H and I don't apply, but the others do where they can. Record it as an
+   exception. The list only takes videos, so this would need a code change.
+
+If nothing fits, leave them out of the list. Never use Shorts, and in 1–3 never use
+karaoke streams or dance covers without singing. A unit's channel isn't a
+member's own. If two people share one channel, it counts as both people's own. A
+video there is solo if its title says it is one person's version and only that
+person is in the picture. "Solo" follows the site's data, unless the title or
+picture shows that other people took part.
+
+| | Condition |
+| --- | --- |
+| A | Recognisably them as they look now, not an earlier look or another character. |
+| B | Only one face in the crop, and not the same person twice. Mascots don't count. |
+| C | In both shapes, both eyes and the mouth show, and nothing cuts off or mostly covers the face. In profile, the visible eye and the mouth show. Closed eyes are fine. With glasses or hair in front, the eyes' shape must still be clear. |
+| D | No text or logo on the face, and no cut-off title or large text. Small text at the edge may cover up to a tenth of the crop. |
+| E | The thumbnail is 1280px wide, the 3:4 crop is at least 65% of its height, and the picture isn't blurry at its real size. |
+| F | No blood, injury, crying, heavy blushing or similar. |
+| G | Forehead to chin is at least 25% of the 3:4 crop's height. If the forehead is hidden, use twice the distance from the middle of the eyes to the chin. |
+| H | In colour, so their hair or eye colour is clear: no monochrome, line art or strong tint. |
+| I | Not super-deformed (chibi). Pixel art and hand-drawn styles are fine. |
+| J | No bands, borders or margins from outside the picture, in either shape. Decoration drawn as part of the picture may stay. |
+
+**Changing a picture.** View counts never change one. Review a picture only when its
+video is no longer available or the talent's look has changed a lot. A new talent
+also needs one.
+
+**No picture.** If a talent isn't in the list, or none of a picture's files load, the
+card shows a plain gradient in their colour. It never shows a first letter, an
+outline or someone else. Finding YouTube's grey "missing" picture needs JS.
+
+**Loading.** Cards load the `lg` file straight from YouTube, without Vercel's image
+optimisation. The crops are 351–540px wide in that file, but only about half that
+in the next size down, which would look soft on high-density screens. The first 12
+load early and the rest are lazy. In total, the 74 pictures are about 7.4 MB
+(WebP, measured on 2026-11-30). Chromium downloaded 4.5–6.3 MB before any
+scrolling, because it starts lazy images well before they are on screen. With JS
+off, it downloads them all.
+
+**Without JS,** the list, search and branches still work. That is why the list isn't
+under `<Suspense>` and the page sets `unstable_instant = false`: Next needs a script
+to show what it streams. So the page isn't prerendered. The collab and activity
+views still stream, and need JS. The option is unstable, so check the JS-off tests
+in `e2e/talents-directory.spec.ts` whenever Next is upgraded.
 
 ---
 

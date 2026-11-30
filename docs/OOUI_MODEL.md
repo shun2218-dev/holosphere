@@ -1,6 +1,6 @@
 # HoloSphere — Object Model & View Matrix (OOUI)
 
-_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-29 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
+_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
 
 This document is the **canon for HoloSphere's object-oriented UI (OOUI)**. It names the
 objects the product is made of, fixes the views each object gets, and defines how a visitor
@@ -164,7 +164,7 @@ task, not an IA one. Recorded here so it is not mistaken for solved.
 **Decision: Branch has no collection view.** There are exactly three branches and the set is
 effectively fixed, so a collection view would be a page containing three links — navigation
 furniture, not a view of data. The only links to the three singles are in talents' own
-headers: the branch chips on the Talent collection filter it instead.
+headers: the branch links on the Talent collection filter it instead.
 
 A Branch single view is a *scoped composition*: its members, in roster order, and the
 branch's total streams and airtime.
@@ -242,7 +242,8 @@ Rules the graph implies:
 Gaps found while preparing v1.20.0 (there may be others):
 
 - **Rule 1:** the tags in `EngagementByTag` aren't links. Nor are the branches in
-  `BranchMatrix`, on talent cards and in a song page's "By branch" section.
+  `BranchMatrix`, in the headings on `/talents` and in a song page's "By branch"
+  section.
   A video title on a talent's page opens YouTube, but only their music page links to songs.
 - **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`. A tag page's goes
   to `/talents`, not `/tags`.
