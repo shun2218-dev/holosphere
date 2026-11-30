@@ -36,7 +36,18 @@ import { streamIngestSchema } from '../../ingest/schema';
  * Its own errors all happen BEFORE `videos.list`, and only they have the marker that
  * `failedBeforeVideosList` adds. `scripts/jobs/incremental-ingest.sh` treats any other
  * failure as a lost response, because `youtubeFailed` is unknown (#323).
+ *
+ * Its own errors and its summary always say what happened to the RSS feed (`feed`).
+ * The script never allows an unreadable feed, or an answer without this field (#325).
  */
+
+/**
+ * What happened to the channel's RSS feed. `ok` means it was read and checked, even if
+ * it has no videos. `not-read` means we didn't try, such as when the request lists the
+ * videos. Versions from before #325 don't send it, and reported a broken feed as one
+ * with no videos. Keep the values the same in `scripts/jobs/incremental-ingest.sh`.
+ */
+type FeedResult = 'ok' | 'unreadable' | 'not-read';
 
 /** Cap per request so one invocation can't run unbounded Gemini calls (the rest
  * are picked up on the next poll, since the dedup gate skips what landed). */
@@ -47,7 +58,8 @@ const POLL_MAX_VIDEOS = 12;
  * between them, so that a hanging call is reported as `youtubeFailed` (#323). There is one
  * call for at most 12 ids, which normally takes far less. The waits between its four
  * retries add up to 8.5 seconds at most. If it fails, there is nothing to send to
- * Gemini. This route doesn't set `maxDuration`, so Vercel's project setting decides
+ * Gemini. Reading the RSS feed first can take up to 15 seconds more (see
+ * `fetchChannelRssVideoIds`). This route doesn't set `maxDuration`, so Vercel's project setting decides
  * how long the rest can take. It isn't an exact cutoff: a complete, valid response
  * that is handled just before the timer runs is still used, even if slightly late.
  */
@@ -62,8 +74,12 @@ const message = (error: unknown): string =>
  * The marker tells the ingest script that the error is from this route: a gateway can
  * send the same status, or a similar `{ error }` body. Keep both sides the same.
  */
-function failedBeforeVideosList(status: number, error: string): Response {
-  return Response.json({ error, failedBefore: 'videos.list' }, { status });
+function failedBeforeVideosList(
+  status: number,
+  error: string,
+  feed: FeedResult = 'not-read',
+): Response {
+  return Response.json({ error, failedBefore: 'videos.list', feed }, { status });
 }
 
 interface PollBody {
@@ -128,7 +144,14 @@ export async function POST(request: Request): Promise<Response> {
   try {
     candidateIds = body.videoIds ?? (await fetchChannelRssVideoIds(body.channelId));
   } catch (error) {
-    return failedBeforeVideosList(502, `Could not read the channel feed: ${message(error)}`);
+    console.warn(
+      `[ingestion/poll] could not read the feed of ${body.channelId}: ${message(error)}`,
+    );
+    return failedBeforeVideosList(
+      502,
+      `Could not read the channel feed: ${message(error)}`,
+      'unreadable',
+    );
   }
 
   // Dedup gate: never re-pay Gemini for a stream we already have.
@@ -163,6 +186,12 @@ export async function POST(request: Request): Promise<Response> {
   const summary = {
     channelId: body.channelId,
     hostId,
+    feed: (body.videoIds ? 'not-read' : 'ok') satisfies FeedResult,
+    /**
+     * How many videos the feed (or the request) had, saved ones included. 0 means an
+     * empty feed, not "nothing new". The ingest script needs it, and fails if it's 0
+     * for every channel (#325).
+     */
     candidates: candidateIds.length,
     skippedExisting: candidateIds.length - freshAll.length,
     skippedQuarantined: freshAll.length - eligible.length,
