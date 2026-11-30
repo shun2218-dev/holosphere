@@ -12,7 +12,7 @@ Analytics Expansion, and UX Strategy** phase. It records:
 5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
 6. [GitHub Actions cron architecture for DB metric updates](#6-github-actions-cron-architecture-for-db-metric-updates)
 
-> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.0). The rest of
+> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.1). The rest of
 > §3–§6 is the June 2026 audit and design. Each of those sections starts with a status
 > note saying what has shipped. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
 > renamed and reworked APIs); any implementer **must** read the relevant guide in
@@ -43,8 +43,8 @@ Key configuration facts:
   directive + Partial Prerendering (PPR). The `runtime` route-segment config is
   **not allowed** under Cache Components.
 - `next.config.ts` also sends unknown URLs to a 404 (#316). An `afterFiles` rewrite
-  sends any first segment that is not a locale to `/en/missing`, if the proxy
-  didn't already redirect it (`/xx` goes to `/ja/xx`) and unless it is a real
+  sends any first segment that is not a locale or `_next` to `/en/missing`, if the
+  proxy didn't already redirect it (`/xx` goes to `/en/xx` or `/ja/xx`) and unless it is a real
   file or a route with a static path, as every API route has. A dynamic route
   outside `[lang]` would need its own exclusion. A `fallback` rewrite sends `/{lang}/…` URLs that
   match no route to `/[lang]/missing`, which shows the designed `not-found.tsx`.
