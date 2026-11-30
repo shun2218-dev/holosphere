@@ -109,10 +109,11 @@ a crop in pixels of its 1280×720 thumbnail. `x`, `y` and `width` set the 3:4 cr
 The square one has the same `x` and `width`, and starts at `squareY`. Someone must
 look at both crops of every new or changed entry. The unit tests check IDs,
 duplicates and bounds. An e2e test replaces the pictures with test ones. At 390px
-and 1280px, it checks the position and size of each card's box, and nine points
-inside it: each must show the right part of the picture, not a bar. At 1280px, it
-checks both `maxresdefault` and the barred `sddefault`. It doesn't check the rest of
-the box, such as its edges. No test can tell whether a crop is a good one. We load
+and 1280px, it checks the position and size of each card's crop in the source
+picture, and nine points inside the box: each must show the right part of the
+picture, not a bar. At 1280px, it checks both `maxresdefault` and the barred
+`sddefault`. It doesn't check where the box is on the page, or the rest of the
+box, such as its edges. No test can tell whether a crop is a good one. We load
 thumbnails from i.ytimg.com and don't keep copies.
 
 **Choosing a picture.** Go through the videos in this order, and use the first that
@@ -316,19 +317,65 @@ snapshot itself stores counts, not ids).
 | **Serves** | Persona B · tag overview (`/[lang]/tags`) |
 | **Consumes** | `analytics_snapshots['tag_engagement']` → `TagEngagementPayload` (`_associations.ts`) |
 | **Payload** | `{ metric: 'median_engagement_density', formula, minSampleSize, tags: [{ tag, medianDensity, sampleSize }] }` |
-| **Render** | Custom SVG horizontal bars (per-tag **median density**), sorted by density |
-| **Framing** | **Association, not ranking** — this ranks *tags/games*, never *talents* |
+| **Render** | Large links to each tag's page (up to 20), in the snapshot's order: the name, its **median density** and its number of streams |
+| **Framing** | **Association, not ranking** — this ranks *tags*, never *talents* |
 
-Which games/themes correlate with higher **median engagement density** across the roster.
+Which tags (games, themes and others) go with a higher **median engagement density** across the roster.
 **This is the most ranking-adjacent component, so the framing rules are strict:** it ranks
-**tags**, never **talents**; it is labelled as an **association** ("games fans engage with
-most"), never a leaderboard; each tag shows its `sampleSize` and the published
+**tags**, never **talents**; the page says it isn't a ranking of talents; each tag shows its `sampleSize` and the published
 `minSampleSize` gate so a thinly-sampled tag is visibly caveated; and density is the
 **normalized** `(likes+comments)/views`, never raw counts. **Drill-in** (a tag → the streams
 / talents carrying it) needs a **separate read** — the snapshot payload stores only the
 aggregate (`{ tag, medianDensity, sampleSize }`), not ids, exactly like the heatmap (§3.4).
 `/tags/{tag}` does this: it reads every stream (`getStreams()`) and picks out the tag in
-memory. The chart doesn't link to it yet.
+memory. Each name links there through `tagPath`, which writes a `%` as `~25`: Next
+answers an encoded `%` with a 500 before the page runs. The heading uses the real
+number of tags. From `md`, the numbers are below each name. On phones they are to its
+right, or below it under 360px. Streams only count here if their views, likes and comments
+are all known, so the numbers can be lower than on the tag's own page. The note says so.
+
+Nothing guarantees that a tag isn't a talent's name. The ingest prompt asks for no
+names, but the code only removes a tag that exactly matches a participant's id.
+
+**The chart on `/tags`** (`GameCategoryTrends`, `grouped`) puts the ten categories in
+five groups when the page renders (`groupCategoryTrends`). The stored snapshot and the
+totals don't change. From bottom to top: game `#8FE3FF`, chatting `#4FA3D9`, singing
+`#C9B6FF`, Shorts `#6E6BD6`, and everything else `#3A4766`. The legend, the details and
+the hidden table run from top to bottom. The chart and its legend leave out a group with
+nothing to show for the chosen numbers.
+
+- The fills are too close to each other, and "everything else" is only 2.0:1 against the
+  page. So a dark line separates bands (at least 3:1 against one of its two sides), and
+  a light one goes around "everything else" (at least 3:1 against the page and against
+  it). Every legend swatch has the light outline.
+- Lines are 1.5px. With more than 200 points (nine years of weeks), they are 0.5px below
+  `md` and 1px below `lg`, or they would hide the thin bands.
+- The chart never scrolls sideways. Its text is HTML, so it keeps its size, and year
+  labels that would overlap are left out.
+- Mouse, touch and pen users point at, tap or drag across the chart for a point's numbers.
+  An invisible slider does the same for keyboards and screen readers: its value is the
+  date, the total and every category that isn't zero. Escape closes the details.
+- Buttons are at least 44px, and a check mark shows the selected one.
+
+The talent page uses the same chart with all ten categories, their own colours and no
+outline (their contrast is #306). The buttons, layout, slider and translations are shared.
+
+**A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is large, and the newest
+video's picture is the backdrop, as on `/music`.
+
+- **Videos:** the newest 24. The first three are large (or a 2×2 for four videos, two
+  columns for two, and the text beside the picture from `sm` for one). The rest are rows
+  with a 148px picture on phones, then three columns from `md` and four from `lg`. The
+  last card takes the rest of its row, with its text beside the picture, so no cell is
+  empty. The first two pictures load early and the rest are lazy. Below `sm`, the large
+  ones start with `sddefault` and the small ones with `mqdefault`. An unknown length
+  shows as "—".
+- **Talents:** in debut order (`getTalents()`), **never by count**. The counts are only
+  information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
+- Links to talents are at least 44px high. A host who isn't in the roster is plain
+  text. With no known talents, the count and the section are left out, so it
+  never says 0.
+- The loading placeholder has no links: the real page would replace them and lose focus.
 
 ### 3.6 Growth & trend charts (rich) — Persona B
 
@@ -353,7 +400,8 @@ week / what changed".
 | Word Cloud | A | Talent Detail | `talent_terms` | Custom SVG (+ table fallback) |
 | Growth sparkline | A | Talent Detail | `talent_growth` | Custom SVG |
 | Activity Heatmap | B | `/talents?view=activity` | `analytics_snapshots['activity_heatmap']` | Custom SVG 7×24 |
-| Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Custom SVG bars |
+| Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Links |
+| Category trends | B | `/tags`, Talent Detail | `analytics_snapshots['category_trends']`; on Talent Detail, the talent's own streams | Custom SVG stacked areas |
 | Growth/trend (rich) | B | Talent Detail (1024px and wider) | `talent_growth` | **Recharts** (dynamic) |
 
 ---
@@ -433,8 +481,8 @@ Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`)
 ## 6. Phasing & child issues
 
 > **The original plan.** Its `/analytics` boards are now on `/talents?view=activity` and
-> `/tags`, and growth data comes from `talent_growth`. The planned links from the heatmap
-> and the engagement chart don't exist yet.
+> `/tags`, and growth data comes from `talent_growth`. The tags link to their own pages.
+> The planned links from the heatmap don't exist yet.
 
 Each phase ships as its own granular branch/PR referencing `Part of #75` (per
 `WORKFLOW_RULES.md` §1.3). Phases are ordered to deliver Persona A's high-frequency mobile
@@ -464,7 +512,7 @@ Each child issue:
 
 | # | Risk / question | Disposition |
 | --- | --- | --- |
-| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, never talents; labelled an *association*; shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
+| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, and says it isn't a ranking of talents (but a tag can be a talent's name, §3.5); shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
 | R2 | **Recharts bundle reaching Persona A's mobile page** | `next/dynamic`, desktop-only routes, per-route code-split; verified in each child PR. A lighter lib may substitute. |
 | R3 | **`video_stats_history` whole-table derivation on render** | Forbidden — pages read the nightly `talent_growth` table instead (`ARCHITECTURE.md` §4.5.1). |
 | R4 | **Word-cloud a11y / mobile** | Binding §3.4 contract: table fallback, `prefers-reduced-motion`, mobile degradation. |

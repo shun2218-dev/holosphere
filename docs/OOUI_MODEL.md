@@ -177,7 +177,7 @@ branch's total streams and airtime.
 | Single | — | `/{lang}/tags/{tag}` | ✅ |
 
 A Tag single view lists recent Videos carrying it and the Talents who stream it. A talent's
-top games (`topGames`) link to it. `EngagementByTag` should too (A-6), but doesn't yet.
+top games (`topGames`) and the tags on `/tags` (`EngagementByTag`) link to it.
 **Not** `WordCloud`: those are terms extracted from stream titles, not tags, so most of them have no tag view to reach.
 
 **Revised in Phase 4: Tag does get a collection view.** The original decision here was that
@@ -220,10 +220,10 @@ is a defect. Known gaps are listed after the rules.
   │ /{branch}│ │              │
   └────┬─────┘ └──────┬───────┘
        │              │
-       └──────────────┴────────► back to Talents, or to one Talent
-                                 (a Tag's videos open on YouTube)
+       └──────────────┴────────► one Talent. A Branch also goes back to
+                                 Talents (a Tag's videos open on YouTube)
 
-  Home ──► Tags (/tags), which has no links to single tags yet
+  Home ──► Tags (/tags) ◄──► Tag (/tags/{tag})
 ```
 
 Rules the graph implies:
@@ -241,12 +241,10 @@ Rules the graph implies:
 
 Gaps found while preparing v1.20.0 (there may be others):
 
-- **Rule 1:** the tags in `EngagementByTag` aren't links. Nor are the branches in
-  `BranchMatrix`, in the headings on `/talents` and in a song page's "By branch"
-  section.
+- **Rule 1:** the branches in `BranchMatrix`, in the headings on `/talents` and in a song
+  page's "By branch" section aren't links.
   A video title on a talent's page opens YouTube, but only their music page links to songs.
-- **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`. A tag page's goes
-  to `/talents`, not `/tags`.
+- **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`.
 
 ---
 
