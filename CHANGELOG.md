@@ -75,6 +75,16 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **A description's profile links no longer turn generation-mates into participants**
+  (#336). Many descriptions list the SNS links of the host's generation, and Gemini
+  read those names as people in the stream. The poll and the backfill now remove a
+  generation-mate who is only in such a list (`src/ingestion/_generation-links.ts`).
+  Anyone who may be mentioned elsewhere stays, and so does everyone when a guest
+  heading applies to the list, or the title suggests a collab or names the group. When unsure, the
+  rule keeps people, so some wrong participants will remain. The Gemini prompt says
+  the same, but the rule doesn't depend on it. Manual overrides and `POST /api/ingest`
+  don't use the rule. **This only affects streams ingested after it's live. Existing
+  rows don't change.** There is no migration.
 - **The list on `/tags` leaves out tags known to be talents' names** (#335). `Anya` was
   in it, and all five of its streams were Anya Melfissa's. Full names in the roster are
   left out too, except `Roboco`, which is also a manga character. Other short names stay

@@ -26,6 +26,9 @@
  * Ambiguous titles (no name match, casual nicknames) are left untouched by
  * design: under-repair is acceptable, false repair is not.
  *
+ * It only reads titles. `_generation-links.ts` removes generation-mates who are
+ * only in a description's profile links (#336).
+ *
  * Pure and dependency-free so the ingestion paths, the repair script, and unit
  * tests all share one source of truth.
  */

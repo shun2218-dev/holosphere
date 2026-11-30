@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { LinkBlockTalent } from './_generation-links';
 import { buildStreamCandidate } from './candidate';
+import { buildOverrideCandidate } from './override';
 import type { VideoDetails } from './youtube';
 
 const video: VideoDetails = {
@@ -60,5 +62,62 @@ describe('buildStreamCandidate', () => {
       durationMin: 90,
       tags: ['game', 'Minecraft'],
     });
+  });
+});
+
+// Invented names and links. See `_generation-links.test.ts` for the rule itself.
+describe('buildStreamCandidate: generation-mates in profile links (#336)', () => {
+  const roster: LinkBlockTalent[] = [
+    { id: 'host', name: 'Wendra Hollis', generation: 'id_gen3' },
+    { id: 'lumi', name: 'Lumira Tesk', generation: 'id_gen3' },
+    { id: 'quen', name: 'Quenby Orso', generation: 'id_gen3' },
+  ];
+  const ids = new Set(roster.map(({ id }) => id));
+  const names = (id: string) => roster.filter((t) => t.id === id).map((t) => t.name);
+  const links = '\n• Twitter:   / abcxyz\n• Instagram:   / abcxyz\n';
+  const block = `【Lumira Tesk】${links}【Quenby Orso】${links}`;
+  const meta = { participantIds: ['host', 'lumi', 'quen'], tags: ['game'] };
+  const build = (
+    description: string,
+    { title = 'A quiet morning', omitted = false, withRoster = true } = {},
+  ) =>
+    buildStreamCandidate(
+      { ...video, title, description },
+      'host',
+      { ...meta, descriptionOmitted: omitted },
+      ids,
+      names,
+      roster.map(({ name }) => name),
+      withRoster ? roster : undefined,
+    );
+
+  it('removes them, recomputes kind, and keeps the description', () => {
+    const stream = build(block);
+    expect(stream).toMatchObject({ participantIds: ['host'], kind: 'solo', description: block });
+  });
+
+  it('stays a collab when someone has evidence', () => {
+    const stream = build(`fishing, @lumiratesk\n${block}`);
+    expect(stream).toMatchObject({ participantIds: ['host', 'lumi'], kind: 'collab' });
+  });
+
+  it('reads the description past the 4,000 characters in the prompt', () => {
+    const stream = build(`${block}${'z\n'.repeat(4000)}@lumiratesk`);
+    expect(stream.participantIds).toEqual(['host', 'lumi']);
+  });
+
+  it('still applies the title filter', () => {
+    const stream = build('', { title: 'Some Song by Lumira Tesk 踊ってみた' });
+    expect(stream.participantIds).toEqual(['host', 'quen']);
+  });
+
+  it('does nothing when Gemini did not see the description', () => {
+    expect(build(block, { omitted: true }).participantIds).toEqual(meta.participantIds);
+  });
+
+  it('does nothing without a roster, so manual overrides never use it', () => {
+    expect(build(block, { withRoster: false }).participantIds).toEqual(meta.participantIds);
+    const override = buildOverrideCandidate({ ...video, description: block }, 'host', [], ids);
+    expect(override.participantIds).toEqual(['host']);
   });
 });

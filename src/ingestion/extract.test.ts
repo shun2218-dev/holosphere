@@ -74,6 +74,12 @@ describe('buildExtractionPrompt', () => {
     expect(prompt).toContain('omit the sub-tag');
   });
 
+  it("says that other talents' profile links do not make them participants (#336)", () => {
+    expect(prompt).toContain("Links to other talents' profiles or social media");
+    expect(prompt).toContain('do NOT make them participants');
+    expect(prompt).toContain('guest/ゲスト/出演 heading');
+  });
+
   it('caps an over-long description', () => {
     const long = buildExtractionPrompt(
       { title: 't', description: 'x'.repeat(10_000), durationMin: 1 },
@@ -147,7 +153,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
 
     const result = await extractStreamMetadata(video, 'pekora', roster, opts);
 
-    expect(result).toEqual({ participantIds: ['x'], tags: ['other'] });
+    expect(result).toEqual({ participantIds: ['x'], tags: ['other'], descriptionOmitted: true });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     // First request carried the description; the title-only retry must not.
     const firstBody = String(fetchMock.mock.calls[0]?.[1]?.body);
@@ -204,7 +210,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
 
     const result = await extractStreamMetadata(video, 'pekora', roster, opts);
 
-    expect(result).toEqual({ participantIds: ['x'], tags: ['other'] });
+    expect(result).toEqual({ participantIds: ['x'], tags: ['other'], descriptionOmitted: true });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1]?.[1]?.body)).not.toContain(DESCRIPTION);
   });

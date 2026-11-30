@@ -27,7 +27,7 @@ missing.
 | --- | --- | --- |
 | Channel registry | `GET /api/ingestion/channels` | Returns every rostered talent that has a `youtube_channel_id` (~73 channels), each with an RSS URL. Bearer-authed with `INGEST_API_KEY`. |
 | Per-channel poll | `POST /api/ingestion/poll` | For ONE channel: read RSS (latest ~15) → dedup vs DB → hydrate via `videos.list` → Gemini extract → validate → upsert → `revalidateTag(STREAMS_TAG)`. Capped at `POLL_MAX_VIDEOS = 12` per call. |
-| Shared core | `src/ingestion/*` | `extract.ts`, `youtube.ts`, `retry.ts`, `candidate.ts` — reused by **both** the backfill CLI and the poll endpoint, so the prompt/logic can never drift. |
+| Shared core | `src/ingestion/*` | `extract.ts`, `youtube.ts`, `retry.ts`, `candidate.ts` — reused by **both** the backfill CLI and the poll endpoint, so the prompt/logic can never drift. `candidate.ts` also applies two fixed rules that remove people Gemini wrongly named: `_decollab.ts` (original artists named in a cover's title) and `_generation-links.ts` (generation-mates who are only in a description's profile links, #336). When unsure, both keep the person. Manual overrides and `POST /api/ingest` don't use them. |
 | Scheduler (DEV ONLY) | `n8n/incremental-poll.workflow.json` | `active: false`. Every 30 min: GET channels → split → POST poll per channel. Points at `host.docker.internal:3000` — i.e. a **local Docker** n8n, not a deployed scheduler. |
 | Auth | `src/ingestion/auth.ts` | Constant-time Bearer check against `INGEST_API_KEY`; fails closed when unset. |
 
