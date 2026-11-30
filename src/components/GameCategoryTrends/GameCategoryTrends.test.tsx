@@ -744,6 +744,36 @@ describe('one point’s numbers', () => {
     expect(slider()).toHaveValue('1');
   });
 
+  it('ends a press when focus moves on, even if something else stops the event', () => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', 'touch', 100);
+    const stop = vi.fn((event: Event) => event.stopPropagation());
+    document.body.addEventListener('focusin', stop);
+    act(() => screen.getByTestId('trends-metric-streams').focus());
+    document.body.removeEventListener('focusin', stop);
+    expect(stop).toHaveBeenCalled();
+    expect(details()).toBeNull();
+    finish(chart, 'touch', 'pointerup');
+    expect(details()).toBeNull();
+  });
+
+  it('opens again when focus comes back to the slider with the window', () => {
+    showGroups();
+    tap(overlay(), 100);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(details()).toBeNull();
+    // The slider stays the active element in a window without focus.
+    fireEvent.blur(slider());
+    fireEvent.blur(window);
+    expect(details()).toBeNull();
+    fireEvent.focus(window);
+    fireEvent.focus(slider());
+    expect(details()).toHaveTextContent('2024年2月');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(details()).toBeNull();
+  });
+
   it('gets its focus back when the press that took it is cancelled', () => {
     showGroups();
     const chart = overlay();

@@ -370,8 +370,10 @@ nothing to show for the chosen numbers.
   date, the total and every category that isn't zero. Escape closes the details, even
   when they were opened by hovering. They also close when a mouse or pen leaves, but
   stay after a click or tap, while the slider has focus. They close when the window
-  loses focus, and when the chart goes away, so they're closed when it comes back: with
-  nothing to draw, or on a page that Next.js hides and shows again.
+  loses focus. If the slider was focused, coming back to the window focuses it again,
+  which opens them even if Escape had closed them. They also close when the chart goes
+  away, so they're closed when it comes back: with nothing to draw, or on a page that
+  Next.js hides and shows again.
 - Scrolling the page and pinching to zoom can start on the chart, and neither changes
   its point. Any other action during a press ends it, even while the details are closed:
   Escape, another period or metric, moving the slider, moving focus, the window losing
