@@ -437,7 +437,10 @@ describe('POST /api/ingestion/poll — generation-mates in profile links (#336)'
     const links = '\n• Twitter:   / abcxyz\n• Instagram:   / abcxyz\n';
     const description = `【ルミラ・テスク】${links}【Quenby Orso】${links}`;
     h.fetchRss.mockResolvedValue(['vid-links']);
-    h.fetchDetails.mockResolvedValue([{ ...makeVideo('vid-links'), description }]);
+    h.fetchDetails.mockResolvedValue({
+      videos: [{ ...makeVideo('vid-links'), description }],
+      failedCount: 0,
+    });
     h.extract.mockResolvedValue({ participantIds: ['host', 'lumi', 'quen'], tags: ['game'] });
 
     await POST(makeRequest({ channelId: CHANNEL }));
