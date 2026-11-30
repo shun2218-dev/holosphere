@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   channelRssUrl,
+  fetchChannelRssVideoIds,
   fetchChannelStats,
   fetchVideoDetails,
   fetchVideoStats,
   isoDurationToMinutes,
   listPlaylistVideoIds,
+  parseChannelFeed,
   parseRssVideoIds,
 } from './youtube';
 
@@ -28,6 +30,186 @@ describe('parseRssVideoIds', () => {
 
   it('returns [] when there are no entries', () => {
     expect(parseRssVideoIds('<feed></feed>')).toEqual([]);
+  });
+});
+
+// The shape follows Google's push notification example and the fields that public
+// parsers read. These are made up, not copies of real feeds (#325).
+const FEED_CHANNEL = 'UCabcdefghijklmnopqrst-_';
+const OTHER_CHANNEL = 'UCzzzzzzzzzzzzzzzzzzzzzz';
+const entryXml = (id: string, channel = FEED_CHANNEL, text = '') =>
+  `<entry><id>yt:video:${id}</id><yt:videoId>${id}</yt:videoId><yt:channelId>${channel}</yt:channelId><title>${text}</title></entry>`;
+const selfLink = (channel: string) =>
+  `<link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=${channel}"/>`;
+const authorXml = (channel: string) =>
+  `<author><name>Name</name><uri>https://www.youtube.com/channel/${channel}</uri></author>`;
+const feedXml = (...parts: string[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">${parts.join('\n')}</feed>\n`;
+const header = `${selfLink(FEED_CHANNEL)}<id>yt:channel:${FEED_CHANNEL}</id><yt:channelId>${FEED_CHANNEL}</yt:channelId><title>Name</title>${authorXml(FEED_CHANNEL)}`;
+const goodFeed = feedXml(header, entryXml('v1'), entryXml('v2'));
+
+describe('parseChannelFeed (#325)', () => {
+  it('returns the ids in feed order', () => {
+    expect(parseChannelFeed(goodFeed, FEED_CHANNEL)).toEqual(['v1', 'v2']);
+  });
+
+  // None of these differences mean that videos are missing.
+  it.each([
+    [
+      'ids without the UC prefix',
+      feedXml(
+        `<id>yt:channel:${FEED_CHANNEL.slice(2)}</id><yt:channelId>${FEED_CHANNEL.slice(2)}</yt:channelId>`,
+        entryXml('v1', OTHER_CHANNEL),
+      ),
+    ],
+    [
+      'an empty channel id, with the id in the author link',
+      feedXml(
+        '<yt:channelId></yt:channelId>',
+        authorXml(FEED_CHANNEL),
+        entryXml('v1', OTHER_CHANNEL),
+      ),
+    ],
+    ['only a self link before its entries', feedXml(selfLink(FEED_CHANNEL), entryXml('v1'))],
+    ['an entry from another channel (a collab)', feedXml(header, entryXml('v1', OTHER_CHANNEL))],
+    [
+      'a comment, no declaration, and single quotes',
+      `<!-- x -->\n<feed xmlns='a'>${header}${entryXml('v1')}</feed >\n<!-- y -->`,
+    ],
+    ['its header after the entries', feedXml(entryXml('v1'), header)],
+    [
+      'escaped tags in a title',
+      feedXml(header, entryXml('v1', FEED_CHANNEL, '&lt;/feed&gt; &lt;entry&gt;')),
+    ],
+  ])('accepts a feed with %s', (_, xml) => {
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual(['v1']);
+  });
+
+  it.each([
+    ['a full header', feedXml(header)],
+    ['only a self link', feedXml(selfLink(FEED_CHANNEL))],
+  ])('accepts a feed for the channel with no videos and %s', (_, xml) => {
+    expect(parseChannelFeed(xml, FEED_CHANNEL)).toEqual([]);
+  });
+
+  const secondEntry = goodFeed.indexOf('<entry>', goodFeed.indexOf('</entry>'));
+  it.each([
+    ['nothing', ''],
+    ['an error or consent page', `<!DOCTYPE html><html><body>${FEED_CHANNEL}</body></html>`],
+    ['a page with a feed inside', `<html>${goodFeed}</html>`],
+    ['a page in front of a feed', `<p>Error</p>${goodFeed}`],
+    ['JSON', '{"error":"x"}'],
+    ['an RSS 2.0 feed', `<rss><channel>${header}</channel></rss>`],
+    ['a feed cut off after its header', goodFeed.slice(0, goodFeed.indexOf('<entry>'))],
+    ['a feed cut off between entries', goodFeed.slice(0, secondEntry)],
+    ['a feed cut off inside an entry', goodFeed.slice(0, secondEntry + 30)],
+    ['a feed cut off in its last tag', goodFeed.trimEnd().slice(0, -1)],
+    ['a feed followed by a page', `${goodFeed}<html></html>`],
+    ['an entry that never ends', feedXml(header, '<entry>', entryXml('v1'))],
+    ['an entry without a video id', feedXml(header, entryXml('v1'), '<entry><id>x</id></entry>')],
+    [
+      'an entry with an empty video id',
+      feedXml(header, '<entry><yt:videoId></yt:videoId></entry>'),
+    ],
+    ['no channel', feedXml('<title>Name</title>')],
+    [
+      "another channel's feed that mentions this one in a title",
+      feedXml(
+        header.replaceAll(FEED_CHANNEL, OTHER_CHANNEL),
+        entryXml('v1', OTHER_CHANNEL, `https://www.youtube.com/channel/${FEED_CHANNEL}`),
+      ),
+    ],
+    [
+      "another channel's feed with one shared video, and a self link for this one",
+      feedXml(
+        selfLink(FEED_CHANNEL),
+        authorXml(OTHER_CHANNEL),
+        entryXml('v1'),
+        entryXml('v2', OTHER_CHANNEL),
+      ),
+    ],
+    ["another channel's empty feed", feedXml(header.replaceAll(FEED_CHANNEL, OTHER_CHANNEL))],
+  ])('rejects %s', (_, xml) => {
+    expect(() => parseChannelFeed(xml, FEED_CHANNEL)).toThrow(/feed/);
+  });
+});
+
+describe('fetchChannelRssVideoIds (#325)', () => {
+  const never = () => new Promise<never>(() => {});
+  const ok = (text = goodFeed) => ({ ok: true, text: async () => text });
+  const httpError = (status: number) => ({ ok: false, status, statusText: 'x' });
+
+  /** Run it to the end, and say how long it took and what it left behind. */
+  async function read(fetchMock: ReturnType<typeof vi.fn>) {
+    vi.stubGlobal('fetch', fetchMock);
+    const start = Date.now();
+    let ms = -1;
+    let timers = -1;
+    const settled = fetchChannelRssVideoIds(FEED_CHANNEL)
+      .then(
+        (ids) => ({ ids, error: undefined }),
+        (error: Error) => ({ ids: undefined, error: error.message }),
+      )
+      .finally(() => {
+        ms = Date.now() - start;
+        timers = vi.getTimerCount();
+      });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ms).toBeGreaterThanOrEqual(0); // It finished.
+    return { ...(await settled), ms, timers, tries: fetchMock.mock.calls.length };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reads a good feed once', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok());
+    expect(await read(fetchMock)).toMatchObject({ ids: ['v1', 'v2'], tries: 1, timers: 0 });
+    expect(fetchMock.mock.calls[0][0]).toBe(channelRssUrl(FEED_CHANNEL));
+  });
+
+  // Active channels are reported to get 404s now and then.
+  it.each([
+    ['a 404', async () => httpError(404)],
+    ['a 500', async () => httpError(500)],
+    ['a network error', async () => Promise.reject(new Error('network down'))],
+    ['a broken feed', async () => ok('<html></html>')],
+    ['no response', never],
+    ['a body that never finishes', async () => ({ ok: true, text: never })],
+  ])('recovers when one try gets %s', async (_, respond) => {
+    const fetchMock = vi.fn().mockImplementationOnce(respond).mockResolvedValue(ok());
+    expect(await read(fetchMock)).toMatchObject({ ids: ['v1', 'v2'], tries: 2, timers: 0 });
+  });
+
+  it.each([
+    ['a 404', 3, async () => httpError(404)],
+    ['a 503', 3, async () => httpError(503)],
+    ['a 403', 1, async () => httpError(403)],
+    ['a 429', 1, async () => httpError(429)],
+    ['a broken feed', 3, async () => ok('<html></html>')],
+  ])('gives up on %s after %i tries', async (_, tries, respond) => {
+    const result = await read(vi.fn().mockImplementation(respond));
+    expect(result).toMatchObject({ tries, timers: 0, error: expect.any(String) });
+    expect(result.ms).toBeLessThan(2_500);
+  });
+
+  it.each([
+    ['there is no response', never],
+    ['the body never finishes', async () => ({ ok: true, text: never })],
+  ])('gives up after 15 seconds in total when %s', async (_, respond) => {
+    const fetchMock = vi.fn().mockImplementation(respond);
+    const result = await read(fetchMock);
+    expect(result).toMatchObject({ tries: 3, timers: 0, error: 'gave up after 15000ms' });
+    expect(result.ms).toBe(15_000);
+    for (const [, init] of fetchMock.mock.calls) expect(init.signal.aborted).toBe(true);
   });
 });
 

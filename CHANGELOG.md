@@ -40,6 +40,20 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **Incremental ingest no longer succeeds on AWS when an RSS feed can't be read**
+  (#325). Before, up to four channels could fail, and an error page counted as no
+  new videos. Now one unreadable feed fails the job, after every channel has been
+  tried. So does a run where no feed has any videos, even if some polls failed.
+  One empty feed is fine, and so is a run with nothing new. The site tries each
+  feed up to 3 times, for up to 5 seconds each and 15 seconds in total. Unlike the
+  API calls, it also retries a 404. It rejects pages that aren't feeds, feeds that
+  are cut off, entries without a video ID, and other channels' feeds.
+  `POST /api/ingestion/poll` now always says what happened to the feed (`feed`).
+  The script needs that and `candidates`, so it fails with older versions of the
+  site. Error texts and status codes haven't changed, and there are no extra
+  YouTube Data API calls. The GitHub workflow hasn't changed, so it doesn't check
+  any of this. **Incremental ingest's AWS schedule must stay off until this is
+  live.** Its test run still only waits for #308 and #323.
 - **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
   video details** (#323). `POST /api/ingestion/poll` now always returns
   `youtubeFailed`: how many new videos were in `videos.list` calls that failed, or
@@ -49,7 +63,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   `scripts/jobs/incremental-ingest.sh` fails if the count is 1 or more, or if it's
   missing. It also fails if even one poll response is lost, such as when Vercel
   ends the request, because the count is then unknown. Errors the route reports
-  itself, such as an unreadable RSS feed, keep their limit of five. They now have a
+  itself, such as an unregistered channel, keep their limit of five (RSS feeds
+  don't, see #325). They now have a
   marker (`failedBefore`), with the same text and status. An HTTP error without it,
   such as a gateway's, counts as lost. There are no
   extra API calls. Which errors are retried hasn't changed: 5xx, network and

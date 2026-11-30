@@ -287,7 +287,11 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     const res = await POST(request());
 
     expect(res.status).toBe(status);
-    expect(await res.json()).toEqual({ error, failedBefore: 'videos.list' });
+    expect(await res.json()).toEqual({
+      error,
+      failedBefore: 'videos.list',
+      feed: status === 502 ? 'unreadable' : 'not-read',
+    });
     expect(h.fetchDetails).not.toHaveBeenCalled();
   });
 
@@ -300,6 +304,38 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     // Uncaught, so Next.js answers without the marker.
     h.fetchDetails.mockRejectedValueOnce(new Error('unexpected'));
     await expect(POST(makeRequest({ channelId: CHANNEL }))).rejects.toThrow('unexpected');
+  });
+
+  // The ingest script needs both fields (#325). Older versions of the site don't send
+  // `feed`, and sent 0 candidates for a feed they couldn't understand.
+  it.each([
+    ['already saved videos only', ['vid-landed'], 1],
+    ['no videos', [], 0],
+  ])('says that it read the feed, and how many videos it had: %s', async (_, ids, candidates) => {
+    h.fetchRss.mockResolvedValue(ids);
+    h.state.existingRows = [{ id: 'vid-landed' }];
+
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ feed: 'ok', candidates, ingested: 0 });
+  });
+
+  it('says that it did not read the feed when the request lists the videos', async () => {
+    const res = await POST(makeRequest({ channelId: CHANNEL, videoIds: ['vid-1'] }));
+
+    expect(await res.json()).toMatchObject({ feed: 'not-read', candidates: 1, ingested: 1 });
+    expect(h.fetchRss).not.toHaveBeenCalled();
+  });
+
+  it('logs why it could not read a feed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.fetchRss.mockRejectedValue(new Error('RSS HTTP 404'));
+    await POST(makeRequest({ channelId: CHANNEL }));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`${CHANNEL}.*RSS HTTP 404`)),
+    );
+    warn.mockRestore();
   });
 
   it('includes the count even when there is nothing new to fetch', async () => {

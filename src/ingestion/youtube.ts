@@ -6,7 +6,7 @@
  * Free of `server-only`/`@/db/client` so it runs in the Next.js server graph and
  * in standalone Node scripts (tsx) alike.
  */
-import { HttpError, withRetry } from './retry';
+import { HttpError, isRetryableError, untilAborted, withRetry } from './retry';
 
 const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
 /** YouTube caps `id`/`maxResults` batch endpoints at 50 items per call. */
@@ -222,13 +222,15 @@ export async function fetchVideoDetails(
 ): Promise<VideoDetailsResult> {
   if (timeoutMs === undefined) return fetchVideoBatches(videoIds, apiKey);
 
+  return withTimeLimit(timeoutMs, (signal) => fetchVideoBatches(videoIds, apiKey, signal));
+}
+
+/** Run `work` with a signal that aborts after `ms`, and clear the timer at the end. */
+async function withTimeLimit<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(new Error(`gave up after ${timeoutMs}ms`)),
-    timeoutMs,
-  );
+  const timer = setTimeout(() => controller.abort(new Error(`gave up after ${ms}ms`)), ms);
   try {
-    return await fetchVideoBatches(videoIds, apiKey, controller.signal);
+    return await work(controller.signal);
   } finally {
     clearTimeout(timer);
   }
@@ -464,11 +466,89 @@ export function parseRssVideoIds(xml: string): string[] {
   return ids;
 }
 
-/** Fetch a channel's latest upload ids from its public RSS feed (no API key). */
-export async function fetchChannelRssVideoIds(channelId: string): Promise<string[]> {
-  const res = await fetch(channelRssUrl(channelId));
-  if (!res.ok) {
-    throw new Error(`RSS HTTP ${res.status} ${res.statusText} for channel "${channelId}"`);
+/**
+ * Check that `xml` is this channel's whole feed, and return its video ids. Throws if
+ * it isn't, so that it can't pass as "no videos" (#325): an error or consent page, a
+ * response that was cut off, a changed format, or another channel's feed. A feed
+ * with no entries is fine.
+ *
+ * This isn't an XML parser. YouTube doesn't document this feed, so it only checks
+ * what finding every video depends on, and accepts harmless differences. For
+ * example, public parsers have seen channel ids that are empty or have no `UC`.
+ */
+export function parseChannelFeed(xml: string, channelId: string): string[] {
+  // The first tag (not a declaration or comment) and the last closing tag.
+  const firstTag = /<([A-Za-z_][\w:.-]*)/.exec(xml)?.[1];
+  if (firstTag !== 'feed' || !/^<\/feed\s*>/.test(xml.slice(xml.lastIndexOf('</')))) {
+    throw new Error('the response is not a complete feed');
   }
-  return parseRssVideoIds(await res.text());
+
+  const entries = xml.match(/<entry[\s>][\s\S]*?<\/entry\s*>/g) ?? [];
+  const started = xml.match(/<entry[\s/>]/g)?.length ?? 0;
+  if (entries.length !== started || entries.some((e) => parseRssVideoIds(e).length === 0)) {
+    throw new Error('the feed has an entry that is cut off or has no video id');
+  }
+
+  // Only the feed's own fields count. Entries can link to other channels, and a
+  // collab can belong to one. Any field will do, because some may be empty.
+  const bareId = channelId.replace(/^UC(?=[\w-]{22}$)/, '');
+  const isChannel = (id: string | undefined) => id === channelId || id === bareId;
+  const header = entries.reduce((rest, entry) => rest.replace(entry, ''), xml);
+  const names = (text: string) => (text.match(/[\w-]+/g) ?? []).some(isChannel);
+  // The self link may only repeat the requested URL, so it's the last resort.
+  const named =
+    names(header.replace(/<link\s[^>]*rel=["']self["'][^>]*>/g, '')) ||
+    (entries.length > 0
+      ? entries.every((e) => isChannel(/<yt:channelId>\s*([\w-]+)/.exec(e)?.[1]))
+      : names(header));
+  if (!named) throw new Error(`the feed is not for channel "${channelId}"`);
+
+  return parseRssVideoIds(xml);
+}
+
+/**
+ * Limits for reading one feed, including its body (#325). Each try has its own limit,
+ * so one that hangs is retried. The total covers all three tries and the waits. If
+ * the first two hang, the third still has at least 3 seconds. With about 73 channels,
+ * the ingest job could still try them all in about 18 of its 30 minutes, even if every
+ * feed hung.
+ */
+const RSS_TRY_TIMEOUT_MS = 5_000;
+const RSS_TIMEOUT_MS = 15_000;
+const RSS_RETRIES = 2;
+
+/**
+ * Fetch a channel's latest upload ids from its public RSS feed (no API key). Throws
+ * if the feed still can't be read, or isn't valid, after the retries. The poll route
+ * is the only caller.
+ */
+export function fetchChannelRssVideoIds(channelId: string): Promise<string[]> {
+  const read = async (signal: AbortSignal) => {
+    const res = await fetch(channelRssUrl(channelId), { signal });
+    if (!res.ok) {
+      throw new HttpError(
+        res.status,
+        `RSS HTTP ${res.status} ${res.statusText} for channel "${channelId}"`,
+      );
+    }
+    return parseChannelFeed(await res.text(), channelId);
+  };
+
+  return withTimeLimit(RSS_TIMEOUT_MS, (total) =>
+    withRetry(
+      () =>
+        withTimeLimit(RSS_TRY_TIMEOUT_MS, (perTry) => {
+          const signal = AbortSignal.any([total, perTry]);
+          return untilAborted(read(signal), signal);
+        }),
+      {
+        retries: RSS_RETRIES,
+        label: 'rss',
+        signal: total,
+        // Active channels are reported to get a 404 now and then.
+        isRetryable: (error) =>
+          (error instanceof HttpError && error.status === 404) || isRetryableError(error),
+      },
+    ),
+  );
 }

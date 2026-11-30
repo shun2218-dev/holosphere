@@ -224,7 +224,8 @@ and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
 CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
 schedule is off by default, and **metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live. Catch-up and normalize tags aren't approved. To move a job, turn
+#308 and #323 are live. Its schedule must also stay off until the #325 fix is live.
+Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
 [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) to set it up, move a job
@@ -300,7 +301,8 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   seconds). Only the AWS version of the job checks
   it, and it fails if the count is 1 or more, is missing, or is unknown because a
   poll response was lost (a timeout, a crash, or a gateway error, which doesn't have
-  the route's own marker).
+  the route's own marker). It also fails if any channel's RSS feed can't be read, or if
+  no feed has any videos (`candidates`, saved videos included).
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure

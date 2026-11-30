@@ -46,10 +46,17 @@ afterEach(() => {
 });
 
 describe('incremental-ingest.sh', () => {
-  // One of the poll route's own errors, with the marker only the route adds.
+  // The poll route's own errors, with the marker only the route adds. `feed` says
+  // whether the feed is why it failed (#325).
   const ROUTE_ERROR = JSON.stringify({
+    error: 'No talent is registered for channel "UCx"',
+    failedBefore: 'videos.list',
+    feed: 'not-read',
+  });
+  const FEED_ERROR = JSON.stringify({
     error: 'Could not read the channel feed: RSS HTTP 500',
     failedBefore: 'videos.list',
+    feed: 'unreadable',
   });
 
   // Saves its arguments, the header it was given and its environment, then answers
@@ -96,6 +103,8 @@ exit "$status"
 
   const summary = (overrides: Record<string, unknown> = {}) =>
     JSON.stringify({
+      feed: 'ok',
+      candidates: 15,
       ingested: 0,
       skippedExisting: 15,
       skippedQuarantined: 0,
@@ -132,7 +141,7 @@ exit "$status"
     const { status, output } = ingest({ APP_URL: `${APP_URL}/` });
 
     expect(output).toContain('Registry returned 2 channel(s).');
-    expect(output).toContain('"channels":2,"ingested":1,"skippedExisting":30');
+    expect(output).toContain('"channels":2,"candidates":30,"ingested":1,"skippedExisting":30');
     expect(output).toContain('HTTP-failed channel polls: 0 / 2');
     expect(output).toContain('Ingested: video1');
     expect(status).toBe(0);
@@ -240,6 +249,125 @@ exit "$status"
     expect(output).toContain('HTTP-failed channel polls: 1 / 2');
     expect(status).toBe(0);
     expect(ingest({ MAX_HTTP_FAILED: '1' }).status).toBe(1);
+  });
+
+  describe('RSS feeds (#325)', () => {
+    const fail = (name: string, body: string, code = 22) => {
+      write(`${name}.json`, body);
+      write(`${name}.exit`, String(code));
+    };
+
+    it('fails for one unreadable feed, after polling the other channels', () => {
+      fail('UCa', FEED_ERROR);
+      const { status, output } = ingest();
+
+      expect(output).toContain('RSS feed of channel UCa');
+      expect(output).toContain('UCb: {');
+      expect(output).toContain('HTTP-failed channel polls: 1 / 2');
+      expect(output).toContain('RSS feed failures: 1 / 2');
+      expect(output).toContain('Lost poll responses: 0 / 2');
+      expect(output).toContain('ERROR: 1 RSS feed(s)');
+      expect(status).toBe(1);
+      expect(ingest({ MAX_HTTP_FAILED: '100' }).status).toBe(1);
+    });
+
+    // Includes the site before #325, whose feed error looks like its other errors.
+    it.each([
+      ['no feed field', undefined],
+      ['an unknown value', 'maybe'],
+      ['null', null],
+      ['false', false],
+      ['a feed that was read', 'ok'],
+    ])('treats a marked error with %s as a feed failure', (_, feed) => {
+      fail('UCa', JSON.stringify({ ...JSON.parse(ROUTE_ERROR), feed }));
+      const { status, output } = ingest();
+
+      expect(output).toContain('RSS feed failures: 1 / 2');
+      expect(output).toContain('Lost poll responses: 0 / 2');
+      expect(status).toBe(1);
+    });
+
+    it('treats a gateway error that only looks like a feed failure as lost', () => {
+      fail('UCa', '{"error":"Could not read the channel feed: x","feed":"unreadable"}');
+      const { status, output } = ingest();
+
+      expect(output).toContain('RSS feed failures: 0 / 2');
+      expect(output).toContain('Lost poll responses: 1 / 2');
+      expect(status).toBe(1);
+    });
+
+    it.each([
+      ['a site from before #325, which still sends candidates', { feed: undefined }],
+      ['a feed that was not read', { feed: 'not-read' }],
+      ['an unreadable feed', { feed: 'unreadable' }],
+      ['no candidates', { candidates: undefined }],
+      ['null candidates', { candidates: null }],
+      ['candidates as text', { candidates: '15' }],
+      ['too many candidates', { candidates: 1000001 }],
+    ])('rejects a success response with %s', (_, overrides) => {
+      write('UCa.json', summary(overrides));
+      const { status, output } = ingest();
+
+      expect(output).toContain('malformed response for channel UCa');
+      expect(output).toContain('Malformed poll responses: 1 / 2');
+      expect(status).toBe(1);
+    });
+
+    it('accepts one channel with no videos, and shows the count for each channel', () => {
+      write('UCa.json', summary({ candidates: 0, skippedExisting: 0 }));
+      const { status, output } = ingest();
+
+      expect(output).toMatch(/UCa: \{"candidates":0,/);
+      expect(output).toMatch(/UCb: \{"candidates":15,/);
+      expect(output).toMatch(/Aggregate: \{.*"candidates":15,/);
+      expect(status).toBe(0);
+    });
+
+    it('accepts feeds with only saved videos, because there is nothing new', () => {
+      write('UCa.json', summary());
+      const { status, output } = ingest();
+
+      expect(output).toMatch(/Aggregate: \{.*"candidates":30,"ingested":0,"skippedExisting":30,/);
+      expect(output).not.toContain('ERROR');
+      expect(status).toBe(0);
+    });
+
+    const NO_VIDEOS = 'ERROR: no RSS feed had any videos';
+    const empty = () => summary({ candidates: 0, skippedExisting: 0 });
+
+    it('fails when every feed has no videos', () => {
+      write('UCa.json', empty());
+      write('UCb.json', empty());
+      const { status, output } = ingest();
+
+      expect(output).toContain(NO_VIDEOS);
+      expect(status).toBe(1);
+    });
+
+    // Otherwise a run could pass because a few polls, which are allowed to fail,
+    // happened to be the only channels with videos.
+    it('fails when the polls that worked had no videos, whatever the others did', () => {
+      write('UCa.json', empty());
+      fail('UCb', ROUTE_ERROR);
+      const allowed = ingest();
+      expect(allowed.output).toContain(NO_VIDEOS);
+      expect(allowed.output).toContain('RSS feed failures: 0 / 2');
+      expect(allowed.status).toBe(1);
+
+      rmSync(path.join(dir, 'UCb.exit'));
+      write('UCb.json', '{}');
+      expect(ingest().output).toContain(NO_VIDEOS);
+    });
+
+    it('fails when no poll worked, even if the limit for failed polls is higher', () => {
+      fail('UCa', ROUTE_ERROR);
+      fail('UCb', ROUTE_ERROR);
+      const { status, output } = ingest({ MAX_HTTP_FAILED: '100' });
+
+      expect(output).toContain(NO_VIDEOS);
+      expect(output.match(/ERROR/g)).toHaveLength(1);
+      expect(status).toBe(1);
+    });
   });
 
   it('fails when the channel list request fails', () => {

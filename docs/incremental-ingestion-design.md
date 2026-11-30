@@ -268,7 +268,8 @@ vercel.json:
   `quotaExhausted`, `invalid`, `dbFailed`) per scheduler run; log them and
   alert on threshold breaches. The AWS job also adds up `youtubeFailed` (new videos
   in `videos.list` calls that failed or that we stopped waiting for). It fails on any, and on any lost
-  poll response (#323).
+  poll response (#323). It also adds up `candidates` (the videos in each feed, saved
+  ones included). It fails if any feed can't be read, or if no feed has videos (#325).
 - **Liveness:** alert if no successful run in > 2 cadences, or if
   `last_successful_ingest` is stale (ties to the optional "data last updated"
   surface).
