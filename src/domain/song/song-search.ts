@@ -7,8 +7,9 @@
  * no extra database read, and no cache entry per search.
  */
 
-import { type MusicVideo, normalizeForSearch, songTagsOf } from '../video/music';
+import { type MusicVideo, normalizeForSearch } from '../video/music';
 import { songKeyFromTag } from './song-key';
+import { type CanonicalTag, songsOf } from './song-tags';
 
 /** Same folding as the video search, so both find the same spellings. */
 const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
@@ -17,12 +18,18 @@ const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
  * Matching song keys: exact, then prefix, then partial. Within each, songs with
  * more videos come first. `canonicalKey` maps known alternative spellings to
  * their song, as the song page does; it is passed in because it lives in the
- * ingestion layer. A match is returned as the song its page would show.
+ * ingestion layer. `videoCounts` has each song once, so `spellings` adds the
+ * other keys the videos use, which a search may match in part. A match is
+ * returned as the song its page would show.
  */
 export function searchSongKeys(
   q: string | undefined,
   videoCounts: ReadonlyMap<string, number>,
-  { limit, canonicalKey = (key) => key }: { limit: number; canonicalKey?: (key: string) => string },
+  {
+    limit,
+    canonicalKey = (key) => key,
+    spellings = [],
+  }: { limit: number; canonicalKey?: CanonicalTag; spellings?: Iterable<string> },
 ): string[] {
   const typed = songKeyFromTag(q ?? '');
   if (typed === '') return [];
@@ -33,7 +40,7 @@ export function searchSongKeys(
   }));
 
   const ranks = new Map<string, number>();
-  for (const key of videoCounts.keys()) {
+  for (const key of new Set([...videoCounts.keys(), ...spellings])) {
     const name = fold(key);
     let rank = Number.POSITIVE_INFINITY;
     for (const { text, exactOnly } of queries) {
@@ -59,10 +66,11 @@ export function videosOfSongs(
   videos: readonly MusicVideo[],
   stoplist: ReadonlySet<string>,
   songKeys: readonly string[],
+  canonicalTag: CanonicalTag,
 ): MusicVideo[] {
   if (songKeys.length === 0) return [];
   const wanted = new Set(songKeys);
   return videos.filter((video) =>
-    songTagsOf(video, stoplist).some((tag) => wanted.has(songKeyFromTag(tag))),
+    [...songsOf(video, stoplist, canonicalTag).keys()].some((key) => wanted.has(key)),
   );
 }

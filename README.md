@@ -100,8 +100,11 @@ database, so they use **no YouTube API quota**:
 - `getMusicCatalog()` is one cached read of every music video. Home, `/music`, the
   song pages and talents' music pages search, filter and group it in memory
   (`src/domain/{video,song}/`).
-- `/music/songs`, the "All songs" count on Home and the "Passed down" board on
-  `/music` read the nightly `music_songs` table.
+- `/music/songs` and the "All songs" count on Home read the nightly `music_songs`
+  table. Rows stored under an alternate spelling are corrected from the catalog.
+  The "Passed down" board on `/music` is built from the catalog.
+- `src/domain/song/song-tags.ts` decides which song a tag names. Pages and the
+  nightly job pass it the list of alternate spellings (`canonicalTagForSongKey`).
 - The rising-song boards on Home and `/music` read the nightly `music_rankings`
   snapshot. `/music` skips both of its boards during a search.
 - The songs on a talent's own page come from a per-talent read, `getTalentMusic()`.

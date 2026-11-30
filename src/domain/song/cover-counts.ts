@@ -1,6 +1,5 @@
 import type { MusicVideo } from '../video/music';
-import { songTagsOf } from '../video/music';
-import { songKeyFromTag } from './song-key';
+import { type CanonicalTag, songsOf } from './song-tags';
 
 /**
  * How many videos in the catalog carry each canonical song key — the "(N)"
@@ -12,18 +11,17 @@ import { songKeyFromTag } from './song-key';
  * the song hub, which shows the same number.
  *
  * A video can carry more than one song tag (a medley); each contributes to its
- * own key. Tags that do not reduce to a key (`songKeyFromTag` returns `''`) are
- * skipped rather than counted under an empty key.
+ * own key. Two spellings of one song count the video once. Tags that do not
+ * reduce to a key are skipped rather than counted under an empty key.
  */
 export function coverCountsBySongKey(
   videos: readonly MusicVideo[],
   stoplist: ReadonlySet<string>,
+  canonicalTag: CanonicalTag,
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const video of videos) {
-    for (const tag of songTagsOf(video, stoplist)) {
-      const key = songKeyFromTag(tag);
-      if (key === '') continue;
+    for (const key of songsOf(video, stoplist, canonicalTag).keys()) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
@@ -35,7 +33,11 @@ export function coverCountsBySongKey(
  * song. Pairs with {@link coverCountsBySongKey}: a card shows the key it links
  * to and the count for that key.
  */
-export function primarySongKeyOf(video: MusicVideo, stoplist: ReadonlySet<string>): string | null {
-  const tag = songTagsOf(video, stoplist).find((t) => songKeyFromTag(t) !== '');
-  return tag ? songKeyFromTag(tag) : null;
+export function primarySongKeyOf(
+  video: MusicVideo,
+  stoplist: ReadonlySet<string>,
+  canonicalTag: CanonicalTag,
+): string | null {
+  const [key = null] = songsOf(video, stoplist, canonicalTag).keys();
+  return key;
 }

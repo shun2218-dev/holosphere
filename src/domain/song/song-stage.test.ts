@@ -24,6 +24,9 @@ const video = (
 });
 const STOP = new Set(['cover']);
 
+/** No alternate spellings. */
+const same = (key: string) => key;
+
 describe('pickSongArt', () => {
   it('shows one picture per talent, in posting order', () => {
     const art = pickSongArt([
@@ -59,7 +62,7 @@ describe('buildStageSongs', () => {
   const solo = [video('s1', 'a', 1, { song: 'Solo' })];
 
   it('puts more talents before more videos, and needs two talents', () => {
-    const songs = buildStageSongs([...many, ...wide, ...solo], STOP, 4);
+    const songs = buildStageSongs([...many, ...wide, ...solo], STOP, 4, same);
     expect(songs.map((s) => [s.displayName, s.talentCount, s.videoCount])).toEqual([
       ['Wide', 3, 3],
       ['Many', 2, 4],
@@ -68,20 +71,20 @@ describe('buildStageSongs', () => {
 
   it('agrees with the song page when some videos are gone', () => {
     const catalog = [...wide.slice(0, 2), ...many];
-    const [song] = buildStageSongs(catalog, STOP, 1);
-    expect(song.talentCount).toBe(collectSongHub(catalog, STOP, song.songKey)?.talentCount);
+    const [song] = buildStageSongs(catalog, STOP, 1, same);
+    expect(song.talentCount).toBe(collectSongHub(catalog, STOP, song.songKey, same)?.talentCount);
   });
 
   it('moves the next song up when a top song has no videos left', () => {
-    expect(buildStageSongs(many, STOP, 1).map((s) => s.displayName)).toEqual(['Many']);
+    expect(buildStageSongs(many, STOP, 1, same).map((s) => s.displayName)).toEqual(['Many']);
   });
 
   it('counts people who only took part, even in one video', () => {
-    const [song] = buildStageSongs([video('x', 'a', 1, { with: ['b'] })], STOP, 1);
+    const [song] = buildStageSongs([video('x', 'a', 1, { with: ['b'] })], STOP, 1, same);
     expect([song.talentCount, song.videoCount]).toEqual([2, 1]);
   });
 
   it('is empty without data', () => {
-    expect(buildStageSongs([], STOP, 4)).toEqual([]);
+    expect(buildStageSongs([], STOP, 4, same)).toEqual([]);
   });
 });

@@ -65,16 +65,17 @@ describe('searchSongKeys', () => {
 });
 
 describe('videosOfSongs', () => {
+  const same = (key: string) => key;
   const video = (id: string, ...songs: string[]) =>
     ({ id, tags: ['cover', ...songs] }) as MusicVideo;
   const all = [video('1', 'Idol'), video('2', 'Other'), video('3', 'Other', 'IDOL'), video('4')];
 
   it('keeps every video of the songs, medleys included, in order', () => {
-    const found = videosOfSongs(all, new Set(['cover']), [songKeyFromTag('Idol')]);
+    const found = videosOfSongs(all, new Set(['cover']), [songKeyFromTag('Idol')], same);
     expect(found.map((v) => v.id)).toEqual(['1', '3']);
   });
 
   it('keeps nothing without a song', () => {
-    expect(videosOfSongs(all, new Set(['cover']), [])).toEqual([]);
+    expect(videosOfSongs(all, new Set(['cover']), [], same)).toEqual([]);
   });
 });

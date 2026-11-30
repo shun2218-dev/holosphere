@@ -45,8 +45,3 @@ export function tagFromSongKey(rawSegment: string): string | null {
   const key = songKeyFromTag(decoded);
   return key === '' ? null : key;
 }
-
-/** Does this tag belong to the hub identified by `key`? */
-export function matchesSongKey(tag: string, key: string): boolean {
-  return songKeyFromTag(tag) === key;
-}

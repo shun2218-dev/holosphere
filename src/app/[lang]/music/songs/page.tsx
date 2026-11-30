@@ -6,13 +6,16 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getSongCatalog } from '@/db/queries';
+import { getMusicCatalog, getSongCatalog, getTalents } from '@/db/queries';
 import { songHubHref } from '@/domain/song/song-url';
-import { paginate } from '@/domain/video/music';
+import { hasOldSongKeys, mergeStoredSongs } from '@/domain/song/stored-songs';
+import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import { buildSongTagStoplist, paginate } from '@/domain/video/music';
 import { parseMusicSearchParams } from '@/domain/video/video-url';
 import { songRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -44,7 +47,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * named or ordered here; that is the hub's job, in first-sung order.
  *
  * Reads the nightly-derived `music_songs` summary (no `videos` JSONB, so the
- * payload stays small) through one cached query.
+ * payload stays small) through one cached query. It reads the catalog too only
+ * while some rows still have old keys ({@link listSongs}).
  */
 export default async function SongsPage({ params, searchParams }: PageProps) {
   const { lang } = await params;
@@ -74,6 +78,23 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
   );
 }
 
+/**
+ * Every song. Rows stored before the nightly job merged spellings are replaced
+ * with the song page's numbers. That needs the much larger catalog, so it is
+ * only read when there are such rows.
+ */
+async function listSongs() {
+  const stored = await getSongCatalog();
+  if (!hasOldSongKeys(stored, canonicalTagForSongKey)) return stored;
+  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
+  const stoplist = buildSongTagStoplist({
+    categories: STREAM_CATEGORIES,
+    roster,
+    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
+  });
+  return mergeStoredSongs(stored, catalog.videos, stoplist, canonicalTagForSongKey);
+}
+
 async function SongCollection({
   lang,
   searchParams,
@@ -85,7 +106,7 @@ async function SongCollection({
   const dict = await getDictionary(locale);
   const t = dict.songs;
   const [songs, { page: requestedPage }] = await Promise.all([
-    getSongCatalog(),
+    listSongs(),
     searchParams.then(parseMusicSearchParams),
   ]);
 

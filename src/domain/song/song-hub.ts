@@ -4,13 +4,14 @@
  * framework-free like every `src/domain` module.
  *
  * The membership predicate is *identical* to the catalog's song grouping (the
- * Strict Lead rule from #154): a video belongs to the hub iff one of its
- * `songTagsOf(video, stoplist)` tags matches the key — so a stoplisted tag
+ * Strict Lead rule from #154): a video belongs to the hub iff `songsOf` gives
+ * the key, so alternate spellings belong too (#308) and a stoplisted tag
  * (`singing_stream`, a talent name…) can never mint a hub, and the page maps
  * an empty group to `notFound()`.
  *
- *   - **Display name = the most frequent original spelling** of the matching
- *     tag across the group; ties break toward the spelling seen on the
+ *   - **Display name = the most frequent spelling** of the matching tag across
+ *     the group, where a known alternate spelling counts as the official name;
+ *     ties break toward the spelling seen on the
  *     chronologically earliest video ("first spelling wins"). The key itself is
  *     lossy (lower-cased, hyphen-folded) and is never shown.
  *   - **Originals vs covers (ruling D8).** `musicKindOf` decides; originals are
@@ -21,13 +22,13 @@
  *     view's.
  */
 
-import { type MusicVideo, musicKindOf, songTagsOf } from '../video/music';
-import { matchesSongKey } from './song-key';
+import { type MusicVideo, musicKindOf } from '../video/music';
 import { chronoCompare } from './song-lineage';
+import { type CanonicalTag, songsOf } from './song-tags';
 
 /** One song's hub: every catalog version plus the derived header facts. */
 export interface SongHub {
-  /** The display title — most frequent original tag spelling (see module doc). */
+  /** The display title — the most frequent spelling (see module doc). */
   displayName: string;
   /** Original-song versions, chronologically ascending. Usually 0 or 1. */
   originals: MusicVideo[];
@@ -46,21 +47,20 @@ export function collectSongHub(
   videos: readonly MusicVideo[],
   stoplist: ReadonlySet<string>,
   key: string,
+  canonicalTag: CanonicalTag,
 ): SongHub | null {
   const members: MusicVideo[] = [];
-  const matchingTags = new Map<string, MusicVideo>();
+  // Each spelling's count and its earliest video, which breaks ties.
+  const spellingCounts = new Map<string, number>();
+  const firstSeenBy = new Map<string, MusicVideo>();
 
   for (const video of videos) {
-    let matched = false;
-    for (const tag of songTagsOf(video, stoplist)) {
-      if (!matchesSongKey(tag, key)) continue;
-      matched = true;
-      // Track each raw spelling's chronologically earliest carrier for the
-      // tie-break; count occurrences separately below.
-      const existing = matchingTags.get(tag);
-      if (!existing || chronoCompare(video, existing) < 0) matchingTags.set(tag, video);
-    }
-    if (matched) members.push(video);
+    const name = songsOf(video, stoplist, canonicalTag).get(key);
+    if (name === undefined) continue;
+    members.push(video);
+    spellingCounts.set(name, (spellingCounts.get(name) ?? 0) + 1);
+    const existing = firstSeenBy.get(name);
+    if (!existing || chronoCompare(video, existing) < 0) firstSeenBy.set(name, video);
   }
 
   if (members.length === 0) return null;
@@ -69,18 +69,11 @@ export function collectSongHub(
 
   // Most frequent spelling; ties break toward the earliest first appearance
   // (then spelling order for full determinism when even that ties).
-  const spellingCounts = new Map<string, number>();
-  for (const video of members) {
-    for (const tag of songTagsOf(video, stoplist)) {
-      if (!matchesSongKey(tag, key)) continue;
-      spellingCounts.set(tag, (spellingCounts.get(tag) ?? 0) + 1);
-    }
-  }
   let displayName = '';
   let bestCount = -1;
   let bestFirstSeen: MusicVideo | null = null;
   for (const [spelling, count] of spellingCounts) {
-    const firstSeen = matchingTags.get(spelling) ?? null;
+    const firstSeen = firstSeenBy.get(spelling) ?? null;
     const beats =
       count > bestCount ||
       (count === bestCount &&

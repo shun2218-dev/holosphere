@@ -11,6 +11,24 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **Every page now treats the known spellings of a song as one song** (#308).
+  Before, a song page redirected from an alternate spelling but left out videos
+  tagged with it, and wasn't found when no video used the official name. Home,
+  search, video cards, talents' music pages and the nightly `music_songs` and
+  `music_rankings` now use the same rule (`src/domain/song/song-tags.ts`). A
+  video or person counts once, and a known alternate spelling shows under the
+  official name. Unknown spellings are still separate songs.
+- **The "Passed down" board on `/music` now uses the music catalog**, so it
+  matches the song pages (#308). A song whose spellings were stored separately
+  could be missing from the stored top rows.
+- There is no migration. Until the analytics job next runs, Home's song total
+  and `/music/songs` replace rows that have an old key with the song page's
+  numbers. `/music/songs` reads the catalog only when there are such rows. The
+  rising boards show each song once with its largest stored gain, so that gain
+  may be too low until then. Other stored counts are still as of the last run.
+
 ## [1.20.1] - 2026-11-30
 
 **Unknown URLs return 404 again.** There are no migrations.

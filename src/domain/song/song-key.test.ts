@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchesSongKey, songKeyFromTag, tagFromSongKey } from './song-key';
+import { songKeyFromTag, tagFromSongKey } from './song-key';
 
 describe('songKeyFromTag', () => {
   it('lower-cases and NFKC-folds width variants', () => {
@@ -58,14 +58,5 @@ describe('tagFromSongKey', () => {
   it('returns null for segments that canonicalize to nothing', () => {
     expect(tagFromSongKey('---')).toBeNull();
     expect(tagFromSongKey('%20%20')).toBeNull();
-  });
-});
-
-describe('matchesSongKey', () => {
-  it('matches spelling variants of the same song to one key', () => {
-    const key = songKeyFromTag('Stellar Stellar');
-    expect(matchesSongKey('STELLAR　STELLAR', key)).toBe(true);
-    expect(matchesSongKey('stellar stellar', key)).toBe(true);
-    expect(matchesSongKey('フォニイ', key)).toBe(false);
   });
 });

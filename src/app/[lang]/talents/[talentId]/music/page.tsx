@@ -17,10 +17,10 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
+import { coverCountsBySongKey, primarySongKeyOf } from '@/domain/song/cover-counts';
 import { buildOshiTop } from '@/domain/song/oshi-song-top';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { buildSongHistory } from '@/domain/song/song-history';
-import { songKeyFromTag } from '@/domain/song/song-key';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildMusicHighlights } from '@/domain/talent/music-highlights';
 import { talentTheme } from '@/domain/talent/talent-theme';
@@ -35,14 +35,13 @@ import {
   musicKindOf,
   paginate,
   songDisplayKindOf,
-  songTagsOf,
 } from '@/domain/video/music';
 import { musicCatalogHref, musicHrefAt, parseMusicSearchParams } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -261,14 +260,7 @@ async function TalentMusicCatalog({
   // "(N) other covers" counts span the WHOLE catalog — the hub link promises
   // the song's full story, not this talent's slice — so count on all videos.
   const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
-  const coverCounts = new Map<string, number>();
-  for (const video of allVideos) {
-    for (const tag of songTagsOf(video, stoplist)) {
-      const key = songKeyFromTag(tag);
-      if (key === '') continue;
-      coverCounts.set(key, (coverCounts.get(key) ?? 0) + 1);
-    }
-  }
+  const coverCounts = coverCountsBySongKey(allVideos, stoplist, canonicalTagForSongKey);
 
   // Request-time "today" for the anniversary badges — derived here in the
   // dynamic (Suspense-bound) body, never inside a `use cache` read.
@@ -276,8 +268,7 @@ async function TalentMusicCatalog({
 
   const cards: VideoCardData[] = items.map((video) => {
     const host = talentsById.get(video.hostId);
-    const songTag = songTagsOf(video, stoplist).find((tag) => songKeyFromTag(tag) !== '');
-    const songKey = songTag ? songKeyFromTag(songTag) : null;
+    const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
     return {
       id: video.id,
       title: video.title,
