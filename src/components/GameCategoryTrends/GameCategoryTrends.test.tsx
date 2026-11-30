@@ -806,6 +806,8 @@ describe('one point’s numbers', () => {
   it('isn’t changed by a pinch from outside after a tap', () => {
     showGroups();
     const chart = overlay();
+    // Focus moving to the slider would also end the press, so it has focus already.
+    tap(chart, 5);
     tap(chart, 100);
     pinchFromOutside(chart);
     expect(slider()).toHaveValue('1');
@@ -855,8 +857,8 @@ describe('one point’s numbers', () => {
     point(chart, 'pointermove', type, 100);
     expect(details()).toHaveTextContent('2024年2月');
     // A press that is over can't be released or cancelled.
-    point(chart, 'pointerup', type);
     point(chart, 'pointercancel', type);
+    point(chart, 'pointerup', type);
     expect(slider()).toHaveValue('1');
     expect(slider()).not.toHaveFocus();
     point(chart, 'pointerout', type);
