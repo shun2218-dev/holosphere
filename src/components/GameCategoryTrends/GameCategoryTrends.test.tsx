@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { Activity } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildCategoryTrends,
@@ -376,6 +377,10 @@ describe('streams of unknown length', () => {
 });
 
 describe('one point’s numbers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const slider = () => screen.getByRole('slider', { name: 'グラフの時点' });
   const details = () => screen.queryByTestId('trends-tooltip');
 
@@ -468,8 +473,12 @@ describe('one point’s numbers', () => {
     point(chart, 'pointerout', 'mouse');
     expect(details()).toBeNull();
 
+    // A real click has a press and a `detail`, unlike a screen reader's.
     point(chart, 'pointermove', 'mouse', 5);
-    fireEvent.click(chart);
+    point(chart, 'pointerdown', 'mouse', 5, { buttons: 1 });
+    point(chart, 'pointerup', 'mouse', 5);
+    expect(slider()).not.toHaveFocus();
+    fireEvent.click(chart, { clientX: 5, detail: 1 });
     expect(slider()).toHaveFocus();
     point(chart, 'pointerout', 'mouse');
     expect(details()).toHaveTextContent('2024年1月');
@@ -747,16 +756,179 @@ describe('one point’s numbers', () => {
     expect(slider()).toHaveFocus();
   });
 
-  it('stays closed when the window loses focus before a touch is cancelled', () => {
+  /** The active element stays the same, and gets a blur before the window does. */
+  const blurWindow = () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    if (document.activeElement !== document.body) fireEvent.blur(document.activeElement as Element);
+    fireEvent(window, new FocusEvent('blur'));
+  };
+  const FOCUSED = ['nothing', 'another element', 'the slider'] as const;
+  const focusOn = (focused: (typeof FOCUSED)[number]) => {
+    if (focused === 'another element') {
+      act(() => screen.getByTestId('trends-metric-streams').focus());
+    }
+    if (focused === 'the slider') act(() => slider().focus());
+  };
+
+  describe.each(FOCUSED)('when the window loses focus, with focus on %s', (focused) => {
+    it.each(PRESSES)('ends a %s press, whatever comes later, with %s', (type, end) => {
+      showGroups();
+      const chart = overlay();
+      tap(chart, 5);
+      act(() => slider().blur());
+      focusOn(focused);
+      const active = document.activeElement;
+      point(chart, 'pointerdown', type, 100, { buttons: 1 });
+      expect(details()).toHaveTextContent('2024年2月');
+      blurWindow();
+      expect(details()).toBeNull();
+      finish(chart, type, end);
+      expect(slider()).toHaveValue('1');
+      expect(details()).toBeNull();
+      expect(active).toHaveFocus();
+
+      // The next press works.
+      vi.restoreAllMocks();
+      tap(overlay(), 190, type);
+      expect(details()).toHaveTextContent('2024年3月');
+    });
+
+    it.each(['mouse', 'pen'])('ends a %s press that left the chart', (type) => {
+      showGroups();
+      const chart = overlay();
+      focusOn(focused);
+      point(chart, 'pointerdown', type, 100, { buttons: 1 });
+      act(() => (document.activeElement as HTMLElement).blur());
+      point(chart, 'pointerout', type);
+      expect(details()).toBeNull();
+      blurWindow();
+      finish(chart, type, 'pointercancel');
+      expect(slider()).toHaveValue('1');
+      expect(details()).toBeNull();
+    });
+  });
+
+  it.each(['mouse', 'touch'])('forgets a %s release when the window loses focus', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    point(chart, 'pointerup', type, 100);
+    act(() => slider().blur());
+    blurWindow();
+    fireEvent.click(chart, { detail: 1 });
+    expect(details()).toBeNull();
+    expect(slider()).not.toHaveFocus();
+  });
+
+  it('stays open when an element loses focus, but the window doesn’t', () => {
+    showGroups();
+    focusOn('another element');
+    point(overlay(), 'pointerdown', 'touch', 100);
+    fireEvent.blur(screen.getByTestId('trends-metric-streams'));
+    expect(details()).toHaveTextContent('2024年2月');
+  });
+
+  it('closes when a mouse leaves a window without focus, although the slider is active', () => {
     showGroups();
     const chart = overlay();
     tap(chart, 5);
-    point(chart, 'pointerdown', 'touch', 100);
-    // The slider is still the active element then.
-    fireEvent.blur(slider());
-    finish(chart, 'touch', 'pointercancel');
+    blurWindow();
+    point(chart, 'pointermove', 'mouse', 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    point(chart, 'pointerout', 'mouse');
+    expect(slider()).toHaveFocus();
     expect(details()).toBeNull();
+  });
+
+  it.each([
+    ['mouse', 'pointerup'],
+    ['mouse', 'pointercancel'],
+    ['pen', 'pointerup'],
+    ['pen', 'pointercancel'],
+  ] as const)('ends a %s press with Escape after it left the chart, with %s', (type, end) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    point(chart, 'pointerout', type);
+    expect(details()).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    // It comes back with the button down.
+    finish(chart, type, end);
     expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
+    expect(slider()).not.toHaveFocus();
+  });
+
+  it.each([
+    'mouse',
+    'pen',
+    'touch',
+  ])('leaves focus where it moved between a %s release and its click', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 100, { buttons: 1 });
+    point(chart, 'pointerup', type, 100);
+    const button = screen.getByTestId('trends-metric-streams');
+    act(() => button.focus());
+    point(chart, 'pointerout', type);
+    fireEvent.click(chart, { detail: 1 });
+    expect(button).toHaveFocus();
+    expect(details()).toBeNull();
+  });
+
+  it.each([
+    'mouse',
+    'pen',
+  ])('can’t undo a %s press that hovered outside after its release was lost', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointerdown', type, 5, { buttons: 1 });
+    point(chart, 'pointerout', type);
+    point(document.body, 'pointermove', type, 300);
+    point(document.body, 'pointercancel', type);
+    expect(slider()).toHaveValue('0');
+    expect(details()).toBeNull();
+  });
+
+  it('stays closed when the chart comes back after it had nothing to draw', () => {
+    const unknown = groupsOf(streams.map((stream) => ({ ...stream, durationMin: 0 })));
+    const known = groupsOf(streams);
+    const chartOf = (trends: typeof known) => (
+      <GameCategoryTrends grouped trendsByGranularity={trends} {...JA} />
+    );
+    const { rerender } = render(chartOf(unknown));
+    const metric = (name: string) => fireEvent.click(screen.getByTestId(`trends-metric-${name}`));
+    point(overlay(), 'pointermove', 'mouse', 100);
+    metric('minutes');
+    expect(slider).toThrow();
+    metric('streams');
+    expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
+
+    metric('minutes');
+    rerender(chartOf(known));
+    point(overlay(), 'pointermove', 'mouse', 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    rerender(chartOf(unknown));
+    rerender(chartOf(known));
+    expect(details()).toBeNull();
+  });
+
+  it('is closed when Next.js shows its page again', () => {
+    // Next.js hides a page this way after leaving it, and keeps its state.
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <GameCategoryTrends grouped trendsByGranularity={groups} {...JA} />
+      </Activity>
+    );
+    const groups = groupsOf(streams);
+    const { rerender } = render(page('visible'));
+    point(overlay(), 'pointermove', 'mouse', 100);
+    expect(details()).toHaveTextContent('2024年2月');
+    rerender(page('hidden'));
+    rerender(page('visible'));
+    expect(slider()).toHaveValue('1');
+    expect(details()).toBeNull();
   });
 
   it('stays open after an interruption if the slider has focus', () => {
@@ -814,10 +986,25 @@ describe('one point’s numbers', () => {
     expect(details()).toHaveTextContent('2024年2月');
   });
 
-  it.each(['mouse', 'pen', 'touch'])('closes when a %s is released outside the chart', (type) => {
+  it('keeps the nearest point when a finger lifts outside the chart', () => {
     showGroups();
     const chart = overlay();
-    if (type !== 'touch') point(chart, 'pointermove', type, 5);
+    point(chart, 'pointerdown', 'touch', 100);
+    // A touch's events all go to where it started, so these do too.
+    point(chart, 'pointermove', 'touch', 300);
+    expect(details()).toHaveTextContent('2024年3月');
+    point(chart, 'pointermove', 'touch', -150);
+    point(chart, 'pointerup', 'touch', -150);
+    point(chart, 'pointerout', 'touch', -150);
+    expect(slider()).toHaveValue('0');
+    expect(slider()).toHaveFocus();
+    expect(details()).toHaveTextContent('2024年1月');
+  });
+
+  it.each(['mouse', 'pen'])('closes when a %s is released outside the chart', (type) => {
+    showGroups();
+    const chart = overlay();
+    point(chart, 'pointermove', type, 5);
     point(chart, 'pointerdown', type, 5, { buttons: 1 });
     point(chart, 'pointermove', type, 100, { buttons: 1 });
     point(chart, 'pointerout', type);
@@ -891,16 +1078,26 @@ describe('one point’s numbers', () => {
     expect(details()).toHaveTextContent('2024年2月');
   });
 
-  it('stops listening for presses when it’s removed', () => {
+  it('stops listening to the window when it’s removed', () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
-    const pointer = (spy: typeof add | typeof remove) =>
-      spy.mock.calls.filter(([type]) => /^(pointer|focusin)/.test(type)).map(([type]) => type);
+    const ours = (spy: typeof add | typeof remove) =>
+      spy.mock.calls
+        .filter(([type]) => /^(pointer|focusin$|blur$|keydown$)/.test(type))
+        .map(([type, listener, capture]) => ({ type, listener, capture }));
     const { unmount } = showGroups();
-    expect(pointer(add)).toEqual(['focusin', 'pointerdown', 'pointerup', 'pointercancel']);
+    expect(ours(add).map(({ type }) => type)).toEqual([
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+      'pointercancel',
+      'focusin',
+      'blur',
+      'keydown',
+    ]);
+    const added = ours(add);
     unmount();
-    expect(pointer(remove)).toEqual(pointer(add));
-    vi.restoreAllMocks();
+    expect(ours(remove)).toEqual(added);
   });
 
   it('follows a pen that only hovers, and closes when it leaves', () => {
@@ -948,30 +1145,19 @@ describe('one point’s numbers', () => {
     expect(button).toHaveFocus();
   });
 
-  it('listens for Escape only while open, and leaves it to others too', () => {
-    const add = vi.spyOn(document, 'addEventListener');
-    const remove = vi.spyOn(document, 'removeEventListener');
-    const listeners = (spy: typeof add | typeof remove) =>
-      spy.mock.calls.filter(([type]) => type === 'keydown').length;
-    const { unmount } = showGroups();
+  it('leaves Escape to others too, and closes even if they stop it', () => {
+    showGroups();
     const chart = overlay();
-    // React's own listeners are on its root, not on the document.
-    const before = listeners(add);
-    point(chart, 'pointermove', 'mouse', 100);
-    expect(listeners(add)).toBe(before + 1);
-
-    const other = vi.fn();
-    window.addEventListener('keydown', other);
-    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
-    expect(other).toHaveBeenCalledTimes(1);
-    window.removeEventListener('keydown', other);
-    expect(listeners(remove)).toBe(1);
-
-    point(chart, 'pointermove', 'mouse', 100);
-    unmount();
-    expect(listeners(remove)).toBe(2);
-    expect(listeners(add)).toBe(before + 2);
-    vi.restoreAllMocks();
+    const other = vi.fn((event: Event) => event.stopPropagation());
+    document.body.addEventListener('keydown', other);
+    for (const open of [true, false]) {
+      if (open) point(chart, 'pointermove', 'mouse', 100);
+      // It's true if nothing prevented its default action.
+      expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+      expect(details()).toBeNull();
+    }
+    expect(other).toHaveBeenCalledTimes(2);
+    document.body.removeEventListener('keydown', other);
   });
 
   it.each([

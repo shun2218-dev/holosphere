@@ -122,10 +122,7 @@ test.describe('Tag overview', () => {
   });
 
   test('forgets a pen released outside the chart', async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 900 },
-      hasTouch: true,
-    });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     await page.goto('/en/tags');
     const week = page.getByTestId('trends-granularity-week');
@@ -167,24 +164,77 @@ test.describe('Tag overview', () => {
     await pen('mouseReleased', 0.6, outside, 0);
     await expect(details).toHaveCount(0);
 
-    // The second finger is on the chart, but the press it would undo is over.
-    const first = { x: box.x + 100, y: outside, id: 1 };
-    const second = { x: box.x + 200, y, id: 2 };
+    // Only the release can have ended the press: there's no new press, and this move has
+    // a button down. A press that was still held would follow it.
     await overlay.evaluate((element) => {
-      element.addEventListener('pointerdown', (event) => {
-        element.setAttribute('data-down', String((event as PointerEvent).isPrimary));
+      element.addEventListener('pointermove', (event) => {
+        const { pointerType, buttons } = event as PointerEvent;
+        element.setAttribute('data-move', `${pointerType} ${buttons}`);
       });
     });
-    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [first, second],
-    });
-    await expect(overlay).toHaveAttribute('data-down', 'false');
-    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await pen('mouseMoved', 0.1, y, 1);
+    await expect(overlay).toHaveAttribute('data-move', 'pen 1');
     await expect(slider).toHaveValue(dragged);
     await expect(details).toHaveCount(0);
     await context.close();
+  });
+
+  test('forgets a press when Escape comes after it left the chart', async ({ page }) => {
+    await page.goto('/en/tags');
+    const week = page.getByTestId('trends-granularity-week');
+    await week.click();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    const overlay = page.getByTestId('trends-overlay');
+    const slider = page.getByTestId('trends-slider');
+    const details = page.getByTestId('trends-tooltip');
+    await overlay.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const box = await overlay.boundingBox();
+    if (!box) throw new Error('The chart has no size');
+    const y = box.y + box.height / 2;
+
+    await page.mouse.move(box.x + 2, y);
+    await page.mouse.down();
+    await expect(slider).toHaveValue('0');
+    await page.mouse.move(box.x + 2, box.y - 20);
+    await expect(details).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await overlay.evaluate((element) => {
+      element.addEventListener('pointermove', (event) => {
+        element.setAttribute('data-move', String((event as PointerEvent).buttons));
+      });
+    });
+    await page.mouse.move(box.x + box.width - 2, y);
+    await expect(overlay).toHaveAttribute('data-move', '1');
+    await expect(slider).toHaveValue('0');
+    await expect(details).toHaveCount(0);
+    await page.mouse.up();
+    await expect(details).toHaveCount(0);
+    await expect(slider).not.toBeFocused();
+
+    await page.mouse.move(box.x + box.width - 4, y);
+    await expect(details).toBeVisible();
+    await expect(slider).not.toHaveValue('0');
+  });
+
+  test('is closed after going back and forward', async ({ page }) => {
+    await page.goto('/en/tags/collab');
+    await page.getByTestId('back-to-tags').click();
+    await expect(page).toHaveURL(/\/en\/tags$/);
+    const week = page.getByTestId('trends-granularity-week');
+    await week.click();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('trends-slider').focus();
+    const details = page.getByTestId('trends-tooltip');
+    await expect(details).toBeVisible();
+
+    // Nothing takes focus away first, as a click on a link would.
+    await page.evaluate(() => history.back());
+    await expect(page.getByTestId('tag-summary')).toBeVisible();
+    await page.evaluate(() => history.forward());
+    await expect(week).toBeVisible();
+    // The period is kept, so it's the same chart.
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await expect(details).toHaveCount(0);
   });
 
   for (const button of ['left', 'middle', 'right'] as const) {
@@ -203,7 +253,7 @@ test.describe('Tag overview', () => {
     });
   }
 
-  test('follows a sideways drag, and stays when it ends', async ({ browser }) => {
+  test('follows a sideways drag, and stays when it ends outside the chart', async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       hasTouch: true,
@@ -226,9 +276,16 @@ test.describe('Tag overview', () => {
     const touch = (type: 'touchStart' | 'touchMove', x: number) =>
       browserTouch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y }] });
     await touch('touchStart', right);
-    for (let x = right; x > box.x; x -= 20) await touch('touchMove', x);
-    await touch('touchMove', box.x + 2);
+    const outside = box.x - 20;
+    await page.evaluate(() => {
+      addEventListener('pointerup', (event) => {
+        document.body.dataset.up = String(Math.round(event.clientX));
+      });
+    });
+    for (let x = right; x > outside; x -= 20) await touch('touchMove', x);
+    await touch('touchMove', outside);
     await browserTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('body')).toHaveAttribute('data-up', String(Math.round(outside)));
     await expect(slider).toHaveValue('0');
     await expect(slider).toBeFocused();
     await expect(page.getByTestId('trends-tooltip')).toBeVisible();

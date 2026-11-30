@@ -143,13 +143,25 @@ export function GameCategoryTrends({
   /** With focus, the arrow keys go on from here, and moving on hides the details. */
   const focusSlider = useCallback(() => slider.current?.focus({ preventScroll: true }), []);
 
-  /** For any other action. The rest of the press then does nothing. */
+  /** In a window without focus, the slider can still be the active element. */
+  const hasFocus = useCallback(
+    () => document.hasFocus() && document.activeElement === slider.current,
+    [],
+  );
+
+  /** Ends the press, so the rest of it does nothing, and closes the details. */
+  const close = useCallback(() => {
+    press.current = null;
+    setOpen(false);
+  }, []);
+
+  /** Ends the press for any other action. Details with focus stay open. */
   const interruptPress = useCallback(() => {
-    const before = press.current?.before;
+    const held = press.current?.before;
     press.current = null;
     // The release would have moved focus here. Without it, nothing would close them.
-    if (before && document.activeElement !== slider.current) setOpen(false);
-  }, []);
+    if (held && !hasFocus()) setOpen(false);
+  }, [hasFocus]);
 
   const undoPress = useCallback(() => {
     const before = press.current?.before;
@@ -160,8 +172,9 @@ export function GameCategoryTrends({
     setOpen(before.open);
   }, [focusSlider]);
 
-  // A press can end anywhere, or its end can be lost. On the window, before anything
-  // else can stop these events.
+  // Everything outside the chart that ends a press, or closes details opened by
+  // hovering. Always on the window, before anything else can stop these events, because
+  // a press can be held while the details are closed. None of them are stopped here.
   useEffect(() => {
     const isHeld = (event: globalThis.PointerEvent) =>
       press.current?.before && press.current.id === event.pointerId;
@@ -169,44 +182,46 @@ export function GameCategoryTrends({
       // A new gesture, so the last one is over.
       if (event.isPrimary) interruptPress();
     };
+    const onMove = (event: globalThis.PointerEvent) => {
+      // Only a mouse or a pen can move without a press, so its release was lost.
+      if (isHeld(event) && event.pointerType !== 'touch' && event.buttons === 0) interruptPress();
+    };
     const onUp = (event: globalThis.PointerEvent) => {
+      // A finger's release is always sent to the chart, wherever it is.
       if (isHeld(event) && event.target !== overlay.current) interruptPress();
     };
     const onCancel = (event: globalThis.PointerEvent) => {
       if (isHeld(event)) undoPress();
     };
-    // A press only takes focus away. A release or click gives it to the slider, but
-    // nothing is held by then.
-    const onFocusIn = () => {
-      if (press.current?.before) interruptPress();
+    const onFocusIn = (event: FocusEvent) => {
+      // A press only takes focus away. Its release and its click give it to the slider.
+      if (press.current?.before || event.target !== slider.current) interruptPress();
     };
-    window.addEventListener('focusin', onFocusIn, true);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
     window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove, true);
     window.addEventListener('pointerup', onUp, true);
     window.addEventListener('pointercancel', onCancel, true);
+    window.addEventListener('focusin', onFocusIn, true);
+    // An element's blur doesn't bubble, so without capturing, this is only the window's.
+    window.addEventListener('blur', close);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onUp, true);
       window.removeEventListener('pointercancel', onCancel, true);
+      window.removeEventListener('focusin', onFocusIn, true);
+      window.removeEventListener('blur', close);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [interruptPress, undoPress]);
+  }, [close, interruptPress, undoPress]);
 
   // With new data, the same place can be another date.
   // biome-ignore lint/correctness/useExhaustiveDependencies: new data is what this runs for.
   useLayoutEffect(interruptPress, [trendsByGranularity, interruptPress]);
-
-  // On the document, because details opened by hovering don't have focus.
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      interruptPress();
-      setOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, interruptPress]);
 
   const trends = trendsByGranularity[granularity];
   const { buckets } = trends;
@@ -214,6 +229,10 @@ export function GameCategoryTrends({
 
   const axis = buildTrendAxis(trends, metric);
   const bands = useMemo(() => buildTrendBands(trends, metric), [trends, metric]);
+  const hasChart = bands.length > 0;
+  // When there's nothing to draw, or Next.js hides the page and keeps its state, the
+  // chart can go without a leave or a blur.
+  useLayoutEffect(() => (hasChart ? close : undefined), [hasChart, close]);
   const fromTop = useMemo(() => bands.toReversed(), [bands]);
   const yearTicks = useMemo(() => buildYearTicks(buckets), [buckets]);
   const totals = useMemo(
@@ -315,11 +334,10 @@ export function GameCategoryTrends({
           names={labels.granularity}
           testId="trends-granularity"
           onSelect={(next) => {
-            interruptPress();
+            close();
             setGranularity(next);
             // The same place would be another date.
             setPoint(null);
-            setOpen(false);
           }}
         />
         <Toggle
@@ -335,7 +353,7 @@ export function GameCategoryTrends({
         />
       </div>
 
-      {bands.length === 0 || !bucket || !peak ? (
+      {!hasChart || !bucket || !peak ? (
         <p className="py-8 text-center text-sm text-muted" data-testid="trends-empty">
           {buckets.length === 0
             ? labels.empty
@@ -463,12 +481,9 @@ export function GameCategoryTrends({
                 setOpen(true);
               }}
               onFocus={() => setOpen(true)}
-              onBlur={(event) => {
-                // A press takes focus away, which changes nothing while it's held. If the
-                // whole window loses focus, this is still the active element.
-                if (press.current?.before && document.activeElement !== event.currentTarget) return;
-                if (press.current?.before) interruptPress();
-                setOpen(false);
+              onBlur={() => {
+                // A press takes focus away, which changes nothing while it's held.
+                if (!press.current?.before) setOpen(false);
               }}
               data-testid="trends-slider"
               className="peer pointer-events-none absolute inset-0 m-0 h-full w-full opacity-0"
@@ -514,19 +529,17 @@ export function GameCategoryTrends({
                   // Only its click matters.
                   press.current = { id: event.pointerId, before: null };
                 } else {
-                  const focused = document.activeElement === slider.current;
-                  press.current = { id: event.pointerId, before: { point, open: open && focused } };
+                  press.current = {
+                    id: event.pointerId,
+                    before: { point, open: open && hasFocus() },
+                  };
                   choose(event);
                 }
               }}
               onPointerMove={(event) => {
                 const { pointerId, pointerType, buttons } = event;
                 const held = press.current?.before && press.current.id === pointerId;
-                // Only a mouse or a pen can move without a press. If it was held, its
-                // release was lost.
-                const hovering = pointerType !== 'touch' && buttons === 0;
-                if (held && hovering) press.current = null;
-                if (held || hovering) choose(event);
+                if (held || (pointerType !== 'touch' && buttons === 0)) choose(event);
               }}
               onPointerUp={(event) => {
                 if (!press.current?.before || press.current.id !== event.pointerId) return;
@@ -542,9 +555,7 @@ export function GameCategoryTrends({
               onPointerLeave={(event) => {
                 // A touch always leaves when it ends. After a tap or a click, the slider
                 // has focus.
-                if (event.pointerType !== 'touch' && document.activeElement !== slider.current) {
-                  setOpen(false);
-                }
+                if (event.pointerType !== 'touch' && !hasFocus()) setOpen(false);
               }}
               data-testid="trends-overlay"
             />
