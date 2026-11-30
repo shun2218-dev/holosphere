@@ -8,7 +8,6 @@
 import type { Stream, StreamKind } from '@/domain/types';
 
 import { stripPhantomParticipants, type TalentNameLookup } from './_decollab';
-import { type LinkBlockTalent, stripGenerationLinkPhantoms } from './_generation-links';
 import type { ExtractedMetadata } from './extract';
 import type { VideoDetails } from './youtube';
 
@@ -28,12 +27,6 @@ const unique = <T>(items: T[]): T[] => Array.from(new Set(items));
  * credited beside another roster member from an isolated source credit. Callers
  * without a name lookup (e.g. the override path, which already forces solo) skip
  * this step.
- *
- * When `roster` (everyone, with generations) is supplied,
- * `stripGenerationLinkPhantoms` then removes generation-mates who are only in a
- * block of profile links (#336). It reads the full description, as stored. It's
- * skipped when Gemini answered without the description, because then the block
- * can't be why someone was named.
  */
 export function buildStreamCandidate(
   video: VideoDetails,
@@ -42,16 +35,11 @@ export function buildStreamCandidate(
   rosterIds: Set<string>,
   talentNames?: TalentNameLookup,
   rosterNames?: readonly string[],
-  roster?: readonly LinkBlockTalent[],
 ): Stream {
   const rosterFiltered = unique([hostId, ...meta.participantIds.filter((id) => rosterIds.has(id))]);
-  const decollabed = talentNames
+  const participantIds = talentNames
     ? stripPhantomParticipants(video.title, hostId, rosterFiltered, talentNames, rosterNames)
     : rosterFiltered;
-  const participantIds =
-    roster && !meta.descriptionOmitted
-      ? stripGenerationLinkPhantoms(video.title, video.description, hostId, decollabed, roster)
-      : decollabed;
   const kind: StreamKind = participantIds.length > 1 ? 'collab' : 'solo';
   const tags = unique(
     meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64),

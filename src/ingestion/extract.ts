@@ -15,7 +15,6 @@
 import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { applyMusicCategoryGuards, SONG_RELEASE_MAX_DURATION_MIN } from '@/domain/video/music';
 
-import { PROMPT_DESCRIPTION_CHARS } from './_generation-links';
 import { classifyHardCap, HttpError, withRetry } from './retry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -26,6 +25,9 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models
  * `gemini-2.0-flash` 404s for this key. Matches the model the n8n flow used.
  */
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+/** Cap the description so a pathological video can't blow up the request. */
+const MAX_DESCRIPTION_CHARS = 4000;
 
 /**
  * A 429 `retryDelay` longer than this means a hard cap (e.g. a per-day quota whose
@@ -50,8 +52,6 @@ export interface ExtractInput {
 export interface ExtractedMetadata {
   participantIds: string[];
   tags: string[];
-  /** True when Gemini answered the retry without the description. */
-  descriptionOmitted?: boolean;
 }
 
 interface GeminiResponse {
@@ -128,8 +128,7 @@ export function buildExtractionPrompt(
   roster: Map<string, string>,
 ): string {
   const rosterLines = [...roster.entries()].map(([id, name]) => `- ${id}: ${name}`).join('\n');
-  // Cap the description so a pathological video can't blow up the request.
-  const description = video.description.slice(0, PROMPT_DESCRIPTION_CHARS);
+  const description = video.description.slice(0, MAX_DESCRIPTION_CHARS);
 
   return `You label a Hololive livestream from its YouTube metadata.
 
@@ -146,11 +145,6 @@ Return JSON with two fields:
       the stream. Crediting someone's song ("X / <song>", "<song> by X", "X先輩の曲")
       does not make X a participant. A real duet/group cover where both perform
       together DOES include all performers.
-    * Links to other talents' profiles or social media in the description (often
-      a 【name】 heading, then Twitter/Instagram/TikTok/YouTube links, for the
-      host's generation-mates) do NOT make them participants. Include a talent
-      listed there only if something else shows that they took part, such as the
-      title, an @mention, a credit, or a guest/ゲスト/出演 heading for that list.
 - "tags": 1 to ${MAX_TAGS} items total, built like this:
     * Include 1-2 MAIN CATEGORY tags, spelled EXACTLY as in this fixed list:
       ${STREAM_CATEGORIES.join(' | ')}
@@ -342,8 +336,7 @@ export async function extractStreamMetadata(
     // a guarantee — neither a long video without a title release signal nor a
     // declared song fragment can leave this choke point tagged cover/original,
     // on any ingestion or repair path.
-    const result = { ...meta, tags: applyMusicCategoryGuards(meta.tags, video) };
-    return prompt === strippedPrompt ? { ...result, descriptionOmitted: true } : result;
+    return { ...meta, tags: applyMusicCategoryGuards(meta.tags, video) };
   }
 
   throw new HttpError(422, `Gemini blocked the prompt (${blockReason})`);

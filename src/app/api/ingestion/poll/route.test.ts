@@ -12,7 +12,7 @@ const h = vi.hoisted(() => {
   /** Per-test fixture rows + a log of the failure-marker writes the route makes. */
   const state = {
     hostRows: [] as Array<{ id: string }>,
-    rosterRows: [] as Array<Record<string, string>>,
+    rosterRows: [] as Array<{ id: string; name: string }>,
     existingRows: [] as Array<{ id: string }>,
     failureRows: [] as Array<{ videoId: string; attempts: number }>,
     failureUpserts: [] as Array<{ values: Record<string, unknown>; set: Record<string, unknown> }>,
@@ -25,12 +25,8 @@ const h = vi.hoisted(() => {
   const tableName = (table: unknown): string =>
     (table as Record<symbol, string>)[Symbol.for('drizzle:Name')];
 
-  // Only the selected columns, so a fixture can't supply one the route didn't ask for.
-  const pick = (rows: Array<Record<string, string>>, columns: object) =>
-    rows.map((row) => Object.fromEntries(Object.keys(columns).map((key) => [key, row[key]])));
-
   const db = {
-    select: (columns: object) => ({
+    select: () => ({
       from: (table: unknown) => {
         const name = tableName(table);
         if (name === 'talents') {
@@ -39,7 +35,7 @@ const h = vi.hoisted(() => {
             where: () => ({ limit: () => Promise.resolve(state.hostRows) }),
             // biome-ignore lint/suspicious/noThenProperty: deliberately thenable — Drizzle's own query builders are awaitable, and the route awaits this select directly.
             then: (onOk: (rows: unknown) => unknown, onErr: (error: unknown) => unknown) =>
-              Promise.resolve(pick(state.rosterRows, columns)).then(onOk, onErr),
+              Promise.resolve(state.rosterRows).then(onOk, onErr),
           };
         }
         const rows = name === 'streams' ? () => state.existingRows : () => state.failureRows;
@@ -423,30 +419,5 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
 
     expect(summary.ingested).toBe(1);
     expect(h.state.failureDeletes).toBe(0);
-  });
-});
-
-describe('POST /api/ingestion/poll — generation-mates in profile links (#336)', () => {
-  it("loads each talent's Japanese name and generation, and removes them", async () => {
-    h.state.hostRows = [{ id: 'host' }];
-    h.state.rosterRows = [
-      { id: 'host', name: 'Wendra Hollis', nameJp: 'ウェンドラ', generation: 'id_gen3' },
-      { id: 'lumi', name: 'Lumira Tesk', nameJp: 'ルミラ・テスク', generation: 'id_gen3' },
-      { id: 'quen', name: 'Quenby Orso', nameJp: 'クエンビー', generation: 'id_gen3' },
-    ];
-    const links = '\n• Twitter:   / abcxyz\n• Instagram:   / abcxyz\n';
-    const description = `【ルミラ・テスク】${links}【Quenby Orso】${links}`;
-    h.fetchRss.mockResolvedValue(['vid-links']);
-    h.fetchDetails.mockResolvedValue({
-      videos: [{ ...makeVideo('vid-links'), description }],
-      failedCount: 0,
-    });
-    h.extract.mockResolvedValue({ participantIds: ['host', 'lumi', 'quen'], tags: ['game'] });
-
-    await POST(makeRequest({ channelId: CHANNEL }));
-
-    expect(h.ingestStream).toHaveBeenCalledWith(
-      expect.objectContaining({ participantIds: ['host'], kind: 'solo' }),
-    );
   });
 });

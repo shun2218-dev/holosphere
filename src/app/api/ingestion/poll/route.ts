@@ -135,14 +135,7 @@ export async function POST(request: Request): Promise<Response> {
   const hostId = talent.id;
 
   // Roster = the FK universe used to filter participant ids.
-  const rosterRows = await db
-    .select({
-      id: talents.id,
-      name: talents.name,
-      nameJp: talents.nameJp,
-      generation: talents.generation,
-    })
-    .from(talents);
+  const rosterRows = await db.select({ id: talents.id, name: talents.name }).from(talents);
   const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
   const rosterIds = new Set(roster.keys());
 
@@ -296,7 +289,6 @@ export async function POST(request: Request): Promise<Response> {
           return name ? [name] : [];
         },
         [...roster.values()],
-        rosterRows,
       ),
     );
     if (!parsed.success) {

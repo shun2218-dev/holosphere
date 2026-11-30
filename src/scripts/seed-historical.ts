@@ -43,7 +43,6 @@ import { Pool } from 'pg';
 import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { upsertStreamTx } from '@/db/ingest-core';
 import { schema, streams, talents } from '@/db/schema';
-import type { LinkBlockTalent } from '@/ingestion/_generation-links';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import {
   DEFAULT_GEMINI_MODEL,
@@ -320,8 +319,6 @@ const QUOTA_ABORT_THRESHOLD = 30;
 interface BackfillContext {
   db: Db;
   roster: Map<string, string>;
-  /** The whole roster, with generations, for the link-block filter (#336). */
-  rosterRows: readonly LinkBlockTalent[];
   rosterIds: Set<string>;
   youtubeApiKey: string;
   geminiApiKey: string;
@@ -343,8 +340,7 @@ async function processChannel(
   explicitHost: string | undefined,
   ctx: BackfillContext,
 ): Promise<void> {
-  const { db, roster, rosterRows, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts } =
-    ctx;
+  const { db, roster, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts } = ctx;
   if (ctx.aborted) return;
 
   const { uploadsPlaylistId, channelTitle } = await resolveChannel(channel, youtubeApiKey);
@@ -452,7 +448,6 @@ async function processChannel(
           return name ? [name] : [];
         },
         [...roster.values()],
-        rosterRows,
       ),
     );
     if (!parsed.success) {
@@ -527,8 +522,6 @@ async function main(): Promise<void> {
       .select({
         id: talents.id,
         name: talents.name,
-        nameJp: talents.nameJp,
-        generation: talents.generation,
         channelId: talents.youtubeChannelId,
       })
       .from(talents);
@@ -542,7 +535,6 @@ async function main(): Promise<void> {
     const ctx: BackfillContext = {
       db,
       roster,
-      rosterRows,
       rosterIds,
       youtubeApiKey,
       geminiApiKey,
