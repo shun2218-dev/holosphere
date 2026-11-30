@@ -152,9 +152,9 @@ async function MusicCatalog({
   // Dance covers (踊ってみた) carry the ambiguous `cover` category tag but are neither
   // 歌ってみた nor オリジナル曲, so they are excluded from the catalog grid + facet counts
   // (issue #185). Applied HERE, not inside `filterMusicItems`, because the song hub shares
-  // that helper and must keep dance versions (with a 踊ってみた label). The full slice still
-  // feeds `coverCounts` + the nightly discovery boards below, so the "see other covers (N)"
-  // figure stays consistent with the hub.
+  // that helper and must keep dance versions (with a 踊ってみた label). `songGroups` below
+  // still uses the full slice, so the "see other covers (N)" figure and the passed-down board
+  // stay consistent with the hub.
   const catalogVideos = catalog.videos.filter((video) => !isDance(video));
 
   // Song-name tags = tags minus the stoplist (categories + format markers +

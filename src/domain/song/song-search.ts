@@ -16,9 +16,12 @@ const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
 
 /**
  * Matching song keys: exact, then prefix, then partial. Within each, songs with
- * more videos come first. A song matches by its own key or by any spelling its
- * videos use. `canonicalKey` also maps a known spelling that no video uses. It
- * is passed in because it lives in the ingestion layer.
+ * more videos come first. The typed text matches a song's own key or any
+ * spelling its videos use, and a match on any of them finds the whole song.
+ *
+ * `canonicalKey` also maps a known spelling that no video uses. Its result must
+ * be the song's whole key: `IDOL` means アイドル, not 王道アイドル. It is passed
+ * in because it lives in the ingestion layer.
  */
 export function searchSongKeys(
   q: string | undefined,
@@ -27,23 +30,21 @@ export function searchSongKeys(
 ): string[] {
   const typed = songKeyFromTag(q ?? '');
   if (typed === '') return [];
-  const queries = [...new Set([fold(typed), fold(canonicalKey(typed))])].map((text) => ({
-    text,
-    // One character matches far too much unless it is the whole name.
-    exactOnly: [...text].length < 2,
-  }));
+  const converted = songKeyFromTag(canonicalKey(typed));
+  const text = fold(typed);
+  // One character matches far too much unless it is the whole name. So does text
+  // with a hyphen at either end, because keys drop it: `love-` would find "Lovely".
+  const exactOnly = [...text].length < 2 || /^-|-$/.test((q ?? '').normalize('NFKC').trim());
 
   const ranks = new Map<string, number>();
   for (const [key, { spellings }] of groups) {
-    let rank = Number.POSITIVE_INFINITY;
+    let rank = key === converted ? 0 : Number.POSITIVE_INFINITY;
     for (const spelling of new Set([key, ...spellings])) {
       const name = fold(spelling);
-      for (const { text, exactOnly } of queries) {
-        if (name === text) rank = 0;
-        else if (exactOnly) continue;
-        else if (name.startsWith(text)) rank = Math.min(rank, 1);
-        else if (name.includes(text)) rank = Math.min(rank, 2);
-      }
+      if (name === text) rank = 0;
+      else if (exactOnly) continue;
+      else if (name.startsWith(text)) rank = Math.min(rank, 1);
+      else if (name.includes(text)) rank = Math.min(rank, 2);
     }
     if (rank !== Number.POSITIVE_INFINITY) ranks.set(key, rank);
   }

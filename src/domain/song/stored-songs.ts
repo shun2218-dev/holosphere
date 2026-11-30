@@ -29,7 +29,8 @@ export function hasOldSongKeys(songs: readonly StoredSong[], canonicalTag: Canon
 /**
  * Replaces each song that has an old key with the song page's numbers. Adding
  * the stored rows up would count shared videos and people twice. A song that
- * has no page is left out. The order is the same as `getSongCatalog`'s.
+ * has no page is left out. Songs are sorted by the same fields as in
+ * `getSongCatalog`, but the database can order equal songs' keys differently.
  */
 export function mergeStoredSongs(
   songs: readonly StoredSong[],

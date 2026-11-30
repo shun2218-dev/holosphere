@@ -9,6 +9,7 @@ import {
   listSongs,
   type MusicFilter,
   type MusicVideo,
+  type MusicView,
   musicKindOf,
 } from '../video/music';
 
@@ -38,7 +39,7 @@ const ORIGINALS = 4;
 const VERTICAL_ART = 2;
 
 /** Their music page's views, the default first, then each adding what it leaves out. */
-const SONG_VIEWS: readonly MusicFilter[] = [
+const SONG_VIEWS: readonly MusicView[] = [
   {},
   { shorts: 'include' },
   { karaoke: true },

@@ -388,9 +388,20 @@ function createQueryMatcher(
 
 const NO_VIDEOS: ReadonlySet<string> = new Set();
 
+/** A filter that can't hold a search. */
+export type MusicView = MusicFilter & { q?: undefined };
+
+/**
+ * A filter that can hold a search needs the ids from `videoIdsOfSongs`, so a page
+ * can't forget them.
+ */
+type FilterArgs =
+  | [filter: MusicView, roster: readonly Talent[]]
+  | [filter: MusicFilter, roster: readonly Talent[], songVideoIds: ReadonlySet<string>];
+
 /**
  * Apply the whole facet/search state to the catalog in memory (ruling D1). For a
- * search, pass the same `songVideoIds` (`videoIdsOfSongs`) to {@link buildFacetCounts}.
+ * search, pass the same `songVideoIds` to {@link buildFacetCounts}.
  *
  * Branch and name matching need the roster; pass the same `Talent[]` the page
  * already loads. A video whose host is unknown to the roster fails a branch
@@ -398,9 +409,7 @@ const NO_VIDEOS: ReadonlySet<string> = new Set();
  */
 export function filterMusicItems(
   videos: readonly MusicVideo[],
-  filter: MusicFilter,
-  roster: readonly Talent[],
-  songVideoIds = NO_VIDEOS,
+  ...[filter, roster, songVideoIds = NO_VIDEOS]: FilterArgs
 ): MusicVideo[] {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
   const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
@@ -431,7 +440,7 @@ export function filterMusicItems(
  * covers without singing. The default view also leaves out Shorts and karaoke. Their
  * profile, TOP 5 and song history all pick from this, so they can't disagree.
  */
-export function listSongs(videos: readonly MusicVideo[], view: MusicFilter = {}): MusicVideo[] {
+export function listSongs(videos: readonly MusicVideo[], view: MusicView = {}): MusicVideo[] {
   // Views here have no search text or branch, so the roster isn't needed.
   return filterMusicItems(videos, view, []).filter((video) => !isDance(video));
 }
@@ -507,9 +516,7 @@ export interface MusicFacetCounts {
  */
 export function buildFacetCounts(
   videos: readonly MusicVideo[],
-  filter: MusicFilter,
-  roster: readonly Talent[],
-  songVideoIds = NO_VIDEOS,
+  ...[filter, roster, songVideoIds = NO_VIDEOS]: FilterArgs
 ): MusicFacetCounts {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
   const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);

@@ -157,6 +157,52 @@ describe.each(Object.entries(CASES))('%s', (_name, videos) => {
   });
 });
 
+describe('search, next to songs with similar names', () => {
+  const videos = [
+    video('idol', 'a', 1, 'アイドル'),
+    video('royal', 'a', 1, '王道アイドル'),
+    video('warrior', 'a', 1, 'アイドル戦士'),
+    video('parody', 'a', 1, 'Minecraft Parody'),
+    video('phony', 'a', 1, 'Phony'),
+    video('フォニイ', 'a', 1, 'フォニイ'),
+    video('odo', 'a', 1, 'Odo Rupu'),
+    video('オドループ', 'a', 1, 'オドループ'),
+    video('v-love', 'a', 1, 'Love Story'),
+    video('v-lovely', 'a', 1, 'Lovely'),
+    video('v-err', 'a', 1, '-ERROR'),
+    video('v-terror', 'a', 1, 'Terror'),
+    video('v-iris', 'a', 1, 'IRIS OUT'),
+  ];
+
+  it.each([
+    // A converted spelling finds only the song with that whole name.
+    ['IDOL', ['アイドル'], ['idol']],
+    ['mc', [], []],
+    // Typed text also matches parts of names.
+    ['アイドル', ['アイドル', 'アイドル戦士', '王道アイドル'], ['idol', 'royal', 'warrior']],
+    ['minecraft', ['minecraft-parody'], ['parody']],
+    ['Phony', ['フォニイ'], ['phony', 'フォニイ']],
+    ['フォニイ', ['フォニイ'], ['phony', 'フォニイ']],
+    ['Odo Rupu', ['オドループ'], ['odo', 'オドループ']],
+    ['オドループ', ['オドループ'], ['odo', 'オドループ']],
+    // Part of any spelling finds the whole song, but no other song.
+    ['phon', ['フォニイ'], ['phony', 'フォニイ']],
+    // Keys have no hyphens at the ends, so these match whole names only.
+    ['love-', [], []],
+    ['-ERROR', ['error'], ['v-err']],
+    ['iris-out', ['iris-out'], ['v-iris']],
+  ])('%s: the songs, their videos and the filter counts', (q, songs, ids) => {
+    const groups = groupsOf(videos);
+    const keys = searchSongKeys(q, groups, canonical);
+    expect.soft(keys).toEqual(songs);
+    const songVideoIds = videoIdsOfSongs(groups, keys);
+    const found = filterMusicItems(videos, { q }, [], songVideoIds);
+    expect.soft(found.map(({ id }) => id)).toEqual(ids);
+    const { type } = buildFacetCounts(videos, { q }, [], songVideoIds);
+    expect.soft(type).toEqual({ cover: ids.length, original: 0 });
+  });
+});
+
 describe('stored rows', () => {
   it('are left alone when every key is current', () => {
     const rows = [{ songKey: 'b', displayName: 'B', videoCount: 1, talentCount: 1 }];

@@ -142,7 +142,7 @@ function resolveDisplayName(acc: SongAccumulator): string {
  *
  * A video joins a key's group iff `songsOf` gives that key, so alternate spellings join the song's
  * own row (#308). A video carrying two distinct song tags joins both groups (matching the
- * catalog's `coverCounts`); within a single group it is folded once (its ids/views never double
+ * pages' `groupSongs`); within a single group it is folded once (its ids/views never double
  * count). Videos with no song tag (~1.8% of the slice) simply produce no group. Returns the groups
  * sorted by descending video count then key, so the output is deterministic.
  */
