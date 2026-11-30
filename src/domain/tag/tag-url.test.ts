@@ -39,3 +39,39 @@ describe('tagFromParam', () => {
     expect(tagFromParam('%20')).toBeNull();
   });
 });
+
+describe('a tag’s link and its page', () => {
+  it.each([
+    'Ace Attorney 2',
+    'AC/DC',
+    '100%',
+    'C#',
+    'What?',
+    '歌枠',
+    'a&b=c',
+    '50%2F50',
+    '50%25',
+    '~',
+    '~25',
+    '~7E%',
+    '＃１',
+  ])('agree on %s', (tag) => {
+    const path = tagPath('ja', tag);
+    const url = new URL(path, 'https://example.com');
+    expect(url.pathname).toBe(path);
+    expect(url.pathname.split('/')).toHaveLength(4);
+    expect(url.search + url.hash).toBe('');
+    const segment = url.pathname.split('/')[3];
+    expect(tagFromParam(segment)).toBe(tag);
+    // Next may already have decoded it.
+    expect(tagFromParam(decodeURIComponent(segment))).toBe(tag);
+  });
+
+  it('never has an encoded %, which Next answers with a 500', () => {
+    expect(tagPath('ja', '100% Orange Juice')).toBe('/ja/tags/100~25%20Orange%20Juice');
+  });
+
+  it('still reads a link with a bare ~ from before it was escaped', () => {
+    expect(tagFromParam('a~b')).toBe('a~b');
+  });
+});

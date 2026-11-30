@@ -6,11 +6,22 @@
  * and a malformed encoding resolves to `null` rather than throwing (the page
  * maps `null` to its empty state, not a 404: an unknown tag is a tag nobody
  * has used yet).
+ *
+ * A `%` in the tag itself is written as `~25`, and `~` as `~7E`. Next decodes the
+ * segment an extra time while matching the route, so `100%25` makes it answer 500
+ * before the page runs. Without a `%` left, decoding again changes nothing. Every
+ * other tag keeps its plain encoding, and an old link with a bare `~` still works.
  */
+
+/** A tag as one URL segment. */
+export function tagSegment(tag: string): string {
+  const escaped = tag.replace(/[%~]/g, (char) => (char === '%' ? '~25' : '~7E'));
+  return encodeURIComponent(escaped);
+}
 
 /** Locale-prefixed path to one tag's view. */
 export function tagPath(lang: string, tag: string): string {
-  return `/${lang}/tags/${encodeURIComponent(tag)}`;
+  return `/${lang}/tags/${tagSegment(tag)}`;
 }
 
 /**
@@ -25,6 +36,6 @@ export function tagFromParam(rawSegment: string): string | null {
   } catch {
     return null;
   }
-  const trimmed = decoded.trim();
+  const trimmed = decoded.replace(/~(25|7E)/g, (_, code) => (code === '25' ? '%' : '~')).trim();
   return trimmed === '' ? null : trimmed;
 }
