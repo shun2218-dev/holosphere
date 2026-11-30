@@ -217,23 +217,42 @@ curl -X POST http://localhost:3000/api/ingest \
 Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 `422` schema validation failure.
 
+## Scheduled jobs: GitHub Actions and AWS
+
+Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch-up
+and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
+CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
+schedule is off by default, and **metrics and analytics** are approved.
+**Incremental ingest** is approved too, but only after #308 is fixed. Catch-up and
+normalize tags aren't approved. Turn a
+job's GitHub schedule off before turning its AWS schedule on, and never leave both
+on. The workflow files stay as a fallback. Follow
+[`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) to set it up, move a job
+or go back. Turning ingestion on won't fill every gap, as that guide explains.
+
 ## Incremental ingestion in production
 
-New finished streams are picked up automatically by a **GitHub Actions
-scheduler** ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
+This section describes the GitHub Actions setup. When its schedule is on, new
+finished streams are picked up automatically by a **GitHub Actions scheduler**
+([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
 every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
 `/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
 (parallel polls would stampede the Vercel Hobby function limits and the Postgres
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
 validate → upsert → cache revalidation — happens server-side in the poll
 endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
-(`n8n/incremental-poll.workflow.json`). GitHub Actions (not Vercel Cron) is the
-scheduler because the Hobby plan caps Vercel Cron at once per day.
+(`n8n/incremental-poll.workflow.json`). Vercel Cron is not used because the Hobby
+plan caps it at once per day. The AWS version of this job is
+[`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
+the workflow is removed, make any change to the limits or messages in both.
 
 > Scheduled workflows only fire from the repository's **default branch** — the
 > workflow files must land there before the cron starts ticking.
 
 ### Required secrets / variables (GitHub → Settings → Secrets and variables → Actions)
+
+These are for the GitHub workflows. AWS keeps its secrets in SSM Parameter Store
+([how to enter them](docs/AWS_SCHEDULED_JOBS.md#5-enter-the-secrets)).
 
 | Name | Used by | Value |
 | --- | --- | --- |
@@ -284,7 +303,8 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   workflow has no successful run in the last 2 hours. That is one scheduled
   interval, so a delayed run can also fail the check. It catches a
   silently-disabled schedule (GitHub disables crons after ~60 days of repo
-  inactivity).
+  inactivity). It only looks at GitHub's runs, so it doesn't work for ingestion
+  on AWS (#314).
 - A "data last updated" surface on the dashboard (max `started_at` / last
   successful run) is possible future work; the step summaries cover the
   operational need for now.
@@ -322,8 +342,8 @@ production build, and Playwright E2E on every PR into `main` or `develop`.
 
 ### Release flow
 
-`main` is the production branch: Vercel deploys it, and scheduled workflows
-only fire from it. Releases go through a release branch:
+`main` is the production branch: Vercel deploys it, scheduled workflows only
+fire from it, and the AWS jobs run its latest commit. Releases go through a release branch:
 
 1. Branch `release/vX.Y.Z` off `develop`.
 2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated

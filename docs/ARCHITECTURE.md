@@ -1,6 +1,6 @@
 # HoloSphere — Architecture & Performance Strategy
 
-_Status: living document · Audience: contributors (human + AI agents) · Last updated: 2026-11-29_
+_Status: living document · Audience: contributors (human + AI agents) · Last updated: 2026-11-30_
 
 This document is the architectural baseline for the **Performance Optimization,
 Analytics Expansion, and UX Strategy** phase. It records:
@@ -10,7 +10,7 @@ Analytics Expansion, and UX Strategy** phase. It records:
 3. [Performance audit — why it is slow in production](#3-performance-audit--why-it-is-slow-in-production)
 4. [Proposed fix — ISR + per-talent cache scoping (no build-time cost)](#4-proposed-fix--isr--per-talent-cache-scoping)
 5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
-6. [GitHub Actions cron architecture for DB metric updates](#6-github-actions-cron-architecture-for-db-metric-updates)
+6. [Scheduled jobs for DB metric updates](#6-scheduled-jobs-for-db-metric-updates)
 
 > **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.1). The rest of
 > §3–§6 is the June 2026 audit and design. Each of those sections starts with a status
@@ -35,7 +35,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
-| **Cron / schedulers** | `.github/workflows/*` | GitHub Actions drives ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/scheduled-jobs.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). The three others are currently disabled; only metrics and analytics run. AWS (EventBridge Scheduler → CodeBuild) can take over one job at a time once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
 Key configuration facts:
 
@@ -407,7 +407,7 @@ Two more facts that make this clean:
 
 ---
 
-## 6. GitHub Actions cron architecture for DB metric updates
+## 6. Scheduled jobs for DB metric updates
 
 > **Status.** Option B has shipped (`refresh-metrics.yml`,
 > `src/scripts/refresh-metrics.ts`). It also records channel totals, and visits the videos
@@ -415,10 +415,21 @@ Two more facts that make this clean:
 > `video_stats_history` and `channel_stats_history`, which get a row the first time a
 > video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. The script estimates about 90k
 > videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
-> below is out of date. The job has no revalidate hook or liveness check.
+> below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
+>
+> **Where it runs (#322).** GitHub Actions still runs metrics and analytics. The other
+> three workflows are disabled. AWS (EventBridge Scheduler → one CodeBuild project per
+> job) is ready to take over one job at a time. It has not been deployed, and every
+> schedule is off by default. Metrics and analytics are approved for it, and so is
+> incremental ingest once #308 is fixed. Catch-up and normalize tags are not. A job's
+> GitHub schedule is turned off before its AWS schedule is turned on, so they never run
+> together. The workflow files stay as a fallback. The scripts, failure limits and quota
+> rules stay the same, and AWS adds an alert for jobs that run at least daily but don't
+> succeed in time. See [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). §6.1–§6.5 are
+> the June design, which used only GitHub Actions.
 
 **Goal (operator):** never fetch YouTube metrics dynamically on page load. A periodic
-**GitHub Actions** job (not Vercel Cron) fetches metrics and **UPSERTs** them to Neon.
+**GitHub Actions or AWS** job (not Vercel Cron) fetches metrics and **UPSERTs** them to Neon.
 Video IDs are already in the DB (`streams.id`), so we **batch `videos.list` (≤50 IDs/call)**
 and never touch the expensive `search.list`. Exact endpoint/quota rules live in
 [`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md); this section is the *architecture*.

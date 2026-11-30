@@ -11,6 +11,27 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **The scheduled jobs can move from GitHub Actions to AWS, one at a time**
+  (#322). This adds a CloudFormation template for EventBridge Scheduler and
+  CodeBuild, with alerts for failed builds, jobs that can't start, and jobs that
+  run at least daily but don't succeed in time. Nothing has been deployed, and
+  every schedule is off by default. Metrics and analytics are approved, and so
+  is incremental ingest once #308 is fixed. Catch-up and normalize tags are not.
+  GitHub Actions still runs metrics and analytics, and the workflow files stay
+  as a fallback. A second template creates a deploy role just for HoloSphere, with
+  no new users or keys, and a permissions boundary for every role it creates.
+  `docs/AWS_SCHEDULED_JOBS.md` is the operator's guide. `scripts/jobs/` has a
+  version of incremental ingest that doesn't depend on GitHub. The workflow still
+  has its own copy.
+
+### Changed
+
+- **Scheduled YouTube fetching may now run on AWS as well as GitHub Actions**
+  (#322), but never both for the same job. Pages still never fetch, and the
+  quota, batching and no-Vercel-Cron rules haven't changed.
+
 ### Fixed
 
 - **Known spellings of a song are now grouped as one song** (#308). Before, a

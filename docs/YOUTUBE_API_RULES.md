@@ -1,6 +1,6 @@
 # YouTube Data API — Rules for Agents
 
-_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-06-13_
+_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-11-30_
 
 > **These rules are mandatory.** They exist to keep HoloSphere strictly within the
 > YouTube Data API v3 quota and to keep all external fetching off the request path.
@@ -25,8 +25,14 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    every video id in `streams.id` and every channel id in `talents.youtube_channel_id`,
    so search is never needed. Use `videos.list` / `playlistItems.list` / `channels.list`
    (1 unit each) instead.
-3. **All scheduled fetching runs via GitHub Actions**, never Vercel Cron (Hobby plan =
-   once/day max) and never a user-triggered endpoint that fans out unbounded calls.
+3. **All scheduled fetching runs via GitHub Actions or the AWS jobs** (EventBridge
+   Scheduler → CodeBuild, [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md)), never
+   Vercel Cron (Hobby plan = once/day max) and never a user-triggered endpoint that fans
+   out unbounded calls. GitHub Actions runs each job until that job is moved to AWS, one
+   at a time. **Never leave both schedules on for the same job.** A job needs the
+   operator's approval before its AWS schedule is turned on. Metrics and
+   analytics have it. Incremental ingest has it too, but only after #308 is fixed.
+   Catch-up and normalize tags don't.
 
 ---
 
@@ -116,11 +122,11 @@ When writing any code that calls the YouTube API:
    (`withRetry`, `HttpError`, `isRetryableError`) honors `Retry-After`, backs off on 5xx,
    and **fails fast on a hard 429** (daily quota exhausted — do not hammer).
 4. **Key management.** The API key is `YOUTUBE_API_KEY`, supplied as a **GitHub Actions
-   secret** for jobs and `.env.local` for local scripts. Never hardcode it; never expose
+   secret** (or, for AWS jobs, an **SSM SecureString**) and `.env.local` for local scripts. Never hardcode it; never expose
    it to the client bundle (`server-only` boundary).
 5. **Idempotent persistence.** All writes are **UPSERTs** keyed on the YouTube id
    (`streams.id` / `video_stats.video_id`) so jobs are safe to re-run and overlap.
-6. **Fail visibly.** Aggregate per-run counts and fail the GitHub Actions job on threshold
+6. **Fail visibly.** Aggregate per-run counts and fail the job (on GitHub Actions or AWS) on threshold
    breach (e.g. any hard-cap 429), mirroring `incremental-ingest.yml`.
 
 ---
@@ -129,17 +135,19 @@ When writing any code that calls the YouTube API:
 
 | Context | YouTube API allowed? |
 | --- | --- |
-| GitHub Actions scheduled job (`*.yml` → script/endpoint) | ✅ Yes — the only place periodic fetching happens |
-| `src/scripts/*.ts` run by an operator or a workflow | ✅ Yes |
+| GitHub Actions scheduled job (`*.yml` → script/endpoint) | ✅ Yes — for each job that hasn't moved to AWS |
+| AWS scheduled job (`infra/aws/scheduled-jobs.yaml` → script/endpoint) | ✅ Yes — only for approved jobs, with their GitHub schedule off. Periodic fetching happens only here and in the row above |
+| `src/scripts/*.ts` run by an operator or a scheduled job | ✅ Yes |
 | `src/ingestion/*` modules (called by the above) | ✅ Yes (library code) |
 | Page Server Components / `use cache` reads / `src/proxy.ts` | ❌ **Never** — read the DB only |
-| Vercel Cron | ❌ Not used (Hobby = once/day; we use GitHub Actions) |
+| Vercel Cron | ❌ Not used (Hobby = once/day; we use GitHub Actions and AWS) |
 
 ---
 
 ## 6. Checklist before writing YouTube-touching code
 
-- [ ] Is this on a background job (GitHub Actions / script), not the request path?
+- [ ] Is this on a background job (GitHub Actions / AWS job / script), not the request path?
+- [ ] If it is scheduled, is only one of its two schedules (GitHub Actions or AWS) on?
 - [ ] Am I using `videos.list` / `playlistItems.list` / `channels.list` (1 unit), never `search.list` (100)?
 - [ ] Are ids batched to ≤50 per call?
 - [ ] Am I reusing `src/ingestion/youtube.ts` + `src/ingestion/retry.ts`?

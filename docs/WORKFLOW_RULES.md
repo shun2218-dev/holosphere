@@ -284,7 +284,7 @@ curl -sSI https://<prod-host>/<retired-path> | head -3
   `analytics_snapshots`, `talent_*` rollups) — are **empty right after the
   migration**. Either run the generating script once against production
   (e.g. `ENV_FILE=.env.production npx tsx src/scripts/refresh-analytics.ts`) or
-  wait for the next scheduled GitHub Actions run, and say which you chose in the
+  wait for the next scheduled run (GitHub Actions or AWS), and say which you chose in the
   release notes. A page reading an empty derived table renders as "no data", not
   as an error — so an empty smoke check is **not** proof that the job ran.
 
