@@ -294,12 +294,19 @@ test.describe('Talents directory pictures', () => {
     }
   }
 
-  for (const size of [PHONE, PC]) {
-    test(`every picture shows exactly its crop at ${size.width}px`, async ({ page }) => {
+  for (const [size, file, answers] of [
+    [PHONE, 'sd', ALL_OK],
+    [PC, 'maxres', ALL_OK],
+    // A 4:3 file with bars, in the 3:4 box.
+    [PC, 'sd', { ...ALL_OK, maxres: 'grey' }],
+  ] as const) {
+    test(`every box and nine points in it match the crop at ${size.width}px, with ${file}`, async ({
+      page,
+    }) => {
       await page.setViewportSize(size);
-      await servePictures(page, ALL_OK, map);
+      await servePictures(page, answers, map);
       await page.goto('/en/talents');
-      await expect.poll(() => shown(page)).not.toBe('none');
+      await expect.poll(() => shown(page)).toBe(file);
 
       // Everyone with a picture who is in the roster, whatever the page shows.
       const roster = new Set(HOLOLIVE_DATASET.talents.map((talent) => talent.id));
@@ -312,20 +319,21 @@ test.describe('Talents directory pictures', () => {
       let round = 0;
       const missing = () =>
         page.evaluate(
-          async ({ all, turn }) => {
+          async ({ all, turn, name }) => {
             const bad: string[] = [];
             for (const id of all) {
               const img = document.querySelector<HTMLImageElement>(
                 `[data-testid="talent-card-${id}"] [data-testid^="video-art-"] img`,
               );
-              if (!img?.complete || img.naturalWidth <= 120) bad.push(id);
-              else await img.decode();
+              if (!img?.complete || img.naturalWidth <= 120 || !img.currentSrc.includes(name)) {
+                bad.push(id);
+              } else await img.decode();
             }
             const next = bad[turn % bad.length];
             document.querySelector(`[data-testid="talent-card-${next}"]`)?.scrollIntoView();
             return bad;
           },
-          { all: ids, turn: round++ },
+          { all: ids, turn: round++, name: `${file}default` },
         );
       await expect.poll(missing, { intervals: [50], timeout: 10_000 }).toEqual([]);
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -473,18 +481,31 @@ test.describe('Talents directory while the page streams in', () => {
           await expect(main.getByText(label, { exact: true })).toBeVisible();
         }
         await expect(page.getByTestId('talent-view-switch')).toHaveCount(0);
+        // The labels can be in the page before its styles, which name their font.
+        // A stylesheet has no `sheet` until it has loaded.
+        await page.waitForFunction(() => {
+          const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
+          return links.length > 0 && links.every((link) => link.sheet);
+        });
         const places = async () => {
           // Text is a little narrower until its web font arrives. `fonts.ready` can
           // resolve before the browser has asked for that font, so ask for it here.
-          const loadFont = () =>
-            main.evaluate(async (el, text) => {
-              const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
-              const font = `${fontWeight} ${fontSize} ${fontFamily}`;
-              const faces = await document.fonts.load(font, text);
-              await new Promise((resolve) => requestAnimationFrame(resolve));
-              return faces.length;
-            }, LABELS.join(''));
-          await expect.poll(loadFont).toBeGreaterThan(0);
+          // Only the first family: `next/font` adds a fallback made from the
+          // computer's own Arial. Linux may not have it, and then asking for the
+          // whole list fails, even though the web font is fine.
+          const font = await main.evaluate(async (el, text) => {
+            const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
+            const family = fontFamily.split(',')[0].trim();
+            try {
+              const faces = await document.fonts.load(`${fontWeight} ${fontSize} ${family}`, text);
+              if (faces.length === 0) return `${family} isn't a web font on this page`;
+            } catch (error) {
+              return `${family} didn't load: ${error}`;
+            }
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            return 'loaded';
+          }, LABELS.join(''));
+          expect(font, "the labels' web font").toBe('loaded');
           return Promise.all(
             LABELS.map(async (label) => {
               const box = await main
@@ -501,6 +522,8 @@ test.describe('Talents directory while the page streams in', () => {
         // Nothing that is about to be replaced can be focused or read out.
         await expect(main.locator('a, button, input, [tabindex]')).toHaveCount(0);
         await expect(main.getByRole('navigation')).toHaveCount(0);
+        const readOut = await main.ariaSnapshot();
+        for (const label of LABELS) expect(readOut).not.toContain(label);
 
         held.release();
         const links = page.getByTestId('talent-view-switch').getByRole('link');
@@ -515,6 +538,9 @@ test.describe('Talents directory while the page streams in', () => {
         await expect(page.locator('[data-testid="talent-view-switch"] [aria-current]')).toHaveCount(
           1,
         );
+        // The same check finds them now, so it can tell when they're read out.
+        const readOutNow = await main.ariaSnapshot();
+        for (const label of LABELS) expect(readOutNow).toContain(label);
         expect(await places()).toEqual(before);
       } finally {
         held.close();

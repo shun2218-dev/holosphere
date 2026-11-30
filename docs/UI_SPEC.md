@@ -108,10 +108,12 @@ branch, generation, debut, then name. It is never a ranking.
 a crop in pixels of its 1280×720 thumbnail. `x`, `y` and `width` set the 3:4 crop.
 The square one has the same `x` and `width`, and starts at `squareY`. Someone must
 look at both crops of every new or changed entry. The unit tests check IDs,
-duplicates and bounds. An e2e test replaces the pictures with test ones and checks
-that each card at 390px and 1280px shows exactly its crop, without bars. No test can
-tell whether a crop is a good one. We load thumbnails from i.ytimg.com and don't
-keep copies.
+duplicates and bounds. An e2e test replaces the pictures with test ones. At 390px
+and 1280px, it checks the position and size of each card's box, and nine points
+inside it: each must show the right part of the picture, not a bar. At 1280px, it
+checks both `maxresdefault` and the barred `sddefault`. It doesn't check the rest of
+the box, such as its edges. No test can tell whether a crop is a good one. We load
+thumbnails from i.ytimg.com and don't keep copies.
 
 **Choosing a picture.** Go through the videos in this order, and use the first that
 meets every condition, not a favourite. Within 1–4, go through that talent's own
