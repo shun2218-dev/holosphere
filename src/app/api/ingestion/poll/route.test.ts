@@ -119,7 +119,10 @@ beforeEach(() => {
   h.state.failureUpserts = [];
   h.state.failureDeletes = 0;
 
-  h.fetchDetails.mockImplementation(async (ids: string[]) => ids.map(makeVideo));
+  h.fetchDetails.mockImplementation(async (ids: string[]) => ({
+    videos: ids.map(makeVideo),
+    failedCount: 0,
+  }));
   h.extract.mockResolvedValue({ participantIds: ['flare'], tags: ['game'] });
   h.ingestStream.mockResolvedValue(undefined);
 });
@@ -142,7 +145,7 @@ describe('POST /api/ingestion/poll — quarantine gate', () => {
     expect(summary.skippedQuarantined).toBe(1);
     expect(summary.ingested).toBe(1);
     // The quarantined id never reaches hydration, extraction, or the DB.
-    expect(h.fetchDetails).toHaveBeenCalledWith(['vid-new'], 'yt-key');
+    expect(h.fetchDetails).toHaveBeenCalledWith(['vid-new'], 'yt-key', { timeoutMs: 30_000 });
     expect(h.extract).toHaveBeenCalledTimes(1);
     expect(h.ingestStream).toHaveBeenCalledTimes(1);
   });
@@ -171,6 +174,144 @@ describe('POST /api/ingestion/poll — quarantine gate', () => {
     expect(summary.skippedExisting).toBe(1);
     expect(summary.skippedQuarantined).toBe(0);
     expect(h.extract).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
+  it('reports the videos it could not get details for, and changes nothing', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    h.fetchDetails.mockResolvedValue({ videos: [], failedCount: 2 });
+
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+    const summary = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(summary).toMatchObject({ youtubeFailed: 2, processed: 0, ingested: 0 });
+    // This is YouTube's failure, not Gemini's, and says nothing about the videos.
+    expect(summary).toMatchObject({ geminiFailed: 0, quotaExhausted: 0, quotaReason: null });
+    expect(h.extract).not.toHaveBeenCalled();
+    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(h.revalidateTag).not.toHaveBeenCalled();
+    expect(h.fetchDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('still ingests the videos it did get when others failed', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2', 'vid-3']);
+    h.fetchDetails.mockResolvedValue({ videos: [makeVideo('vid-1')], failedCount: 2 });
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary).toMatchObject({ youtubeFailed: 2, processed: 1, ingested: 1 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+  });
+
+  it('reports 0 when a video is only missing from a successful response', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-deleted']);
+    h.fetchDetails.mockResolvedValue({ videos: [makeVideo('vid-1')], failedCount: 0 });
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary).toMatchObject({ youtubeFailed: 0, processed: 1, ingested: 1 });
+  });
+
+  it('stops waiting for a videos.list that hangs after 30 seconds, and answers with the count', async () => {
+    const { fetchVideoDetails } =
+      await vi.importActual<typeof import('@/ingestion/youtube')>('@/ingestion/youtube');
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    h.fetchDetails.mockImplementation(fetchVideoDetails);
+    const fetchMock = vi.fn(() => new Promise<never>(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const done = vi.fn();
+      POST(makeRequest({ channelId: CHANNEL })).then(done);
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(done).toHaveBeenCalledTimes(1);
+      const res: Response = done.mock.calls[0][0];
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ youtubeFailed: 2, processed: 0, ingested: 0 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(h.extract).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  // The ingest script trusts this marker: it means videos.list was never called.
+  it.each<[number, string, () => Request]>([
+    [
+      401,
+      'Unauthorized',
+      () => new Request('http://localhost/api/ingestion/poll', { method: 'POST' }),
+    ],
+    [
+      503,
+      'Server is not configured for polling',
+      () => {
+        delete process.env.GEMINI_API_KEY;
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+    [
+      400,
+      'Invalid JSON body',
+      () =>
+        new Request('http://localhost/api/ingestion/poll', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${KEY}` },
+          body: '{',
+        }),
+    ],
+    [400, 'Body must be { channelId: string, videoIds?: string[] }', () => makeRequest({})],
+    [
+      404,
+      `No talent is registered for channel "${CHANNEL}"`,
+      () => {
+        h.state.hostRows = [];
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+    [
+      502,
+      'Could not read the channel feed: RSS HTTP 500',
+      () => {
+        h.fetchRss.mockRejectedValue(new Error('RSS HTTP 500'));
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+  ])('marks its own %i error (%s) as before videos.list', async (status, error, request) => {
+    const res = await POST(request());
+
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error, failedBefore: 'videos.list' });
+    expect(h.fetchDetails).not.toHaveBeenCalled();
+  });
+
+  it('never marks a summary, or turns an unexpected error into a marked response', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1']);
+    h.fetchDetails.mockResolvedValueOnce({ videos: [], failedCount: 1 });
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+    expect(await res.json()).not.toHaveProperty('failedBefore');
+
+    // Uncaught, so Next.js answers without the marker.
+    h.fetchDetails.mockRejectedValueOnce(new Error('unexpected'));
+    await expect(POST(makeRequest({ channelId: CHANNEL }))).rejects.toThrow('unexpected');
+  });
+
+  it('includes the count even when there is nothing new to fetch', async () => {
+    h.fetchRss.mockResolvedValue(['vid-landed']);
+    h.state.existingRows = [{ id: 'vid-landed' }];
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    // The ingest script rejects a response without this count.
+    expect(summary.youtubeFailed).toBe(0);
+    expect(h.fetchDetails).not.toHaveBeenCalled();
+    expect(summary).not.toHaveProperty('failedBefore');
   });
 });
 

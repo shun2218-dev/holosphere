@@ -68,13 +68,19 @@ async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * GET/POST a JSON endpoint with exponential-backoff retries on transient failures
- * (429 / 5xx / network). A permanent 4xx — notably 403 `quotaExceeded` once the
- * daily YouTube quota is gone — is NOT retried; it surfaces immediately so the
- * caller can skip rather than spin.
+ * GET/POST a JSON endpoint with exponential-backoff retries on 5xx, network and
+ * parsing errors. A 4xx is NOT retried: not 403 `quotaExceeded` (the daily YouTube
+ * quota is gone), and not 429 either, because this client doesn't read
+ * `Retry-After`. It surfaces immediately so the caller can skip rather than spin.
+ *
+ * There is no time limit unless `init.signal` sets one. It covers the request, the
+ * body, every retry and the waits between them.
  */
 async function fetchJson<T>(url: string, init?: RequestInit, label = 'youtube'): Promise<T> {
-  return withRetry(() => fetchJsonOnce<T>(url, init), { label });
+  return withRetry(() => fetchJsonOnce<T>(url, init), {
+    label,
+    signal: init?.signal ?? undefined,
+  });
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -184,12 +190,57 @@ export async function listPlaylistVideoIds(
   return ids;
 }
 
-/** Hydrate video ids (in batches of 50) into `VideoDetails`. */
+export interface VideoDetailsResult {
+  videos: VideoDetails[];
+  /**
+   * How many requested ids were in batches whose `videos.list` call failed, or that
+   * we stopped waiting for, after any retries. An id that is only missing from a successful
+   * response (deleted or private, for example) isn't a failure.
+   */
+  failedCount: number;
+}
+
+export interface FetchVideoDetailsOptions {
+  /**
+   * When to stop waiting for the whole call: every batch, response body, retry and
+   * wait between retries. The batch in progress and those not sent yet then count as
+   * failed. It isn't an exact cutoff: the timer can run late, and a complete response
+   * handled before it runs is used. The default is to wait for as long as it takes.
+   */
+  timeoutMs?: number;
+}
+
+/**
+ * Hydrate video ids (in batches of 50) into `VideoDetails`. A failed batch doesn't
+ * stop the others. Its ids are added to `failedCount`, so callers can tell a failed
+ * call from videos that no longer exist (#323).
+ */
 export async function fetchVideoDetails(
   videoIds: string[],
   apiKey: string,
-): Promise<VideoDetails[]> {
-  const details: VideoDetails[] = [];
+  { timeoutMs }: FetchVideoDetailsOptions = {},
+): Promise<VideoDetailsResult> {
+  if (timeoutMs === undefined) return fetchVideoBatches(videoIds, apiKey);
+
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new Error(`gave up after ${timeoutMs}ms`)),
+    timeoutMs,
+  );
+  try {
+    return await fetchVideoBatches(videoIds, apiKey, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchVideoBatches(
+  videoIds: string[],
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<VideoDetailsResult> {
+  const videos: VideoDetails[] = [];
+  let failedCount = 0;
 
   for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
     let page: VideosListResponse;
@@ -203,8 +254,10 @@ export async function fetchVideoDetails(
           },
           apiKey,
         ),
+        signal && { signal },
       );
     } catch (error) {
+      failedCount += batch.length;
       console.warn(
         `videos.list failed for a batch of ${batch.length} — skipping it: ${errMessage(error)}`,
       );
@@ -215,7 +268,7 @@ export async function fetchVideoDetails(
       const id = item.id;
       const title = item.snippet?.title?.trim();
       if (!id || !title) continue;
-      details.push({
+      videos.push({
         id,
         title,
         description: item.snippet?.description ?? '',
@@ -226,7 +279,7 @@ export async function fetchVideoDetails(
     }
   }
 
-  return details;
+  return { videos, failedCount };
 }
 
 /** A video's public engagement counts. Hideable counts are `null` when absent. */
@@ -272,7 +325,7 @@ function parseCount(value: string | undefined): number | null {
  *
  * Chunking to ≤50 ids is the *caller's* job (it owns per-batch quota/threshold
  * accounting and the quota-exhaustion abort); this helper validates the bound and
- * fetches exactly one batch. Unlike `fetchVideoDetails`, which swallows a failed
+ * fetches exactly one batch. Unlike `fetchVideoDetails`, which counts a failed
  * batch and moves on, this **throws** on a failed call (via the shared `withRetry`
  * in `fetchJson`, which fails fast on a hard 429) so the sweep can categorise the
  * error — hard-quota vs. transient HTTP — and decide whether to stop.

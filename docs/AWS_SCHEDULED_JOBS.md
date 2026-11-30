@@ -49,14 +49,16 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   no GitHub token, so a release needs no AWS deployment unless the template changed.
   `main` isn't protected on GitHub, so anyone who can push there controls what runs. The
   same is true of the GitHub jobs.
-- **Limits:** the `MAX_*` values are the same as on GitHub. **Incremental ingest is
+- **Limits:** the `MAX_*` values that GitHub also has are the same. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
   response is malformed, it polls the other channels first, then fails. The GitHub
-  workflow stops and fails at a response that is empty or isn't JSON. If it's JSON but
-  not an object, or `ingestedIds` is neither a list nor an object, the workflow polls the
+  workflow stops and fails if a **successful** response is empty or isn't JSON (an HTTP
+  error only counts towards its limit of five). If it's JSON but not an object, or `ingestedIds` is neither a list nor an object, the workflow polls the
   other channels, then fails. **It can still succeed if `ingestedIds` is an object, such
   as `{}`, or if counts are missing**, which it treats as 0. On AWS, `ingestedIds` must
   be a list of text, and only `skippedQuarantined` and `quotaExhausted` may be missing.
+  It also fails on AWS if `youtubeFailed` is 1 or more (`MAX_YOUTUBE_FAILED=1`, which
+  GitHub doesn't have) or missing, or if even one poll response is lost (§8).
   Each job runs one build at a time. If the last build is still running when the next one
   is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
   would keep it waiting).
@@ -1043,18 +1045,52 @@ test fails, leave it off in both places.**
 YouTube and Gemini quota through the site.
 
 **Check all of these in the test run's log**, as well as the general checks in §7. A
-build can succeed even when some of them fail, because up to 9 Gemini errors and 4 failed
-polls are allowed:
+build can succeed even when some of them fail, because up to 9 Gemini errors and 4 polls
+that failed before `videos.list` are allowed:
 
 - `Registry returned N channel(s).` shows the number of channels you expect.
 - There is one `<channel id>: {…}` line for each of the N channels, and `channels` in the
   `Aggregate:` line is also N.
-- In the `Aggregate:` line, `geminiFailed`, `quotaExhausted`, `dbFailed` and `invalid`
-  are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
-- The log has `HTTP-failed channel polls: 0 / N` and `Malformed poll responses: 0 / N`.
+- In the `Aggregate:` line, `youtubeFailed`, `geminiFailed`, `quotaExhausted`, `dbFailed`
+  and `invalid` are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
+- The log has `HTTP-failed channel polls: 0 / N`, `Lost poll responses: 0 / N` and
+  `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
 - If `ingested` is above 0, `Ingested:` lists the new video IDs. It's normal to have no
   such line if there were no new videos.
+
+`youtubeFailed` counts new videos whose details couldn't be fetched because YouTube's
+`videos.list` failed, or because the site stopped waiting. It stops after about 30 seconds,
+including retries. That isn't an exact cutoff: a complete response that arrives slightly
+late may still be used, and no failure is hidden. **Even one fails
+the job**, because a video can drop out of the RSS feed before the next run. The site
+retries 5xx, network and parsing errors in that time. **It doesn't retry 403
+or 429**, so one short rate limit can fail a run. Deleted or private videos that are just
+missing from a successful response don't count. The site's logs show the cause, such as
+the daily quota or the API key. The job also fails if a
+response doesn't include the count, so **it can't succeed with a version of the site from
+before the #323 fix**, including after a rollback. Videos already saved stay saved, and
+the next run tries the rest again if they are still in the feed.
+
+**One lost poll response also fails the job**, after the other channels have been
+polled. Only `videos.list` has a time limit. If Gemini, the database or the RSS feed takes
+too long, Vercel can end the request, or the script gives up after 600 seconds. Then
+nobody knows the count, so the log shows `Lost poll responses`. The first runs have the
+most new videos, so this may happen then. Vercel's documented limit with fluid compute is
+300 seconds by default, and 300 (Hobby) or 800 (Pro and Enterprise) at most without its
+longer beta limit. The route doesn't set its own. We haven't confirmed this project's
+plan, fluid compute or limit. Check them in Vercel before the test run. If the limit is
+about 30 seconds or less, Vercel can end a hanging `videos.list` call first. The job then
+still fails, but only as a lost response.
+
+Errors that the poll route reports itself, such as an RSS feed it can't read, happen
+before `videos.list`. Only the route adds `"failedBefore": "videos.list"` to these
+errors. **An HTTP error without it counts as lost**, whatever its status or `error` text:
+it may come from a gateway, a crash, or a version of the site without the marker. Marked
+errors still only fail the job when five or more polls fail. So **up to four
+channels can be skipped in a successful run**. An RSS feed that loads but has no video
+IDs counts as no new videos, so the job can't detect that. In the test run, check that
+`HTTP-failed channel polls` is 0.
 
 **It won't fill every gap.** Ingestion has been off since 2026-10-25. The job only sees
 the videos in each channel's RSS feed: about the latest 15, including streams that are
@@ -1705,8 +1741,10 @@ full details may include private information, so don't share them.
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
 [`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml), because the
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
-change to the limits or messages in both. The AWS version is stricter in two ways
-(see *Limits* in §1). If you change a job's schedule, command or limits, update its
+change to the limits or messages in both. The AWS version is stricter in four ways,
+which its header explains. **The workflow doesn't check `youtubeFailed`**, so it can still
+succeed when YouTube fails. It can also succeed after up to four lost responses. That is
+another reason to leave it off. If you change a job's schedule, command or limits, update its
 workflow and the template together. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

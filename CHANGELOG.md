@@ -75,6 +75,22 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
+  video details** (#323). `POST /api/ingestion/poll` now always returns
+  `youtubeFailed`: how many new videos were in `videos.list` calls that failed, or
+  that we stopped waiting for after about 30 seconds (body, retries and waits
+  included). Deleted
+  or private videos missing from a successful response don't count.
+  `scripts/jobs/incremental-ingest.sh` fails if the count is 1 or more, or if it's
+  missing. It also fails if even one poll response is lost, such as when Vercel
+  ends the request, because the count is then unknown. Errors the route reports
+  itself, such as an unreadable RSS feed, keep their limit of five. They now have a
+  marker (`failedBefore`), with the same text and status. An HTTP error without it,
+  such as a gateway's, counts as lost. There are no
+  extra API calls. Which errors are retried hasn't changed: 5xx, network and
+  parsing errors are, but 403 and 429 aren't. The GitHub workflow hasn't changed
+  either, so it ignores the new count and still allows four failed polls.
+  Catch-up, metrics and the single-video override have no new time limit.
 - **The list on `/tags` leaves out tags known to be talents' names** (#335). `Anya` was
   in it, and all five of its streams were Anya Melfissa's. Full names in the roster are
   left out too, except `Roboco`, which is also a manga character. Other short names stay

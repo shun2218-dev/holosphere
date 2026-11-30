@@ -394,7 +394,7 @@ async function processChannel(
   }
 
   console.log(`  ${videoIds.length} found, ${fresh.length} new. Hydrating details…`);
-  const videos = await fetchVideoDetails(fresh, youtubeApiKey);
+  const { videos } = await fetchVideoDetails(fresh, youtubeApiKey);
   counts.fetched += videos.length;
 
   // Process one hydrated video: extract → validate → upsert, updating counters.
