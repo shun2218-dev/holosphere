@@ -1100,9 +1100,12 @@ it may come from a gateway, a crash, or a version of the site without the marker
 polled. `RSS feed failures` counts them, and the site's logs show the cause. The site tries
 each feed up to 3 times, for up to 5 seconds each, and stops after 15 seconds in total. It
 retries when there's no answer, and after network errors, 404s, 5xx errors and invalid
-feeds, but **not after 403 or 429**. These count as unreadable: an error page, a feed that was cut off, an entry
-without a video ID, or another channel's feed. YouTube doesn't document this feed, so
-**a format change can also fail the job**.
+feeds, but **not after 403 or 429**. YouTube doesn't document this feed, so the
+site only accepts the structure seen in real feeds. Anything else counts as unreadable: an
+error page, a feed that was cut off, another channel's feed, a comment, CDATA, a new header
+field, a renamed entry, or an entry without exactly one valid video ID that matches its
+`<id>`. So **a format change can fail the job even if no videos are missing**. New fields
+inside an entry are normally fine.
 
 - **Some normal runs may fail.** Other people have reported 404s for active channels,
   sometimes for hours, and possibly more often from servers like Vercel's. Retries may not

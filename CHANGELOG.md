@@ -46,11 +46,15 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   tried. So does a run where no feed has any videos, even if some polls failed.
   One empty feed is fine, and so is a run with nothing new. The site tries each
   feed up to 3 times, for up to 5 seconds each and 15 seconds in total. Unlike the
-  API calls, it also retries a 404 and an invalid feed. It rejects pages that aren't
-  feeds, feeds that are cut off, entries without a video ID, and other channels'
-  feeds. The feed's own IDs decide whose it is. Without any, the entries decide, or
-  the self link if there are none. Odd input can't make these checks slow, and
-  the body of an HTTP error is cancelled, so its connection doesn't stay open.
+  API calls, it also retries a 404 and an invalid feed. It only accepts the structure seen in
+  real feeds, and rejects anything else. That includes feeds that are cut off, other
+  channels' feeds, comments, CDATA, DOCTYPEs, renamed entries and new header fields.
+  Video IDs only count inside entries, and each entry needs exactly one valid ID
+  that matches its `<id>`. The header's own IDs decide whose feed it is, and must all
+  agree. Without any, the entries decide, or a self link with exactly this channel's
+  feed URL if there are none. The reading time grows in line with the feed's size.
+  When a feed gets an HTTP error, the site asks for the response's body to be
+  cancelled, but doesn't wait for that.
   `POST /api/ingestion/poll` now always says what happened to the feed (`feed`).
   The script needs that and `candidates`, so it fails with older versions of the
   site. Errors that already existed keep their text and status code. An invalid feed
