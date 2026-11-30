@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -6,6 +6,7 @@ import { buildBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import type { Stream, Talent } from '@/domain/types';
 
 import { BranchMatrix } from './BranchMatrix';
+import { OLD_BRANCHES, OLD_COUNTS, STORED_BEFORE_MERGE } from './stored-before-merge';
 
 const talent = (id: string, generation: Talent['generation']): Talent => ({
   id,
@@ -65,11 +66,35 @@ describe('<BranchMatrix />', () => {
   });
 
   it('still shows a matrix that was stored while DEV_IS was a branch', () => {
-    const old = JSON.parse(
-      JSON.stringify(matrixOf([collab('s', ['jp1', 'en1'])])).replaceAll('"ID"', '"DEV_IS"'),
+    const { container } = render(<BranchMatrix matrixByYear={STORED_BEFORE_MERGE} />);
+
+    // The table: the names of the columns, then each row's name and numbers.
+    const [head, ...rows] = screen.getAllByRole('row');
+    const cellsOf = (row: HTMLElement) =>
+      [
+        ...within(row).queryAllByRole('columnheader'),
+        ...within(row).queryAllByRole('rowheader'),
+        ...within(row).queryAllByRole('cell'),
+      ].map((cell) => cell.textContent);
+    expect(cellsOf(head)).toEqual(['Branch', ...OLD_BRANCHES]);
+    expect(rows.map(cellsOf)).toEqual(
+      OLD_BRANCHES.map((branch, row) => [branch, ...OLD_COUNTS[row].map(String)]),
     );
-    render(<BranchMatrix matrixByYear={old} />);
-    expect(screen.getByRole('columnheader', { name: 'DEV_IS' })).toBeInTheDocument();
-    expect(screen.getByTestId('matrix-label-JP-EN')).toHaveTextContent('1');
+
+    // The chart: each number is under its column's name and beside its row's.
+    const names = [...container.querySelectorAll('svg text:not([data-testid])')];
+    const columnNames = names.slice(0, 4);
+    const rowNames = names.slice(4);
+    expect(columnNames.map((name) => name.textContent)).toEqual([...OLD_BRANCHES]);
+    expect(rowNames.map((name) => name.textContent)).toEqual([...OLD_BRANCHES]);
+    const numbers = [...container.querySelectorAll('[data-testid^="matrix-label-"]')];
+    expect(numbers).toHaveLength(16);
+    for (const [row, counts] of OLD_COUNTS.entries()) {
+      for (const [column, count] of counts.entries()) {
+        const number = numbers.find((el) => el.textContent === String(count));
+        expect(number?.getAttribute('x')).toBe(columnNames[column].getAttribute('x'));
+        expect(number?.getAttribute('y')).toBe(rowNames[row].getAttribute('y'));
+      }
+    }
   });
 });
