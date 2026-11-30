@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { artworkSources, backdropUrl, cropFrame, isMissingArtwork } from './artwork';
+import {
+  artworkSources,
+  backdropUrl,
+  cropFrame,
+  isMissingArtwork,
+  phoneArtworkSources,
+} from './artwork';
 
 describe('artworkSources', () => {
   it('tries the largest file first and ends on one that always exists', () => {
@@ -21,6 +27,20 @@ describe('artworkSources', () => {
 
   it('has nothing to load without an id', () => {
     expect(artworkSources('', 'lg')).toEqual([]);
+  });
+});
+
+describe('phoneArtworkSources', () => {
+  it('tries the same files, with the largest one last', () => {
+    expect(phoneArtworkSources('abc').map((s) => s.url)).toEqual([
+      'https://i.ytimg.com/vi_webp/abc/sddefault.webp',
+      'https://i.ytimg.com/vi/abc/hqdefault.jpg',
+      'https://i.ytimg.com/vi_webp/abc/maxresdefault.webp',
+    ]);
+  });
+
+  it('has nothing to load without an id', () => {
+    expect(phoneArtworkSources('')).toEqual([]);
   });
 });
 

@@ -34,6 +34,15 @@ export function artworkSources(videoId: string, size: ArtworkSize): ArtworkSourc
     : common;
 }
 
+/**
+ * The same files for a small box on a phone, smaller ones first. `maxresdefault` is
+ * the last resort, so both lists run out together whatever the screen's width.
+ */
+export function phoneArtworkSources(videoId: string): ArtworkSource[] {
+  const [largest, ...smaller] = artworkSources(videoId, 'lg');
+  return largest ? [...smaller, largest] : [];
+}
+
 /** The size of `maxresdefault`. Crops are measured in its pixels. */
 export const ARTWORK_WIDTH = 1280;
 export const ARTWORK_HEIGHT = 720;

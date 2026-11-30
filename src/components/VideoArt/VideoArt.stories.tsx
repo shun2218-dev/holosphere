@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect } from 'storybook/test';
 
 import { VideoArt } from './VideoArt';
 
@@ -25,7 +26,7 @@ export const TallShort: Story = { args: { videoId: 'XZvQ8YB01UM', shape: 'tall',
 /** A landscape video keeps its whole picture. */
 export const Wide: Story = { args: { videoId: '8ZP5eqm4JqM', shape: 'wide', size: 'lg' } };
 
-/** One face out of a wide picture: a square on phones, and 3:4 from `sm`. */
+/** One face out of a wide picture: a square and a smaller file on phones, and 3:4 from `sm`. */
 export const Portrait: Story = {
   args: {
     videoId: 'X9zw0QF12Kc',
@@ -33,6 +34,21 @@ export const Portrait: Story = {
     size: 'lg',
     crop: { x: 176, y: 36, width: 378, squareY: 112 },
   },
+  play: async ({ canvasElement }) => {
+    // The shape and the file change at the same width.
+    const box = canvasElement.querySelector('[data-testid^="video-art-"]') as HTMLElement;
+    const source = canvasElement.querySelector('source') as HTMLSourceElement;
+    const isWide = window.matchMedia(source.media).matches;
+    await expect(box.clientHeight > box.clientWidth).toBe(isWide);
+    await expect(source.srcset).toContain('maxresdefault');
+    await expect(canvasElement.querySelector('img')?.src).toContain('sddefault');
+  },
+};
+
+/** The same picture on a phone. */
+export const PortraitOnAPhone: Story = {
+  ...Portrait,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** The caller's own placeholder. */

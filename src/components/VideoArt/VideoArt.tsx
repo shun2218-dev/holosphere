@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 
 import { MusicThumbnailFallback } from '@/components/MusicThumbnail/MusicThumbnail';
 import {
@@ -11,6 +11,7 @@ import {
   artworkSources,
   cropFrame,
   isMissingArtwork,
+  phoneArtworkSources,
 } from '@/domain/video/artwork';
 import { cn } from '@/utils/cn';
 
@@ -20,7 +21,7 @@ export interface VideoArtProps {
    * `tall` is a 9:16 crop of the middle. On a Short that is exactly the vertical
    * picture, without the dark sides. `wide` is the whole 16:9 picture. `fill`
    * takes the parent's box and crops like `tall`. `portrait` is a square on phones
-   * and 3:4 from `sm`.
+   * and 3:4 from `sm`. With a `crop` at `size="lg"`, it loads a smaller file below `sm`.
    */
   shape: 'tall' | 'wide' | 'fill' | 'portrait';
   /** The part that `portrait` shows: its square on phones, all of it from `sm`. */
@@ -70,6 +71,9 @@ export function VideoArt({
       <Picture
         key={`${videoId}:${size}`}
         sources={artworkSources(videoId, size)}
+        phoneSources={
+          shape === 'portrait' && crop && size === 'lg' ? phoneArtworkSources(videoId) : undefined
+        }
         alt={alt}
         eager={eager}
         crop={crop}
@@ -99,42 +103,80 @@ function cropStyle(crop: ArtworkCrop): CSSProperties {
   return { width, '--x': x, '--y': y, '--square-y': squareY } as CSSProperties;
 }
 
+/** Exactly Tailwind's `sm`, where `portrait` changes shape. */
+const FROM_SM = '(min-width: 40rem)';
+
 function Picture({
   sources,
+  phoneSources = sources,
   alt,
   eager,
   crop,
   fallback,
 }: {
   sources: readonly ArtworkSource[];
+  /** Used below `sm`: the same files in another order. */
+  phoneSources?: readonly ArtworkSource[];
   alt: string;
   eager: boolean;
   crop?: ArtworkCrop;
   fallback: ReactNode;
 }) {
-  const [index, setIndex] = useState(0);
-  const source = sources[index];
-  if (!source) return fallback;
+  // Kept by URL, not position: a file that failed at one width isn't tried at another.
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const works = ({ url }: ArtworkSource) => !failed.includes(url);
+  const source = sources.find(works);
+  const phoneSource = phoneSources.find(works);
+  const responsive = source?.url !== phoneSource?.url;
 
-  const next = () => setIndex(index + 1);
+  // The browser chooses the file. But when the screen's width makes it switch,
+  // Chromium reports no error if the new file fails, and `next/image` reports only
+  // one load for each `src`. A new element reports both.
+  const [switches, setSwitches] = useState(0);
+  useEffect(() => {
+    if (!responsive) return;
+    const query = window.matchMedia(FROM_SM);
+    const onSwitch = () => setSwitches((count) => count + 1);
+    query.addEventListener('change', onSwitch);
+    return () => query.removeEventListener('change', onSwitch);
+  }, [responsive]);
+
+  if (!source || !phoneSource) return fallback;
+
+  const fail = (url: string) => setFailed((urls) => (urls.includes(url) ? urls : [...urls, url]));
+  // With a `<source>`, only the browser knows which file it chose.
+  const fileOf = (img: HTMLImageElement) => (responsive && img.currentSrc) || phoneSource.url;
+
+  const image = (
+    <Image
+      key={phoneSource.url}
+      src={phoneSource.url}
+      alt={alt}
+      fill
+      unoptimized
+      loading={eager ? 'eager' : 'lazy'}
+      className="object-cover"
+      onLoad={(event) => {
+        const img = event.currentTarget;
+        if (isMissingArtwork(img.naturalWidth)) fail(fileOf(img));
+      }}
+      onError={(event) => fail(fileOf(event.currentTarget))}
+    />
+  );
+
   return (
     <span
       className={crop ? CROPPED : cn(FRAME, source.barred ? PAST_THE_BARS : FULL)}
       style={crop && cropStyle(crop)}
     >
-      <Image
-        key={source.url}
-        src={source.url}
-        alt={alt}
-        fill
-        unoptimized
-        loading={eager ? 'eager' : 'lazy'}
-        className="object-cover"
-        onLoad={(event) => {
-          if (isMissingArtwork(event.currentTarget.naturalWidth)) next();
-        }}
-        onError={next}
-      />
+      {responsive ? (
+        <picture key={`${phoneSource.url} ${source.url} ${switches}`}>
+          <source media={FROM_SM} srcSet={source.url} />
+          {image}
+        </picture>
+      ) : (
+        image
+      )}
     </span>
   );
 }
