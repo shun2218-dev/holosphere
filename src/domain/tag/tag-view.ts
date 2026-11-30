@@ -48,7 +48,8 @@ export interface TagViewOptions {
 const DEFAULT_LIMIT = 27;
 
 /** Tag matching is case-insensitive and width-insensitive, like the rest of the tag vocabulary. */
-const normalize = (value: string): string => value.normalize('NFKC').toLowerCase().trim();
+export const normalizeTagName = (value: string): string =>
+  value.normalize('NFKC').toLowerCase().trim();
 
 /**
  * Everything one tag's view shows: the streams carrying it and the talents who
@@ -73,9 +74,11 @@ export function buildTagView(
   options: TagViewOptions = {},
 ): TagView {
   const limit = options.limit ?? DEFAULT_LIMIT;
-  const wanted = normalize(tag);
+  const wanted = normalizeTagName(tag);
 
-  const matching = streams.filter((stream) => stream.tags.some((t) => normalize(t) === wanted));
+  const matching = streams.filter((stream) =>
+    stream.tags.some((t) => normalizeTagName(t) === wanted),
+  );
 
   const countByTalent = new Map<string, number>();
   for (const stream of matching) {

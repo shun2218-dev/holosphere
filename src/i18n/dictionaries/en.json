@@ -397,11 +397,12 @@
     "headingOne": "The tag with the highest response rate",
     "headingOther": "The {count} tags with the highest response rates",
     "sub": "The % is the median of (likes + comments) ÷ views. This is not a ranking of talents.",
-    "empty": "There are no tags to show yet. They appear once views, likes and comments have been collected.",
+    "empty": "No tags meet the conditions yet.",
     "streamOne": "1 stream",
     "streamOther": "{count} streams",
     "counted": "Only streams with public views, likes and comments are counted.",
     "minSampleNote": "Tags with fewer than {min} of these streams aren't included.",
+    "namesNote": "Tags known to be talents' names aren't included.",
     "dataAsOf": "As of {date}",
     "separator": ", "
   },

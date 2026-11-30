@@ -347,8 +347,23 @@ number of tags. From `md`, the numbers are below each name. On phones they are t
 right, or below it under 360px. Streams only count here if their views, likes and comments
 are all known, so the numbers can be lower than on the tag's own page. The note says so.
 
-Nothing guarantees that a tag isn't a talent's name. The ingest prompt asks for no
-names, but the code only removes a tag that exactly matches a participant's id.
+**Talents' names.** The ingest prompt asks for no names, but the code only removes a tag
+that exactly matches a participant's id. So the list leaves out the names in
+`src/data/talent-name-tags.ts` when the page renders, and the note says so. The stored
+snapshot has every tag that meets the minimum, so the next tags move up, and an old
+snapshot works too. Only this list changes: those tags keep their pages.
+
+- **Full names** in the roster, in English and Japanese, are left out unless they can mean
+  something else (`Roboco`).
+- **Any other name** needs evidence that its tag always means the talent: check every
+  stream with it, and record what they are, how many, and any other use. The tag page
+  only shows the latest 27, so a tag with more stays listed unless the rest can be checked
+  too. If it also means a game, song or character, the tag stays.
+- A name must match the whole tag, compared as on the tag's page (NFKC, without case or
+  spaces at the ends). A name that isn't in the file, or is spelled
+  differently (`SakuraMiko`, `Amelia Watson`), can still be listed.
+- **If no tag is left,** the empty message only says that no tag meets the conditions. It
+  fits both missing numbers and a list where every tag was a name.
 
 **The chart on `/tags`** (`GameCategoryTrends`, `grouped`) puts the ten categories in
 five groups when the page renders (`groupCategoryTrends`). The stored snapshot and the
@@ -564,7 +579,7 @@ Each child issue:
 
 | # | Risk / question | Disposition |
 | --- | --- | --- |
-| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, and says it isn't a ranking of talents (but a tag can be a talent's name, §3.5); shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
+| R1 | **Ranking-shaming via the engagement-by-tag chart** (§3.5) | Ranks **tags**, and says it isn't a ranking of talents and leaves out known talent names, though others can still be listed (§3.5); shows `sampleSize` + `minSampleSize`; normalized density only. No default cross-talent raw-count leaderboard anywhere. |
 | R2 | **Recharts bundle reaching Persona A's mobile page** | `next/dynamic`, desktop-only routes, per-route code-split; verified in each child PR. A lighter lib may substitute. |
 | R3 | **`video_stats_history` whole-table derivation on render** | Forbidden — pages read the nightly `talent_growth` table instead (`ARCHITECTURE.md` §4.5.1). |
 | R4 | **Word-cloud a11y / mobile** | Binding §3.4 contract: table fallback, `prefers-reduced-motion`, mobile degradation. |
