@@ -18,6 +18,10 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   by eye, and view counts never change them. The rules are in `docs/UI_SPEC.md`
   §1.2. Below 640px, the pictures use a smaller file. Debut dates, branch badges and
   music links are no longer on the cards.
+- **`/talents` ends with a section for people who have graduated or ended their
+  activities** (#338). It has the same cards and order as the rest, and search and
+  the branch filter include it. Each person is in the list because of an official
+  announcement, in `src/data/ended-activities.ts`. There is no migration.
 - **DEV_IS is now part of JP** (#328). ReGLOSS and FLOW GLOW count as JP on every
   page, including the music filters, branch totals and "By branch" on song pages.
   `/branches/dev_is` redirects to `/branches/jp`, and `?branch=dev_is` means JP.

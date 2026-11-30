@@ -3,9 +3,10 @@
  * roster by name/branch and grouping it for display.
  *
  * **No-shaming rule (UI_SPEC):** the directory is a *finding aid*, never a
- * ranking. Ordering is editorial — branch → generation → debut date → name —
- * and deliberately carries no metric. A talent's position here says nothing
- * about how they are doing.
+ * ranking. People who graduated or ended their activities are in one last
+ * section. Inside each section, ordering is editorial — branch → generation →
+ * debut date → name — and deliberately carries no metric. A talent's position
+ * here says nothing about how they are doing.
  *
  * Pure and framework-free like every `src/domain` module: it takes the roster
  * rows and the already-parsed filter, never a Next.js request object.
@@ -94,6 +95,28 @@ export function groupTalentsByBranch(talents: readonly Talent[]): TalentBranchGr
     if (members.length > 0) groups.push({ branch, talents: members });
   }
   return groups;
+}
+
+/** The directory's sections, in display order. */
+export interface TalentSections {
+  branches: TalentBranchGroup[];
+  /** People who graduated or ended their activities, in one last section. */
+  ended: Talent[];
+}
+
+/**
+ * Group by branch, but put the talents in `endedIds` in one last section, also
+ * ordered by branch, generation and debut. Everyone is in exactly one section.
+ */
+export function groupTalentsIntoSections(
+  talents: readonly Talent[],
+  endedIds: ReadonlySet<string>,
+): TalentSections {
+  const ended = talents.filter((talent) => endedIds.has(talent.id));
+  return {
+    branches: groupTalentsByBranch(talents.filter((talent) => !endedIds.has(talent.id))),
+    ended: groupTalentsByBranch(ended).flatMap((group) => group.talents),
+  };
 }
 
 /**

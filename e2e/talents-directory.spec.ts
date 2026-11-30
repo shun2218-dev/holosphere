@@ -3,8 +3,11 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { ENDED_ACTIVITIES } from '../src/data/ended-activities';
 import { HOLOLIVE_DATASET } from '../src/data/hololive';
 import { TALENT_PICTURES } from '../src/data/talent-pictures';
+import { GENERATION_BRANCH } from '../src/domain/types';
+import { normalizeForSearch } from '../src/domain/video/music';
 
 /**
  * Smoke journeys for the `/talents` directory (epic #222, issue #224). Like the
@@ -15,7 +18,9 @@ import { TALENT_PICTURES } from '../src/data/talent-pictures';
  * Data-independence: CI seeds the demo dataset, so the roster size differs from
  * a local run against restored production data. Every assertion here holds in
  * both worlds: structural checks accept results-or-empty, and anything that
- * depends on *which* talents exist stays in unit/story tests.
+ * depends on *which* talents exist stays in unit/story tests. Two kinds of test are
+ * different: the picture crops need everyone in the seed roster who has a picture,
+ * and with `CI` set, someone who graduated or ended their activities must be there.
  *
  * The URL holds the search and the branch (a GET form and `<Link>`s), so each
  * interaction is proven by the URL it produces.
@@ -156,6 +161,189 @@ test.describe('Talents directory', () => {
           expect(box.width).toBeGreaterThanOrEqual(44);
           expect(box.height).toBeGreaterThanOrEqual(44);
         }
+      }
+    });
+  }
+});
+
+/**
+ * These work with whoever is in the database. The list says who belongs in the last
+ * section, and the filters' counts say how many people there are. Unit tests check
+ * the real list and the order inside a section.
+ *
+ * Only with `CI` set, someone on the list must be there. CI seeds everyone, so
+ * otherwise the page has lost them. Elsewhere, the database may have none of them.
+ */
+test.describe('Talents directory: graduated or ended activities', () => {
+  // Each test opens three or four whole lists, which is slow on a busy computer.
+  test.describe.configure({ timeout: 60_000 });
+
+  const ENDED = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
+  const BRANCHES = ['JP', 'EN', 'ID'];
+  /** Everyone on the list is in this roster (unit-tested). */
+  const BRANCH_OF = new Map<string, string>(
+    HOLOLIVE_DATASET.talents.map(({ id, generation }) => [id, GENERATION_BRANCH[generation]]),
+  );
+  const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or ended activities' };
+  type Lang = keyof typeof HEADINGS;
+
+  /** Opens the list and waits for it, or for the message that nobody matches. */
+  async function open(page: Page, path: string) {
+    await servePictures(page, ALL_OK);
+    await page.goto(path);
+    await loaded(page);
+  }
+  const loaded = (page: Page) =>
+    expect(
+      page.getByTestId('talent-directory-note').or(page.getByTestId('talent-directory-empty')),
+    ).toBeVisible();
+
+  const expectSomeoneInCI = (ids: string[]) => {
+    if (process.env.CI) expect(ids, 'people on the list').not.toEqual([]);
+  };
+
+  const filterCount = async (page: Page, name: string) =>
+    Number((await page.getByTestId(`talent-branch-${name}`).innerText()).match(/\d+/)?.[0]);
+
+  /**
+   * Each section's heading and its talents' IDs, after checking what is always true:
+   * the order of the sections, their counts, who is in the last one, that nobody is
+   * missing or shown twice, and that people can see it all.
+   */
+  async function checkedSections(page: Page, lang: Lang, filter: string) {
+    const sections = await page.locator('main section').evaluateAll((all) =>
+      all.map((section) => ({
+        heading: section.querySelector('h2')?.firstChild?.textContent ?? '',
+        count: Number(section.querySelector('h2 span')?.textContent?.match(/\d+/)?.[0]),
+        ids: [...section.querySelectorAll<HTMLElement>('[data-testid^="talent-card-"]')].map(
+          (card) => card.dataset.testid?.replace('talent-card-', '') ?? '',
+        ),
+      })),
+    );
+    const headings = sections.map(({ heading }) => heading);
+    const order = [...BRANCHES, HEADINGS[lang]];
+    expect(headings).toEqual(order.filter((heading) => headings.includes(heading)));
+    for (const { heading, count, ids } of sections) {
+      expect(ids.length, heading).toBeGreaterThan(0);
+      expect(count, heading).toBe(ids.length);
+      const isLast = heading === HEADINGS[lang];
+      expect(
+        ids.filter((id) => ENDED.has(id) !== isLast),
+        `in the wrong section: ${heading}`,
+      ).toEqual([]);
+    }
+    const shown = sections.flatMap(({ ids }) => ids);
+    expect(new Set(shown).size).toBe(shown.length);
+    expect(await filterCount(page, filter)).toBe(shown.length);
+
+    // Every heading, its number and every card.
+    const parts = page
+      .locator('main section')
+      .locator('h2, h2 span, [data-testid^="talent-card-"]');
+    await expect(parts.filter({ visible: true })).toHaveCount(sections.length * 2 + shown.length);
+    // To Playwright, something see-through is visible.
+    await expect
+      .poll(() =>
+        parts.evaluateAll(
+          (all) => all.filter((part) => !part.checkVisibility({ checkOpacity: true })).length,
+        ),
+      )
+      .toBe(0);
+    // So is something cut off by a parent with no height. Scrolling is slow, so this
+    // only looks at the last section on the page.
+    if (sections.length > 0) {
+      const last = page.locator('main section').last();
+      for (const part of [last.locator('h2'), last.getByTestId(/^talent-card-/).last()]) {
+        await part.scrollIntoViewIfNeeded();
+        await expect(part).toBeInViewport();
+      }
+    }
+    return sections;
+  }
+  /** The name on each card, by ID. */
+  const cardNames = async (page: Page) =>
+    new Map(
+      await page.locator('main [data-testid^="talent-card-"]').evaluateAll((all) =>
+        all.map((card): [string, string] => [
+          (card as HTMLElement).dataset.testid?.replace('talent-card-', '') ?? '',
+          // The picture comes first, then the name and the generation.
+          card.lastElementChild?.firstElementChild?.textContent ?? '',
+        ]),
+      ),
+    );
+  type Sections = Awaited<ReturnType<typeof checkedSections>>;
+  const idsIn = (sections: Sections, heading: string) =>
+    sections.find((section) => section.heading === heading)?.ids ?? [];
+
+  for (const lang of ['ja', 'en'] as const) {
+    test(`comes last in ${lang}, and follows the branch filter`, async ({ page }) => {
+      await open(page, `/${lang}/talents`);
+      const all = await checkedSections(page, lang, 'all');
+      expectSomeoneInCI(idsIn(all, HEADINGS[lang]));
+      const counts = new Map<string, number>();
+      for (const branch of BRANCHES) counts.set(branch, await filterCount(page, branch));
+
+      // Each filter shows its own section, and its own part of the last one. In
+      // order, those parts make up the whole last section.
+      const ended: string[] = [];
+      for (const branch of BRANCHES) {
+        await open(page, `/${lang}/talents?branch=${branch.toLowerCase()}`);
+        const filtered = await checkedSections(page, lang, branch);
+        expect(filtered.flatMap(({ ids }) => ids)).toHaveLength(counts.get(branch) ?? -1);
+        expect(filtered.map(({ heading }) => heading)).toEqual(
+          [branch, HEADINGS[lang]].filter((heading) => idsIn(filtered, heading).length > 0),
+        );
+        expect(idsIn(filtered, branch)).toEqual(idsIn(all, branch));
+        ended.push(...idsIn(filtered, HEADINGS[lang]));
+      }
+      expect(ended).toEqual(idsIn(all, HEADINGS[lang]));
+    });
+
+    test(`can be the only section with results in ${lang}`, async ({ page }) => {
+      // The search looks at the names in both languages, but a card shows only one.
+      await open(page, `/${lang === 'ja' ? 'en' : 'ja'}/talents`);
+      const otherNames = await cardNames(page);
+      await open(page, `/${lang}/talents`);
+      const names = await cardNames(page);
+      const nameOf = (id: string) => names.get(id) ?? '';
+      const matches = (text: string) =>
+        [...names.keys()].filter((id) =>
+          [nameOf(id), otherNames.get(id) ?? ''].some((name) =>
+            normalizeForSearch(name).includes(normalizeForSearch(text)),
+          ),
+        );
+
+      // From every card, not just the last section, which could be missing by mistake.
+      // Their name must find only people on the list.
+      const ids = [...names.keys()].filter(
+        (id) => ENDED.has(id) && matches(nameOf(id)).every((match) => ENDED.has(match)),
+      );
+      expectSomeoneInCI(ids);
+      test.skip(ids.length === 0, 'this database has nobody on the list to search for');
+      const [id] = ids;
+      const name = nameOf(id);
+      const expected = matches(name);
+
+      await page.getByTestId('talent-search-input').fill(name);
+      await page.getByTestId('talent-search-form').getByRole('button').click();
+      await expect(page).toHaveURL(/\?q=/);
+      await loaded(page);
+
+      const sections = await checkedSections(page, lang, 'all');
+      expect(sections.map(({ heading }) => heading)).toEqual([HEADINGS[lang]]);
+      expect([...sections[0].ids].sort()).toEqual([...expected].sort());
+      for (const branch of BRANCHES) {
+        expect(await filterCount(page, branch), branch).toBe(
+          expected.filter((match) => BRANCH_OF.get(match) === branch).length,
+        );
+      }
+      await expect(page.getByTestId('talent-directory-empty')).toHaveCount(0);
+      // The first rows load early, even in the last section.
+      if (TALENT_PICTURES.some((picture) => picture.talentId === id)) {
+        await expect(page.getByTestId(`talent-card-${id}`).locator('img')).toHaveAttribute(
+          'loading',
+          'eager',
+        );
       }
     });
   }
