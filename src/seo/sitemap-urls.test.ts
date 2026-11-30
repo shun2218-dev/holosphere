@@ -7,13 +7,13 @@ const BASE = 'https://holosphere.app';
 describe('buildSitemapEntries', () => {
   it('emits every static + talent page once per locale', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
-    // (3 static + 4 branches + 2 talents) × 2 locales (en, ja).
-    expect(entries).toHaveLength(18);
+    // (3 static + 3 branches + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(16);
   });
 
   it('emits one entry per branch — a closed vocabulary, so they are enumerable', () => {
     const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [] }).map((e) => e.url);
-    for (const branch of ['jp', 'dev_is', 'en', 'id']) {
+    for (const branch of ['jp', 'en', 'id']) {
       expect(urls).toContain(`${BASE}/en/branches/${branch}`);
       expect(urls).toContain(`${BASE}/ja/branches/${branch}`);
     }

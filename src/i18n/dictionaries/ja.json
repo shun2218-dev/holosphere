@@ -259,24 +259,6 @@
       "sub": "曜日×時間帯の配信アクティビティ（日本標準時）。",
       "dataAsOf": "{date}時点のデータ"
     },
-    "categoryTrends": {
-      "heading": "ゲーム＆カテゴリの傾向",
-      "tooltipLabel": "カテゴリ傾向の見方",
-      "tooltipTitle": "配信の構成はどう変化する？",
-      "bullet1": "各帯は配信カテゴリで、帯の高さはその活動シェアを表します。",
-      "bullet2": "配信数と配信時間、時間の粒度を切り替えられます。",
-      "bullet3": "ポイントにホバーするとカテゴリごとの正確な内訳が読めます。",
-      "sub": "ホロライブのコンテンツ構成が時間とともにどう変化するか、配信カテゴリ別に積み上げています。"
-    },
-    "engagement": {
-      "heading": "ゲーム別エンゲージメント",
-      "tooltipLabel": "ゲーム別エンゲージメントの見方",
-      "tooltipTitle": "どのゲームが反応を呼ぶ？",
-      "bullet1": "各バーはそのゲームのエンゲージメント密度の中央値 —（いいね＋コメント）÷ 再生数 — を表します。",
-      "bullet2": "ランク付けするのはゲームやテーマであり、タレントではありません。各ゲームはそのゲーム自身の配信で測ります。",
-      "bullet3": "サンプルの少ないゲームは表示しません。各バーには基にした配信数を示します。",
-      "sub": "ゲーム・テーマ別のエンゲージメント密度の中央値 — タレントのランキングではなく、ロスター全体での関連性です。"
-    },
     "crossBranch": {
       "heading": "ブランチ間コラボ",
       "tooltipLabel": "コラボマトリクスの見方",
@@ -363,21 +345,18 @@
   },
   "talents": {
     "heading": "タレント",
-    "intro": "HoloSphereが追跡している全タレントを支部ごとに掲載。名前を選ぶとアナリティクス、楽曲のリンクからはその人の楽曲ページへ移動します。並び順は支部ごと、その中はデビュー順で、ランキングではありません。",
-    "countLine": "{total}人中{count}人を表示",
+    "endedHeading": "卒業・活動終了",
+    "countOne": "1人",
+    "countOther": "{count}人",
+    "note": "支部ごとに、期とデビューの順に並べています。最後の欄の中も同じ順です。順位ではありません。絵は、本人のチャンネルの動画から選んでいます。ReGLOSSとFLOW GLOWはJPに含めています。",
     "empty": "該当するタレントが見つかりませんでした。別の名前で検索するか、絞り込みを解除してください。",
-    "card": {
-      "debuted": "{date} デビュー",
-      "musicLink": "楽曲",
-      "musicLinkAria": "{name}の楽曲"
-    },
     "filters": {
       "searchLabel": "タレントを検索",
-      "searchPlaceholder": "名前で検索…",
+      "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
       "branchGroup": "支部",
       "allBranches": "すべて",
-      "withCount": "{label}({count})",
+      "withCount": "{label} {count}",
       "selectedHint": "選択中 — もう一度選ぶと解除",
       "clearAll": "絞り込みを解除"
     },
@@ -414,15 +393,18 @@
     "langOther": "その他"
   },
   "engagementByTag": {
-    "empty": "まだエンゲージメントのデータはありません — 再生数・いいね・コメント数が収集されるとバーが表示されます。",
-    "ariaLabel": "ゲーム別のエンゲージメント密度の中央値。バーが長いほどエンゲージメントが高いことを表します。",
-    "tableCaption": "ゲーム・テーマ別のエンゲージメント密度の中央値",
-    "colTag": "ゲーム / テーマ",
-    "colDensity": "エンゲージメント密度の中央値",
-    "colSample": "配信数",
-    "sample": "{count}配信",
-    "minSampleNote": "{min}配信未満のゲームは表示されません。",
-    "dataAsOf": "{date}時点のデータ"
+    "headingNone": "タグごとの反応の割合",
+    "headingOne": "反応の割合が高いタグ",
+    "headingOther": "反応の割合が高い{count}のタグ",
+    "sub": "％は「（高評価＋コメント）÷再生数」の中央値。タレントの順位ではありません。",
+    "empty": "条件に合うタグはまだありません。",
+    "streamOne": "1配信",
+    "streamOther": "{count}配信",
+    "counted": "配信数は、再生数、高評価、コメント数がそろっている配信だけを数えています。",
+    "minSampleNote": "{min}配信未満のタグは除いています。",
+    "namesNote": "タレント名だと分かっているタグは除いています。",
+    "dataAsOf": "{date}時点",
+    "separator": "、"
   },
   "fandomPulse": {
     "empty": "次回以降の取得でロスター全体に新しい再生数が集まると、ここに鼓動が表示されます。",
@@ -567,15 +549,30 @@
   "tag": {
     "heading": "#{tag}",
     "intro": "{tag} タグが付いた配信。",
-    "streamCount": "{count} 本の配信",
-    "recentHeading": "最近の配信",
-    "recentAria": "{tag} タグの最近の配信",
-    "talentsHeading": "配信しているタレント",
-    "talentsSub": "ロスター順に並んでいます — 順位ではありません。",
-    "talentsAria": "{tag} を配信したタレント",
-    "talentStreams": "{count} 本",
+    "separator": "、",
+    "streamOne": "1本の配信",
+    "streamOther": "{count}本の配信",
+    "hostOne": "配信者1人",
+    "hostOther": "配信者{count}人",
     "empty": "このタグが付いた配信はまだありません。",
-    "backToTalents": "タレント一覧に戻る"
+    "backToTags": "タグの一覧に戻る",
+    "videos": {
+      "heading": "最近の配信",
+      "separator": "、",
+      "unknownLength": "長さは不明"
+    },
+    "talents": {
+      "heading": "配信したタレント",
+      "sub": "デビュー順。数字はこのタグが付いた配信の本数で、順位ではありません。",
+      "otherHosts": "タレント一覧にいない配信者は、含めていません。",
+      "countOne": "1人",
+      "countOther": "{count}人",
+      "streamOne": "1本",
+      "streamOther": "{count}本",
+      "showMoreOne": "残りの1人を見る",
+      "showMoreOther": "残りの{count}人を見る",
+      "showLess": "閉じる"
+    }
   },
   "branch": {
     "intro": "{branch} に所属するタレントと、支部全体の配信量。",
@@ -600,7 +597,66 @@
   },
   "tags": {
     "title": "タグ",
-    "intro": "ロスターが何を配信し、それにどう反応が集まっているか — タレント単位ではなくタグ単位で。",
-    "backToTalents": "タレント一覧に戻る"
+    "intro": "選ぶと、そのタグが付いた配信を見られます。",
+    "metaDescription": "反応の割合が高いタグと、ホロライブ全体の配信の内訳の移り変わり。"
+  },
+  "categoryTrends": {
+    "heading": "配信の内訳の移り変わり",
+    "sub": "ホロライブ全体の配信、{from}から{to}まで。1つの配信は1つの分類に数えています。",
+    "subEmpty": "ホロライブ全体の配信。1つの配信は1つの分類に数えています。",
+    "chart": {
+      "granularityAria": "期間の区切り",
+      "metricAria": "数える単位",
+      "granularity": {
+        "week": "週",
+        "month": "月",
+        "year": "年"
+      },
+      "metric": {
+        "streams": "配信数",
+        "minutes": "配信時間"
+      },
+      "axis": {
+        "streams": "配信数",
+        "minutes": "時間"
+      },
+      "empty": "表示できる配信がありません。",
+      "noMinutes": "配信時間のデータがありません。",
+      "unknownTime": "時間不明",
+      "timeNote": "長さのわからない配信は、配信時間に含めていません。",
+      "gapNote": "長さがすべて不明な期間は、グラフを空けています。",
+      "bandNote": "「—」の分類はグラフに高さがありませんが、0ではなく不明です。",
+      "tooShort": {
+        "week": "グラフにするには、2週分以上のデータが必要です。",
+        "month": "グラフにするには、2か月分以上のデータが必要です。",
+        "year": "グラフにするには、2年分以上のデータが必要です。"
+      },
+      "aria": "{from}から{to}までの、{unit}ごとの{metric}の内訳。最も多い{unit}は{peak}の{value}。",
+      "pointAria": "グラフの時点",
+      "pointValue": "{period}、合計{total}。{breakdown}",
+      "pointItem": "{category} {value}",
+      "listSeparator": "、",
+      "weekOf": "{date}からの週",
+      "streamOne": "1配信",
+      "streamOther": "{count}配信",
+      "total": "合計",
+      "legendAria": "グラフの分類（上から順）",
+      "tableCaption": "{from}から{to}までの分類ごとの合計。配信時間は、長さのわかる配信だけの合計です。",
+      "colCategory": "分類",
+      "restWith": "{rest}（{categories}）",
+      "categories": {
+        "game": "ゲーム",
+        "singing_stream": "歌枠",
+        "cover": "歌ってみた",
+        "original": "オリジナル曲",
+        "dance": "踊ってみた",
+        "chatting": "雑談",
+        "3d": "3D",
+        "asmr": "ASMR",
+        "shorts": "Shorts",
+        "other": "その他",
+        "rest": "そのほか"
+      }
+    }
   }
 }

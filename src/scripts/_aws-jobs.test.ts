@@ -1029,6 +1029,25 @@ process.exitCode = has(ids, fake.failOn) ? fake.failExit : 0;
     ['a repeated page', { pages: [runs(200)[0], runs(200)[0]] }],
     ['different totals', { pages: [runs(100)[0], { total_count: 101, workflow_runs: [] }] }],
     ['a run without a status', { pages: [{ total_count: 1, workflow_runs: [{ id: 1 }] }] }],
+    ['an object instead of a list of runs', { pages: [{ total_count: 0, workflow_runs: {} }] }],
+    [
+      'a run inside an object instead of a list',
+      { pages: [{ total_count: 1, workflow_runs: { run: runs(1)[0].workflow_runs[0] } }] },
+    ],
+    [
+      'an object instead of a list of runs on a later page',
+      { pages: [...runs(1), { total_count: 1, workflow_runs: {} }] },
+    ],
+    ['an object instead of a list of pages', { pages: JSON.stringify({ page: runs(0)[0] }) }],
+    // These were already rejected before the list types were checked.
+    ['null instead of a list of runs', { pages: [{ total_count: 0, workflow_runs: null }] }],
+    ['text instead of a list of runs', { pages: [{ total_count: 0, workflow_runs: '' }] }],
+    ['no list of runs', { pages: [{ total_count: 0 }] }],
+    ['text instead of a total', { pages: [{ total_count: '0', workflow_runs: [] }] }],
+    ['a null total', { pages: [{ total_count: null, workflow_runs: [] }] }],
+    ['no total', { pages: [{ workflow_runs: [] }] }],
+    ['a null page', { pages: [null] }],
+    ['no pages', { pages: [] }],
     ['invalid JSON', { pages: '[{' }],
     ['no output', { pages: '' }],
   ])('never reports "none" for runs after %s', (_, fake) => {
@@ -1037,6 +1056,63 @@ process.exitCode = has(ids, fake.failOn) ? fake.failExit : 0;
     expect(status).toBe(1);
     expect(output).toMatch(/^STOP: could not check every run of x\.yml\./);
     expect(output).not.toContain('OK');
+  });
+
+  // In the wrong account or region, AWS also says that these don't exist.
+  it.skipIf(skip).each([
+    [
+      'cloudformation describe-stacks',
+      '--stack-name holosphere-jobs --query Stacks[0].StackStatus',
+    ],
+    ['scheduler get-schedule-group', '--name holosphere-jobs --query State'],
+    [
+      'scheduler get-schedule',
+      '--group-name holosphere-jobs --name holosphere-jobs-metrics --query State',
+    ],
+  ])('uses the admin profile, Tokyo and exact names in §12 for %s', (command, rest) => {
+    write('aws', '#!/bin/sh\necho "$@"\nexit 254\n', true);
+    const guide = readFileSync(path.join(process.cwd(), 'docs/AWS_SCHEDULED_JOBS.md'), 'utf8');
+    const section = guide.slice(guide.indexOf('\n## 12. '), guide.indexOf('\n## 13. '));
+    const blocks = [...section.matchAll(/^ *```bash\n([\s\S]*?)^ *```$/gm)]
+      .map((match) => match[1])
+      .filter((block) => block.includes(`aws ${command} `));
+    expect(blocks).toHaveLength(1);
+    const setup = 'export AWS_PROFILE=holosphere AWS_REGION=us-east-1; ADMIN_PROFILE="my admin"';
+    expect(check(`${setup}\n${blocks[0]}`)).toEqual({
+      status: 254,
+      output: `${command} --profile my admin --region ap-northeast-1 ${rest}\n`,
+    });
+  });
+
+  it.skipIf(skip)('checks the builds in §12 with the admin profile, in Tokyo', () => {
+    write(
+      'aws',
+      `#!/bin/sh
+echo "$AWS_PROFILE $AWS_REGION $*" >> "$FAKE_DIR/calls"
+case "$2" in
+  list-builds-for-project) echo '{"ids":["b:1"]}' ;;
+  *) echo '{"found":[{"id":"b:1","done":true}],"missing":[]}' ;;
+esac
+`,
+      true,
+    );
+    const guide = readFileSync(path.join(process.cwd(), 'docs/AWS_SCHEDULED_JOBS.md'), 'utf8');
+    const section = guide.slice(guide.indexOf('\n## 12. '), guide.indexOf('\n## 13. '));
+    const blocks = [...section.matchAll(/^ *```bash\n([\s\S]*?)^ *```$/gm)]
+      .map((match) => match[1])
+      .filter((block) => block.includes('unfinished_builds '));
+    expect(blocks).toHaveLength(1);
+    const setup = 'export AWS_PROFILE=holosphere AWS_REGION=us-east-1; ADMIN_PROFILE="my admin"';
+    expect(check(`${setup}\n${blocks[0]}`)).toEqual({
+      status: 0,
+      output: 'OK: checked 1 builds, none unfinished\n',
+    });
+    const calls = read('calls').trim().split('\n');
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toBe(
+      'my admin ap-northeast-1 codebuild list-builds-for-project --project-name holosphere-jobs-metrics --output json',
+    );
+    expect(calls[1]).toMatch(/^my admin ap-northeast-1 codebuild batch-get-builds .* b:1$/);
   });
 
   it.skipIf(skip)('finds an old unfinished build in a later batch', () => {

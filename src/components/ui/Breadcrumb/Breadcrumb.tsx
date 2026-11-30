@@ -33,7 +33,9 @@ export function Breadcrumb({ href, label, testId, className }: BreadcrumbProps) 
         href={href}
         data-testid={testId}
         className={cn(
-          'inline-flex items-center gap-1 text-sm text-muted transition',
+          // The padding makes it 44px high to tap, and the margin keeps the layout.
+          // 'relative' keeps what follows from covering its lower edge.
+          'relative -my-3 inline-flex min-h-11 items-center gap-1 py-3 text-sm text-muted transition',
           'hover:text-white motion-reduce:transition-none',
         )}
       >
