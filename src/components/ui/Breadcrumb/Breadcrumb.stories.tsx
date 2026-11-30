@@ -24,6 +24,8 @@ export const BackToTalents: Story = {
   play: async ({ canvasElement }) => {
     const nav = within(canvasElement).getByRole('navigation', { name: 'Breadcrumb' });
     await expect(nav).toBeInTheDocument();
+    const { height } = within(nav).getByRole('link').getBoundingClientRect();
+    await expect(height).toBeGreaterThanOrEqual(44);
   },
 };
 

@@ -74,6 +74,38 @@ export const PortraitOnAPhone: Story = {
   },
 };
 
+/** The whole picture, to the page's edges: square corners, and a smaller file on phones. */
+export const Bleed: Story = {
+  args: { videoId: 'X9zw0QF12Kc', shape: 'bleed', size: 'lg' },
+  beforeEach: ignoreLoading,
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector('[data-testid^="video-art-"]') as HTMLElement;
+    await expect(box.clientWidth / box.clientHeight).toBeCloseTo(16 / 9, 1);
+    await expect(getComputedStyle(box).borderRadius).toBe('0px');
+    await expect(canvasElement.querySelector('img')?.src).toContain('sddefault');
+  },
+};
+
+/** A 148px card on phones: the smallest file there, without black bars at any width. */
+export const SmallWide: Story = {
+  args: { videoId: 'X9zw0QF12Kc', shape: 'wide', size: 'sm' },
+  beforeEach: ignoreLoading,
+  play: async ({ canvasElement }) => {
+    const source = canvasElement.querySelector('source') as HTMLSourceElement;
+    await expect(source.srcset).toContain('sddefault');
+    await expect(canvasElement.querySelector('img')?.src).toContain('mqdefault');
+  },
+};
+
+/** The placeholder keeps the same box. */
+export const BleedMissing: Story = {
+  args: { videoId: '', shape: 'bleed', size: 'lg' },
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector('[data-testid^="video-art-"]') as HTMLElement;
+    await expect(box.clientWidth / box.clientHeight).toBeCloseTo(16 / 9, 1);
+  },
+};
+
 /** The caller's own placeholder. */
 export const MissingWithFallback: Story = {
   args: {

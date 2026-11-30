@@ -10,7 +10,8 @@ describe('displayTitleClass', () => {
     expect(displayTitleClass('あ'.repeat(30))).toContain('text-[26px]');
   });
 
-  it('sets a short talent name slightly smaller on phones', () => {
+  it('sets a short talent name or tag slightly smaller on phones', () => {
+    expect(displayTitleClass('Minecraft', 'tag')).toContain('text-[60px] md:text-[104px]');
     expect(displayTitleClass('さくらみこ', 'talent')).toContain('text-[60px] md:text-[104px]');
     expect(displayTitleClass('宝鐘マリン子', 'talent')).toBe(displayTitleClass('宝鐘マリン子'));
   });

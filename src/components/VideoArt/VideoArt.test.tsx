@@ -95,7 +95,38 @@ describe('VideoArt', () => {
     expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
   });
 
-  it('has no second file outside a cropped portrait', () => {
+  it('keeps the same full frame for every file in a bleed, with a smaller one on phones', () => {
+    const { container } = render(<VideoArt videoId="abc" shape="bleed" size="lg" />);
+    expect(container.querySelector('source')).toHaveAttribute('srcset', MAXRES);
+    expect(image(container)).toHaveAttribute('src', SD);
+    for (const file of [HQ, MAXRES]) {
+      expect(image(container).closest('span')).toHaveClass('inset-y-0');
+      fireEvent.error(chose(image(container), image(container).src));
+      expect(image(container)).toHaveAttribute('src', file);
+    }
+    fireEvent.error(chose(image(container), MAXRES));
+    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+  });
+
+  it('has one file in a smaller bleed', () => {
+    const { container } = render(<VideoArt videoId="abc" shape="bleed" />);
+    expect(container.querySelector('picture')).toBeNull();
+    expect(image(container)).toHaveAttribute('src', SD);
+  });
+
+  it('starts with the smallest file on phones in a small wide picture, with one frame', () => {
+    const { container } = render(<VideoArt videoId="abc" shape="wide" size="sm" />);
+    const MQ = 'https://i.ytimg.com/vi/abc/mqdefault.jpg';
+    expect(container.querySelector('source')).toHaveAttribute('srcset', SD);
+    for (const file of [MQ, HQ, SD]) {
+      expect(image(container)).toHaveAttribute('src', file);
+      expect(image(container).closest('span')).toHaveClass('inset-y-0');
+      fireEvent.error(chose(image(container), file));
+    }
+    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+  });
+
+  it('has no second file outside a bleed or a cropped portrait', () => {
     for (const shape of ['tall', 'wide', 'fill', 'portrait'] as const) {
       const { container, unmount } = render(<VideoArt videoId="abc" shape={shape} size="lg" />);
       expect(container.querySelector('picture')).toBeNull();
