@@ -49,7 +49,9 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 
 - **Code:** each build runs the latest commit on `main` from the public repository, with
   no GitHub token, so a release needs no AWS deployment unless the template changed.
-  `main` isn't protected on GitHub, so anyone who can push there controls what runs. The
+  GitHub only lets changes into `main` through a PR with a passing `verify` check, for
+  admins too. But no approval is needed, and an admin can remove this protection. So
+  **anyone who can merge a PR into `main`, or change its protection, controls what runs.** The
   same is true of the GitHub jobs.
 - **Limits:** the `MAX_*` values that GitHub also has are the same. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
@@ -259,8 +261,8 @@ only `holosphere-jobs`. It can't change any IAM role or policy, or the admin sta
    commands it's given, using its job role, and that role can read the job's secrets. The
    deploy role can edit and start all five jobs, so **it can get every secret you've
    entered**. It can't read them directly, but that doesn't prevent this. **Permissions
-   can't block this while the role can still manage builds.** Anyone who can push to `main`
-   can do the same, because builds run that code. The database URL and API keys also work
+   can't block this while the role can still manage builds.** Anyone who can get code into
+   `main` (§1) can do the same, because builds run that code. The database URL and API keys also work
    outside AWS. Treat the `holosphere` profile as if it could read every secret. If you
    suspect misuse, follow
    [If the secrets may have leaked](#13-if-the-secrets-may-have-leaked).
