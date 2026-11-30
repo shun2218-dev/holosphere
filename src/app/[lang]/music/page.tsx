@@ -22,7 +22,7 @@ import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { pickSongArt } from '@/domain/song/song-stage';
 import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
-import { mergeRisingSongs } from '@/domain/song/stored-songs';
+import { currentRisingSongs } from '@/domain/song/stored-songs';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { filterTalents, groupTalentsByBranch } from '@/domain/talent/talent-directory';
 import { talentPath } from '@/domain/talent/talent-url';
@@ -288,9 +288,8 @@ async function MusicCatalog({
   // Now Rising: Music (#159) — the top rising songs by recent view growth, each linking to its hub
   // (play is hub → version, within 3 taps). Metric + provenance notes are localized here so the card
   // stays a thin renderer; the "since tracking began" note carries the young-history caveat.
-  const risingRows: SongRankingRow[] = mergeRisingSongs(
+  const risingRows: SongRankingRow[] = currentRisingSongs(
     rankings?.rising7d ?? [],
-    songGroups,
     canonicalTagForSongKey,
   )
     .slice(0, RISING_BOARD_SIZE)

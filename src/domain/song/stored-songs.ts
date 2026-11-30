@@ -1,6 +1,7 @@
 /**
  * Corrects songs the nightly job stored under an alternate spelling, so that
- * pages link to the right songs before the job next runs (#308). Songs whose
+ * pages link to the right songs before the job next runs (#308). Rising songs
+ * can't be corrected from the catalog, so they are left out instead. Songs whose
  * keys are all current come back unchanged: they are a nightly snapshot, so new
  * videos wait for the next run, whichever spelling they use.
  */
@@ -70,32 +71,20 @@ export function mergeStoredSongs(
 }
 
 /**
- * The rising songs under their current keys. A gain stored under an alternate
- * spelling covers only the videos tagged with it, so it is the song's gain only
- * when no video uses another spelling. Otherwise the song is left out until the
- * job next runs: adding the gains up, or showing one of them, could be too high
- * or too low. A song stored only under its official name can't be checked, so
- * its gain may be wrong until then, and songs outside the stored top rows may
- * be missing.
+ * The stored rising songs, without any song that has a row under an old key. Such
+ * a gain covers only the videos that had that spelling when the job ran. Today's
+ * tags can't show that those were all of the song's videos, and the song's other
+ * rows may not be stored: only the top rows are, and only if they gained views.
+ * So the song is left out until the job next runs, even if its gain was right.
+ *
+ * Rows with current keys are kept as stored. If a song's old-key rows weren't
+ * stored, its gain can't be checked and may be too high or too low.
  */
-export function mergeRisingSongs<T extends Pick<StoredSong, 'songKey' | 'displayName'>>(
+export function currentRisingSongs<T extends Pick<StoredSong, 'songKey'>>(
   entries: readonly T[],
-  groups: ReadonlyMap<string, SongGroup>,
   canonicalTag: CanonicalTag,
 ): T[] {
-  const songs = entries.map((entry) => ({
-    entry,
-    song: songOf(entry.songKey, NO_STOPLIST, canonicalTag),
-  }));
-  const changed = new Set(
-    songs.filter(({ entry, song }) => song?.key !== entry.songKey).map(({ song }) => song?.key),
-  );
-  return songs.flatMap(({ entry, song }) => {
-    if (!song) return [];
-    if (!changed.has(song.key)) return [entry];
-    const spellings = groups.get(song.key)?.spellings;
-    return spellings?.size === 1 && spellings.has(entry.songKey)
-      ? [{ ...entry, songKey: song.key, displayName: song.name }]
-      : [];
-  });
+  const rows = entries.map((entry) => ({ entry, key: currentKey(entry.songKey, canonicalTag) }));
+  const old = new Set(rows.filter(({ entry, key }) => key !== entry.songKey).map(({ key }) => key));
+  return rows.filter(({ key }) => !old.has(key)).map(({ entry }) => entry);
 }

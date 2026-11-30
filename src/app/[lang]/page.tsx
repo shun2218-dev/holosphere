@@ -7,7 +7,7 @@ import { getMusicCatalog, getMusicRankings, getSongCatalog, getTalents } from '@
 import { buildStageSongs } from '@/domain/song/song-stage';
 import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
-import { mergeRisingSongs, mergeStoredSongs } from '@/domain/song/stored-songs';
+import { currentRisingSongs, mergeStoredSongs } from '@/domain/song/stored-songs';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentViewHref } from '@/domain/talent/talent-view';
 import { buildFacetCounts, buildSongTagStoplist, isDance } from '@/domain/video/music';
@@ -102,7 +102,7 @@ export default async function Home({ params }: PageParams) {
     }),
   );
 
-  const rising = mergeRisingSongs(rankings.rising7d, songGroups, canonicalTagForSongKey)
+  const rising = currentRisingSongs(rankings.rising7d, canonicalTagForSongKey)
     .slice(0, RISING_SONGS)
     .map((entry) => ({
       songKey: entry.songKey,

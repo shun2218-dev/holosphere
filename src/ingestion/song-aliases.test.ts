@@ -12,7 +12,7 @@ import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { buildStageSongs } from '@/domain/song/song-stage';
 import { groupSongs } from '@/domain/song/song-tags';
-import { hasOldSongKeys, mergeRisingSongs, mergeStoredSongs } from '@/domain/song/stored-songs';
+import { currentRisingSongs, hasOldSongKeys, mergeStoredSongs } from '@/domain/song/stored-songs';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
@@ -231,28 +231,24 @@ describe('rising songs', () => {
     displayName: songKey,
     viewsGained,
   });
-  const merge = (entries: ReturnType<typeof entry>[], videos: MusicVideo[]) =>
-    mergeRisingSongs(entries, groupsOf(videos), canonical);
+  const current = (...entries: ReturnType<typeof entry>[]) =>
+    currentRisingSongs(entries, canonical);
 
-  it('leaves out a song whose gain covers only some of its videos', () => {
-    // Phony gained 100 and フォニイ lost 60, so the song gained 40, not 100.
-    const videos = [video('v1', 'a', 1, 'Phony'), video('v2', 'b', 2, 'フォニイ')];
-    expect(merge([entry('phony', 100), entry('x', 70)], videos)).toEqual([entry('x', 70)]);
-    expect(merge([entry('phony', 60), entry('フォニイ', 50)], videos)).toEqual([]);
+  // The gains come from the tags at the nightly run. Tags can change before the
+  // next one, so today's tags can't show that a gain covers the whole song.
+  it('leaves out a song with several stored rows, in either order', () => {
+    const rows = [entry('phony', 100), entry('x', 70), entry('フォニイ', 50)];
+    expect(current(...rows)).toEqual([entry('x', 70)]);
+    expect(current(...rows.reverse())).toEqual([entry('x', 70)]);
   });
 
-  it('keeps the gain when every video has that one spelling', () => {
-    const videos = [video('v1', 'a', 1, 'Phony'), video('v2', 'b', 2, 'PHONY')];
-    expect(merge([entry('phony', 100)], videos)).toEqual([
-      { songKey: KEY, displayName: 'フォニイ', viewsGained: 100 },
-    ]);
+  it('leaves out a single old row too: the other row may not have been stored', () => {
+    expect(current(entry('phony', 100), entry('x', 70))).toEqual([entry('x', 70)]);
   });
 
-  it('leaves out an old key without a song page, and keeps current keys', () => {
-    expect(merge([entry('phony', 9), entry('x', 8), entry('フォニイ!', 7)], [])).toEqual([
-      entry('x', 8),
-      entry('フォニイ!', 7),
-    ]);
+  it('keeps rows with current keys as they are', () => {
+    const rows = [entry('フォニイ', 9), entry('x', 8), entry('フォニイ!', 7)];
+    expect(current(...rows)).toEqual(rows);
   });
 });
 
@@ -317,6 +313,13 @@ describe('what counts as a song', () => {
       video(`${song}2`, song === 'a' ? 'x' : 'y', 2, song),
     ]);
     expect(passedDown(videos).map((row) => row.songKey)).toEqual(['b', 'c', 'd', 'e', 'f']);
+    // With "n", 13 songs have two people, so the key decides which 12 are candidates,
+    // whatever order the videos come in.
+    const tied = [...videos, video('n1', 'x', 1, 'n'), video('n2', 'y', 2, 'n')];
+    for (const list of [tied, [...tied].reverse()]) {
+      const candidates = passedDownSongs(groupsOf(list), STOP, canonical);
+      expect(candidates.map((song) => song.songKey)).toEqual([...'bcdefghijklm']);
+    }
     // Among the candidates, people don't decide the order: "n" has the most.
     videos.push({ ...video('n1', 'z', 3, 'n'), participantIds: ['z', 'p', 'q'] });
     videos.push(video('n2', 'z', 4, 'n'));

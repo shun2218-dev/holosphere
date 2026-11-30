@@ -45,11 +45,11 @@ missing. Rows that still have an old key are the exception. Until the next run,
 they are replaced with the song page's numbers, and only then does `/music/songs`
 read the catalog.
 
-The rising boards are nightly too. A gain stored under an alternate spelling shows
-only if every video of the song uses that spelling; otherwise the song is left
-out. Until the next run, other songs with several spellings can show a gain that
-is too high or too low, or be missing from the stored top rows. There is no
-migration.
+The rising boards are nightly too. If any of a song's stored rows is under an
+alternate spelling, the song is left out until the next run, even if its gain was
+right. Today's tags can't show which videos that gain covered. Until then, a song
+stored only under its official name can still show a gain that is too high or too
+low, and a song can be missing from the stored top rows. There is no migration.
 
 ## [1.20.1] - 2026-11-30
 
