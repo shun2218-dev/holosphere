@@ -363,9 +363,10 @@
   },
   "talents": {
     "heading": "Talents",
+    "endedHeading": "Graduated or ended activities",
     "countOne": "1 talent",
     "countOther": "{count} talents",
-    "note": "Listed by branch, then by generation and debut. This isn't a ranking. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",
+    "note": "Listed by branch, then by generation and debut, including in the last section. This isn't a ranking. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",
     "empty": "No talents match that search yet — try a different name or clear the filters.",
     "filters": {
       "searchLabel": "Search talents",

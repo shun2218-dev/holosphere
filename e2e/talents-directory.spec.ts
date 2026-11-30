@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { ENDED_ACTIVITIES } from '../src/data/ended-activities';
 import { HOLOLIVE_DATASET } from '../src/data/hololive';
 import { TALENT_PICTURES } from '../src/data/talent-pictures';
 
@@ -157,6 +158,75 @@ test.describe('Talents directory', () => {
           expect(box.height).toBeGreaterThanOrEqual(44);
         }
       }
+    });
+  }
+});
+
+test.describe('Talents directory: graduated or ended activities', () => {
+  const ENDED = ENDED_ACTIVITIES.map((entry) => entry.talentId).sort();
+  const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or ended activities' };
+
+  /** Each section's heading, the number in it, and its talents' IDs. */
+  const sections = (page: Page) =>
+    page.locator('main section').evaluateAll((all) =>
+      all.map((section) => ({
+        heading: section.querySelector('h2')?.firstChild?.textContent,
+        count: Number(section.querySelector('h2 span')?.textContent?.match(/\d+/)?.[0]),
+        ids: [...section.querySelectorAll('[data-testid^="talent-card-"]')].map((card) =>
+          (card as HTMLElement).dataset.testid?.replace('talent-card-', ''),
+        ),
+      })),
+    );
+  const filterCount = async (page: Page, name: string) =>
+    Number((await page.getByTestId(`talent-branch-${name}`).innerText()).match(/\d+/)?.[0]);
+
+  for (const lang of ['ja', 'en'] as const) {
+    test(`comes last in ${lang}, and every count matches what is shown`, async ({ page }) => {
+      await page.goto(`/${lang}/talents`);
+      await expect(page.getByTestId('talent-directory-note')).toBeVisible();
+
+      const all = await sections(page);
+      expect(all.map((section) => section.heading)).toEqual(['JP', 'EN', 'ID', HEADINGS[lang]]);
+      for (const { count, ids } of all) expect(count).toBe(ids.length);
+      expect([...(all.at(-1)?.ids ?? [])].sort()).toEqual(ENDED);
+      const shown = all.flatMap((section) => section.ids);
+      expect(new Set(shown).size).toBe(shown.length);
+      expect(await filterCount(page, 'all')).toBe(shown.length);
+    });
+
+    test(`follows the branch filter in ${lang}`, async ({ page }) => {
+      await page.goto(`/${lang}/talents?branch=en`);
+      await expect(page.getByTestId('talent-directory-note')).toBeVisible();
+
+      const all = await sections(page);
+      expect(all.map((section) => section.heading)).toEqual(['EN', HEADINGS[lang]]);
+      expect(all[1].ids).toContain('gawr-gura');
+      expect(all[1].ids).not.toContain('kiryu-coco');
+      for (const { count, ids } of all) expect(count).toBe(ids.length);
+      expect(await filterCount(page, 'EN')).toBe(all.flatMap((section) => section.ids).length);
+
+      // Nobody from ID is in the last section, so it isn't there.
+      await page.goto(`/${lang}/talents?branch=id`);
+      await expect(page.getByTestId('talent-directory-note')).toBeVisible();
+      expect((await sections(page)).map((section) => section.heading)).toEqual(['ID']);
+    });
+
+    test(`can be the only section with results in ${lang}`, async ({ page }) => {
+      await page.goto(`/${lang}/talents`);
+      await page.getByTestId('talent-search-input').fill('桐生ココ');
+      await page.getByTestId('talent-search-form').getByRole('button').click();
+      await expect(page).toHaveURL(/\?q=/);
+      await expect(page.getByTestId('talent-directory-note')).toBeVisible();
+      await expect(page.locator('main [data-testid^=talent-card-]')).toHaveCount(1);
+
+      expect(await sections(page)).toEqual([
+        { heading: HEADINGS[lang], count: 1, ids: ['kiryu-coco'] },
+      ]);
+      expect(await filterCount(page, 'all')).toBe(1);
+      expect(await filterCount(page, 'JP')).toBe(1);
+      await expect(page.getByTestId('talent-directory-empty')).toHaveCount(0);
+      // Its picture is in the first row, so it loads early.
+      await expect(page.locator('main section img')).toHaveAttribute('loading', 'eager');
     });
   }
 });

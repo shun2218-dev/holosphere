@@ -104,7 +104,17 @@ lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
 (`talentNameColor`). The rest of the page keeps the site's colours. The order is
 branch, generation, debut, then name. It is never a ranking.
 
-**The list** is `src/data/talent-pictures.ts`. Each entry has a talent, a video and
+**Graduated or ended activities.** These people are in one section after the
+branches, with the same order and cards. Each branch's number counts only the people
+in its own section. The filters also count the last section. A section with nobody
+in it isn't shown. The list is `src/data/ended-activities.ts`. Add someone only when
+the day in an official announcement has passed, and record that day, the link and
+the review date. This includes 配信活動終了 (conclusion of streaming activities),
+even if the person stays affiliated, because COVER calls it a form of 卒業. It
+doesn't include breaks, a change of agency, or anyone whose activities officially
+continue. If it's unclear, leave them in their branch. Never record a reason.
+
+**The pictures** are in `src/data/talent-pictures.ts`. Each entry has a talent, a video and
 a crop in pixels of its 1280×720 thumbnail. `x`, `y` and `width` set the 3:4 crop.
 The square one has the same `x` and `width`, and starts at `squareY`. Someone must
 look at both crops of every new or changed entry. The unit tests check IDs,
