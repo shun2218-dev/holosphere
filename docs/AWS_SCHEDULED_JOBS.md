@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: ready to deploy, not deployed (#322) · Audience: the operator · Last updated: 2026-11-30_
+_Status: ready to deploy, not deployed (#322) · Audience: the operator · Last updated: 2026-12-01_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:
@@ -16,8 +16,8 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 >
 > - **Metrics and analytics** are approved.
 > - **Incremental ingest** is approved **on AWS only**, and **only once the fixes for both
->   #308 and #323 are live in production**. Until then, don't test it on AWS, and keep it
->   off on AWS and GitHub. **Its AWS schedule must also stay off until the #325 fix is live
+>   #308 and #323 are live in production and the Gemini model change (#349) is done**.
+>   Until then, don't test it on AWS, and keep it off on AWS and GitHub. **Its AWS schedule must also stay off until the #325 fix is live
 >   in production.** The test run doesn't have to wait for #325. Read §8 first: turning it
 >   on doesn't fill every gap.
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
@@ -43,7 +43,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 | --- | --- | --- | --- | --- |
 | `metrics` — **approved** | 00:00 and 12:00 | 30 min | `refresh-metrics.yml` | `POSTGRES_URL`, `YOUTUBE_API_KEY` |
 | `analytics` — **approved** | 00:30 daily | 45 min (30 on GitHub) | `refresh-analytics.yml` | `POSTGRES_URL`, `INGEST_API_KEY` |
-| `incremental-ingest` — **approved after #308 and #323; its schedule also waits for #325** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
+| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
 | `catchup` | Monday 18:00 | 300 min | `catchup-sweep.yml` (without its liveness check) | `POSTGRES_URL`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY` |
 | `normalize` | Sunday 02:00 | 30 min | `normalize-tags.yml` | `POSTGRES_URL` |
 
@@ -113,7 +113,7 @@ minute**.
 | Jobs | Minutes a month | Cost a month |
 | --- | --- | --- |
 | Metrics and analytics | about 660 to 960 | **$3 to $5** |
-| Incremental ingest, after #308 and #323 | about 720 to 1,800 more | **$4 to $9** more |
+| Incremental ingest, after #308, #323 and #349 | about 720 to 1,800 more | **$4 to $9** more |
 | Catch-up and normalize, if approved | | well under $1 more |
 
 These come from **GitHub** run times, on a larger machine. The time and memory on
@@ -734,8 +734,8 @@ IDs before you share an error.
 ## 7. Turn GitHub off, then run a job once
 
 **A test run writes to the production database.** Only do it for an approved job. For
-incremental ingest, the fixes for #308 and #323 must both be live first. Only its
-schedule (§8) also has to wait for #325. Metrics also
+incremental ingest, the fixes for #308 and #323 must both be live, and the Gemini model
+change (#349) must be done first. Only its schedule (§8) also has to wait for #325. Metrics also
 uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
 the 10,000 units, so don't repeat the test more than needed.
 
@@ -1041,7 +1041,9 @@ the test fails, or you stop here" in §7. If you have already run the change set
 ### Before you turn on incremental ingest
 
 Only do this, **including the test run**, once the fixes for both #308 and #323 are live
-in production. Without #323, a run that couldn't get any video details from YouTube would
+in production and the Gemini model change (#349) is done. From 2026-12-01, Google sends
+requests for the code's default model, `gemini-2.5-flash`, to another one. Its answers
+and how much it's used haven't been checked. Without #323, a run that couldn't get any video details from YouTube would
 still succeed. **The schedule must also stay off until the #325 fix is live in production**,
 because without it, a run that couldn't read some RSS feeds would still succeed. The test run
 doesn't have to wait for #325. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use

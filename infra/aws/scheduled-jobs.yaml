@@ -72,7 +72,7 @@ Parameters:
     Type: String
     Default: DISABLED
     AllowedValues: [ENABLED, DISABLED]
-    Description: "Schedule for incremental ingest. Approved (#322), but keep it off until the fixes for #308, #323 and #325 are live. Do not test it until #308 and #323 are live."
+    Description: "Schedule for incremental ingest. Approved (#322), but keep it off until the fixes for #308, #323 and #325 are live and #349 is done. Do not test it until #308 and #323 are live and #349 is done."
   CatchupScheduleState:
     Type: String
     Default: DISABLED

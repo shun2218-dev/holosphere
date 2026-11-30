@@ -231,7 +231,7 @@ and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
 CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
 schedule is off by default, and **metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live. Its schedule must also stay off until the #325 fix is live.
+#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the #325 fix is live.
 Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow

@@ -12,7 +12,7 @@ Analytics Expansion, and UX Strategy** phase. It records:
 5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
 6. [Scheduled jobs for DB metric updates](#6-scheduled-jobs-for-db-metric-updates)
 
-> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.20.1). The rest of
+> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.21.0). The rest of
 > §3–§6 is the June 2026 audit and design. Each of those sections starts with a status
 > note saying what has shipped. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
 > renamed and reworked APIs); any implementer **must** read the relevant guide in
@@ -423,8 +423,8 @@ Two more facts that make this clean:
 > three workflows are disabled. AWS (EventBridge Scheduler → one CodeBuild project per
 > job) is ready to take over one job at a time. It has not been deployed, and every
 > schedule is off by default. Metrics and analytics are approved for it, and so is
-> incremental ingest once the fixes for #308 and #323 are live. Its schedule also waits for
-> the #325 fix. Catch-up and normalize
+> incremental ingest once the fixes for #308 and #323 are live and the Gemini model change
+> (#349) is done. Its schedule also waits for the #325 fix. Catch-up and normalize
 > tags are not. To move a job, its GitHub workflow is turned off first. Once GitHub has
 > no unfinished run, the job is tested once on AWS, and then its AWS schedule is turned
 > on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits GitHub has and the quota

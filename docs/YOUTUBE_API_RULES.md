@@ -1,6 +1,6 @@
 # YouTube Data API — Rules for Agents
 
-_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-11-30_
+_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-12-01_
 
 > **These rules are mandatory.** They exist to keep HoloSphere strictly within the
 > YouTube Data API v3 quota and to keep all external fetching off the request path.
@@ -34,7 +34,7 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    turn its GitHub workflow off, wait until GitHub has no unfinished run, run it once on
    AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
    Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
-   are live. That includes its test run. Its AWS schedule must also stay off until the #325
+   are live and the Gemini model change (#349) is done. That includes its test run. Its AWS schedule must also stay off until the #325
    fix is live. Catch-up and normalize tags aren't approved.
 
 ---
