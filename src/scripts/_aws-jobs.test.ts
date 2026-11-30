@@ -530,6 +530,21 @@ describe('AWS templates', () => {
       expect(limit.includes("'Null'")).toBe(negated !== null);
       if (negated) expect(limit).toContain(`'Null': { '${negated[1]}': 'false' }`);
     }
+    // Without ForAnyValue, IAM doesn't reliably match keys that can hold several
+    // values, so these settings might not be denied.
+    for (const [sid, key] of [
+      ['NoSecondaryArtifacts', 'secondaryArtifacts.artifactIdentifier'],
+      ['NoSecondarySources', 'secondarySources.sourceIdentifier'],
+      ['NoFileSystems', 'fileSystemLocations.location'],
+    ]) {
+      expect(limits.find((limit) => limit.includes(`Sid: ${sid},`))).toContain(
+        `Condition: { 'ForAnyValue:StringLike': { 'codebuild:${key}': '?*' } }`,
+      );
+    }
+    expect(limits.filter((limit) => limit.includes('ForAnyValue:'))).toHaveLength(3);
+    expect(resource(admin, 'DeployRole')).toMatch(
+      /ForAllValues:StringEquals:\n +cloudwatch:AlarmActions: !Ref AlertTopic\n/,
+    );
     expect(limits.find((limit) => limit.includes('NoPrivilegedMode'))).toContain(
       "Bool: { 'codebuild:environment.privilegedMode': 'true' }",
     );
@@ -549,5 +564,193 @@ describe('AWS templates', () => {
     expect(parameter).toContain('NoEcho: true');
     expect(parameter).not.toContain('Default:');
     expect(jobs).not.toContain('AlertEmail');
+  });
+});
+
+// The operator pastes these functions from the guide, so they are tested from there.
+// The fake commands split lists into pages of 100, as the real ones do.
+const hasZsh = spawnSync('zsh', ['--version']).status === 0;
+
+describe.each([
+  { shell: 'bash', flags: ['--norc', '--noprofile'], skip: false },
+  { shell: 'zsh', flags: ['-f'], skip: !hasZsh },
+])('checks in the AWS guide ($shell)', ({ shell, flags, skip }) => {
+  const FAKE_GH = `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const { state, pages, failAfter } = JSON.parse(fs.readFileSync(process.env.FAKE_DIR + '/gh.json'));
+if (args.includes('--jq')) {
+  if (state === undefined) { console.log('{"message":"Not Found"}'); process.exit(1); }
+  console.log(state);
+  process.exit(0);
+}
+let out = args.includes('--paginate') ? pages : pages.slice(0, 1);
+if (failAfter !== undefined) out = out.slice(0, failAfter);
+console.log(typeof pages === 'string' ? pages : JSON.stringify(args.includes('--slurp') ? out : out[0]));
+process.exitCode = failAfter === undefined ? 0 : 1;
+`;
+  const FAKE_AWS = `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const dir = process.env.FAKE_DIR;
+const fake = JSON.parse(fs.readFileSync(dir + '/aws.json'));
+fs.appendFileSync(dir + '/profiles', (process.env.AWS_PROFILE || 'none') + '\\n');
+if (args[1] === 'list-builds-for-project') {
+  if (fake.raw !== undefined) console.log(fake.raw);
+  else if (args.includes('--no-paginate')) console.log(JSON.stringify({ ids: fake.ids.slice(0, 100), nextToken: 'x' }));
+  else console.log(JSON.stringify({ ids: fake.ids }));
+  process.exit(fake.listExit || 0);
+}
+const ids = args.slice(args.indexOf('--ids') + 1);
+fs.appendFileSync(dir + '/batches', ids.length + '\\n');
+if (ids.length < 1 || ids.length > 100) process.exit(255);
+const has = (list, id) => (list || []).includes(id);
+console.log(JSON.stringify({
+  found: ids.filter((id) => !has(fake.missing, id) && !has(fake.dropped, id))
+    .map((id) => ({ id, done: !has(fake.unfinished, id), phase: 'BUILD' })),
+  missing: ids.filter((id) => has(fake.missing, id)),
+}));
+process.exitCode = has(ids, fake.failOn) ? fake.failExit : 0;
+`;
+
+  beforeEach(() => {
+    write('gh', FAKE_GH, true);
+    write('aws', FAKE_AWS, true);
+  });
+
+  function check(command: string) {
+    const guide = readFileSync(path.join(process.cwd(), 'docs/AWS_SCHEDULED_JOBS.md'), 'utf8');
+    const functions = ['workflow_is_off', 'unfinished_runs', 'unfinished_builds'].map((name) => {
+      const source = guide.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, 'm'))?.[0];
+      if (!source) throw new Error(`${name} is not in the guide`);
+      return source;
+    });
+    const result = spawnSync(shell, [...flags, '-c', `${functions.join('\n')}\n${command}`], {
+      encoding: 'utf8',
+      env: { PATH: `${dir}:${process.env.PATH}`, FAKE_DIR: dir, NODE_ENV: 'test' },
+    });
+    return { status: result.status, output: result.stdout };
+  }
+
+  const runs = (count: number, unfinished: Record<number, string> = {}) => {
+    const all = Array.from({ length: count }, (_, i) => ({
+      id: i,
+      status: unfinished[i] ?? 'completed',
+      event: 'schedule',
+      created_at: '2026-01-01T00:00:00Z',
+    }));
+    return Array.from({ length: Math.max(1, Math.ceil(count / 100)) }, (_, page) => ({
+      total_count: count,
+      workflow_runs: all.slice(page * 100, (page + 1) * 100),
+    }));
+  };
+  const gh = (fake: object) => write('gh.json', JSON.stringify(fake));
+  const aws = (fake: object) => write('aws.json', JSON.stringify(fake));
+  const builds = (count: number) =>
+    Array.from({ length: count }, (_, i) => `holosphere-jobs-metrics:${i}`);
+
+  it.skipIf(skip).each(['disabled_manually', 'disabled_inactivity'])('accepts %s', (state) => {
+    gh({ state });
+    expect(check('workflow_is_off x.yml')).toEqual({
+      status: 0,
+      output: `OK: x.yml is ${state}\n`,
+    });
+  });
+
+  it.skipIf(skip).each(['active', 'disabled_fork', 'deleted', '', undefined])(
+    'stops when the workflow state is %j',
+    (state) => {
+      gh({ state });
+      const { status, output } = check('workflow_is_off x.yml');
+      expect(status).toBe(1);
+      expect(output).toMatch(/^STOP: x\.yml is /);
+    },
+  );
+
+  it.skipIf(skip)('accepts no runs and no builds', () => {
+    gh({ pages: runs(0) });
+    aws({ ids: [] });
+    expect(check('unfinished_runs x.yml && unfinished_builds p')).toEqual({
+      status: 0,
+      output: 'OK: checked 0 runs, none unfinished\nOK: checked 0 builds, none unfinished\n',
+    });
+    expect(read('batches')).toBe('');
+  });
+
+  it.skipIf(skip).each(['queued', 'in_progress', 'requested', 'waiting', 'pending', 'new_status'])(
+    'finds an old %s run after the first 1,000',
+    (status) => {
+      gh({ pages: runs(1118, { 1117: status }) });
+      const result = check('unfinished_runs x.yml');
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('WAIT: 1 of 1118 runs unfinished\n');
+      expect(result.output).toContain(`1117 ${status} schedule`);
+    },
+  );
+
+  it.skipIf(skip)('accepts many finished runs and builds', () => {
+    gh({ pages: runs(250) });
+    aws({ ids: builds(250) });
+    const result = check('unfinished_runs x.yml && AWS_PROFILE=admin unfinished_builds p');
+    expect(result.status).toBe(0);
+    expect(result.output).toContain('OK: checked 250 runs');
+    expect(result.output).toContain('OK: checked 250 builds');
+    expect(read('batches')).toBe('100\n100\n50\n');
+    // The list request and every batch use the profile given to the function.
+    expect(read('profiles')).toBe('admin\n'.repeat(4));
+  });
+
+  it.skipIf(skip).each([
+    // A complete-looking first page, so only the exit code shows the error.
+    ['an error on a later page', { pages: [...runs(100), ...runs(100)], failAfter: 1 }],
+    ['an error on the first page', { pages: runs(0), failAfter: 0 }],
+    ['a missing page', { pages: runs(250).slice(0, 2) }],
+    ['a repeated page', { pages: [runs(200)[0], runs(200)[0]] }],
+    ['different totals', { pages: [runs(100)[0], { total_count: 101, workflow_runs: [] }] }],
+    ['a run without a status', { pages: [{ total_count: 1, workflow_runs: [{ id: 1 }] }] }],
+    ['invalid JSON', { pages: '[{' }],
+    ['no output', { pages: '' }],
+  ])('never reports "none" for runs after %s', (_, fake) => {
+    gh(fake);
+    const { status, output } = check('unfinished_runs x.yml');
+    expect(status).toBe(1);
+    expect(output).toMatch(/^STOP: could not check every run of x\.yml\./);
+    expect(output).not.toContain('OK');
+  });
+
+  it.skipIf(skip)('finds an old unfinished build in a later batch', () => {
+    aws({ ids: builds(250), unfinished: ['holosphere-jobs-metrics:249'] });
+    expect(check('unfinished_builds p')).toEqual({
+      status: 1,
+      output: 'WAIT: 1 of 250 builds unfinished\nholosphere-jobs-metrics:249 BUILD\n',
+    });
+  });
+
+  it.skipIf(skip).each([
+    ['a list error after partial output', { ids: builds(100), listExit: 255 }],
+    ['a list error with an empty list', { ids: [], listExit: 255 }],
+    [
+      'an error in a middle batch',
+      { ids: builds(250), failOn: 'holosphere-jobs-metrics:150', failExit: 1 },
+    ],
+    [
+      'an error in the last batch',
+      { ids: builds(250), failOn: 'holosphere-jobs-metrics:249', failExit: 255 },
+    ],
+    ['a build AWS cannot find', { ids: builds(150), missing: ['holosphere-jobs-metrics:149'] }],
+    [
+      'a build missing from the response',
+      { ids: builds(150), dropped: ['holosphere-jobs-metrics:149'] },
+    ],
+    ['an incomplete list', { raw: '{"ids":[],"nextToken":"x"}' }],
+    ['a list without IDs', { raw: '{}' }],
+    ['invalid JSON', { raw: '{"ids":[' }],
+    ['no output', { raw: '' }],
+  ])('never reports "none" for builds after %s', (_, fake) => {
+    aws(fake);
+    const { status, output } = check('unfinished_builds p');
+    expect(status).toBe(1);
+    expect(output).toMatch(/^STOP: could not check every build of p\./);
+    expect(output).not.toContain('OK');
   });
 });

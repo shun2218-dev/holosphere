@@ -121,8 +121,10 @@ When writing any code that calls the YouTube API:
    do not hand-roll a second YouTube client. It already implements batching, retry, and
    RSS.
 3. **Use the shared retry helper.** [`src/ingestion/retry.ts`](../src/ingestion/retry.ts)
-   (`withRetry`, `HttpError`, `isRetryableError`) honors `Retry-After`, backs off on 5xx,
-   and **fails fast on a hard 429** (daily quota exhausted — do not hammer).
+   (`withRetry`, `HttpError`, `isRetryableError`). Today the YouTube client retries 5xx
+   responses, network errors and malformed JSON, with increasing waits. **It doesn't read
+   `Retry-After`, and fails straight away on a 403 or any 429** (do not hammer). #326
+   covers changing this.
 4. **Key management.** The API key is `YOUTUBE_API_KEY`, supplied as a **GitHub Actions
    secret** (or, for AWS jobs, an **SSM SecureString**) and `.env.local` for local scripts. Never hardcode it; never expose
    it to the client bundle (`server-only` boundary).

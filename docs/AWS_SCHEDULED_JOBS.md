@@ -31,7 +31,7 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 ## 1. What it does
 
 ```
-EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the same script as on GitHub
+EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the job script
         │ could not start            │ failed / no success in time
         ▼                            ▼
    dead-letter queue ──────────▶ SNS topic ──▶ email
@@ -49,7 +49,10 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the sa
   no GitHub token, so a release needs no AWS deployment unless the template changed.
   `main` isn't protected on GitHub, so anyone who can push there controls what runs. The
   same is true of the GitHub jobs.
-- **Limits:** the same failure limits (`MAX_*`) as on GitHub. Each job runs one build at
+- **Limits:** the `MAX_*` values are the same as on GitHub. **Incremental ingest is
+  stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
+  response is malformed, it polls the other channels first, then fails. The GitHub
+  workflow stops at that response. Each job runs one build at
   a time. If the last build is still running when the next one is due, AWS retries for a
   while, then sends the event to the dead-letter queue (GitHub would keep it waiting).
 - **Secrets:** only the final command gets them, after `npm ci --ignore-scripts`. Each
@@ -178,7 +181,9 @@ You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
      --query 'sourceCredentialsInfos[].serverType'
    ```
 
-   The next two must each give an error saying that the stack does not exist:
+   **Before you create the stacks**, the next two must each give an error saying that
+   the stack does not exist. When you move another job later, both stacks should already
+   exist, so skip these two commands:
 
    ```bash
    aws cloudformation describe-stacks --profile "$ADMIN_PROFILE" \
@@ -190,8 +195,8 @@ You need the AWS CLI v2, `gh`, `jq`, and a copy of this repository.
    **If the first list isn't empty, stop.** CodeBuild might use another project's stored
    GitHub credentials for these builds. The deploy role could then use them too.
 
-   **If either stack exists, stop, whatever its status is**, unless you created it with
-   this guide. An error such as `AccessDenied` doesn't prove that a stack doesn't exist.
+   **If either stack exists before you create it with this guide, stop, whatever its
+   status is.** An error such as `AccessDenied` doesn't prove that a stack doesn't exist.
    CloudFormation keeps using the service role a stack was created with. It can't be
    removed, and anyone who can change the stack uses it, even without permission to pass
    that role. An old `holosphere-jobs` stack could give the deploy role much more access
@@ -529,6 +534,11 @@ aws ssm describe-parameters --profile "$ADMIN_PROFILE" \
 A **change set** lists what CloudFormation would do without doing it. Every deployment
 has three separate steps: create it, review it, and run it.
 
+**Only follow this section to create `holosphere-jobs`:** the first time, or again after
+it was deleted (§12 or §13). It creates all five jobs, so **don't repeat it to move
+another job.** Use §7 and §8 for that, and [update the stack](#update-the-jobs-stack) for
+any other change. Both need `holosphere-jobs` to exist.
+
 1. **Check again that `holosphere-jobs` doesn't exist**, as the administrator. Expect an
    error saying that the stack does not exist. **If it exists, or you get any other
    error, stop.** It may have a service role, which this deployment would use (§3):
@@ -589,10 +599,9 @@ has three separate steps: create it, review it, and run it.
    - there are exactly 11 changes, all `Add`: 5 CodeBuild projects, 1 schedule group and
      5 schedules.
 
-   If anything is different, don't run it. On a first deployment, you can delete the
-   empty stack and start again (`aws cloudformation delete-stack --stack-name holosphere-jobs`).
-   On later ones, delete only the change set
-   (`aws cloudformation delete-change-set --stack-name holosphere-jobs --change-set-name "$CHANGE_SET"`).
+   If anything is different, don't run it. While the stack's status is still
+   `REVIEW_IN_PROGRESS`, you can delete the empty stack and start again
+   (`aws cloudformation delete-stack --stack-name holosphere-jobs`).
 
 3. **Run it.** Check the account and role again first (§4):
 
@@ -632,6 +641,40 @@ has three separate steps: create it, review it, and run it.
      --buildspec-override $'version: 0.2\nphases:\n  build:\n    commands:\n      - exit 1\n' \
      --query build.id --output text
    ```
+
+### Update the jobs stack
+
+Use these steps for every change to an existing `holosphere-jobs`, such as §8's schedule
+changes. Don't repeat the steps above.
+
+1. Create the change set with the command in the section you're following. Save the ARN
+   it prints:
+
+   ```bash
+   printf 'Change set ARN: '; IFS= read -r CHANGE_SET
+   ```
+
+2. Review it with the two commands in step 2 above. The stack's `RoleARN` must be
+   `null`, and the change set's status must be `CREATE_COMPLETE`. Only the parameters
+   and resources that section names should change. If anything is different, delete the
+   change set, **never the stack**:
+
+   ```bash
+   aws cloudformation delete-change-set --stack-name holosphere-jobs --change-set-name "$CHANGE_SET"
+   ```
+
+3. Check the account and role again (§4). Run the change set, then wait for the update
+   to finish:
+
+   ```bash
+   aws cloudformation execute-change-set --stack-name holosphere-jobs --change-set-name "$CHANGE_SET"
+   ```
+
+   ```bash
+   aws cloudformation wait stack-update-complete --stack-name holosphere-jobs && echo OK
+   ```
+
+   If it doesn't print `OK`, see [If something fails](#if-something-fails).
 
 ### If something fails
 
@@ -693,41 +736,113 @@ GitHub's runs, so GitHub has to be off first:
 Start soon after a run has finished, and at least 15 minutes from any scheduled time
 (§1). Until step 4, neither schedule is on, so a scheduled run in that time is missed.
 These steps are for metrics. For analytics, use `refresh-analytics.yml`,
-`holosphere-jobs-analytics` and `AnalyticsScheduleState`. Use the same order for later
+`holosphere-jobs-analytics` and `AnalyticsScheduleState`. For incremental ingest, read
+[Before you turn on incremental ingest](#before-you-turn-on-incremental-ingest) first.
+**For both, `holosphere-jobs` must already exist. Start here, not at §3 or §6**, but set
+`AWS_REGION`, check the account and role (§4), and paste `on_latest_main` (§3) in every
+new terminal. Use the same order for later
 tests. If the job already runs on AWS, its GitHub workflow must already be off. Check
 that, and stay at least 15 minutes from its scheduled times.
 
-Paste these two functions first. They list unfinished runs and builds, and say how many
-they checked. **An error doesn't mean there are none.** `--all` is needed because `gh`
-can leave out disabled workflows:
+Paste these three functions first, in every new terminal. The first checks that a
+GitHub workflow exists and is off. The other two check **every** run or build, however
+many there are. They count anything that hasn't finished, whatever its status is.
+**Only continue if the last line of a check starts with `OK`.** `WAIT` lists what is
+unfinished. `STOP` means that the check failed, not that there are none. Having no runs
+or builds at all is fine (`checked 0`). If the list changes while it's being read, you may get `STOP`. Try
+again. `unfinished_builds` needs read access to the project's builds, which the
+`holosphere` profile has:
+
+```bash
+workflow_is_off() {
+  local state
+  state=$(gh api "repos/{owner}/{repo}/actions/workflows/$1" --jq .state) || state='not readable'
+  case "$state" in
+    disabled_manually|disabled_inactivity) echo "OK: $1 is $state"; return 0 ;;
+  esac
+  echo "STOP: $1 is ${state:-unknown}, so do not continue."
+  return 1
+}
+```
 
 ```bash
 unfinished_runs() {
-  gh run list --all --workflow "$1" --limit 100 \
-    --json databaseId,status,event,createdAt \
-    --jq '{checked: length, unfinished: map(select(.status != "completed"))}'
+  local pages result
+  pages=$(gh api --paginate --slurp \
+    "repos/{owner}/{repo}/actions/workflows/$1/runs?per_page=100") &&
+    result=$(printf '%s\n' "$pages" | jq -ers '
+      if length == 1 then .[0] else error("bad output") end
+      | (map(.total_count) | unique) as $total
+      | (map(.workflow_runs[]) | unique_by(.id)) as $runs
+      | if ($total | length) == 1 and ($total[0] | type) == "number"
+          and $total[0] == ($runs | length)
+          and all($runs[]; (.id | type) == "number" and (.status | type) == "string")
+        then $runs | map(select(.status != "completed"))
+          | if length == 0 then "OK: checked \($runs | length) runs, none unfinished"
+            else "WAIT: \(length) of \($runs | length) runs unfinished",
+              (.[] | "\(.id) \(.status) \(.event) \(.created_at)") end
+        else error("some runs are missing or invalid") end') || {
+    echo "STOP: could not check every run of $1. This does not mean there are none."
+    return 1
+  }
+  printf '%s\n' "$result"
+  case "$result" in OK:*) return 0 ;; esac
+  return 1
 }
 ```
 
 ```bash
 unfinished_builds() {
-  local ids
-  ids=$(aws codebuild list-builds-for-project --project-name "$1" \
-    --no-paginate --query 'ids' --output text) || return 1
-  case "$ids" in ''|None) echo 'Checked: 0 builds'; return 0 ;; esac
-  aws codebuild batch-get-builds --ids $(printf '%s' "$ids") \
-    --query '{Checked:length(builds),Unfinished:builds[?!buildComplete].[id,currentPhase]}'
+  local ids builds='' result
+  ids=$(aws codebuild list-builds-for-project --project-name "$1" --output json) &&
+    printf '%s\n' "$ids" | jq -es 'length == 1 and (.[0] | has("nextToken") | not)
+      and (.[0].ids | type == "array" and all(type == "string" and test("^[A-Za-z0-9_:-]+$")))' \
+      >/dev/null &&
+    if [ "$(printf '%s\n' "$ids" | jq '.ids | length')" != 0 ]; then
+      builds=$(printf '%s\n' "$ids" | jq -r '.ids[]' |
+        xargs -n 100 aws codebuild batch-get-builds --output json \
+          --query '{found:builds[].{id:id,done:buildComplete,phase:currentPhase},missing:buildsNotFound}' \
+          --ids)
+    fi &&
+    result=$(printf '%s\n' "$ids" "$builds" | jq -ers '
+      (.[0].ids | unique) as $ids
+      | (map(.found // [] | .[]) | unique_by(.id)) as $builds
+      | if all(.[]; (.missing // []) == []) and ($builds | map(.id)) == $ids
+          and all($builds[]; .done | type == "boolean")
+        then $builds | map(select(.done | not))
+          | if length == 0 then "OK: checked \($ids | length) builds, none unfinished"
+            else "WAIT: \(length) of \($ids | length) builds unfinished",
+              (.[] | "\(.id) \(.phase)") end
+        else error("some builds are missing or invalid") end') || {
+    echo "STOP: could not check every build of $1. This does not mean there are none."
+    return 1
+  }
+  printf '%s\n' "$result"
+  case "$result" in OK:*) return 0 ;; esac
+  return 1
 }
 ```
 
-1. **Turn the GitHub workflow off.** This also turns off its manual runs. Incremental
-   ingest is already off on GitHub, so just check it. Check that the workflow is
-   `disabled_manually`:
+1. **Turn the GitHub workflow off.** This also turns off its manual runs. For
+   incremental ingest, skip this command, because its workflow should already be off:
 
    ```bash
    gh workflow disable refresh-metrics.yml
-   gh workflow list --all
    ```
+
+   **For every job, check that the workflow exists and is off:**
+
+   ```bash
+   workflow_is_off refresh-metrics.yml
+   ```
+
+   If it finds incremental ingest on, turn it off, then find out why before you continue.
+
+   Only `disabled_manually` and `disabled_inactivity` count as off. GitHub turns off
+   scheduled workflows itself (`disabled_inactivity`) after 60 days without activity in
+   a public repository. GitHub's docs say that a commit that changes the `cron` line can
+   turn a deactivated workflow back on. Don't change that line, and check again right
+   before the AWS build and before you turn on the AWS schedule.
 
 2. **Wait until GitHub has no unfinished run.** That includes runs that are queued,
    waiting, pending or in progress:
@@ -736,20 +851,23 @@ unfinished_builds() {
    unfinished_runs refresh-metrics.yml
    ```
 
-   `checked` must be more than 0, and `unfinished` must be empty. If there are any, wait
-   for them to finish. Then **wait 15 minutes and check again**, in case a run was created
+   If it lists any, wait for them to finish. Once it prints `OK`, **wait 15 minutes and
+   check again**, in case a run was created
    just before you turned the workflow off and wasn't listed yet. If one appears, let it
    finish, then start this step again. GitHub doesn't say how long that can take. We
    chose 15 minutes, so also check again right before you start the AWS build. **This
    makes an overlap less likely, but can't rule one out.** If a GitHub run appears later,
    stop the AWS build, wait until both have finished, and start again from step 1.
 
-   Then check that no AWS build is unfinished, and start the job once. Keep its build
-   ID:
+   Right before you start the job, run all three checks. **Only start it if this prints
+   `READY`:**
 
    ```bash
-   unfinished_builds holosphere-jobs-metrics
+   workflow_is_off refresh-metrics.yml && unfinished_runs refresh-metrics.yml &&
+     unfinished_builds holosphere-jobs-metrics && echo READY
    ```
+
+   Start the job once, and keep its build ID:
 
    ```bash
    BUILD_ID=$(aws codebuild start-build --project-name holosphere-jobs-metrics \
@@ -789,13 +907,17 @@ unfinished_builds() {
 Check all of these:
 
 - **Log:** this build wrote its own log (step 3).
-- **Result:** the status is `SUCCEEDED`, the commit is the latest on `main`, and the log
-  shows Node `v24`.
+- **Result:** the status is `SUCCEEDED`, and the commit is the latest on `main`.
+- **Node version:** the metrics and analytics logs show Node `v24`. The incremental
+  ingest job doesn't use Node, so its log doesn't show a version.
 - **Metrics log:** `Done.` and `Channels.` show plausible numbers, and every `…Failed`
   and `quotaExhausted` count is 0.
 - **Analytics log:** the summary shows plausible numbers and `dbFailed=0`, and the log
   says `Cache revalidated`. **A failed cache refresh doesn't fail the job**, so look for
   that line.
+- **Incremental ingest log:** use
+  [its own checks](#before-you-turn-on-incremental-ingest) instead of the metrics and
+  analytics ones.
 - **No secrets** in the log.
 - **Production:** pages that use the data load and show the new data.
 - **Time and memory:** open the build's **Resource utilization** tab in the CodeBuild
@@ -804,7 +926,7 @@ Check all of these:
 **If the test fails, or you stop here:** these steps are only for a job whose AWS
 schedule is off. **If it's already on, don't turn GitHub on. Follow §9 instead.**
 Otherwise, leave the AWS schedule off. Run
-`unfinished_builds holosphere-jobs-metrics` until `Unfinished` is empty. You can stop a
+`unfinished_builds holosphere-jobs-metrics` until it prints `OK`. You can stop a
 build with `aws codebuild stop-build --id "$BUILD_ID"`, but **wait until it has actually
 finished**. Then:
 
@@ -818,8 +940,26 @@ finished**. Then:
 **Analytics may need a larger machine.** `general1.small` has 4 GiB of memory and 2 vCPUs.
 Signs of too little memory are `JavaScript heap out of memory`, exit code 134 or 137, or
 peak memory above about 3 GiB. If that happens, or a run takes more than 30 minutes,
-create a change set with `AnalyticsComputeType=BUILD_GENERAL1_MEDIUM` (8 GiB, 4 vCPUs).
-Then test again. Node's own memory limit can be lower than the machine's, so a larger
+change the machine to `BUILD_GENERAL1_MEDIUM` (8 GiB, 4 vCPUs). First check that no
+analytics build is unfinished:
+
+```bash
+unfinished_builds holosphere-jobs-analytics
+```
+
+```bash
+on_latest_main && aws cloudformation deploy --no-execute-changeset \
+  --stack-name holosphere-jobs \
+  --template-file infra/aws/scheduled-jobs.yaml \
+  --tags project=holosphere \
+  --parameter-overrides AnalyticsComputeType=BUILD_GENERAL1_MEDIUM
+```
+
+Then follow [Update the jobs stack](#update-the-jobs-stack). Only `AnalyticsComputeType`
+should change. Expect a `Modify` for `AnalyticsProject`. CloudFormation may also list
+`AnalyticsSchedule`, because it uses the project's ARN. Neither should be replaced: if
+`Replacement` isn't `False`, or anything else is listed, don't run it. The template must be the version that is deployed now, as in §8. Then repeat the test from
+the start of this section, not from §6. Node's own memory limit can be lower than the machine's, so a larger
 machine may not be enough. If `heap out of memory` continues, look into it before
 you move the job.
 
@@ -830,17 +970,17 @@ problems. **Only do this once every check in §7 has passed**, with the GitHub w
 still off. Stay at least 15 minutes from the job's scheduled times. The names for
 analytics are in §7.
 
-1. Check that the workflow is still `disabled_manually`:
+1. Check that the workflow is still off:
 
    ```bash
-   gh workflow list --all
+   workflow_is_off refresh-metrics.yml
    ```
 
-2. Check both lists again. Neither may have anything unfinished:
+2. Check for unfinished runs and builds again. **Only continue if this prints `READY`:**
 
    ```bash
-   unfinished_runs refresh-metrics.yml
-   unfinished_builds holosphere-jobs-metrics
+   unfinished_runs refresh-metrics.yml &&
+     unfinished_builds holosphere-jobs-metrics && echo READY
    ```
 
 3. **Create the change set for the AWS schedule.** Parameters you don't list keep their
@@ -854,12 +994,14 @@ analytics are in §7.
      --parameter-overrides MetricsScheduleState=ENABLED
    ```
 
-4. Save the ARN and review the change set as in §6. Only `MetricsScheduleState` should
+4. Save the ARN and review the change set, using steps 1 and 2 of
+   [Update the jobs stack](#update-the-jobs-stack). Only `MetricsScheduleState` should
    change. Expect one `Modify` (`MetricsSchedule`) and one `Add`
    (`MetricsNoSuccessAlarm`). The template must be the version that is deployed now.
    If it changed, deploy that change first, as a separate change set.
 
-5. Check the account and role again (§4), run the change set, then wait for it to finish:
+5. **Repeat steps 1 and 2 of this section.** Then check the account and role again (§4),
+   run the change set, and wait for it to finish:
 
    ```bash
    aws cloudformation execute-change-set --stack-name holosphere-jobs --change-set-name "$CHANGE_SET"
@@ -884,14 +1026,28 @@ the test fails, or you stop here" in §7. If you have already run the change set
 
 Only do this, **including the test run**, once the fixes for both #308 and #323 are live
 in production. Without #323, a run that couldn't get any video details from YouTube would
-still succeed. Then follow §6 to §8 using `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
-`IncrementalIngestScheduleState`. The GitHub workflow is already off. Check that, and still
-check for unfinished runs. Never turn it on: ingestion is only approved on AWS. **If the
+still succeed. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
+`incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
+`IncrementalIngestScheduleState`. In §8, expect `IncrementalIngestSchedule` and
+`IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that
+with `workflow_is_off`, and still check for unfinished runs. Never turn it on: ingestion is only approved on AWS. **If the
 test fails, leave it off in both places.**
 **A test run adds videos to production**, so it has to wait for both fixes too. It also uses
-YouTube and Gemini quota through the site. In the log, check that each channel's
-`geminiFailed`, `quotaExhausted` and `dbFailed` counts are 0. Also check `invalid`,
-because those videos aren't saved and don't fail the job.
+YouTube and Gemini quota through the site.
+
+**Check all of these in the test run's log**, as well as the general checks in §7. A
+build can succeed even when some of them fail, because up to 9 Gemini errors and 4 failed
+polls are allowed:
+
+- `Registry returned N channel(s).` shows the number of channels you expect.
+- There is one `<channel id>: {…}` line for each of the N channels, and `channels` in the
+  `Aggregate:` line is also N.
+- In the `Aggregate:` line, `geminiFailed`, `quotaExhausted`, `dbFailed` and `invalid`
+  are all 0. **Videos counted in `invalid` aren't saved and don't fail the job.**
+- The log has `HTTP-failed channel polls: 0 / N` and `Malformed poll responses: 0 / N`.
+- There are no `WARNING:` or `ERROR:` lines.
+- If `ingested` is above 0, `Ingested:` lists the new video IDs. It's normal to have no
+  such line if there were no new videos.
 
 **It won't fill every gap.** Ingestion has been off since 2026-10-25. The job only sees
 the videos in each channel's RSS feed: about the latest 15, including streams that are
@@ -958,15 +1114,15 @@ GitHub too.
    up to 60 more. We don't know whether turning a schedule off cancels those retries, so
    assume it doesn't.
 
-4. **Check every recent build, not just the latest.** This checks up to 100:
+4. **Check every build, not just the latest**, with the function from §7:
 
    ```bash
    unfinished_builds holosphere-jobs-metrics
    ```
 
    If there are any, wait for them to finish. A build can wait in the queue for up to 60
-   minutes, then run until its time limit (§1). **Once there are none, wait 5 minutes and
-   check again.** Don't continue if the command gives an error.
+   minutes, then run until its time limit (§1). **Once it prints `OK`, wait 5 minutes and
+   check again.** Only continue if it prints `OK` again.
 
 5. **Only then turn the GitHub workflow back on**, if it was on before the move:
 
@@ -1127,7 +1283,8 @@ email you again. Messages that aren't deleted expire after 14 days.
 1. For **every** job, follow §9 steps 1 to 4, including the 75-minute wait and the second
    check. If its schedule is already off, skip the change in step 1. If you don't know
    that it has been off for at least 75 minutes, wait 75 minutes from now. Check **all
-   five** projects with `unfinished_builds`, because builds can also be started by hand.
+   five** projects with `unfinished_builds` (§7), because builds can also be started by
+   hand. Each one must print `OK`.
    Then do step 5 for metrics and analytics only, if they should run on GitHub again.
    Leave everything else off on GitHub.
 2. Save any logs or dead-letter messages you need. Check the account and role (§4).
@@ -1206,7 +1363,9 @@ account and region), because the deploy role may be what was misused.
      account, including that one.
    - In EventBridge Scheduler, open the `holosphere-jobs` group and turn off **every**
      schedule in it, not just the five in the template, then stop running builds. On
-     GitHub, turn off the fallback workflows too, and cancel their unfinished runs. If `main` may be affected, secure the
+     GitHub, turn off the fallback workflows too, and cancel their unfinished runs. Use
+     `workflow_is_off` and `unfinished_runs` (§7) to check **all five** workflows. Each
+     check must print `OK`, but don't let this delay step 2. If `main` may be affected, secure the
      GitHub account and put `main` back to a version you trust **before entering a new
      secret anywhere**. Vercel and the GitHub jobs run that code too. Don't let that
      delay turning off the old secrets, even if the site goes down.
@@ -1263,8 +1422,8 @@ account and region), because the deploy role may be what was misused.
       must be 1 hour. CloudFormation drift detection can miss some changes.
    2. **Delete `holosphere-jobs`** instead of trusting its projects. Do this as the
       administrator, with the command from §12 and `--profile "$ADMIN_PROFILE"`. First
-      check with `unfinished_builds` that all five projects have no unfinished builds,
-      using the admin profile (`AWS_PROFILE="$ADMIN_PROFILE" unfinished_builds …`).
+      check all five projects with `unfinished_builds` (§7), using the admin profile
+      (`AWS_PROFILE="$ADMIN_PROFILE" unfinished_builds …`). Each one must print `OK`.
       Save the evidence first (step 3). Then check that the stack is gone.
 
       **Then check that its resources are gone too.** A changed template could have used

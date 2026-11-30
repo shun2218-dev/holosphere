@@ -424,8 +424,9 @@ Two more facts that make this clean:
 > incremental ingest once the fixes for #308 and #323 are live. Catch-up and normalize
 > tags are not. To move a job, its GitHub workflow is turned off first. Once GitHub has
 > no unfinished run, the job is tested once on AWS, and then its AWS schedule is turned
-> on, so the two never run together. The workflow files stay as a fallback. The scripts, failure limits and quota
-> rules stay the same, and AWS adds an alert for jobs that run at least daily but don't
+> on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits and quota
+> rules stay the same. Incremental ingest has its own script on AWS, which is stricter
+> about malformed responses and an empty channel list. AWS adds an alert for jobs that run at least daily but don't
 > succeed in time. See [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). §6.1–§6.5 are
 > the June design, which used only GitHub Actions.
 
