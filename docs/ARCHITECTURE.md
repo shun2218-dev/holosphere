@@ -429,8 +429,9 @@ Two more facts that make this clean:
 > no unfinished run, the job is tested once on AWS, and then its AWS schedule is turned
 > on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits GitHub has and the quota
 > rules stay the same. Incremental ingest has its own script on AWS, which is stricter
-> about malformed responses, an empty channel list, `youtubeFailed`, lost responses and
-> RSS feeds that can't be read or have no videos. AWS adds an alert for jobs that run at least daily but don't
+> about malformed responses, an empty channel list, `youtubeFailed`, lost responses,
+> RSS feeds that can't be read or have no videos, failed answer checks, and runs where 2
+> or more videos fail in Gemini and none gets a usable answer (#355). AWS adds an alert for jobs that run at least daily but don't
 > succeed in time. See [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). §6.1–§6.5 are
 > the June design, which used only GitHub Actions.
 

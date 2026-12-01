@@ -254,7 +254,9 @@ has no setting to continue after an error, so one failed poll, such as a 502 for
 invalid feed, may stop the remaining channels. Vercel Cron is not used because the Hobby
 plan caps it at once per day. The AWS version of this job is
 [`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
-the workflow is removed, make any change to the limits or messages in both.
+the workflow is removed, make any change to the limits or messages they share in
+both. The AWS version also has stricter checks that the workflow doesn't, including
+the two for Gemini's answers (#355). The start of the script lists them.
 
 > Scheduled workflows only fire from the repository's **default branch** — the
 > workflow files must land there before the cron starts ticking.
@@ -285,18 +287,33 @@ already-ingested row (no Gemini cost) and only true gaps are re-attempted.
 
 Gemini occasionally safety-blocks an extraction; the block is content-level and
 **non-deterministic**, so the extractor first walks a retry ladder (description
-stripped, then plain re-attempts). A video that *keeps* failing at the content
-level is recorded in `ingestion_failures` (one row per video, `attempts`
-counter) and **quarantined after 5 failed polls** — `/api/ingestion/poll` then
-skips it (`skippedQuarantined` in the summary) instead of paying Gemini forever.
-A later success clears the marker automatically. Transport/quota errors never
-count toward quarantine. Neither does an answer whose text is cut off or invalid,
-unless Gemini blocked it: **later polls can try that video again, with no attempt
-limit** ([#355](https://github.com/shun2218-dev/holosphere/issues/355)). An empty
-answer does count.
+stripped, then plain re-attempts). Each time a try ends in a blocked, empty or
+unusable answer (cut off, or with the wrong JSON or shape), the poll adds 1 to the
+video's `attempts` in `ingestion_failures` (one row per video). **After 5 recorded
+failures, the video is quarantined**: `/api/ingestion/poll` skips it
+(`skippedQuarantined` in the summary). A later success clears the marker.
+Transport and quota errors don't count.
 
-To force a persistently-blocked video in (deterministic YouTube fields,
-host-only participants, operator tags — no Gemini), clearing its quarantine row:
+**A format change could make every answer unusable, so failed videos aren't retried
+without a check** ([#355](https://github.com/shun2218-dev/holosphere/issues/355)).
+A video's first try needs no check. Before retrying a video with a marker, and after a
+blocked, empty or unusable answer, the poll sends Gemini a fixed, invented video. The
+new failure is saved before the check. If it can't be saved, or the check fails for any
+reason, the request stops and leaves the rest for a later poll (`deferred`). There is at
+most one check for each channel request, and its result is reused. New videos go
+before ones with markers. `answerCheck` in the response is `not-needed`, `ok` or
+`failed`.
+
+**This doesn't limit everything.** Checks cost extra, with no total limit during an
+outage. Some failures don't count toward the 5 tries, partial outages can still
+quarantine good videos, and waiting videos can drop out of the RSS feed. The
+[AWS guide](docs/AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355) has
+the exact limits and the rollout steps.
+
+To force in a video that keeps failing (deterministic YouTube fields, host-only
+participants, operator tags — no Gemini), clearing its quarantine row, use the script
+below. **It saves the host as the only participant, so a collab loses its other
+participants.** Don't use it to recover good videos after an outage:
 
 ```bash
 npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
@@ -314,7 +331,9 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   it, and it fails if the count is 1 or more, is missing, or is unknown because a
   poll response was lost (a timeout, a crash, or a gateway error, which doesn't have
   the route's own marker). It also fails if any channel's RSS feed can't be read, or if
-  no feed has any videos (`candidates`, saved videos included).
+  no feed has any videos (`candidates`, saved videos included). It also fails if any
+  answer check fails, if a response has no valid `answerCheck`, or if 2 or more videos
+  failed in Gemini (`geminiFailed`) and none got a usable answer in the whole run.
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure

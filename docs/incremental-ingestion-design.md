@@ -272,6 +272,11 @@ vercel.json:
   in `videos.list` calls that failed or that we stopped waiting for). It fails on any, and on any lost
   poll response (#323). It also adds up `candidates` (the videos in each feed, saved
   ones included). It fails if any feed can't be read, or if no feed has videos (#325).
+  It also adds up the failed answer checks (`answerChecksFailed`). It fails on any, on a
+  missing or unknown `answerCheck`, and if `geminiFailed` is 2 or more in a run where
+  `ingested + invalid` is 0 (#355). Checks are extra Gemini calls, with at most one for
+  each channel request but no total limit. See
+  [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355).
 - **Liveness:** alert if no successful run in > 2 cadences, or if
   `last_successful_ingest` is stale (ties to the optional "data last updated"
   surface).

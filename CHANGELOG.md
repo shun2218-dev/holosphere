@@ -29,12 +29,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   on the roster are still dropped, so a collab can still be saved as solo. Spaces
   around IDs and tags are now removed, so a padded ID on the roster is kept, and
   padded music tags go through the existing checks. Rejected answers with text count
-  as Gemini errors but, unless Gemini blocked them, not toward quarantine. Later
-  polls can try those videos again, with no attempt limit. **#355 must be fixed
-  before the ingest schedule is turned on**, and the test run still waits for #349.
+  as Gemini errors and, with the #355 change below, toward quarantine. **The #355 fix
+  must be live before the ingest schedule is turned on**, and the test run still
+  waits for #349.
   If Gemini blocked the answer, any text in it is ignored. It's retried like other
   blocked answers, and counts toward quarantine if every try is blocked. Empty answers are handled as before. Answers split into several
   parts are joined, and the model's thoughts are never read as the answer.
+- **Unusable Gemini answers now count toward the 5-failure quarantine, and failed
+  videos are only retried after a check** (#355). The poll endpoint sends Gemini a
+  fixed, invented video before such a retry, and after a blocked, empty or unusable
+  answer. If that check fails, or a failure can't be saved, it stops and leaves the
+  other videos for later. New videos go first. The AWS job fails if a check fails, or if
+  2 or more videos fail in Gemini and none gets a usable answer. **The new script fails
+  with the old site, so the job must stay off during the rollout.** Checks cost extra,
+  with no total limit during an outage. Some failures don't count, partial outages can
+  still quarantine good videos, and videos can drop out of the RSS feed. There are no
+  migrations. **This doesn't allow ingest to run, not even as a test.** See
+  `docs/AWS_SCHEDULED_JOBS.md`.
 
 ## [1.21.0] - 2026-12-01
 

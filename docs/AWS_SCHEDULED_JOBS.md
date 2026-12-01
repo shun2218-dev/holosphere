@@ -65,7 +65,9 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   text, and only `skippedQuarantined` and `quotaExhausted` may be missing. It also fails
   on AWS if `youtubeFailed` is 1 or more (`MAX_YOUTUBE_FAILED=1`, which GitHub doesn't
   have) or missing, or if even one poll response is lost. It also fails if any channel's
-  RSS feed can't be read, or if no feed has any videos (§8).
+  RSS feed can't be read, or if no feed has any videos (§8). `answerCheck` must be
+  present and valid. The job also fails if any answer check fails, or if 2 or more videos
+  failed in Gemini and none got a usable answer in the whole run (§8).
   Each job runs one build at a time. If the last build is still running when the next one
   is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
   would keep it waiting).
@@ -1052,7 +1054,8 @@ estimate must be done too. Without #323, a run that couldn't get any video detai
 still succeed. **The schedule must also stay off until the fixes for both #325 and #355 are live in
 production.** Without #325, a run that couldn't read some RSS feeds would still succeed.
 Without #355, a video that keeps getting unusable answers can be tried again on every run,
-with no attempt limit, and the job can still succeed. The test run doesn't have to wait for
+with no attempt limit, and the job can still succeed. If every answer comes back empty, good
+videos are quarantined after 5 polls. The test run doesn't have to wait for
 #325 or #355, **but it still waits for #349**. The deployed parameter description doesn't
 mention #355. Follow this guide and `YOUTUBE_API_RULES.md` instead. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
 `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
@@ -1077,6 +1080,10 @@ that failed before `videos.list` are allowed:
   `RSS feed failures: 0 / N`. One or two channels may have 0, but check that they really
   have no public videos. If the test ran before #325 was live, its log doesn't have these.
   Check them in the first scheduled run instead.
+- **With #355 live:** each channel's line has `answerCheck`, and it's never `failed`.
+  `answerChecksFailed` in the `Aggregate:` line is 0. With only `not-needed`, the check
+  wasn't tested. If the test ran before #355 was live, its log doesn't have these. Check
+  them in the first scheduled run instead.
 - The log has `HTTP-failed channel polls: 0 / N`, `Lost poll responses: 0 / N` and
   `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
@@ -1108,7 +1115,7 @@ plan, fluid compute or limit. Check them in Vercel before the test run. If the l
 about 45 seconds or less, Vercel can end the request while it's still waiting for the feed
 or `videos.list`. The job then still fails, but only as a lost response. With 300 seconds,
 about 255 are left for Gemini and the database. We haven't measured whether
-that's enough for 12 new videos.
+that's enough for 12 new videos. The answer check below takes more of that time.
 
 Errors that the poll route reports itself, such as a channel that isn't registered, happen
 before `videos.list`. Only the route adds `"failedBefore": "videos.list"` to these
@@ -1152,6 +1159,97 @@ notice a video that's only there in a form we don't know.
   weren't read don't count as having videos, whatever the reason. One empty feed doesn't
   fail the job unless no other feed has videos. **Nothing new is normal:** the feeds still
   have videos, but they are already saved, so `candidates` is above 0 and `ingested` is 0.
+
+#### Unusable answers and the answer check (#355)
+
+This describes the code. It doesn't mean the fix is live, or that ingest may run: the
+conditions above still apply.
+
+A blocked, empty or unusable answer adds 1 to the video's `attempts`. At 5, the video is
+quarantined. A video's first try needs no check. Before retrying a video with a marker, and
+after one of these failures, the site sends Gemini a fixed, invented video, using the same
+code as for real videos (`src/ingestion/answer-check.ts`). **If that check fails for any
+reason, the request stops.** It also stops, without a new check, if the new failure can't be
+saved. That adds 1 to `dbFailed`, which fails the job by default. Videos that it leaves
+for a later poll are added to `deferred`. New videos go before ones with markers. Any
+failed check fails the job. So do 2 or more `geminiFailed` videos in a run where no video
+got a usable answer (`ingested + invalid` is 0). Neither rule has a limit to change.
+The check hasn't been tested with the real model. #349's check with real requests, which
+still needs its own approval, should include this exact video.
+
+| Limits in the code | Prompts | HTTP requests, with every retry |
+| --- | ---: | ---: |
+| One try of a video, or one check | 4 (normally 1) | 36 |
+| One video, in 5 tries | 20 | 180 |
+| The same, if every first answer is unusable and not blocked | 5 | 45 |
+| One channel request: 12 videos and a check | 52 | 468 |
+
+The limits for one video only hold if all its tries end in content failures that are
+recorded, and requests for its channel don't overlap. They don't include checks.
+**They aren't cost limits:**
+
+- **Checks have no total limit.** There is at most one for each channel request, but a
+  long outage can need one in every request, even when no video is tried. With about 73
+  channels (the repository's own estimate), 12 runs a day and one prompt each, that's up
+  to 876 prompts a day. Using #349's rough estimate of $0.61 to $6.20 for 1,000 videos,
+  that's **about $0.53 to $5.43 a day**. It isn't measured, the check's length may be
+  different, and blocks and HTTP retries can add more, so it isn't a limit. Nor is there
+  an app limit on how long one answer can be.
+- **Some tries don't count.** Transport and quota errors don't, even after a blocked
+  prompt. Nor do `invalid` results, or streams that can't be saved. A try is also lost if
+  its marker can't be saved, or if Vercel ends the request first. Those two fail
+  the job by default, but the video can be tried again. Overlapping requests can go past
+  5. With at most `k` at once for a channel, a video can have up to `5 + (k − 1)` tries,
+  if every failure is recorded. **Overlap alone may not fail the job.** It can happen
+  after a manual call, or if the site keeps working after the script stops waiting.
+  `seed-historical` doesn't use the markers or the check.
+
+**If every answer becomes unusable,** each channel request tries at most one new video
+before its check fails. Videos with markers then wait. A good video that was new when the
+outage began gets at most 1 failure, however long the outage lasts, if requests don't
+overlap. **Good videos can still be quarantined** in these cases:
+
+- **The outage starts after a check passes.** Every later video in that request can get
+  one more failure, which takes a video from 4 to 5. Repeated short outages can do the
+  same.
+- **Only some answers are bad,** such as those for long descriptions or large collabs.
+  The check can keep passing.
+
+If the job only sees saved or unfinished videos, or short outages fall between runs,
+nothing may test Gemini, so **the job can succeed during an outage**. Quota, network and
+Gemini errors can also make a check fail without a format change. Check the site's logs.
+If the check itself always fails, retries stay stopped. A transport failure on a first
+try doesn't start a check, so one such failure in a run can still pass. The rule for 2
+failures can also fail the job for two unrelated bad videos.
+
+**To recover,** fix the cause. If the parser has to change, that fix must be released.
+The first poll whose check passes can retry waiting videos, at most 12 for each channel,
+new ones first. Twelve unfinished videos without markers can still fill those slots.
+**Waiting videos can drop out of the feed (about 15 items) and be missed**, and videos
+that were never tried have no marker to find them by. Old markers still count, and
+already quarantined videos stay quarantined. There is no safe bulk reset. Changing
+markers in production needs the operator's approval. Don't use
+`copy-local-to-prod.ts`, because it can overwrite them, or
+`ingest-video-override.ts` for a collab, because it saves the host as the only
+participant. Catch-up isn't approved either.
+
+**Keep the job off in both places, with no run in progress, until the new site is
+live.** This includes test runs. Builds use `main`'s script, which can be live before the
+site. After that, the conditions above still decide whether a run is allowed.
+
+| Script | Site | What happens |
+| --- | --- | --- |
+| Old | Old | No protection from #355. |
+| Old | New | The site makes the checks, but the script ignores `answerCheck`, so **a failed check can be missed**. `dbFailed` still includes markers that couldn't be saved. |
+| New | Old | **The job fails.** Every successful response is malformed, but every channel is still polled. The old site can still call Gemini without a check, so **this failure doesn't limit cost**. |
+| New | New | Both the checks and the new rules work. |
+
+While Vercel switches versions, some requests can still reach the old site. If only the
+site is rolled back, the new script fails. Don't roll back only the script, because it
+would miss failed checks. There is no migration or AWS template change. Both site
+versions can read the same markers.
+
+#### Other limits
 
 Other marked errors, such as an unregistered channel, only fail the job when five or more
 polls fail, or when no other feed has videos. So **up to four channels can still be skipped
