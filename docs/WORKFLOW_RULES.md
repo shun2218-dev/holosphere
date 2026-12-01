@@ -132,13 +132,20 @@ review your own diff with deliberately high standards. Evaluate at minimum:
   ("Each new component ships a story + the relevant tests"). **If a touched component
   lacks a story, the self-review does NOT pass** — add the story (or, if a story is
   genuinely not applicable, state why in the PR) before approving.
+- **UI and Storybook together** — **every UI update and its Storybook update are one
+  set, in the same PR.** This includes changes to how an existing component looks or
+  behaves: update the stories that show it. A site-wide design change (fonts, colours,
+  spacing) also updates the shared Storybook setup (`.storybook/`) and the affected
+  stories. **Look at every affected story** at a desktop and a phone width, and record
+  the result in the PR. Passing story tests don't check how the stories look. If nothing
+  in Storybook needs to change, say why in the PR.
 - **Readability** — clear naming, structure, and comments where intent is non-obvious.
 - **Maintainability** — no needless complexity, duplication, or dead code; consistent with existing patterns.
 - **Security** — input validation, authz, secret handling, and no injection/leakage risks.
 
 > **Hard gate (UI):** the Strict Lead Engineer **must** explicitly verify Storybook
-> coverage for every new/changed component during this review. Treat a missing or
-> states-incomplete story exactly like a failing test — it blocks approval.
+> coverage for every new/changed component during this review. Treat a missing,
+> outdated or states-incomplete story exactly like a failing test — it blocks approval.
 
 Run the loop as follows:
 
@@ -321,6 +328,7 @@ git branch -d <merged-branch>              # delete local
 - [ ] Branch created off `develop` (never commit to `develop`/`main` directly)
 - [ ] PR references the Issue with a closing keyword (`Closes #…`)
 - [ ] Every new/changed UI component has a `*.stories.tsx` covering populated, empty, and edge-case states (CI `test:stories` gate)
+- [ ] Every UI update and its Storybook update are in the same PR. Site-wide design changes also update the shared Storybook setup. Affected stories were looked at (desktop and phone) and the result is in the PR
 - [ ] Strict Lead Engineer self-review passed (≤ 3 iterations, else ask the operator)
 - [ ] Release: version bumped, `CHANGELOG.md` / `README.md` updated
 - [ ] Release: migrations inventoried (`git diff --name-only main...release/… -- drizzle/`) and listed in the PR body
