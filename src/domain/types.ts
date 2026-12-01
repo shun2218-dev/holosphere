@@ -120,7 +120,7 @@ export interface Talent {
    * year). `null` when unknown.
    */
   birthday: string | null;
-  /** Brand / oshi-mark color as a hex string (e.g. "#AB47BC"). */
+  /** "#RRGGBB". `src/data/hololive.ts` says where the values come from. */
   color: string;
   /**
    * YouTube channel id (`UC…`) used to build the RSS feed and to backfill the

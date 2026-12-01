@@ -9,7 +9,7 @@ import { type TagVideoItem, TagVideos } from './TagVideos';
 
 const talent = talentRef(
   'tokino-sora',
-  { name: 'ときのそら', color: '#0146ea' },
+  { name: 'ときのそら', color: '#245EFF' },
   '/ja/talents/tokino-sora',
 );
 // These ids aren't real, so the pictures end in their placeholder.

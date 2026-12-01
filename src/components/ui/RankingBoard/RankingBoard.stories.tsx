@@ -51,8 +51,8 @@ export const Populated: Story = {
     footnote: FOOTNOTE,
     dataAsOf: 'Data as of 4 Aug 2026',
     children: [
-      row('#1', 'Pekora', '#65c3e8', '4.1K views/day'),
-      row('#2', 'Marine', '#e0304f', '2.4K views/day'),
+      row('#1', 'Pekora', '#88D2FF', '4.1K views/day'),
+      row('#2', 'Marine', '#CA3C28', '2.4K views/day'),
       row('#3', 'Tiny Oshi', '#ff5fa2', '80 views/day'),
     ],
   },
@@ -97,7 +97,7 @@ export const SingleRowNoProvenance: Story = {
     listAria: 'Rising streams',
     footnote: FOOTNOTE,
     dataAsOf: null,
-    children: [row('#1', 'Pekora', '#65c3e8', '4.1K views/day')],
+    children: [row('#1', 'Pekora', '#88D2FF', '4.1K views/day')],
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('board-as-of')).not.toBeInTheDocument();

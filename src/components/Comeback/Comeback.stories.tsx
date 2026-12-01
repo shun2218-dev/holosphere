@@ -13,7 +13,7 @@ const ROWS: ComebackRow[] = [
   {
     rank: 1,
     video: videoRef('karaoke21', '2021 karaoke, somehow trending again'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
     viewsPerDay: 6_000,
     surgeRatio: 60.4, // → "60×" (whole number for big surges)
     ageDays: 885, // ~2.4 years
@@ -22,7 +22,7 @@ const ROWS: ComebackRow[] = [
   {
     rank: 2,
     video: videoRef('oldcollab', 'a forgotten collab back in the feed'),
-    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#CA3C28' },
     viewsPerDay: 2_400,
     surgeRatio: 3.4, // → "3.4×" (one decimal for modest surges)
     ageDays: 400, // ~1.1 years
@@ -94,7 +94,7 @@ export const EdgeCases: Story = {
       {
         rank: 1,
         video: videoRef('lonepoint', 'resurfacing, but only one reading so far'),
-        talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+        talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
         viewsPerDay: 1_500,
         surgeRatio: 30,
         ageDays: 60, // ~2 months

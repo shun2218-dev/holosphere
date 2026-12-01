@@ -1,6 +1,6 @@
 /**
  * Shared helpers for the operator database scripts in this folder
- * (`copy-local-to-prod`, `copy-prod-to-local`, `backfill-name-jp`).
+ * (`copy-local-to-prod`, `copy-prod-to-local`, `backfill-name-jp`, `sync-roster`).
  *
  * Deliberately kept out of `src/db` (the production code path): these read
  * operator env files off disk and connect to arbitrary databases, which the app
@@ -30,24 +30,43 @@ export function isLocalHost(connectionString: string): boolean {
 }
 
 /**
+ * Whether dotenv cut this value at a "#", so that the rest, such as the real host,
+ * is missing. It ends an unquoted value at the first "#". Only a "#" after
+ * whitespace clearly starts a comment, so this hides every other "#", lets dotenv
+ * parse the text again, and compares the two values.
+ */
+function isCutAtHash(text: string, name: string, value: string): boolean {
+  const full = (parse(text.replace(/(?<=\S)#/g, '\0'))[name] ?? '').replaceAll('\0', '#');
+  // `"value"#comment` wasn't cut. The second time, dotenv just keeps its quotes.
+  return full !== value && !full.slice(1).startsWith(value);
+}
+
+/**
  * Read one env file (without touching `process.env`) and pick a Postgres URL.
  * When `preferNonPooling` is set, the direct/non-pooling endpoint is preferred
  * (better for long-running migrations/copies); otherwise the pooled `POSTGRES_URL`.
+ * Throws if dotenv cut that URL at a "#", without showing any of it.
  */
 export function urlFromEnvFile(path: string, preferNonPooling = false): string {
-  let env: Record<string, string>;
+  let text: string;
   try {
-    env = parse(readFileSync(path));
+    text = readFileSync(path, 'utf8');
   } catch (error) {
     throw new Error(
       `Could not read env file "${path}": ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const url =
-    (preferNonPooling ? env.POSTGRES_URL_NON_POOLING || env.DATABASE_URL_UNPOOLED : undefined) ||
-    env.POSTGRES_URL;
-  if (!url) throw new Error(`No POSTGRES_URL found in "${path}"`);
-  return url.trim();
+  const env = parse(text);
+  const direct = preferNonPooling ? ['POSTGRES_URL_NON_POOLING', 'DATABASE_URL_UNPOOLED'] : [];
+  const name = [...direct, 'POSTGRES_URL'].find((key) => env[key]);
+  if (!name) throw new Error(`No POSTGRES_URL found in "${path}"`);
+  if (isCutAtHash(text, name, env[name])) {
+    throw new Error(
+      `${name} in "${path}" is cut off at a "#". Put the whole value in quotes, and URL-encode ` +
+        'the password ("#" is "%23"). Put a space before any comment.',
+    );
+  }
+  return env[name].trim();
 }
 
 /** "host:port/db" for logging — never the credentials. */

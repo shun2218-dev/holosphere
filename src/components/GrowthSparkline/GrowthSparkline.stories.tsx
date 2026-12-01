@@ -95,7 +95,7 @@ export const ThemedWithHiddenLatest: Story = {
   },
   decorators: [
     (Story) => (
-      <div style={{ '--hs-accent': '#ff8fdf' } as CSSProperties}>
+      <div style={{ '--hs-accent': '#ff9cb4' } as CSSProperties}>
         <Story />
       </div>
     ),

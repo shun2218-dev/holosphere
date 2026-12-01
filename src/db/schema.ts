@@ -54,7 +54,7 @@ export const talents = pgTable('talents', {
   debutDate: date('debut_date', { mode: 'string' }).notNull(),
   /** Character birthday as "MM-DD" (month-day only). Nullable — may be unknown. */
   birthday: text('birthday'),
-  /** Brand / oshi-mark color, hex string e.g. "#AB47BC". */
+  /** "#RRGGBB". This is what the site shows; `sync-roster.ts` copies it from the roster. */
   color: text('color').notNull(),
   /**
    * YouTube channel id (`UC…`) — the RSS/backfill source for this talent.

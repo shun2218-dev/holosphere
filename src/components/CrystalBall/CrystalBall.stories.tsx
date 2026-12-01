@@ -12,7 +12,7 @@ import { CrystalBall, type CrystalBallRow } from './CrystalBall';
 const ROWS: CrystalBallRow[] = [
   {
     video: videoRef('cusp1m', 'almost a million — the cover that nearly got there'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
     targetMilestone: 1_000_000,
     progress: 0.99,
     viewsPerDay: 5_000,
@@ -21,7 +21,7 @@ const ROWS: CrystalBallRow[] = [
   },
   {
     video: videoRef('road5m', 'climbing to five million'),
-    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#CA3C28' },
     targetMilestone: 5_000_000,
     progress: 0.84,
     viewsPerDay: 30_000,
@@ -30,7 +30,7 @@ const ROWS: CrystalBallRow[] = [
   },
   {
     video: videoRef('road10m', 'the long road to ten million'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
     targetMilestone: 10_000_000,
     progress: 0.85,
     viewsPerDay: 12_000,

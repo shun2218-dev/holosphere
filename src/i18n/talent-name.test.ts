@@ -11,7 +11,7 @@ const fubuki: Talent = {
   generation: 'gamers',
   debutDate: '2018-06-01',
   birthday: '10-05',
-  color: '#43BFEF',
+  color: '#76DFFF',
 };
 
 // No Japanese rendering — exercises the English fallback (like AZKi / IRyS).
@@ -22,7 +22,7 @@ const azki: Talent = {
   generation: 'gen0',
   debutDate: '2018-11-15',
   birthday: '07-01',
-  color: '#FC3488',
+  color: '#F4348B',
 };
 
 describe('localizedTalentName', () => {

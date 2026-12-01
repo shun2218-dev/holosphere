@@ -7,7 +7,7 @@ const TALENT: TalentCardData = {
   id: 'pekora',
   name: 'Usada Pekora',
   generation: 'gen3',
-  color: '#7EC2FE',
+  color: '#88D2FF',
 };
 const PICTURE = { videoId: 'qY3i8L-YmPU', crop: { x: 206, y: 0, width: 432, squareY: 29 } };
 
@@ -53,8 +53,8 @@ describe('<TalentCard />', () => {
   });
 
   it('lightens the name until it can be read', () => {
-    renderCard({ talent: { ...TALENT, name: 'Sora', color: '#266AFF' } });
-    expect(screen.getByText('Sora')).toHaveStyle({ color: '#90b6fe' });
+    renderCard({ talent: { ...TALENT, name: 'Sora', color: '#245EFF' } });
+    expect(screen.getByText('Sora')).toHaveStyle({ color: '#96b8fe' });
   });
 
   it('keeps the site colours when the colour is malformed', () => {

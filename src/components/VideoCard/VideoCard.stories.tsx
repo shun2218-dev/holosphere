@@ -10,7 +10,7 @@ const COVER: VideoCardData = {
   title: 'フォニイ / covered by 星街すいせい',
   kind: 'cover',
   talentName: 'Hoshimachi Suisei',
-  talentColor: '#5fd0ff',
+  talentColor: '#50E5F9',
   startedAt: '2024-03-15T12:00:00.000Z',
   durationMin: 4,
   viewCount: 1_234_567,
