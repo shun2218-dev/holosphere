@@ -18,9 +18,10 @@ import { normalizeForSearch } from '../src/domain/video/music';
  * Data-independence: CI seeds the demo dataset, so the roster size differs from
  * a local run against restored production data. Every assertion here holds in
  * both worlds: structural checks accept results-or-empty, and anything that
- * depends on *which* talents exist stays in unit/story tests. Two kinds of test are
+ * depends on *which* talents exist stays in unit/story tests. Three kinds of test are
  * different: the picture crops need everyone in the seed roster who has a picture,
- * and with `CI` set, someone who graduated or ended their activities must be there.
+ * and with `CI` set, someone who graduated or ended their activities must be there,
+ * and so must the four in ASOBI★MAWARI-TAI!.
  *
  * The URL holds the search and the branch (a GET form and `<Link>`s), so each
  * interaction is proven by the URL it produces.
@@ -93,6 +94,23 @@ test.describe('Talents directory', () => {
     const urls = await images.evaluateAll((all) => all.map((img) => img.getAttribute('src') ?? ''));
     expect(urls.filter((url) => !url.startsWith('https://i.ytimg.com/'))).toEqual([]);
   });
+
+  for (const [lang, unit] of [
+    ['ja', 'アソビ★まわり隊！'],
+    ['en', 'ASOBI★MAWARI-TAI!'],
+  ]) {
+    test(`/${lang}/talents fits a 320px screen, with the longest unit name`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(`/${lang}/talents`);
+      await expect(page.getByTestId('talent-directory-note')).toBeVisible();
+      const cards = page.locator('[data-testid^="talent-card-"]');
+      if (process.env.CI) await expect(cards.filter({ hasText: unit })).toHaveCount(4);
+      const tooWide = await cards.evaluateAll((all) =>
+        all.filter((card) => card.scrollWidth > card.clientWidth).map((card) => card.textContent),
+      );
+      expect(tooWide).toEqual([]);
+    });
+  }
 
   test('a branch chip filters via the URL and toggles back off', async ({ page }) => {
     await page.goto('/en/talents');

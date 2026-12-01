@@ -1,0 +1,1 @@
+ALTER TYPE "public"."generation" ADD VALUE 'asobimawaritai' BEFORE 'en_myth';

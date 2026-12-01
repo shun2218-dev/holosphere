@@ -21,7 +21,7 @@ Postgres ──(Drizzle)──▶ src/db/mappers ──▶ domain models ──�
 Defined in [`src/domain/types.ts`](../src/domain/types.ts):
 
 - **`Talent`** — `{ id, name, generation, debutDate, color }`. `generation` is one
-  of the canonical `GENERATIONS` (`gen0`…`holox`); `color` is
+  of the canonical `GENERATIONS` (`gen0`…`id_gen3`); `color` is
   a hex colour ([source](../src/data/hololive.ts)).
 - **`Stream`** — `{ id, title, hostId, startedAt, durationMin, kind, participantIds, tags }`.
   `kind` is `'solo' | 'collab'`. `participantIds` includes the host; for a solo

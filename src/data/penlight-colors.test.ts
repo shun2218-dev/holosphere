@@ -31,13 +31,21 @@ describe('PENLIGHT_ENTRIES', () => {
     }
   });
 
-  it('has the expected number of people from each list, and leaves out only two', () => {
+  it('has the expected number of people from each list, and leaves out only six', () => {
     const from = (fes: PenlightFes) => PENLIGHT_ENTRIES.filter((entry) => entry.fes === fes);
     expect(from('7th')).toHaveLength(61);
     expect(from('6th')).toHaveLength(7);
     expect(from('5th')).toHaveLength(4);
     const missing = TALENTS.filter(({ id }) => !findPenlight(id)).map(({ id }) => id);
-    expect(missing.sort()).toEqual(['kiryu-coco', 'tsukumo-sana']);
+    // Two aren't in these lists. The other four debuted after the newest one.
+    expect(missing.sort()).toEqual([
+      'achichi-mela',
+      'hyakuto-kyoko',
+      'kiryu-coco',
+      'sorashina-sopia',
+      'suzuna-tsuzuri',
+      'tsukumo-sana',
+    ]);
   });
 
   // Counted by hand on the images, so a changed colour fails here.

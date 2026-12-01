@@ -12,14 +12,9 @@ import {
 } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
 import { talentPath } from '@/domain/talent/talent-url';
-import {
-  BRANCH_LABELS,
-  BRANCHES,
-  type BranchId,
-  GENERATION_BRANCH,
-  GENERATION_LABELS,
-} from '@/domain/types';
+import { BRANCH_LABELS, BRANCHES, type BranchId, GENERATION_BRANCH } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 
 /**
  * Round a layout coordinate to 2 dp for SVG output. Node/edge positions come
@@ -89,7 +84,8 @@ export interface CollaborationGraphProps {
   /**
    * Active locale. Supplied by the page, it turns the selected talent into a
    * link to their page; without it the graph stays a pure filter surface, which
-   * is what it was before — and why a screen full of talents led nowhere.
+   * is what it was before — and why a screen full of talents led nowhere. It also
+   * chooses the language of the generation labels, English by default.
    *
    * A `Locale` rather than an href builder: this is a Client Component, and a
    * function prop cannot cross the server/client boundary.
@@ -428,7 +424,7 @@ export function CollaborationGraph({
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                 <dt className="text-muted">{labels.generation}</dt>
                 <dd className="text-right text-white/90">
-                  {GENERATION_LABELS[activeNode.generation]}
+                  {localizedGenerationLabel(activeNode.generation, lang ?? 'en')}
                 </dd>
                 <dt className="text-muted">{labels.collaborators}</dt>
                 <dd className="text-right text-white/90">{activeNode.degree}</dd>

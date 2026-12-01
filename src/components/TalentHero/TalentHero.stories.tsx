@@ -5,6 +5,7 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 
 import { TalentHero } from './TalentHero';
 
@@ -179,6 +180,61 @@ export const LongPenlightInEnglish: Story = {
     songs: { label: 'See their songs', href: '/en/talents/aki-rosenthal/music' },
   },
   play: wrapsBetweenParts,
+};
+
+/** A new talent with no videos, songs, pictures or penlight colour. */
+export const NewTalent: Story = {
+  args: {
+    name: '熱千めら',
+    generation: localizedGenerationLabel('asobimawaritai', 'ja'),
+    debut: '2026年9月24日デビュー',
+    penlight: null,
+    songs: null,
+    art: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-branch-link').parentElement).toHaveTextContent(
+      'JP、アソビ★まわり隊！2026年9月24日デビュー',
+    );
+    // Her roster colour.
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveStyle({
+      color: 'rgb(83, 176, 255)',
+    });
+    await expect(canvas.queryByTestId('talent-penlight')).toBeNull();
+    await expect(canvas.queryByTestId('talent-songs-link')).toBeNull();
+    await expect(canvas.queryByTestId('talent-hero-art')).toBeNull();
+  },
+};
+
+/** The longest generation name in Japanese, on the narrowest phone. */
+export const LongGenerationOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { ...NewTalent.args, name: '百灯キョーコ', debut: '2026年9月25日デビュー' },
+  play: async ({ canvasElement }) => {
+    const hero = within(canvasElement).getByTestId('talent-hero');
+    await expect(hero).toHaveTextContent('アソビ★まわり隊！');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+/** And in English, with the darkest of their colours. */
+export const LongGenerationInEnglish: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    ...NewTalent.args,
+    name: 'Suzuna Tsuzuri',
+    branch: { label: 'JP', href: '/en/branches/jp' },
+    generation: localizedGenerationLabel('asobimawaritai', 'en'),
+    separator: ', ',
+    debut: 'Debuted September 25, 2026',
+    back: { label: 'Back to talents', href: '/en/talents' },
+  },
+  play: async ({ canvasElement }) => {
+    const hero = within(canvasElement).getByTestId('talent-hero');
+    await expect(hero).toHaveTextContent('ASOBI★MAWARI-TAI!');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
 };
 
 /** No songs, penlight colour or pictures: only the name and facts, with no empty frame. */

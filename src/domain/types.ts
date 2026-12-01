@@ -25,6 +25,7 @@ export const GENERATIONS = [
   'holox',
   'regloss',
   'flowglow',
+  'asobimawaritai',
   // hololive English
   'en_myth',
   'en_promise',
@@ -58,8 +59,9 @@ export const BRANCH_LABELS: Record<BranchId, string> = {
 };
 
 /**
- * Human-friendly labels for each generation/unit. Proper nouns, so they are the
- * same in every locale and live here rather than in the dictionaries.
+ * Human-friendly labels for each generation/unit. Proper nouns, so they live here
+ * rather than in the dictionaries. They are the same in every locale, except for
+ * those in `GENERATION_LABELS_JA`. To show one, use `localizedGenerationLabel`.
  */
 export const GENERATION_LABELS: Record<GenerationId, string> = {
   gen0: 'Gen 0',
@@ -72,6 +74,7 @@ export const GENERATION_LABELS: Record<GenerationId, string> = {
   holox: 'holoX',
   regloss: 'ReGLOSS',
   flowglow: 'FLOW GLOW',
+  asobimawaritai: 'ASOBI★MAWARI-TAI!',
   en_myth: 'EN Myth',
   en_promise: 'EN Promise',
   en_advent: 'EN Advent',
@@ -79,6 +82,11 @@ export const GENERATION_LABELS: Record<GenerationId, string> = {
   id_gen1: 'ID Gen 1',
   id_gen2: 'ID Gen 2',
   id_gen3: 'ID Gen 3',
+};
+
+/** Only the labels that are different in Japanese, as on the official sites. */
+export const GENERATION_LABELS_JA: Partial<Record<GenerationId, string>> = {
+  asobimawaritai: 'アソビ★まわり隊！',
 };
 
 /** Which branch each generation/unit belongs to. */
@@ -93,6 +101,7 @@ export const GENERATION_BRANCH: Record<GenerationId, BranchId> = {
   holox: 'JP',
   regloss: 'JP',
   flowglow: 'JP',
+  asobimawaritai: 'JP',
   en_myth: 'EN',
   en_promise: 'EN',
   en_advent: 'EN',

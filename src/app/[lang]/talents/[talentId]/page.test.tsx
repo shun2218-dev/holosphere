@@ -19,14 +19,20 @@ vi.mock('@/db/queries', () => ({
   getTalentRecentStreams: async () => [],
 }));
 
-/** The penlight line with normal spaces, or undefined when there is none. */
-const penlightOf = async (lang: string, talentId: string) => {
+/** The page's HTML, without React's comments between pieces of text. */
+const htmlOf = async (lang: string, talentId: string) => {
   const html = await renderToReadableStream(
     <TalentPage params={Promise.resolve({ lang, talentId })} searchParams={Promise.resolve({})} />,
   );
   await html.allReady;
   const text = await new Response(html).text();
   expect(text).toContain('data-testid="talent-hero"');
+  return text.replaceAll('<!-- -->', '');
+};
+
+/** The penlight line with normal spaces, or undefined when there is none. */
+const penlightOf = async (lang: string, talentId: string) => {
+  const text = await htmlOf(lang, talentId);
   return /data-testid="talent-penlight"[^>]*>([^<]*)</.exec(text)?.[1].replaceAll('\u00a0', ' ');
 };
 
@@ -42,6 +48,14 @@ it.each([
 it.each([
   ['ja', 'kiryu-coco'],
   ['en', 'tsukumo-sana'],
+  ['ja', 'achichi-mela'],
 ])('/%s/talents/%s has no line, because there is no entry', async (lang, id) => {
   expect(await penlightOf(lang, id)).toBeUndefined();
+});
+
+it.each([
+  ['ja', 'achichi-mela', 'アソビ★まわり隊！<br/>2026年9月24日デビュー'],
+  ['en', 'hyakuto-kyoko', 'ASOBI★MAWARI-TAI!<br/>Debuted September 25, 2026'],
+])("/%s/talents/%s works without videos, with the unit's name in that language", async (lang, id, facts) => {
+  expect(await htmlOf(lang, id)).toContain(facts);
 });

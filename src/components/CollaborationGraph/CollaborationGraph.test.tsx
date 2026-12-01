@@ -120,6 +120,16 @@ describe('<CollaborationGraph /> drill-in', () => {
     expect(screen.queryByTestId('graph-open-talent')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['ja', 'アソビ★まわり隊！'],
+    ['en', 'ASOBI★MAWARI-TAI!'],
+    [undefined, 'ASOBI★MAWARI-TAI!'],
+  ] as const)("shows the generation in the page's language (%s)", (lang, label) => {
+    render(<CollaborationGraph graph={graph} lang={lang} />);
+    fireEvent.click(screen.getByTestId('graph-node-achichi-mela'));
+    expect(screen.getByTestId('graph-info-card')).toHaveTextContent(label);
+  });
+
   it('stays a pure filter surface when no locale is supplied', () => {
     render(<CollaborationGraph graph={graph} />);
     fireEvent.click(screen.getByTestId('graph-node-pekora'));

@@ -13,6 +13,19 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Added
 
+- **The roster has the new unit アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English) and its
+  four talents: 熱千めら, 宙科そぴあ, 鈴鳴つづり and 百灯キョーコ** (#331). The unit is
+  in JP, after FLOW GLOW. Each language shows its official name. Like everyone, the
+  four are in order of their debut, then their English names. They have no pictures,
+  so their cards only show their colours, and no entry in the official penlight lists.
+  On narrow screens, the unit's name now stays inside its card or row.
+  **Their videos won't appear automatically while ingestion is off.** Migration 0021
+  adds the generation `asobimawaritai` to the `generation` enum. It must be applied
+  before the release PR is merged. **The four must be added to production only once
+  this version is live and nothing uses the old code.** v1.21.0's pages show the error
+  page with them in the database, and it can't be built. To roll back, remove them
+  first. See "Updating talents in the database" in the README. Once they're in the
+  database, Gemini's list of known talents in extraction prompts includes them too.
 - **`src/scripts/sync-roster.ts` compares the roster with a database's talents, and
   writes only what the operator chooses** (#365). By default it only reads. `--apply`
   needs the chosen columns or new talents, and the ID of the plan from the dry run. If
@@ -24,8 +37,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **Talent pages show the official penlight colour** (#366), as text below the debut,
   with the fes. it is from: for example, "Official penlight: Pink (hololive 7th fes.)".
   It's from the newest of the official 5th–7th fes. lists that has that person, so it
-  may not be their current colour. It covers 72 talents. The other two in the roster
-  (桐生ココ and 九十九佐命) aren't in these lists, so their pages have no such line. The
+  may not be their current colour. It covers 72 talents. The other six in the roster
+  (桐生ココ, 九十九佐命 and the four new talents of #331) aren't in these lists, so their
+  pages have no such line. The
   Japanese colour names are our own translations. There are no migrations. How to
   update the data after a fes. is in `docs/UI_SPEC.md` §1.3.
 

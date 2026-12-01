@@ -10,7 +10,9 @@ import type { FandomDataset, Stream, Talent } from '@/domain/types';
  * `color` is the lighter of the two colours (淡) in the official site's design, as
  * recorded in the quick-reference tables (早見表) of the unofficial hololive wiki on
  * Seesaa. The values are from the owner's list of 2026-12-02, and weren't measured
- * on the official site. COVER hasn't published one official colour code per member.
+ * on the official site. For the four in ASOBI★MAWARI-TAI!, the owner looked up the
+ * same wiki's 淡 (#331), and checked on 2026-12-02 that the official schedule uses the
+ * same colours. COVER hasn't published one official colour code per member.
  * The site shows `talents.color` in its database, so a change here isn't live until
  * `sync-roster.ts` has written it there ("Updating talents in the database" in the
  * README).
@@ -474,6 +476,47 @@ export const TALENTS: Talent[] = [
     birthday: '08-27',
     color: '#EB85BC',
     youtubeChannelId: 'UCGzTVXqMQHa4AgJVJIVvtDQ',
+  },
+  // hololive JP — ASOBI★MAWARI-TAI!
+  {
+    id: 'achichi-mela',
+    name: 'Achichi Mela',
+    nameJp: '熱千めら',
+    generation: 'asobimawaritai',
+    debutDate: '2026-09-24',
+    birthday: '04-16',
+    color: '#53B0FF',
+    youtubeChannelId: 'UC8eitCE9Z6EwUCs-VUi1blg',
+  },
+  {
+    id: 'sorashina-sopia',
+    name: 'Sorashina Sopia',
+    nameJp: '宙科そぴあ',
+    generation: 'asobimawaritai',
+    debutDate: '2026-09-24',
+    birthday: '06-13',
+    color: '#7B85FF',
+    youtubeChannelId: 'UCROQtXcp2loQEmvpe5rhJzQ',
+  },
+  {
+    id: 'suzuna-tsuzuri',
+    name: 'Suzuna Tsuzuri',
+    nameJp: '鈴鳴つづり',
+    generation: 'asobimawaritai',
+    debutDate: '2026-09-25',
+    birthday: '06-28',
+    color: '#BB1F25',
+    youtubeChannelId: 'UCy9mgxB8pn2C4aNK_MPthDQ',
+  },
+  {
+    id: 'hyakuto-kyoko',
+    name: 'Hyakuto Kyoko',
+    nameJp: '百灯キョーコ',
+    generation: 'asobimawaritai',
+    debutDate: '2026-09-25',
+    birthday: '05-08',
+    color: '#FF862E',
+    youtubeChannelId: 'UCSjQDxud2HkAO2DVD3lwxmw',
   },
   // hololive English — Myth
   {
