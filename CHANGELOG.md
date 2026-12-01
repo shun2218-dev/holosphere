@@ -32,8 +32,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   as Gemini errors but, unless Gemini blocked them, not toward quarantine. Later
   polls can try those videos again, with no attempt limit. **#355 must be fixed
   before the ingest schedule is turned on**, and the test run still waits for #349.
-  If Gemini blocked the answer, any text in it is ignored. It's retried like other blocked answers, and counts toward quarantine if every try
-  is blocked. Empty answers are handled as before. Answers split into several
+  If Gemini blocked the answer, any text in it is ignored. It's retried like other
+  blocked answers, and counts toward quarantine if every try is blocked. Empty answers are handled as before. Answers split into several
   parts are joined, and the model's thoughts are never read as the answer.
 
 ## [1.21.0] - 2026-12-01

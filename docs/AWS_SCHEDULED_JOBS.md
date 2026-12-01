@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: `holosphere-admin` and `holosphere-jobs` exist, with every schedule off, no alert subscription, no secrets and no builds run (#322) · Audience: the operator · Last updated: 2026-12-01_
+_Status: both stacks were created on 2026-12-01 with every schedule off. #322 has the current state · Audience: the operator · Last updated: 2026-12-01_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:

@@ -229,7 +229,7 @@ Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch-up
 and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
 CodeBuild) is ready to take over one job at a time. Its two stacks have been created,
-but every schedule is off and no builds have run. **Metrics and analytics** are approved.
+with every schedule off at first (#322 has the current state). **Metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
 #308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
 Catch-up and normalize tags aren't approved. To move a job, turn

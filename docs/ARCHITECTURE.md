@@ -421,8 +421,8 @@ Two more facts that make this clean:
 >
 > **Where it runs (#322).** GitHub Actions still runs metrics and analytics. The other
 > three workflows are disabled. AWS (EventBridge Scheduler → one CodeBuild project per
-> job) is ready to take over one job at a time. Its two stacks have been created, but every
-> schedule is off and no builds have run. Metrics and analytics are approved for it, and so is
+> job) is ready to take over one job at a time. Its two stacks have been created, with every
+> schedule off at first (#322 has the current state). Metrics and analytics are approved for it, and so is
 > incremental ingest once the fixes for #308 and #323 are live and the Gemini model change
 > (#349) is done. Its schedule also waits for the fixes for #325 and #355. Catch-up and normalize
 > tags are not. To move a job, its GitHub workflow is turned off first. Once GitHub has
