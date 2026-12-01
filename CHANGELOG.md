@@ -11,6 +11,26 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **The default Gemini model is now `gemini-3.5-flash-lite`** (#349), named in the code
+  instead of relying on Google's redirect from `gemini-2.5-flash`. Requests no longer
+  send `temperature`, which this model ignores and later models will reject. The
+  prompt hasn't changed. A blank `GEMINI_MODEL` now means the default model.
+  **This doesn't finish #349, and incremental ingest must still not run, not even as a
+  test.** The real check, the production `GEMINI_MODEL` check and the cost estimate
+  still have to be done.
+
+### Fixed
+
+- **A bad or cut-off Gemini answer is no longer saved as a video with no collaborators
+  or tags** (#349). An answer is now rejected if it didn't finish normally, or if
+  either list is missing or has nothing usable. These count as Gemini errors, but
+  not toward quarantine. If Gemini blocked the answer, any text in it is ignored.
+  It's retried like other blocked answers, and counts toward quarantine if every try
+  is blocked. Empty answers are handled as before. Answers split into several
+  parts are joined, and the model's thoughts are never read as the answer.
+
 ## [1.21.0] - 2026-12-01
 
 **The talent and tag pages match the new design, and known spellings of a song are

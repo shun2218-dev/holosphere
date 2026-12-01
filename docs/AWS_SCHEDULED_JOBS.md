@@ -1041,9 +1041,13 @@ the test fails, or you stop here" in §7. If you have already run the change set
 ### Before you turn on incremental ingest
 
 Only do this, **including the test run**, once the fixes for both #308 and #323 are live
-in production and the Gemini model change (#349) is done. From 2026-12-01, Google sends
-requests for the code's default model, `gemini-2.5-flash`, to another one. Its answers
-and how much it's used haven't been checked. Without #323, a run that couldn't get any video details from YouTube would
+in production and the Gemini model change (#349) is done. Since 2026-12-01, Google has sent
+requests for the old default model, `gemini-2.5-flash`, to `gemini-3.5-flash-lite`. The code
+now names the new model itself, **but that alone doesn't finish #349**. All 106 requests in
+one comparison got usable answers, but that doesn't cover every video or this version of the
+request, and how much the model is used hasn't been checked. The operator's check
+with real requests, the production `GEMINI_MODEL` check (it overrides the default) and the cost
+estimate must be done too. Without #323, a run that couldn't get any video details from YouTube would
 still succeed. **The schedule must also stay off until the #325 fix is live in production**,
 because without it, a run that couldn't read some RSS feeds would still succeed. The test run
 doesn't have to wait for #325. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use

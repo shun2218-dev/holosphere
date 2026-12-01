@@ -290,7 +290,8 @@ level is recorded in `ingestion_failures` (one row per video, `attempts`
 counter) and **quarantined after 5 failed polls** — `/api/ingestion/poll` then
 skips it (`skippedQuarantined` in the summary) instead of paying Gemini forever.
 A later success clears the marker automatically. Transport/quota errors never
-count toward quarantine.
+count toward quarantine. Neither does an answer whose text is cut off or invalid,
+unless Gemini blocked it. An empty answer does count.
 
 To force a persistently-blocked video in (deterministic YouTube fields,
 host-only participants, operator tags — no Gemini), clearing its quarantine row:
