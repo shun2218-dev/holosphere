@@ -156,12 +156,12 @@ Never compare talents' views.
    G, H and I don't apply, but the others do where they can. Record it as an
    exception. The list only takes videos, so this would need a code change.
 
-If nothing fits, leave them out of the list. Never use Shorts, and in 1–3 never use
-karaoke streams or dance covers without singing. A unit's channel isn't a
-member's own. If two people share one channel, it counts as both people's own. A
-video there is solo if its title says it is one person's version and only that
-person is in the picture. "Solo" follows the site's data, unless the title or
-picture shows that other people took part.
+If nothing fits, leave them out of the list. Never use Shorts or members-only
+videos, and in 1–3 never use karaoke streams or dance covers without singing. A
+unit's channel isn't a member's own. If two people share one channel, it counts as
+both people's own. A video there is solo if its title says it is one person's
+version and only that person is in the picture. "Solo" follows the site's data,
+unless the title or picture shows that other people took part.
 
 | | Condition |
 | --- | --- |

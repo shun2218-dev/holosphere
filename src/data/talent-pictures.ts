@@ -247,8 +247,8 @@ export const TALENT_PICTURES: readonly TalentPicture[] = [
   },
   {
     talentId: 'sorashina-sopia',
-    videoId: 'bjdz8yAoi1A',
-    crop: { x: 735, y: 0, width: 486, squareY: 90 },
+    videoId: 'gDRaaaP6YRc',
+    crop: { x: 0, y: 252, width: 351, squareY: 369 },
   },
   {
     talentId: 'suzuna-tsuzuri',
