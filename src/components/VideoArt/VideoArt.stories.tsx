@@ -8,7 +8,7 @@ const meta = {
   component: VideoArt,
   decorators: [
     (Story) => (
-      <div className="bg-page p-8">
+      <div className="p-8">
         <div className="w-64">
           <Story />
         </div>

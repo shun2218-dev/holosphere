@@ -12,7 +12,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white" style={{ maxWidth: 640 }}>
+      <div className="p-8" style={{ maxWidth: 640 }}>
         <Story />
       </div>
     ),
@@ -139,6 +139,7 @@ export const DanceDebut: Story = {
 export const DanceLocalized: Story = {
   args: {
     locale: 'ja',
+    labels: ja.music.talent.history,
     cardLabels: ja.music.card,
     entries: [
       {

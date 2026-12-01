@@ -25,7 +25,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page py-8 text-ink">
+      <div className="py-8">
         <Story />
       </div>
     ),
@@ -75,13 +75,7 @@ export const OnePerson: Story = {
 
 /** The longest heading, on the narrowest phone: it wraps. */
 export const LongHeadingOnAPhone: Story = {
-  decorators: [
-    (Story) => (
-      <div style={{ width: 320 }}>
-        <Story />
-      </div>
-    ),
-  ],
+  globals: { viewport: { value: 'mobile1' } },
   args: { heading: 'Graduated or ended activities', count: `${cards.length} talents` },
   play: async ({ canvasElement }) => {
     const heading = within(canvasElement).getByRole('heading');

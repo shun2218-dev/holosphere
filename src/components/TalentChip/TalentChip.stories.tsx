@@ -10,7 +10,7 @@ const meta = {
   component: TalentChip,
   decorators: [
     (Story) => (
-      <div className="max-w-xs bg-page p-8 text-white">
+      <div className="max-w-xs p-8">
         <Story />
       </div>
     ),

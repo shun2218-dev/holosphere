@@ -1,10 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { type ReactNode, useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { SiteNav } from './SiteNav';
+
+/**
+ * Marks when the story's first effects have run: a parent's effects run after its
+ * children's. In a built Storybook, `play` can start before them.
+ */
+function AfterEffects({ children }: { children: ReactNode }) {
+  const [ran, setRan] = useState(false);
+  useEffect(() => setRan(true), []);
+  return <div data-testid={ran ? 'effects-ran' : undefined}>{children}</div>;
+}
 
 const meta = {
   title: 'Navigation/SiteNav',
@@ -51,6 +62,13 @@ export const MobileMenu: Story = {
   args: { lang: 'ja', labels: ja.nav },
   parameters: { nextjs: { appDirectory: true, navigation: { pathname: '/ja/music' } } },
   globals: { viewport: { value: 'mobile1' } },
+  decorators: [
+    (Story) => (
+      <AfterEffects>
+        <Story />
+      </AfterEffects>
+    ),
+  ],
   play: async ({ canvasElement }) => {
     const toggle = canvasElement.querySelector<HTMLButtonElement>('button[aria-controls]');
     if (!toggle) throw new Error('menu toggle not found');
@@ -58,6 +76,8 @@ export const MobileMenu: Story = {
       toggle.getAttribute('aria-controls') ?? '',
     );
     await expect(panel).toHaveClass('hidden');
+    // The menu's first effect closes it, so wait for that. One click must then open it.
+    await within(canvasElement).findByTestId('effects-ran');
     // Dispatched directly: the toggle is display:none at desktop test widths.
     toggle.click();
     await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));

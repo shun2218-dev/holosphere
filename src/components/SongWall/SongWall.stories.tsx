@@ -12,7 +12,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="min-h-screen bg-page p-5 text-ink">
+      <div className="min-h-screen p-5">
         <div className="max-w-[740px]">
           <Story />
         </div>

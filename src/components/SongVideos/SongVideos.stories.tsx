@@ -19,13 +19,24 @@ const make = (n: number): SongVideoItem[] =>
   }));
 
 const BASE = '/ja/music/songs/x';
+/** The text that the page passes in, for the English stories. */
+const ENGLISH = {
+  chips: [
+    { key: 'all', label: 'All 20', href: BASE, selected: true },
+    { key: 'original', label: 'Originals 1', href: `${BASE}?kind=original`, selected: false },
+    { key: 'cover', label: 'Covers 10', href: `${BASE}?kind=cover`, selected: false },
+    { key: 'dance', label: 'Dance covers 9', href: `${BASE}?kind=dance`, selected: false },
+  ],
+  asOf: 'View counts for all music last updated: Oct 25, 2026',
+};
+
 const meta = {
   title: 'Music/SongVideos',
   component: SongVideos,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="min-h-screen bg-page p-5 text-ink md:p-10">
+      <div className="min-h-screen p-5 md:p-10">
         <Story />
       </div>
     ),
@@ -46,6 +57,7 @@ const meta = {
     locale: 'ja',
     labels: ja.music.songHub.videos,
     cardLabels: ja.music.card,
+    anniversaryLabels: ja.music.anniversary,
   },
 } satisfies Meta<typeof SongVideos>;
 
@@ -137,6 +149,7 @@ export const ThreePeople: Story = {
         ],
       },
     ],
+    ...ENGLISH,
     locale: 'en',
     labels: en.music.songHub.videos,
     cardLabels: en.music.card,
@@ -155,6 +168,7 @@ export const Empty: Story = {
   args: {
     videos: [],
     clearHref: BASE,
+    ...ENGLISH,
     locale: 'en',
     labels: en.music.songHub.videos,
     cardLabels: en.music.card,

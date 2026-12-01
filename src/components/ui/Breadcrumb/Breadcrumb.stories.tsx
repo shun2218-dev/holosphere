@@ -10,7 +10,7 @@ const meta = {
   component: Breadcrumb,
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white">
+      <div className="p-8">
         <Story />
       </div>
     ),
@@ -39,10 +39,10 @@ export const WithContentBelow: Story = {
   args: { href: '/en/talents', label: 'Back to talents' },
   decorators: [
     (Story) => (
-      <div className="grid grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <div>
           <Story />
-          <h1 data-testid="after" className="text-5xl leading-none">
+          <h1 data-testid="after" className="text-4xl leading-none">
             Songs, songs, songs, songs
           </h1>
         </div>
@@ -53,7 +53,7 @@ export const WithContentBelow: Story = {
               Back to talents
             </span>
           </nav>
-          <h1 data-testid="plain-after" className="text-5xl leading-none">
+          <h1 data-testid="plain-after" className="text-4xl leading-none">
             Songs
           </h1>
         </div>

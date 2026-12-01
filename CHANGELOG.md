@@ -20,6 +20,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   **This doesn't finish #349, and incremental ingest must still not run, not even as a
   test.** The real check, the production `GEMINI_MODEL` check and the cost estimate
   still have to be done.
+- **Storybook now uses the site's font, and its stories use the site's background and
+  text colour** (#359). Stories no longer set their own page background, apart from one
+  that tests a talent's theme. New stories cover states that had none, and some phone
+  layouts and mixed-language text in stories are fixed. The story tests don't need
+  Google Fonts, but Storybook itself and `build-storybook` now fetch the font from
+  Google. The workflow rules now say that every UI update and its Storybook update go
+  in the same PR. The site itself hasn't changed.
 
 ### Fixed
 

@@ -9,7 +9,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="relative isolate min-h-[1500px] bg-page p-10 text-ink">
+      <div className="relative isolate min-h-[1500px] p-10">
         <Story />
         <p>Text</p>
         <p className="text-muted">Muted text</p>
