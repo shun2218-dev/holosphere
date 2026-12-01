@@ -140,6 +140,19 @@ export const LongPenlightOnAPhone: Story = {
   play: wrapsBetweenParts,
 };
 
+/** The same line with text at 1.5 times the size: the colour still stays on one line. */
+export const LongPenlightWithLargeText: Story = {
+  ...LongPenlightOnAPhone,
+  beforeEach: () => {
+    const root = document.documentElement;
+    const { fontSize } = root.style;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = fontSize;
+    };
+  },
+};
+
 /** The longest English line, with a long name, on the narrowest phone. */
 export const LongPenlightInEnglish: Story = {
   globals: { viewport: { value: 'mobile1' } },

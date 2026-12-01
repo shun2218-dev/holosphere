@@ -119,7 +119,7 @@ describe.each([
 
   it('shows the colour with the hololive fes. it is from', () => {
     expect(line).toContain('{color}');
-    // Non-breaking spaces, so a line can only break before the parentheses.
+    // Non-breaking spaces, so the text in the parentheses stays together if it fits.
     expect(line).toMatch(/[(（]hololive\u00a0\{fes\}\u00a0fes\.[)）]$/);
   });
 });
