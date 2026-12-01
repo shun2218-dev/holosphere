@@ -32,7 +32,7 @@ const toCards = (talents: readonly Talent[], locale: Locale) =>
   }));
 const cards = toCards(ended, 'ja');
 
-/** The end of JP: FLOW GLOW, then ASOBI★MAWARI-TAI!, who have no pictures yet. */
+/** The end of JP: FLOW GLOW, then ASOBI★MAWARI-TAI!. */
 const newest = branches[0].talents.filter(({ generation }) =>
   ['flowglow', 'asobimawaritai'].includes(generation),
 );
@@ -91,7 +91,26 @@ export const OnePerson: Story = {
   },
 };
 
-/** New talents without pictures, after the unit before them. */
+/** Someone without a picture, who isn't real, next to people with one. */
+export const SomeoneWithoutPicture: Story = {
+  args: {
+    count: '3人',
+    cards: [
+      ...cards.slice(0, 2),
+      {
+        talent: { id: 'invented', name: '架空タレント', generation: 'Gen 0', color: '#4FB286' },
+        href: '/ja/talents/invented',
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const last = within(canvasElement).getAllByRole('link')[2];
+    await expect(within(last).getByTestId('talent-colour-panel')).toBeEmptyDOMElement();
+    await expect(last.querySelector('img')).toBeNull();
+  },
+};
+
+/** New talents with their pictures, after the unit before them. */
 export const NewUnit: Story = {
   args: {
     id: 'branch-JP',
@@ -102,8 +121,10 @@ export const NewUnit: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText('アソビ★まわり隊！')).toHaveLength(4);
-    await expect(canvas.getAllByTestId('talent-colour-panel')).toHaveLength(4);
     const last = canvas.getAllByRole('link').slice(-4);
+    for (const link of last) {
+      await expect(within(link).getByTestId(/^video-art-/)).toBeVisible();
+    }
     await expect(last.map((link) => link.getAttribute('href'))).toEqual(
       // In order of their debut, then the roster file.
       ['achichi-mela', 'sorashina-sopia', 'suzuna-tsuzuri', 'hyakuto-kyoko'].map(

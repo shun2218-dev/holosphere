@@ -59,3 +59,11 @@ it.each([
 ])("/%s/talents/%s works without videos, with the unit's name in that language", async (lang, id, facts) => {
   expect(await htmlOf(lang, id)).toContain(facts);
 });
+
+it.each([
+  ['ja', 'achichi-mela', 'Achichi Melaのホスト配信はまだ記録されていません。'],
+  ['en', 'hyakuto-kyoko', 'No hosted streams recorded for Hyakuto Kyoko yet.'],
+])('/%s/talents/%s only says that there are no streams yet', async (lang, id, note) => {
+  // The whole text of its element, so nothing can follow it. The fake query doesn't translate names.
+  expect(await htmlOf(lang, id)).toContain(`>${note}<`);
+});

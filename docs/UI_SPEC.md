@@ -162,12 +162,12 @@ Never compare talents' views.
    G, H and I don't apply, but the others do where they can. Record it as an
    exception. The list only takes videos, so this would need a code change.
 
-If nothing fits, leave them out of the list. Never use Shorts, and in 1–3 never use
-karaoke streams or dance covers without singing. A unit's channel isn't a
-member's own. If two people share one channel, it counts as both people's own. A
-video there is solo if its title says it is one person's version and only that
-person is in the picture. "Solo" follows the site's data, unless the title or
-picture shows that other people took part.
+If nothing fits, leave them out of the list. Never use Shorts or members-only
+videos, and in 1–3 never use karaoke streams or dance covers without singing. A
+unit's channel isn't a member's own. If two people share one channel, it counts as
+both people's own. A video there is solo if its title says it is one person's
+version and only that person is in the picture. "Solo" follows the site's data,
+unless the title or picture shows that other people took part.
 
 | | Condition |
 | --- | --- |
@@ -183,7 +183,7 @@ picture shows that other people took part.
 | J | No bands, borders or margins from outside the picture, in either shape. Decoration drawn as part of the picture may stay. |
 
 **Changing a picture.** View counts never change one. Review a picture only when its
-video is no longer available or the talent's look has changed a lot. A new talent
+video is no longer available to everyone or the talent's look has changed a lot. A new talent
 also needs one.
 
 **No picture.** If a talent isn't in the list, or none of a picture's files load, the
@@ -195,7 +195,7 @@ optimisation. From 640px they use `maxresdefault` WebP (1280×720). The crops ar
 351–540px wide in that file, but only about half that in the next size down, which
 would look soft on high-density screens. Below 640px, where the squares are small,
 they use `sddefault` WebP (640×480, with bars). On 2026-11-30, all 74 pictures had
-both files.
+both files. On 2026-12-02, so did the four new ones for ASOBI★MAWARI-TAI!.
 
 A `<picture>` changes file at the same width as the crop's shape (Tailwind's `sm`),
 so the browser chooses and downloads only one. From 640px the order is
