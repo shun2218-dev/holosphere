@@ -12,7 +12,13 @@ import { TalentCard, type TalentCardProps } from './TalentCard';
 const pictureOf = (talentId: string) =>
   TALENT_PICTURES.find((picture) => picture.talentId === talentId);
 
-/** Someone in the roster, as on the page. A new talent has no picture yet. */
+/** Not a real talent: everyone in the roster has a picture and a colour. */
+const INVENTED: TalentCardProps = {
+  talent: { id: 'invented', name: '架空タレント', generation: 'Gen 0', color: '#4FB286' },
+  href: '/ja/talents/invented',
+};
+
+/** Someone in the roster, as on the page. */
 const rosterArgs = (talentId: string, locale: Locale): TalentCardProps => {
   const talent = TALENTS.find(({ id }) => id === talentId);
   if (!talent) throw new Error(`${talentId} isn't in the roster`);
@@ -84,7 +90,7 @@ export const English: Story = {
 
 /** Empty: a talent whose picture hasn't been chosen yet. */
 export const NoPicture: Story = {
-  args: { picture: undefined },
+  args: { ...INVENTED, picture: undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-colour-panel')).toBeEmptyDOMElement();
@@ -95,6 +101,7 @@ export const NoPicture: Story = {
 /** Every file of the picture failed to load: the same panel as with no picture. */
 export const PictureFailed: Story = {
   args: {
+    ...INVENTED,
     picture: { videoId: '___________', crop: { x: 176, y: 36, width: 378, squareY: 112 } },
     eager: true,
   },
@@ -133,7 +140,7 @@ export const LongNameOnAPhone: Story = {
   },
 };
 
-/** A new talent has no picture yet. The unit's name is the one used in Japanese. */
+/** A new talent, with her picture. The unit's name is the one used in Japanese. */
 export const NewTalent: Story = {
   args: rosterArgs('achichi-mela', 'ja'),
   play: async ({ canvasElement }) => {
@@ -142,7 +149,9 @@ export const NewTalent: Story = {
       'href',
       '/ja/talents/achichi-mela',
     );
-    await expect(canvas.getByTestId('talent-colour-panel')).toBeEmptyDOMElement();
+    await expect(
+      canvas.getByTestId(`video-art-${pictureOf('achichi-mela')?.videoId}`),
+    ).toBeVisible();
   },
 };
 
@@ -163,7 +172,8 @@ export const LongGenerationInEnglish: Story = {
 /** A colour the theme can't read: the site's colours are used. */
 export const MalformedColour: Story = {
   args: {
-    talent: { id: 'miko', name: 'Sakura Miko', generation: 'Gen 0', color: 'oops' },
+    ...INVENTED,
+    talent: { ...INVENTED.talent, color: 'oops' },
     picture: undefined,
   },
 };

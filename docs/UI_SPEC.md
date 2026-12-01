@@ -189,7 +189,7 @@ optimisation. From 640px they use `maxresdefault` WebP (1280×720). The crops ar
 351–540px wide in that file, but only about half that in the next size down, which
 would look soft on high-density screens. Below 640px, where the squares are small,
 they use `sddefault` WebP (640×480, with bars). On 2026-11-30, all 74 pictures had
-both files.
+both files. On 2026-12-02, so did the four new ones for ASOBI★MAWARI-TAI!.
 
 A `<picture>` changes file at the same width as the crop's shape (Tailwind's `sm`),
 so the browser chooses and downloads only one. From 640px the order is
