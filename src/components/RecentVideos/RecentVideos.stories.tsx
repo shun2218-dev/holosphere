@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { type RecentVideoItem, RecentVideos } from './RecentVideos';
@@ -59,7 +60,7 @@ export const SingleVideo: Story = {};
 
 /** Empty: one line that promises nothing, never a hollow grid. */
 export const Empty: Story = {
-  args: { videos: [] },
+  args: { videos: [], labels: en.talent.recentVideos },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('recent-videos-empty')).toHaveTextContent(

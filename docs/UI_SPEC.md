@@ -177,7 +177,7 @@ unless the title or picture shows that other people took part.
 | J | No bands, borders or margins from outside the picture, in either shape. Decoration drawn as part of the picture may stay. |
 
 **Changing a picture.** View counts never change one. Review a picture only when its
-video is no longer available or the talent's look has changed a lot. A new talent
+video is no longer available to everyone or the talent's look has changed a lot. A new talent
 also needs one.
 
 **No picture.** If a talent isn't in the list, or none of a picture's files load, the
