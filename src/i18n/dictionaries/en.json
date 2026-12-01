@@ -286,6 +286,23 @@
       "watchAria": "Watch “{title}” on YouTube"
     },
     "debuted": "Debuted {date}",
+    "penlight": {
+      "line": "Official penlight: {color} (hololive\u00a0{fes}\u00a0fes.)",
+      "colors": {
+        "RED": "Red",
+        "BLUE": "Blue",
+        "WHITE": "White",
+        "ORANGE": "Orange",
+        "GREEN": "Green",
+        "PURPLE": "Purple",
+        "PINK": "Pink",
+        "YELLOW": "Yellow",
+        "LIGHT GREEN": "Light green",
+        "LIGHT BLUE": "Light blue",
+        "LIGHT PINK": "Light pink",
+        "VIOLET": "Violet"
+      }
+    },
     "statHostedStreams": "Hosted streams",
     "statTotalAirtime": "Total airtime",
     "statAvgPerStream": "Avg / stream",
