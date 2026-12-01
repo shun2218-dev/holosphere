@@ -13,7 +13,7 @@ export interface TagTalentItem extends TalentRef {
 }
 
 export interface TagTalentsProps {
-  /** In roster order (debut date), which this keeps. */
+  /** In roster order (debut date, then roster file), which this keeps. */
   talents: readonly TagTalentItem[];
   /** Someone who isn't in the roster hosted too, so a note says they're left out. */
   hasOtherHosts?: boolean;

@@ -5,8 +5,8 @@
  * **No-shaming rule (UI_SPEC):** the directory is a *finding aid*, never a
  * ranking. People who graduated or ended their activities are in one last
  * section. Inside each section, ordering is editorial — branch → generation →
- * debut date → name — and deliberately carries no metric. A talent's position
- * here says nothing about how they are doing.
+ * debut date → roster file — and deliberately carries no metric. A talent's
+ * position here says nothing about how they are doing.
  *
  * Pure and framework-free like every `src/domain` module: it takes the roster
  * rows and the already-parsed filter, never a Next.js request object.
@@ -64,17 +64,37 @@ export function filterTalents(
   });
 }
 
+/** Each talent's position in the roster file, by ID (`src/data/roster-order.ts`). */
+export type RosterOrder = ReadonlyMap<string, number>;
+
+/**
+ * Debut date, then position in the roster file. People who aren't in the file come
+ * after those who are, by ID. IDs are compared by code unit, not `localeCompare`,
+ * which can differ between computers.
+ */
+export function compareByDebut(
+  a: Pick<Talent, 'id' | 'debutDate'>,
+  b: Pick<Talent, 'id' | 'debutDate'>,
+  rosterOrder: RosterOrder,
+): number {
+  if (a.debutDate !== b.debutDate) return a.debutDate < b.debutDate ? -1 : 1;
+  const positionA = rosterOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+  const positionB = rosterOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+  if (positionA !== positionB) return positionA - positionB;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+
 /**
  * Canonical display order *within* a branch: generation (debut order of the
- * unit), then debut date, then name — a stable tie-break so the same roster
- * always renders identically. Unknown generations sort last.
+ * unit), then {@link compareByDebut}, which `getTalents()` uses too. Unknown
+ * generations sort last.
  */
-export function compareTalents(a: Talent, b: Talent): number {
+export function compareTalents(a: Talent, b: Talent, rosterOrder: RosterOrder): number {
   const genA = GENERATION_ORDER.get(a.generation) ?? Number.MAX_SAFE_INTEGER;
   const genB = GENERATION_ORDER.get(b.generation) ?? Number.MAX_SAFE_INTEGER;
   if (genA !== genB) return genA - genB;
-  if (a.debutDate !== b.debutDate) return a.debutDate < b.debutDate ? -1 : 1;
-  return a.name.localeCompare(b.name);
+  return compareByDebut(a, b, rosterOrder);
 }
 
 /** One branch's section of the directory. */
@@ -88,10 +108,15 @@ export interface TalentBranchGroup {
  * order. Empty branches are omitted, so a filtered view never renders a hollow
  * heading.
  */
-export function groupTalentsByBranch(talents: readonly Talent[]): TalentBranchGroup[] {
+export function groupTalentsByBranch(
+  talents: readonly Talent[],
+  rosterOrder: RosterOrder,
+): TalentBranchGroup[] {
   const groups: TalentBranchGroup[] = [];
   for (const branch of BRANCHES) {
-    const members = talents.filter((talent) => branchOf(talent) === branch).sort(compareTalents);
+    const members = talents
+      .filter((talent) => branchOf(talent) === branch)
+      .sort((a, b) => compareTalents(a, b, rosterOrder));
     if (members.length > 0) groups.push({ branch, talents: members });
   }
   return groups;
@@ -111,11 +136,15 @@ export interface TalentSections {
 export function groupTalentsIntoSections(
   talents: readonly Talent[],
   endedIds: ReadonlySet<string>,
+  rosterOrder: RosterOrder,
 ): TalentSections {
   const ended = talents.filter((talent) => endedIds.has(talent.id));
   return {
-    branches: groupTalentsByBranch(talents.filter((talent) => !endedIds.has(talent.id))),
-    ended: groupTalentsByBranch(ended).flatMap((group) => group.talents),
+    branches: groupTalentsByBranch(
+      talents.filter((talent) => !endedIds.has(talent.id)),
+      rosterOrder,
+    ),
+    ended: groupTalentsByBranch(ended, rosterOrder).flatMap((group) => group.talents),
   };
 }
 

@@ -58,8 +58,8 @@ views. It only reads cached queries, so it still prerenders.
   activities are in one last section. The pictures and that section come from
   reviewed lists (`docs/UI_SPEC.md` §1.2). Like the music catalog the URL is the
   single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
-  Inside each section, ordering is editorial (branch → generation → debut) and
-  carries no metric.
+  Inside each section, ordering is editorial (branch → generation → debut → roster
+  file) and carries no metric.
 - `/talents?view=collab` — the collaboration orbit + activity timeline, built
   from the full dataset (`getDataset()`).
 - `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
@@ -201,8 +201,11 @@ in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
 ### Updating talents in the database
 
 **The site shows the names and colours in its database, not the ones in
-`src/data/hololive.ts`.** Changing the roster or releasing it doesn't change
-production. After it's merged, use
+`src/data/hololive.ts`.** Changing a name or colour in that file and releasing it
+doesn't change the one in production. Only two things come from the file and change
+with the release, without any database change: the order of people who debuted on the
+same day, and the name tags that `/tags` leaves out. For names, colours and new
+talents, after the change is merged, use
 [`sync-roster.ts`](src/scripts/sync-roster.ts) from a checkout that has the change.
 It only reads unless you add `--apply`, and never deletes talents. For production,
 get the owner's approval before the first step, and again before `--apply`:
@@ -249,11 +252,10 @@ run ingestion to refresh colours.** Without a new deployment:
   an open tab until it's reloaded.
 
 A new deployment with a new build starts with empty server caches, so it shows the
-change straight away. For colours and names, the order isn't important for safety: the
-site shows the database's, and either order works with the old or new ones. (Only the
-name tags that `/tags` leaves out come from the roster file, so those change with the
-release.) **If you're also releasing, update them just before merging the release PR**, so
-the new build reads the new ones. The old site may show them before then. If you
+change straight away. For colours and names, it's safe to update the database before or
+after the release: the site shows the database's, and the old and new code work with
+the old or new ones. **If you're also releasing, update them just before merging the
+release PR**, so the new build reads the new ones. The old site may show them before then. If you
 update them after the release, wait, or redeploy with a new build. The same goes for
 new talents, unless their generation is new.
 

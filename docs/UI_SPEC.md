@@ -109,7 +109,13 @@ change, never the type, layout or logo.
 wider pictures would look blurry. Names are in the talents' own colours, made
 lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
 (`talentNameColor`). The rest of the page keeps the site's colours. Inside each
-section, the order is branch, generation, debut, then name. It is never a ranking.
+section, the order is branch, generation, debut, then the roster file
+(`src/data/hololive.ts`). It is never a ranking. `getTalents()` uses the same rule
+without branch and generation. People who aren't in the file come last on their debut
+day, by ID. For people in the same generation with the same debut day, the file matched
+the official list on 2026-12-02, wherever they could be compared. Some can't be, such
+as people who have graduated, because the list shows them separately at the end. So
+don't say that the whole order is official.
 
 **Generation names.** Show them with `localizedGenerationLabel`. They're the same in
 both languages, except for アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English), as on the
@@ -474,9 +480,9 @@ video's picture is the backdrop, as on `/music`.
 - **Heading:** the number of streams with the tag, and of everyone who hosted one
   ("hosts", 「配信者」), in the roster or not. Both count every stream, not only the 27.
 - **Talents:** only those in the roster, as is the number in the section's heading. If
-  there are other hosts, a note says they aren't included. They're in debut order
-  (`getTalents()`), **never by count**. The counts are only information. 20 show, and a
-  `<details>` opens the rest, whose button keeps focus.
+  there are other hosts, a note says they aren't included. They're in order of debut,
+  then the roster file (`getTalents()`, §1.2), **never by count**. The counts are only
+  information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
   text. With no known talents, the section is left out, so it never says 0. The
   heading still counts the hosts.

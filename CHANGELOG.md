@@ -16,7 +16,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **The roster has the new unit アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English) and its
   four talents: 熱千めら, 宙科そぴあ, 鈴鳴つづり and 百灯キョーコ** (#331). The unit is
   in JP, after FLOW GLOW. Each language shows its official name. Like everyone, the
-  four are in order of their debut, then their English names. They have no pictures,
+  four are in order of their debut, then the roster file (#371). They have no pictures,
   so their cards only show their colours, and no entry in the official penlight lists.
   On narrow screens, the unit's name now stays inside its card or row.
   **Their videos won't appear automatically while ingestion is off.** Migration 0021
@@ -45,6 +45,17 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **People who debuted on the same day are now in the order of the roster file**
+  (`src/data/hololive.ts`), instead of by English name or ID (#371). For example,
+  鈴鳴つづり now comes before 百灯キョーコ. `/talents`, branch pages, the talents in a
+  music search, tag pages and the list of talents in the collaboration graph's settings
+  all use this rule. Generations and debut dates are still in the same order, and the
+  graph itself and the rankings don't change. People who aren't in the file come last on
+  their debut day, by ID. On 2026-12-02, the file matched the official list for everyone
+  in the same generation with the same debut day who could be compared. Some can't be,
+  such as people who have graduated, because the list shows them separately. They are in
+  the file's order too. The order changes with the release. There are no database
+  changes or migrations.
 - **Every talent's colour in the roster is now the lighter one (淡) in the official
   site's design, as recorded by the unofficial wiki** (#365). This changes 47 of 74, and
   Fuwawa and Mococo now have different colours. Stories and tests that copied the old
