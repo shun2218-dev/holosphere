@@ -198,6 +198,57 @@ wipe it — this destroys **both** the Postgres data and your saved n8n workflow
 On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
 in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
 
+### Updating talents in the database
+
+**The site shows the names and colours in its database, not the ones in
+`src/data/hololive.ts`.** Changing the roster or releasing it doesn't change
+production. After it's merged, use
+[`sync-roster.ts`](src/scripts/sync-roster.ts) from a checkout that has the change.
+It only reads unless you add `--apply`, and never deletes talents. For production,
+get the owner's approval before the first step, and again before `--apply`:
+
+```bash
+# 1. Show every difference. --remote is needed for any database that isn't local.
+npx tsx src/scripts/sync-roster.ts --env .env.production --remote
+# 2. Choose what to write. This shows the changes, a plan ID and the undo SQL.
+npx tsx src/scripts/sync-roster.ts --env .env.production --remote --columns color
+# 3. Check and save that output, then write exactly that plan.
+npx tsx src/scripts/sync-roster.ts --env .env.production --remote --columns color \
+  --apply --plan <id>
+```
+
+`--columns` accepts `color`, `name` and `name_jp`, and `--insert <id>,<id>` adds new
+talents. If the target or anything that would be written has changed since step 2,
+nothing is written. To undo it, run the saved SQL on the same database. Each block
+changes everything or nothing, and stops if any of its rows has changed. The block for
+new talents also stops if any row in another table points at them, because deleting a
+talent would delete those rows too (`ON DELETE CASCADE`). `--help` has all the steps.
+
+**When the site shows it.** The script can't refresh the site's caches. The routes
+don't refresh `TALENTS_TAG`, which the roster read uses: `/api/revalidate-analytics`
+only refreshes `ANALYTICS_TAG`, and the ingestion routes only `STREAMS_TAG`. **Don't
+run ingestion to refresh colours.** Without a new deployment:
+
+- Cached data (`cacheLife('hours')`) is refreshed in the background by the first
+  visit after an hour, and that visit still gets the old data. Without visits, it
+  expires after a day, and the next visit waits for the new data.
+- Each server instance and each prerendered page has its own cache, so old and new
+  colours can appear together for a while. Expect an hour or two on busy pages.
+  There's no exact limit: a quiet page can show the old colours for a day or more, and
+  an open tab until it's reloaded.
+
+A new deployment with a new build starts with empty server caches, so it shows the
+change straight away. The order isn't important for safety: the site never reads the
+roster file, and either order works with the old or new colours. **If you're also
+releasing, update the database just before merging the release PR**, so the new build
+reads the new colours. The old site may show them before then. If you update it
+after the release, wait, or redeploy with a new build.
+
+**Update your local database too** (`--env .env.local`, with the same choices).
+`copy-local-to-prod.ts` copies whole talent rows, so an old local database would put
+the old colours back in production. `copy-prod-to-local.ts` replaces your local
+colours with production's, so don't use it between the two updates.
+
 [`vercel.json`](vercel.json) runs the functions in Singapore (`sin1`), in the same
 region as the production database. If the database moves, change this too. The Hobby
 plan allows only one region.

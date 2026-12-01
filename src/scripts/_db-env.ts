@@ -1,6 +1,6 @@
 /**
  * Shared helpers for the operator database scripts in this folder
- * (`copy-local-to-prod`, `copy-prod-to-local`, `backfill-name-jp`).
+ * (`copy-local-to-prod`, `copy-prod-to-local`, `backfill-name-jp`, `sync-roster`).
  *
  * Deliberately kept out of `src/db` (the production code path): these read
  * operator env files off disk and connect to arbitrary databases, which the app

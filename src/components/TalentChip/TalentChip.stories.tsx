@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>;
 /** The ordinary case: a roster talent with a brand color, linking to their page. */
 export const Populated: Story = {
   args: {
-    talent: talentRef('pekora', { name: '兎田ぺこら', color: '#65c3e8' }, '/ja/talents/pekora'),
+    talent: talentRef('pekora', { name: '兎田ぺこら', color: '#88D2FF' }, '/ja/talents/pekora'),
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('link', { name: '兎田ぺこら' })).toHaveAttribute(
@@ -38,7 +38,7 @@ export const Populated: Story = {
  * to the page you are already on is noise.
  */
 export const NotLinked: Story = {
-  args: { talent: talentRef('pekora', { name: '兎田ぺこら', color: '#65c3e8' }) },
+  args: { talent: talentRef('pekora', { name: '兎田ぺこら', color: '#88D2FF' }) },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('link')).not.toBeInTheDocument();
   },
@@ -47,7 +47,7 @@ export const NotLinked: Story = {
 /** The prose size, used where the talent is the content rather than a caption. */
 export const ProseSize: Story = {
   args: {
-    talent: talentRef('marine', { name: '宝鐘マリン', color: '#e0304f' }, '/ja/talents/marine'),
+    talent: talentRef('marine', { name: '宝鐘マリン', color: '#CA3C28' }, '/ja/talents/marine'),
     size: 'sm',
   },
 };
@@ -67,7 +67,7 @@ export const UnknownTalent: Story = {
 /** With trailing content on the same line — `Comeback` hangs its "first aired" note here. */
 export const WithTrailingNote: Story = {
   args: {
-    talent: talentRef('marine', { name: '宝鐘マリン', color: '#e0304f' }),
+    talent: talentRef('marine', { name: '宝鐘マリン', color: '#CA3C28' }),
     children: (
       <>
         <span aria-hidden="true" className="text-muted">

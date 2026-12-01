@@ -15,14 +15,14 @@ const on = () =>
   styles()
     .filter((style) => style.media === '')
     .map((style) => /--hs-accent:(#\w+)/.exec(style.textContent ?? '')?.[1]);
-const MIKO = talentTheme('#FF8FDF');
+const MIKO = talentTheme('#FF9CB4');
 const NERISSA = talentTheme('#2233FB');
 
 describe('TalentTheme', () => {
   it('colours the whole document, then puts it back', () => {
     const { unmount } = render(<TalentTheme theme={MIKO}>page</TalentTheme>);
-    expect(accent()).toBe('#ff8fdf');
-    expect(styles()[0]).toHaveTextContent('--hs-page:#331e39');
+    expect(accent()).toBe('#ff9cb4');
+    expect(styles()[0]).toHaveTextContent('--hs-page:#322130');
     unmount();
     expect(accent()).toBe('');
   });
@@ -56,13 +56,13 @@ describe('TalentTheme', () => {
     rerender(pages('nerissa'));
     expect(on()).toEqual(['#80a3fc']);
     rerender(pages('miko'));
-    expect(on()).toEqual(['#ff8fdf']);
+    expect(on()).toEqual(['#ff9cb4']);
   });
 
   // Someone can leave before a talent's page has loaded. Next then adds it hidden,
   // so nothing has ever run for it.
   it.each([
-    ['a talent', MIKO, ['#ff8fdf']],
+    ['a talent', MIKO, ['#ff9cb4']],
     ['a page without a theme', null, []],
   ])('never applies to %s while its own page has only been hidden', (_, shown, expected) => {
     const pages = (late: 'visible' | 'hidden') => (
@@ -94,12 +94,12 @@ describe('TalentTheme', () => {
     container.innerHTML = renderToString(page);
     document.body.append(container);
     expect(styles()[0]).not.toHaveAttribute('media');
-    expect(accent()).toBe('#ff8fdf');
+    expect(accent()).toBe('#ff9cb4');
 
     const onRecoverableError = vi.fn();
     const onError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { rerender } = render(page, { container, hydrate: true, onRecoverableError });
-    expect(accent()).toBe('#ff8fdf');
+    expect(accent()).toBe('#ff9cb4');
     // Rendering it again must not switch it off.
     rerender(<TalentTheme theme={MIKO}>again</TalentTheme>);
     expect(styles()[0].media).toBe('');

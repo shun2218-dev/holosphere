@@ -11,8 +11,25 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **`src/scripts/sync-roster.ts` compares the roster with a database's talents, and
+  writes only what the operator chooses** (#365). By default it only reads. `--apply`
+  needs the chosen columns or new talents, and the ID of the plan from the dry run. If
+  anything that would be written has changed, it writes nothing. It prints undo SQL,
+  which won't delete a new talent that other tables point at. It never deletes talents
+  itself. See "Updating talents in the database" in the README.
+
 ### Changed
 
+- **Every talent's colour in the roster is now the lighter one (淡) in the official
+  site's design, as recorded by the unofficial wiki** (#365). This changes 47 of 74, and
+  Fuwawa and Mococo now have different colours. Stories and tests that copied the old
+  colours are updated, and real talents in stories now have their roster colours.
+  **The site shows the database's colours, so production doesn't change until
+  the operator runs `sync-roster.ts` there.** It's best to run it just before merging the
+  release PR. Otherwise, pages can show the old colours for a while, as the README
+  explains. There are no migrations.
 - **The default Gemini model is now `gemini-3.5-flash-lite`** (#349), named in the code
   instead of relying on Google's redirect from `gemini-2.5-flash`. Requests no longer
   send `temperature`, which this model ignores and later models will reject. The

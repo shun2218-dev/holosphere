@@ -3,9 +3,16 @@ import type { FandomDataset, Stream, Talent } from '@/domain/types';
 /**
  * The hololive talent roster across all branches (JP, EN, ID): active
  * members plus graduated members, excluding contract terminations. Profile data
- * (name, generation, debut, birthday) is sourced from the official site; `color`
- * is the "holoschedule" frame color from the community wiki. The `streams` below
- * remain a small illustrative sample used by the visualizations and tests.
+ * (name, generation, debut, birthday) is sourced from the official site. The
+ * `streams` below remain a small illustrative sample used by the visualizations
+ * and tests.
+ *
+ * `color` is the lighter of the two colours (淡) in the official site's design, as
+ * recorded in the quick-reference tables (早見表) of the unofficial hololive wiki on
+ * Seesaa. The owner checked the values on 2026-12-02. COVER hasn't published one
+ * official colour code per member. The site shows `talents.color` in its database,
+ * so a change here isn't live until `sync-roster.ts` has written it there
+ * ("Updating talents in the database" in the README).
  */
 export const TALENTS: Talent[] = [
   // hololive JP — 0th gen
@@ -16,7 +23,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen0',
     debutDate: '2017-09-07',
     birthday: '05-15',
-    color: '#266AFF',
+    color: '#245EFF',
     youtubeChannelId: 'UCp6993wxpyDPHUpavwDFqgg',
   },
   {
@@ -26,7 +33,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen0',
     debutDate: '2018-03-04',
     birthday: '05-23',
-    color: '#D192FE',
+    color: '#A36694',
     youtubeChannelId: 'UCDqI2jOz0weumE8s7paEk6g',
   },
   {
@@ -36,7 +43,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen0',
     debutDate: '2018-08-01',
     birthday: '03-05',
-    color: '#FF8FDF',
+    color: '#FF9CB4',
     youtubeChannelId: 'UC-hM6YJuNYVAmUWxeIr9FeA',
   },
   {
@@ -46,7 +53,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen0',
     debutDate: '2018-03-22',
     birthday: '03-22',
-    color: '#49E0F4',
+    color: '#50E5F9',
     youtubeChannelId: 'UC5CwaMl1eIgY8h02uZw7u8A',
   },
   {
@@ -55,7 +62,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen0',
     debutDate: '2018-11-15',
     birthday: '07-01',
-    color: '#FC3488',
+    color: '#F4348B',
     youtubeChannelId: 'UC0TXe_LYZ4scaW2XMyi5_kw',
   },
   // hololive JP — 1st gen
@@ -66,7 +73,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen1',
     debutDate: '2018-06-01',
     birthday: '02-17',
-    color: '#4E7FFC',
+    color: '#FF1C9A',
     youtubeChannelId: 'UCFTLzh12_nrtzqBPsTCqenA',
   },
   {
@@ -76,7 +83,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen1',
     debutDate: '2018-06-02',
     birthday: '08-10',
-    color: '#FE4872',
+    color: '#FC123F',
     youtubeChannelId: 'UC1CfXB_kRs3C-zaeTG3oGyg',
   },
   {
@@ -86,7 +93,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen1',
     debutDate: '2018-06-01',
     birthday: '07-22',
-    color: '#FF5606',
+    color: '#FFA227',
     youtubeChannelId: 'UCQ0UDLQCjY0rmuxCDE38FGg',
   },
   // hololive JP — 2nd gen
@@ -97,7 +104,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen2',
     debutDate: '2018-09-03',
     birthday: '12-13',
-    color: '#DE3E28',
+    color: '#ED3A4F',
     youtubeChannelId: 'UC7fk0CB07ly8oSl0aqKkqFg',
   },
   {
@@ -107,7 +114,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen2',
     debutDate: '2018-09-04',
     birthday: '02-14',
-    color: '#FE739E',
+    color: '#FF6E9B',
     youtubeChannelId: 'UC1suqwovbL1kzsoaZgFZLKg',
   },
   {
@@ -117,7 +124,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen2',
     debutDate: '2018-09-16',
     birthday: '07-02',
-    color: '#E5FB67',
+    color: '#E0FF2C',
     youtubeChannelId: 'UCvzGlP9oQwU--Y0r9id_jnA',
   },
   {
@@ -127,7 +134,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen2',
     debutDate: '2018-08-08',
     birthday: '12-01',
-    color: '#E57CDD',
+    color: '#FFA6EA',
     youtubeChannelId: 'UC1opHUrw8rvnsadT-iGp7Cg',
   },
   {
@@ -137,7 +144,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen2',
     debutDate: '2018-08-17',
     birthday: '12-08',
-    color: '#8466FE',
+    color: '#AD6CE0',
     youtubeChannelId: 'UCXTpFs_3PqI41qX2d9tL2Rw',
   },
   // hololive JP — Gamers
@@ -148,7 +155,7 @@ export const TALENTS: Talent[] = [
     generation: 'gamers',
     debutDate: '2018-06-01',
     birthday: '10-05',
-    color: '#43BFEF',
+    color: '#76DFFF',
     youtubeChannelId: 'UCdn5BQ06XqgXoAxIhbqw5Rg',
   },
   {
@@ -158,7 +165,7 @@ export const TALENTS: Talent[] = [
     generation: 'gamers',
     debutDate: '2018-12-07',
     birthday: '08-20',
-    color: '#DC1935',
+    color: '#FF314A',
     youtubeChannelId: 'UCp-5t9SrOQwXMU7iIjQfARg',
   },
   {
@@ -168,7 +175,7 @@ export const TALENTS: Talent[] = [
     generation: 'gamers',
     debutDate: '2019-04-06',
     birthday: '02-22',
-    color: '#B190FC',
+    color: '#E27DFD',
     youtubeChannelId: 'UCvaTdHTWBGv3MKj3KVqJVCw',
   },
   {
@@ -178,7 +185,7 @@ export const TALENTS: Talent[] = [
     generation: 'gamers',
     debutDate: '2019-04-13',
     birthday: '10-01',
-    color: '#FEE039',
+    color: '#FFCC29',
     youtubeChannelId: 'UChAnqc_AY5_I3Px5dig3X1Q',
   },
   // hololive JP — 3rd gen
@@ -189,7 +196,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen3',
     debutDate: '2019-07-17',
     birthday: '01-12',
-    color: '#7EC2FE',
+    color: '#88D2FF',
     youtubeChannelId: 'UC1DCedRgGHBdm81E1llLhOQ',
   },
   {
@@ -199,7 +206,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen3',
     debutDate: '2019-08-07',
     birthday: '04-02',
-    color: '#FE3D1C',
+    color: '#FF5028',
     youtubeChannelId: 'UCvInZx9h3jC2JzsIzoOebWg',
   },
   {
@@ -209,7 +216,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen3',
     debutDate: '2019-08-08',
     birthday: '11-24',
-    color: '#ACBDC5',
+    color: '#ACABB2',
     youtubeChannelId: 'UCdyqAaZDKHXg4Ahi7VENThQ',
   },
   {
@@ -219,7 +226,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen3',
     debutDate: '2019-08-11',
     birthday: '07-30',
-    color: '#BA2C2B',
+    color: '#CA3C28',
     youtubeChannelId: 'UCCzUftO8KOVkV4wQG1vkUvg',
   },
   // hololive JP — 4th gen
@@ -230,7 +237,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen4',
     debutDate: '2019-12-27',
     birthday: '04-22',
-    color: '#509BEA',
+    color: '#99D8FF',
     youtubeChannelId: 'UCZlDXzGoo7d44bwdNObFacg',
   },
   {
@@ -240,7 +247,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen4',
     debutDate: '2019-12-29',
     birthday: '06-06',
-    color: '#F9AFB2',
+    color: '#FFF29E',
     youtubeChannelId: 'UCqm3BQLlJfvkTsX_hvm0UmA',
   },
   {
@@ -250,7 +257,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen4',
     debutDate: '2019-12-29',
     birthday: '08-08',
-    color: '#BA92CA',
+    color: '#CABAFF',
     youtubeChannelId: 'UC1uv2Oq6kNxgATlCiez59hw',
   },
   {
@@ -260,7 +267,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen4',
     debutDate: '2020-01-04',
     birthday: '10-10',
-    color: '#F7ABD5',
+    color: '#FE84C2',
     youtubeChannelId: 'UCa9Y57gfeY0Zro_noHRVrnw',
   },
   {
@@ -270,7 +277,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen4',
     debutDate: '2019-12-28',
     birthday: '06-17',
-    color: '#F38514',
+    color: '#FE8B04',
     youtubeChannelId: 'UCS9uQI-jC3DE0L4IpXyvr6w',
   },
   // hololive JP — 5th gen
@@ -281,7 +288,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen5',
     debutDate: '2020-08-12',
     birthday: '11-15',
-    color: '#6ABADF',
+    color: '#6BCDF8',
     youtubeChannelId: 'UCFKOVgVbGmX65RxO3EtH3iw',
   },
   {
@@ -291,7 +298,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen5',
     debutDate: '2020-08-13',
     birthday: '03-02',
-    color: '#EEAC5E',
+    color: '#FFB65D',
     youtubeChannelId: 'UCAWSyEs_Io8MtpY3m-zqILA',
   },
   {
@@ -301,7 +308,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen5',
     debutDate: '2020-08-14',
     birthday: '09-08',
-    color: '#A2D5C4',
+    color: '#A3E5CF',
     youtubeChannelId: 'UCUKD-uaobj9jiqB-VXt71mA',
   },
   {
@@ -311,7 +318,7 @@ export const TALENTS: Talent[] = [
     generation: 'gen5',
     debutDate: '2020-08-16',
     birthday: '01-30',
-    color: '#B92731',
+    color: '#CF2830',
     youtubeChannelId: 'UCK9V2B22uJYu3N7eR_BT9QA',
   },
   // hololive JP — holoX
@@ -322,7 +329,7 @@ export const TALENTS: Talent[] = [
     generation: 'holox',
     debutDate: '2021-11-27',
     birthday: '05-25',
-    color: '#351E3B',
+    color: '#936CC6',
     youtubeChannelId: 'UCENwRMx5Yh42zWpzURebzTw',
   },
   {
@@ -332,7 +339,7 @@ export const TALENTS: Talent[] = [
     generation: 'holox',
     debutDate: '2021-11-27',
     birthday: '06-11',
-    color: '#B84A67',
+    color: '#831550',
     youtubeChannelId: 'UCs9_O1tRPMQTHQ-N_L6FU2g',
   },
   {
@@ -342,7 +349,7 @@ export const TALENTS: Talent[] = [
     generation: 'holox',
     debutDate: '2021-11-28',
     birthday: '03-15',
-    color: '#F09CC0',
+    color: '#FFACD3',
     youtubeChannelId: 'UC6eWCld0KwmyHFbAqK3V-Rw',
   },
   {
@@ -352,7 +359,7 @@ export const TALENTS: Talent[] = [
     generation: 'holox',
     debutDate: '2021-11-30',
     birthday: '06-18',
-    color: '#73B5B1',
+    color: '#93DCD8',
     youtubeChannelId: 'UC_vMYWcDjmfdpH6r4TTn1MQ',
   },
   {
@@ -362,7 +369,7 @@ export const TALENTS: Talent[] = [
     generation: 'holox',
     debutDate: '2021-11-29',
     birthday: '05-18',
-    color: '#921A1B',
+    color: '#CF4C4A',
     youtubeChannelId: 'UCIBY1ollUsauvVi4hW4cumw',
   },
   // hololive JP — ReGLOSS
@@ -464,7 +471,7 @@ export const TALENTS: Talent[] = [
     generation: 'flowglow',
     debutDate: '2024-11-09',
     birthday: '08-27',
-    color: '#FF90CC',
+    color: '#EB85BC',
     youtubeChannelId: 'UCGzTVXqMQHa4AgJVJIVvtDQ',
   },
   // hololive English — Myth
@@ -525,7 +532,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_promise',
     debutDate: '2021-07-11',
     birthday: '03-07',
-    color: '#8C1236',
+    color: '#E10E5B',
     youtubeChannelId: 'UC8rcEBzJSleTkf_-agPM20g',
   },
   {
@@ -535,7 +542,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '03-14',
-    color: '#20318B',
+    color: '#6879C7',
     youtubeChannelId: 'UCmbs8T6MWqUHP1tIQvSgKrg',
   },
   {
@@ -545,7 +552,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '02-29',
-    color: '#D72517',
+    color: '#FF938D',
     youtubeChannelId: 'UCgmPnx-EEeOrZSg5Tiw7ZRQ',
   },
   {
@@ -555,7 +562,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '06-10',
-    color: '#DEB232',
+    color: '#E7BBD2',
     youtubeChannelId: 'UCsUj0dszADCGbF3gNrQEuSQ',
   },
   {
@@ -565,7 +572,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '03-21',
-    color: '#ADD198',
+    color: '#B4E4C7',
     youtubeChannelId: 'UCO_aKKYxn4tvrqPjcTzZ6EQ',
   },
   {
@@ -575,7 +582,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_promise',
     debutDate: '2021-08-23',
     birthday: '08-04',
-    color: '#B99C90',
+    color: '#DCC4B2',
     youtubeChannelId: 'UC3n5uGu18FoCy23ggWWp8tA',
   },
   // hololive English — Advent
@@ -616,7 +623,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_advent',
     debutDate: '2023-07-31',
     birthday: '02-01',
-    color: '#F9F1E4',
+    color: '#67B2FF',
     youtubeChannelId: 'UCt9H_RpQzhxzlyBxFqrdHqA',
   },
   {
@@ -626,7 +633,7 @@ export const TALENTS: Talent[] = [
     generation: 'en_advent',
     debutDate: '2023-07-31',
     birthday: '02-02',
-    color: '#F9F1E4',
+    color: '#F7A6CA',
   },
   // hololive English — Justice
   {
@@ -677,7 +684,7 @@ export const TALENTS: Talent[] = [
     generation: 'id_gen1',
     debutDate: '2020-04-10',
     birthday: '01-15',
-    color: '#FF4133',
+    color: '#F6BBBB',
     youtubeChannelId: 'UCOyYb1c43VlX9rc_lT6NKQw',
   },
   {
@@ -687,7 +694,7 @@ export const TALENTS: Talent[] = [
     generation: 'id_gen1',
     debutDate: '2020-04-11',
     birthday: '02-15',
-    color: '#892EFF',
+    color: '#B19DDC',
     youtubeChannelId: 'UCP0BspO_AMEe3aQqqpo89Dg',
   },
   {
@@ -697,7 +704,7 @@ export const TALENTS: Talent[] = [
     generation: 'id_gen1',
     debutDate: '2020-04-12',
     birthday: '07-15',
-    color: '#FF45D5',
+    color: '#B3EE55',
     youtubeChannelId: 'UCAoy6rzhSf4ydcYjJw3WoVg',
   },
   // hololive Indonesia — 2nd gen

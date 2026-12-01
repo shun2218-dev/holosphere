@@ -7,8 +7,8 @@ import { expect, type Page, test } from '@playwright/test';
  * no music, so pages with songs are covered by stories.
  */
 const SITE = 'rgb(143, 227, 255)';
-const MIKO = 'rgb(255, 143, 223)';
-const SORA = 'rgb(119, 165, 254)';
+const MIKO = 'rgb(255, 156, 180)';
+const SORA = 'rgb(120, 163, 255)';
 
 const navColour = (page: Page) => expect(page.getByTestId('nav-talents'));
 const onTalents = (page: Page) => expect(page).toHaveURL(/\/en\/talents$/);
@@ -19,7 +19,7 @@ test.describe("A talent's colours", () => {
     await expect(title).toHaveText('Sakura Miko');
     await expect(title).toHaveCSS('color', MIKO);
     await navColour(page).toHaveCSS('color', MIKO);
-    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(51, 30, 57)');
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(50, 33, 48)');
 
     // One stream: no direction or song lists, and no songs button.
     await expect(page.getByTestId('talent-direction')).toHaveCount(0);

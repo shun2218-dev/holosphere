@@ -1,6 +1,6 @@
 # HoloSphere — Frontend UI & Visualization Spec
 
-_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
+_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-12-02 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
 
 This document specifies **how the analytics data shipped by the data pipeline epic
 ([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
@@ -73,6 +73,13 @@ The talent page and its music view use the talent's own colours. Every other pag
 uses the site's, except for the names on `/talents` (§1.2). Only the colours
 change, never the type, layout or logo.
 
+- Everyone's colour is the lighter one (淡) in the official site's design, from the
+  source in `src/data/hololive.ts`. Don't mix sources. The site shows the database's
+  `talents.color`, so a change to the roster also needs the steps in the README
+  ("Updating talents in the database").
+- Colours that need a lot of lightening can end up almost the same, so never use a
+  colour alone to tell talents apart. In stories, real talents have their roster
+  colours.
 - `talentTheme` works them out, and `TalentTheme` applies them to the whole
   document, including the nav. Its `<style>` is off while Next keeps the page
   hidden, including when a page first loads hidden because someone has left it. Components use the `accent` / `page` tokens, never a fixed hex or

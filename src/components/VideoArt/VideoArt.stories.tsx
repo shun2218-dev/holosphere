@@ -117,4 +117,4 @@ export const MissingWithFallback: Story = {
 };
 
 /** No picture at all: the placeholder, tinted with the talent's colour. */
-export const Missing: Story = { args: { videoId: '', shape: 'tall', accentColor: '#FF8FDF' } };
+export const Missing: Story = { args: { videoId: '', shape: 'tall', accentColor: '#FF9CB4' } };

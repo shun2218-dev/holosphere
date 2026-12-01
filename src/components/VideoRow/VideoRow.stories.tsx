@@ -27,7 +27,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const talent = talentRef('pekora', { name: '兎田ぺこら', color: '#65c3e8' });
+const talent = talentRef('pekora', { name: '兎田ぺこら', color: '#88D2FF' });
 
 /** A full row as `NowRising` composes it: rank, talent, title, metrics, sparkline. */
 export const Populated: Story = {
