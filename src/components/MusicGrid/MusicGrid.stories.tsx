@@ -36,7 +36,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white">
+      <div className="p-8">
         <Story />
       </div>
     ),

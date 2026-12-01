@@ -28,7 +28,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="mx-auto max-w-[1280px] bg-page py-8 text-ink">
+      <div className="mx-auto max-w-[1280px] py-8">
         <Story />
       </div>
     ),
@@ -91,11 +91,10 @@ const checkFocus = async (canvasElement: HTMLElement) => {
   await expect([outlineStyle, outlineWidth, outlineOffset]).toEqual(['solid', '2px', '-2px']);
   // The outline covers the outer half of the border, which leaves a 2px dark line.
   const { borderTopStyle, borderTopWidth, borderTopColor } = getComputedStyle(ring);
-  const page = canvasElement.querySelector('.bg-page') as Element;
   await expect([borderTopStyle, borderTopWidth, borderTopColor]).toEqual([
     'solid',
     '4px',
-    getComputedStyle(page).backgroundColor,
+    getComputedStyle(document.documentElement).backgroundColor,
   ]);
 
   // The ring lets clicks through, so it can only be found without that.

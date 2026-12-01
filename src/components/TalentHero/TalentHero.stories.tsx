@@ -24,7 +24,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="min-h-screen bg-page text-ink">
+      <div className="min-h-screen">
         <PageContainer gap="md">
           <Story />
         </PageContainer>
@@ -59,16 +59,10 @@ export const OneVertical: Story = {
   args: { art: [{ videoId: 'XZvQ8YB01UM', vertical: true }] },
 };
 
-/** A long name steps down in size, and breaks after 「・」. */
+/** On a phone, a long name steps down in size, and breaks after 「・」. */
 export const LongName: Story = {
+  globals: { viewport: { value: 'mobile2' } },
   args: { name: 'ネリッサ・レイヴンクロフト' },
-  decorators: [
-    (Story) => (
-      <div className="max-w-[390px]">
-        <Story />
-      </div>
-    ),
-  ],
   play: async ({ canvasElement }) => {
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);

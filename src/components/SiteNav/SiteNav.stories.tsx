@@ -58,9 +58,12 @@ export const MobileMenu: Story = {
       toggle.getAttribute('aria-controls') ?? '',
     );
     await expect(panel).toHaveClass('hidden');
+    // The menu's first effect closes it, which can undo an early click, so click again.
     // Dispatched directly: the toggle is display:none at desktop test widths.
-    toggle.click();
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => {
+      if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+      return expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
     await expect(panel).toHaveClass('flex');
     await expect(panel).toHaveTextContent(ja.nav.tags);
     await userEvent.keyboard('{Escape}');

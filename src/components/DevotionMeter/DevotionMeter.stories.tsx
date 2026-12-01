@@ -14,7 +14,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 720 }}>
+      <div style={{ padding: 24, maxWidth: 720 }}>
         <Story />
       </div>
     ),
@@ -100,8 +100,11 @@ export const Compact: Story = {
     warmth: 0.09,
     conversation: 0.03,
     caption: (
-      <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" style={{ color: '#e879f9' }}>
-        💜 3rd anniversary live — the most-loved upload
+      <a
+        href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        className="text-sm font-semibold text-white/90 hover:text-white hover:underline"
+      >
+        3rd anniversary live — the most-loved upload
       </a>
     ),
   },

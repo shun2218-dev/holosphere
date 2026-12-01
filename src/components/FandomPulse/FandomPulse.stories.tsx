@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import type { FandomPulsePoint } from '@/domain/analytics';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { FandomPulse } from './FandomPulse';
 
@@ -31,7 +32,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 820 }}>
+      <div style={{ padding: 24, maxWidth: 820 }}>
         <Story />
       </div>
     ),
@@ -76,5 +77,5 @@ export const SinglePoint: Story = {
 
 /** Japanese locale — the "data as of" date renders via `Intl` for `ja`. */
 export const Localized: Story = {
-  args: { locale: 'ja' },
+  args: { locale: 'ja', labels: ja.fandomPulse },
 };

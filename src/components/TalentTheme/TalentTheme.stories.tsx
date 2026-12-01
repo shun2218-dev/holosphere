@@ -26,7 +26,7 @@ const meta = {
   args: { children: <Sample /> },
   decorators: [
     (Story) => (
-      <div className="relative isolate bg-page">
+      <div className="relative isolate">
         <Story />
       </div>
     ),
@@ -79,7 +79,7 @@ export const AddedWhileHidden: Story = {
     const accent = () =>
       getComputedStyle(document.documentElement).getPropertyValue('--hs-accent').trim();
     // Both are in the document before anything is switched.
-    await expect(canvas.getAllByTestId('talent-theme')).toHaveLength(2);
+    await waitFor(() => expect(canvas.getAllByTestId('talent-theme')).toHaveLength(2));
     await expect(accent()).toBe('#ff8fdf');
     await userEvent.click(canvas.getByRole('button', { name: 'switch' }));
     await waitFor(() => expect(accent()).toBe('#80a3fc'));
@@ -93,7 +93,7 @@ export const AddedWhileHiddenWithoutTheme: Story = {
   args: { theme: null },
   render: () => <LatePage shown={null} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByTestId('talent-theme')).toHaveLength(1);
+    await expect(await within(canvasElement).findAllByTestId('talent-theme')).toHaveLength(1);
     await expect(
       getComputedStyle(document.documentElement).getPropertyValue('--hs-accent').trim(),
     ).toBe('#8fe3ff');

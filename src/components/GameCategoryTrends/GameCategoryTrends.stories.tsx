@@ -58,7 +58,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="bg-page p-5 text-ink">
+      <div className="p-5">
         <Story />
       </div>
     ),
@@ -201,6 +201,7 @@ export const AllUnknown: Story = {
 
 /** 232px of chart, as on a 320px screen: no sideways scrolling or overlapping years. */
 export const NarrowGroups: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
   args: { ...Groups.args, locale: 'en', labels: en.categoryTrends.chart },
   decorators: [
     (Story) => (
@@ -227,6 +228,7 @@ export const NarrowGroups: Story = {
 
 /** 182px of chart, as on a talent's page on a 320px screen: the buttons wrap. */
 export const NarrowTalentPage: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
   decorators: [
     (Story) => (
       <div style={{ width: 230 }}>

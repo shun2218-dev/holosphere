@@ -14,11 +14,9 @@ const meta = {
   parameters: { layout: 'centered' },
   decorators: [
     (Story) => (
-      // Dark surface + generous room so the absolutely-positioned card (w-72,
+      // Generous room so the absolutely-positioned card (w-72,
       // rendered below the trigger) has space to appear during play tests.
-      <div
-        style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, minHeight: 200, width: 360 }}
-      >
+      <div style={{ padding: 24, minHeight: 200, width: 'min(360px, calc(100vw - 32px))' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span>Engagement density</span>
           <Story />
@@ -61,6 +59,15 @@ export const Default: Story = {
     await userEvent.unhover(trigger);
     await expect(canvas.queryByRole('tooltip')).not.toBeInTheDocument();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+/** Open: left open, so the card itself can be checked by eye. */
+export const Open: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('button', { name: 'About engagement density' }).focus();
+    await expect(await canvas.findByRole('tooltip')).toBeVisible();
   },
 };
 

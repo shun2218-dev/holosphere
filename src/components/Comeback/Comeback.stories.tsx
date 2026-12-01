@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { videoRef } from '@/domain/view/refs';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { Comeback, type ComebackRow } from './Comeback';
 
@@ -45,7 +46,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 640 }}>
+      <div style={{ padding: 24, maxWidth: 640 }}>
         <Story />
       </div>
     ),
@@ -111,5 +112,5 @@ export const EdgeCases: Story = {
 
 /** Japanese locale — counts, surge multiples and the relative age render via `Intl` for `ja`. */
 export const Localized: Story = {
-  args: { locale: 'ja' },
+  args: { locale: 'ja', labels: ja.comeback },
 };

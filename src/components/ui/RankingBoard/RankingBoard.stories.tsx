@@ -11,7 +11,7 @@ const meta = {
   component: RankingBoard,
   decorators: [
     (Story) => (
-      <div className="max-w-xl bg-page p-8 text-white">
+      <div className="max-w-xl p-8">
         <Story />
       </div>
     ),

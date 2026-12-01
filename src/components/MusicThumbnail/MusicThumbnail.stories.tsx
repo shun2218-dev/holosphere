@@ -8,7 +8,7 @@ const meta = {
   component: MusicThumbnail,
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white" style={{ maxWidth: 360 }}>
+      <div className="p-8" style={{ maxWidth: 360 }}>
         <Story />
       </div>
     ),

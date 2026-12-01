@@ -14,7 +14,7 @@ const meta = {
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-ink">
+      <div className="p-8">
         {/* As wide as one of six on a 1280px screen. */}
         <div style={{ width: 210 }}>
           <Story />

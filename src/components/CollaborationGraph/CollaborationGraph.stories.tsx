@@ -16,11 +16,9 @@ const meta = {
     (Story) => (
       <div
         style={{
-          width: 560,
-          color: '#e5e7eb',
-          background: '#0b1226',
+          // The centered layout keeps 16px on each side.
+          width: 'min(560px, calc(100vw - 32px))',
           padding: 16,
-          borderRadius: 12,
         }}
       >
         <Story />

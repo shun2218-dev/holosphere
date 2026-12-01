@@ -38,7 +38,7 @@ const meta = {
   args: { label: '歌い継がれた曲' },
   decorators: [
     (Story) => (
-      <div className="relative isolate min-h-screen overflow-hidden bg-page py-10 text-ink">
+      <div className="relative isolate min-h-screen overflow-hidden py-10">
         <Story />
       </div>
     ),
