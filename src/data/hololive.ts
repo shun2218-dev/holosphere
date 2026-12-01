@@ -7,6 +7,10 @@ import type { FandomDataset, Stream, Talent } from '@/domain/types';
  * `streams` below remain a small illustrative sample used by the visualizations
  * and tests.
  *
+ * The order of people here decides the display order of those who debuted on the
+ * same day (`roster-order.ts`). Changing it takes effect with the release, without
+ * a database change.
+ *
  * `color` is the lighter of the two colours (淡) in the official site's design, as
  * recorded in the quick-reference tables (早見表) of the unofficial hololive wiki on
  * Seesaa. The values are from the owner's list of 2026-12-02, and weren't measured

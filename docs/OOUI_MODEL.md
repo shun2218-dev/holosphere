@@ -277,7 +277,8 @@ OOUI does not relax any existing product rule. Two in particular constrain this 
 Making objects listable and sortable must not turn the roster into a scoreboard.
 
 - In the **default** Talent collection, people who graduated or ended their activities are in
-  one last section. Inside each section, the order is branch → generation → debut. Never a metric.
+  one last section. Inside each section, the order is branch → generation → debut → roster
+  file. Never a metric.
 - Metric-ordered presentations (airtime, rising, devotion) live behind an **explicit** view
   switch and keep their existing framing and caveats.
 - A Branch or Tag single view may not rank the talents inside it.

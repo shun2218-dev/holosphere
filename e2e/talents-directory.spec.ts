@@ -112,6 +112,18 @@ test.describe('Talents directory', () => {
     });
   }
 
+  test('people who debuted on the same day are in the roster file order', async ({ page }) => {
+    await servePictures(page, ALL_OK);
+    await page.goto('/ja/talents');
+    await expect(page.getByTestId('talent-directory-note')).toBeVisible();
+    // By ID, these two would be the other way round.
+    const pair = page.getByTestId(/^talent-card-(suzuna-tsuzuri|hyakuto-kyoko)$/);
+    // CI seeds everyone. Elsewhere, they may not be in the database.
+    if (process.env.CI || (await pair.count()) === 2) {
+      await expect(pair).toContainText(['鈴鳴つづり', '百灯キョーコ']);
+    }
+  });
+
   test('a branch chip filters via the URL and toggles back off', async ({ page }) => {
     await page.goto('/en/talents');
 
@@ -187,7 +199,8 @@ test.describe('Talents directory', () => {
 /**
  * These work with whoever is in the database. The list says who belongs in the last
  * section, and the filters' counts say how many people there are. Unit tests check
- * the real list and the order inside a section.
+ * the real list and the order inside a section. The same-day test above checks that
+ * the page uses the roster file's order.
  *
  * Only with `CI` set, someone on the list must be there. CI seeds everyone, so
  * otherwise the page has lost them. Elsewhere, the database may have none of them.

@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
+import { ROSTER_ORDER } from '@/data/roster-order';
 
 import { BRANCHES, GENERATIONS, type GenerationId, type Talent } from '../types';
 import {
   branchCounts,
   branchOf,
+  compareByDebut,
   compareTalents,
   filterTalents,
   groupTalentsByBranch,
@@ -32,6 +34,9 @@ const ROSTER: Talent[] = [
   talent('ollie', 'id_gen2', { debutDate: '2020-12-04' }),
   talent('ao', 'regloss', { debutDate: '2023-09-09' }),
 ];
+
+/** For tests where nobody debuted on the same day as someone else in their generation. */
+const NO_ORDER = new Map<string, number>();
 
 describe('branchOf', () => {
   it('derives the branch from the generation', () => {
@@ -87,35 +92,44 @@ describe('filterTalents', () => {
 
 describe('compareTalents', () => {
   it('orders by generation first', () => {
-    const sorted = [...ROSTER].sort(compareTalents).map((t) => t.id);
+    const sorted = [...ROSTER].sort((a, b) => compareTalents(a, b, NO_ORDER)).map((t) => t.id);
     expect(sorted.indexOf('sora')).toBeLessThan(sorted.indexOf('fubuki'));
     expect(sorted.indexOf('fubuki')).toBeLessThan(sorted.indexOf('pekora'));
   });
 
-  it('breaks ties on debut date, then name', () => {
+  it('orders by debut date next, then by the roster file, never by name or ID', () => {
     const a = talent('zzz', 'gen3', { debutDate: '2019-01-01' });
     const b = talent('aaa', 'gen3', { debutDate: '2019-06-01' });
-    expect(compareTalents(a, b)).toBeLessThan(0);
+    const order = new Map([
+      ['aaa', 1],
+      ['zzz', 0],
+    ]);
+    const reversed = new Map([
+      ['aaa', 0],
+      ['zzz', 1],
+    ]);
+    expect(compareTalents(a, b, reversed)).toBeLessThan(0);
 
     const sameDay = talent('aaa', 'gen3', { debutDate: '2019-01-01' });
-    expect(compareTalents(a, sameDay)).toBeGreaterThan(0);
+    expect(compareTalents(a, sameDay, order)).toBeLessThan(0);
+    expect(compareTalents(a, sameDay, reversed)).toBeGreaterThan(0);
   });
 });
 
 describe('groupTalentsByBranch', () => {
   it('groups in canonical branch order and sorts within each group', () => {
-    const groups = groupTalentsByBranch(ROSTER);
+    const groups = groupTalentsByBranch(ROSTER, NO_ORDER);
     expect(groups.map((g) => g.branch)).toEqual(['JP', 'EN', 'ID']);
     expect(groups[0].talents.map((t) => t.id)).toEqual(['sora', 'fubuki', 'pekora', 'ao']);
   });
 
   it('omits branches with no members so a filtered view has no hollow headings', () => {
-    const groups = groupTalentsByBranch(filterTalents(ROSTER, { branch: 'EN' }));
+    const groups = groupTalentsByBranch(filterTalents(ROSTER, { branch: 'EN' }), NO_ORDER);
     expect(groups.map((g) => g.branch)).toEqual(['EN']);
   });
 
   it('returns nothing for an empty roster', () => {
-    expect(groupTalentsByBranch([])).toEqual([]);
+    expect(groupTalentsByBranch([], NO_ORDER)).toEqual([]);
   });
 });
 
@@ -135,6 +149,7 @@ describe('groupTalentsIntoSections', () => {
     const { branches, ended } = groupTalentsIntoSections(
       roster,
       new Set(['ollie', 'kronii', 'marine', 'pekora', 'sora']),
+      NO_ORDER,
     );
     expect(branches.map((g) => [g.branch, ids(g.talents)])).toEqual([['JP', ['fubuki']]]);
     expect(ids(ended)).toEqual(['sora', 'pekora', 'marine', 'kronii', 'ollie']);
@@ -142,28 +157,33 @@ describe('groupTalentsIntoSections', () => {
 
   it('leaves out sections with nobody in them', () => {
     const [sora] = ROSTER;
-    expect(groupTalentsIntoSections([sora], new Set(['sora']))).toEqual({
+    expect(groupTalentsIntoSections([sora], new Set(['sora']), NO_ORDER)).toEqual({
       branches: [],
       ended: [sora],
     });
-    expect(groupTalentsIntoSections([sora], new Set(['pekora']))).toEqual({
+    expect(groupTalentsIntoSections([sora], new Set(['pekora']), NO_ORDER)).toEqual({
       branches: [{ branch: 'JP', talents: [sora] }],
       ended: [],
     });
-    expect(groupTalentsIntoSections([], new Set(['sora']))).toEqual({ branches: [], ended: [] });
+    expect(groupTalentsIntoSections([], new Set(['sora']), NO_ORDER)).toEqual({
+      branches: [],
+      ended: [],
+    });
   });
 
   describe('with the real roster', () => {
     const endedIds = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
     const shown = (talents: readonly Talent[]) => {
-      const { branches, ended } = groupTalentsIntoSections(talents, endedIds);
+      const { branches, ended } = groupTalentsIntoSections(talents, endedIds, ROSTER_ORDER);
       return [...branches.flatMap((group) => group.talents), ...ended];
     };
 
     it('shows all 78 people exactly once', () => {
       expect(shown(TALENTS)).toHaveLength(78);
       expect(ids(shown(TALENTS)).sort()).toEqual(ids(TALENTS).sort());
-      expect(new Set(ids(groupTalentsIntoSections(TALENTS, endedIds).ended))).toEqual(endedIds);
+      expect(new Set(ids(groupTalentsIntoSections(TALENTS, endedIds, ROSTER_ORDER).ended))).toEqual(
+        endedIds,
+      );
     });
 
     it.each([
@@ -180,6 +200,7 @@ describe('groupTalentsIntoSections', () => {
         const { ended } = groupTalentsIntoSections(
           filterTalents(TALENTS, { ...filter, branch }),
           endedIds,
+          ROSTER_ORDER,
         );
         expect(ended).toHaveLength(people.filter((t) => endedIds.has(t.id)).length);
       }
@@ -198,5 +219,35 @@ describe('branchCounts', () => {
       EN: 0,
       ID: 0,
     });
+  });
+});
+
+describe('compareByDebut', () => {
+  it('is a consistent total order, with people in the roster file and not in it', () => {
+    const ids = ['known-2', 'a', 'known-1', 'Z', 'known-0', '_'];
+    const people = ['2020-01-02', '2020-01-01'].flatMap((debutDate) =>
+      ids.map((id) => ({ id, debutDate })),
+    );
+    const order = new Map([
+      ['known-0', 0],
+      ['known-1', 1],
+      ['known-2', 2],
+    ]);
+    const sign = (a: (typeof people)[number], b: (typeof people)[number]) =>
+      Math.sign(compareByDebut(a, b, order));
+
+    for (const a of people) {
+      for (const b of people) {
+        expect(sign(a, b) === 0).toBe(a === b);
+        expect(sign(a, b) + sign(b, a)).toBe(0);
+        for (const c of people) {
+          if (sign(a, b) < 0 && sign(b, c) < 0) expect(sign(a, c)).toBe(-1);
+        }
+      }
+    }
+    const sameDay = ['known-0', 'known-1', 'known-2', 'Z', '_', 'a'];
+    const sorted = people.toSorted(sign);
+    expect(sorted.map(({ id }) => id)).toEqual([...sameDay, ...sameDay]);
+    expect(sorted[0].debutDate).toBe('2020-01-01');
   });
 });

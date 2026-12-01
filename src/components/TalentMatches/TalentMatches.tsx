@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export interface TalentMatchesProps {
   heading: string;
-  /** In roster order (branch, generation, debut), never by any metric. */
+  /** In roster order (branch, generation, debut, roster file), never by any metric. */
   talents: readonly { id: string; name: string; color: string; href: string }[];
 }
 

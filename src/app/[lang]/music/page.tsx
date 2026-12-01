@@ -12,6 +12,7 @@ import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCa
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
@@ -216,7 +217,7 @@ async function MusicCatalog({
     };
   }
   const talentMatches = filter.q?.trim()
-    ? groupTalentsByBranch(filterTalents(roster, { q: filter.q }))
+    ? groupTalentsByBranch(filterTalents(roster, { q: filter.q }), ROSTER_ORDER)
         .flatMap((group) => group.talents)
         .slice(0, TALENT_MATCHES)
         .map((talent) => ({

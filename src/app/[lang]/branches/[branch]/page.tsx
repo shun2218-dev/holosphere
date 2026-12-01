@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { getStreams, getTalents } from '@/db/queries';
 import { BRANCH_PARAM, parseBranchParam } from '@/domain/branch/branch-param';
 import { buildBranchView } from '@/domain/branch/branch-view';
@@ -92,7 +93,7 @@ async function BranchContent({ params }: PageProps) {
   if (!branch) notFound();
 
   const [roster, streams] = await Promise.all([getTalents(), getStreams()]);
-  const view = buildBranchView(roster, streams, branch);
+  const view = buildBranchView(roster, streams, branch, ROSTER_ORDER);
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
   const label = BRANCH_LABELS[branch];
 

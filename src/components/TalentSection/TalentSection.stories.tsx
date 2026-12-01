@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { groupTalentsIntoSections } from '@/domain/talent/talent-directory';
 import type { Talent } from '@/domain/types';
@@ -16,6 +17,7 @@ import { TalentSection } from './TalentSection';
 const { branches, ended } = groupTalentsIntoSections(
   TALENTS,
   new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId)),
+  ROSTER_ORDER,
 );
 const toCards = (talents: readonly Talent[], locale: Locale) =>
   talents.map((talent) => ({
@@ -61,8 +63,8 @@ export const Populated: Story = {
     const links = within(section).getAllByRole('link');
     const hrefs = links.map((link) => link.getAttribute('href'));
     await expect(hrefs).toEqual(cards.map((card) => card.href));
-    // They debuted on the same day, so they are in order of their English names.
-    const sameDay = ['ceres-fauna', 'nanashi-mumei', 'tsukumo-sana'].map(
+    // They debuted on the same day, so they are in the roster file's order.
+    const sameDay = ['tsukumo-sana', 'ceres-fauna', 'nanashi-mumei'].map(
       (id) => `/ja/talents/${id}`,
     );
     await expect(hrefs.filter((href) => href && sameDay.includes(href))).toEqual(sameDay);
@@ -124,8 +126,8 @@ export const NewUnit: Story = {
       await expect(within(link).getByTestId(/^video-art-/)).toBeVisible();
     }
     await expect(last.map((link) => link.getAttribute('href'))).toEqual(
-      // In order of their debut, then their English names.
-      ['achichi-mela', 'sorashina-sopia', 'hyakuto-kyoko', 'suzuna-tsuzuri'].map(
+      // In order of their debut, then the roster file.
+      ['achichi-mela', 'sorashina-sopia', 'suzuna-tsuzuri', 'hyakuto-kyoko'].map(
         (id) => `/ja/talents/${id}`,
       ),
     );

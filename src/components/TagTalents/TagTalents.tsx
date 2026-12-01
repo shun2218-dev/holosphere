@@ -13,7 +13,7 @@ export interface TagTalentItem extends TalentRef {
 }
 
 export interface TagTalentsProps {
-  /** In roster order (debut date), which this keeps. */
+  /** In roster order (debut date, then roster file), which this keeps. */
   talents: readonly TagTalentItem[];
   /** Someone who isn't in the roster hosted too, so a note says they're left out. */
   hasOtherHosts?: boolean;
@@ -25,8 +25,9 @@ export interface TagTalentsProps {
 export const TALENTS_SHOWN = 20;
 
 /**
- * Every talent who has streamed a tag, in debut order. It's **not a ranking**: the counts
- * are only information, and every name looks the same (`docs/OOUI_MODEL.md` §6.1).
+ * Every talent who has streamed a tag, in debut order, then roster file order. It's
+ * **not a ranking**: the counts are only information, and every name looks the same
+ * (`docs/OOUI_MODEL.md` §6.1).
  *
  * `<details>` opens the rest without JavaScript. Its button stays in place and keeps
  * focus, so the next Tab goes to the first new name. While it's closed, Next doesn't

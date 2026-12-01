@@ -1,14 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { buildCollaborationGraph } from '@/domain/graph';
+import { compareByDebut } from '@/domain/talent/talent-directory';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { CollaborationGraph } from './CollaborationGraph';
 
-const graph = buildCollaborationGraph(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams);
+/** In the same order as on the page. */
+const talents = HOLOLIVE_DATASET.talents.toSorted((a, b) => compareByDebut(a, b, ROSTER_ORDER));
+const graph = buildCollaborationGraph(talents, HOLOLIVE_DATASET.streams);
 
 const meta = {
   title: 'Visualizations/CollaborationGraph',
@@ -48,16 +52,22 @@ export const Japanese: Story = {
     // The advanced-settings disclosure shows the localized label.
     await expect(canvas.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
     await expect(canvas.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
+    // Its list ends with the newest unit: by debut, then the roster file.
+    const [jp] = canvasElement.querySelectorAll('fieldset');
+    const names = [...jp.querySelectorAll('label')].map((label) => label.textContent);
+    await expect(names.slice(-4)).toEqual([
+      'Achichi Mela',
+      'Sorashina Sopia',
+      'Suzuna Tsuzuri',
+      'Hyakuto Kyoko',
+    ]);
   },
 };
 
 /** A new talent with no streams is only a dot. Her card shows the unit's long name. */
 export const NewTalentSelected: Story = {
   args: {
-    graph: buildCollaborationGraph(
-      localizeTalentNames(HOLOLIVE_DATASET.talents, 'ja'),
-      HOLOLIVE_DATASET.streams,
-    ),
+    graph: buildCollaborationGraph(localizeTalentNames(talents, 'ja'), HOLOLIVE_DATASET.streams),
     labels: ja.collaborationGraph,
     lang: 'ja',
   },
