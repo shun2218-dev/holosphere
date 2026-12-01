@@ -236,8 +236,8 @@ ${description}`;
  *
  * The prompt always asks for the host and at least one tag, so an empty list isn't
  * a real answer. If we accepted it, the video would be saved as a solo stream or
- * tagged "other" (#349). Trimming here also means that the music checks, which
- * compare exact strings, see the same tags that are saved.
+ * tagged "other" (#349). Trimming here means padding can't hide a tag from the
+ * music checks. They still run before case is normalised (#356).
  */
 function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetadata): string[] {
   const value = record[field];

@@ -1053,7 +1053,8 @@ still succeed. **The schedule must also stay off until the fixes for both #325 a
 production.** Without #325, a run that couldn't read some RSS feeds would still succeed.
 Without #355, a video that keeps getting unusable answers can be tried again on every run,
 with no attempt limit, and the job can still succeed. The test run doesn't have to wait for
-#325 or #355, **but it still waits for #349**. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
+#325 or #355, **but it still waits for #349**. The deployed parameter description doesn't
+mention #355. Follow this guide and `YOUTUBE_API_RULES.md` instead. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
 `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
 `IncrementalIngestScheduleState`. In §8, expect `IncrementalIngestSchedule` and
 `IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that
