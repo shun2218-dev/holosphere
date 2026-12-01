@@ -666,8 +666,8 @@ export function parseChannelFeed(xml: string, channelId: string): string[] {
 /**
  * Limits for reading one feed, including its body (#325). Each try has its own limit,
  * so one that hangs is retried. The total covers all three tries and the waits. If
- * the first two hang, the third still has at least 3 seconds. With about 73 channels,
- * the ingest job could still try them all in about 18 of its 30 minutes, even if every
+ * the first two hang, the third still has at least 3 seconds. With about 77 channels,
+ * the ingest job could still try them all in about 19 of its 30 minutes, even if every
  * feed hung.
  */
 const RSS_TRY_TIMEOUT_MS = 5_000;

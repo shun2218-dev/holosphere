@@ -32,6 +32,10 @@ const HELP = `Compare the roster with a database's talents table. Writes nothing
                     written is different now, nothing is written.
   --help            Show this help.
 
+If a new talent's generation is new too, don't add them until the release that knows
+it is live and nothing uses the old code: it can't read the roster with them in it. To
+roll back that release, undo them first. See the same section of README.md as below.
+
 Steps (for production: --env .env.production --remote, with the owner's approval
 before the first step, and again for step 4):
   1. See every difference:       --env <file>

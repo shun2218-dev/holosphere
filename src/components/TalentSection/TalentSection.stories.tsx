@@ -5,19 +5,35 @@ import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { groupTalentsIntoSections } from '@/domain/talent/talent-directory';
+import type { Talent } from '@/domain/types';
+import type { Locale } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
+import { localizedTalentName } from '@/i18n/talent-name';
 
 import { TalentSection } from './TalentSection';
 
 /** The same people as on the page, in the same order. */
-const { ended } = groupTalentsIntoSections(
+const { branches, ended } = groupTalentsIntoSections(
   TALENTS,
   new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId)),
 );
-const cards = ended.map((talent) => ({
-  talent: { ...talent, name: talent.nameJp ?? talent.name },
-  href: `/ja/talents/${talent.id}`,
-  picture: TALENT_PICTURES.find((picture) => picture.talentId === talent.id),
-}));
+const toCards = (talents: readonly Talent[], locale: Locale) =>
+  talents.map((talent) => ({
+    talent: {
+      id: talent.id,
+      name: localizedTalentName(talent, locale),
+      generation: localizedGenerationLabel(talent.generation, locale),
+      color: talent.color,
+    },
+    href: `/${locale}/talents/${talent.id}`,
+    picture: TALENT_PICTURES.find((picture) => picture.talentId === talent.id),
+  }));
+const cards = toCards(ended, 'ja');
+
+/** The end of JP: FLOW GLOW, then ASOBI★MAWARI-TAI!, who have no pictures yet. */
+const newest = branches[0].talents.filter(({ generation }) =>
+  ['flowglow', 'asobimawaritai'].includes(generation),
+);
 
 const meta = {
   title: 'Talents/TalentSection',
@@ -70,6 +86,40 @@ export const OnePerson: Story = {
     const canvas = within(canvasElement);
     const card = canvas.getByRole('link');
     await expect(card.offsetWidth).toBeLessThan(canvas.getByRole('region').offsetWidth / 2);
+  },
+};
+
+/** New talents without pictures, after the unit before them. */
+export const NewUnit: Story = {
+  args: {
+    id: 'branch-JP',
+    heading: 'JP',
+    count: `${newest.length}人`,
+    cards: toCards(newest, 'ja'),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText('アソビ★まわり隊！')).toHaveLength(4);
+    await expect(canvas.getAllByTestId('talent-colour-panel')).toHaveLength(4);
+    const last = canvas.getAllByRole('link').slice(-4);
+    await expect(last.map((link) => link.getAttribute('href'))).toEqual(
+      // In order of their debut, then their English names.
+      ['achichi-mela', 'sorashina-sopia', 'hyakuto-kyoko', 'suzuna-tsuzuri'].map(
+        (id) => `/ja/talents/${id}`,
+      ),
+    );
+  },
+};
+
+/** The same unit in English, as wide as on the narrowest phone: nothing is cut off. */
+export const NewUnitOnAPhone: Story = {
+  parameters: { layout: 'fullscreen' },
+  globals: { viewport: { value: 'mobile1' } },
+  args: { ...NewUnit.args, count: `${newest.length} talents`, cards: toCards(newest, 'en') },
+  play: async ({ canvasElement }) => {
+    for (const link of within(canvasElement).getAllByRole('link')) {
+      await expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth);
+    }
   },
 };
 

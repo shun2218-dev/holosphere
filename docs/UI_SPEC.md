@@ -111,6 +111,11 @@ lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
 (`talentNameColor`). The rest of the page keeps the site's colours. Inside each
 section, the order is branch, generation, debut, then name. It is never a ranking.
 
+**Generation names.** Show them with `localizedGenerationLabel`. They're the same in
+both languages, except for アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English), as on the
+official sites. On a card, the name can break after 「★」. In a branch's list, it goes
+on its own line if it doesn't fit.
+
 **Graduated or ended activities.** These people are in one section after the
 branches, with the same order and cards. Each branch's number counts only the people
 in its own section. The filters also count the last section. A section with nobody

@@ -12,9 +12,10 @@ import { getStreams, getTalents } from '@/db/queries';
 import { BRANCH_PARAM, parseBranchParam } from '@/domain/branch/branch-param';
 import { buildBranchView } from '@/domain/branch/branch-view';
 import { talentPath, talentsHref } from '@/domain/talent/talent-url';
-import { BRANCH_LABELS, BRANCHES, GENERATION_LABELS } from '@/domain/types';
+import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, LOCALES, localeAlternates } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import { formatMinutes } from '@/utils/format';
@@ -135,7 +136,7 @@ async function BranchContent({ params }: PageProps) {
               {view.members.map((member) => {
                 const talent = talentsById.get(member.talentId);
                 return (
-                  <li key={member.talentId} className="flex items-center gap-2">
+                  <li key={member.talentId} className="flex flex-wrap items-center gap-x-2">
                     <TalentChip
                       size="sm"
                       className="flex-1"
@@ -147,8 +148,8 @@ async function BranchContent({ params }: PageProps) {
                         talentPath(locale, member.talentId),
                       )}
                     />
-                    <span className="shrink-0 text-xs text-muted">
-                      {GENERATION_LABELS[member.generation]}
+                    <span className="ml-auto shrink-0 text-xs text-muted">
+                      {localizedGenerationLabel(member.generation, locale)}
                     </span>
                   </li>
                 );

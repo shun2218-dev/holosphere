@@ -95,6 +95,7 @@ describe('urlFromEnvFile', () => {
     ['a quote inside the same quotes', "POSTGRES_URL='postgres://admin:73'91/hunter#x@h.invalid'"],
     ["'# inside single quotes", `POSTGRES_URL='${CUT}'#x@h.invalid/app'`],
     ['the last of two values', `POSTGRES_URL=${CUT}\nPOSTGRES_URL=${FULL}`],
+    ['a value after a line with another "#"', `OTHER="a#b"\nPOSTGRES_URL=${FULL}`],
   ])('stops when a "#" cuts %s, without showing any of it', (_, text) => {
     expect(() => read(text)).toThrow(/^POSTGRES_URL in .* is cut off at a "#"\. .*quotes.*URL-enc/);
     expect(() => read(text)).not.toThrow(/postgres:|admin|7391|hunter|invalid|note/);

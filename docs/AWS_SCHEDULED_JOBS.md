@@ -1325,7 +1325,7 @@ comes from reading `seed-historical.ts --all`, not from a run:
   fail. Most failures are tried again on the next run. It doesn't refresh the site's
   cache.
 - **YouTube quota:** for each channel, 1 unit, plus 1 for every 50 uploads, plus 1 for
-  every 50 missing videos (each rounded up), before retries. With about 73 channels and
+  every 50 missing videos (each rounded up), before retries. With about 77 channels and
   90,000 videos (the repository's own estimates), that is **about 2,000 units, plus the
   missing videos**. Uploads that were never saved add more. If metrics uses the same
   Google Cloud project, its 3,600 or so units a day count toward the same 10,000. So

@@ -16,6 +16,26 @@ test.describe('Branch view', () => {
     await expect(page.getByTestId('branch-members')).toBeVisible();
   });
 
+  for (const [lang, unit] of [
+    ['ja', 'アソビ★まわり隊！'],
+    ['en', 'ASOBI★MAWARI-TAI!'],
+  ]) {
+    test(`/${lang}/branches/jp fits a 320px screen, with the longest unit name`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(`/${lang}/branches/jp`);
+      const rows = page.getByTestId('branch-members').locator('li');
+      await expect(rows.first()).toBeVisible();
+      // CI seeds everyone. Elsewhere, this unit may not be in the database.
+      if (process.env.CI) await expect(rows.filter({ hasText: unit })).toHaveCount(4);
+      const tooWide = await rows.evaluateAll((all) =>
+        all.filter((row) => row.scrollWidth > row.clientWidth).map((row) => row.textContent),
+      );
+      expect(tooWide).toEqual([]);
+    });
+  }
+
   test('leads back to the roster', async ({ page }) => {
     await page.goto('/en/branches/jp');
     await expect(page.getByTestId('back-to-talents')).toHaveAttribute('href', '/en/talents');

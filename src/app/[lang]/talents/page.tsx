@@ -28,6 +28,7 @@ import {
 } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, type Talent } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
@@ -268,7 +269,7 @@ async function TalentDirectory({
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: talent.generation,
+      generation: localizedGenerationLabel(talent.generation, locale),
       color: talent.color,
     },
     href: talentPath(locale, talent.id),

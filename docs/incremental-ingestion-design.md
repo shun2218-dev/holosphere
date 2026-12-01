@@ -2,6 +2,8 @@
 
 _Status: proposal · Author: ingestion investigation · Date: 2026-06-11_
 
+> The channel counts below (73) are from that time. The roster now has 77 (#331).
+
 > **Resolved:** the project is on the **Vercel Hobby** plan. Vercel Cron on
 > Hobby runs **at most once per day**, which cannot meet the ~20-min cadence in
 > R1. The scheduler is therefore **GitHub Actions cron** (no alternative). The

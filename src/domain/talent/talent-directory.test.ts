@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
 
-import { BRANCHES, type GenerationId, type Talent } from '../types';
+import { BRANCHES, GENERATIONS, type GenerationId, type Talent } from '../types';
 import {
   branchCounts,
   branchOf,
@@ -39,6 +39,11 @@ describe('branchOf', () => {
     expect(branchOf({ generation: 'regloss' })).toBe('JP');
     expect(branchOf({ generation: 'en_promise' })).toBe('EN');
     expect(branchOf({ generation: 'id_gen2' })).toBe('ID');
+  });
+
+  it('puts ASOBI★MAWARI-TAI! in JP, right after FLOW GLOW', () => {
+    expect(branchOf({ generation: 'asobimawaritai' })).toBe('JP');
+    expect(GENERATIONS.indexOf('asobimawaritai')).toBe(GENERATIONS.indexOf('flowglow') + 1);
   });
 });
 
@@ -155,8 +160,8 @@ describe('groupTalentsIntoSections', () => {
       return [...branches.flatMap((group) => group.talents), ...ended];
     };
 
-    it('shows all 74 people exactly once', () => {
-      expect(shown(TALENTS)).toHaveLength(74);
+    it('shows all 78 people exactly once', () => {
+      expect(shown(TALENTS)).toHaveLength(78);
       expect(ids(shown(TALENTS)).sort()).toEqual(ids(TALENTS).sort());
       expect(new Set(ids(groupTalentsIntoSections(TALENTS, endedIds).ended))).toEqual(endedIds);
     });

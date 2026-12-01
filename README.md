@@ -178,7 +178,7 @@ instance for the ingestion pipeline. A single `docker compose up -d` starts both
 ```bash
 docker compose up -d     # start Postgres (:5432) and n8n (:5678)
 npm run db:migrate       # apply the schema
-npm run db:seed          # load the fixture (74 talents / 15 streams)
+npm run db:seed          # load the fixture (78 talents / 15 streams)
 npm run dev
 ```
 
@@ -249,11 +249,40 @@ run ingestion to refresh colours.** Without a new deployment:
   an open tab until it's reloaded.
 
 A new deployment with a new build starts with empty server caches, so it shows the
-change straight away. The order isn't important for safety: the site never reads the
-roster file, and either order works with the old or new colours. **If you're also
-releasing, update the database just before merging the release PR**, so the new build
-reads the new colours. The old site may show them before then. If you update it
-after the release, wait, or redeploy with a new build.
+change straight away. For colours and names, the order isn't important for safety: the
+site shows the database's, and either order works with the old or new ones. (Only the
+name tags that `/tags` leaves out come from the roster file, so those change with the
+release.) **If you're also releasing, update them just before merging the release PR**, so
+the new build reads the new ones. The old site may show them before then. If you
+update them after the release, wait, or redeploy with a new build. The same goes for
+new talents, unless their generation is new.
+
+**New talents in a new generation: add them only after the release.** If any talent in
+the database has a generation that the code doesn't know, its pages show the error
+page as soon as they need to read the roster again, for everyone and not only the new
+talents. Most still answer 200, so check what the page shows, not only its status.
+A build of that code fails too. The order is:
+
+1. Apply the migration that adds the generation, before merging the release PR. The
+   old code works with it, as long as no talent uses it. Update colours and names now
+   too, without `--insert`.
+2. Merge. When the new version is live, check it. It works without the new talents.
+   Wait until no pages or builds use the old code with this database: check for traffic
+   to its deployment (its own URL still works), and for builds of other branches.
+3. Run the dry run and `--insert` for the new talents, and save the undo SQL.
+   `copy-local-to-prod.ts` would add them too, so **don't run it before this step**.
+   From now on, a build of any branch without the new generation fails if it uses this
+   database. Merge this change into an old branch before you push it.
+4. To show them straight away, redeploy the **new** version with a new build.
+   Otherwise, wait. A new talent's page that was opened too early can stay "not found"
+   for as long as the old data does.
+
+**To roll back to a version that doesn't know the generation, run the undo SQL for the
+new talents first**, check that they're gone, then roll back. Do this even if pages
+still work, because the old version's caches can hide the problem for a while. If any
+row points at them, such as their videos, the undo stops. Then don't roll back to that
+version: fix the problem in a new release. Leave the generation in the
+enum, which is harmless. Postgres can't remove just one value.
 
 **Update your local database too** (`--env .env.local`, with the same choices).
 For talents already in production, `copy-local-to-prod.ts` overwrites every column
@@ -317,7 +346,7 @@ This section describes the GitHub Actions setup. When its schedule is on, new
 finished streams are picked up automatically by a **GitHub Actions scheduler**
 ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
 every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
-`/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
+`/api/ingestion/poll` for each of the ~77 rostered channels, **sequentially**
 (parallel polls would stampede the Vercel Hobby function limits and the Postgres
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
 validate → upsert → cache revalidation — happens server-side in the poll
