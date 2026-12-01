@@ -1,3 +1,5 @@
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { VideoDetails } from '@/ingestion/youtube';
@@ -17,6 +19,16 @@ const h = vi.hoisted(() => {
     failureRows: [] as Array<{ videoId: string; attempts: number }>,
     failureUpserts: [] as Array<{ values: Record<string, unknown>; set: Record<string, unknown> }>,
     failureDeletes: 0,
+    /** Errors for the next marker writes and deletes to fail with. */
+    insertError: null as Error | null,
+    deleteError: null as Error | null,
+    /** What happened, in order: Gemini calls, marker writes and stream saves. */
+    log: [] as string[],
+  };
+
+  /** Turns a Drizzle condition into SQL and its values. Set once the imports are done. */
+  const sqlTools = {
+    render: (_query: unknown): { sql: string; params: unknown[] } => ({ sql: '', params: [] }),
   };
 
   // Drizzle tables expose their SQL name via the global `drizzle:Name` symbol,
@@ -38,20 +50,41 @@ const h = vi.hoisted(() => {
               Promise.resolve(state.rosterRows).then(onOk, onErr),
           };
         }
-        const rows = name === 'streams' ? () => state.existingRows : () => state.failureRows;
-        return { where: () => Promise.resolve(rows()) };
+        return {
+          where: (condition: unknown) => {
+            const ids = sqlTools.render(condition).params;
+            return Promise.resolve(
+              name === 'streams'
+                ? state.existingRows.filter((row) => ids.includes(row.id))
+                : state.failureRows
+                    .filter((row) => ids.includes(row.videoId))
+                    .map((row) => ({ ...row })),
+            );
+          },
+        };
       },
     }),
     insert: () => ({
       values: (values: Record<string, unknown>) => ({
         onConflictDoUpdate: (config: { set: Record<string, unknown> }) => {
+          if (state.insertError) return Promise.reject(state.insertError);
           state.failureUpserts.push({ values, set: config.set });
+          // Keep the count between polls, as the real table does.
+          const videoId = String(values.videoId);
+          state.log.push(`mark:${videoId}`);
+          const row = state.failureRows.find((r) => r.videoId === videoId);
+          if (row) row.attempts += 1;
+          else state.failureRows.push({ videoId, attempts: 1 });
           return Promise.resolve();
         },
       }),
     }),
     delete: () => ({
-      where: () => {
+      where: (condition: unknown) => {
+        if (state.deleteError) return Promise.reject(state.deleteError);
+        const [videoId] = sqlTools.render(condition).params;
+        state.log.push(`clear:${videoId}`);
+        state.failureRows = state.failureRows.filter((row) => row.videoId !== videoId);
         state.failureDeletes += 1;
         return Promise.resolve();
       },
@@ -60,6 +93,7 @@ const h = vi.hoisted(() => {
 
   return {
     state,
+    sqlTools,
     db,
     ingestStream: vi.fn(),
     revalidateTag: vi.fn(),
@@ -78,10 +112,14 @@ vi.mock('@/ingestion/youtube', () => ({
 }));
 vi.mock('@/ingestion/extract', () => ({ extractStreamMetadata: h.extract }));
 
-import { QUARANTINE_AFTER_ATTEMPTS } from '@/ingestion/quarantine';
+import { ANSWER_CHECK_VIDEO } from '@/ingestion/answer-check';
+import { QUARANTINE_AFTER_ATTEMPTS, UnusableAnswerError } from '@/ingestion/quarantine';
 import { HttpError } from '@/ingestion/retry';
 
 import { POST } from './route';
+
+const dialect = new PgDialect();
+h.sqlTools.render = (query) => dialect.sqlToQuery(query as SQL);
 
 const KEY = 'super-secret-ingest-key';
 const CHANNEL = 'UCdn5BQ06XqgXoAxIhbqw5Rg';
@@ -118,6 +156,9 @@ beforeEach(() => {
   h.state.failureRows = [];
   h.state.failureUpserts = [];
   h.state.failureDeletes = 0;
+  h.state.insertError = null;
+  h.state.deleteError = null;
+  h.state.log = [];
 
   h.fetchDetails.mockImplementation(async (ids: string[]) => ({
     videos: ids.map(makeVideo),
@@ -429,18 +470,31 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
     expect(h.state.failureUpserts).toHaveLength(0);
   });
 
-  // An unusable answer, such as one with an empty list (#355).
-  it('counts a plain Error, but does NOT record a marker for it', async () => {
+  it('records a marker for an unusable answer (#355)', async () => {
     h.fetchRss.mockResolvedValue(['vid-unusable']);
-    h.extract.mockRejectedValue(new Error('Gemini\'s answer has no usable "tags"'));
+    h.extract.mockRejectedValue(new UnusableAnswerError('Gemini\'s answer has no usable "tags"'));
 
     const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
 
-    expect(summary.geminiFailed).toBe(1);
-    expect(summary.quotaExhausted).toBe(0);
-    expect(summary.ingested).toBe(0);
-    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(summary).toMatchObject({ geminiFailed: 1, quotaExhausted: 0, ingested: 0 });
+    expect(h.state.failureUpserts).toHaveLength(1);
+    expect(h.state.failureUpserts[0].values).toMatchObject({
+      videoId: 'vid-unusable',
+      reason: 'Gemini\'s answer has no usable "tags"',
+    });
     expect(h.ingestStream).not.toHaveBeenCalled();
+  });
+
+  // It may be a bug in our own code.
+  it('counts any other error, but does NOT record a marker for it or run the check', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1']);
+    h.extract.mockRejectedValue(new TypeError('our own bug'));
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary).toMatchObject({ geminiFailed: 1, answerCheck: 'not-needed' });
+    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(h.extract).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the marker alone when there was none and ingestion succeeds', async () => {
@@ -450,5 +504,358 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
 
     expect(summary.ingested).toBe(1);
     expect(h.state.failureDeletes).toBe(0);
+  });
+});
+
+describe('POST /api/ingestion/poll — answer check (#355)', () => {
+  const EMPTY = () => new HttpError(422, 'Gemini returned no text content');
+  const UNUSABLE = () => new UnusableAnswerError("Gemini's answer is not valid JSON");
+  const CHECK = 'check';
+
+  /** Answer each call with the error for that video (or the check), if there is one. */
+  function setGemini(errorFor: (id: string) => Error | undefined): void {
+    h.extract.mockImplementation(async (input: VideoDetails) => {
+      const id = (input as unknown) === ANSWER_CHECK_VIDEO ? CHECK : input.id;
+      h.state.log.push(`gemini:${id}`);
+      const error = errorFor(id);
+      if (error) throw error;
+      return { participantIds: ['flare'], tags: ['game'] };
+    });
+  }
+
+  const poll = async () => {
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+    expect(res.status).toBe(200);
+    return res.json();
+  };
+  const ids = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) => `${prefix}-${i + 1}`);
+  const mark = (videoIds: string[], attempts = 1) => {
+    h.state.failureRows = videoIds.map((videoId) => ({ videoId, attempts }));
+  };
+  /** Which videos (or the check) were sent to Gemini, in order. */
+  const sent = () =>
+    h.state.log.filter((entry) => entry.startsWith('gemini:')).map((entry) => entry.slice(7));
+  const countOf = (entry: string) => h.state.log.filter((logged) => logged === entry).length;
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Saved streams stay saved between polls.
+    h.ingestStream.mockImplementation(async (stream: { id: string }) => {
+      h.state.log.push(`save:${stream.id}`);
+      h.state.existingRows.push({ id: stream.id });
+    });
+    setGemini(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe('the limit for one video', () => {
+    it.each<[string, (poll: number) => Error]>([
+      ['unusable answers', UNUSABLE],
+      ['a mix of empty and unusable answers', (n) => (n % 2 === 0 ? EMPTY() : UNUSABLE())],
+    ])('tries a bad video in 5 polls at most, with %s', async (_case, errorOn) => {
+      h.fetchRss.mockResolvedValue(['vid-bad']);
+      for (let n = 1; n <= 5; n += 1) {
+        setGemini((id) => (id === CHECK ? undefined : errorOn(n)));
+        expect(await poll()).toMatchObject({ geminiFailed: 1, answerCheck: 'ok' });
+        expect(h.state.failureRows).toEqual([{ videoId: 'vid-bad', attempts: n }]);
+      }
+      expect(countOf('gemini:vid-bad')).toBe(5);
+      expect(countOf('gemini:check')).toBeLessThanOrEqual(5);
+
+      h.extract.mockClear();
+      h.fetchDetails.mockClear();
+      expect(await poll()).toMatchObject({
+        skippedQuarantined: 1,
+        geminiFailed: 0,
+        answerCheck: 'not-needed',
+      });
+      expect(h.extract).not.toHaveBeenCalled();
+      expect(h.fetchDetails).not.toHaveBeenCalled();
+    });
+
+    it('includes markers from before #355', async () => {
+      h.fetchRss.mockResolvedValue(['vid-bad']);
+      mark(['vid-bad'], 4);
+      setGemini((id) => (id === CHECK ? undefined : UNUSABLE()));
+
+      await poll();
+      expect(await poll()).toMatchObject({ skippedQuarantined: 1 });
+      expect(countOf('gemini:vid-bad')).toBe(1);
+    });
+  });
+
+  it.each([
+    ['empty', EMPTY],
+    ['unusable', UNUSABLE],
+  ])('keeps a good video while every answer is %s, then saves it', async (_case, error) => {
+    h.fetchRss.mockResolvedValue(['vid-good']);
+    setGemini(error);
+    for (let n = 0; n < 85; n += 1) {
+      expect(await poll()).toMatchObject({ answerCheck: 'failed', skippedQuarantined: 0 });
+    }
+    expect(countOf('gemini:vid-good')).toBe(1);
+    expect(countOf('gemini:check')).toBe(85);
+    expect(h.state.failureRows).toEqual([{ videoId: 'vid-good', attempts: 1 }]);
+
+    setGemini(() => undefined);
+    expect(await poll()).toMatchObject({ answerCheck: 'ok', ingested: 1, deferred: 0 });
+    expect(h.state.failureRows).toEqual([]);
+  });
+
+  it('stops at one new bad video if the check fails, and leaves the rest', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2', 'vid-marked']);
+    mark(['vid-marked']);
+    setGemini(UNUSABLE);
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'failed',
+      geminiFailed: 1,
+      processed: 3,
+      deferred: 2,
+    });
+    expect(sent()).toEqual(['vid-1', CHECK]);
+  });
+
+  it('keeps going after a bad video if the check passes', async () => {
+    h.fetchRss.mockResolvedValue(['vid-bad', 'vid-2', 'vid-3']);
+    setGemini((id) => (id === 'vid-bad' ? UNUSABLE() : undefined));
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'ok',
+      geminiFailed: 1,
+      ingested: 2,
+      deferred: 0,
+    });
+  });
+
+  it('retries nothing if the check fails, whatever the reason, and still refreshes the cache', async () => {
+    h.fetchRss.mockResolvedValue(['vid-marked-1', 'vid-marked-2', 'vid-new']);
+    mark(['vid-marked-1', 'vid-marked-2']);
+    setGemini((id) => (id === CHECK ? new TypeError('fetch failed') : undefined));
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'failed',
+      geminiFailed: 0,
+      ingestedIds: ['vid-new'],
+      deferred: 2,
+    });
+    expect(sent()).toEqual(['vid-new', CHECK]);
+    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(h.revalidateTag).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds what it left to the videos over the cap', async () => {
+    h.fetchRss.mockResolvedValue(ids('vid', 15));
+    setGemini(UNUSABLE);
+
+    // 3 over the cap, and 11 after the first video.
+    expect(await poll()).toMatchObject({ deferred: 14, geminiFailed: 1 });
+  });
+
+  it('saves the marker before the check, and reuses the result of one check', async () => {
+    h.fetchRss.mockResolvedValue(['vid-bad-1', 'vid-bad-2', 'vid-marked-1', 'vid-marked-2']);
+    mark(['vid-marked-1', 'vid-marked-2']);
+    setGemini((id) =>
+      id === 'vid-bad-1' || id === 'vid-bad-2' || id === 'vid-marked-1' ? UNUSABLE() : undefined,
+    );
+
+    expect(await poll()).toMatchObject({ answerCheck: 'ok', geminiFailed: 3, ingested: 1 });
+    expect(h.state.log).toEqual([
+      'gemini:vid-bad-1',
+      'mark:vid-bad-1',
+      'gemini:check',
+      'gemini:vid-bad-2',
+      'mark:vid-bad-2',
+      'gemini:vid-marked-1',
+      'mark:vid-marked-1',
+      'gemini:vid-marked-2',
+      'save:vid-marked-2',
+      'clear:vid-marked-2',
+    ]);
+  });
+
+  it('gives the check the same host, roster, key and model as real videos', async () => {
+    vi.stubEnv('GEMINI_MODEL', 'some-model');
+    h.fetchRss.mockResolvedValue(['vid-marked']);
+    mark(['vid-marked']);
+
+    await poll();
+
+    const [check, video] = h.extract.mock.calls;
+    expect(check[0]).toBe(ANSWER_CHECK_VIDEO);
+    expect(check.slice(1)).toEqual(video.slice(1));
+    expect(check[3]).toEqual({ apiKey: 'gm-key', model: 'some-model' });
+  });
+
+  it('needs no check for new videos that succeed', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    expect(await poll()).toMatchObject({ answerCheck: 'not-needed', ingested: 2 });
+    expect(sent()).toEqual(['vid-1', 'vid-2']);
+  });
+
+  it('needs no check for unfinished videos, even if they have markers', async () => {
+    h.fetchRss.mockResolvedValue(['vid-live', 'vid-upcoming']);
+    mark(['vid-live', 'vid-upcoming']);
+    h.fetchDetails.mockResolvedValue({
+      videos: [
+        { ...makeVideo('vid-live'), durationMin: 0 },
+        { ...makeVideo('vid-upcoming'), startedAt: '' },
+      ],
+      failedCount: 0,
+    });
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'not-needed',
+      skippedNotFinished: 2,
+      deferred: 0,
+    });
+    expect(h.extract).not.toHaveBeenCalled();
+  });
+
+  it('counts unfinished videos as unfinished, not deferred, when it stops', async () => {
+    h.fetchRss.mockResolvedValue(['vid-bad', 'vid-live', 'vid-3']);
+    h.fetchDetails.mockResolvedValue({
+      videos: [
+        makeVideo('vid-bad'),
+        { ...makeVideo('vid-live'), durationMin: 0 },
+        makeVideo('vid-3'),
+      ],
+      failedCount: 0,
+    });
+    setGemini(UNUSABLE);
+
+    expect(await poll()).toMatchObject({ skippedNotFinished: 1, deferred: 1 });
+  });
+
+  it('needs no check after a transport failure on a first try, and keeps going', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    setGemini((id) => (id === 'vid-1' ? new HttpError(503, 'Gemini HTTP 503') : undefined));
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'not-needed',
+      geminiFailed: 1,
+      ingested: 1,
+      deferred: 0,
+    });
+    expect(sent()).toEqual(['vid-1', 'vid-2']);
+    expect(h.state.failureUpserts).toHaveLength(0);
+  });
+
+  it('stops without a check if a marker cannot be saved', async () => {
+    h.fetchRss.mockResolvedValue(['vid-bad', 'vid-2', 'vid-3']);
+    h.state.insertError = new Error('connection lost');
+    setGemini((id) => (id === 'vid-bad' ? UNUSABLE() : undefined));
+
+    expect(await poll()).toMatchObject({
+      dbFailed: 1,
+      geminiFailed: 1,
+      answerCheck: 'not-needed',
+      deferred: 2,
+    });
+    expect(sent()).toEqual(['vid-bad']);
+  });
+
+  it('also stops if the marker of a retried video cannot be saved, though the check passed', async () => {
+    h.fetchRss.mockResolvedValue(['vid-marked-1', 'vid-marked-2']);
+    mark(['vid-marked-1', 'vid-marked-2']);
+    h.state.insertError = new Error('connection lost');
+    setGemini((id) => (id === CHECK ? undefined : UNUSABLE()));
+
+    expect(await poll()).toMatchObject({ dbFailed: 1, answerCheck: 'ok', deferred: 1 });
+    expect(sent()).toEqual([CHECK, 'vid-marked-1']);
+  });
+
+  it('removes NUL from the saved reason, and lets the database add 1', async () => {
+    h.fetchRss.mockResolvedValue(['vid-bad']);
+    setGemini((id) => (id === CHECK ? undefined : new HttpError(422, 'Gemini \0HTTP 422 \0body')));
+
+    await poll();
+
+    const [{ values, set }] = h.state.failureUpserts;
+    expect(values.reason).toBe('Gemini HTTP 422 body');
+    expect(set.reason).toBe('Gemini HTTP 422 body');
+    expect(dialect.sqlToQuery(set.attempts as SQL)).toMatchObject({
+      sql: '"ingestion_failures"."attempts" + 1',
+      params: [],
+    });
+  });
+
+  it('puts new videos first when it picks 12, and again after videos.list', async () => {
+    const marked = ids('marked', 12);
+    const fresh = ids('new', 3);
+    h.fetchRss.mockResolvedValue([...marked, ...fresh]);
+    mark(marked);
+    h.fetchDetails.mockImplementation(async (wanted: string[]) => ({
+      videos: [...wanted].reverse().map(makeVideo),
+      failedCount: 0,
+    }));
+
+    expect(await poll()).toMatchObject({ ingested: 12, deferred: 3 });
+
+    expect(h.fetchDetails.mock.calls[0]?.[0]).toEqual([...fresh, ...marked.slice(0, 9)]);
+    expect(sent()).toEqual([...fresh.toReversed(), CHECK, ...marked.slice(0, 9).toReversed()]);
+  });
+
+  it('reports a hard quota limit in the check, but not as a failed video', async () => {
+    h.fetchRss.mockResolvedValue(['vid-marked']);
+    mark(['vid-marked'], 2);
+    setGemini(() => new HttpError(429, 'Gemini HTTP 429', undefined, 'billing-depleted'));
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'failed',
+      quotaExhausted: 1,
+      quotaReason: 'billing-depleted',
+      geminiFailed: 0,
+      deferred: 1,
+    });
+    expect(h.state.failureRows).toEqual([{ videoId: 'vid-marked', attempts: 2 }]);
+    expect(h.state.failureUpserts).toHaveLength(0);
+  });
+
+  it('keeps the marker if the stream cannot be saved', async () => {
+    h.fetchRss.mockResolvedValue(['vid-marked']);
+    mark(['vid-marked'], 2);
+    h.ingestStream.mockRejectedValue(new Error('connection lost'));
+
+    expect(await poll()).toMatchObject({ dbFailed: 1, ingested: 0, answerCheck: 'ok' });
+    expect(h.state.failureRows).toEqual([{ videoId: 'vid-marked', attempts: 2 }]);
+    expect(h.state.failureDeletes).toBe(0);
+  });
+
+  it('skips a saved video even if its marker could not be cleared', async () => {
+    h.fetchRss.mockResolvedValue(['vid-marked']);
+    mark(['vid-marked'], 4);
+    h.state.deleteError = new Error('connection lost');
+
+    expect(await poll()).toMatchObject({ ingested: 1 });
+    expect(h.state.failureRows).toHaveLength(1);
+
+    h.extract.mockClear();
+    expect(await poll()).toMatchObject({
+      skippedExisting: 1,
+      skippedQuarantined: 0,
+      answerCheck: 'not-needed',
+    });
+    expect(h.extract).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, string[]]>([
+    ['an empty feed', []],
+    ['only saved videos', ['vid-saved']],
+    ['only quarantined videos', ['vid-quarantined']],
+    ['videos whose details could not be fetched', ['vid-unknown']],
+  ])('includes answerCheck in the response for %s', async (_case, feed) => {
+    h.fetchRss.mockResolvedValue(feed);
+    h.state.existingRows = [{ id: 'vid-saved' }];
+    mark(['vid-quarantined'], 5);
+    h.fetchDetails.mockResolvedValue({ videos: [], failedCount: 1 });
+
+    expect((await poll()).answerCheck).toBe('not-needed');
+    expect(h.extract).not.toHaveBeenCalled();
   });
 });

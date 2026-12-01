@@ -9,7 +9,7 @@
 # Do NOT run the polls in parallel: that would overload the Vercel Hobby
 # functions and the Postgres connection pool.
 #
-# Six checks are stricter than the workflow's. The run fails if the channel list
+# Eight checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
 # have been polled. The workflow stops there if a successful response is empty or
@@ -27,7 +27,7 @@
 # MAX_HTTP_FAILED, and the feed rule below can also fail the run. The workflow
 # allows up to four failed polls of any kind.
 #
-# The last two are about the RSS feeds (#325), and have no limit to change:
+# Two are about the RSS feeds (#325), and have no limit to change:
 # - Every feed the site tries to read must be readable. A marked error must also
 #   say that the feed isn't why it failed ("feed": "not-read"), or it counts as a
 #   feed failure. "not-read" errors only count toward MAX_HTTP_FAILED. A
@@ -38,6 +38,18 @@
 # - At least one feed must have videos. Feeds that weren't read never count, so a
 #   run can't pass when the polls that worked found none. One empty feed is fine.
 #   So is a run with nothing new: those feeds still have videos (already saved).
+#
+# The last two are about Gemini's answers (#355), and have no limit to change either:
+# - No answer check may fail. The site sends a fixed, invented video to Gemini before
+#   it retries a video that failed, and after a blocked, empty or unusable answer. If
+#   that check fails for any reason, the site can't tell whether it's safe to go on,
+#   so it stops and leaves the channel's other videos for later. A successful
+#   response must say "answerCheck": "not-needed", "ok" or "failed", or it's
+#   malformed. Site versions from before #355 don't send it, so this script
+#   fails with them, but it still polls every channel.
+# - Two or more videos can't fail in a run where no video got a usable answer, even
+#   if every check passed. `invalid` videos did get one. Two is the smallest number
+#   that can't be just one bad video. MAX_GEMINI_FAILED is a separate limit.
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
@@ -138,6 +150,7 @@ while IFS= read -r channel_id; do
     if length == 1 and (.[0] | type == "object" and .feed == "ok"
       and ([.candidates, .ingested, .skippedExisting, .deferred, .skippedNotFinished, .youtubeFailed, .geminiFailed,
             .invalid, .dbFailed, (.skippedQuarantined // 0), (.quotaExhausted // 0)] | all(count))
+      and (.answerCheck | . == "not-needed" or . == "ok" or . == "failed")
       and (.ingestedIds | type == "array" and all(type == "string")))
     then .[0] else error("bad shape") end
   ' <<<"${response}" 2>/dev/null); then
@@ -146,7 +159,7 @@ while IFS= read -r channel_id; do
     continue
   fi
 
-  echo "${channel_id}: $(jq -c '{candidates, ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
+  echo "${channel_id}: $(jq -c '{candidates, ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed, answerCheck}' <<<"${summary}")"
   summaries=$(jq -c --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
 done <<<"${channel_ids}"
 
@@ -167,7 +180,8 @@ agg=$(jq -c '
     quotaReason: ([.[].quotaReason // empty]
                   | (map(select(. != "unknown")) + .) | first // null),
     invalid: total(.invalid),
-    dbFailed: total(.dbFailed)
+    dbFailed: total(.dbFailed),
+    answerChecksFailed: (map(select(.answerCheck == "failed")) | length)
   }' <<<"${summaries}")
 echo "Aggregate: ${agg}"
 echo "HTTP-failed channel polls: ${http_failed} / ${count}"
@@ -184,6 +198,8 @@ youtube_failed=$(jq -r '.youtubeFailed' <<<"${agg}")
 gemini_failed=$(jq -r '.geminiFailed' <<<"${agg}")
 quota_exhausted=$(jq -r '.quotaExhausted' <<<"${agg}")
 db_failed=$(jq -r '.dbFailed' <<<"${agg}")
+answer_checks_failed=$(jq -r '.answerChecksFailed' <<<"${agg}")
+usable_answers=$(jq -r '.ingested + .invalid' <<<"${agg}")
 
 fail=0
 if (( youtube_failed >= MAX_YOUTUBE_FAILED )); then
@@ -228,6 +244,14 @@ if (( feed_failed > 0 )); then
 fi
 if (( candidates == 0 )); then
   error "no RSS feed had any videos (feeds read: $(jq 'length' <<<"${summaries}") of ${count}); the feed format may have changed"
+  fail=1
+fi
+if (( answer_checks_failed > 0 )); then
+  error "${answer_checks_failed} Gemini answer check(s) failed, so those channels made no more tries; check the site's logs for the cause, such as a changed answer format, a quota or a network error"
+  fail=1
+fi
+if (( gemini_failed >= 2 && usable_answers == 0 )); then
+  error "no video got a usable answer from Gemini, and ${gemini_failed} failed; check the site's logs for the cause"
   fail=1
 fi
 if (( malformed > 0 )); then

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
+import * as music from '@/domain/video/music';
 
 import { buildStreamCandidate } from './candidate';
 import {
@@ -11,7 +12,7 @@ import {
   parseExtractedMetadata,
   resolveGeminiModel,
 } from './extract';
-import { isExtractionContentFailure } from './quarantine';
+import { isExtractionContentFailure, UnusableAnswerError } from './quarantine';
 import { HttpError } from './retry';
 
 const roster = new Map([
@@ -444,37 +445,180 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
 
     const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
 
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toContain(`finishReason: ${finishReason ?? 'none'}`);
-    // Handled like broken JSON: one request, and it doesn't count toward quarantine.
-    expect(isExtractionContentFailure(error)).toBe(false);
+    expect(error).toBeInstanceOf(UnusableAnswerError);
+    expect((error as Error).message).toBe(
+      `Gemini's answer may be incomplete (finishReason: ${finishReason ?? 'none'})`,
+    );
+    // Handled like broken JSON: one request, and it counts toward quarantine (#355).
+    expect(isExtractionContentFailure(error)).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  // Each one uses a single request and doesn't count toward quarantine (#355).
+  // Each one uses a single request and counts toward quarantine (#355). The messages
+  // are saved, so they're fixed and never quote the answer.
   it.each([
-    ['a missing participant list', '{"tags":["game"]}', 'no usable "participantIds"'],
-    ['a missing tag list', '{"participantIds":["pekora"]}', 'no usable "tags"'],
+    [
+      'a missing participant list',
+      '{"tags":["game"]}',
+      'Gemini\'s answer has no usable "participantIds"',
+    ],
+    [
+      'a missing tag list',
+      '{"participantIds":["pekora"]}',
+      'Gemini\'s answer has no usable "tags"',
+    ],
     [
       'an empty participant list',
       '{"participantIds":[],"tags":["game"]}',
-      'no usable "participantIds"',
+      'Gemini\'s answer has no usable "participantIds"',
     ],
-    ['an empty tag list', '{"participantIds":["pekora"],"tags":[]}', 'no usable "tags"'],
-    ['a JSON string', '"nope"', 'did not return a JSON object'],
-    ['a JSON null', 'null', 'did not return a JSON object'],
-    ['a JSON array', '[]', 'no usable "participantIds"'],
-    ['broken JSON', '{"participantIds":["pekora"],"tags":["ga', 'JSON'],
-  ])('rejects %s after one request, outside quarantine', async (_case, text, reason) => {
+    [
+      'an empty tag list',
+      '{"participantIds":["pekora"],"tags":[]}',
+      'Gemini\'s answer has no usable "tags"',
+    ],
+    ['a JSON string', '"nope"', 'Gemini did not return a JSON object'],
+    ['a JSON null', 'null', 'Gemini did not return a JSON object'],
+    ['a JSON array', '[]', 'Gemini\'s answer has no usable "participantIds"'],
+    [
+      'broken JSON',
+      '{"participantIds":["pekora"],"tags":["ga',
+      "Gemini's answer is not valid JSON",
+    ],
+    ['text that is not JSON', 'SECRET\0TEXT', "Gemini's answer is not valid JSON"],
+  ])('rejects %s after one request, and counts it', async (_case, text, reason) => {
     const fetchMock = vi.fn().mockResolvedValue(answer('STOP', [{ text }]));
     vi.stubGlobal('fetch', fetchMock);
 
     const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
 
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toContain(reason);
-    expect(isExtractionContentFailure(error)).toBe(false);
+    expect(error).toBeInstanceOf(UnusableAnswerError);
+    expect((error as Error).message).toBe(reason);
+    expect(isExtractionContentFailure(error)).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  const withParts = (parts: unknown) => ({
+    candidates: [{ finishReason: 'STOP', content: { parts } }],
+  });
+  it.each([
+    ['null', null],
+    ['parts that are an object', withParts({ text: COMPLETE_JSON })],
+    ['parts that are text', withParts(COMPLETE_JSON)],
+    ['a null part', withParts([null])],
+    ['a part that is text', withParts([COMPLETE_JSON])],
+    ['part text that is an object', withParts([{ text: { toString: 'SECRET' } }])],
+    ['part text that is a list', withParts([{ text: [COMPLETE_JSON] }])],
+  ])('rejects a response with the wrong shape after one request: %s', async (_case, payload) => {
+    const fetchMock = vi.fn().mockResolvedValue(geminiOk(payload));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect(error).toBeInstanceOf(UnusableAnswerError);
+    expect((error as Error).message).toBe("Gemini's answer has an unexpected shape");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, unknown]>([
+    ['text', 'SECRET answer text'],
+    ['a list', ['SECRET']],
+    ['an object', { toString: 'SECRET' }],
+  ])('leaves a reason that is %s out of the messages', async (_case, reason) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        geminiOk({
+          candidates: [{ finishReason: reason, content: { parts: [{ text: COMPLETE_JSON }] } }],
+        }),
+      )
+      .mockResolvedValue(geminiOk({ promptFeedback: { blockReason: reason } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const incomplete = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+    const blockedError = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect(incomplete).toBeInstanceOf(UnusableAnswerError);
+    expect((incomplete as Error).message).toContain('finishReason: unrecognised');
+    expect((blockedError as Error).message).toBe('Gemini blocked the prompt (unrecognised)');
+    expect(isExtractionContentFailure(blockedError)).toBe(true);
+  });
+
+  it('uses all 4 prompts when the answer is unusable after three blocks', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(blocked)
+      .mockResolvedValueOnce(blocked)
+      .mockResolvedValueOnce(blocked)
+      .mockResolvedValue(answer('STOP', [{ text: 'not JSON' }]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toBeInstanceOf(
+      UnusableAnswerError,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  describe('when reading the response body fails', () => {
+    /** The error after all HTTP retries, without waiting for them. */
+    const failWith = async (fetchMock: ReturnType<typeof vi.fn>): Promise<unknown> => {
+      vi.stubGlobal('fetch', fetchMock);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.useFakeTimers();
+      try {
+        const result = extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+        await vi.runAllTimersAsync();
+        // The retry messages are logged, so they can't quote the answer either.
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('SECRET');
+        return await result;
+      } finally {
+        vi.useRealTimers();
+        warn.mockRestore();
+      }
+    };
+
+    // A real Response, so this uses the real JSON error.
+    it.each([
+      ['SECRET answer'],
+      [''],
+    ])('counts invalid JSON (%j) as unusable after 9 requests', async (body) => {
+      const fetchMock = vi.fn(async () => new Response(body));
+      const error = await failWith(fetchMock);
+
+      expect(error).toBeInstanceOf(UnusableAnswerError);
+      expect((error as Error).message).toBe("Gemini's response is not valid JSON");
+      expect(isExtractionContentFailure(error)).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(9);
+    });
+
+    it('keeps a network error as a transport error', async () => {
+      const terminated = new TypeError('terminated');
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.reject(terminated),
+      });
+
+      const error = await failWith(fetchMock);
+
+      expect(error).toBe(terminated);
+      expect(isExtractionContentFailure(error)).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(9);
+    });
+  });
+
+  it('does not blame the answer for an error in the music checks', async () => {
+    const bug = new TypeError('our own bug');
+    const guards = vi.spyOn(music, 'applyMusicCategoryGuards').mockImplementation(() => {
+      throw bug;
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(valid));
+
+    try {
+      await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toBe(bug);
+      expect(isExtractionContentFailure(bug)).toBe(false);
+    } finally {
+      guards.mockRestore();
+    }
   });
 
   // Every blocking reason, so that dropping one from the set fails a test.
