@@ -18,7 +18,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   needs the chosen columns or new talents, and the ID of the plan from the dry run. If
   anything that would be written has changed, it writes nothing. It prints undo SQL,
   which won't delete a new talent that other tables point at. It never deletes talents
-  itself. See "Updating talents in the database" in the README.
+  itself. See "Updating talents in the database" in the README. The other operator
+  scripts that read their database URL the same way now also stop if a `#` without a
+  space before it cut off an unquoted URL in the env file.
 - **Talent pages show the official penlight colour** (#366), as text below the debut,
   with the fes. it is from: for example, "Official penlight: Pink (hololive 7th fes.)".
   It's from the newest of the official 5th–7th fes. lists that has that person, so it

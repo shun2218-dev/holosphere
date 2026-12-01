@@ -223,13 +223,16 @@ nothing is written. To undo it, run the saved SQL on the same database. Each blo
 changes everything or nothing, and stops if any of its rows has changed. The block for
 new talents also stops if any row in another table points at them, because deleting a
 talent would delete those rows too (`ON DELETE CASCADE`). It can only check foreign
-keys to exactly `talents.id`, so it stops if there's any other kind. Don't run it during
-a migration, because it could miss a foreign key that's being added. `--help` has all
-the steps.
+keys to exactly `talents.id`, so it stops if there's any other kind. It also stops,
+without deleting anything, if it waits over 10 seconds for a lock, for example during a
+migration. You can run it again later. `--help` has all the steps.
 
 The URL must name its database, and its user name and password must be URL-encoded.
-If pg could misread it, the script stops before it connects or shows any of it.
-Sockets aren't supported.
+**Put it in quotes in the env file**: without them, a space and then `#` starts a
+comment, so the rest of the URL is lost. All the scripts that read a database URL with
+`urlFromEnvFile` stop if a `#` without a space before it cut the URL. `sync-roster.ts`
+also stops before it connects or shows any of the URL, if pg could misread the URL it
+gets. It doesn't support sockets.
 
 **When the site shows it.** The script can't refresh the site's caches, and neither
 can the undo SQL, so an undo takes just as long to show as a change. The routes

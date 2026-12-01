@@ -21,6 +21,7 @@ const HELP = `Compare the roster with a database's talents table. Writes nothing
 
   --env <file>      Required. The env file with the database's POSTGRES_URL
                     (POSTGRES_URL_NON_POOLING or DATABASE_URL_UNPOOLED is used first).
+                    Put the URL in quotes, and URL-encode its user name and password.
   --remote          Required for any database that isn't on this computer, even
                     for a dry run.
   --columns <list>  Update these columns for every talent in both.
@@ -43,7 +44,8 @@ before the first step, and again for step 4):
 To undo it, run the saved SQL on the same database, for example with psql. Each
 block changes everything or nothing, and stops if any of its rows has changed. The
 block for new talents also stops if any table has rows that point at them, or if
-any foreign key to talents isn't to exactly its id column.
+any foreign key to talents isn't to exactly its id column. It also stops, without
+deleting anything, if it waits over 10 seconds for a lock. You can run it again later.
 
 After undoing it in production, don't use copy-local-to-prod.ts until you've also
 undone it locally, with the SQL saved from the LOCAL run. Never run production's

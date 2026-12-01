@@ -246,8 +246,12 @@ function doBlock(declare: string[], body: string[]): string {
  * streams (`ON DELETE CASCADE`). So the insert block stops if anything does. It
  * finds the tables from the foreign keys when it runs, which covers tables added
  * later. It can only check keys to exactly `id`, so any other key to `talents`
- * stops it too, even one without rows. It locks the talents first, so nothing new
- * can point at them after the check.
+ * stops it too, even one without rows.
+ *
+ * Two locks keep that check true until the end. The table lock waits for a
+ * migration that is adding a foreign key, and holds back new ones. It doesn't hold
+ * back new rows in other tables, so `FOR UPDATE` does that. If any lock takes over
+ * 10 seconds, the block stops without deleting anything.
  */
 export function undoSql({ updates, inserts }: Plan): string[] {
   const blocks: string[] = [];
@@ -283,6 +287,8 @@ export function undoSql({ updates, inserts }: Plan): string[] {
           "  IF current_setting('transaction_isolation') <> 'read committed' THEN",
           "    RAISE EXCEPTION 'Run this in READ COMMITTED. Nothing was deleted.';",
           '  END IF;',
+          "  SET LOCAL lock_timeout = '10s';",
+          '  LOCK TABLE public.talents IN SHARE ROW EXCLUSIVE MODE;',
           '  PERFORM 1 FROM public.talents WHERE id = ANY (ids) ORDER BY id FOR UPDATE;',
           '  FOR ref IN',
           '    SELECT c.conrelid::regclass AS tbl, a.attname AS col, c.confkey',

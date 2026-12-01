@@ -251,6 +251,8 @@ describe('undoSql', () => {
     const steps = [
       "ARRAY['a', 'b']",
       "<> 'read committed'",
+      "SET LOCAL lock_timeout = '10s';",
+      'LOCK TABLE public.talents IN SHARE ROW EXCLUSIVE MODE;',
       'FOR UPDATE;',
       "confrelid = 'public.talents'::regclass",
       // Any key to something other than exactly `id` stops it before anything else.
