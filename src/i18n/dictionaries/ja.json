@@ -286,6 +286,23 @@
       "watchAria": "「{title}」をYouTubeで見る"
     },
     "debuted": "{date}デビュー",
+    "penlight": {
+      "line": "公式ペンライト: {color}（hololive\u00a0{fes}\u00a0fes.）",
+      "colors": {
+        "RED": "レッド",
+        "BLUE": "ブルー",
+        "WHITE": "ホワイト",
+        "ORANGE": "オレンジ",
+        "GREEN": "グリーン",
+        "PURPLE": "パープル",
+        "PINK": "ピンク",
+        "YELLOW": "イエロー",
+        "LIGHT GREEN": "ライトグリーン",
+        "LIGHT BLUE": "ライトブルー",
+        "LIGHT PINK": "ライトピンク",
+        "VIOLET": "バイオレット"
+      }
+    },
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",
     "statAvgPerStream": "1配信あたり平均",

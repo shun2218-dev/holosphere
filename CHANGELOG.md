@@ -19,6 +19,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   anything that would be written has changed, it writes nothing. It prints undo SQL,
   which won't delete a new talent that other tables point at. It never deletes talents
   itself. See "Updating talents in the database" in the README.
+- **Talent pages show the official penlight colour** (#366), as text below the debut,
+  with the fes. it is from: for example, "Official penlight: Pink (hololive 7th fes.)".
+  It's from the newest of the official 5th–7th fes. lists that has that person, so it
+  may not be their current colour. It covers 72 talents. The other two in the roster
+  (桐生ココ and 九十九佐命) aren't in these lists, so their pages have no such line. The
+  Japanese colour names are our own translations. There are no migrations. How to
+  update the data after a fes. is in `docs/UI_SPEC.md` §1.3.
 
 ### Changed
 

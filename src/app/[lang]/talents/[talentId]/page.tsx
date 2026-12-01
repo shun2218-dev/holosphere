@@ -21,6 +21,7 @@ import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
+import { findPenlight } from '@/data/penlight-colors';
 import type { TalentMilestone } from '@/db/mappers';
 import {
   getDevotionIndex,
@@ -395,6 +396,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     timeZone: 'UTC',
   }).format(new Date(talent.debutDate));
 
+  const penlight = findPenlight(talentId);
+
   const contentMix = buildContentMix(profile.categories);
 
   const stats: { label: string; value: string }[] = [
@@ -423,6 +426,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           generation={GENERATION_LABELS[talent.generation]}
           separator={t.direction.separator}
           debut={fillTemplate(t.debuted, { date: debutDate })}
+          penlight={
+            penlight
+              ? fillTemplate(t.penlight.line, {
+                  color: t.penlight.colors[penlight.color],
+                  fes: penlight.fes,
+                })
+              : null
+          }
           back={{ label: t.backToTalents, href: talentsHref(locale) }}
           songs={
             music.songsFilter
