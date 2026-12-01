@@ -61,8 +61,11 @@ export const Skeleton: Story = {
   beforeEach: onScreen('phone'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The skeleton also shows while the chart loads. So load the chart first, then
+    // check that it still doesn't appear.
+    await import('./GrowthChartCanvas');
+    await expect(canvas.findByTestId('growth-chart-canvas')).rejects.toThrow();
     await expect(canvas.getByTestId('growth-chart-skeleton')).toBeInTheDocument();
-    await expect(canvas.queryByTestId('growth-chart-canvas')).toBeNull();
   },
 };
 
