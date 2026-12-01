@@ -1,9 +1,26 @@
 import type { Preview } from '@storybook/nextjs-vite';
+import { IBM_Plex_Sans_JP } from 'next/font/google';
 
 // Load the app's global Tailwind v4 stylesheet so utility classes resolve inside
 // Storybook (otherwise Tailwind-driven components like StreamTimeline render
-// unstyled). Processed by @tailwindcss/postcss via the Vite framework.
+// unstyled). Processed by @tailwindcss/postcss via the Vite framework. It also
+// sets the page's background and text colour, so stories don't have to.
 import '../src/app/globals.css';
+
+/*
+ * The same options as `src/app/[lang]/layout.tsx`; `src/app/font.test.ts` checks
+ * that they match. The call isn't shared because, in a test build, moving it to
+ * a shared file changed the font's class name on <html>. The story tests don't
+ * load the font (see `font-mock.cjs`).
+ */
+const plex = IBM_Plex_Sans_JP({
+  variable: '--font-plex',
+  weight: ['300', '400', '500'],
+  subsets: ['latin'],
+});
+
+// On <html>, like the layout, so anything rendered outside the story gets them too.
+document.documentElement.classList.add(plex.variable, 'antialiased');
 
 const preview: Preview = {
   parameters: {

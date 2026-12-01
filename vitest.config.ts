@@ -8,6 +8,10 @@ import { defineConfig } from 'vitest/config';
 const dirname =
   typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
 
+// `.storybook/preview.tsx` loads the site's font. Next reads its CSS from this file
+// instead of Google Fonts, so the story tests don't need the network for it.
+process.env.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = path.join(dirname, '.storybook/font-mock.cjs');
+
 // Two projects:
 //  - "unit": fast jsdom runner for the pure domain layer and component logic.
 //  - "storybook": runs every story as a browser test (Storybook + Playwright).
