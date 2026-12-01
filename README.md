@@ -228,10 +228,10 @@ Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 
 Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch-up
 and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
-CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
-schedule is off by default, and **metrics and analytics** are approved.
+CodeBuild) is ready to take over one job at a time. Its two stacks have been created,
+with every schedule off at first (#322 has the current state). **Metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the #325 fix is live.
+#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
 Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
@@ -290,7 +290,10 @@ level is recorded in `ingestion_failures` (one row per video, `attempts`
 counter) and **quarantined after 5 failed polls** — `/api/ingestion/poll` then
 skips it (`skippedQuarantined` in the summary) instead of paying Gemini forever.
 A later success clears the marker automatically. Transport/quota errors never
-count toward quarantine.
+count toward quarantine. Neither does an answer whose text is cut off or invalid,
+unless Gemini blocked it: **later polls can try that video again, with no attempt
+limit** ([#355](https://github.com/shun2218-dev/holosphere/issues/355)). An empty
+answer does count.
 
 To force a persistently-blocked video in (deterministic YouTube fields,
 host-only participants, operator tags — no Gemini), clearing its quarantine row:
@@ -330,7 +333,7 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 > **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
 > must stay off: it's only approved on AWS, once the conditions in
-> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349.
+> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349, and also #325 and #355 for its schedule.
 > To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
 > stay here as a reference for how a cycle works.
 

@@ -131,6 +131,23 @@ afterEach(() => {
   delete process.env.INGEST_API_KEY;
   delete process.env.YOUTUBE_API_KEY;
   delete process.env.GEMINI_API_KEY;
+  // Puts back any value a test replaced with `vi.stubEnv`.
+  vi.unstubAllEnvs();
+});
+
+describe('POST /api/ingestion/poll — Gemini model', () => {
+  it.each([
+    ['set', 'some-model'],
+    ['not set', undefined],
+  ])('passes GEMINI_MODEL to the extractor when it is %s', async (_case, model) => {
+    vi.stubEnv('GEMINI_MODEL', model);
+    h.fetchRss.mockResolvedValue(['vid-new']);
+
+    await POST(makeRequest({ channelId: CHANNEL }));
+
+    expect(h.extract).toHaveBeenCalledTimes(1);
+    expect(h.extract.mock.calls[0]?.[3]).toEqual({ apiKey: 'gm-key', model });
+  });
 });
 
 describe('POST /api/ingestion/poll — quarantine gate', () => {
@@ -410,6 +427,20 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
     expect(summary.geminiFailed).toBe(1);
     expect(summary.quotaExhausted).toBe(0);
     expect(h.state.failureUpserts).toHaveLength(0);
+  });
+
+  // An unusable answer, such as one with an empty list (#355).
+  it('counts a plain Error, but does NOT record a marker for it', async () => {
+    h.fetchRss.mockResolvedValue(['vid-unusable']);
+    h.extract.mockRejectedValue(new Error('Gemini\'s answer has no usable "tags"'));
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary.geminiFailed).toBe(1);
+    expect(summary.quotaExhausted).toBe(0);
+    expect(summary.ingested).toBe(0);
+    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(h.ingestStream).not.toHaveBeenCalled();
   });
 
   it('leaves the marker alone when there was none and ingestion succeeds', async () => {

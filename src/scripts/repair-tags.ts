@@ -26,7 +26,11 @@
  *   - Idempotent: re-running re-extracts, but an already-repaired row plans as
  *     `unchanged`/`music-kept-conservative` and is not rewritten.
  *   - Gemini hard-cap 429s abort the sweep early (quota guard, as in
- *     seed-historical); `--max-calls` caps spend explicitly.
+ *     seed-historical). Nothing here limits spending: `--max-calls` limits
+ *     candidate rows, not Gemini requests (#356).
+ *   - A row is skipped, counted in `geminiFailed` and left unchanged if its answer
+ *     is unusable. That includes an empty participant list, even if its tags are
+ *     usable, because extraction checks both lists.
  *
  * Usage:
  *   npx tsx src/scripts/repair-tags.ts [options]
@@ -47,7 +51,9 @@
  *   --limit <n>         Only the first N candidates (smoke-testing).
  *   --concurrency <n>   Parallel Gemini calls (default 4).
  *   --model <name>      Gemini model (default: env GEMINI_MODEL or the shared default).
- *   --max-calls <n>     Hard cap on Gemini calls this run (spend cap).
+ *   --max-calls <n>     Process at most N candidate rows. NOT a limit on Gemini
+ *                       requests or spending: one row can use up to 4 prompt
+ *                       attempts, each with HTTP retries (#356).
  *   --apply-plan <file> Replay an AUDITED plan file instead of re-classifying:
  *                       writes exactly the rows that plan marked `apply`, with
  *                       zero Gemini calls. This is what makes the audit binding
@@ -67,6 +73,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   type ExtractedMetadata,
   extractStreamMetadata,
+  resolveGeminiModel,
 } from '@/ingestion/extract';
 import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 
@@ -91,7 +98,9 @@ DRY-RUN by default; --apply to write (tags AND raw_tags, one transaction).
   --limit <n>         Only the first N candidates (smoke-testing).
   --concurrency <n>   Parallel Gemini calls (default 4).
   --model <name>      Gemini model (default: env GEMINI_MODEL or ${DEFAULT_GEMINI_MODEL}).
-  --max-calls <n>     Hard cap on Gemini calls this run.
+  --max-calls <n>     Process at most N candidate rows. NOT a limit on Gemini
+                      requests or spending: one row can use up to 4 prompt
+                      attempts, each with HTTP retries (#356).
   --apply-plan <file> Replay an audited plan file (no Gemini calls; see header).
   --exclude-ids <a,b> Ids to drop from the replay (the audit's veto list).
   --apply             Actually write. Omit for a dry run (the default).
@@ -324,7 +333,7 @@ async function main(): Promise<void> {
   }
   const url = urlFromEnvFile(options.env, true);
   const geminiApiKey = keyFromEnvFile(options.env, 'GEMINI_API_KEY');
-  const model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+  const model = resolveGeminiModel(options.model, process.env.GEMINI_MODEL);
 
   console.log(
     `Target: ${describe(url)}  (${options.env})  tier ${options.tier}, model "${model}"` +

@@ -14,15 +14,21 @@
  * Transport faults and quota exhaustion are environmental — every video fails
  * while they last, and counting them would quarantine innocent videos.
  *
+ * Not every other failure is environmental. An unblocked answer with text that is
+ * cut off or invalid isn't a 422, so it doesn't count either. Later polls can try
+ * that video again, with no attempt limit (#355).
+ *
  * Free of `server-only`/`@/db/client` so the poll route and standalone scripts
  * (the manual-override CLI) share one policy.
  */
 import { HttpError } from './retry';
 
 /**
- * Content-level failures tolerated before a video is quarantined. Each failed
- * poll burns at most the extraction retry ladder (4 Gemini calls), so the
- * lifetime worst case for a truly doomed video is ~20 calls.
+ * Content-level (422) failures tolerated before a video is quarantined. Each one
+ * uses at most the extraction retry ladder (4 prompt attempts), so 422 failures
+ * use about 20 attempts in total before quarantine. That isn't a limit on requests
+ * or cost: each attempt can also be retried over HTTP, and failures that aren't
+ * 422s don't count (#355).
  */
 export const QUARANTINE_AFTER_ATTEMPTS = 5;
 
@@ -34,8 +40,9 @@ export function isQuarantined(failedAttempts: number): boolean {
 /**
  * A content-level extraction failure — the kind that marks the *video* as doomed
  * and counts toward quarantine. `extractStreamMetadata` throws these as HTTP 422
- * (blocked prompt/response, no text content); anything else (429s, 5xx, network)
- * is environmental and must not push a video toward quarantine.
+ * (blocked prompt/response, no text content). Nothing else counts. 429s, 5xx and
+ * network errors are environmental. An answer whose text is cut off or invalid may
+ * be a problem with one video, or with every answer if the format changes (#355).
  */
 export function isExtractionContentFailure(error: unknown): boolean {
   return error instanceof HttpError && error.status === 422;
