@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { SQL } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { VideoDetails } from '@/ingestion/youtube';
@@ -14,22 +12,23 @@ vi.mock('server-only', () => ({}));
 // the full per-channel contract — auth → dedup → QUARANTINE GATE → hydrate →
 // extract → failure-marker bookkeeping → upsert → revalidate — without a DB.
 const h = vi.hoisted(() => {
+  type Query = { sql: string; params: unknown[] };
+
   /** Per-test fixture rows + a log of the failure-marker writes the route makes. */
   const state = {
     hostRows: [] as Array<{ id: string }>,
     rosterRows: [] as Array<{ id: string; name: string }>,
     existingRows: [] as Array<{ id: string }>,
     failureRows: [] as Array<{ videoId: string; attempts: number }>,
-    failureUpserts: [] as Array<{
-      table: unknown;
-      values: Record<string, unknown>;
-      config: Record<string, unknown>;
-      sql: string;
-      params: unknown[];
-    }>,
-    /** Marker writes that aren't exactly `markerSql`. Every test fails if there are any. */
-    wrongUpserts: [] as string[],
+    /** The values of each saved marker write, in the order of `markerWrite` below. */
+    failureUpserts: [] as unknown[][],
+    /** DB calls that aren't exactly as expected. Every test fails if there are any. */
+    wrongQueries: [] as Array<{ operation: string; expected: Query | null; received: Query }>,
     failureDeletes: 0,
+    /** The `videoIds` in the latest request, if it listed them. */
+    requestVideoIds: undefined as string[] | undefined,
+    /** How many reads the latest request has made. */
+    reads: 0,
     /** Errors for the next marker writes and deletes to fail with. */
     insertError: null as Error | null,
     deleteError: null as Error | null,
@@ -37,87 +36,12 @@ const h = vi.hoisted(() => {
     log: [] as string[],
   };
 
-  /** Turns a Drizzle condition into SQL and its values. Set once the imports are done. */
-  const sqlTools = {
-    render: (_query: unknown): { sql: string; params: unknown[] } => ({ sql: '', params: [] }),
-    renderUpsert: (
-      _table: unknown,
-      _values: unknown,
-      _config: unknown,
-    ): { sql: string; params: unknown[] } => ({ sql: '', params: [] }),
-    /** The only marker write the fake can act out. */
-    markerSql: '',
-    /** The schema's default for `attempts`, because the insert must not set it. */
-    firstAttempts: Number.NaN,
-  };
-
-  // Drizzle tables expose their SQL name via the global `drizzle:Name` symbol,
-  // which lets this fake dispatch fixtures by table without importing the schema
-  // (hoisted mock factories run before imports).
-  const tableName = (table: unknown): string =>
-    (table as Record<symbol, string>)[Symbol.for('drizzle:Name')];
-
-  const db = {
-    select: () => ({
-      from: (table: unknown) => {
-        const name = tableName(table);
-        if (name === 'talents') {
-          // `.where().limit()` = the host lookup; a bare await = the roster.
-          return {
-            where: () => ({ limit: () => Promise.resolve(state.hostRows) }),
-            // biome-ignore lint/suspicious/noThenProperty: deliberately thenable — Drizzle's own query builders are awaitable, and the route awaits this select directly.
-            then: (onOk: (rows: unknown) => unknown, onErr: (error: unknown) => unknown) =>
-              Promise.resolve(state.rosterRows).then(onOk, onErr),
-          };
-        }
-        return {
-          where: (condition: unknown) => {
-            const ids = sqlTools.render(condition).params;
-            return Promise.resolve(
-              name === 'streams'
-                ? state.existingRows.filter((row) => ids.includes(row.id))
-                : state.failureRows
-                    .filter((row) => ids.includes(row.videoId))
-                    .map((row) => ({ ...row })),
-            );
-          },
-        };
-      },
-    }),
-    insert: (table: unknown) => ({
-      values: (values: Record<string, unknown>) => ({
-        onConflictDoUpdate: (config: Record<string, unknown>) => {
-          const query = sqlTools.renderUpsert(table, values, config);
-          if (query.sql !== sqlTools.markerSql) state.wrongUpserts.push(query.sql);
-          if (state.insertError) return Promise.reject(state.insertError);
-          state.failureUpserts.push({ table, values, config, ...query });
-          // Keep the count between polls, as the real table does. Adding 1 is only
-          // right for `markerSql`, so `wrongUpserts` fails the test for anything else.
-          const videoId = String(values.videoId);
-          state.log.push(`mark:${videoId}`);
-          const row = state.failureRows.find((r) => r.videoId === videoId);
-          if (row) row.attempts += 1;
-          else state.failureRows.push({ videoId, attempts: sqlTools.firstAttempts });
-          return Promise.resolve();
-        },
-      }),
-    }),
-    delete: () => ({
-      where: (condition: unknown) => {
-        if (state.deleteError) return Promise.reject(state.deleteError);
-        const [videoId] = sqlTools.render(condition).params;
-        state.log.push(`clear:${videoId}`);
-        state.failureRows = state.failureRows.filter((row) => row.videoId !== videoId);
-        state.failureDeletes += 1;
-        return Promise.resolve();
-      },
-    }),
-  };
-
   return {
     state,
-    sqlTools,
-    db,
+    /** Answers each statement the route sends. Set once the imports are done. */
+    runQuery: async (_sql: string, _params: unknown[]): Promise<{ rows: unknown[][] }> => {
+      throw new Error('runQuery is not set yet');
+    },
     ingestStream: vi.fn(),
     revalidateTag: vi.fn(),
     fetchRss: vi.fn(),
@@ -126,7 +50,12 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('@/db/client', () => ({ db: h.db }));
+// Real Drizzle builds each whole statement, and turns the rows into objects using the
+// columns the route selected. Only the connection is fake.
+vi.mock('@/db/client', async () => {
+  const { drizzle } = await import('drizzle-orm/pg-proxy');
+  return { db: drizzle((sql, params) => h.runQuery(sql, params)) };
+});
 vi.mock('@/db/ingest', () => ({ ingestStream: h.ingestStream }));
 vi.mock('next/cache', () => ({ revalidateTag: h.revalidateTag }));
 vi.mock('@/ingestion/youtube', () => ({
@@ -142,28 +71,132 @@ import { HttpError } from '@/ingestion/retry';
 
 import { POST } from './route';
 
-const dialect = new PgDialect();
-h.sqlTools.render = (query) => dialect.sqlToQuery(query as SQL);
-
-// Drizzle builds the real statement, but never connects. The whole text is compared,
-// so a wrong target, an extra column or a condition such as `setWhere` can't be missed.
-const mockDb = drizzle.mock();
-h.sqlTools.renderUpsert = (table, values, config) =>
-  mockDb
-    .insert(table as typeof ingestionFailures)
-    .values(values as typeof ingestionFailures.$inferInsert)
-    .onConflictDoUpdate(config as never)
-    .toSQL();
-h.sqlTools.markerSql =
-  'insert into "ingestion_failures" ' +
-  '("video_id", "channel_id", "reason", "attempts", "first_seen", "last_seen") ' +
-  'values ($1, $2, $3, default, default, default) ' +
-  'on conflict ("video_id") do update set ' +
-  '"reason" = $4, "attempts" = "ingestion_failures"."attempts" + 1, "last_seen" = now()';
-h.sqlTools.firstAttempts = Number(ingestionFailures.attempts.default);
-
 const KEY = 'super-secret-ingest-key';
 const CHANNEL = 'UCdn5BQ06XqgXoAxIhbqw5Rg';
+
+/** The IDs the route must look up: the ones in the request, or else the ones in the feed. */
+function candidateIds(): string[] {
+  if (h.state.requestVideoIds) return h.state.requestVideoIds;
+  const feed = h.fetchRss.mock.settledResults.at(-1);
+  return feed?.type === 'fulfilled' ? feed.value : [];
+}
+
+/** The last stream passed to `ingestStream`, if it was saved. Only its marker may be cleared. */
+function savedId(): string | undefined {
+  const saved = h.ingestStream.mock.settledResults.at(-1)?.type === 'fulfilled';
+  return saved ? h.ingestStream.mock.lastCall?.[0].id : undefined;
+}
+
+type Operation = {
+  name: string;
+  /** The whole statement. `idList()` is the list of placeholders for the candidate IDs. */
+  sql: () => string;
+  /** Its values. They come from the test's own data, never from the route's query. */
+  params?: () => unknown[];
+  /** Acts out the expected statement. Rows list their values in the order selected. */
+  run: (params: unknown[]) => unknown[][];
+};
+
+const idList = () =>
+  candidateIds()
+    .map((_, i) => `$${i + 1}`)
+    .join(', ');
+
+// Every DB call the route may make. The reads are in the order the route makes them, so
+// that a wrong one can still be named. If that order changes on purpose, change it here.
+const READS: Operation[] = [
+  {
+    name: 'host read',
+    sql: () => 'select "id" from "talents" where "talents"."youtube_channel_id" = $1 limit $2',
+    params: () => [CHANNEL, 1],
+    run: () => h.state.hostRows.map((row) => [row.id]),
+  },
+  {
+    name: 'roster read',
+    sql: () => 'select "id", "name" from "talents"',
+    params: () => [],
+    run: () => h.state.rosterRows.map((row) => [row.id, row.name]),
+  },
+  {
+    name: 'saved-stream read',
+    sql: () => `select "id" from "streams" where "streams"."id" in (${idList()})`,
+    params: candidateIds,
+    run: () =>
+      h.state.existingRows.filter((row) => candidateIds().includes(row.id)).map((row) => [row.id]),
+  },
+  {
+    name: 'marker read',
+    sql: () =>
+      'select "video_id", "attempts" from "ingestion_failures" ' +
+      `where "ingestion_failures"."video_id" in (${idList()})`,
+    params: candidateIds,
+    run: () =>
+      h.state.failureRows
+        .filter((row) => candidateIds().includes(row.videoId))
+        .map((row) => [row.videoId, row.attempts]),
+  },
+];
+
+const markerWrite: Operation = {
+  name: 'marker write',
+  // A wrong target, an extra column or a condition such as `setWhere` changes this text.
+  // The tests check the values.
+  sql: () =>
+    'insert into "ingestion_failures" ' +
+    '("video_id", "channel_id", "reason", "attempts", "first_seen", "last_seen") ' +
+    'values ($1, $2, $3, default, default, default) ' +
+    'on conflict ("video_id") do update set ' +
+    '"reason" = $4, "attempts" = "ingestion_failures"."attempts" + 1, "last_seen" = now()',
+  run: (params) => {
+    if (h.state.insertError) throw h.state.insertError;
+    h.state.failureUpserts.push(params);
+    // Keep the count between polls, as the real table does.
+    const videoId = String(params[0]);
+    h.state.log.push(`mark:${videoId}`);
+    const row = h.state.failureRows.find((r) => r.videoId === videoId);
+    if (row) row.attempts += 1;
+    // The insert doesn't set `attempts`, so the schema's default applies.
+    else
+      h.state.failureRows.push({ videoId, attempts: Number(ingestionFailures.attempts.default) });
+    return [];
+  },
+};
+
+const markerDelete: Operation = {
+  name: 'marker delete',
+  sql: () => 'delete from "ingestion_failures" where "ingestion_failures"."video_id" = $1',
+  params: () => [savedId()],
+  run: () => {
+    if (h.state.deleteError) throw h.state.deleteError;
+    const videoId = savedId();
+    h.state.log.push(`clear:${videoId}`);
+    h.state.failureRows = h.state.failureRows.filter((row) => row.videoId !== videoId);
+    h.state.failureDeletes += 1;
+    return [];
+  },
+};
+
+h.runQuery = async (sql, params) => {
+  const received = { sql, params };
+  const verb = sql.split(' ')[0];
+  let operation: Operation | undefined;
+  if (verb === 'select') {
+    operation = READS[h.state.reads];
+    h.state.reads += 1;
+  } else if (verb === 'insert') operation = markerWrite;
+  else if (verb === 'delete') operation = markerDelete;
+
+  if (!operation) {
+    h.state.wrongQueries.push({ operation: `unexpected ${verb}`, expected: null, received });
+    return { rows: [] };
+  }
+  const expected = { sql: operation.sql(), params: operation.params?.() ?? params };
+  // Record it before any simulated error, and where the route's `catch` can't hide it.
+  if (JSON.stringify(received) !== JSON.stringify(expected)) {
+    h.state.wrongQueries.push({ operation: operation.name, expected, received });
+  }
+  return { rows: operation.run(params) };
+};
 
 const makeVideo = (id: string): VideoDetails => ({
   id,
@@ -174,7 +207,9 @@ const makeVideo = (id: string): VideoDetails => ({
   durationMin: 95,
 });
 
-function makeRequest(body: unknown): Request {
+function makeRequest(body: { channelId?: string; videoIds?: string[] }): Request {
+  h.state.requestVideoIds = body.videoIds;
+  h.state.reads = 0;
   return new Request('http://localhost/api/ingestion/poll', {
     method: 'POST',
     headers: {
@@ -196,7 +231,9 @@ beforeEach(() => {
   h.state.existingRows = [];
   h.state.failureRows = [];
   h.state.failureUpserts = [];
-  h.state.wrongUpserts = [];
+  h.state.wrongQueries = [];
+  h.state.requestVideoIds = undefined;
+  h.state.reads = 0;
   h.state.failureDeletes = 0;
   h.state.insertError = null;
   h.state.deleteError = null;
@@ -216,7 +253,7 @@ afterEach(() => {
   delete process.env.GEMINI_API_KEY;
   // Puts back any value a test replaced with `vi.stubEnv`.
   vi.unstubAllEnvs();
-  expect(h.state.wrongUpserts).toEqual([]);
+  expect(h.state.wrongQueries).toEqual([]);
 });
 
 describe('POST /api/ingestion/poll — Gemini model', () => {
@@ -231,6 +268,19 @@ describe('POST /api/ingestion/poll — Gemini model', () => {
 
     expect(h.extract).toHaveBeenCalledTimes(1);
     expect(h.extract.mock.calls[0]?.[3]).toEqual({ apiKey: 'gm-key', model });
+  });
+});
+
+describe('POST /api/ingestion/poll — database reads', () => {
+  // `afterEach` checks the statements. This checks that the ids and names aren't swapped:
+  // that would leave the SQL the same.
+  it('passes the host and the roster (id → name) to the extractor', async () => {
+    h.fetchRss.mockResolvedValue(['vid-new']);
+
+    await POST(makeRequest({ channelId: CHANNEL }));
+
+    expect(h.extract.mock.calls[0]?.[1]).toBe('flare');
+    expect(h.extract.mock.calls[0]?.[2]).toEqual(new Map([['flare', 'Shiranui Flare']]));
   });
 });
 
@@ -465,11 +515,8 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
     expect(summary.quotaExhausted).toBe(0);
     expect(summary.ingested).toBe(0);
     expect(h.state.failureUpserts).toHaveLength(1);
-    expect(h.state.failureUpserts[0].values).toMatchObject({
-      videoId: 'vid-blocked',
-      channelId: CHANNEL,
-      reason: expect.stringContaining('PROHIBITED_CONTENT'),
-    });
+    const reason = expect.stringContaining('PROHIBITED_CONTENT');
+    expect(h.state.failureUpserts[0]).toEqual(['vid-blocked', CHANNEL, reason, reason]);
     expect(h.ingestStream).not.toHaveBeenCalled();
     expect(h.revalidateTag).not.toHaveBeenCalled();
   });
@@ -521,10 +568,8 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
 
     expect(summary).toMatchObject({ geminiFailed: 1, quotaExhausted: 0, ingested: 0 });
     expect(h.state.failureUpserts).toHaveLength(1);
-    expect(h.state.failureUpserts[0].values).toMatchObject({
-      videoId: 'vid-unusable',
-      reason: 'Gemini\'s answer has no usable "tags"',
-    });
+    const reason = 'Gemini\'s answer has no usable "tags"';
+    expect(h.state.failureUpserts[0]).toEqual(['vid-unusable', CHANNEL, reason, reason]);
     expect(h.ingestStream).not.toHaveBeenCalled();
   });
 
@@ -560,23 +605,9 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
     await POST(makeRequest({ channelId: CHANNEL }));
 
     expect(h.state.failureUpserts).toHaveLength(1);
-    const [{ table, values, config, sql, params }] = h.state.failureUpserts;
-    expect(table).toBe(ingestionFailures);
-    // No `attempts`, so the first failure uses the default.
-    expect(Object.keys(values).sort()).toEqual(['channelId', 'reason', 'videoId']);
-    // No `where`, `setWhere` or `targetWhere`: any of them could skip adding 1.
-    expect(Object.keys(config).sort()).toEqual(['set', 'target']);
-    expect(config.target).toBe(ingestionFailures.videoId);
-    const set = config.set as Record<string, SQL>;
-    expect(Object.keys(set).sort()).toEqual(['attempts', 'lastSeen', 'reason']);
-    expect(dialect.sqlToQuery(set.attempts)).toMatchObject({
-      sql: '"ingestion_failures"."attempts" + 1',
-      params: [],
-    });
-    expect(dialect.sqlToQuery(set.lastSeen)).toMatchObject({ sql: 'now()', params: [] });
-    expect(sql).toBe(h.sqlTools.markerSql);
+    // `afterEach` compares the whole statement with `markerWrite`. These are its values.
     const reason = 'Gemini returned no text content';
-    expect(params).toEqual(['vid-bad', CHANNEL, reason, reason]);
+    expect(h.state.failureUpserts[0]).toEqual(['vid-bad', CHANNEL, reason, reason]);
   });
 
   it('starts each marker at 1, in the schema and the migrations (#355)', () => {
@@ -877,9 +908,8 @@ describe('POST /api/ingestion/poll — answer check (#355)', () => {
 
     await poll();
 
-    const [{ values, config }] = h.state.failureUpserts;
-    expect(values.reason).toBe('Gemini HTTP 422 body');
-    expect(config.set).toMatchObject({ reason: 'Gemini HTTP 422 body' });
+    const reason = 'Gemini HTTP 422 body';
+    expect(h.state.failureUpserts[0]).toEqual(['vid-bad', CHANNEL, reason, reason]);
   });
 
   it.each([
