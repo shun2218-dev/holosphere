@@ -223,7 +223,8 @@ nothing is written. To undo it, run the saved SQL on the same database. Each blo
 changes everything or nothing, and stops if any of its rows has changed. The block for
 new talents also stops if any row in another table points at them, because deleting a
 talent would delete those rows too (`ON DELETE CASCADE`). It can only check foreign
-keys to exactly `talents.id`, so it stops if there's any other kind. `--help` has all
+keys to exactly `talents.id`, so it stops if there's any other kind. Don't run it during
+a migration, because it could miss a foreign key that's being added. `--help` has all
 the steps.
 
 The URL must name its database, and its user name and password must be URL-encoded.
