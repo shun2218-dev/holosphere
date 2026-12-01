@@ -241,6 +241,26 @@ export const TALENT_PICTURES: readonly TalentPicture[] = [
     crop: { x: 144, y: 0, width: 351, squareY: 94 },
   },
   {
+    talentId: 'achichi-mela',
+    videoId: 'N6QPIKudFmM',
+    crop: { x: 680, y: 0, width: 486, squareY: 95 },
+  },
+  {
+    talentId: 'sorashina-sopia',
+    videoId: '2e5j7Ni80As',
+    crop: { x: 812, y: 0, width: 468, squareY: 90 },
+  },
+  {
+    talentId: 'suzuna-tsuzuri',
+    videoId: 'Mv1_K4affJw',
+    crop: { x: 813, y: 4, width: 367, squareY: 70 },
+  },
+  {
+    talentId: 'hyakuto-kyoko',
+    videoId: 'O94fV-syxFI',
+    crop: { x: 738, y: 0, width: 405, squareY: 75 },
+  },
+  {
     talentId: 'mori-calliope',
     videoId: 'h-LOlueKCtk',
     crop: { x: 12, y: 0, width: 540, squareY: 0 },

@@ -49,7 +49,7 @@ export interface RecentVideosProps {
 export const DEFAULT_LABELS: RecentVideosLabels = {
   heading: 'Recent videos',
   sub: "{name}'s newest uploads.",
-  empty: 'No uploads recorded yet — check back as the dataset fills in.',
+  empty: 'No uploads recorded yet.',
   watchAria: 'Watch “{title}” on YouTube',
 };
 

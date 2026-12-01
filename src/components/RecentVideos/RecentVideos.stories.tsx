@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { type RecentVideoItem, RecentVideos } from './RecentVideos';
@@ -57,13 +58,26 @@ export const Populated: Story = {
 /** A single upload — the grid must not stretch one card across the full width oddly. */
 export const SingleVideo: Story = {};
 
-/** Empty: no uploads recorded. An encouraging line, never a hollow grid. */
+/** Empty: one line that promises nothing, never a hollow grid. */
 export const Empty: Story = {
-  args: { videos: [] },
+  args: { videos: [], labels: en.talent.recentVideos },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('recent-videos-empty')).toBeVisible();
+    await expect(canvas.getByTestId('recent-videos-empty')).toHaveTextContent(
+      /^No uploads recorded yet\.$/,
+    );
     await expect(canvas.queryByTestId('recent-videos')).toBeNull();
+  },
+};
+
+/** The same in Japanese, on the narrowest phone. */
+export const EmptyInJapaneseOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { videos: [], labels: ja.talent.recentVideos, locale: 'ja' as const },
+  play: async ({ canvasElement }) => {
+    const empty = within(canvasElement).getByTestId('recent-videos-empty');
+    await expect(empty).toHaveTextContent(/^まだアップロードが記録されていません。$/);
+    await expect(empty.scrollWidth).toBeLessThanOrEqual(empty.clientWidth);
   },
 };
 

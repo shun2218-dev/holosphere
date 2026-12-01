@@ -16,9 +16,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **The roster has the new unit アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English) and its
   four talents: 熱千めら, 宙科そぴあ, 鈴鳴つづり and 百灯キョーコ** (#331). The unit is
   in JP, after FLOW GLOW. Each language shows its official name. Like everyone, the
-  four are in order of their debut, then their English names. They have no pictures,
-  so their cards only show their colours, and no entry in the official penlight lists.
-  On narrow screens, the unit's name now stays inside its card or row.
+  four are in order of their debut, then their English names. Their cards have pictures
+  (#369), chosen as in `docs/UI_SPEC.md` §1.2. They have no entry in the official
+  penlight lists. On narrow screens, the unit's name now stays inside its card or row.
   **Their videos won't appear automatically while ingestion is off.** Migration 0021
   adds the generation `asobimawaritai` to the `generation` enum. It must be applied
   before the release PR is merged. **The four must be added to production only once
@@ -70,6 +70,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **Talent pages without videos no longer tell people to wait for data** (#369). They
+  only say that no hosted streams are recorded yet. The empty list of recent videos
+  has the same fix.
 - **Gemini answers that are unfinished, or whose lists are missing or have no
   non-blank text, are now rejected** (#349). "Unfinished" means the finish reason
   isn't `STOP`. This doesn't catch every bad answer: for example, IDs that aren't
