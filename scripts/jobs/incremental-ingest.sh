@@ -46,10 +46,14 @@
 #   so it stops and leaves the channel's other videos for later. A successful
 #   response must say "answerCheck": "not-needed", "ok" or "failed", or it's
 #   malformed. Site versions from before #355 don't send it, so this script
-#   fails with them, but it still polls every channel.
-# - Two or more videos can't fail in a run where no video got a usable answer, even
-#   if every check passed. `invalid` videos did get one. Two is the smallest number
-#   that can't be just one bad video. MAX_GEMINI_FAILED is a separate limit.
+#   fails with them, but it still polls every channel. They can still save videos and
+#   call Gemini without a check. So once this script is on main, don't run it, not
+#   even as a test, until the site with #355 is live.
+# - Two or more videos can't fail in Gemini in a run where none was saved or `invalid`,
+#   even if every check passed. Two is the smallest number that can't be just one bad
+#   video. `dbFailed` isn't counted with them: a video that couldn't be saved did get
+#   a usable answer, but that count also includes failure markers that couldn't be
+#   saved. MAX_GEMINI_FAILED is a separate limit.
 #
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
@@ -199,7 +203,7 @@ gemini_failed=$(jq -r '.geminiFailed' <<<"${agg}")
 quota_exhausted=$(jq -r '.quotaExhausted' <<<"${agg}")
 db_failed=$(jq -r '.dbFailed' <<<"${agg}")
 answer_checks_failed=$(jq -r '.answerChecksFailed' <<<"${agg}")
-usable_answers=$(jq -r '.ingested + .invalid' <<<"${agg}")
+saved_or_invalid=$(jq -r '.ingested + .invalid' <<<"${agg}")
 
 fail=0
 if (( youtube_failed >= MAX_YOUTUBE_FAILED )); then
@@ -250,8 +254,8 @@ if (( answer_checks_failed > 0 )); then
   error "${answer_checks_failed} Gemini answer check(s) failed, so those channels made no more tries; check the site's logs for the cause, such as a changed answer format, a quota or a network error"
   fail=1
 fi
-if (( gemini_failed >= 2 && usable_answers == 0 )); then
-  error "no video got a usable answer from Gemini, and ${gemini_failed} failed; check the site's logs for the cause"
+if (( gemini_failed >= 2 && saved_or_invalid == 0 )); then
+  error "no video was saved or invalid, and ${gemini_failed} failed in Gemini; check the site's logs for the cause"
   fail=1
 fi
 if (( malformed > 0 )); then

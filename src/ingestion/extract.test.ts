@@ -524,6 +524,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     ['text', 'SECRET answer text'],
     ['a list', ['SECRET']],
     ['an object', { toString: 'SECRET' }],
+    ['longer than 64 characters', 'S'.repeat(65)],
   ])('leaves a reason that is %s out of the messages', async (_case, reason) => {
     const fetchMock = vi
       .fn()
@@ -542,6 +543,50 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect((incomplete as Error).message).toContain('finishReason: unrecognised');
     expect((blockedError as Error).message).toBe('Gemini blocked the prompt (unrecognised)');
     expect(isExtractionContentFailure(blockedError)).toBe(true);
+  });
+
+  it('keeps a reason of 64 characters', async () => {
+    const reason = 'S'.repeat(64);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(answer(reason, [{ text: COMPLETE_JSON }])),
+    );
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toThrow(
+      `(finishReason: ${reason})`,
+    );
+  });
+
+  it.each([
+    ['a thought part, whatever its text is', { thought: true, text: { not: 'text' } }],
+    ['text: null', { text: null }],
+  ])('skips %s', async (_case, part) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(answer('STOP', [part, { text: COMPLETE_JSON }]))
+      .mockResolvedValueOnce(answer('STOP', [part]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).resolves.toEqual({
+      participantIds: ['x'],
+      tags: ['other'],
+    });
+    // On its own, it's an empty answer, not one with the wrong shape.
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toMatchObject({
+      status: 422,
+      message: 'Gemini returned no text content',
+    });
+  });
+
+  it.each([400, 401, 403, 404])('does not retry or count an HTTP %i', async (status) => {
+    const fetchMock = vi.fn(async () => new Response('{"error":{}}', { status }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect(error).toMatchObject({ name: 'HttpError', status });
+    expect(isExtractionContentFailure(error)).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('uses all 4 prompts when the answer is unusable after three blocks', async () => {

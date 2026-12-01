@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { SQL } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { VideoDetails } from '@/ingestion/youtube';
@@ -17,7 +20,15 @@ const h = vi.hoisted(() => {
     rosterRows: [] as Array<{ id: string; name: string }>,
     existingRows: [] as Array<{ id: string }>,
     failureRows: [] as Array<{ videoId: string; attempts: number }>,
-    failureUpserts: [] as Array<{ values: Record<string, unknown>; set: Record<string, unknown> }>,
+    failureUpserts: [] as Array<{
+      table: unknown;
+      values: Record<string, unknown>;
+      config: Record<string, unknown>;
+      sql: string;
+      params: unknown[];
+    }>,
+    /** Marker writes that aren't exactly `markerSql`. Every test fails if there are any. */
+    wrongUpserts: [] as string[],
     failureDeletes: 0,
     /** Errors for the next marker writes and deletes to fail with. */
     insertError: null as Error | null,
@@ -29,6 +40,15 @@ const h = vi.hoisted(() => {
   /** Turns a Drizzle condition into SQL and its values. Set once the imports are done. */
   const sqlTools = {
     render: (_query: unknown): { sql: string; params: unknown[] } => ({ sql: '', params: [] }),
+    renderUpsert: (
+      _table: unknown,
+      _values: unknown,
+      _config: unknown,
+    ): { sql: string; params: unknown[] } => ({ sql: '', params: [] }),
+    /** The only marker write the fake can act out. */
+    markerSql: '',
+    /** The schema's default for `attempts`, because the insert must not set it. */
+    firstAttempts: Number.NaN,
   };
 
   // Drizzle tables expose their SQL name via the global `drizzle:Name` symbol,
@@ -64,17 +84,20 @@ const h = vi.hoisted(() => {
         };
       },
     }),
-    insert: () => ({
+    insert: (table: unknown) => ({
       values: (values: Record<string, unknown>) => ({
-        onConflictDoUpdate: (config: { set: Record<string, unknown> }) => {
+        onConflictDoUpdate: (config: Record<string, unknown>) => {
+          const query = sqlTools.renderUpsert(table, values, config);
+          if (query.sql !== sqlTools.markerSql) state.wrongUpserts.push(query.sql);
           if (state.insertError) return Promise.reject(state.insertError);
-          state.failureUpserts.push({ values, set: config.set });
-          // Keep the count between polls, as the real table does.
+          state.failureUpserts.push({ table, values, config, ...query });
+          // Keep the count between polls, as the real table does. Adding 1 is only
+          // right for `markerSql`, so `wrongUpserts` fails the test for anything else.
           const videoId = String(values.videoId);
           state.log.push(`mark:${videoId}`);
           const row = state.failureRows.find((r) => r.videoId === videoId);
           if (row) row.attempts += 1;
-          else state.failureRows.push({ videoId, attempts: 1 });
+          else state.failureRows.push({ videoId, attempts: sqlTools.firstAttempts });
           return Promise.resolve();
         },
       }),
@@ -112,6 +135,7 @@ vi.mock('@/ingestion/youtube', () => ({
 }));
 vi.mock('@/ingestion/extract', () => ({ extractStreamMetadata: h.extract }));
 
+import { ingestionFailures } from '@/db/schema';
 import { ANSWER_CHECK_VIDEO } from '@/ingestion/answer-check';
 import { QUARANTINE_AFTER_ATTEMPTS, UnusableAnswerError } from '@/ingestion/quarantine';
 import { HttpError } from '@/ingestion/retry';
@@ -120,6 +144,23 @@ import { POST } from './route';
 
 const dialect = new PgDialect();
 h.sqlTools.render = (query) => dialect.sqlToQuery(query as SQL);
+
+// Drizzle builds the real statement, but never connects. The whole text is compared,
+// so a wrong target, an extra column or a condition such as `setWhere` can't be missed.
+const mockDb = drizzle.mock();
+h.sqlTools.renderUpsert = (table, values, config) =>
+  mockDb
+    .insert(table as typeof ingestionFailures)
+    .values(values as typeof ingestionFailures.$inferInsert)
+    .onConflictDoUpdate(config as never)
+    .toSQL();
+h.sqlTools.markerSql =
+  'insert into "ingestion_failures" ' +
+  '("video_id", "channel_id", "reason", "attempts", "first_seen", "last_seen") ' +
+  'values ($1, $2, $3, default, default, default) ' +
+  'on conflict ("video_id") do update set ' +
+  '"reason" = $4, "attempts" = "ingestion_failures"."attempts" + 1, "last_seen" = now()';
+h.sqlTools.firstAttempts = Number(ingestionFailures.attempts.default);
 
 const KEY = 'super-secret-ingest-key';
 const CHANNEL = 'UCdn5BQ06XqgXoAxIhbqw5Rg';
@@ -155,6 +196,7 @@ beforeEach(() => {
   h.state.existingRows = [];
   h.state.failureRows = [];
   h.state.failureUpserts = [];
+  h.state.wrongUpserts = [];
   h.state.failureDeletes = 0;
   h.state.insertError = null;
   h.state.deleteError = null;
@@ -174,6 +216,7 @@ afterEach(() => {
   delete process.env.GEMINI_API_KEY;
   // Puts back any value a test replaced with `vi.stubEnv`.
   vi.unstubAllEnvs();
+  expect(h.state.wrongUpserts).toEqual([]);
 });
 
 describe('POST /api/ingestion/poll — Gemini model', () => {
@@ -497,6 +540,64 @@ describe('POST /api/ingestion/poll — failure-marker bookkeeping', () => {
     expect(h.extract).toHaveBeenCalledTimes(1);
   });
 
+  // Counting these could quarantine good videos, such as when the API key or model
+  // name is wrong.
+  it.each([400, 401, 403, 404])('does NOT record a marker for a Gemini %i', async (status) => {
+    h.fetchRss.mockResolvedValue(['vid-1']);
+    h.extract.mockRejectedValue(new HttpError(status, `Gemini HTTP ${status}`));
+
+    const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
+
+    expect(summary).toMatchObject({ geminiFailed: 1, answerCheck: 'not-needed' });
+    expect(h.state.failureUpserts).toHaveLength(0);
+    expect(h.extract).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes exactly the marker that the 5-try limit needs (#355)', async () => {
+    h.fetchRss.mockResolvedValue(['vid-bad']);
+    h.extract.mockRejectedValue(new HttpError(422, 'Gemini returned no text content'));
+
+    await POST(makeRequest({ channelId: CHANNEL }));
+
+    expect(h.state.failureUpserts).toHaveLength(1);
+    const [{ table, values, config, sql, params }] = h.state.failureUpserts;
+    expect(table).toBe(ingestionFailures);
+    // No `attempts`, so the first failure uses the default.
+    expect(Object.keys(values).sort()).toEqual(['channelId', 'reason', 'videoId']);
+    // No `where`, `setWhere` or `targetWhere`: any of them could skip adding 1.
+    expect(Object.keys(config).sort()).toEqual(['set', 'target']);
+    expect(config.target).toBe(ingestionFailures.videoId);
+    const set = config.set as Record<string, SQL>;
+    expect(Object.keys(set).sort()).toEqual(['attempts', 'lastSeen', 'reason']);
+    expect(dialect.sqlToQuery(set.attempts)).toMatchObject({
+      sql: '"ingestion_failures"."attempts" + 1',
+      params: [],
+    });
+    expect(dialect.sqlToQuery(set.lastSeen)).toMatchObject({ sql: 'now()', params: [] });
+    expect(sql).toBe(h.sqlTools.markerSql);
+    const reason = 'Gemini returned no text content';
+    expect(params).toEqual(['vid-bad', CHANNEL, reason, reason]);
+  });
+
+  it('starts each marker at 1, in the schema and the migrations (#355)', () => {
+    const columns = getTableConfig(ingestionFailures).columns;
+    expect(columns.find((column) => column.name === 'attempts')).toMatchObject({
+      default: 1,
+      notNull: true,
+    });
+    expect(ingestionFailures.videoId.primary).toBe(true);
+
+    const dir = path.resolve(process.cwd(), 'drizzle');
+    const migrations = readdirSync(dir)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => readFileSync(path.join(dir, name), 'utf8'))
+      .join('\n');
+    const [, created] = migrations.split('CREATE TABLE "ingestion_failures" (');
+    expect(created.split(');')[0]).toContain('"attempts" integer DEFAULT 1 NOT NULL');
+    // Nothing changes it later.
+    expect(migrations).not.toMatch(/ALTER TABLE "ingestion_failures"[^;]*"attempts"/);
+  });
+
   it('leaves the marker alone when there was none and ingestion succeeds', async () => {
     h.fetchRss.mockResolvedValue(['vid-clean']);
 
@@ -770,19 +871,109 @@ describe('POST /api/ingestion/poll — answer check (#355)', () => {
     expect(sent()).toEqual([CHECK, 'vid-marked-1']);
   });
 
-  it('removes NUL from the saved reason, and lets the database add 1', async () => {
+  it('removes NUL from the saved reason', async () => {
     h.fetchRss.mockResolvedValue(['vid-bad']);
     setGemini((id) => (id === CHECK ? undefined : new HttpError(422, 'Gemini \0HTTP 422 \0body')));
 
     await poll();
 
-    const [{ values, set }] = h.state.failureUpserts;
+    const [{ values, config }] = h.state.failureUpserts;
     expect(values.reason).toBe('Gemini HTTP 422 body');
-    expect(set.reason).toBe('Gemini HTTP 422 body');
-    expect(dialect.sqlToQuery(set.attempts as SQL)).toMatchObject({
-      sql: '"ingestion_failures"."attempts" + 1',
-      params: [],
+    expect(config.set).toMatchObject({ reason: 'Gemini HTTP 422 body' });
+  });
+
+  it.each([
+    ['the check fails', null, 'failed'],
+    ['a marker cannot be saved', new Error('connection lost'), 'not-needed'],
+  ])('still refreshes the cache for saved videos when it stops early because %s', async (_case, insertError, answerCheck) => {
+    h.fetchRss.mockResolvedValue(['vid-good', 'vid-bad', 'vid-3']);
+    h.state.insertError = insertError;
+    setGemini((id) => (id === 'vid-good' ? undefined : UNUSABLE()));
+
+    expect(await poll()).toMatchObject({
+      ingestedIds: ['vid-good'],
+      geminiFailed: 1,
+      answerCheck,
+      deferred: 1,
     });
+    expect(h.revalidateTag.mock.calls).toEqual([['streams', { expire: 0 }]]);
+  });
+
+  it.each([
+    ['after a failure', [], { geminiFailed: 1, deferred: 1 }],
+    ['before a retry', ['vid-1', 'vid-2'], { geminiFailed: 0, deferred: 2 }],
+  ])('keeps processed and youtubeFailed when it stops early %s', async (_case, marked, counts) => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-live', 'vid-2', 'vid-lost-1', 'vid-lost-2']);
+    mark(marked);
+    h.fetchDetails.mockResolvedValue({
+      videos: [
+        makeVideo('vid-1'),
+        { ...makeVideo('vid-live'), durationMin: 0 },
+        makeVideo('vid-2'),
+      ],
+      failedCount: 2,
+    });
+    setGemini(UNUSABLE);
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'failed',
+      processed: 3,
+      youtubeFailed: 2,
+      skippedNotFinished: 1,
+      ...counts,
+    });
+  });
+
+  it('keeps the first quota reason, and counts the check too', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2', 'vid-marked']);
+    mark(['vid-marked']);
+    setGemini((id) =>
+      id === 'vid-1'
+        ? new HttpError(429, 'Gemini HTTP 429', undefined, 'daily-quota')
+        : new HttpError(429, 'Gemini HTTP 429', undefined, 'billing-depleted'),
+    );
+
+    expect(await poll()).toMatchObject({
+      answerCheck: 'failed',
+      geminiFailed: 2,
+      quotaExhausted: 3,
+      quotaReason: 'daily-quota',
+    });
+  });
+
+  it('counts an invalid video, keeps its marker and continues', async () => {
+    h.fetchRss.mockResolvedValue(['vid-invalid', 'vid-2']);
+    mark(['vid-invalid', 'vid-2'], 2);
+    h.fetchDetails.mockResolvedValue({
+      // The longest title that can be saved has 512 characters.
+      videos: [{ ...makeVideo('vid-invalid'), title: 'x'.repeat(513) }, makeVideo('vid-2')],
+      failedCount: 0,
+    });
+
+    expect(await poll()).toMatchObject({
+      invalid: 1,
+      ingestedIds: ['vid-2'],
+      geminiFailed: 0,
+      dbFailed: 0,
+      deferred: 0,
+    });
+    expect(h.state.failureRows).toEqual([{ videoId: 'vid-invalid', attempts: 2 }]);
+    expect(h.state.failureUpserts).toHaveLength(0);
+  });
+
+  it('continues after a stream cannot be saved', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1', 'vid-2']);
+    h.ingestStream.mockRejectedValueOnce(new Error('connection lost'));
+
+    expect(await poll()).toMatchObject({
+      dbFailed: 1,
+      ingested: 1,
+      ingestedIds: ['vid-2'],
+      answerCheck: 'not-needed',
+      deferred: 0,
+    });
+    expect(sent()).toEqual(['vid-1', 'vid-2']);
+    expect(h.state.failureUpserts).toHaveLength(0);
   });
 
   it('puts new videos first when it picks 12, and again after videos.list', async () => {

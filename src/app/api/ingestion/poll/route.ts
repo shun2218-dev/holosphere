@@ -194,8 +194,9 @@ export async function POST(request: Request): Promise<Response> {
   const failureAttempts = new Map(failureRows.map((r) => [r.videoId, r.attempts]));
 
   const freshAll = candidateIds.filter((id) => !existing.has(id));
-  // Untried videos go before ones that failed, so failing videos can't take all the
-  // slots. The sort is stable, so each group keeps its order.
+  // Videos without a marker go first, so ones with markers can't take all the slots.
+  // Videos whose failures don't count never get a marker, so they still can. The sort
+  // is stable, so each group keeps its order.
   const unmarkedFirst = (a: string, b: string) =>
     Number(failureAttempts.has(a)) - Number(failureAttempts.has(b));
   const eligible = freshAll

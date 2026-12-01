@@ -373,7 +373,8 @@ exit "$status"
 
   describe('Gemini answers (#355)', () => {
     const CHECK_FAILED = 'Gemini answer check(s) failed';
-    const NO_ANSWERS = 'ERROR: no video got a usable answer from Gemini';
+    const NONE_SAVED_OR_INVALID = (failed: number) =>
+      `ERROR: no video was saved or invalid, and ${failed} failed in Gemini`;
 
     it.each([
       ['a site from before #355, which does not send it', undefined],
@@ -454,11 +455,38 @@ exit "$status"
       const { status, output } = ingest();
 
       expect(status).toBe(expected);
-      const noAnswers = expected === 1 && !label.startsWith('ten');
-      expect(output.includes(NO_ANSWERS)).toBe(noAnswers);
+      const noneSaved = expected === 1 && !label.startsWith('ten');
+      expect(output.includes(NONE_SAVED_OR_INVALID(a[0] + b[0]))).toBe(noneSaved);
       expect(output).not.toContain(CHECK_FAILED);
       // Raising the other limit doesn't turn this rule off.
-      expect(ingest({ MAX_GEMINI_FAILED: '100' }).status).toBe(noAnswers ? 1 : 0);
+      expect(ingest({ MAX_GEMINI_FAILED: '100' }).status).toBe(noneSaved ? 1 : 0);
+    });
+
+    // A video whose save failed got a usable answer, so the message can't say that none
+    // did. But dbFailed isn't added to the total: it includes markers that couldn't be saved.
+    it.each([
+      ['deferred videos', { deferred: 5 }],
+      ['failed saves', { dbFailed: 1 }],
+    ])('does not count %s as saved or invalid', (_, overrides) => {
+      write('UCa.json', summary({ answerCheck: 'ok', geminiFailed: 2 }));
+      write('UCb.json', summary(overrides));
+      const { status, output } = ingest({ MAX_DB_FAILED: '5' });
+
+      expect(output).toContain(NONE_SAVED_OR_INVALID(2));
+      expect(output).not.toContain('usable answer');
+      expect(output.match(/ERROR/g)).toHaveLength(1);
+      expect(status).toBe(1);
+    });
+
+    // The run fails either way, but the operator needs to see both causes.
+    it('reports Gemini failures even when another response is malformed', () => {
+      write('UCa.json', '{}');
+      write('UCb.json', summary({ answerCheck: 'ok', geminiFailed: 2 }));
+      const { status, output } = ingest();
+
+      expect(output).toContain(NONE_SAVED_OR_INVALID(2));
+      expect(output).toContain('ERROR: 1 poll response(s) were malformed');
+      expect(status).toBe(1);
     });
   });
 

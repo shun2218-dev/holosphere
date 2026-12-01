@@ -59,8 +59,13 @@ export class UnusableAnswerError extends Error {
 /**
  * A content-level extraction failure, which counts toward quarantine: an unusable
  * answer, or an HTTP 422. `extractStreamMetadata` throws 422s for blocked and empty
- * answers. An HTTP 422 from Gemini itself counts too. Nothing else does: 429s, 5xx
- * and network errors are environmental, and other errors may be our own bugs.
+ * answers. An HTTP 422 from Gemini itself counts too.
+ *
+ * Nothing else counts, so nothing else has a try limit. 429s, 5xx and network errors
+ * are environmental. Other 4xx errors can come from a wrong API key or model name, so
+ * counting them could quarantine good videos. Other errors may be our own bugs.
+ * Videos that only have these failures never get a marker. The poll endpoint puts
+ * videos without markers first, so 12 of them can keep taking every slot.
  */
 export function isExtractionContentFailure(error: unknown): boolean {
   return (

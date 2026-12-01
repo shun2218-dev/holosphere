@@ -34,6 +34,11 @@ describe('isExtractionContentFailure', () => {
     ).toBe(true);
   });
 
+  // They may come from a wrong API key or model name, which affects every video.
+  it.each([400, 401, 403, 404])('does not count an HTTP %i', (status) => {
+    expect(isExtractionContentFailure(new HttpError(status, `HTTP ${status}`))).toBe(false);
+  });
+
   it('counts an unusable answer (#355)', () => {
     expect(isExtractionContentFailure(new UnusableAnswerError('not valid JSON'))).toBe(true);
   });
