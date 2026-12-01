@@ -1052,7 +1052,7 @@ doesn't have to wait for #325. Then follow §7 and §8, **not §6**, because `ho
 `IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that
 with `workflow_is_off`, and still check for unfinished runs. Never turn it on: ingestion is only approved on AWS. **If the
 test fails, leave it off in both places.**
-**A test run adds videos to production**, so it has to wait for both fixes too. It also uses
+**A test run adds videos to production**, so it has to wait for #308, #323 and #349 too. It also uses
 YouTube and Gemini quota through the site.
 
 **Check all of these in the test run's log**, as well as the general checks in §7. A

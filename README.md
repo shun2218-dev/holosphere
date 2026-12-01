@@ -328,6 +328,12 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 ### Verifying a full cycle end-to-end
 
+> **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
+> must stay off: it's only approved on AWS, once the conditions in
+> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349.
+> To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
+> stay here as a reference for how a cycle works.
+
 1. Configure the secrets above, then trigger **Actions → Incremental ingest →
    Run workflow**. The run should poll every channel; any newly-finished VOD
    shows up as `ingested` with its id in the step summary.

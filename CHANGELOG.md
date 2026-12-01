@@ -23,6 +23,13 @@ Gemini model change (#349) is done: from 2026-12-01, Google sends requests for t
 code's default model, `gemini-2.5-flash`, to `gemini-3.5-flash-lite`. Wrong
 participants (#336) aren't fixed in this release.
 
+**If you need to roll back to v1.20.1 after the nightly analytics job has run**, put
+both the site **and** `main` back on v1.20.1's code, then run that version's analytics
+once (it writes to the production database, so it needs the operator's approval).
+Rolling back only the site can leave some song links returning 404 and some counts
+that don't match. The job runs from `main`, so it would keep writing the new song keys.
+Moving the functions out of `sin1` doesn't need a rollback.
+
 ### Added
 
 - **The scheduled jobs can move from GitHub Actions to AWS, one at a time**
