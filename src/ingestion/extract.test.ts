@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 
+import { buildStreamCandidate } from './candidate';
 import {
   buildExtractionPrompt,
   DEFAULT_GEMINI_MODEL,
@@ -449,19 +451,112 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('retries a blocked answer instead of using its text', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        answer('SAFETY', [{ text: '{"participantIds":["wrong"],"tags":["game"]}' }]),
-      );
+  // Each one uses a single request and doesn't count toward quarantine (#355).
+  it.each([
+    ['a missing participant list', '{"tags":["game"]}', 'no usable "participantIds"'],
+    ['a missing tag list', '{"participantIds":["pekora"]}', 'no usable "tags"'],
+    [
+      'an empty participant list',
+      '{"participantIds":[],"tags":["game"]}',
+      'no usable "participantIds"',
+    ],
+    ['an empty tag list', '{"participantIds":["pekora"],"tags":[]}', 'no usable "tags"'],
+    ['a JSON string', '"nope"', 'did not return a JSON object'],
+    ['a JSON null', 'null', 'did not return a JSON object'],
+    ['a JSON array', '[]', 'no usable "participantIds"'],
+    ['broken JSON', '{"participantIds":["pekora"],"tags":["ga', 'JSON'],
+  ])('rejects %s after one request, outside quarantine', async (_case, text, reason) => {
+    const fetchMock = vi.fn().mockResolvedValue(answer('STOP', [{ text }]));
     vi.stubGlobal('fetch', fetchMock);
 
     const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
 
-    expect((error as Error).message).toContain('finishReason: SAFETY');
-    expect(isExtractionContentFailure(error)).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(reason);
+    expect(isExtractionContentFailure(error)).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // Every blocking reason, so that dropping one from the set fails a test.
+  describe.each([
+    'PROHIBITED_CONTENT',
+    'SAFETY',
+    'RECITATION',
+    'OTHER',
+    'BLOCKLIST',
+    'SPII',
+  ])('when an answer is blocked with %s', (finishReason) => {
+    it.each([
+      ['no text', []],
+      ['usable text', [{ text: COMPLETE_JSON }]],
+    ])('uses all 4 prompt attempts, then a 422, with %s', async (_case, parts) => {
+      const fetchMock = vi.fn().mockResolvedValue(answer(finishReason, parts));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+      expect((error as Error).message).toContain(`finishReason: ${finishReason}`);
+      expect(isExtractionContentFailure(error)).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+  });
+
+  describe('spaces around values', () => {
+    /** What would be saved for this answer. */
+    const saved = async (
+      details: { title: string; durationMin: number },
+      reply: { participantIds: string[]; tags: string[] },
+    ) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(answer('STOP', [{ text: JSON.stringify(reply) }])),
+      );
+      const source = {
+        id: 'vid1',
+        description: '',
+        channelTitle: 'Pekora Ch.',
+        startedAt: '2026-06-01T10:00:00Z',
+        ...details,
+      };
+      const meta = await extractStreamMetadata(source, 'pekora', roster, opts);
+      const stream = streamIngestSchema.parse(
+        buildStreamCandidate(source, 'pekora', meta, new Set(roster.keys())),
+      );
+      return { meta, stream };
+    };
+
+    it('are removed, so a padded talent is saved; unknown IDs are still dropped', async () => {
+      const { meta, stream } = await saved(
+        { title: 'Stream', durationMin: 95 },
+        { participantIds: ['pekora', ' botan ', ' unknown '], tags: [' game', 'Minecraft '] },
+      );
+
+      expect(meta).toEqual({
+        participantIds: ['pekora', 'botan', 'unknown'],
+        tags: ['game', 'Minecraft'],
+      });
+      expect(stream.kind).toBe('collab');
+      expect(stream.participantIds).toEqual(['pekora', 'botan']);
+      expect(stream.tags).toEqual(['game', 'Minecraft']);
+    });
+
+    // The music checks compare exact strings, so a padded tag used to get past them
+    // and was only trimmed when it was saved.
+    it.each([
+      ['a long video', { title: 'Stream', durationMin: 95 }, ['cover '], ['other']],
+      ['a song fragment', { title: 'サビだけ', durationMin: 1 }, [' cover'], ['other']],
+      [
+        'a padded category beside it',
+        { title: 'Stream', durationMin: 95 },
+        ['cover', ' game'],
+        ['game'],
+      ],
+      ['a short video', { title: 'Stream', durationMin: 3 }, [' cover'], ['cover']],
+    ])('are removed before the music checks: %s', async (_case, details, tags, expected) => {
+      const { stream } = await saved(details, { participantIds: ['pekora'], tags });
+
+      expect(stream.tags).toEqual(expected);
+    });
   });
 
   it.each([

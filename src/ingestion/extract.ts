@@ -230,15 +230,22 @@ ${description}`;
 }
 
 /**
- * Read one list from Gemini's answer. Stray non-string entries are dropped, but a
- * list that is missing or has nothing usable is an error. The prompt always asks
- * for the host and at least one tag, so an empty list isn't a real answer. If we
- * accepted it, the video would be saved as a solo stream or tagged "other" (#349).
+ * Read one list from Gemini's answer, with each entry trimmed. Blank and
+ * non-string entries are dropped, but a list that is missing or has no non-blank
+ * text is an error. This doesn't check that IDs are on the roster.
+ *
+ * The prompt always asks for the host and at least one tag, so an empty list isn't
+ * a real answer. If we accepted it, the video would be saved as a solo stream or
+ * tagged "other" (#349). Trimming here also means that the music checks, which
+ * compare exact strings, see the same tags that are saved.
  */
 function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetadata): string[] {
   const value = record[field];
   const labels = Array.isArray(value)
-    ? value.filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    ? value
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter((v) => v !== '')
     : [];
   if (labels.length === 0) throw new Error(`Gemini's answer has no usable "${field}"`);
   return labels;
