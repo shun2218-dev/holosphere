@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: ready to deploy, not deployed (#322) · Audience: the operator · Last updated: 2026-12-01_
+_Status: `holosphere-admin` and `holosphere-jobs` exist, with every schedule off, no alert subscription, no secrets and no builds run (#322) · Audience: the operator · Last updated: 2026-12-01_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:
@@ -17,8 +17,9 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > - **Metrics and analytics** are approved.
 > - **Incremental ingest** is approved **on AWS only**, and **only once the fixes for both
 >   #308 and #323 are live in production and the Gemini model change (#349) is done**.
->   Until then, don't test it on AWS, and keep it off on AWS and GitHub. **Its AWS schedule must also stay off until the #325 fix is live
->   in production.** The test run doesn't have to wait for #325. Read §8 first: turning it
+>   Until then, don't test it on AWS, and keep it off on AWS and GitHub. **Its AWS schedule must also stay off until the fixes for both #325
+>   and #355 are live in production.** The test run doesn't have to wait for those two, but it
+>   still waits for #349. Read §8 first: turning it
 >   on doesn't fill every gap.
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
@@ -43,7 +44,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 | --- | --- | --- | --- | --- |
 | `metrics` — **approved** | 00:00 and 12:00 | 30 min | `refresh-metrics.yml` | `POSTGRES_URL`, `YOUTUBE_API_KEY` |
 | `analytics` — **approved** | 00:30 daily | 45 min (30 on GitHub) | `refresh-analytics.yml` | `POSTGRES_URL`, `INGEST_API_KEY` |
-| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
+| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325 and #355** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
 | `catchup` | Monday 18:00 | 300 min | `catchup-sweep.yml` (without its liveness check) | `POSTGRES_URL`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY` |
 | `normalize` | Sunday 02:00 | 30 min | `normalize-tags.yml` | `POSTGRES_URL` |
 
@@ -113,7 +114,7 @@ minute**.
 | Jobs | Minutes a month | Cost a month |
 | --- | --- | --- |
 | Metrics and analytics | about 660 to 960 | **$3 to $5** |
-| Incremental ingest, after #308, #323 and #349 | about 720 to 1,800 more | **$4 to $9** more |
+| Incremental ingest, after #308, #323, #325, #349 and #355 | about 720 to 1,800 more | **$4 to $9** more |
 | Catch-up and normalize, if approved | | well under $1 more |
 
 These come from **GitHub** run times, on a larger machine. The time and memory on
@@ -735,7 +736,7 @@ IDs before you share an error.
 
 **A test run writes to the production database.** Only do it for an approved job. For
 incremental ingest, the fixes for #308 and #323 must both be live, and the Gemini model
-change (#349) must be done first. Only its schedule (§8) also has to wait for #325. Metrics also
+change (#349) must be done first. Only its schedule (§8) also has to wait for #325 and #355. Metrics also
 uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
 the 10,000 units, so don't repeat the test more than needed.
 
@@ -1048,9 +1049,11 @@ one comparison got usable answers, but that doesn't cover every video or this ve
 request, and how much the model is used hasn't been checked. The operator's check
 with real requests, the production `GEMINI_MODEL` check (it overrides the default) and the cost
 estimate must be done too. Without #323, a run that couldn't get any video details from YouTube would
-still succeed. **The schedule must also stay off until the #325 fix is live in production**,
-because without it, a run that couldn't read some RSS feeds would still succeed. The test run
-doesn't have to wait for #325. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
+still succeed. **The schedule must also stay off until the fixes for both #325 and #355 are live in
+production.** Without #325, a run that couldn't read some RSS feeds would still succeed.
+Without #355, a video that keeps getting unusable answers can be tried again on every run,
+with no attempt limit, and the job can still succeed. The test run doesn't have to wait for
+#325 or #355, **but it still waits for #349**. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
 `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
 `IncrementalIngestScheduleState`. In §8, expect `IncrementalIngestSchedule` and
 `IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that

@@ -23,11 +23,16 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
-- **A bad or cut-off Gemini answer is no longer saved as a video with no collaborators
-  or tags** (#349). An answer is now rejected if it didn't finish normally, or if
-  either list is missing or has nothing usable. These count as Gemini errors, but
-  not toward quarantine. If Gemini blocked the answer, any text in it is ignored.
-  It's retried like other blocked answers, and counts toward quarantine if every try
+- **Gemini answers that are unfinished, or whose lists are missing or have no
+  non-blank text, are now rejected** (#349). "Unfinished" means the finish reason
+  isn't `STOP`. This doesn't catch every bad answer: for example, IDs that aren't
+  on the roster are still dropped, so a collab can still be saved as solo. Spaces
+  around IDs and tags are now removed, so a padded ID on the roster is kept, and
+  padded music tags go through the existing checks. Rejected answers with text count
+  as Gemini errors but, unless Gemini blocked them, not toward quarantine. Later
+  polls can try those videos again, with no attempt limit. **#355 must be fixed
+  before the ingest schedule is turned on**, and the test run still waits for #349.
+  If Gemini blocked the answer, any text in it is ignored. It's retried like other blocked answers, and counts toward quarantine if every try
   is blocked. Empty answers are handled as before. Answers split into several
   parts are joined, and the model's thoughts are never read as the answer.
 
