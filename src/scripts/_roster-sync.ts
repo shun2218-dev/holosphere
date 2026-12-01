@@ -1,7 +1,7 @@
 /**
  * Pure logic for `sync-roster.ts` (#365): compares the roster with the `talents`
  * table, and builds the SQL that writes and undoes only what the operator chose.
- * The script does the rest: it reads the env file, connects and runs the SQL.
+ * `_roster-sync-run.ts` chooses the database and runs the SQL.
  */
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
@@ -245,8 +245,9 @@ function doBlock(declare: string[], body: string[]): string {
  * Deleting a talent also deletes everything that points at them, such as their
  * streams (`ON DELETE CASCADE`). So the insert block stops if anything does. It
  * finds the tables from the foreign keys when it runs, which covers tables added
- * later. It locks the talents first, so nothing new can point at them after the
- * check.
+ * later. It can only check keys to exactly `id`, so any other key to `talents`
+ * stops it too, even one without rows. It locks the talents first, so nothing new
+ * can point at them after the check.
  */
 export function undoSql({ updates, inserts }: Plan): string[] {
   const blocks: string[] = [];
@@ -271,6 +272,9 @@ export function undoSql({ updates, inserts }: Plan): string[] {
         [
           'DECLARE',
           `  ids CONSTANT text[] := ARRAY[${inserts.map(({ id }) => literal(id)).join(', ')}];`,
+          '  id_key CONSTANT smallint[] := ARRAY(',
+          "    SELECT attnum FROM pg_attribute WHERE attrelid = 'public.talents'::regclass AND attname = 'id'",
+          '  );',
           '  ref record;',
           '  used boolean;',
         ],
@@ -281,11 +285,14 @@ export function undoSql({ updates, inserts }: Plan): string[] {
           '  END IF;',
           '  PERFORM 1 FROM public.talents WHERE id = ANY (ids) ORDER BY id FOR UPDATE;',
           '  FOR ref IN',
-          '    SELECT c.conrelid::regclass AS tbl, a.attname AS col',
+          '    SELECT c.conrelid::regclass AS tbl, a.attname AS col, c.confkey',
           '    FROM pg_constraint c',
           '    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)',
           "    WHERE c.contype = 'f' AND c.confrelid = 'public.talents'::regclass",
           '  LOOP',
+          '    IF ref.confkey IS DISTINCT FROM id_key THEN',
+          "      RAISE EXCEPTION '% has a foreign key to talents that is not only to id. Nothing was deleted.', ref.tbl;",
+          '    END IF;',
           "    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I = ANY ($1))', ref.tbl, ref.col)",
           '      INTO used USING ids;',
           '    IF used THEN',

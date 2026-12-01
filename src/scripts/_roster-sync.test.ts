@@ -253,13 +253,17 @@ describe('undoSql', () => {
       "<> 'read committed'",
       'FOR UPDATE;',
       "confrelid = 'public.talents'::regclass",
-      'IF used THEN',
+      // Any key to something other than exactly `id` stops it before anything else.
+      'IF ref.confkey IS DISTINCT FROM id_key THEN\n      RAISE EXCEPTION',
+      'EXECUTE format(',
+      'IF used THEN\n      RAISE EXCEPTION',
       'END LOOP;',
       "DELETE FROM public.talents WHERE id = 'a' AND name IS NOT DISTINCT FROM 'o''' AND",
       "DELETE FROM public.talents WHERE id = 'b' AND",
     ].map((step) => sql.indexOf(step));
     expect(steps).not.toContain(-1);
     expect(steps).toEqual([...steps].sort((x, y) => x - y));
+    expect(sql).toMatch(/id_key CONSTANT smallint\[\] := ARRAY\(\n.* AND attname = 'id'\n/);
     for (const column of COLUMNS) expect(sql).toContain(`${column} IS NOT DISTINCT FROM`);
     expect(sql.match(/IF NOT FOUND THEN RAISE EXCEPTION/g)).toHaveLength(2);
   });

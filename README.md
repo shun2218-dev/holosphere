@@ -222,9 +222,16 @@ talents. If the target or anything that would be written has changed since step 
 nothing is written. To undo it, run the saved SQL on the same database. Each block
 changes everything or nothing, and stops if any of its rows has changed. The block for
 new talents also stops if any row in another table points at them, because deleting a
-talent would delete those rows too (`ON DELETE CASCADE`). `--help` has all the steps.
+talent would delete those rows too (`ON DELETE CASCADE`). It can only check foreign
+keys to exactly `talents.id`, so it stops if there's any other kind. `--help` has all
+the steps.
 
-**When the site shows it.** The script can't refresh the site's caches. The routes
+The URL must name its database, and its user name and password must be URL-encoded.
+If pg could misread it, the script stops before it connects or shows any of it.
+Sockets aren't supported.
+
+**When the site shows it.** The script can't refresh the site's caches, and neither
+can the undo SQL, so an undo takes just as long to show as a change. The routes
 don't refresh `TALENTS_TAG`, which the roster read uses: `/api/revalidate-analytics`
 only refreshes `ANALYTICS_TAG`, and the ingestion routes only `STREAMS_TAG`. **Don't
 run ingestion to refresh colours.** Without a new deployment:
@@ -245,9 +252,19 @@ reads the new colours. The old site may show them before then. If you update it
 after the release, wait, or redeploy with a new build.
 
 **Update your local database too** (`--env .env.local`, with the same choices).
-`copy-local-to-prod.ts` copies whole talent rows, so an old local database would put
-the old colours back in production. `copy-prod-to-local.ts` replaces your local
-colours with production's, so don't use it between the two updates.
+For talents already in production, `copy-local-to-prod.ts` overwrites every column
+except `id` and `name_jp`. It adds missing talents with every column, including
+`name_jp`. So an old local database would put the old colours back in production, and
+a `name_jp` fix for a talent already there needs `sync-roster.ts`.
+`copy-prod-to-local.ts` replaces your local colours with production's, so don't use it
+between the two updates.
+
+**If you undo it in production, undo it locally too before you use
+`copy-local-to-prod.ts`.** Otherwise, the copy puts the undone colours and names back
+(but not `name_jp` for talents already there), and adds the undone new talents again.
+Use the undo SQL saved from the **local** run. Don't run production's there, because
+the old values can be different. If you don't have the local SQL, or it stops, **don't
+copy**.
 
 [`vercel.json`](vercel.json) runs the functions in Singapore (`sin1`), in the same
 region as the production database. If the database moves, change this too. The Hobby

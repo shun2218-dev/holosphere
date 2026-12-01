@@ -1,9 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
+import { TALENTS } from '@/data/hololive';
+import { talentTheme } from '@/domain/talent/talent-theme';
 
 import { TalentHero } from './TalentHero';
+
+/** As on the talent page: the colours of the talent with this name. */
+const themeOf = (name: string) =>
+  talentTheme(TALENTS.find((talent) => [talent.nameJp, talent.name].includes(name))?.color ?? '');
 
 const meta = {
   title: 'Talent/TalentHero',
@@ -24,12 +31,14 @@ const meta = {
     ],
   },
   decorators: [
-    (Story) => (
-      <div className="min-h-screen">
-        <PageContainer gap="md">
-          <Story />
-        </PageContainer>
-      </div>
+    (Story, { args }) => (
+      <TalentTheme theme={themeOf(args.name)}>
+        <div className="min-h-screen">
+          <PageContainer gap="md">
+            <Story />
+          </PageContainer>
+        </div>
+      </TalentTheme>
     ),
   ],
 } satisfies Meta<typeof TalentHero>;
@@ -41,7 +50,10 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('さくらみこ');
+    const title = canvas.getByRole('heading', { level: 1 });
+    await expect(title).toHaveTextContent('さくらみこ');
+    // Her roster colour, not the site's.
+    await expect(title).toHaveStyle({ color: 'rgb(255, 156, 180)' });
     await expect(canvas.getByTestId('talent-songs-link')).toHaveAttribute(
       'href',
       '/ja/talents/miko/music',
@@ -50,7 +62,7 @@ export const Populated: Story = {
     // Plain text in the page's muted colour, never in the penlight's.
     const penlight = canvas.getByTestId('talent-penlight');
     await expect(penlight).toHaveTextContent('公式ペンライト: ライトピンク（hololive 7th fes.）');
-    await expect(penlight).toHaveStyle({ color: 'rgb(195, 205, 226)' });
+    await expect(penlight).toHaveStyle({ color: 'rgb(227, 232, 243)' });
     await expect(penlight.children).toHaveLength(0);
   },
 };
