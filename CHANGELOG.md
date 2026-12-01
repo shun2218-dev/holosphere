@@ -11,6 +11,25 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-01
+
+**The talent and tag pages match the new design, and known spellings of a song are
+grouped together.** Vercel functions move to Singapore, close to the database.
+The scheduled jobs can move to AWS, but nothing has been deployed there. There are
+no migrations.
+
+Incremental ingest is still off. It must not run, not even as a test, until the
+Gemini model change (#349) is done: from 2026-12-01, Google sends requests for the
+code's default model, `gemini-2.5-flash`, to `gemini-3.5-flash-lite`. Wrong
+participants (#336) aren't fixed in this release.
+
+**If you need to roll back to v1.20.1 after the nightly analytics job has run**, put
+both the site **and** `main` back on v1.20.1's code, then run that version's analytics
+once (it writes to the production database, so it needs the operator's approval).
+Rolling back only the site can leave some song links returning 404 and some counts
+that don't match. The job runs from `main`, so it would keep writing the new song keys.
+Moving the functions out of `sin1` doesn't need a rollback.
+
 ### Added
 
 - **The scheduled jobs can move from GitHub Actions to AWS, one at a time**
@@ -18,7 +37,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   CodeBuild, with alerts for failed builds, jobs that can't start, and jobs that
   run at least daily but don't succeed in time. Nothing has been deployed, and
   every schedule is off by default. Metrics and analytics are approved, and so
-  is incremental ingest, on AWS only, once the fixes for #308 and #323 are live.
+  is incremental ingest, on AWS only, once the fixes for #308 and #323 are live and
+  the Gemini model change (#349) is done.
   Catch-up and normalize tags are not. Each job's GitHub workflow is turned off,
   and its runs must finish, before its first test run on AWS.
   GitHub Actions still runs metrics and analytics, and the workflow files stay
@@ -106,7 +126,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   workflow hasn't changed, so it doesn't check `feed` or `candidates`. But with the
   new site, invalid feeds also count toward its `MAX_HTTP_FAILED`, so it fails when
   five or more polls fail. **Incremental ingest's AWS schedule must stay off until this is
-  live.** Its test run still only waits for #308 and #323.
+  live.** Its test run doesn't wait for #325, but it does wait for #308, #323 and #349.
 - **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
   video details** (#323). `POST /api/ingestion/poll` now always returns
   `youtubeFailed`: how many new videos were in `videos.list` calls that failed, or
@@ -1629,7 +1649,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.21.0
 [1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
 [1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0
 [1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1

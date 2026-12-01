@@ -231,7 +231,7 @@ and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
 CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
 schedule is off by default, and **metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live. Its schedule must also stay off until the #325 fix is live.
+#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the #325 fix is live.
 Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
@@ -327,6 +327,12 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   operational need for now.
 
 ### Verifying a full cycle end-to-end
+
+> **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
+> must stay off: it's only approved on AWS, once the conditions in
+> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349.
+> To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
+> stay here as a reference for how a cycle works.
 
 1. Configure the secrets above, then trigger **Actions → Incremental ingest →
    Run workflow**. The run should poll every channel; any newly-finished VOD

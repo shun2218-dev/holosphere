@@ -422,7 +422,11 @@ full cycle end-to-end.
 candidate-level `PROHIBITED_CONTENT` safety block. It now extracts cleanly
 (measured 10/10). Re-fetch it with existing tooling — `--all` pages the full
 history, the dedup gate skips everything already present (no Gemini cost), and
-only the gap is re-attempted:
+only the gap is re-attempted.
+
+> **Don't run these commands now.** They can use Gemini for every video that isn't in
+> the database yet, and the model has changed (#349). The second one also writes to
+> production, so it needs the operator's approval.
 
 ```bash
 # local DB
