@@ -232,6 +232,7 @@ CodeBuild) is ready to take over one job at a time. Its two stacks have been cre
 with every schedule off at first (#322 has the current state). **Metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
 #308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
+Once `main` has #355's script, test runs must also wait until the site with #355 is live.
 Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
@@ -300,13 +301,14 @@ A video's first try needs no check. Before retrying a video with a marker, and a
 blocked, empty or unusable answer, the poll sends Gemini a fixed, invented video. The
 new failure is saved before the check. If it can't be saved, or the check fails for any
 reason, the request stops and leaves the rest for a later poll (`deferred`). There is at
-most one check for each channel request, and its result is reused. New videos go
-before ones with markers. `answerCheck` in the response is `not-needed`, `ok` or
+most one check for each channel request, and its result is reused. Videos without
+markers go first. `answerCheck` in the response is `not-needed`, `ok` or
 `failed`.
 
 **This doesn't limit everything.** Checks cost extra, with no total limit during an
-outage. Some failures don't count toward the 5 tries, partial outages can still
-quarantine good videos, and waiting videos can drop out of the RSS feed. The
+outage. Some failures don't count toward the 5 tries and have no try limit, including
+4xx errors from Gemini other than 422, and errors in our own code. Partial outages can
+still quarantine good videos, and waiting videos can drop out of the RSS feed. The
 [AWS guide](docs/AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355) has
 the exact limits and the rollout steps.
 
@@ -333,7 +335,7 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   the route's own marker). It also fails if any channel's RSS feed can't be read, or if
   no feed has any videos (`candidates`, saved videos included). It also fails if any
   answer check fails, if a response has no valid `answerCheck`, or if 2 or more videos
-  failed in Gemini (`geminiFailed`) and none got a usable answer in the whole run.
+  failed in Gemini (`geminiFailed`) and none was saved or `invalid` in the whole run.
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
@@ -353,6 +355,7 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 > **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
 > must stay off: it's only approved on AWS, once the conditions in
 > [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349, and also #325 and #355 for its schedule.
+> Once `main` has #355's script, test runs also wait until the site with #355 is live.
 > To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
 > stay here as a reference for how a cycle works.
 

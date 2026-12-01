@@ -30,8 +30,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   around IDs and tags are now removed, so a padded ID on the roster is kept, and
   padded music tags go through the existing checks. Rejected answers with text count
   as Gemini errors and, with the #355 change below, toward quarantine. **The #355 fix
-  must be live before the ingest schedule is turned on**, and the test run still
-  waits for #349.
+  must be live before the ingest schedule is turned on**. The test run still waits for
+  #349 and, once `main` has the #355 script, for the site with #355 to be live.
   If Gemini blocked the answer, any text in it is ignored. It's retried like other
   blocked answers, and counts toward quarantine if every try is blocked. Empty answers are handled as before. Answers split into several
   parts are joined, and the model's thoughts are never read as the answer.
@@ -39,11 +39,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   videos are only retried after a check** (#355). The poll endpoint sends Gemini a
   fixed, invented video before such a retry, and after a blocked, empty or unusable
   answer. If that check fails, or a failure can't be saved, it stops and leaves the
-  other videos for later. New videos go first. The AWS job fails if a check fails, or if
-  2 or more videos fail in Gemini and none gets a usable answer. **The new script fails
-  with the old site, so the job must stay off during the rollout.** Checks cost extra,
-  with no total limit during an outage. Some failures don't count, partial outages can
-  still quarantine good videos, and videos can drop out of the RSS feed. There are no
+  other videos for later. Videos without a failure marker go first. The AWS job fails if
+  a check fails, or if 2 or more videos fail in Gemini and none is saved or `invalid`.
+  **The new script fails with the old site, so the job must stay off, including test
+  runs, until the new site is live.** Checks cost extra, with no total limit during an
+  outage. Some failures don't count and have no try limit, partial outages can still
+  quarantine good videos, and videos can drop out of the RSS feed. There are no
   migrations. **This doesn't allow ingest to run, not even as a test.** See
   `docs/AWS_SCHEDULED_JOBS.md`.
 

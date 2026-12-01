@@ -18,9 +18,9 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > - **Incremental ingest** is approved **on AWS only**, and **only once the fixes for both
 >   #308 and #323 are live in production and the Gemini model change (#349) is done**.
 >   Until then, don't test it on AWS, and keep it off on AWS and GitHub. **Its AWS schedule must also stay off until the fixes for both #325
->   and #355 are live in production.** The test run doesn't have to wait for those two, but it
->   still waits for #349. Read §8 first: turning it
->   on doesn't fill every gap.
+>   and #355 are live in production.** A test run always waits for #308, #323 and #349.
+>   **Once `main` has #355's script, it must also wait until the site with #355 is live in
+>   production.** Read §8 first: turning it on doesn't fill every gap.
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
@@ -44,7 +44,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 | --- | --- | --- | --- | --- |
 | `metrics` — **approved** | 00:00 and 12:00 | 30 min | `refresh-metrics.yml` | `POSTGRES_URL`, `YOUTUBE_API_KEY` |
 | `analytics` — **approved** | 00:30 daily | 45 min (30 on GitHub) | `refresh-analytics.yml` | `POSTGRES_URL`, `INGEST_API_KEY` |
-| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325 and #355** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
+| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325 and #355. Once `main` has #355's script, test runs also wait for the site with #355 (§7)** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
 | `catchup` | Monday 18:00 | 300 min | `catchup-sweep.yml` (without its liveness check) | `POSTGRES_URL`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY` |
 | `normalize` | Sunday 02:00 | 30 min | `normalize-tags.yml` | `POSTGRES_URL` |
 
@@ -67,7 +67,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   have) or missing, or if even one poll response is lost. It also fails if any channel's
   RSS feed can't be read, or if no feed has any videos (§8). `answerCheck` must be
   present and valid. The job also fails if any answer check fails, or if 2 or more videos
-  failed in Gemini and none got a usable answer in the whole run (§8).
+  failed in Gemini and none was saved or `invalid` in the whole run (§8).
   Each job runs one build at a time. If the last build is still running when the next one
   is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
   would keep it waiting).
@@ -738,7 +738,9 @@ IDs before you share an error.
 
 **A test run writes to the production database.** Only do it for an approved job. For
 incremental ingest, the fixes for #308 and #323 must both be live, and the Gemini model
-change (#349) must be done first. Only its schedule (§8) also has to wait for #325 and #355. Metrics also
+change (#349) must be done first. **Once `main` has #355's script, the test run must also
+wait until the site with #355 is live in production.** Its schedule (§8) always waits for both
+#325 and #355. Metrics also
 uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
 the 10,000 units, so don't repeat the test more than needed.
 
@@ -1055,20 +1057,24 @@ still succeed. **The schedule must also stay off until the fixes for both #325 a
 production.** Without #325, a run that couldn't read some RSS feeds would still succeed.
 Without #355, a video that keeps getting unusable answers can be tried again on every run,
 with no attempt limit, and the job can still succeed. If every answer comes back empty, good
-videos are quarantined after 5 polls. The test run doesn't have to wait for
-#325 or #355, **but it still waits for #349**. The deployed parameter description doesn't
-mention #355. Follow this guide and `YOUTUBE_API_RULES.md` instead. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
+videos are quarantined after 5 polls. **Once `main` has #355's script, a test run must also
+wait until the site with #355 is live in production.** The new script fails with the old site,
+which can still save videos and call Gemini without a check. Before `main` has that script, a
+test run doesn't have to wait for #325 or #355, **but it still waits for #308, #323 and #349**.
+The old script and site can't use #355's checks. The deployed parameter description doesn't
+mention #355, so it doesn't say any of this. Follow this guide and `YOUTUBE_API_RULES.md` instead. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
 `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
 `IncrementalIngestScheduleState`. In §8, expect `IncrementalIngestSchedule` and
 `IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that
 with `workflow_is_off`, and still check for unfinished runs. Never turn it on: ingestion is only approved on AWS. **If the
 test fails, leave it off in both places.**
-**A test run adds videos to production**, so it has to wait for #308, #323 and #349 too. It also uses
+**A test run adds videos to production**, so all of these conditions apply to it. It also uses
 YouTube and Gemini quota through the site.
 
 **Check all of these in the test run's log**, as well as the general checks in §7. A
-build can succeed even when some of them fail, because up to 9 Gemini errors and 4 polls
-that failed before `videos.list` are allowed:
+build can succeed even when some of them fail. It allows 4 polls that failed before
+`videos.list`, and up to 9 Gemini errors (only 1 if no video was saved or `invalid`, once
+`main` has #355's script):
 
 - `Registry returned N channel(s).` shows the number of channels you expect.
 - There is one `<channel id>: {…}` line for each of the N channels, and `channels` in the
@@ -1082,8 +1088,8 @@ that failed before `videos.list` are allowed:
   Check them in the first scheduled run instead.
 - **With #355 live:** each channel's line has `answerCheck`, and it's never `failed`.
   `answerChecksFailed` in the `Aggregate:` line is 0. With only `not-needed`, the check
-  wasn't tested. If the test ran before #355 was live, its log doesn't have these. Check
-  them in the first scheduled run instead.
+  wasn't tested. If the test ran before `main` had #355's script, its log doesn't have
+  these. Check them in the first scheduled run instead.
 - The log has `HTTP-failed channel polls: 0 / N`, `Lost poll responses: 0 / N` and
   `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
@@ -1116,6 +1122,29 @@ about 45 seconds or less, Vercel can end the request while it's still waiting fo
 or `videos.list`. The job then still fails, but only as a lost response. With 300 seconds,
 about 255 are left for Gemini and the database. We haven't measured whether
 that's enough for 12 new videos. The answer check below takes more of that time.
+
+**Retries can use up that time too.** If Gemini keeps sending a 200 whose body isn't JSON,
+the site sends the same prompt 9 times. **The 8 waits between them add up to 127.5
+seconds** (0.5, 1, 2, 4, 8, 16, 32 and 64). That's for one prompt. It doesn't include the
+requests themselves, or the random extra of up to 0.25 seconds for each wait. Network
+errors and 5xx errors have the same waits if they keep happening. But a 5xx error, or a
+429 that can be retried, can ask for other waits, of up to 90 seconds each plus the random
+extra. If a new video and then its check both get invalid JSON
+for one prompt each, the waits add up to **about 255 seconds**. That's all the time left
+with a 300-second limit, before counting any requests. Blocked prompts can add more.
+
+If Vercel ends the request:
+
+- **The job fails** because the response is lost, after polling the other channels. The
+  counts for that channel are lost too, including whether the check failed.
+- **If that happens during the check after a failure, the failure is already saved** and
+  counts. If it happens before the failure is saved, such as during the first 127.5
+  seconds of waits, that try doesn't count.
+- **Streams that were already saved stay saved, but the site's cache isn't refreshed for
+  them.** That only happens at the end of a request. The next poll skips those streams, so
+  it won't refresh the cache for them. Pages can show old data until something else
+  refreshes the cache, such as a later save, or their normal cache time
+  (`cacheLife('hours')`) runs out.
 
 Errors that the poll route reports itself, such as a channel that isn't registered, happen
 before `videos.list`. Only the route adds `"failedBefore": "videos.list"` to these
@@ -1171,9 +1200,11 @@ after one of these failures, the site sends Gemini a fixed, invented video, usin
 code as for real videos (`src/ingestion/answer-check.ts`). **If that check fails for any
 reason, the request stops.** It also stops, without a new check, if the new failure can't be
 saved. That adds 1 to `dbFailed`, which fails the job by default. Videos that it leaves
-for a later poll are added to `deferred`. New videos go before ones with markers. Any
+for a later poll are added to `deferred`. Videos without markers go first. Any
 failed check fails the job. So do 2 or more `geminiFailed` videos in a run where no video
-got a usable answer (`ingested + invalid` is 0). Neither rule has a limit to change.
+was saved or `invalid` (`ingested + invalid` is 0). `dbFailed` isn't added to that total. A
+video that couldn't be saved did get a usable answer, but `dbFailed` also counts markers
+that couldn't be saved. Neither rule has a limit to change.
 The check hasn't been tested with the real model. #349's check with real requests, which
 still needs its own approval, should include this exact video.
 
@@ -1195,8 +1226,16 @@ recorded, and requests for its channel don't overlap. They don't include checks.
   that's **about $0.53 to $5.43 a day**. It isn't measured, the check's length may be
   different, and blocks and HTTP retries can add more, so it isn't a limit. Nor is there
   an app limit on how long one answer can be.
-- **Some tries don't count.** Transport and quota errors don't, even after a blocked
-  prompt. Nor do `invalid` results, or streams that can't be saved. A try is also lost if
+- **Some tries don't count, so they have no limit.** Transport and quota errors don't
+  count, even after a blocked prompt. **Nor do 4xx errors from Gemini other than 422 (such
+  as 400, 403 or 404), or errors in our own code.** Counting every 4xx could quarantine
+  good videos when the API key or model name is wrong. `invalid` results and streams
+  that can't be saved don't count either. **Videos that only have these failures never
+  get a marker, so they always go before ones with markers. If 12 keep failing, they can
+  take every slot in every poll.** Videos with markers, and any others later in the feed,
+  then aren't tried and can drop out of the feed. `MAX_GEMINI_FAILED=10` catches 12 Gemini
+  failures in one run. But one can pass in every run, and up to 9 can pass if any video is
+  saved or `invalid`. `invalid` alone never fails the job. A try is also lost if
   its marker can't be saved, or if Vercel ends the request first. Those two fail
   the job by default, but the video can be tried again. Overlapping requests can go past
   5. With at most `k` at once for a channel, a video can have up to `5 + (k − 1)` tries,
@@ -1224,7 +1263,8 @@ failures can also fail the job for two unrelated bad videos.
 
 **To recover,** fix the cause. If the parser has to change, that fix must be released.
 The first poll whose check passes can retry waiting videos, at most 12 for each channel,
-new ones first. Twelve unfinished videos without markers can still fill those slots.
+those without markers first. Twelve videos without markers can still fill those slots if
+they're unfinished, or if their failures don't count.
 **Waiting videos can drop out of the feed (about 15 items) and be missed**, and videos
 that were never tried have no marker to find them by. Old markers still count, and
 already quarantined videos stay quarantined. There is no safe bulk reset. Changing
@@ -1233,9 +1273,10 @@ markers in production needs the operator's approval. Don't use
 `ingest-video-override.ts` for a collab, because it saves the host as the only
 participant. Catch-up isn't approved either.
 
-**Keep the job off in both places, with no run in progress, until the new site is
-live.** This includes test runs. Builds use `main`'s script, which can be live before the
-site. After that, the conditions above still decide whether a run is allowed.
+**Before `main` gets the new script, turn the job off in both places and wait until no
+run is in progress. Keep it off, including test runs, until the new site is live in
+production.** Builds use `main`'s script, which can change before the site does. Once the
+site is live, the conditions above still decide whether a run is allowed.
 
 | Script | Site | What happens |
 | --- | --- | --- |
