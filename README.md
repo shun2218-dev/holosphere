@@ -53,10 +53,13 @@ views. It only reads cached queries, so it still prerenders.
 
 **Talents**
 
-- `/talents` — the roster **directory**: cards grouped by branch, with a name
-  search and branch chips. Like the music catalog the URL is the single source
-  of truth (`?q=` `?branch=`), so filtering is zero-JS and shareable. Ordering is
-  editorial (branch → generation → debut) and carries no metric.
+- `/talents` — the roster **directory**: a picture of each talent, grouped by
+  branch, with a name search and branch links. People who graduated or ended their
+  activities are in one last section. The pictures and that section come from
+  reviewed lists (`docs/UI_SPEC.md` §1.2). Like the music catalog the URL is the
+  single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
+  Inside each section, ordering is editorial (branch → generation → debut) and
+  carries no metric.
 - `/talents?view=collab` — the collaboration orbit + activity timeline, built
   from the full dataset (`getDataset()`).
 - `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
@@ -76,9 +79,9 @@ views. It only reads cached queries, so it still prerenders.
 
 - `/branches/[branch]` — one branch: its members (roster order, no per-talent
   metric) and how much the branch has streamed. There is deliberately no branch
-  *collection* view — there are four, permanently.
-- `/tags` — the tag overview: engagement by tag and category trends, i.e. the
-  boards whose axis is the tag rather than the talent.
+  *collection* view — there are only three.
+- `/tags` — the tag overview: the tags with the highest response rates, each
+  linked to its page, and how the mix of streams has changed.
 - `/tags/[tag]` — one tag: the streams carrying it, newest first, and the
   talents who stream it (roster order — a tag page is not a leaderboard).
 
@@ -100,8 +103,12 @@ database, so they use **no YouTube API quota**:
 - `getMusicCatalog()` is one cached read of every music video. Home, `/music`, the
   song pages and talents' music pages search, filter and group it in memory
   (`src/domain/{video,song}/`).
-- `/music/songs`, the "All songs" count on Home and the "Passed down" board on
-  `/music` read the nightly `music_songs` table.
+- `/music/songs` and the "All songs" count on Home read the nightly `music_songs`
+  table, so new videos wait for the next run and the numbers can differ from the
+  song pages. Only rows stored under an alternate spelling are replaced from the
+  catalog. The "Passed down" board on `/music` is built from the catalog.
+- `src/domain/song/song-tags.ts` decides which song a tag names. Pages and the
+  nightly job pass it the list of alternate spellings (`canonicalTagForSongKey`).
 - The rising-song boards on Home and `/music` read the nightly `music_rankings`
   snapshot. `/music` skips both of its boards during a search.
 - The songs on a talent's own page come from a per-talent read, `getTalentMusic()`.
@@ -191,6 +198,10 @@ wipe it — this destroys **both** the Postgres data and your saved n8n workflow
 On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
 in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
 
+[`vercel.json`](vercel.json) runs the functions in Singapore (`sin1`), in the same
+region as the production database. If the database moves, change this too. The Hobby
+plan allows only one region.
+
 ## Ingestion webhook
 
 `POST /api/ingest` accepts a single structured `Stream` payload from the external
@@ -213,23 +224,45 @@ curl -X POST http://localhost:3000/api/ingest \
 Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 `422` schema validation failure.
 
+## Scheduled jobs: GitHub Actions and AWS
+
+Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch-up
+and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
+CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
+schedule is off by default, and **metrics and analytics** are approved.
+**Incremental ingest** is approved too, but only on AWS, and only once the fixes for
+#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the #325 fix is live.
+Catch-up and normalize tags aren't approved. To move a job, turn
+its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
+and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
+[`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) to set it up, move a job
+or go back. Turning ingestion on won't fill every gap, as that guide explains.
+
 ## Incremental ingestion in production
 
-New finished streams are picked up automatically by a **GitHub Actions
-scheduler** ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
+This section describes the GitHub Actions setup. When its schedule is on, new
+finished streams are picked up automatically by a **GitHub Actions scheduler**
+([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
 every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
 `/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
 (parallel polls would stampede the Vercel Hobby function limits and the Postgres
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
 validate → upsert → cache revalidation — happens server-side in the poll
 endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
-(`n8n/incremental-poll.workflow.json`). GitHub Actions (not Vercel Cron) is the
-scheduler because the Hobby plan caps Vercel Cron at once per day.
+(`n8n/incremental-poll.workflow.json`). Unlike the workflow, the blueprint's POST node
+has no setting to continue after an error, so one failed poll, such as a 502 for an
+invalid feed, may stop the remaining channels. Vercel Cron is not used because the Hobby
+plan caps it at once per day. The AWS version of this job is
+[`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
+the workflow is removed, make any change to the limits or messages in both.
 
 > Scheduled workflows only fire from the repository's **default branch** — the
 > workflow files must land there before the cron starts ticking.
 
 ### Required secrets / variables (GitHub → Settings → Secrets and variables → Actions)
+
+These are for the GitHub workflows. AWS keeps its secrets in SSM Parameter Store
+([how to enter them](docs/AWS_SCHEDULED_JOBS.md#5-enter-the-secrets)).
 
 | Name | Used by | Value |
 | --- | --- | --- |
@@ -271,7 +304,14 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 - Each scheduler run prints a per-channel summary line and writes the
   **aggregate** (ingested / skippedQuarantined / geminiFailed / quotaExhausted /
-  invalid / dbFailed) to the run's step summary.
+  invalid / dbFailed) to the run's step summary. The poll response also has
+  `youtubeFailed`: the new videos whose details YouTube's `videos.list` failed to
+  return, or that weren't returned before the site stopped waiting (after about 30
+  seconds). Only the AWS version of the job checks
+  it, and it fails if the count is 1 or more, is missing, or is unknown because a
+  poll response was lost (a timeout, a crash, or a gateway error, which doesn't have
+  the route's own marker). It also fails if any channel's RSS feed can't be read, or if
+  no feed has any videos (`candidates`, saved videos included).
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
@@ -280,12 +320,19 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   workflow has no successful run in the last 2 hours. That is one scheduled
   interval, so a delayed run can also fail the check. It catches a
   silently-disabled schedule (GitHub disables crons after ~60 days of repo
-  inactivity).
+  inactivity). It only looks at GitHub's runs, so it doesn't work for ingestion
+  on AWS (#314).
 - A "data last updated" surface on the dashboard (max `started_at` / last
   successful run) is possible future work; the step summaries cover the
   operational need for now.
 
 ### Verifying a full cycle end-to-end
+
+> **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
+> must stay off: it's only approved on AWS, once the conditions in
+> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349.
+> To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
+> stay here as a reference for how a cycle works.
 
 1. Configure the secrets above, then trigger **Actions → Incremental ingest →
    Run workflow**. The run should poll every channel; any newly-finished VOD
@@ -302,8 +349,10 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 **Direct pushes to `main` and `develop` are prohibited** — all changes land via a
 reviewed Pull Request.
 
-> GitHub itself doesn't block these pushes: neither branch has server-side
-> protection. A tracked `pre-push` hook blocks them locally. After cloning, run:
+> GitHub protects both branches, for admins too. Changes need a PR with a passing
+> `verify` check, but no approval. Force pushes and deletion are blocked. A tracked
+> `pre-push` hook also stops direct pushes before they leave your machine. After
+> cloning, run:
 >
 > ```bash
 > bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
@@ -318,8 +367,8 @@ production build, and Playwright E2E on every PR into `main` or `develop`.
 
 ### Release flow
 
-`main` is the production branch: Vercel deploys it, and scheduled workflows
-only fire from it. Releases go through a release branch:
+`main` is the production branch: Vercel deploys it, scheduled workflows only
+fire from it, and the AWS jobs run its latest commit. Releases go through a release branch:
 
 1. Branch `release/vX.Y.Z` off `develop`.
 2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated

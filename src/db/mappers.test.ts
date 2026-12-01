@@ -66,6 +66,7 @@ describe('toTalent', () => {
 describe('toStream', () => {
   it('normalizes startedAt to an ISO string and keeps the domain shape', () => {
     const result = toStream(streamRow, ['pekora', 'marine']);
+    expect(result.title).toBe('Minecraft 大型建築');
     expect(result.startedAt).toBe('2024-03-04T11:00:00.000Z');
     expect(result.kind).toBe('collab');
     expect(result.tags).toEqual(['minecraft', 'collab']);

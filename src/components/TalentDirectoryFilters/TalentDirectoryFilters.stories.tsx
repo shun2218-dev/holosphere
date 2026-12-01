@@ -19,7 +19,7 @@ const meta = {
   args: {
     lang: 'en',
     filter: {},
-    counts: { JP: 42, DEV_IS: 10, EN: 20, ID: 9 },
+    counts: { JP: 45, EN: 20, ID: 9 },
     locale: 'en' as const,
   },
 } satisfies Meta<typeof TalentDirectoryFilters>;
@@ -27,7 +27,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Populated, unfiltered: "All" is the current chip and no clear-all is offered. */
+/** Populated, unfiltered: "All" is current, and there is nothing to clear. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -36,7 +36,7 @@ export const Populated: Story = {
   },
 };
 
-/** A branch is selected: its chip toggles back to the unfiltered href. */
+/** A branch is selected: selecting it again, or "All", clears it. */
 export const BranchSelected: Story = {
   args: { filter: { branch: 'EN' } },
   play: async ({ canvasElement }) => {
@@ -44,7 +44,8 @@ export const BranchSelected: Story = {
     await expect(canvas.getByTestId('talent-branch-EN')).toHaveAttribute('aria-current', 'true');
     // Selecting the active chip again clears the branch.
     await expect(canvas.getByTestId('talent-branch-EN')).toHaveAttribute('href', '/en/talents');
-    await expect(canvas.getByTestId('talent-clear-filters')).toBeVisible();
+    await expect(canvas.getByTestId('talent-branch-all')).toHaveAttribute('href', '/en/talents');
+    await expect(canvas.queryByTestId('talent-clear-filters')).toBeNull();
   },
 };
 
@@ -56,15 +57,16 @@ export const SearchAndBranch: Story = {
     await expect(canvas.getByTestId('talent-search-input')).toHaveValue('fubu');
     const hidden = canvasElement.querySelector('input[type="hidden"][name="branch"]');
     await expect(hidden).toHaveValue('jp');
+    await expect(canvas.getByTestId('talent-clear-filters')).toBeVisible();
   },
 };
 
-/** Empty: a query nothing matches — every chip shows zero, and the counts stay honest. */
+/** Empty: a query nothing matches — every branch shows zero, and the counts stay honest. */
 export const NoMatches: Story = {
-  args: { filter: { q: 'zzzz' }, counts: { JP: 0, DEV_IS: 0, EN: 0, ID: 0 } },
+  args: { filter: { q: 'zzzz' }, counts: { JP: 0, EN: 0, ID: 0 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('talent-branch-all')).toHaveTextContent('All (0)');
+    await expect(canvas.getByTestId('talent-branch-all')).toHaveTextContent('All 0');
   },
 };
 

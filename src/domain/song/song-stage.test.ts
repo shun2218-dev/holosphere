@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
 import { buildStageSongs, pickSongArt } from './song-stage';
+import { groupSongs } from './song-tags';
 
 const video = (
   id: string,
@@ -23,6 +24,12 @@ const video = (
   commentCount: null,
 });
 const STOP = new Set(['cover']);
+
+/** No alternate spellings. */
+const same = (key: string) => key;
+
+const stageOf = (videos: MusicVideo[], limit: number) =>
+  buildStageSongs(groupSongs(videos, STOP, same), STOP, limit, same);
 
 describe('pickSongArt', () => {
   it('shows one picture per talent, in posting order', () => {
@@ -59,7 +66,7 @@ describe('buildStageSongs', () => {
   const solo = [video('s1', 'a', 1, { song: 'Solo' })];
 
   it('puts more talents before more videos, and needs two talents', () => {
-    const songs = buildStageSongs([...many, ...wide, ...solo], STOP, 4);
+    const songs = stageOf([...many, ...wide, ...solo], 4);
     expect(songs.map((s) => [s.displayName, s.talentCount, s.videoCount])).toEqual([
       ['Wide', 3, 3],
       ['Many', 2, 4],
@@ -68,20 +75,20 @@ describe('buildStageSongs', () => {
 
   it('agrees with the song page when some videos are gone', () => {
     const catalog = [...wide.slice(0, 2), ...many];
-    const [song] = buildStageSongs(catalog, STOP, 1);
-    expect(song.talentCount).toBe(collectSongHub(catalog, STOP, song.songKey)?.talentCount);
+    const [song] = stageOf(catalog, 1);
+    expect(song.talentCount).toBe(collectSongHub(catalog, STOP, song.songKey, same)?.talentCount);
   });
 
   it('moves the next song up when a top song has no videos left', () => {
-    expect(buildStageSongs(many, STOP, 1).map((s) => s.displayName)).toEqual(['Many']);
+    expect(stageOf(many, 1).map((s) => s.displayName)).toEqual(['Many']);
   });
 
   it('counts people who only took part, even in one video', () => {
-    const [song] = buildStageSongs([video('x', 'a', 1, { with: ['b'] })], STOP, 1);
+    const [song] = stageOf([video('x', 'a', 1, { with: ['b'] })], 1);
     expect([song.talentCount, song.videoCount]).toEqual([2, 1]);
   });
 
   it('is empty without data', () => {
-    expect(buildStageSongs([], STOP, 4)).toEqual([]);
+    expect(stageOf([], 4)).toEqual([]);
   });
 });

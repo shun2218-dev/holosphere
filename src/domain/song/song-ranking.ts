@@ -11,7 +11,10 @@
  * The board answers "which songs has the roster kept singing", not "who sang it best".
  */
 
-/** One version reference the builder reads (a lean projection of `music_songs.videos`). */
+import { collectSongHub } from './song-hub';
+import type { CanonicalTag, SongGroup } from './song-tags';
+
+/** One version reference the builder reads. */
 export interface SongVersionRef {
   /** Hosting talent id — the singer of this version. */
   hostId: string;
@@ -19,7 +22,7 @@ export interface SongVersionRef {
   startedAt: string;
 }
 
-/** One grouped song the builder consumes (a projection of the `music_songs` row / `MusicSongView`). */
+/** One grouped song the builder consumes. */
 export interface PassedDownSong {
   songKey: string;
   displayName: string;
@@ -60,6 +63,8 @@ export interface PassedDownOptions {
 /** Default board size — a short, glanceable list. */
 export const DEFAULT_LIMIT = 5;
 const DEFAULT_MIN_VIDEOS = 2;
+/** How many songs {@link buildPassedDownRows} chooses its rows from. */
+const CANDIDATES = 12;
 
 /**
  * Distinct singer (host) ids of a song, ordered by the earliest version each first appears on.
@@ -79,10 +84,45 @@ export function orderedSingerIds(versions: readonly SongVersionRef[]): string[] 
 }
 
 /**
- * Shape the passed-down board: keep songs with a real lineage (`>= minVideos`), order each song's
- * singers by first appearance, and cap the list. The input is expected pre-sorted by the read layer
- * (`ORDER BY video_count DESC` — most-covered first), and the builder **preserves that order**,
- * breaking exact ties deterministically by `songKey` so the board is stable across runs.
+ * The songs the board chooses from, taken from the catalog so that they match the song pages. The
+ * stored `music_songs` top rows can't be used: a song whose spellings were stored apart may only
+ * reach the top once they are combined (#308). Songs with the most videos come first. On a tie, a
+ * song more people took part in comes first. This only decides which songs are candidates: the
+ * board then orders ties by `songKey`, and no talent is ranked.
+ */
+export function passedDownSongs(
+  groups: ReadonlyMap<string, SongGroup>,
+  stoplist: ReadonlySet<string>,
+  canonicalTag: CanonicalTag,
+): PassedDownSong[] {
+  return [...groups]
+    .filter(([, { videos }]) => videos.length >= DEFAULT_MIN_VIDEOS)
+    .sort(
+      ([keyA, a], [keyB, b]) =>
+        b.videos.length - a.videos.length ||
+        b.talents.size - a.talents.size ||
+        (keyA < keyB ? -1 : 1),
+    )
+    .slice(0, CANDIDATES)
+    .flatMap(([songKey, { videos, talents }]) => {
+      const hub = collectSongHub(videos, stoplist, songKey, canonicalTag);
+      if (!hub) return [];
+      return [
+        {
+          songKey,
+          displayName: hub.displayName,
+          videoCount: videos.length,
+          talentCount: talents.size,
+          versions: videos,
+        },
+      ];
+    });
+}
+
+/**
+ * Shape the passed-down board: keep songs with a real lineage (`>= minVideos`), most-covered first
+ * with exact ties broken by `songKey`, order each song's singers by first appearance, and cap the
+ * list.
  */
 export function buildPassedDownRows(
   songs: readonly PassedDownSong[],

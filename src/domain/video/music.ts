@@ -363,10 +363,12 @@ const talentSearchText = (talent: Talent): string =>
 /**
  * Build the free-text predicate shared by the results and the facet counts, so the two
  * can never disagree. Name text is normalized once per talent; a blank query matches all.
+ * `songVideoIds` are videos of the songs the query found, which match under any spelling.
  */
 function createQueryMatcher(
   q: string | undefined,
   byId: ReadonlyMap<string, Talent>,
+  songVideoIds: ReadonlySet<string>,
 ): (video: MusicVideo) => boolean {
   const query = q ? normalizeForSearch(q) : '';
   if (!query) return () => true;
@@ -375,6 +377,7 @@ function createQueryMatcher(
   for (const [id, talent] of byId) nameText.set(id, talentSearchText(talent));
 
   return (video) => {
+    if (songVideoIds.has(video.id)) return true;
     const names = video.participantIds
       .map((id) => nameText.get(id))
       .filter((text): text is string => text !== undefined)
@@ -383,8 +386,22 @@ function createQueryMatcher(
   };
 }
 
+const NO_VIDEOS: ReadonlySet<string> = new Set();
+
+/** A filter that can't hold a search. */
+export type MusicView = MusicFilter & { q?: undefined };
+
 /**
- * Apply the whole facet/search state to the catalog in memory (ruling D1).
+ * A filter that can hold a search needs the ids from `videoIdsOfSongs`, so a page
+ * can't forget them.
+ */
+type FilterArgs =
+  | [filter: MusicView, roster: readonly Talent[]]
+  | [filter: MusicFilter, roster: readonly Talent[], songVideoIds: ReadonlySet<string>];
+
+/**
+ * Apply the whole facet/search state to the catalog in memory (ruling D1). For a
+ * search, pass the same `songVideoIds` to {@link buildFacetCounts}.
  *
  * Branch and name matching need the roster; pass the same `Talent[]` the page
  * already loads. A video whose host is unknown to the roster fails a branch
@@ -392,11 +409,10 @@ function createQueryMatcher(
  */
 export function filterMusicItems(
   videos: readonly MusicVideo[],
-  filter: MusicFilter,
-  roster: readonly Talent[],
+  ...[filter, roster, songVideoIds = NO_VIDEOS]: FilterArgs
 ): MusicVideo[] {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
-  const matchesQuery = createQueryMatcher(filter.q, byId);
+  const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
   const shorts = filter.shorts ?? 'exclude';
 
   return videos.filter((video) => {
@@ -424,7 +440,7 @@ export function filterMusicItems(
  * covers without singing. The default view also leaves out Shorts and karaoke. Their
  * profile, TOP 5 and song history all pick from this, so they can't disagree.
  */
-export function listSongs(videos: readonly MusicVideo[], view: MusicFilter = {}): MusicVideo[] {
+export function listSongs(videos: readonly MusicVideo[], view: MusicView = {}): MusicVideo[] {
   // Views here have no search text or branch, so the roster isn't needed.
   return filterMusicItems(videos, view, []).filter((video) => !isDance(video));
 }
@@ -500,17 +516,16 @@ export interface MusicFacetCounts {
  */
 export function buildFacetCounts(
   videos: readonly MusicVideo[],
-  filter: MusicFilter,
-  roster: readonly Talent[],
+  ...[filter, roster, songVideoIds = NO_VIDEOS]: FilterArgs
 ): MusicFacetCounts {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
-  const matchesQuery = createQueryMatcher(filter.q, byId);
+  const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
   const shorts = filter.shorts ?? 'exclude';
 
   const counts: MusicFacetCounts = {
     type: { cover: 0, original: 0 },
     mode: { solo: 0, collab: 0 },
-    branch: { JP: 0, DEV_IS: 0, EN: 0, ID: 0 },
+    branch: { JP: 0, EN: 0, ID: 0 },
     shortsOnly: 0,
     shortsAdditional: 0,
     karaokeAdditional: 0,

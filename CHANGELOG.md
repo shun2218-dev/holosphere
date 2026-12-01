@@ -11,6 +11,192 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-01
+
+**The talent and tag pages match the new design, and known spellings of a song are
+grouped together.** Vercel functions move to Singapore, close to the database.
+The scheduled jobs can move to AWS, but nothing has been deployed there. There are
+no migrations.
+
+Incremental ingest is still off. It must not run, not even as a test, until the
+Gemini model change (#349) is done: from 2026-12-01, Google sends requests for the
+code's default model, `gemini-2.5-flash`, to `gemini-3.5-flash-lite`. Wrong
+participants (#336) aren't fixed in this release.
+
+**If you need to roll back to v1.20.1 after the nightly analytics job has run**, put
+both the site **and** `main` back on v1.20.1's code, then run that version's analytics
+once (it writes to the production database, so it needs the operator's approval).
+Rolling back only the site can leave some song links returning 404 and some counts
+that don't match. The job runs from `main`, so it would keep writing the new song keys.
+Moving the functions out of `sin1` doesn't need a rollback.
+
+### Added
+
+- **The scheduled jobs can move from GitHub Actions to AWS, one at a time**
+  (#322). This adds a CloudFormation template for EventBridge Scheduler and
+  CodeBuild, with alerts for failed builds, jobs that can't start, and jobs that
+  run at least daily but don't succeed in time. Nothing has been deployed, and
+  every schedule is off by default. Metrics and analytics are approved, and so
+  is incremental ingest, on AWS only, once the fixes for #308 and #323 are live and
+  the Gemini model change (#349) is done.
+  Catch-up and normalize tags are not. Each job's GitHub workflow is turned off,
+  and its runs must finish, before its first test run on AWS.
+  GitHub Actions still runs metrics and analytics, and the workflow files stay
+  as a fallback. A second template, which only an administrator changes, has every
+  IAM role, the logs, the dead-letter queue and the alerts. Its deploy role can
+  only manage and check the jobs stack, and can't change IAM. It and the
+  scheduler role can't use CodeBuild settings the jobs never need, such as
+  privileged mode. There are no new users or keys. Anyone who can edit or start a build can still get that job's
+  secrets, so the guide covers what to do if they leak.
+  `docs/AWS_SCHEDULED_JOBS.md` is the operator's guide. `scripts/jobs/` has a
+  version of incremental ingest that doesn't depend on GitHub. The workflow still
+  has its own copy.
+
+### Changed
+
+- **A talent's page reads less from the database** (#289). To work out its profile and
+  activity trends, it used to load most of the talent's own videos twice, along with
+  titles and descriptions it didn't use. That step now reads each video once, without that
+  text. What the page shows, how long it's cached and what refreshes it haven't changed.
+  There is no migration.
+- **Vercel functions now run in Singapore (`sin1`), close to the production database**
+  (#341). This is set in `vercel.json`. It applies to everything that runs on the
+  server, including `/api` and page regeneration, but not to pages served from the
+  CDN's cache. Before, the repository didn't set a region. The effect will be measured after the release. There
+  is no migration.
+- **Scheduled YouTube fetching may now run on AWS as well as GitHub Actions**
+  (#322), but never both for the same job. Pages still never fetch, and the
+  quota, batching and no-Vercel-Cron rules haven't changed.
+- **`/talents` now shows a picture of each talent** (#328): six in a row on a PC and
+  three on a phone, with each name in that talent's colour. Every crop was checked
+  by eye, and view counts never change them. The rules are in `docs/UI_SPEC.md`
+  §1.2. Below 640px, the pictures use a smaller file. Debut dates, branch badges and
+  music links are no longer on the cards.
+- **`/talents` ends with a section for people who have graduated or ended their
+  activities** (#338). It has the same cards and order as the rest, and search and
+  the branch filter include it. Each person is in the list because of an official
+  announcement, in `src/data/ended-activities.ts`. There is no migration.
+- **DEV_IS is now part of JP** (#328). ReGLOSS and FLOW GLOW count as JP on every
+  page, including the music filters, branch totals and "By branch" on song pages.
+  `/branches/dev_is` redirects to `/branches/jp`, and `?branch=dev_is` means JP.
+  The stored branch matrix on `/talents?view=activity` keeps its DEV_IS row until
+  the next nightly run. There is no migration.
+- **`/tags` is now a list of large links** (#329). Every tag leads to its page, with
+  its response rate and number of streams. The chart below has five groups instead of
+  ten categories, with the same totals. Lines separate the groups, and it fits a phone
+  without scrolling sideways. The stored snapshot doesn't change.
+- **A tag's page shows its newest videos as pictures** (#329): three large ones, then a
+  grid. It shows up to 27 videos instead of 24, so the grid fills three or four
+  columns. The talents come below in debut order, never by count: 20 at first, then the
+  rest after a button. The heading counts everyone who hosted a stream, and a note
+  says when the list leaves out hosts who aren't in the roster. It now links back to
+  `/tags`.
+- **The category chart is in Japanese and English, on talents' pages too** (#329).
+  Keyboard, touch and screen-reader users can also get each point's numbers. Talents'
+  pages keep the ten categories and their colours. Its buttons are larger, with a check
+  mark on the selected one. Its numbers now match their grid lines, and an unknown
+  airtime shows as "—" and a gap, never as 0. The table for screen readers says that
+  airtime only counts streams of known length. Back links are now 44px high on every page.
+
+### Fixed
+
+- **Incremental ingest no longer succeeds on AWS when an RSS feed can't be read**
+  (#325). Before, up to four channels could fail, and an error page counted as no
+  new videos. Now one unreadable feed fails the job, after every channel has been
+  tried. So does a run where no feed has any videos, even if some polls failed.
+  One empty feed is fine, and so is a run with nothing new. The site tries each
+  feed up to 3 times, for up to 5 seconds each and 15 seconds in total. Unlike the
+  API calls, it also retries a 404 and an invalid feed. It checks
+  each feed against six real ones. The namespaces must be the same, and the header
+  can only have fields we know. It rejects malformed XML (such as a feed that's cut
+  off, a repeated attribute or an unknown `&` entity), comments, CDATA, DOCTYPEs,
+  other prefixes, renamed entries and other channels' feeds. Entries can have other
+  fields, so it can't notice a video that's only there in a form we don't know.
+  Video IDs only count inside entries, and each entry needs exactly one valid ID
+  that matches its `<id>`. The header's own IDs decide whose feed it is, and must all
+  agree. Without any, the entries decide, or a self link with exactly this channel's
+  feed URL if there are none. The reading time grows in line with the feed's size.
+  When a feed gets an HTTP error, the site asks for the response's body to be
+  cancelled, but doesn't wait for that.
+  `POST /api/ingestion/poll` now always says what happened to the feed (`feed`).
+  The script needs that and `candidates`, so it fails with older versions of the
+  site. Errors that already existed keep their text and status code. An invalid feed
+  that YouTube sent with a 200 used to give a 200 from the route too. It now gives a
+  502 with a new error text. There are no extra YouTube Data API calls. The GitHub
+  workflow hasn't changed, so it doesn't check `feed` or `candidates`. But with the
+  new site, invalid feeds also count toward its `MAX_HTTP_FAILED`, so it fails when
+  five or more polls fail. **Incremental ingest's AWS schedule must stay off until this is
+  live.** Its test run doesn't wait for #325, but it does wait for #308, #323 and #349.
+- **Incremental ingest no longer succeeds on AWS when YouTube doesn't return the
+  video details** (#323). `POST /api/ingestion/poll` now always returns
+  `youtubeFailed`: how many new videos were in `videos.list` calls that failed, or
+  that we stopped waiting for after about 30 seconds (body, retries and waits
+  included). Deleted
+  or private videos missing from a successful response don't count.
+  `scripts/jobs/incremental-ingest.sh` fails if the count is 1 or more, or if it's
+  missing. It also fails if even one poll response is lost, such as when Vercel
+  ends the request, because the count is then unknown. Errors the route reports
+  itself, such as an unregistered channel, keep their limit of five (RSS feeds
+  don't, see #325). They now have a
+  marker (`failedBefore`), with the same text and status. An HTTP error without it,
+  such as a gateway's, counts as lost. There are no
+  extra API calls. Which errors are retried hasn't changed: 5xx, network and
+  parsing errors are, but 403 and 429 aren't. The GitHub workflow hasn't changed
+  either, so it ignores the new count and still allows four failed polls.
+  Catch-up, metrics and the single-video override have no new time limit.
+- **The list on `/tags` leaves out tags known to be talents' names** (#335). `Anya` was
+  in it, and all five of its streams were Anya Melfissa's. Full names in the roster are
+  left out too, except `Roboco`, which is also a manga character. Other short names stay
+  unless they've been reviewed (`src/data/talent-name-tags.ts`), because they can also be
+  games, songs or characters. The next tags move up, and the note below the list says
+  that names are left out. This doesn't wait for a nightly run. Tag pages, stored tags
+  and the stored snapshot don't change. There is no migration.
+- **A tag with a `%` in its name now has a working page** (#329). Its link used to
+  answer 500. `tagPath` now writes `%` as `~25` and `~` as `~7E`. Other links don't
+  change, and an old link with a plain `~` still works unless it contains exactly `~25`
+  or `~7E`. Old links with `%25` still don't work: Next rejects many before the page
+  runs.
+- **Tags named `.` and `..` now have working pages** (#329). Their links used to lead
+  to another page. They're now written as `~2E` and `~2E~2E`. An old link to a tag
+  named exactly `~2E` or `~2E~2E` now opens one of them instead.
+- **Known spellings of a song are now grouped as one song** (#308). Before, a
+  song page redirected from an alternate spelling but left out videos tagged with
+  it, and wasn't found when no video used the official name. Home, search, video
+  cards, talents' music pages and the nightly `music_songs` and `music_rankings`
+  now use the same rule (`src/domain/song/song-tags.ts`). A video or person counts
+  once, and a known alternate spelling shows under the official name. A known
+  spelling without a hyphen also matches with extra spaces (`Odo Rupu`). A song key
+  can't tell a space from a hyphen, so `Odo-Rupu` matches too. A known spelling
+  with a hyphen needs it, or a space, in the same place: `Kyu kurarin` matches
+  `Kyu-kurarin`, but `Kyu-kura rin` doesn't. Unknown spellings are still separate
+  songs.
+- **A search on `/music` or a talent's music page now finds a song's videos
+  whichever spelling they use** (#308). The video list and the filter counts now
+  include every video of the songs that match. Typed text can match part of any
+  spelling a song's videos use. If it's a known spelling, it also finds the song
+  with that official name, but not songs whose names only contain it: `IDOL` finds
+  アイドル, not 王道アイドル. Before, the song match included those too. Text with a
+  hyphen at either end (`love-`) matches only whole song names. Titles, tags and
+  names still match as typed, and the filters still apply.
+- **The "Passed down" board on `/music` is now built from the music catalog**
+  (#308). A song whose spellings were stored separately could be missing from the
+  stored top rows. Candidates are still chosen by videos, then people, then
+  key. But the database and the page can sort keys differently, so when songs are
+  equal on the first two, a different one may be chosen.
+
+`/music/songs` and Home's song total still come from `music_songs`, a nightly
+snapshot. **New videos, under any spelling, aren't counted there until the next
+run**, so those numbers can differ from the song pages, and a new song can be
+missing. Rows that still have an old key are the exception. Until the next run,
+they are replaced with the song page's numbers, and only then does `/music/songs`
+read the catalog.
+
+The rising boards are nightly too. If any of a song's stored rows is under an
+alternate spelling, the song is left out until the next run, even if its gain was
+right. Today's tags can't show which videos that gain covered. Until then, a song
+stored only under its official name can still show a gain that is too high or too
+low, and a song can be missing from the stored top rows. There is no migration.
+
 ## [1.20.1] - 2026-11-30
 
 **Unknown URLs return 404 again.** There are no migrations.
@@ -368,7 +554,7 @@ the new surfaces are compositions of the cached reads the app already shared.
   all: the only way to reach one was to notice a cross-link on a video card.
 - **A view switch on `/talents`** (#257 → #261) — the directory (default), the
   collaboration map, and the activity dashboard, as `?view=` presentations. The
-  switch is `<Link>`s, so changing view stays zero-JS and shareable, and the
+  switch is `<Link>`s, so each view has a URL that can be shared, and the
   default serializes to the bare collection URL.
 - **A shared `Breadcrumb`** (#244 → #249) — three pages had grown their own copy
   with three different markups, one not even wrapped in a `<nav>`.
@@ -445,8 +631,8 @@ are derived from video ids already in the database.
 
 - **`/talents` roster directory** (#224 → #228) — cards grouped by branch with a
   name search and branch chips. The URL is the only view state (`?q=` `?branch=`),
-  so the whole surface is a GET form plus `<Link>`s: **zero client JS**, correct
-  back-button, shareable. Names match in either script, so "Fubuki" and "フブキ"
+  so the whole surface is a GET form plus `<Link>`s, with a correct
+  back-button and URLs that can be shared. Names match in either script, so "Fubuki" and "フブキ"
   find the same person regardless of locale. Ordering is editorial (branch →
   generation → debut) and the cards carry no metric — the directory is a finding
   aid, not a leaderboard (the no-shaming rule).
@@ -1463,7 +1649,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.20.1...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.21.0
 [1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
 [1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0
 [1.19.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.19.1

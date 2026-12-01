@@ -1,7 +1,7 @@
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 
 /**
- * The hololive talent roster across all branches (JP, DEV_IS, EN, ID): active
+ * The hololive talent roster across all branches (JP, EN, ID): active
  * members plus graduated members, excluding contract terminations. Profile data
  * (name, generation, debut, birthday) is sourced from the official site; `color`
  * is the "holoschedule" frame color from the community wiki. The `streams` below
@@ -365,7 +365,7 @@ export const TALENTS: Talent[] = [
     color: '#921A1B',
     youtubeChannelId: 'UCIBY1ollUsauvVi4hW4cumw',
   },
-  // hololive DEV_IS — ReGLOSS
+  // hololive JP — ReGLOSS
   {
     id: 'otonose-kanade',
     name: 'Otonose Kanade',
@@ -416,7 +416,7 @@ export const TALENTS: Talent[] = [
     color: '#1D3467',
     youtubeChannelId: 'UCMGfV7TVTmHhEErVJg1oHBQ',
   },
-  // hololive DEV_IS — FLOW GLOW
+  // hololive JP — FLOW GLOW
   {
     id: 'isaki-riona',
     name: 'Isaki Riona',

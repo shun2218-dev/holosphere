@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { GenerationId, Talent } from '../types';
+
+import { ENDED_ACTIVITIES } from '@/data/ended-activities';
+import { TALENTS } from '@/data/hololive';
+
+import { BRANCHES, type GenerationId, type Talent } from '../types';
 import {
   branchCounts,
   branchOf,
   compareTalents,
   filterTalents,
   groupTalentsByBranch,
+  groupTalentsIntoSections,
   matchesTalentQuery,
 } from './talent-directory';
 
@@ -31,7 +36,7 @@ const ROSTER: Talent[] = [
 describe('branchOf', () => {
   it('derives the branch from the generation', () => {
     expect(branchOf({ generation: 'gen3' })).toBe('JP');
-    expect(branchOf({ generation: 'regloss' })).toBe('DEV_IS');
+    expect(branchOf({ generation: 'regloss' })).toBe('JP');
     expect(branchOf({ generation: 'en_promise' })).toBe('EN');
     expect(branchOf({ generation: 'id_gen2' })).toBe('ID');
   });
@@ -65,6 +70,7 @@ describe('filterTalents', () => {
       'sora',
       'fubuki',
       'pekora',
+      'ao',
     ]);
   });
 
@@ -94,8 +100,8 @@ describe('compareTalents', () => {
 describe('groupTalentsByBranch', () => {
   it('groups in canonical branch order and sorts within each group', () => {
     const groups = groupTalentsByBranch(ROSTER);
-    expect(groups.map((g) => g.branch)).toEqual(['JP', 'DEV_IS', 'EN', 'ID']);
-    expect(groups[0].talents.map((t) => t.id)).toEqual(['sora', 'fubuki', 'pekora']);
+    expect(groups.map((g) => g.branch)).toEqual(['JP', 'EN', 'ID']);
+    expect(groups[0].talents.map((t) => t.id)).toEqual(['sora', 'fubuki', 'pekora', 'ao']);
   });
 
   it('omits branches with no members so a filtered view has no hollow headings', () => {
@@ -108,15 +114,82 @@ describe('groupTalentsByBranch', () => {
   });
 });
 
+describe('groupTalentsIntoSections', () => {
+  const ids = (talents: readonly Talent[]) => talents.map((t) => t.id);
+
+  it('puts the given talents last, by branch, generation, then debut', () => {
+    const roster = [
+      talent('ollie', 'id_gen2'),
+      talent('kronii', 'en_promise'),
+      talent('marine', 'gen3', { debutDate: '2019-08-11' }),
+      talent('pekora', 'gen3', { debutDate: '2019-07-17' }),
+      talent('fubuki', 'gamers'),
+      // Debuted last, but in the first generation.
+      talent('sora', 'gen0', { debutDate: '2025-01-01' }),
+    ];
+    const { branches, ended } = groupTalentsIntoSections(
+      roster,
+      new Set(['ollie', 'kronii', 'marine', 'pekora', 'sora']),
+    );
+    expect(branches.map((g) => [g.branch, ids(g.talents)])).toEqual([['JP', ['fubuki']]]);
+    expect(ids(ended)).toEqual(['sora', 'pekora', 'marine', 'kronii', 'ollie']);
+  });
+
+  it('leaves out sections with nobody in them', () => {
+    const [sora] = ROSTER;
+    expect(groupTalentsIntoSections([sora], new Set(['sora']))).toEqual({
+      branches: [],
+      ended: [sora],
+    });
+    expect(groupTalentsIntoSections([sora], new Set(['pekora']))).toEqual({
+      branches: [{ branch: 'JP', talents: [sora] }],
+      ended: [],
+    });
+    expect(groupTalentsIntoSections([], new Set(['sora']))).toEqual({ branches: [], ended: [] });
+  });
+
+  describe('with the real roster', () => {
+    const endedIds = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
+    const shown = (talents: readonly Talent[]) => {
+      const { branches, ended } = groupTalentsIntoSections(talents, endedIds);
+      return [...branches.flatMap((group) => group.talents), ...ended];
+    };
+
+    it('shows all 74 people exactly once', () => {
+      expect(shown(TALENTS)).toHaveLength(74);
+      expect(ids(shown(TALENTS)).sort()).toEqual(ids(TALENTS).sort());
+      expect(new Set(ids(groupTalentsIntoSections(TALENTS, endedIds).ended))).toEqual(endedIds);
+    });
+
+    it.each([
+      {},
+      { q: 'a' },
+      { q: 'クロヱ' },
+    ])('shows as many people as each filter and the last section count, for %o', (filter) => {
+      const counts = branchCounts(TALENTS, filter);
+      for (const branch of BRANCHES) {
+        const people = shown(filterTalents(TALENTS, { ...filter, branch }));
+        expect(people).toHaveLength(counts[branch]);
+        expect(people.filter((t) => branchOf(t) !== branch)).toEqual([]);
+        // The last section's own number, which would be 0 with everyone in a branch.
+        const { ended } = groupTalentsIntoSections(
+          filterTalents(TALENTS, { ...filter, branch }),
+          endedIds,
+        );
+        expect(ended).toHaveLength(people.filter((t) => endedIds.has(t.id)).length);
+      }
+    });
+  });
+});
+
 describe('branchCounts', () => {
   it('counts every branch when unfiltered', () => {
-    expect(branchCounts(ROSTER)).toEqual({ JP: 3, DEV_IS: 1, EN: 1, ID: 1 });
+    expect(branchCounts(ROSTER)).toEqual({ JP: 4, EN: 1, ID: 1 });
   });
 
   it('applies the query but ignores the branch, so each chip shows its own yield', () => {
     expect(branchCounts(ROSTER, { q: 'peko', branch: 'EN' })).toEqual({
       JP: 1,
-      DEV_IS: 0,
       EN: 0,
       ID: 0,
     });

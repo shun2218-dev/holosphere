@@ -64,8 +64,8 @@ body {
 }
 
 /*
- * Visually-hidden data tables (the screen-reader alternatives rendered by
- * EngagementByTag / BranchMatrix) ignore Tailwind's `.sr-only { width: 1px }`
+ * Visually-hidden data tables (the screen-reader alternative rendered by
+ * BranchMatrix) ignore Tailwind's `.sr-only { width: 1px }`
  * clamp — a <table> and its <caption> size to their content and override it — so
  * the absolutely-positioned box escapes to its full content width and adds
  * horizontal page overflow on small viewports. Pin the table + caption so the

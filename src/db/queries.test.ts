@@ -1,3 +1,5 @@
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `queries.ts` is part of the server graph and uses Cache Components APIs.
@@ -31,6 +33,14 @@ vi.mock('@/db/client', () => ({
     },
   },
 }));
+
+// Runs for real, but records the streams it was given.
+vi.mock('@/domain/talent/talent-profile', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/domain/talent/talent-profile')>();
+  return { ...actual, buildTalentProfile: vi.fn(actual.buildTalentProfile) };
+});
+
+import { buildTalentProfile } from '@/domain/talent/talent-profile';
 
 import {
   getDataset,
@@ -92,6 +102,7 @@ describe('getStreams', () => {
 
     const result = await getStreams();
 
+    expect(result[0].title).toBe('Minecraft');
     expect(result[0].participantIds).toEqual(['marine', 'pekora']);
     expect(result[0].startedAt).toBe('2024-03-04T11:00:00.000Z');
     expect(cache.cacheTag).toHaveBeenCalledWith('streams');
@@ -130,31 +141,86 @@ describe('getTalentPageData', () => {
   };
 
   // s1: hosted by pekora (collab with marine). s2: hosted by marine, pekora guests.
-  const hosted = [
-    {
-      id: 's1',
-      title: 'Minecraft',
-      hostId: 'pekora',
-      startedAt: new Date('2024-03-04T11:00:00Z'),
-      durationMin: 120,
-      kind: 'collab',
-      tags: ['minecraft', 'game'],
-      participants: [{ talentId: 'pekora' }, { talentId: 'marine' }],
-    },
-  ];
-  const participated = [
-    ...hosted,
-    {
-      id: 's2',
-      title: 'Apex',
-      hostId: 'marine',
-      startedAt: new Date('2024-04-01T11:00:00Z'),
-      durationMin: 60,
-      kind: 'collab',
-      tags: ['apex', 'game'],
-      participants: [{ talentId: 'marine' }, { talentId: 'pekora' }],
-    },
-  ];
+  const s1 = {
+    id: 's1',
+    title: 'Minecraft',
+    description: null as string | null,
+    hostId: 'pekora',
+    startedAt: new Date('2024-03-04T11:00:00Z'),
+    durationMin: 120,
+    kind: 'collab',
+    tags: ['minecraft', 'game'],
+    rawTags: ['Minecraft'],
+    participants: [{ talentId: 'pekora' }, { talentId: 'marine' }],
+  };
+  const s2 = {
+    ...s1,
+    id: 's2',
+    title: 'Apex',
+    hostId: 'marine',
+    startedAt: new Date('2024-04-01T11:00:00Z'),
+    durationMin: 60,
+    tags: ['apex', 'game'],
+    participants: [{ talentId: 'marine' }, { talentId: 'pekora' }],
+  };
+  type Row = typeof s1;
+
+  /**
+   * Answers the stream and participant reads from `rows`, following each query's
+   * `where`, `columns` and `with`. Returns them in the order given, not the
+   * query's: the result must not depend on it. An unknown query throws.
+   * This isn't a database: it can't check the SQL itself or its speed.
+   */
+  function serveStreams(rows: Row[]) {
+    dbMock.streamsFindMany.mockImplementation(
+      async (query: {
+        where: SQL;
+        columns: Record<string, boolean>;
+        with?: { participants?: unknown };
+        limit?: number;
+      }) => {
+        if (query.limit !== undefined) throw new Error("serveStreams doesn't expect a limit");
+        const { where, columns } = query;
+        const { sql, params } = new PgDialect().sqlToQuery(where);
+        let matches: (row: Row) => boolean;
+        if (/^"streams"\."host_id" = \$1$/.test(sql)) matches = (row) => row.hostId === params[0];
+        else if (/^"streams"\."id" in \([$\d, ]+\)$/.test(sql))
+          matches = (row) => params.includes(row.id);
+        else throw new Error(`serveStreams can't answer: ${sql}`);
+
+        const picks = Object.values(columns).some(Boolean);
+        return rows
+          .filter(matches)
+          .map((row) =>
+            Object.fromEntries(
+              Object.entries(row).filter(([key]) =>
+                key === 'participants'
+                  ? Boolean(query.with?.participants)
+                  : (columns[key] ?? !picks),
+              ),
+            ),
+          );
+      },
+    );
+    dbMock.streamParticipantsFindMany.mockImplementation(async ({ where }: { where: SQL }) => {
+      const { sql, params } = new PgDialect().sqlToQuery(where);
+      if (!/^"stream_participants"\."talent_id" = \$1$/.test(sql))
+        throw new Error(`serveStreams can't answer: ${sql}`);
+      return rows
+        .filter((row) => row.participants.some((entry) => entry.talentId === params[0]))
+        .map((row) => ({ streamId: row.id }));
+    });
+  }
+
+  /** The rows each stream read returned. */
+  const readRows = async () =>
+    Promise.all(
+      dbMock.streamsFindMany.mock.results.map((result) => result.value as Promise<Row[]>),
+    );
+
+  beforeEach(() => {
+    dbMock.streamsFindMany.mockReset();
+  });
 
   it('returns null when the talent does not exist', async () => {
     dbMock.talentsFindFirst.mockResolvedValue(undefined);
@@ -164,10 +230,7 @@ describe('getTalentPageData', () => {
 
   it('derives the scoped profile + trends and tags the per-talent cache', async () => {
     dbMock.talentsFindFirst.mockResolvedValue(pekora);
-    // Promise.all issues the hosted `streams.findMany` first, then the
-    // participated hydration uses it again.
-    dbMock.streamsFindMany.mockResolvedValueOnce(hosted).mockResolvedValueOnce(participated);
-    dbMock.streamParticipantsFindMany.mockResolvedValue([{ streamId: 's1' }, { streamId: 's2' }]);
+    serveStreams([s1, s2]);
     dbMock.talentsFindMany.mockResolvedValue([marine]);
 
     const data = await getTalentPageData('pekora', 'en');
@@ -192,7 +255,7 @@ describe('getTalentPageData', () => {
 
   it('dates the direction by a hosted video in its last shown year', async () => {
     const stream = (id: string, hostId: string, startedAt: string) => ({
-      ...hosted[0],
+      ...s1,
       id,
       hostId,
       startedAt: new Date(startedAt),
@@ -203,8 +266,7 @@ describe('getTalentPageData', () => {
     ];
     const guest = stream('d', 'marine', '2025-12-30T00:00:00Z');
     dbMock.talentsFindFirst.mockResolvedValue(pekora);
-    dbMock.streamsFindMany.mockResolvedValueOnce(own).mockResolvedValueOnce([guest]);
-    dbMock.streamParticipantsFindMany.mockResolvedValue([{ streamId: 'd' }]);
+    serveStreams([...own, guest]);
     dbMock.talentsFindMany.mockResolvedValue([marine]);
 
     const data = await getTalentPageData('pekora', 'en');
@@ -215,10 +277,120 @@ describe('getTalentPageData', () => {
     });
   });
 
+  describe('the streams it reads (#289)', () => {
+    const at = (time: string) => new Date(`2024-05-01T${time}:00Z`);
+    // Out of order. At 10:00, the guest's id is between the host's two.
+    const rows: Row[] = [
+      { ...s1, id: 'z-own', startedAt: at('10:00'), description: 'long text' },
+      { ...s2, id: 'late-guest', startedAt: at('12:00'), description: 'long text' },
+      { ...s1, id: 'a-own', startedAt: at('10:00') },
+      { ...s2, id: 'm-guest', startedAt: at('10:00') },
+      // Pekora hosts both, but isn't in the participant list (which can be empty).
+      { ...s1, id: 'no-host-edge', startedAt: at('11:00'), participants: [{ talentId: 'marine' }] },
+      { ...s1, id: 'no-edges', startedAt: at('09:00'), kind: 'solo', participants: [] },
+      // Pekora isn't in this one.
+      { ...s2, id: 'unrelated', startedAt: at('10:30'), participants: [{ talentId: 'marine' }] },
+    ];
+
+    it('keeps every hosted and guest stream once, in date order, then by id', async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      serveStreams(rows);
+
+      const data = await getTalentPageData('pekora', 'en');
+
+      const streams = vi.mocked(buildTalentProfile).mock.calls[0][2];
+      expect(streams.map((stream) => [stream.id, stream.participantIds])).toEqual([
+        ['no-edges', []],
+        ['a-own', ['marine', 'pekora']],
+        ['m-guest', ['marine', 'pekora']],
+        ['z-own', ['marine', 'pekora']],
+        ['no-host-edge', ['marine']],
+        ['late-guest', ['marine', 'pekora']],
+      ]);
+      expect(data?.profile).toMatchObject({
+        hostedStreamCount: 4,
+        appearanceCount: 6,
+        soloCount: 1,
+        collabCount: 3,
+      });
+      // Not `no-host-edge`: Pekora isn't in its participant list.
+      expect(data?.profile.collaborators).toMatchObject([{ talentId: 'marine', sharedStreams: 4 }]);
+      // The trends leave out the guest streams.
+      expect(data?.hostedTrends.year.buckets[0].total).toBe(4);
+    });
+
+    it('reads each stream once, without its title, description or raw tags', async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      serveStreams(rows);
+
+      await getTalentPageData('pekora', 'en');
+
+      const read = (await readRows()).flat();
+      expect(read.map((row) => row.id).sort()).toEqual([
+        'a-own',
+        'late-guest',
+        'm-guest',
+        'no-edges',
+        'no-host-edge',
+        'z-own',
+      ]);
+      for (const row of read) {
+        expect(Object.keys(row).sort()).toEqual([
+          'durationMin',
+          'hostId',
+          'id',
+          'kind',
+          'participants',
+          'startedAt',
+          'tags',
+        ]);
+      }
+    });
+
+    it('skips the second read for someone who is never a guest', async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      serveStreams([s1]);
+
+      const data = await getTalentPageData('pekora', 'en');
+
+      expect(data?.profile.appearanceCount).toBe(1);
+      expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the streams of someone who is only ever a guest', async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      serveStreams([s2]);
+
+      const data = await getTalentPageData('pekora', 'en');
+
+      expect(data?.profile).toMatchObject({ hostedStreamCount: 0, appearanceCount: 1 });
+      expect(data?.profile.collaborators).toMatchObject([{ talentId: 'marine', sharedStreams: 1 }]);
+    });
+
+    it('returns an empty profile for someone with no streams', async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      serveStreams([]);
+
+      const data = await getTalentPageData('pekora', 'en');
+
+      expect(data?.profile).toMatchObject({
+        hostedStreamCount: 0,
+        appearanceCount: 0,
+        avgMinutes: null,
+        collaborators: [],
+      });
+      expect(data?.direction).toBeNull();
+      expect(dbMock.talentsFindMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('localizes the subject and collaborator names for the ja locale', async () => {
     dbMock.talentsFindFirst.mockResolvedValue(pekora);
-    dbMock.streamsFindMany.mockResolvedValueOnce(hosted).mockResolvedValueOnce(participated);
-    dbMock.streamParticipantsFindMany.mockResolvedValue([{ streamId: 's1' }, { streamId: 's2' }]);
+    serveStreams([s1, s2]);
     dbMock.talentsFindMany.mockResolvedValue([marine]);
 
     const data = await getTalentPageData('pekora', 'ja');

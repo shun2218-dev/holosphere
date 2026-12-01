@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 
-import { contrastRatio, talentTheme } from './talent-theme';
+import { contrastRatio, LIGHTEST_BACKDROP, talentNameColor, talentTheme } from './talent-theme';
 
 describe('talentTheme', () => {
   it('keeps a colour that already reads well', () => {
@@ -40,5 +40,27 @@ describe('talentTheme', () => {
 
   it.each(['', 'red', '#fff', '#12345g', 'url(x)'])('gives no theme for %j', (color) => {
     expect(talentTheme(color)).toBeNull();
+  });
+});
+
+describe('talentNameColor', () => {
+  it('keeps a colour that can already be read', () => {
+    expect(talentNameColor('#FEE039')).toBe('#fee039');
+  });
+
+  // The approved design's values.
+  it('lightens a colour only as far as text needs', () => {
+    expect(talentNameColor('#266AFF')).toBe('#90b6fe');
+    expect(talentNameColor('#351E3B')).toBe('#cbaed3');
+  });
+
+  it.each(['#000000', '#ffffff', '#ff0000', '#0000ff'])('can be read for %s', (color) => {
+    expect(contrastRatio(talentNameColor(color) ?? '', LIGHTEST_BACKDROP)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it.each(['', 'red', '#fff', 'url(x)'])('gives no colour for %j', (color) => {
+    expect(talentNameColor(color)).toBeNull();
   });
 });

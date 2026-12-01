@@ -13,7 +13,7 @@
  *   1. {@link groupMusicSongs} — the whole `cover`/`original` slice grouped by canonical song key
  *      into `music_songs` rows (`songKey`, `displayName`, `videoCount`, `talentCount`, `totalViews`,
  *      a bounded `videos` ref list). The **grouping predicate is #01's, reused verbatim** — the same
- *      `songTagsOf` / `songKeyFromTag` / `musicKindOf` the catalog and the song hub use (Strict Lead
+ *      `songsOf` / `musicKindOf` the catalog and the song hub use (Strict Lead
  *      note from #154) — so a stoplisted tag can never mint a song and the two never drift. Only the
  *      *orchestration* differs (all-keys single-pass here vs. the hub's single-key `collectSongHub`),
  *      never the membership rule.
@@ -33,14 +33,9 @@
  * ({@link musicKindOf}, ruling D8), so `videoCount` / `totalViews` never double-count it.
  */
 
-import { songKeyFromTag } from '@/domain/song/song-key';
+import { type CanonicalTag, songsOf } from '@/domain/song/song-tags';
 import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
-import {
-  type MusicDisplayKind,
-  musicKindOf,
-  songDisplayKindOf,
-  songTagsOf,
-} from '@/domain/video/music';
+import { type MusicDisplayKind, musicKindOf, songDisplayKindOf } from '@/domain/video/music';
 
 /**
  * One music video the grouping consumes — a lean projection of a `streams` row joined with its
@@ -79,7 +74,7 @@ export interface SongVideoRef {
 export interface MusicSong {
   /** Canonical song key (the public hub URL segment); the grouping identity. */
   songKey: string;
-  /** Most-frequent original tag spelling across the group (never the lossy key). */
+  /** Most frequent spelling; a known alternate counts as the official name. Never the lossy key. */
   displayName: string;
   /** Distinct videos in the group. */
   videoCount: number;
@@ -102,9 +97,9 @@ function chronoCompare(a: { startedAt: string; videoId: string }, b: typeof a): 
 
 /** Per-key running group state before finalization. */
 interface SongAccumulator {
-  /** Every raw spelling of the matching tag → its occurrence count (for the display name). */
+  /** Every spelling (see `songsOf`) → how many videos use it (for the display name). */
   spellings: Map<string, number>;
-  /** Every raw spelling → its chronologically earliest carrier (the display-name tie-break). */
+  /** Every spelling → its chronologically earliest carrier (the display-name tie-break). */
   earliest: Map<string, SongVideoRef>;
   /** Video ids already folded, so a video with two matching tags for one key counts once. */
   seen: Set<string>;
@@ -116,7 +111,7 @@ interface SongAccumulator {
 }
 
 /**
- * Resolve a group's display name: the most frequent original spelling of the matching tag, ties
+ * Resolve a group's display name: the most frequent spelling of the matching tag, ties
  * broken toward the chronologically earliest carrier, then lexicographically — identical to the song
  * hub's rule ({@link collectSongHub}) so the two never disagree.
  */
@@ -145,15 +140,16 @@ function resolveDisplayName(acc: SongAccumulator): string {
 /**
  * Group the whole music slice by canonical song key.
  *
- * A video joins a key's group iff one of its `songTagsOf(video, stoplist)` tags canonicalizes to that
- * key (the #01 predicate). A video carrying two distinct song tags joins both groups (matching the
- * catalog's `coverCounts`); within a single group it is folded once (its ids/views never double
+ * A video joins a key's group iff `songsOf` gives that key, so alternate spellings join the song's
+ * own row (#308). A video carrying two distinct song tags joins both groups (matching the
+ * pages' `groupSongs`); within a single group it is folded once (its ids/views never double
  * count). Videos with no song tag (~1.8% of the slice) simply produce no group. Returns the groups
  * sorted by descending video count then key, so the output is deterministic.
  */
 export function groupMusicSongs(
   videos: readonly MusicSongVideo[],
   stoplist: ReadonlySet<string>,
+  canonicalTag: CanonicalTag,
 ): MusicSong[] {
   const groups = new Map<string, SongAccumulator>();
 
@@ -171,16 +167,7 @@ export function groupMusicSongs(
       viewCount: video.viewCount,
     };
 
-    // Distinct canonical keys this video contributes to (dedupe repeated spellings of one key).
-    const tagsByKey = new Map<string, string>();
-    for (const tag of songTagsOf(video, stoplist)) {
-      const key = songKeyFromTag(tag);
-      if (key === '') continue;
-      // Keep the first spelling seen for this key on this video (occurrence is per-video, not per-tag).
-      if (!tagsByKey.has(key)) tagsByKey.set(key, tag);
-    }
-
-    for (const [key, spelling] of tagsByKey) {
+    for (const [key, spelling] of songsOf(video, stoplist, canonicalTag)) {
       let acc = groups.get(key);
       if (!acc) {
         acc = {

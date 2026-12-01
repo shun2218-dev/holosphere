@@ -7,62 +7,61 @@
  * no extra database read, and no cache entry per search.
  */
 
-import { type MusicVideo, normalizeForSearch, songTagsOf } from '../video/music';
+import { normalizeForSearch } from '../video/music';
 import { songKeyFromTag } from './song-key';
+import type { CanonicalTag, SongGroup } from './song-tags';
 
 /** Same folding as the video search, so both find the same spellings. */
 const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
 
 /**
  * Matching song keys: exact, then prefix, then partial. Within each, songs with
- * more videos come first. `canonicalKey` maps known alternative spellings to
- * their song, as the song page does; it is passed in because it lives in the
- * ingestion layer. A match is returned as the song its page would show.
+ * more videos come first. The typed text matches a song's own key or any
+ * spelling its videos use, and a match on any of them finds the whole song.
+ *
+ * `canonicalKey` also maps a known spelling that no video uses. Its result must
+ * be the song's whole key: `IDOL` means アイドル, not 王道アイドル. It is passed
+ * in because it lives in the ingestion layer.
  */
 export function searchSongKeys(
   q: string | undefined,
-  videoCounts: ReadonlyMap<string, number>,
-  { limit, canonicalKey = (key) => key }: { limit: number; canonicalKey?: (key: string) => string },
+  groups: ReadonlyMap<string, Pick<SongGroup, 'videos' | 'spellings'>>,
+  canonicalKey: CanonicalTag,
 ): string[] {
   const typed = songKeyFromTag(q ?? '');
   if (typed === '') return [];
-  const queries = [...new Set([fold(typed), fold(canonicalKey(typed))])].map((text) => ({
-    text,
-    // One character matches far too much unless it is the whole name.
-    exactOnly: [...text].length < 2,
-  }));
+  const converted = songKeyFromTag(canonicalKey(typed));
+  const text = fold(typed);
+  // One character matches far too much unless it is the whole name. So does text
+  // with a hyphen at either end, because keys drop it: `love-` would find "Lovely".
+  const exactOnly = [...text].length < 2 || /^-|-$/.test((q ?? '').normalize('NFKC').trim());
 
   const ranks = new Map<string, number>();
-  for (const key of videoCounts.keys()) {
-    const name = fold(key);
-    let rank = Number.POSITIVE_INFINITY;
-    for (const { text, exactOnly } of queries) {
+  for (const [key, { spellings }] of groups) {
+    let rank = key === converted ? 0 : Number.POSITIVE_INFINITY;
+    for (const spelling of new Set([key, ...spellings])) {
+      const name = fold(spelling);
       if (name === text) rank = 0;
       else if (exactOnly) continue;
       else if (name.startsWith(text)) rank = Math.min(rank, 1);
       else if (name.includes(text)) rank = Math.min(rank, 2);
     }
-    if (rank === Number.POSITIVE_INFINITY) continue;
-    const song = songKeyFromTag(canonicalKey(key));
-    if (videoCounts.has(song)) ranks.set(song, Math.min(rank, ranks.get(song) ?? rank));
+    if (rank !== Number.POSITIVE_INFINITY) ranks.set(key, rank);
   }
 
-  const count = (key: string) => videoCounts.get(key) ?? 0;
+  const count = (key: string) => groups.get(key)?.videos.length ?? 0;
   return [...ranks]
     .sort(([a, rankA], [b, rankB]) => rankA - rankB || count(b) - count(a) || (a < b ? -1 : 1))
-    .slice(0, limit)
     .map(([key]) => key);
 }
 
-/** Every video of the given songs, in the original order. */
-export function videosOfSongs(
-  videos: readonly MusicVideo[],
-  stoplist: ReadonlySet<string>,
+/**
+ * The videos of the given songs. The video search adds them to its own matches,
+ * so a search finds the same videos of a song whichever spelling they use.
+ */
+export function videoIdsOfSongs(
+  groups: ReadonlyMap<string, Pick<SongGroup, 'videos'>>,
   songKeys: readonly string[],
-): MusicVideo[] {
-  if (songKeys.length === 0) return [];
-  const wanted = new Set(songKeys);
-  return videos.filter((video) =>
-    songTagsOf(video, stoplist).some((tag) => wanted.has(songKeyFromTag(tag))),
-  );
+): Set<string> {
+  return new Set(songKeys.flatMap((key) => groups.get(key)?.videos.map(({ id }) => id) ?? []));
 }

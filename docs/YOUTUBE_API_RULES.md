@@ -1,6 +1,6 @@
 # YouTube Data API — Rules for Agents
 
-_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-06-13_
+_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-12-01_
 
 > **These rules are mandatory.** They exist to keep HoloSphere strictly within the
 > YouTube Data API v3 quota and to keep all external fetching off the request path.
@@ -25,8 +25,17 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    every video id in `streams.id` and every channel id in `talents.youtube_channel_id`,
    so search is never needed. Use `videos.list` / `playlistItems.list` / `channels.list`
    (1 unit each) instead.
-3. **All scheduled fetching runs via GitHub Actions**, never Vercel Cron (Hobby plan =
-   once/day max) and never a user-triggered endpoint that fans out unbounded calls.
+3. **All scheduled fetching runs via GitHub Actions or the AWS jobs** (EventBridge
+   Scheduler → CodeBuild, [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md)), never
+   Vercel Cron (Hobby plan = once/day max) and never a user-triggered endpoint that fans
+   out unbounded calls. GitHub Actions runs each job until that job is moved to AWS, one
+   at a time. **Never leave both schedules on for the same job.** A job needs the
+   operator's approval before its first AWS run, including a test. Then keep this order:
+   turn its GitHub workflow off, wait until GitHub has no unfinished run, run it once on
+   AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
+   Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
+   are live and the Gemini model change (#349) is done. That includes its test run. Its AWS schedule must also stay off until the #325
+   fix is live. Catch-up and normalize tags aren't approved.
 
 ---
 
@@ -98,7 +107,8 @@ Returns the title + the `contentDetails.relatedPlaylists.uploads` id.
 
 `https://www.youtube.com/feeds/videos.xml?channel_id=<UC…>` returns the latest ~15 video
 ids with **no API key and no quota cost**. Used by the incremental poll to discover new
-ids before hydrating them with one `videos.list` call. Prefer RSS for *discovery* of
+ids before hydrating them with one `videos.list` call. A feed that can't be read or isn't
+valid is an error, never "no new videos" (#325). Prefer RSS for *discovery* of
 recent uploads; use the API for *hydration* and *metrics*.
 
 ---
@@ -113,14 +123,16 @@ When writing any code that calls the YouTube API:
    do not hand-roll a second YouTube client. It already implements batching, retry, and
    RSS.
 3. **Use the shared retry helper.** [`src/ingestion/retry.ts`](../src/ingestion/retry.ts)
-   (`withRetry`, `HttpError`, `isRetryableError`) honors `Retry-After`, backs off on 5xx,
-   and **fails fast on a hard 429** (daily quota exhausted — do not hammer).
+   (`withRetry`, `HttpError`, `isRetryableError`). Today the YouTube client retries 5xx
+   responses, network errors and malformed JSON, with increasing waits. **It doesn't read
+   `Retry-After`, and fails straight away on a 403 or any 429** (do not hammer). #326
+   covers changing this. Unlike the API calls, RSS reads also retry a 404 and an invalid feed.
 4. **Key management.** The API key is `YOUTUBE_API_KEY`, supplied as a **GitHub Actions
-   secret** for jobs and `.env.local` for local scripts. Never hardcode it; never expose
+   secret** (or, for AWS jobs, an **SSM SecureString**) and `.env.local` for local scripts. Never hardcode it; never expose
    it to the client bundle (`server-only` boundary).
 5. **Idempotent persistence.** All writes are **UPSERTs** keyed on the YouTube id
    (`streams.id` / `video_stats.video_id`) so jobs are safe to re-run and overlap.
-6. **Fail visibly.** Aggregate per-run counts and fail the GitHub Actions job on threshold
+6. **Fail visibly.** Aggregate per-run counts and fail the job (on GitHub Actions or AWS) on threshold
    breach (e.g. any hard-cap 429), mirroring `incremental-ingest.yml`.
 
 ---
@@ -129,17 +141,19 @@ When writing any code that calls the YouTube API:
 
 | Context | YouTube API allowed? |
 | --- | --- |
-| GitHub Actions scheduled job (`*.yml` → script/endpoint) | ✅ Yes — the only place periodic fetching happens |
-| `src/scripts/*.ts` run by an operator or a workflow | ✅ Yes |
+| GitHub Actions scheduled job (`*.yml` → script/endpoint) | ✅ Yes — for each job that hasn't moved to AWS |
+| AWS scheduled job (`infra/aws/scheduled-jobs.yaml` → script/endpoint) | ✅ Yes — only for approved jobs, with their GitHub workflow off and no unfinished GitHub run, **including test runs**. Periodic fetching happens only here and in the row above |
+| `src/scripts/*.ts` run by an operator or a scheduled job | ✅ Yes |
 | `src/ingestion/*` modules (called by the above) | ✅ Yes (library code) |
 | Page Server Components / `use cache` reads / `src/proxy.ts` | ❌ **Never** — read the DB only |
-| Vercel Cron | ❌ Not used (Hobby = once/day; we use GitHub Actions) |
+| Vercel Cron | ❌ Not used (Hobby = once/day; we use GitHub Actions and AWS) |
 
 ---
 
 ## 6. Checklist before writing YouTube-touching code
 
-- [ ] Is this on a background job (GitHub Actions / script), not the request path?
+- [ ] Is this on a background job (GitHub Actions / AWS job / script), not the request path?
+- [ ] If it is scheduled, is only one of its two schedules (GitHub Actions or AWS) on? Before any AWS run, including a test, is its GitHub workflow off with no unfinished run?
 - [ ] Am I using `videos.list` / `playlistItems.list` / `channels.list` (1 unit), never `search.list` (100)?
 - [ ] Are ids batched to ≤50 per call?
 - [ ] Am I reusing `src/ingestion/youtube.ts` + `src/ingestion/retry.ts`?

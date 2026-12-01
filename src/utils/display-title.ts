@@ -1,14 +1,14 @@
 /**
  * Size classes for a page's large name. Short names are very large; long ones
  * step down so they stay within a few lines. Full-width characters count as one
- * and half-width ones as about half. A short talent name is set a little
- * smaller on phones than a song title, with more line height.
+ * and half-width ones as about half. A short talent name or tag is set a
+ * little smaller on phones than a song title, with more line height.
  */
-export function displayTitleClass(name: string, kind: 'song' | 'talent' = 'song'): string {
+export function displayTitleClass(name: string, kind: 'song' | 'talent' | 'tag' = 'song'): string {
   let width = 0;
   for (const char of name) width += (char.codePointAt(0) ?? 0) < 0x2000 ? 0.55 : 1;
   if (width <= 5) {
-    return kind === 'talent'
+    return kind !== 'song'
       ? 'text-[60px] md:text-[104px] leading-[1.1] tracking-[-0.05em]'
       : 'text-[64px] md:text-[104px] leading-none tracking-[-0.05em]';
   }

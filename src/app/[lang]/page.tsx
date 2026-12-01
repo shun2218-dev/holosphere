@@ -5,14 +5,16 @@ import { RisingSongs } from '@/components/RisingSongs/RisingSongs';
 import { SongStage } from '@/components/SongStage/SongStage';
 import { getMusicCatalog, getMusicRankings, getSongCatalog, getTalents } from '@/db/queries';
 import { buildStageSongs } from '@/domain/song/song-stage';
+import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
+import { currentRisingSongs, mergeStoredSongs } from '@/domain/song/stored-songs';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentViewHref } from '@/domain/talent/talent-view';
 import { buildFacetCounts, buildSongTagStoplist, isDance } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { fillTemplate } from '@/utils/template';
 
 interface PageParams {
@@ -37,7 +39,7 @@ const LINK =
 export default async function Home({ params }: PageParams) {
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
-  const [dict, catalog, roster, songs, rankings] = await Promise.all([
+  const [dict, catalog, roster, storedSongs, rankings] = await Promise.all([
     getDictionary(locale),
     getMusicCatalog(),
     getTalents(),
@@ -50,6 +52,17 @@ export default async function Home({ params }: PageParams) {
     notation: 'compact',
     maximumFractionDigits: 1,
   });
+
+  // The same stoplist as the catalog and the song pages. It is composed here
+  // because the domain layer never imports ingestion code.
+  const stoplist = buildSongTagStoplist({
+    categories: STREAM_CATEGORIES,
+    roster,
+    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
+  });
+  const songGroups = groupSongs(catalog.videos, stoplist, canonicalTagForSongKey);
+  // The same list as `/music/songs`, so both show the same total.
+  const songs = mergeStoredSongs(storedSongs, songGroups, stoplist, canonicalTagForSongKey);
 
   // The same default view as `/music`, so each number matches the page it opens.
   const counts = buildFacetCounts(
@@ -76,30 +89,27 @@ export default async function Home({ params }: PageParams) {
     { href: `/${locale}/music/songs`, text: t.songs, count: songs.length },
   ];
 
-  // The same stoplist as the catalog and the song pages. It is composed here
-  // because the domain layer never imports ingestion code.
-  const stoplist = buildSongTagStoplist({
-    categories: STREAM_CATEGORIES,
-    roster,
-    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
-  });
-  const stage = buildStageSongs(catalog.videos, stoplist, STAGE_SONGS).map((song) => ({
-    songKey: song.songKey,
-    title: song.displayName,
-    href: songHubHref(locale, song.songKey),
-    meta: fillTemplate(t.songMeta, {
-      videos: number.format(song.videoCount),
-      talents: number.format(song.talentCount),
+  const stage = buildStageSongs(songGroups, stoplist, STAGE_SONGS, canonicalTagForSongKey).map(
+    (song) => ({
+      songKey: song.songKey,
+      title: song.displayName,
+      href: songHubHref(locale, song.songKey),
+      meta: fillTemplate(t.songMeta, {
+        videos: number.format(song.videoCount),
+        talents: number.format(song.talentCount),
+      }),
+      art: song.art.map(({ videoId, vertical }) => ({ videoId, vertical })),
     }),
-    art: song.art.map(({ videoId, vertical }) => ({ videoId, vertical })),
-  }));
+  );
 
-  const rising = rankings.rising7d.slice(0, RISING_SONGS).map((entry) => ({
-    songKey: entry.songKey,
-    title: entry.displayName,
-    href: songHubHref(locale, entry.songKey),
-    gain: fillTemplate(t.gain, { count: compact.format(entry.viewsGained) }),
-  }));
+  const rising = currentRisingSongs(rankings.rising7d, canonicalTagForSongKey)
+    .slice(0, RISING_SONGS)
+    .map((entry) => ({
+      songKey: entry.songKey,
+      title: entry.displayName,
+      href: songHubHref(locale, entry.songKey),
+      gain: fillTemplate(t.gain, { count: compact.format(entry.viewsGained) }),
+    }));
   const risingNote = rankings.computedAt
     ? fillTemplate(t.risingNote, {
         date: new Intl.DateTimeFormat(locale, {

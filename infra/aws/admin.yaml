@@ -1,0 +1,768 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  HoloSphere resources that only an administrator changes: every IAM role, the log
+  groups, the dead-letter queue and the alerts. Create this before holosphere-jobs.
+  Read docs/AWS_SCHEDULED_JOBS.md first.
+
+# Stack name: holosphere-admin. Region: ap-northeast-1, the same as holosphere-jobs.
+# Only an administrator creates, changes or deletes it.
+#
+# - It creates no users and no access keys. One existing IAM user or role assumes
+#   the deploy role, which manages holosphere-jobs, for up to an hour at a time.
+# - The names are fixed, because scheduled-jobs.yaml refers to them. The job and
+#   scheduler trust policies name projects and a schedule group that don't exist
+#   yet. That works: these ARNs are only text in a condition, and IAM compares them
+#   when a service asks to use the role. Only a Principal must already exist.
+# - There is no permissions boundary. A boundary limits what someone who can change
+#   a role can give it. Here only an administrator can change a role, and they could
+#   change the boundary too. It would only repeat the policies below.
+# - There is no CloudFormation service role. It would run whatever template the
+#   deployer submits. The deploy role can't pass any role to CloudFormation.
+# - The deploy role has no SSM or KMS permission, so it can't read, enter or replace
+#   a secret directly. An administrator enters them.
+#
+# WHAT THIS DOES NOT PREVENT: whoever can edit or start a build can still get that
+# job's secrets. The deploy role can do both for all five jobs, so it can get all
+# four secrets. "If the secrets may have leaked" in the guide says what to do.
+#
+# Each job role can read only the parameters its command needs:
+#
+#   metrics             POSTGRES_URL, YOUTUBE_API_KEY
+#   analytics           POSTGRES_URL, INGEST_API_KEY
+#   incremental-ingest  INGEST_API_KEY
+#   catchup             POSTGRES_URL, YOUTUBE_API_KEY, GEMINI_API_KEY
+#   normalize           POSTGRES_URL
+#
+# To decrypt them, it can use kms:Decrypt only for those parameters, and only
+# through Parameter Store. AWS's documentation says this permission is needed. The
+# key ID isn't known in advance, so it covers any key in this account and region,
+# within those conditions. It isn't limited to the default aws/ssm key.
+
+Parameters:
+  DeployerPrincipal:
+    # No default, and no account ID: the ARN uses the account this stack is in.
+    Type: String
+    Description: The one IAM user or role that may use the deploy role, as user/NAME or role/NAME (with its path, if it has one).
+    AllowedPattern: '^(user|role)/[A-Za-z0-9+=,.@_/-]+$'
+    ConstraintDescription: Must be user/NAME or role/NAME, without wildcards.
+  RequireMfa:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Require MFA to use the deploy role. Only turn this on if the principal is an IAM user with an MFA device.
+  AlertEmail:
+    # No default, so the operator has to decide. Empty means no subscription.
+    # NoEcho hides the address when someone describes the stack or a change set.
+    # SNS still shows it to anyone who can read the subscription.
+    Type: String
+    NoEcho: true
+    Description: Address for alerts. Leave it empty to create no subscription (then nobody gets the alerts).
+    AllowedPattern: '^$|^[^@\s]+@[^@\s]+$'
+    ConstraintDescription: Must be empty or an email address.
+  LogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [7, 14, 30, 60, 90]
+    Description: How many days to keep the logs.
+
+Conditions:
+  MfaIsRequired: !Equals [!Ref RequireMfa, 'true']
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # The deploy role. Its name doesn't start with holosphere-jobs-. It can do what
+  # AWS's public resource schemas (checked 2026-11-30) list for the resources and
+  # properties in scheduled-jobs.yaml, plus what the operator guide uses to run and
+  # check jobs. Nothing it is allowed to do applies to all resources ("*").
+  # ---------------------------------------------------------------------------
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-deploy
+      Description: Deploys, changes, checks and deletes the holosphere-jobs stack
+      # One hour, the shortest maximum IAM allows. It only limits sessions that
+      # people start, not those AWS services start with the other roles.
+      MaxSessionDuration: 3600
+      ManagedPolicyArns: [!Ref CodeBuildLimits]
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:${DeployerPrincipal}
+            Action: sts:AssumeRole
+            Condition: !If
+              - MfaIsRequired
+              - Bool: { aws:MultiFactorAuthPresent: 'true' }
+              - !Ref AWS::NoValue
+      Policies:
+        - PolicyName: deploy-holosphere-jobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # Changes only go through change sets: there is no CreateStack or
+              # UpdateStack. This doesn't cover the holosphere-admin stack.
+              # DescribeEvents explains why a change set failed validation. It also
+              # supports changeSet ARNs, but those don't include the stack's name.
+              # `deploy` names every stack's change sets the same way, so a wildcard
+              # would also cover holosphere-admin's and other projects' change sets.
+              # That is why only the stack is listed. Look events up by stack name.
+              - Sid: ManageJobsStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DeleteStack
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeEvents
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:DescribeStacks
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:GetTemplate
+                  - cloudformation:GetTemplateSummary # `deploy` calls it for updates
+                  - cloudformation:TagResource
+                  - cloudformation:UntagResource
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/holosphere-jobs/*
+
+              # The only IAM permission. holosphere-jobs has no IAM resources, so
+              # no IAM reads are needed. The build-alert role is never passed.
+              - Sid: PassJobRolesToCodeBuild
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-jobs-metrics
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-jobs-analytics
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-jobs-incremental-ingest
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-jobs-catchup
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-jobs-normalize
+                Condition:
+                  StringEquals: { iam:PassedToService: codebuild.amazonaws.com }
+              - Sid: PassSchedulerRole
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-jobs-scheduler
+                Condition:
+                  StringEquals: { iam:PassedToService: scheduler.amazonaws.com }
+
+              - Sid: ManageAndRunBuilds
+                Effect: Allow
+                Action:
+                  - codebuild:BatchGetBuilds
+                  - codebuild:BatchGetProjects
+                  - codebuild:CreateProject
+                  - codebuild:DeleteProject
+                  - codebuild:ListBuildsForProject
+                  - codebuild:StartBuild
+                  - codebuild:StopBuild
+                  - codebuild:UpdateProject
+                Resource:
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-metrics
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-analytics
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-incremental-ingest
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-catchup
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-normalize
+
+              # Read only: it can't delete logs or change how long they are kept.
+              - Sid: ReadJobLogs
+                Effect: Allow
+                Action: [logs:DescribeLogStreams, logs:FilterLogEvents, logs:GetLogEvents]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/holosphere-jobs-metrics:*
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/holosphere-jobs-analytics:*
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/holosphere-jobs-incremental-ingest:*
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/holosphere-jobs-catchup:*
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/holosphere-jobs-normalize:*
+
+              - Sid: ManageSchedules
+                Effect: Allow
+                Action:
+                  - scheduler:CreateSchedule
+                  - scheduler:CreateScheduleGroup
+                  - scheduler:DeleteSchedule
+                  - scheduler:DeleteScheduleGroup
+                  - scheduler:GetSchedule
+                  - scheduler:GetScheduleGroup
+                  - scheduler:ListTagsForResource
+                  - scheduler:TagResource
+                  - scheduler:UntagResource
+                  - scheduler:UpdateSchedule
+                Resource:
+                  - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/holosphere-jobs/*
+                  - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/holosphere-jobs
+
+              # Read messages and delete them one at a time. There is no PurgeQueue,
+              # which would also delete messages nobody has read. It can't change the
+              # queue's settings or policy.
+              - Sid: ReadAndDeleteDeadLetters
+                Effect: Allow
+                Action: [sqs:DeleteMessage, sqs:GetQueueUrl, sqs:ReceiveMessage]
+                Resource: !GetAtt DeadLetterQueue.Arn
+
+              # Exact names only: the alarms in the two templates. SetAlarmState is
+              # for testing alerts. It is the only thing this role can do to the
+              # queue's alarm, apart from reading it.
+              - Sid: ReadAndTestAlarms
+                Effect: Allow
+                Action:
+                  - cloudwatch:DescribeAlarmHistory
+                  - cloudwatch:DescribeAlarms
+                  - cloudwatch:SetAlarmState
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-dlq-not-empty
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
+              - Sid: ManageNoSuccessAlarms
+                Effect: Allow
+                Action:
+                  - cloudwatch:DeleteAlarms
+                  - cloudwatch:ListTagsForResource
+                  - cloudwatch:TagResource
+                  - cloudwatch:UntagResource
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
+              # An alarm can also stop or terminate EC2 instances, for example. This
+              # condition limits that to notifying the alert topic, or doing nothing.
+              # AWS's docs suggest that this key covers the actions for every state,
+              # but don't say that it includes OKActions and InsufficientDataActions.
+              # There is no other key for them, so that part is unconfirmed.
+              - Sid: PutAlarmsThatOnlyNotifyTopic
+                Effect: Allow
+                Action: cloudwatch:PutMetricAlarm
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
+                Condition:
+                  ForAllValues:StringEquals:
+                    cloudwatch:AlarmActions: !Ref AlertTopic
+
+              # These denies still apply if someone later adds a wider allow. The
+              # prefixes cover every IAM action that changes something except
+              # PassRole, which is limited above (checked 2026-11-30).
+              - Sid: NeverChangeIam
+                Effect: Deny
+                Action:
+                  - iam:Accept*
+                  - iam:Add*
+                  - iam:Associate*
+                  - iam:Attach*
+                  - iam:Change*
+                  - iam:Create*
+                  - iam:Deactivate*
+                  - iam:Delete*
+                  - iam:Detach*
+                  - iam:Disable*
+                  - iam:Enable*
+                  - iam:Put*
+                  - iam:Reject*
+                  - iam:Remove*
+                  - iam:Reset*
+                  - iam:Resync*
+                  - iam:Send*
+                  - iam:Set*
+                  - iam:Tag*
+                  - iam:Untag*
+                  - iam:Update*
+                  - iam:Upload*
+                Resource: '*'
+              - Sid: NeverUseOwnRoleInIam
+                Effect: Deny
+                Action: iam:*
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/holosphere-deploy
+              - Sid: NeverChangeAdminStack
+                Effect: Deny
+                Action: cloudformation:*
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/holosphere-admin/*
+              - Sid: NeverAssumeRoles
+                Effect: Deny
+                Action: sts:Assume*
+                Resource: '*'
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  # ---------------------------------------------------------------------------
+  # CodeBuild settings this design never uses. Both roles that can start a build
+  # need this policy: a schedule's Input can override StartBuild settings, and that
+  # call uses the scheduler role, so limits on the deploy role alone could be
+  # avoided. Only the administrator can change this policy.
+  #
+  # If a key is missing (for example, StartBuild without that override), these
+  # conditions don't match, so nothing is denied. Two kinds of check are used:
+  #   - "Is it set to this, or to any text?" A missing key doesn't match, and '?*'
+  #     needs at least one character, so an empty value doesn't match either.
+  #   - "Is it something other than these?" A missing key WOULD match, so each of
+  #     these also has Null: false, which means the key must exist.
+  # The keys and their actions are from AWS's list of CodeBuild condition keys
+  # (checked 2026-11-30). It doesn't explain the true/false keys for whole settings,
+  # such as codebuild:vpcConfig, so they aren't used.
+  #
+  # THIS DOESN'T PROTECT THE SECRETS. Whoever can edit or start a build can still
+  # change its commands and get that job's secrets. The guide lists other gaps.
+  # ---------------------------------------------------------------------------
+  CodeBuildLimits:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: holosphere-codebuild-limits
+      Description: Denies CodeBuild settings that HoloSphere never uses
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: NoPrivilegedMode, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { Bool: { 'codebuild:environment.privilegedMode': 'true' } } }
+          - { Sid: NoInsecureSsl, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { Bool: { 'codebuild:source.insecureSsl': 'true' } } }
+          - { Sid: OnlyAwsImages, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringNotLike: { 'codebuild:environment.image': 'aws/codebuild/*' }, 'Null': { 'codebuild:environment.image': 'false' } } }
+          - { Sid: OnlyLinuxContainers, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringNotEquals: { 'codebuild:environment.type': LINUX_CONTAINER }, 'Null': { 'codebuild:environment.type': 'false' } } }
+          - { Sid: OnlyListedSizes, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringNotEquals: { 'codebuild:environment.computeType': [BUILD_GENERAL1_SMALL, BUILD_GENERAL1_MEDIUM, BUILD_GENERAL1_LARGE] }, 'Null': { 'codebuild:environment.computeType': 'false' } } }
+          - { Sid: NoFleet, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { ArnLike: { 'codebuild:environment.fleet.fleetArn': 'arn:*:codebuild:*:*:fleet/*' } } }
+          - { Sid: NoRegistryCredential, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:environment.registryCredential.credential': '?*' } } }
+          - { Sid: NoCertificate, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:environment.certificate': '?*' } } }
+          - { Sid: NoSourceAuth, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:source.auth.type': '?*' } } }
+          - { Sid: NoArtifacts, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:artifacts.location': '?*' } } }
+          - { Sid: NoSecondaryArtifacts, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { 'ForAnyValue:StringLike': { 'codebuild:secondaryArtifacts.artifactIdentifier': '?*' } } }
+          - { Sid: NoSecondarySources, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { 'ForAnyValue:StringLike': { 'codebuild:secondarySources.sourceIdentifier': '?*' } } }
+          - { Sid: NoCache, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringEquals: { 'codebuild:cache.type': [S3, LOCAL] } } }
+          - { Sid: NoS3Logs, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { StringEquals: { 'codebuild:logsConfig.s3Logs.status': ENABLED } } }
+          - { Sid: NoAutoRetry, Effect: Deny, Action: [codebuild:CreateProject, codebuild:StartBuild, codebuild:UpdateProject], Resource: '*', Condition: { NumericGreaterThan: { 'codebuild:autoRetryLimit': '0' } } }
+          - { Sid: NoVpc, Effect: Deny, Action: [codebuild:CreateProject, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:vpcConfig.vpcId': '?*' } } }
+          - { Sid: NoFileSystems, Effect: Deny, Action: [codebuild:CreateProject, codebuild:UpdateProject], Resource: '*', Condition: { 'ForAnyValue:StringLike': { 'codebuild:fileSystemLocations.location': '?*' } } }
+          - { Sid: NoBatchRole, Effect: Deny, Action: [codebuild:CreateProject, codebuild:UpdateProject], Resource: '*', Condition: { StringLike: { 'codebuild:buildBatchConfig.serviceRole': '?*' } } }
+          - { Sid: NoRoleOverride, Effect: Deny, Action: codebuild:StartBuild, Resource: '*', Condition: { StringLike: { 'codebuild:serviceRole': '?*' } } }
+
+  # ---------------------------------------------------------------------------
+  # Roles for the jobs and their schedules. Each job role only accepts CodeBuild
+  # working for the project with the same name.
+  # ---------------------------------------------------------------------------
+  MetricsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-metrics
+      Description: HoloSphere refresh metrics job
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: codebuild.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-metrics
+      Policies:
+        - PolicyName: job
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt MetricsLogGroup.Arn # ends in :*, which covers its log streams
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/YOUTUBE_API_KEY
+              - Sid: DecryptOwnSecretsThroughSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    kms:EncryptionContext:PARAMETER_ARN:
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/YOUTUBE_API_KEY
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  AnalyticsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-analytics
+      Description: HoloSphere refresh analytics job
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: codebuild.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-analytics
+      Policies:
+        - PolicyName: job
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt AnalyticsLogGroup.Arn # ends in :*, which covers its log streams
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/INGEST_API_KEY
+              - Sid: DecryptOwnSecretsThroughSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    kms:EncryptionContext:PARAMETER_ARN:
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/INGEST_API_KEY
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  IncrementalIngestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-incremental-ingest
+      Description: HoloSphere incremental ingest job
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: codebuild.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-incremental-ingest
+      Policies:
+        - PolicyName: job
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt IncrementalIngestLogGroup.Arn # ends in :*, which covers its log streams
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/INGEST_API_KEY
+              - Sid: DecryptOwnSecretsThroughSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    kms:EncryptionContext:PARAMETER_ARN:
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/INGEST_API_KEY
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  CatchupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-catchup
+      Description: HoloSphere catch-up sweep job
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: codebuild.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-catchup
+      Policies:
+        - PolicyName: job
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt CatchupLogGroup.Arn # ends in :*, which covers its log streams
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/YOUTUBE_API_KEY
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/GEMINI_API_KEY
+              - Sid: DecryptOwnSecretsThroughSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    kms:EncryptionContext:PARAMETER_ARN:
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/YOUTUBE_API_KEY
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/GEMINI_API_KEY
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  NormalizeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-normalize
+      Description: HoloSphere normalize tags job
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: codebuild.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-normalize
+      Policies:
+        - PolicyName: job
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt NormalizeLogGroup.Arn # ends in :*, which covers its log streams
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+              - Sid: DecryptOwnSecretsThroughSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    kms:EncryptionContext:PARAMETER_ARN:
+                      - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/holosphere/jobs/POSTGRES_URL
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-scheduler
+      Description: Lets the HoloSphere schedules start their CodeBuild projects
+      ManagedPolicyArns: [!Ref CodeBuildLimits]
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                # Scheduler needs the schedule group's ARN here, not a schedule's.
+                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/holosphere-jobs
+      Policies:
+        - PolicyName: start-jobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: StartJobs
+                Effect: Allow
+                Action: codebuild:StartBuild
+                Resource:
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-metrics
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-analytics
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-incremental-ingest
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-catchup
+                  - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/holosphere-jobs-normalize
+              - Sid: SendFailedStartsToQueue
+                Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt DeadLetterQueue.Arn
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  # ---------------------------------------------------------------------------
+  # Logs, the dead-letter queue and alerts. They are here because they rarely
+  # change. The deploy role can't delete logs, share the queue or the topic with
+  # anyone else, or change which events or addresses the alerts use.
+  # ---------------------------------------------------------------------------
+  MetricsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/codebuild/holosphere-jobs-metrics
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  AnalyticsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/codebuild/holosphere-jobs-analytics
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  IncrementalIngestLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/codebuild/holosphere-jobs-incremental-ingest
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  CatchupLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/codebuild/holosphere-jobs-catchup
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  NormalizeLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/codebuild/holosphere-jobs-normalize
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: holosphere-jobs-dlq
+      MessageRetentionPeriod: 1209600 # 14 days, the maximum
+      SqsManagedSseEnabled: true
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  DeadLetterQueueAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: holosphere-jobs-dlq-not-empty
+      AlarmDescription: A HoloSphere schedule could not start its job. Read the message, fix the cause, then delete the message, or the next one will not send an alert.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - { Name: QueueName, Value: !GetAtt DeadLetterQueue.QueueName }
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: holosphere-jobs-alerts
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # Replaces the topic's default policy. Only the four alarms in the two templates
+  # can publish through it. The rule below publishes with its own role.
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref AlertTopic]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowThisStacksAlarms
+            Effect: Allow
+            Principal: { Service: cloudwatch.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref AlertTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-dlq-not-empty
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-metrics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-analytics-no-success
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:holosphere-jobs-incremental-ingest-no-success
+
+  BuildAlertRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: holosphere-jobs-build-alert
+      Description: Lets the HoloSphere build alert rule publish to its SNS topic
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/holosphere-jobs-build-alert
+      Policies:
+        - PolicyName: publish-alerts
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: PublishAlerts
+                Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertTopic
+      Tags:
+        - { Key: project, Value: holosphere }
+
+  # The documented event statuses are FAILED and STOPPED. TIMED_OUT and FAULT are
+  # in the API's list, so they are included in case events use them too. The
+  # message leaves out the rest of the event, such as environment variables.
+  BuildAlertRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: holosphere-jobs-build-alert
+      Description: A HoloSphere job failed, timed out, faulted or was stopped
+      State: ENABLED
+      EventPattern:
+        source: [aws.codebuild]
+        detail-type: [CodeBuild Build State Change]
+        detail:
+          build-status: [FAILED, TIMED_OUT, FAULT, STOPPED]
+          project-name:
+            - holosphere-jobs-metrics
+            - holosphere-jobs-analytics
+            - holosphere-jobs-incremental-ingest
+            - holosphere-jobs-catchup
+            - holosphere-jobs-normalize
+      Targets:
+        - Id: alert-topic
+          Arn: !Ref AlertTopic
+          RoleArn: !GetAtt BuildAlertRole.Arn
+          InputTransformer:
+            InputPathsMap:
+              project: $.detail.project-name
+              status: $.detail.build-status
+              time: $.time
+            InputTemplate: '"HoloSphere job <project>: <status> at <time>. Open this project in CodeBuild (Tokyo) and check the build log. See docs/AWS_SCHEDULED_JOBS.md."'
+      Tags:
+        - { Key: project, Value: holosphere }
+
+Outputs:
+  DeployRoleArn:
+    Description: role_arn for the holosphere CLI profile
+    Value: !GetAtt DeployRole.Arn
+  AlertTopicArn:
+    Description: Topic that receives every alert
+    Value: !Ref AlertTopic

@@ -36,7 +36,7 @@ const STATIC_PAGES: readonly PageDef[] = [
   // The tag overview. Individual tag views are NOT enumerated — that vocabulary
   // is unbounded and grows with every ingest.
   { path: '/tags', changeFrequency: 'daily', priority: 0.7 },
-  // One page per branch. A closed vocabulary of four, so these are enumerable
+  // One page per branch. A closed vocabulary of three, so these are enumerable
   // here rather than derived — unlike tags, whose vocabulary is unbounded and
   // therefore deliberately absent from the sitemap.
   ...BRANCHES.map((branch) => ({

@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
         destination: '/:lang/talents/:talentId',
         permanent: true,
       },
+      // DEV_IS is part of JP now (#328). `?branch=dev_is` is handled when it's parsed.
+      {
+        source: `/:lang(${LOCALE_PATTERN})/branches/dev_is`,
+        destination: '/:lang/branches/jp',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

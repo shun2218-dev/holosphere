@@ -9,7 +9,7 @@ import { MusicFacetBar } from './MusicFacetBar';
 const COUNTS: MusicFacetCounts = {
   type: { cover: 3200, original: 950 },
   mode: { solo: 3600, collab: 550 },
-  branch: { JP: 2800, DEV_IS: 220, EN: 800, ID: 330 },
+  branch: { JP: 3020, EN: 800, ID: 330 },
   shortsOnly: 1200,
   shortsAdditional: 1200,
   karaokeAdditional: 480,
@@ -42,9 +42,9 @@ export const Default: Story = {
       'href',
       '/en/music?type=cover',
     );
-    await expect(canvas.getByTestId('facet-branch-dev_is')).toHaveAttribute(
+    await expect(canvas.getByTestId('facet-branch-en')).toHaveAttribute(
       'href',
-      '/en/music?branch=dev_is',
+      '/en/music?branch=en',
     );
     // The normally-hidden slices advertise their +N deltas.
     await expect(canvas.getByTestId('facet-shorts-include')).toHaveTextContent(
@@ -93,7 +93,7 @@ export const EdgeCaseZeroCounts: Story = {
     counts: {
       type: { cover: 0, original: 0 },
       mode: { solo: 0, collab: 0 },
-      branch: { JP: 0, DEV_IS: 0, EN: 0, ID: 0 },
+      branch: { JP: 0, EN: 0, ID: 0 },
       shortsOnly: 0,
       shortsAdditional: 0,
       karaokeAdditional: 0,

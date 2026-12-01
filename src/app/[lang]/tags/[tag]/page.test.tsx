@@ -1,0 +1,75 @@
+// @vitest-environment node
+import { renderToReadableStream } from 'react-dom/server.edge';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Stream, Talent } from '@/domain/types';
+
+import TagPage from './page';
+
+const data = vi.hoisted(() => ({ streams: [] as Stream[], talents: [] as Talent[] }));
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/db/queries', () => ({
+  getStreams: async () => data.streams,
+  getTalents: async () => data.talents,
+}));
+
+const stream = (id: string, hostId: string): Stream => ({
+  id,
+  title: id,
+  hostId,
+  startedAt: '2026-10-22T03:00:00Z',
+  durationMin: 60,
+  kind: 'solo',
+  participantIds: [hostId],
+  tags: ['minecraft'],
+});
+const talent = (id: string) => ({ id, name: id, color: '#fff' }) as Talent;
+
+const show = async (lang: string) => {
+  const html = await renderToReadableStream(
+    <TagPage params={Promise.resolve({ lang, tag: 'minecraft' })} />,
+  );
+  await html.allReady;
+  const text = await new Response(html).text();
+  return {
+    summary: /data-testid="tag-summary">([^<]*)</.exec(text)?.[1],
+    heading: /<h2 id="tag-talents"[^>]*>(.*?)<\/h2>/.exec(text)?.[1].replace(/<!--.*?-->/g, ''),
+    text,
+  };
+};
+
+describe('a tag’s page', () => {
+  it('counts every host, but lists only the talents and says so', async () => {
+    data.talents = [talent('early'), talent('late'), talent('elsewhere')];
+    data.streams = ['late', 'late', 'early', 'not-in-roster'].map((host, i) =>
+      stream(`s${i}`, host),
+    );
+
+    const ja = await show('ja');
+    expect(ja.summary).toBe('4本の配信、配信者3人');
+    expect(ja.heading).toBe('配信したタレント 2人');
+    expect(ja.text).toContain('タレント一覧にいない配信者は、含めていません。');
+
+    const en = await show('en');
+    expect(en.summary).toBe('4 streams, 3 hosts');
+    expect(en.heading).toBe('Streamed by 2 talents');
+    expect(en.text).toContain('Hosts who aren’t on the Talents page aren’t included.');
+  });
+
+  it('needs no note when every host is in the roster', async () => {
+    data.talents = [talent('early')];
+    data.streams = [stream('s', 'early')];
+    const { summary, text } = await show('en');
+    expect(summary).toBe('1 stream, 1 host');
+    expect(text).not.toContain('aren’t on the Talents page');
+  });
+
+  it('still counts the hosts when none are in the roster, and has no talent list', async () => {
+    data.talents = [];
+    data.streams = [stream('a', 'x'), stream('b', 'y')];
+    const { summary, heading } = await show('ja');
+    expect(summary).toBe('2本の配信、配信者2人');
+    expect(heading).toBeUndefined();
+  });
+});

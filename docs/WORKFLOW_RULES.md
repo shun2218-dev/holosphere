@@ -284,7 +284,7 @@ curl -sSI https://<prod-host>/<retired-path> | head -3
   `analytics_snapshots`, `talent_*` rollups) — are **empty right after the
   migration**. Either run the generating script once against production
   (e.g. `ENV_FILE=.env.production npx tsx src/scripts/refresh-analytics.ts`) or
-  wait for the next scheduled GitHub Actions run, and say which you chose in the
+  wait for the next scheduled run (GitHub Actions or AWS), and say which you chose in the
   release notes. A page reading an empty derived table renders as "no data", not
   as an error — so an empty smoke check is **not** proof that the job ran.
 
@@ -301,8 +301,9 @@ gh release create vX.Y.Z \
 
 ### 3.8 Sync `develop` and clean up
 
-- Merge the release branch **back into `develop`** so the version bump and any
-  release-time fixes are not lost.
+- Open a PR to merge the release branch **back into `develop`**, so the version bump
+  and any release-time fixes are not lost. `develop` is protected on GitHub, so you
+  can't push the merge directly. Merge the PR once `verify` passes.
 - **Delete merged branches** (feature, fix, chore, and release) to keep the
   repository clean:
 

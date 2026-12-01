@@ -17,6 +17,9 @@ function stoplistOf(...extra: string[]): ReadonlySet<string> {
   return new Set(['cover', 'original', 'dance', ...extra].map(normalizeForSearch));
 }
 
+/** No alternate spellings. */
+const same = (key: string) => key;
+
 /** Build a music video with sensible defaults; `participantIds` defaults to just the host. */
 function video(
   overrides: Partial<MusicSongVideo> & Pick<MusicSongVideo, 'videoId'>,
@@ -41,6 +44,7 @@ describe('groupMusicSongs', () => {
         video({ videoId: 'b', hostId: 'marine', tags: ['cover', 'ﾌｫﾆｲ'], viewCount: 200 }),
       ],
       stoplistOf(),
+      same,
     );
 
     expect(songs).toHaveLength(1);
@@ -54,6 +58,7 @@ describe('groupMusicSongs', () => {
     const songs = groupMusicSongs(
       [video({ videoId: 'a', tags: ['cover', '歌ってみた'] })],
       stoplistOf('歌ってみた'),
+      same,
     );
     expect(songs).toEqual([]);
   });
@@ -62,6 +67,7 @@ describe('groupMusicSongs', () => {
     const songs = groupMusicSongs(
       [video({ videoId: 'a', tags: ['cover', 'original', 'アイドル'], viewCount: 500 })],
       stoplistOf(),
+      same,
     );
     expect(songs).toHaveLength(1);
     expect(songs[0].videoCount).toBe(1);
@@ -78,12 +84,14 @@ describe('groupMusicSongs', () => {
         video({ videoId: 'b', tags: ['cover', 'キング'], viewCount: null }),
       ],
       stoplistOf(),
+      same,
     );
     expect(mixed[0].totalViews).toBe(100); // hidden excluded, never coerced to 0
 
     const allHidden = groupMusicSongs(
       [video({ videoId: 'a', tags: ['cover', 'キング'], viewCount: null })],
       stoplistOf(),
+      same,
     );
     expect(allHidden[0].totalViews).toBeNull();
   });
@@ -105,6 +113,7 @@ describe('groupMusicSongs', () => {
         }),
       ],
       stoplistOf(),
+      same,
     );
     // pekora, marine, noel = 3 distinct (marine appears in both, counted once).
     expect(songs[0].talentCount).toBe(3);
@@ -118,6 +127,7 @@ describe('groupMusicSongs', () => {
         video({ videoId: 'c', startedAt: '2026-03-01T00:00:00Z', tags: ['cover', 'phony'] }),
       ],
       stoplistOf(),
+      same,
     );
     // 'phony' (×2) beats 'Phony' (×1) — same canonical key, most-frequent original spelling wins.
     expect(songs[0].displayName).toBe('phony');
@@ -130,6 +140,7 @@ describe('groupMusicSongs', () => {
         video({ videoId: 'b', startedAt: '2026-02-01T00:00:00Z', tags: ['cover', 'king'] }),
       ],
       stoplistOf(),
+      same,
     );
     // 1–1 tie → the spelling on the chronologically earliest video ('KING') wins.
     expect(songs[0].displayName).toBe('KING');
@@ -139,6 +150,7 @@ describe('groupMusicSongs', () => {
     const songs = groupMusicSongs(
       [video({ videoId: 'a', tags: ['cover', 'メドレーA', 'メドレーB'], viewCount: 50 })],
       stoplistOf(),
+      same,
     );
     expect(songs.map((s) => s.songKey).sort()).toEqual(
       ['メドレーA', 'メドレーB'].map((t) => t.normalize('NFKC').toLowerCase()).sort(),
@@ -158,13 +170,14 @@ describe('groupMusicSongs', () => {
         video({ videoId: 'c', tags: ['cover', 'alpha'] }),
       ],
       stoplistOf(),
+      same,
     );
     expect(songs.map((s) => s.songKey)).toEqual(['alpha', 'zebra']); // alpha(2) before zebra(1)
     expect(songs[0].videos.map((v) => v.videoId)).toEqual(['b', 'c']); // chronological within a group
   });
 
   it('returns an empty list for no videos', () => {
-    expect(groupMusicSongs([], stoplistOf())).toEqual([]);
+    expect(groupMusicSongs([], stoplistOf(), same)).toEqual([]);
   });
 });
 
@@ -210,6 +223,7 @@ describe('groupMusicSongs — dance versions (#189)', () => {
         video({ videoId: 'danced', hostId: 'marine', tags: ['dance', 'フォニイ'] }),
       ],
       stoplistOf(),
+      same,
     );
 
     // The dance version is part of the song's lineage…
@@ -225,6 +239,7 @@ describe('groupMusicSongs — dance versions (#189)', () => {
     const [song] = groupMusicSongs(
       [video({ videoId: 'both', tags: ['cover', 'dance', 'フォニイ'] })],
       stoplistOf(),
+      same,
     );
 
     expect(song.coverCount).toBe(1);

@@ -47,6 +47,7 @@ const suisei = makeTalent({
 const gura = makeTalent({ id: 'gawr-gura', name: 'Gawr Gura', generation: 'en_myth' });
 const moona = makeTalent({ id: 'moona', name: 'Moona Hoshinova', generation: 'id_gen1' });
 const roster = [suisei, gura, moona];
+const NO_IDS: ReadonlySet<string> = new Set();
 
 let nextId = 0;
 const makeVideo = (overrides: Partial<MusicVideo> = {}): MusicVideo => ({
@@ -450,17 +451,17 @@ describe('filterMusicItems', () => {
   });
 
   it('matches search against title, tags, and talent names in either language', () => {
-    expect(filterMusicItems(all, { q: 'KING' }, roster)).toEqual([collab]);
-    expect(filterMusicItems(all, { q: '星街' }, roster)).toEqual([cover, original]);
-    expect(filterMusicItems(all, { q: 'moona' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { q: 'KING' }, roster, NO_IDS)).toEqual([collab]);
+    expect(filterMusicItems(all, { q: '星街' }, roster, NO_IDS)).toEqual([cover, original]);
+    expect(filterMusicItems(all, { q: 'moona' }, roster, NO_IDS)).toEqual([collab]);
   });
 
   it('matches hiragana queries against katakana tags (kana folding)', () => {
-    expect(filterMusicItems(all, { q: 'ふぉにい' }, roster)).toEqual([cover]);
+    expect(filterMusicItems(all, { q: 'ふぉにい' }, roster, NO_IDS)).toEqual([cover]);
   });
 
   it('matches full-width queries via NFKC', () => {
-    expect(filterMusicItems(all, { q: 'ＫＩＮＧ' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { q: 'ＫＩＮＧ' }, roster, NO_IDS)).toEqual([collab]);
   });
 });
 
@@ -532,11 +533,34 @@ describe('buildFacetCounts', () => {
   // Fixed expectations: the oracle below shares its text match with the counts,
   // so it cannot catch a regression in how a blank query behaves.
   it('treats a blank query as no query, and counts repeated rows', () => {
-    expect(filterMusicItems(all, { q: '  ' }, roster)).toEqual([cover, original]);
-    const counts = buildFacetCounts([...all, cover], { q: '  ' }, roster);
+    expect(filterMusicItems(all, { q: '  ' }, roster, NO_IDS)).toEqual([cover, original]);
+    const counts = buildFacetCounts([...all, cover], { q: '  ' }, roster, NO_IDS);
     expect(counts.type).toEqual({ cover: 2, original: 1 });
     expect(counts.shortsOnly).toBe(1);
     expect(counts.karaokeAdditional).toBe(1);
+  });
+
+  it('adds the given song videos to the title, tag and name matches', () => {
+    const titled = makeVideo({ title: 'zzz', tags: ['cover'] });
+    const videos = [...all, titled];
+    const ids = new Set([original.id]);
+    for (const [q, found] of [
+      ['zzz', [original, titled]],
+      ['フォニイ', [cover, original]],
+      ['no such song', [original]],
+    ] as const) {
+      expect(filterMusicItems(videos, { q }, roster, ids)).toEqual(found);
+      const { type } = buildFacetCounts(videos, { q }, roster, ids);
+      expect(type.cover + type.original).toBe(found.length);
+    }
+  });
+
+  it('needs the song videos for a filter that can hold a search (type check)', () => {
+    const filter: MusicFilter = {};
+    // @ts-expect-error The ids are missing.
+    expect(filterMusicItems(all, filter, roster)).toEqual([cover, original]);
+    // @ts-expect-error The ids are missing.
+    expect(buildFacetCounts(all, filter, roster).type.cover).toBe(1);
   });
 
   // The counts are defined as "how many results if I set this choice", so the
@@ -563,13 +587,12 @@ describe('buildFacetCounts', () => {
 
     const oracle = (filter: MusicFilter) => {
       const count = (patch: Partial<MusicFilter>) =>
-        filterMusicItems(videos, { ...filter, ...patch }, roster).length;
+        filterMusicItems(videos, { ...filter, ...patch }, roster, NO_IDS).length;
       return {
         type: { cover: count({ type: 'cover' }), original: count({ type: 'original' }) },
         mode: { solo: count({ mode: 'solo' }), collab: count({ mode: 'collab' }) },
         branch: {
           JP: count({ branch: 'JP' }),
-          DEV_IS: count({ branch: 'DEV_IS' }),
           EN: count({ branch: 'EN' }),
           ID: count({ branch: 'ID' }),
         },
@@ -592,11 +615,12 @@ describe('buildFacetCounts', () => {
         for (const mode of [undefined, 'solo', 'collab'] as const) {
           for (const shorts of [undefined, 'only', 'include'] as const) {
             for (const karaoke of [undefined, true]) {
-              for (const branch of [undefined, 'JP', 'DEV_IS', 'EN', 'ID'] as const) {
+              for (const branch of [undefined, 'JP', 'EN', 'ID'] as const) {
                 const filter: MusicFilter = { q, type, mode, shorts, karaoke, branch };
-                expect(buildFacetCounts(videos, filter, roster), JSON.stringify(filter)).toEqual(
-                  oracle(filter),
-                );
+                expect(
+                  buildFacetCounts(videos, filter, roster, NO_IDS),
+                  JSON.stringify(filter),
+                ).toEqual(oracle(filter));
               }
             }
           }

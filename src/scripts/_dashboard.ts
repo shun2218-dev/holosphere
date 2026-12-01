@@ -8,7 +8,7 @@
  * shaped as `create* → accumulate* → finalize*` folds so the nightly job
  * (`refresh-analytics.ts`) can feed them from its single keyset scan and keep memory flat
  * regardless of table size. The running state is tiny: a bucket table per granularity, a
- * 4×4 integer matrix per observed year, and two integers per talent.
+ * 3×3 integer matrix per observed year, and two integers per talent.
  *
  * **Equivalence is the contract.** Each `finalize*` must return exactly what the pure
  * request-time builder returned for the same streams — `buildCategoryTrends`,
@@ -151,7 +151,7 @@ export type CategoryTrendsPayload = {
 // --------------------------------------------------------------------------
 
 /**
- * Running counts: one 4×4 matrix for all time plus one per observed year. Cell values
+ * Running counts: one 3×3 matrix for all time plus one per observed year. Cell values
  * only — no talent ever appears in the payload, which is what keeps this board a
  * *branch* view rather than a per-talent ranking.
  */
