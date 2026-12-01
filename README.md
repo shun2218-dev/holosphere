@@ -250,8 +250,9 @@ run ingestion to refresh colours.** Without a new deployment:
 
 A new deployment with a new build starts with empty server caches, so it shows the
 change straight away. For colours and names, the order isn't important for safety: the
-site never reads them from the roster file, and either order works with the old or new
-ones. **If you're also releasing, update them just before merging the release PR**, so
+site shows the database's, and either order works with the old or new ones. (Only the
+name tags that `/tags` leaves out come from the roster file, so those change with the
+release.) **If you're also releasing, update them just before merging the release PR**, so
 the new build reads the new ones. The old site may show them before then. If you
 update them after the release, wait, or redeploy with a new build. The same goes for
 new talents, unless their generation is new.
@@ -270,6 +271,8 @@ A build of that code fails too. The order is:
    to its deployment (its own URL still works), and for builds of other branches.
 3. Run the dry run and `--insert` for the new talents, and save the undo SQL.
    `copy-local-to-prod.ts` would add them too, so **don't run it before this step**.
+   From now on, a build of any branch without the new generation fails if it uses this
+   database. Merge this change into an old branch before you push it.
 4. To show them straight away, redeploy the **new** version with a new build.
    Otherwise, wait. A new talent's page that was opened too early can stay "not found"
    for as long as the old data does.
