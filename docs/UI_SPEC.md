@@ -1,6 +1,6 @@
 # HoloSphere — Frontend UI & Visualization Spec
 
-_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
+_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-12-02 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
 
 This document specifies **how the analytics data shipped by the data pipeline epic
 ([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
@@ -206,6 +206,32 @@ link would lose keyboard focus. The names look the same, can't be focused and ar
 hidden from screen readers. The content's placeholder is empty and a full screen tall,
 because the prerendered part is the same for all three views. If the roster is slow
 to load, boxes the size of the search and the first pictures show until it's ready.
+
+### 1.3 Official penlight colours
+
+A talent's page shows their colour and the fes. it is from in one line below the
+debut. It is plain `muted` text: official sources give only the names, so there is
+never a hex code, a swatch or text in that colour. Always show the fes., because the
+colour may not be their current one. If someone has no entry, nothing is shown.
+
+`src/data/penlight-colors.ts` has each person's colour from the newest official
+hololive fes. list that has them, the page each list is on, and the date they were
+checked. Don't use other concerts, a unit's colour, unofficial sources or a guess.
+If a colour isn't clear, leave them out. Never record a reason for leaving. The
+English dictionary keeps the official names in normal case. The Japanese names are
+our own, and each colour's must be different.
+
+After each fes., once its official list is out:
+
+1. Add its page to `PENLIGHT_SOURCES`.
+2. Change the colour and the fes. of everyone in the new list, even if their colour
+   is the same. Keep everyone else's entry. New people must be in the roster first.
+3. For a new colour name, also add it to `PENLIGHT_COLORS` and both dictionaries.
+4. Update the review date, and the counts and examples in the tests. Count them on
+   the list itself, not in the data.
+
+Someone must check every added or changed entry against the list, which is an image.
+The tests check IDs, names and counts, so they miss two people with swapped colours.
 
 ---
 
