@@ -56,9 +56,10 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   same is true of the GitHub jobs.
 - **Limits:** the `MAX_*` values that GitHub also has are the same. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
-  response is malformed, it polls the other channels first, then fails. The GitHub
-  workflow stops and fails if a **successful** response is empty or isn't JSON (an HTTP
-  error only counts towards its limit of five). If it's JSON but not an object, or
+  response is malformed, it polls the other channels first, then fails, unless the job
+  reaches its 30-minute limit first, which also fails it. The GitHub workflow stops and
+  fails if a **successful** response is empty or isn't JSON (an HTTP error only
+  counts towards its limit of five). If it's JSON but not an object, or
   `ingestedIds` is neither a list nor an object, the workflow polls the other channels,
   then fails. **It can still succeed if `ingestedIds` is an object, such as `{}`, or if
   counts are missing**, which it treats as 0. On AWS, `ingestedIds` must be a list of
@@ -1110,7 +1111,12 @@ before the #323 fix**, including after a rollback. Videos already saved stay sav
 the next run tries the rest again if they are still in the feed.
 
 **One lost poll response also fails the job**, after the other channels have been
-polled. Reading the RSS feed takes at most about 15 seconds, then `videos.list` at most
+polled, **unless the job reaches its 30-minute limit first**. Then the job still fails,
+but later channels may not be polled, and the totals and final errors can be missing.
+The job polls one channel at a time, so slow polls add up. At 127.5 seconds each, about
+14 channels reach the limit. At 255 seconds each, about 7 do. These rough figures count
+only the waits described below, not requests or other work, so fewer channels may be
+enough. Reading the RSS feed takes at most about 15 seconds, then `videos.list` at most
 about 30. So together they can use about 45 seconds of Vercel's limit before Gemini and
 the database, which have no limit of their own. If those take too long, Vercel can end the request, or the script gives up after 600 seconds. Then
 nobody knows the count, so the log shows `Lost poll responses`. The first runs have the
@@ -1135,8 +1141,10 @@ with a 300-second limit, before counting any requests. Blocked prompts can add m
 
 If Vercel ends the request:
 
-- **The job fails** because the response is lost, after polling the other channels. The
-  counts for that channel are lost too, including whether the check failed.
+- **The job fails** because the response is lost, after polling the other channels unless
+  the job reaches its 30-minute limit first. Then the job still fails, but later
+  channels, the totals and the final errors can be missing. The counts for the channel
+  whose response was lost are always missing, including whether the check failed.
 - **If that happens during the check after a failure, the failure is already saved** and
   counts. If it happens before the failure is saved, such as during the first 127.5
   seconds of waits, that try doesn't count.
@@ -1152,8 +1160,9 @@ errors. **An HTTP error without it counts as lost**, whatever its status or `err
 it may come from a gateway, a crash, or a version of the site without the marker.
 
 **One unreadable RSS feed fails the job** (#325), after the other channels have been
-polled. `RSS feed failures` counts them, and the site's logs show the cause. The site tries
-each feed up to 3 times, for up to 5 seconds each, and stops after 15 seconds in total. It
+polled, unless the job reaches its 30-minute limit first (see above). `RSS feed failures`
+counts them, and the site's logs show the cause. The site tries each feed up to 3
+times, for up to 5 seconds each, and stops after 15 seconds in total. It
 retries when there's no answer, and after network errors, 404s, 5xx errors and invalid
 feeds, but **not after 403 or 429**. YouTube doesn't document this feed, so the
 site checks it against what six real feeds have in common. These all count as unreadable:
@@ -1282,7 +1291,7 @@ site is live, the conditions above still decide whether a run is allowed.
 | --- | --- | --- |
 | Old | Old | No protection from #355. |
 | Old | New | The site makes the checks, but the script ignores `answerCheck`, so **a failed check can be missed**. `dbFailed` still includes markers that couldn't be saved. |
-| New | Old | **The job fails.** Every successful response is malformed, but every channel is still polled. The old site can still call Gemini without a check, so **this failure doesn't limit cost**. |
+| New | Old | **The job fails.** Every successful response is malformed, but the other channels are still polled, unless the job reaches its 30-minute limit first. The old site can still call Gemini without a check, so **this failure doesn't limit cost**. |
 | New | New | Both the checks and the new rules work. |
 
 While Vercel switches versions, some requests can still reach the old site. If only the

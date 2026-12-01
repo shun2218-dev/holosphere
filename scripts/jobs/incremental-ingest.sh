@@ -9,6 +9,10 @@
 # Do NOT run the polls in parallel: that would overload the Vercel Hobby
 # functions and the Postgres connection pool.
 #
+# Below, "the other channels have been polled" assumes the run finishes. The AWS job
+# stops after 30 minutes. If that comes first, it still fails, but later channels, the
+# totals and the final errors can be missing.
+#
 # Eight checks are stricter than the workflow's. The run fails if the channel list
 # is malformed or empty (the workflow can poll nothing and still succeed). A
 # malformed poll response also fails the run, but only after the other channels
@@ -46,9 +50,9 @@
 #   so it stops and leaves the channel's other videos for later. A successful
 #   response must say "answerCheck": "not-needed", "ok" or "failed", or it's
 #   malformed. Site versions from before #355 don't send it, so this script
-#   fails with them, but it still polls every channel. They can still save videos and
-#   call Gemini without a check. So once this script is on main, don't run it, not
-#   even as a test, until the site with #355 is live.
+#   fails with them, but only after the other channels have been polled. They can
+#   still save videos and call Gemini without a check. So once this script is on
+#   main, don't run it, not even as a test, until the site with #355 is live.
 # - Two or more videos can't fail in Gemini in a run where none was saved or `invalid`,
 #   even if every check passed. Two is the smallest number that can't be just one bad
 #   video. `dbFailed` isn't counted with them: a video that couldn't be saved did get
