@@ -67,6 +67,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   type ExtractedMetadata,
   extractStreamMetadata,
+  resolveGeminiModel,
 } from '@/ingestion/extract';
 import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 
@@ -324,7 +325,7 @@ async function main(): Promise<void> {
   }
   const url = urlFromEnvFile(options.env, true);
   const geminiApiKey = keyFromEnvFile(options.env, 'GEMINI_API_KEY');
-  const model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+  const model = resolveGeminiModel(options.model, process.env.GEMINI_MODEL);
 
   console.log(
     `Target: ${describe(url)}  (${options.env})  tier ${options.tier}, model "${model}"` +

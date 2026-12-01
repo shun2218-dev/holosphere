@@ -21,10 +21,22 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models
 
 /**
  * Default Gemini model; override via the `GEMINI_MODEL` env or an explicit opt.
- * `gemini-2.5-flash` is what the project's API key actually serves — the older
- * `gemini-2.0-flash` 404s for this key. Matches the model the n8n flow used.
+ * Since 2026-12-01, Google has sent `gemini-2.5-flash` requests to this model.
+ * We name it here so we don't depend on that redirect (#349).
  */
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+/**
+ * The first model name that isn't blank, else the default. An env var can be set
+ * but empty, and a blank name would make a broken request URL.
+ */
+export function resolveGeminiModel(...names: Array<string | undefined>): string {
+  for (const name of names) {
+    const trimmed = name?.trim();
+    if (trimmed) return trimmed;
+  }
+  return DEFAULT_GEMINI_MODEL;
+}
 
 /** Cap the description so a pathological video can't blow up the request. */
 const MAX_DESCRIPTION_CHARS = 4000;
@@ -54,17 +66,24 @@ export interface ExtractedMetadata {
   tags: string[];
 }
 
+interface GeminiCandidate {
+  /** `thought` marks a part that is the model's thinking, not its answer. */
+  content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+  finishReason?: string;
+}
+
 interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
+  candidates?: GeminiCandidate[];
   promptFeedback?: { blockReason?: string };
 }
 
 /**
  * Candidate-level `finishReason` values that mean the *response* was blocked
- * (content policy / recitation), as opposed to a normal `STOP`. These arrive with
- * no text, are NON-DETERMINISTIC (a video blocked once routinely extracts fine on
- * a later attempt — measured 10/10 on a backfill-blocked video), and so deserve
- * the same retry treatment as a prompt-level `promptFeedback.blockReason`.
+ * (content policy / recitation), as opposed to a normal `STOP`. These usually
+ * arrive with no text. Any text that does come is never used (#349). They are
+ * NON-DETERMINISTIC (a video blocked once routinely extracts fine on a later
+ * attempt — measured 10/10 on a backfill-blocked video), and so deserve the same
+ * retry treatment as a prompt-level `promptFeedback.blockReason`.
  */
 const BLOCKING_FINISH_REASONS = new Set([
   'PROHIBITED_CONTENT',
@@ -88,21 +107,25 @@ const SAFETY_SETTINGS = [
 ].map((category) => ({ category, threshold: 'BLOCK_NONE' }));
 
 /**
- * The content-level reason a response is unusable — a prompt-level block, or a
- * blocking candidate `finishReason` with no text — else `undefined` (the response
- * is either usable or empty for a non-block reason, which is not retryable).
+ * The content-level reason a response was blocked — a prompt-level block, or a
+ * blocking candidate `finishReason` — else `undefined`. A response that wasn't
+ * blocked can still be empty or incomplete, and neither is retried here.
  */
 function blockReasonOf(data: GeminiResponse): string | undefined {
   if (data.promptFeedback?.blockReason) return data.promptFeedback.blockReason;
-  const candidate = data.candidates?.[0];
-  if (
-    candidate?.finishReason &&
-    BLOCKING_FINISH_REASONS.has(candidate.finishReason) &&
-    !candidate.content?.parts?.[0]?.text
-  ) {
-    return `finishReason: ${candidate.finishReason}`;
+  const finishReason = data.candidates?.[0]?.finishReason;
+  if (finishReason && BLOCKING_FINISH_REASONS.has(finishReason)) {
+    return `finishReason: ${finishReason}`;
   }
   return undefined;
+}
+
+/** The answer's text: all of its parts joined, without any thought parts. */
+function answerTextOf(candidate: GeminiCandidate | undefined): string {
+  return (candidate?.content?.parts ?? [])
+    .filter((part) => !part.thought)
+    .map((part) => part.text ?? '')
+    .join('');
 }
 
 const RESPONSE_SCHEMA = {
@@ -206,7 +229,25 @@ Video description:
 ${description}`;
 }
 
-/** Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code fence. */
+/**
+ * Read one list from Gemini's answer. Stray non-string entries are dropped, but a
+ * list that is missing or has nothing usable is an error. The prompt always asks
+ * for the host and at least one tag, so an empty list isn't a real answer. If we
+ * accepted it, the video would be saved as a solo stream or tagged "other" (#349).
+ */
+function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetadata): string[] {
+  const value = record[field];
+  const labels = Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    : [];
+  if (labels.length === 0) throw new Error(`Gemini's answer has no usable "${field}"`);
+  return labels;
+}
+
+/**
+ * Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code
+ * fence. Throws if the reply isn't a JSON object or either list is unusable.
+ */
 export function parseExtractedMetadata(text: string): ExtractedMetadata {
   const cleaned = text
     .trim()
@@ -217,11 +258,9 @@ export function parseExtractedMetadata(text: string): ExtractedMetadata {
     throw new Error('Gemini did not return a JSON object');
   }
   const record = parsed as Record<string, unknown>;
-  const toStringArray = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
   return {
-    participantIds: toStringArray(record.participantIds),
-    tags: toStringArray(record.tags),
+    participantIds: readLabels(record, 'participantIds'),
+    tags: readLabels(record, 'tags'),
   };
 }
 
@@ -247,8 +286,9 @@ async function requestExtraction(
   const requestBody = JSON.stringify({
     contents: [{ parts: [{ text: promptText }] }],
     safetySettings: SAFETY_SETTINGS,
+    // No `temperature`: this model ignores it, and Google says later models will
+    // return a 400 for it. The thinking level is left at its default, `minimal`.
     generationConfig: {
-      temperature: 0,
       responseMimeType: 'application/json',
       responseSchema: RESPONSE_SCHEMA,
     },
@@ -302,7 +342,9 @@ const BLOCK_PLAIN_RETRIES = 2;
  * Ask Gemini for the fuzzy metadata of one video. Returns the raw model output
  * ({participantIds, tags}); the caller is responsible for filtering ids to the
  * roster and for normalising tags (`streamIngestSchema` does the latter at the
- * trust boundary). Throws on a transport error or a blocked/empty response.
+ * trust boundary). Throws on a transport error, or on a blocked, empty,
+ * incomplete or invalid response. Only blocked and empty ones are 422s, which
+ * count toward quarantine (see `./quarantine`).
  *
  * Content-level blocks — a prompt-level `blockReason` OR a candidate-level
  * blocking `finishReason` (see `BLOCKING_FINISH_REASONS`) — walk a retry ladder
@@ -315,22 +357,33 @@ export async function extractStreamMetadata(
   video: ExtractInput,
   hostId: string,
   roster: Map<string, string>,
-  { apiKey, model = DEFAULT_GEMINI_MODEL }: ExtractOptions,
+  { apiKey, model }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
+  const modelName = resolveGeminiModel(model);
   const fullPrompt = buildExtractionPrompt(video, hostId, roster);
   const strippedPrompt = buildExtractionPrompt({ ...video, description: '' }, hostId, roster);
   const attempts = [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
 
   let blockReason: string | undefined;
   for (const prompt of attempts) {
-    const data = await requestExtraction(prompt, apiKey, model);
+    const data = await requestExtraction(prompt, apiKey, modelName);
 
     blockReason = blockReasonOf(data);
     if (blockReason) continue; // blocked — fall through to the next rung
 
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const candidate = data.candidates?.[0];
+    const text = answerTextOf(candidate);
     // Empty for a non-block reason: not retryable, so don't burn more attempts.
     if (!text) throw new HttpError(422, 'Gemini returned no text content');
+    // Only STOP means the answer is complete. Google says a missing reason means
+    // the model hasn't finished. Even if cut-off text is valid JSON, talents or
+    // tags could be missing. Like broken JSON, this isn't retried here and doesn't
+    // count toward quarantine.
+    if (candidate?.finishReason !== 'STOP') {
+      throw new Error(
+        `Gemini's answer may be incomplete (finishReason: ${candidate?.finishReason ?? 'none'})`,
+      );
+    }
     const meta = parseExtractedMetadata(text);
     // Deterministic backstops (#218, #280): the prompt-level rules alone are not
     // a guarantee — neither a long video without a title release signal nor a

@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 
-import { buildExtractionPrompt, extractStreamMetadata, parseExtractedMetadata } from './extract';
+import {
+  buildExtractionPrompt,
+  DEFAULT_GEMINI_MODEL,
+  extractStreamMetadata,
+  parseExtractedMetadata,
+  resolveGeminiModel,
+} from './extract';
+import { isExtractionContentFailure } from './quarantine';
 import { HttpError } from './retry';
 
 const roster = new Map([
@@ -103,14 +110,46 @@ describe('parseExtractedMetadata', () => {
   });
 
   it('drops non-string array entries defensively', () => {
-    expect(parseExtractedMetadata('{"participantIds":["pekora",1,null],"tags":[]}')).toEqual({
+    expect(parseExtractedMetadata('{"participantIds":["pekora",1,null],"tags":["game"]}')).toEqual({
       participantIds: ['pekora'],
-      tags: [],
+      tags: ['game'],
     });
   });
 
   it('throws on a non-object payload', () => {
     expect(() => parseExtractedMetadata('"nope"')).toThrow(/did not return a JSON object/);
+  });
+
+  // #349: each of these used to become an empty list, so the video was saved as a
+  // solo stream or tagged "other".
+  it.each([
+    ['participantIds', '{"tags":["game"]}'],
+    ['participantIds', '{"participantIds":"pekora","tags":["game"]}'],
+    ['participantIds', '{"participantIds":[],"tags":["game"]}'],
+    ['participantIds', '{"participantIds":[1,null],"tags":["game"]}'],
+    ['tags', '{"participantIds":["pekora"]}'],
+    ['tags', '{"participantIds":["pekora"],"tags":null}'],
+    ['tags', '{"participantIds":["pekora"],"tags":[]}'],
+    ['tags', '{"participantIds":["pekora"],"tags":[" "]}'],
+  ])('throws when %s is missing or has nothing usable: %s', (field, reply) => {
+    expect(() => parseExtractedMetadata(reply)).toThrow(`no usable "${field}"`);
+  });
+});
+
+describe('resolveGeminiModel', () => {
+  it('names the current model instead of relying on the redirect (#349)', () => {
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
+  });
+
+  it('takes the first name that is not blank, trimmed', () => {
+    expect(resolveGeminiModel(' from-flag ', 'from-env')).toBe('from-flag');
+    expect(resolveGeminiModel(undefined, 'from-env')).toBe('from-env');
+    expect(resolveGeminiModel('', 'from-env')).toBe('from-env');
+  });
+
+  it('uses the default when every name is missing or blank', () => {
+    expect(resolveGeminiModel()).toBe(DEFAULT_GEMINI_MODEL);
+    expect(resolveGeminiModel(undefined, '', '  ')).toBe(DEFAULT_GEMINI_MODEL);
   });
 });
 
@@ -124,7 +163,12 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
   const geminiOk = (payload: unknown) => ({ ok: true, json: async () => payload });
   const blocked = geminiOk({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } });
   const valid = geminiOk({
-    candidates: [{ content: { parts: [{ text: '{"participantIds":["x"],"tags":["other"]}' }] } }],
+    candidates: [
+      {
+        finishReason: 'STOP',
+        content: { parts: [{ text: '{"participantIds":["x"],"tags":["other"]}' }] },
+      },
+    ],
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -270,7 +314,12 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
   // signal can never come out tagged cover/original, whatever the model says.
   it('strips an implausible cover tag from a long stream (楽曲リンク boilerplate class, #218)', async () => {
     const coverReply = geminiOk({
-      candidates: [{ content: { parts: [{ text: '{"participantIds":["x"],"tags":["cover"]}' }] } }],
+      candidates: [
+        {
+          finishReason: 'STOP',
+          content: { parts: [{ text: '{"participantIds":["x"],"tags":["cover"]}' }] },
+        },
+      ],
     });
     const fetchMock = vi.fn().mockResolvedValueOnce(coverReply);
     vi.stubGlobal('fetch', fetchMock);
@@ -291,7 +340,12 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
 
   it('keeps cover on a long stream whose title itself announces the release (#218)', async () => {
     const coverReply = geminiOk({
-      candidates: [{ content: { parts: [{ text: '{"participantIds":["x"],"tags":["cover"]}' }] } }],
+      candidates: [
+        {
+          finishReason: 'STOP',
+          content: { parts: [{ text: '{"participantIds":["x"],"tags":["cover"]}' }] },
+        },
+      ],
     });
     const fetchMock = vi.fn().mockResolvedValueOnce(coverReply);
     vi.stubGlobal('fetch', fetchMock);
@@ -304,6 +358,125 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     );
 
     expect(result.tags).toEqual(['cover']);
+  });
+
+  // #349: the request and how its answer is read.
+  const COMPLETE_JSON = '{"participantIds":["x"],"tags":["other"]}';
+  const answer = (finishReason: string | undefined, parts: unknown[]) =>
+    geminiOk({ candidates: [{ finishReason, content: { parts } }] });
+
+  it('sends only the JSON settings, with no temperature or thinking level', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await extractStreamMetadata(video, 'pekora', roster, opts);
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(Object.keys(body).sort()).toEqual(['contents', 'generationConfig', 'safetySettings']);
+    expect(body.generationConfig).toEqual({
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          participantIds: { type: 'ARRAY', items: { type: 'STRING' } },
+          tags: { type: 'ARRAY', items: { type: 'STRING' } },
+        },
+        required: ['participantIds', 'tags'],
+      },
+    });
+  });
+
+  it.each([
+    ['not set', undefined, 'gemini-3.5-flash-lite'],
+    ['empty', '', 'gemini-3.5-flash-lite'],
+    ['set', 'some-model', 'some-model'],
+  ])('builds the URL when the model is %s', async (_case, model, expected) => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await extractStreamMetadata(video, 'pekora', roster, { ...opts, model });
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(`/models/${expected}:generateContent?`);
+  });
+
+  it('joins an answer that is split across parts', async () => {
+    const parts = [
+      { text: COMPLETE_JSON.slice(0, 20) },
+      { text: COMPLETE_JSON.slice(20) },
+      { thoughtSignature: 'opaque' },
+    ];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(answer('STOP', parts)));
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).resolves.toEqual({
+      participantIds: ['x'],
+      tags: ['other'],
+    });
+  });
+
+  it('never reads a thought part as the answer', async () => {
+    const thought = { text: '{"participantIds":["wrong"],"tags":["game"]}', thought: true };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(answer('STOP', [thought, { text: COMPLETE_JSON }]))
+      .mockResolvedValueOnce(answer('STOP', [thought]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).resolves.toEqual({
+      participantIds: ['x'],
+      tags: ['other'],
+    });
+    // With only thoughts, there is no answer.
+    await expect(extractStreamMetadata(video, 'pekora', roster, opts)).rejects.toThrow(
+      /no text content/,
+    );
+  });
+
+  it.each([
+    'MAX_TOKENS',
+    'LANGUAGE',
+    'MALFORMED_RESPONSE',
+    undefined,
+  ])('rejects an answer that ended with %s, even if it is valid JSON', async (finishReason) => {
+    const fetchMock = vi.fn().mockResolvedValue(answer(finishReason, [{ text: COMPLETE_JSON }]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(`finishReason: ${finishReason ?? 'none'}`);
+    // Handled like broken JSON: one request, and it doesn't count toward quarantine.
+    expect(isExtractionContentFailure(error)).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a blocked answer instead of using its text', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        answer('SAFETY', [{ text: '{"participantIds":["wrong"],"tags":["game"]}' }]),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect((error as Error).message).toContain('finishReason: SAFETY');
+    expect(isExtractionContentFailure(error)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ['no candidates', {}],
+    ['an empty candidate list', { candidates: [] }],
+    ['MAX_TOKENS and no text', { candidates: [{ finishReason: 'MAX_TOKENS' }] }],
+  ])('keeps treating %s as an empty response (422, one request)', async (_case, payload) => {
+    const fetchMock = vi.fn().mockResolvedValue(geminiOk(payload));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect((error as Error).message).toContain('no text content');
+    expect(isExtractionContentFailure(error)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('propagates a transport error without a title-only fallback', async () => {

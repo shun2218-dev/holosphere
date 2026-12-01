@@ -27,7 +27,7 @@
  *   --host <talentId>        Roster id that hosts this channel. Inferred from the
  *                            channel title when omitted; required if ambiguous.
  *   --limit <n>              Process at most N videos (newest first).
- *   --model <name>           Gemini model (default: env GEMINI_MODEL or gemini-2.0-flash).
+ *   --model <name>           Gemini model (default: env GEMINI_MODEL or the shared default).
  *   --delay <ms>             Throttle between Gemini calls (default: 1500).
  *   --dry-run                Fetch + extract + validate, but do not write to the DB.
  *   --help                   Show this help.
@@ -48,6 +48,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   type ExtractedMetadata,
   extractStreamMetadata,
+  resolveGeminiModel,
 } from '@/ingestion/extract';
 import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 import {
@@ -146,7 +147,7 @@ function parseArgs(argv: string[]): CliOptions {
   let channel: string | undefined;
   let host: string | undefined;
   let limit: number | undefined;
-  let model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+  let model = resolveGeminiModel(process.env.GEMINI_MODEL);
   let delayMs = DEFAULT_DELAY_MS;
   let dryRun = false;
   let force = false;
@@ -185,7 +186,7 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       }
       case '--model':
-        model = next(i, arg);
+        model = resolveGeminiModel(next(i, arg), process.env.GEMINI_MODEL);
         i += 1;
         break;
       case '--delay': {
