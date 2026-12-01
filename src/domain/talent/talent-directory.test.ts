@@ -35,8 +35,9 @@ const ROSTER: Talent[] = [
   talent('ao', 'regloss', { debutDate: '2023-09-09' }),
 ];
 
-/** For tests where nobody debuted on the same day as someone else in their generation. */ const NO_ORDER =
-  new Map<string, number>();
+/** For tests where nobody debuted on the same day as someone else in their generation. */
+const NO_ORDER = new Map<string, number>();
+
 describe('branchOf', () => {
   it('derives the branch from the generation', () => {
     expect(branchOf({ generation: 'gen3' })).toBe('JP');

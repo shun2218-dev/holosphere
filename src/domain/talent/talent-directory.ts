@@ -131,7 +131,8 @@ export interface TalentSections {
 
 /**
  * Group by branch, but put the talents in `endedIds` in one last section, also
- * ordered by branch, generation and debut. Everyone is in exactly one section.
+ * ordered by branch, generation, debut and roster file. Everyone is in exactly one
+ * section.
  */
 export function groupTalentsIntoSections(
   talents: readonly Talent[],
