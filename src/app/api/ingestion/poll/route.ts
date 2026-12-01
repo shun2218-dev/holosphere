@@ -7,6 +7,7 @@ import { db } from '@/db/client';
 import { ingestStream } from '@/db/ingest';
 import { ingestionFailures, streams, talents } from '@/db/schema';
 import { STREAMS_TAG } from '@/db/tags';
+import { checkAnswers } from '@/ingestion/answer-check';
 import { isIngestAuthorized } from '@/ingestion/auth';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import { extractStreamMetadata } from '@/ingestion/extract';
@@ -39,6 +40,10 @@ import { streamIngestSchema } from '../../ingest/schema';
  *
  * Its own errors and its summary always say what happened to the RSS feed (`feed`).
  * The script never allows an unreadable feed, or an answer without this field (#325).
+ *
+ * Every summary also says whether Gemini's answers were checked (`answerCheck`, #355).
+ * A video's first try needs no check. One is needed before retrying a video with a
+ * failure marker, and after a content failure. If it fails, the request stops.
  */
 
 /**
@@ -49,8 +54,17 @@ import { streamIngestSchema } from '../../ingest/schema';
  */
 type FeedResult = 'ok' | 'unreadable' | 'not-read';
 
-/** Cap per request so one invocation can't run unbounded Gemini calls (the rest
- * are picked up on the next poll, since the dedup gate skips what landed). */
+/**
+ * The result of this request's answer check (`@/ingestion/answer-check`). It runs at
+ * most once, and the result is reused. `not-needed` means it didn't run. Versions from
+ * before #355 don't send it, and retry failed videos without a check. Keep the values
+ * the same in `scripts/jobs/incremental-ingest.sh`.
+ */
+type AnswerCheck = 'not-needed' | 'ok' | 'failed';
+
+/** Cap per request on the videos sent to Gemini. The answer check is extra. The rest
+ * are picked up by a later poll if they're still in the feed, since the dedup gate
+ * skips what landed. */
 const POLL_MAX_VIDEOS = 12;
 
 /**
@@ -168,8 +182,8 @@ export async function POST(request: Request): Promise<Response> {
         );
 
   // Quarantine gate (R6): a video whose extraction keeps content-failing must not
-  // be re-polled forever. Failure markers below the threshold still get retried —
-  // the block is non-deterministic and usually heals on a later cycle.
+  // be re-polled forever. Videos with fewer failures are still retried, but only if
+  // the answer check passes (#355).
   const failureRows =
     candidateIds.length === 0
       ? []
@@ -180,7 +194,14 @@ export async function POST(request: Request): Promise<Response> {
   const failureAttempts = new Map(failureRows.map((r) => [r.videoId, r.attempts]));
 
   const freshAll = candidateIds.filter((id) => !existing.has(id));
-  const eligible = freshAll.filter((id) => !isQuarantined(failureAttempts.get(id) ?? 0));
+  // Videos without a marker go first, so ones with markers can't take all the slots.
+  // Videos whose failures don't count never get a marker, so they still can. The sort
+  // is stable, so each group keeps its order.
+  const unmarkedFirst = (a: string, b: string) =>
+    Number(failureAttempts.has(a)) - Number(failureAttempts.has(b));
+  const eligible = freshAll
+    .filter((id) => !isQuarantined(failureAttempts.get(id) ?? 0))
+    .sort(unmarkedFirst);
   const fresh = eligible.slice(0, POLL_MAX_VIDEOS);
 
   const summary = {
@@ -195,7 +216,9 @@ export async function POST(request: Request): Promise<Response> {
     candidates: candidateIds.length,
     skippedExisting: candidateIds.length - freshAll.length,
     skippedQuarantined: freshAll.length - eligible.length,
+    /** Videos left for a later poll: over the cap, or after the request stopped. */
     deferred: eligible.length - fresh.length,
+    /** Videos that YouTube returned details for, even if some were then deferred. */
     processed: 0,
     ingested: 0,
     skippedNotFinished: 0,
@@ -206,6 +229,9 @@ export async function POST(request: Request): Promise<Response> {
      * `scripts/jobs/incremental-ingest.sh` rejects a response without it.
      */
     youtubeFailed: 0,
+    /** Always present, even with nothing new: the ingest script needs it (#355). */
+    answerCheck: 'not-needed' as AnswerCheck,
+    /** Real videos only. A failed answer check isn't counted here. */
     geminiFailed: 0,
     quotaExhausted: 0,
     /**
@@ -216,6 +242,7 @@ export async function POST(request: Request): Promise<Response> {
      */
     quotaReason: null as HardCapReason | null,
     invalid: 0,
+    /** Streams or failure markers that couldn't be saved. */
     dbFailed: 0,
     ingestedIds: [] as string[],
   };
@@ -230,50 +257,91 @@ export async function POST(request: Request): Promise<Response> {
   summary.youtubeFailed = failedCount;
   summary.processed = videos.length;
 
-  for (const video of videos) {
-    // Zero-duration items are live/upcoming/unparseable — not finished streams.
-    if (video.durationMin <= 0 || !video.startedAt) {
-      summary.skippedNotFinished += 1;
-      continue;
+  const geminiOptions = { apiKey: geminiApiKey, model: process.env.GEMINI_MODEL };
+
+  const noteQuota = (error: unknown): void => {
+    if (!isQuotaExhausted(error)) return;
+    summary.quotaExhausted += 1;
+    // First diagnosis wins: a later `unknown` must not overwrite a specific one.
+    summary.quotaReason ??= hardCapReasonOf(error);
+  };
+
+  /** Whether the answer check passes. Only the first call sends it (#355). */
+  const answersAreUsable = async (): Promise<boolean> => {
+    if (summary.answerCheck === 'not-needed') {
+      try {
+        await checkAnswers(hostId, roster, geminiOptions);
+        summary.answerCheck = 'ok';
+      } catch (error) {
+        summary.answerCheck = 'failed';
+        noteQuota(error);
+        console.error(`[ingestion/poll] the Gemini answer check failed: ${message(error)}`);
+      }
+    }
+    return summary.answerCheck === 'ok';
+  };
+
+  /** Add 1 to a video's failure count, and return whether that was saved. */
+  const recordFailure = async (videoId: string, error: unknown): Promise<boolean> => {
+    // Postgres text can't contain NUL, so one would make this write fail every time.
+    const reason = message(error).replaceAll('\0', '');
+    try {
+      // The database does the adding, so overlapping requests don't lose a failure.
+      // Each request adds 1, so this isn't idempotent.
+      await db
+        .insert(ingestionFailures)
+        .values({ videoId, channelId: body.channelId, reason })
+        .onConflictDoUpdate({
+          target: ingestionFailures.videoId,
+          set: {
+            attempts: sql`${ingestionFailures.attempts} + 1`,
+            reason,
+            lastSeen: sql`now()`,
+          },
+        });
+      return true;
+    } catch (markError) {
+      summary.dbFailed += 1;
+      console.error(
+        `[ingestion/poll] could not record the failure marker for ${videoId}`,
+        markError,
+      );
+      return false;
+    }
+  };
+
+  // Zero-duration items are live/upcoming/unparseable — not finished streams.
+  // `videos.list` may return videos in another order, so sort them again.
+  const finished = videos
+    .filter((video) => video.durationMin > 0 && video.startedAt)
+    .sort((a, b) => unmarkedFirst(a.id, b.id));
+  summary.skippedNotFinished = videos.length - finished.length;
+
+  for (const [index, video] of finished.entries()) {
+    if (failureAttempts.has(video.id) && !(await answersAreUsable())) {
+      // Only videos with markers are left, and this one wasn't tried either.
+      summary.deferred += finished.length - index;
+      break;
     }
 
     let meta: Awaited<ReturnType<typeof extractStreamMetadata>>;
     try {
-      meta = await extractStreamMetadata(video, hostId, roster, {
-        apiKey: geminiApiKey,
-        model: process.env.GEMINI_MODEL,
-      });
+      meta = await extractStreamMetadata(video, hostId, roster, geminiOptions);
     } catch (error) {
       summary.geminiFailed += 1;
-      if (isQuotaExhausted(error)) {
-        summary.quotaExhausted += 1;
-        // First diagnosis wins: a run stops at the first hard cap anyway, and a
-        // later `unknown` must not overwrite a specific one.
-        summary.quotaReason ??= hardCapReasonOf(error);
-      }
+      noteQuota(error);
       console.warn(`[ingestion/poll] extraction failed for ${video.id}: ${message(error)}`);
-      // Only a content-level failure marks the *video* as doomed; transport/quota
-      // errors are environmental and must not push it toward quarantine. The
-      // upsert keys on video_id, so overlapping runs increment idempotently.
-      if (isExtractionContentFailure(error)) {
-        try {
-          await db
-            .insert(ingestionFailures)
-            .values({ videoId: video.id, channelId: body.channelId, reason: message(error) })
-            .onConflictDoUpdate({
-              target: ingestionFailures.videoId,
-              set: {
-                attempts: sql`${ingestionFailures.attempts} + 1`,
-                reason: message(error),
-                lastSeen: sql`now()`,
-              },
-            });
-        } catch (markError) {
-          console.error(
-            `[ingestion/poll] could not record the failure marker for ${video.id}`,
-            markError,
-          );
-        }
+      // Only a content-level failure counts toward quarantine; transport/quota errors
+      // are environmental. Save it before the check, so that it still counts if the
+      // check takes too long and Vercel ends the request. If it can't be saved, or
+      // the check fails, stop: more tries might not be limited, or could count
+      // against good videos (#355).
+      if (
+        isExtractionContentFailure(error) &&
+        !((await recordFailure(video.id, error)) && (await answersAreUsable()))
+      ) {
+        summary.deferred += finished.length - index - 1;
+        break;
       }
       continue;
     }

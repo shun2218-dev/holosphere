@@ -1,22 +1,24 @@
 /**
  * Quarantine policy for doomed extractions (R6).
  *
- * A video whose Gemini extraction fails at the CONTENT level (a safety block /
- * empty response) stays out of the database, so the dedup gate re-attempts it on
- * every poll — unbounded spend that never succeeds. The poll endpoint records
- * each such failure in `ingestion_failures` (keyed on `video_id`, so increments
- * are idempotent under overlapping runs) and skips ids that have crossed the
- * threshold below. Since the block is non-deterministic, a handful of polls is a
- * genuine recovery window — most blocked videos heal on their own well before
- * quarantine; clearing the marker on a later success keeps the table honest.
+ * A video whose Gemini extraction fails at the CONTENT level (a blocked, empty or
+ * unusable answer) stays out of the database, so the dedup gate re-attempts it on
+ * every poll. The poll endpoint records each such failure in `ingestion_failures`,
+ * one row per video, and skips ids that have reached the threshold below. Adding 1
+ * is atomic, so overlapping runs never lose a failure. It isn't idempotent: each
+ * failure counts, so overlapping runs can also go past the threshold. A later
+ * success clears the marker.
  *
  * Classification matters: ONLY content-level failures count toward quarantine.
  * Transport faults and quota exhaustion are environmental — every video fails
- * while they last, and counting them would quarantine innocent videos.
+ * while they last, and counting them would quarantine innocent videos. They have
+ * no attempt limit, even if an earlier prompt in the same try was blocked.
  *
- * Not every other failure is environmental. An unblocked answer with text that is
- * cut off or invalid isn't a 422, so it doesn't count either. Later polls can try
- * that video again, with no attempt limit (#355).
+ * Content failures can also hit every video, such as when Google changes the
+ * answer format. So before it retries a marked video, and after a content failure,
+ * the poll endpoint checks that an ordinary video still gets a usable answer (see
+ * `./answer-check`, #355). If only some answers are bad, that check can still pass,
+ * and good videos can be quarantined.
  *
  * Free of `server-only`/`@/db/client` so the poll route and standalone scripts
  * (the manual-override CLI) share one policy.
@@ -24,11 +26,12 @@
 import { HttpError } from './retry';
 
 /**
- * Content-level (422) failures tolerated before a video is quarantined. Each one
- * uses at most the extraction retry ladder (4 prompt attempts), so 422 failures
- * use about 20 attempts in total before quarantine. That isn't a limit on requests
- * or cost: each attempt can also be retried over HTTP, and failures that aren't
- * 422s don't count (#355).
+ * Recorded content failures before a video is quarantined. If every failure is
+ * recorded and runs don't overlap, a video that only has content failures gets 5
+ * tries. Each try uses at most 4 prompts (see `extractStreamMetadata`), and each
+ * prompt at most 9 HTTP requests: 20 prompts and 180 requests in total. Checks,
+ * tries that aren't recorded and `seed-historical` are extra, so this isn't a cost
+ * limit.
  */
 export const QUARANTINE_AFTER_ATTEMPTS = 5;
 
@@ -38,14 +41,36 @@ export function isQuarantined(failedAttempts: number): boolean {
 }
 
 /**
- * A content-level extraction failure — the kind that marks the *video* as doomed
- * and counts toward quarantine. `extractStreamMetadata` throws these as HTTP 422
- * (blocked prompt/response, no text content). Nothing else counts. 429s, 5xx and
- * network errors are environmental. An answer whose text is cut off or invalid may
- * be a problem with one video, or with every answer if the format changes (#355).
+ * Gemini answered, but the answer can't be used: it's incomplete, or its JSON or
+ * shape is wrong. Blocked and empty answers are 422s instead. The message is saved
+ * as the marker's `reason`, so it must never contain text from the answer. Never
+ * use this for transport errors or our own bugs.
+ *
+ * It's here rather than in `./extract` so that tests can mock that whole module
+ * without changing the policy.
+ */
+export class UnusableAnswerError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnusableAnswerError';
+  }
+}
+
+/**
+ * A content-level extraction failure, which counts toward quarantine: an unusable
+ * answer, or an HTTP 422. `extractStreamMetadata` throws 422s for blocked and empty
+ * answers. An HTTP 422 from Gemini itself counts too.
+ *
+ * Nothing else counts, so nothing else has a try limit. 429s, 5xx and network errors
+ * are environmental. Other 4xx errors can come from a wrong API key or model name, so
+ * counting them could quarantine good videos. Other errors may be our own bugs.
+ * Videos that only have these failures never get a marker. The poll endpoint puts
+ * videos without markers first, so 12 of them can keep taking every slot.
  */
 export function isExtractionContentFailure(error: unknown): boolean {
-  return error instanceof HttpError && error.status === 422;
+  return (
+    error instanceof UnusableAnswerError || (error instanceof HttpError && error.status === 422)
+  );
 }
 
 /**

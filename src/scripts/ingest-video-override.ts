@@ -1,11 +1,14 @@
 /**
  * Manual-override ingestion for ONE quarantined video (R6 escape hatch).
  *
- * A video whose Gemini extraction is *persistently* safety-blocked ends up
- * quarantined in `ingestion_failures` and is skipped by every poll. This script
+ * A video that keeps getting blocked, empty or unusable answers from Gemini ends
+ * up quarantined in `ingestion_failures` and is skipped by every poll. This script
  * forces it in WITHOUT Gemini: the deterministic fields (id, title, start time,
  * duration) come from the YouTube API, participants collapse to the host alone,
  * and tags are operator-supplied. On success the quarantine row is cleared.
+ *
+ * WARNING: the host is saved as the only participant, so a collab loses the
+ * others. Don't use this to recover good videos after an outage.
  *
  * Like `seed-historical.ts`, this is a standalone Node script that builds its own
  * node-postgres Drizzle client from `.env.local` (set `ENV_FILE=.env.production`

@@ -35,7 +35,8 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
    Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
    are live and the Gemini model change (#349) is done. That includes its test run. Its AWS schedule must also stay off until the fixes for #325
-   and #355 are live. Catch-up and normalize tags aren't approved.
+   and #355 are live. Once `main` has #355's script, its test run must also wait until
+   the site with #355 is live in production. Catch-up and normalize tags aren't approved.
 
 ---
 

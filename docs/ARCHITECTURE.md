@@ -424,13 +424,15 @@ Two more facts that make this clean:
 > job) is ready to take over one job at a time. Its two stacks have been created, with every
 > schedule off at first (#322 has the current state). Metrics and analytics are approved for it, and so is
 > incremental ingest once the fixes for #308 and #323 are live and the Gemini model change
-> (#349) is done. Its schedule also waits for the fixes for #325 and #355. Catch-up and normalize
+> (#349) is done. Its schedule also waits for the fixes for #325 and #355. Once `main` has
+> #355's script, test runs also wait until the site with #355 is live. Catch-up and normalize
 > tags are not. To move a job, its GitHub workflow is turned off first. Once GitHub has
 > no unfinished run, the job is tested once on AWS, and then its AWS schedule is turned
 > on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits GitHub has and the quota
 > rules stay the same. Incremental ingest has its own script on AWS, which is stricter
-> about malformed responses, an empty channel list, `youtubeFailed`, lost responses and
-> RSS feeds that can't be read or have no videos. AWS adds an alert for jobs that run at least daily but don't
+> about malformed responses, an empty channel list, `youtubeFailed`, lost responses,
+> RSS feeds that can't be read or have no videos, failed answer checks, and runs where 2
+> or more videos fail in Gemini and none is saved or `invalid` (#355). AWS adds an alert for jobs that run at least daily but don't
 > succeed in time. See [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). §6.1–§6.5 are
 > the June design, which used only GitHub Actions.
 

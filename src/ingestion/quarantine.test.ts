@@ -5,10 +5,15 @@ import {
   isQuarantined,
   isQuotaExhausted,
   QUARANTINE_AFTER_ATTEMPTS,
+  UnusableAnswerError,
 } from './quarantine';
 import { HttpError } from './retry';
 
 describe('isQuarantined', () => {
+  it('allows 5 recorded failures', () => {
+    expect(QUARANTINE_AFTER_ATTEMPTS).toBe(5);
+  });
+
   it('does not quarantine below the threshold', () => {
     expect(isQuarantined(0)).toBe(false);
     expect(isQuarantined(QUARANTINE_AFTER_ATTEMPTS - 1)).toBe(false);
@@ -27,6 +32,20 @@ describe('isExtractionContentFailure', () => {
         new HttpError(422, 'Gemini blocked the prompt (finishReason: PROHIBITED_CONTENT)'),
       ),
     ).toBe(true);
+  });
+
+  // They may come from a wrong API key or model name, which affects every video.
+  it.each([400, 401, 403, 404])('does not count an HTTP %i', (status) => {
+    expect(isExtractionContentFailure(new HttpError(status, `HTTP ${status}`))).toBe(false);
+  });
+
+  it('counts an unusable answer (#355)', () => {
+    expect(isExtractionContentFailure(new UnusableAnswerError('not valid JSON'))).toBe(true);
+  });
+
+  it('does not count other errors, which may be our own bugs', () => {
+    expect(isExtractionContentFailure(new Error('not valid JSON'))).toBe(false);
+    expect(isExtractionContentFailure(new SyntaxError('not valid JSON'))).toBe(false);
   });
 
   it('does not count transport or quota errors — they are environmental', () => {

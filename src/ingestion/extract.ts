@@ -15,6 +15,7 @@
 import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { applyMusicCategoryGuards, SONG_RELEASE_MAX_DURATION_MIN } from '@/domain/video/music';
 
+import { UnusableAnswerError } from './quarantine';
 import { classifyHardCap, HttpError, withRetry } from './retry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -106,13 +107,27 @@ const SAFETY_SETTINGS = [
   'HARM_CATEGORY_DANGEROUS_CONTENT',
 ].map((category) => ({ category, threshold: 'BLOCK_NONE' }));
 
+const UNEXPECTED_SHAPE = "Gemini's answer has an unexpected shape";
+
+/**
+ * A reason Gemini gave, such as `MAX_TOKENS`, made safe to put in an error. Errors
+ * are saved and logged, so anything that doesn't look like one of Google's reason
+ * names is left out: it could be text from the answer.
+ */
+function reasonName(reason: unknown): string {
+  if (reason === undefined || reason === null) return 'none';
+  return typeof reason === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(reason)
+    ? reason
+    : 'unrecognised';
+}
+
 /**
  * The content-level reason a response was blocked — a prompt-level block, or a
  * blocking candidate `finishReason` — else `undefined`. A response that wasn't
  * blocked can still be empty or incomplete, and neither is retried here.
  */
 function blockReasonOf(data: GeminiResponse): string | undefined {
-  if (data.promptFeedback?.blockReason) return data.promptFeedback.blockReason;
+  if (data.promptFeedback?.blockReason) return reasonName(data.promptFeedback.blockReason);
   const finishReason = data.candidates?.[0]?.finishReason;
   if (finishReason && BLOCKING_FINISH_REASONS.has(finishReason)) {
     return `finishReason: ${finishReason}`;
@@ -120,11 +135,25 @@ function blockReasonOf(data: GeminiResponse): string | undefined {
   return undefined;
 }
 
-/** The answer's text: all of its parts joined, without any thought parts. */
+/**
+ * The answer's text: all of its parts joined, without any thought parts. The types
+ * only describe what Google documents, so the real shape is checked here.
+ */
 function answerTextOf(candidate: GeminiCandidate | undefined): string {
-  return (candidate?.content?.parts ?? [])
-    .filter((part) => !part.thought)
-    .map((part) => part.text ?? '')
+  const parts: unknown = candidate?.content?.parts ?? [];
+  if (!Array.isArray(parts)) throw new UnusableAnswerError(UNEXPECTED_SHAPE);
+  return parts
+    .map((part: unknown) => {
+      if (typeof part !== 'object' || part === null) {
+        throw new UnusableAnswerError(UNEXPECTED_SHAPE);
+      }
+      const { text, thought } = part as { text?: unknown; thought?: unknown };
+      if (thought) return '';
+      if (text !== undefined && text !== null && typeof text !== 'string') {
+        throw new UnusableAnswerError(UNEXPECTED_SHAPE);
+      }
+      return text ?? '';
+    })
     .join('');
 }
 
@@ -247,22 +276,30 @@ function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetad
         .map((v) => v.trim())
         .filter((v) => v !== '')
     : [];
-  if (labels.length === 0) throw new Error(`Gemini's answer has no usable "${field}"`);
+  if (labels.length === 0)
+    throw new UnusableAnswerError(`Gemini's answer has no usable "${field}"`);
   return labels;
 }
 
 /**
  * Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code
- * fence. Throws if the reply isn't a JSON object or either list is unusable.
+ * fence. Throws an `UnusableAnswerError` if the reply isn't a JSON object or either
+ * list is unusable.
  */
 export function parseExtractedMetadata(text: string): ExtractedMetadata {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '');
-  const parsed: unknown = JSON.parse(cleaned);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    // Not the original error, because its message can quote the answer.
+    throw new UnusableAnswerError("Gemini's answer is not valid JSON");
+  }
   if (typeof parsed !== 'object' || parsed === null) {
-    throw new Error('Gemini did not return a JSON object');
+    throw new UnusableAnswerError('Gemini did not return a JSON object');
   }
   const record = parsed as Record<string, unknown>;
   return {
@@ -282,13 +319,14 @@ export interface ExtractOptions {
  * 4xx is not. A hard-cap 429 (per-day quota) surfaces as a non-retryable HttpError
  * so the caller's spend-cap/quota abort can stop the run. Content-level outcomes
  * (a blocked prompt, an empty response) come back in the `GeminiResponse` for the
- * caller to interpret.
+ * caller to interpret. The one exception is a 200 whose body isn't valid JSON. It's
+ * retried like a transient failure, then counts as an unusable answer.
  */
 async function requestExtraction(
   promptText: string,
   apiKey: string,
   model: string,
-): Promise<GeminiResponse> {
+): Promise<GeminiResponse | null> {
   const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
   const requestBody = JSON.stringify({
     contents: [{ parts: [{ text: promptText }] }],
@@ -334,12 +372,52 @@ async function requestExtraction(
           res.status === 429 && retryAfterMs === undefined ? classifyHardCap(body) : undefined,
         );
       }
-      return (await res.json()) as GeminiResponse;
+      try {
+        return (await res.json()) as GeminiResponse | null;
+      } catch (error) {
+        // Only for invalid JSON: if reading the body fails, that's a network error.
+        // The original message can quote the answer.
+        if (error instanceof SyntaxError) {
+          throw new UnusableAnswerError("Gemini's response is not valid JSON");
+        }
+        throw error;
+      }
     },
     // Rate limits (429) can persist for tens of seconds on a busy quota, so give
     // Gemini more attempts and a higher ceiling than the default.
     { label: 'gemini', retries: 8, maxMs: 90_000 },
   );
+}
+
+/**
+ * Read one response: either why it was blocked, or its metadata. Throws a 422 if
+ * it's empty, or an `UnusableAnswerError` if it can't be used for another reason.
+ *
+ * This checks each shape instead of catching every error, so that a bug in our own
+ * code never counts toward quarantine as a bad answer.
+ */
+function readAnswer(
+  data: GeminiResponse | null,
+): { blocked: string } | { meta: ExtractedMetadata } {
+  // JSON can be just `null`. Other values without these fields are read as empty.
+  if (data === null) throw new UnusableAnswerError(UNEXPECTED_SHAPE);
+
+  const blocked = blockReasonOf(data);
+  if (blocked) return { blocked };
+
+  const candidate = data.candidates?.[0];
+  const text = answerTextOf(candidate);
+  // Empty for a non-block reason: not retryable, so don't burn more attempts.
+  if (!text) throw new HttpError(422, 'Gemini returned no text content');
+  // Only STOP means the answer is complete. Google says a missing reason means
+  // the model hasn't finished. Even if cut-off text is valid JSON, talents or
+  // tags could be missing. Like broken JSON, this isn't retried here.
+  if (candidate?.finishReason !== 'STOP') {
+    throw new UnusableAnswerError(
+      `Gemini's answer may be incomplete (finishReason: ${reasonName(candidate?.finishReason)})`,
+    );
+  }
+  return { meta: parseExtractedMetadata(text) };
 }
 
 /** Extra full-prompt attempts after the description-stripped retry also blocks. */
@@ -350,8 +428,8 @@ const BLOCK_PLAIN_RETRIES = 2;
  * ({participantIds, tags}); the caller is responsible for filtering ids to the
  * roster and for normalising tags (`streamIngestSchema` does the latter at the
  * trust boundary). Throws on a transport error, or on a blocked, empty,
- * incomplete or invalid response. Only blocked and empty ones are 422s, which
- * count toward quarantine (see `./quarantine`).
+ * incomplete or invalid response. Blocked and empty ones are 422s, and the others
+ * are `UnusableAnswerError`s. Both count toward quarantine (see `./quarantine`).
  *
  * Content-level blocks — a prompt-level `blockReason` OR a candidate-level
  * blocking `finishReason` (see `BLOCKING_FINISH_REASONS`) — walk a retry ladder
@@ -373,25 +451,13 @@ export async function extractStreamMetadata(
 
   let blockReason: string | undefined;
   for (const prompt of attempts) {
-    const data = await requestExtraction(prompt, apiKey, modelName);
-
-    blockReason = blockReasonOf(data);
-    if (blockReason) continue; // blocked — fall through to the next rung
-
-    const candidate = data.candidates?.[0];
-    const text = answerTextOf(candidate);
-    // Empty for a non-block reason: not retryable, so don't burn more attempts.
-    if (!text) throw new HttpError(422, 'Gemini returned no text content');
-    // Only STOP means the answer is complete. Google says a missing reason means
-    // the model hasn't finished. Even if cut-off text is valid JSON, talents or
-    // tags could be missing. Like broken JSON, this isn't retried here and doesn't
-    // count toward quarantine.
-    if (candidate?.finishReason !== 'STOP') {
-      throw new Error(
-        `Gemini's answer may be incomplete (finishReason: ${candidate?.finishReason ?? 'none'})`,
-      );
+    const answer = readAnswer(await requestExtraction(prompt, apiKey, modelName));
+    if ('blocked' in answer) {
+      blockReason = answer.blocked;
+      continue; // blocked — fall through to the next rung
     }
-    const meta = parseExtractedMetadata(text);
+
+    const { meta } = answer;
     // Deterministic backstops (#218, #280): the prompt-level rules alone are not
     // a guarantee — neither a long video without a title release signal nor a
     // declared song fragment can leave this choke point tagged cover/original,
