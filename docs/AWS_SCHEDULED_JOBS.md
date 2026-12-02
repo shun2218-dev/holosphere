@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: ready to deploy, not deployed (#322) · Audience: the operator · Last updated: 2026-12-01_
+_Status: both stacks were created on 2026-12-01 with every schedule off. Metrics has run on AWS since 2026-12-02 01:23 JST, and analytics since 13:24 JST that day; the other three schedules are off. #322 has the current state · Audience: the operator · Last updated: 2026-12-02_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:
@@ -17,14 +17,21 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > - **Metrics and analytics** are approved.
 > - **Incremental ingest** is approved **on AWS only**, and **only once the fixes for both
 >   #308 and #323 are live in production and the Gemini model change (#349) is done**.
->   Until then, don't test it on AWS, and keep it off on AWS and GitHub. **Its AWS schedule must also stay off until the #325 fix is live
->   in production.** The test run doesn't have to wait for #325. Read §8 first: turning it
->   on doesn't fill every gap.
+>   Until then, don't test it on AWS, and keep it off on AWS and GitHub. **Its AWS schedule must also stay off until the fixes for both #325
+>   and #355 are live in production.** A test run always waits for #308, #323 and #349.
+>   **Once `main` has #355's script, it must also wait until the site with #355 is live in
+>   production.** Read §8 first: turning it on doesn't fill every gap.
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
 >   AWS. Keep that workflow off until #314 is settled. The AWS catch-up job doesn't include
 >   this check, but incremental ingest has its own alarm on AWS.
+>
+> **Where each job runs (2026-12-02):** metrics and analytics have moved to AWS, and
+> their GitHub workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled.
+> Metrics' first scheduled AWS run (00:00 UTC) succeeded. Incremental ingest, catch-up
+> and normalize tags are disabled on GitHub, and their AWS schedules are `DISABLED`.
+> Ingest still waits for the conditions above.
 >
 > Until a job is moved, GitHub Actions is still where it runs, if its workflow is on.
 > Never leave both on for the same job. **Turn the GitHub workflow off before the first
@@ -43,7 +50,7 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
 | --- | --- | --- | --- | --- |
 | `metrics` — **approved** | 00:00 and 12:00 | 30 min | `refresh-metrics.yml` | `POSTGRES_URL`, `YOUTUBE_API_KEY` |
 | `analytics` — **approved** | 00:30 daily | 45 min (30 on GitHub) | `refresh-analytics.yml` | `POSTGRES_URL`, `INGEST_API_KEY` |
-| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
+| `incremental-ingest` — **approved after #308, #323 and #349; its schedule also waits for #325 and #355. Once `main` has #355's script, test runs also wait for the site with #355 (§7)** | every 2 hours | 30 min | `incremental-ingest.yml` | `INGEST_API_KEY` |
 | `catchup` | Monday 18:00 | 300 min | `catchup-sweep.yml` (without its liveness check) | `POSTGRES_URL`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY` |
 | `normalize` | Sunday 02:00 | 30 min | `normalize-tags.yml` | `POSTGRES_URL` |
 
@@ -55,16 +62,19 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   same is true of the GitHub jobs.
 - **Limits:** the `MAX_*` values that GitHub also has are the same. **Incremental ingest is
   stricter on AWS:** it also fails if the channel list is malformed or empty. If a poll
-  response is malformed, it polls the other channels first, then fails. The GitHub
-  workflow stops and fails if a **successful** response is empty or isn't JSON (an HTTP
-  error only counts towards its limit of five). If it's JSON but not an object, or
+  response is malformed, it polls the other channels first, then fails, unless the job
+  reaches its 30-minute limit first, which also fails it. The GitHub workflow stops and
+  fails if a **successful** response is empty or isn't JSON (an HTTP error only
+  counts towards its limit of five). If it's JSON but not an object, or
   `ingestedIds` is neither a list nor an object, the workflow polls the other channels,
   then fails. **It can still succeed if `ingestedIds` is an object, such as `{}`, or if
   counts are missing**, which it treats as 0. On AWS, `ingestedIds` must be a list of
   text, and only `skippedQuarantined` and `quotaExhausted` may be missing. It also fails
   on AWS if `youtubeFailed` is 1 or more (`MAX_YOUTUBE_FAILED=1`, which GitHub doesn't
   have) or missing, or if even one poll response is lost. It also fails if any channel's
-  RSS feed can't be read, or if no feed has any videos (§8).
+  RSS feed can't be read, or if no feed has any videos (§8). `answerCheck` must be
+  present and valid. The job also fails if any answer check fails, or if 2 or more videos
+  failed in Gemini and none was saved or `invalid` in the whole run (§8).
   Each job runs one build at a time. If the last build is still running when the next one
   is due, AWS retries for a while, then sends the event to the dead-letter queue (GitHub
   would keep it waiting).
@@ -113,7 +123,7 @@ minute**.
 | Jobs | Minutes a month | Cost a month |
 | --- | --- | --- |
 | Metrics and analytics | about 660 to 960 | **$3 to $5** |
-| Incremental ingest, after #308, #323 and #349 | about 720 to 1,800 more | **$4 to $9** more |
+| Incremental ingest, after #308, #323, #325, #349 and #355 | about 720 to 1,800 more | **$4 to $9** more |
 | Catch-up and normalize, if approved | | well under $1 more |
 
 These come from **GitHub** run times, on a larger machine. The time and memory on
@@ -312,8 +322,8 @@ only `holosphere-jobs`. It can't change any IAM role or policy, or the admin sta
      deployment. The jobs need the build limit, and this policy doesn't stop it being
      changed.
 
-   AWS hasn't evaluated this policy yet. If the first deployment fails with an *explicit
-   deny*, don't use the admin profile to get past it. Find the setting and review the
+   AWS first evaluated this policy when the stacks were created on 2026-12-01. If a
+   deployment fails with an *explicit deny*, don't use the admin profile to get past it. Find the setting and review the
    policy.
 6. **Stored GitHub credentials.** If another project adds GitHub credentials to CodeBuild
    later, HoloSphere's builds might use them. Run that check from §3 again if you use
@@ -692,8 +702,9 @@ changes. Don't repeat the steps above.
 ### If something fails
 
 **Never use the admin profile to get past an error, and don't turn validation off.**
-AWS hasn't run these permissions yet, so the first change set, build or alarm may need
-one that's missing. Find the **denied action and the exact resource ARN** in the error,
+AWS has only used some of these permissions so far (creating the stacks and running
+metrics and analytics), so a later change set, build or alarm, such as another job's
+first run, may need one that's missing. Find the **denied action and the exact resource ARN** in the error,
 and whether it was an *explicit deny*. Work out which step needs it. If it really is
 needed, review the smallest possible change to `admin.yaml` in a PR, then have the
 administrator update `holosphere-admin` (§10). Don't add it just in case. Remove account
@@ -735,7 +746,9 @@ IDs before you share an error.
 
 **A test run writes to the production database.** Only do it for an approved job. For
 incremental ingest, the fixes for #308 and #323 must both be live, and the Gemini model
-change (#349) must be done first. Only its schedule (§8) also has to wait for #325. Metrics also
+change (#349) must be done first. **Once `main` has #355's script, the test run must also
+wait until the site with #355 is live in production.** Its schedule (§8) always waits for both
+#325 and #355. Metrics also
 uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
 the 10,000 units, so don't repeat the test more than needed.
 
@@ -982,7 +995,7 @@ you move the job.
 ## 8. Turn on the AWS schedule, one job at a time
 
 Move metrics first. Move analytics after metrics has run on its AWS schedule without
-problems. **Only do this once every check in §7 has passed**, with the GitHub workflow
+problems. (Both moved this way on 2026-12-02.) **Only do this once every check in §7 has passed**, with the GitHub workflow
 still off. Stay at least 15 minutes from the job's scheduled times. The names for
 analytics are in §7.
 
@@ -1041,23 +1054,35 @@ the test fails, or you stop here" in §7. If you have already run the change set
 ### Before you turn on incremental ingest
 
 Only do this, **including the test run**, once the fixes for both #308 and #323 are live
-in production and the Gemini model change (#349) is done. From 2026-12-01, Google sends
-requests for the code's default model, `gemini-2.5-flash`, to another one. Its answers
-and how much it's used haven't been checked. Without #323, a run that couldn't get any video details from YouTube would
-still succeed. **The schedule must also stay off until the #325 fix is live in production**,
-because without it, a run that couldn't read some RSS feeds would still succeed. The test run
-doesn't have to wait for #325. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
+in production and the Gemini model change (#349) is done. Since 2026-12-01, Google has sent
+requests for the old default model, `gemini-2.5-flash`, to `gemini-3.5-flash-lite`. The code
+now names the new model itself, **but that alone doesn't finish #349**. All 106 requests in
+one comparison got usable answers, but that doesn't cover every video or this version of the
+request, and how much the model is used hasn't been checked. The operator's check
+with real requests, the production `GEMINI_MODEL` check (it overrides the default) and the cost
+estimate must be done too. Without #323, a run that couldn't get any video details from YouTube would
+still succeed. **The schedule must also stay off until the fixes for both #325 and #355 are live in
+production.** Without #325, a run that couldn't read some RSS feeds would still succeed.
+Without #355, a video that keeps getting unusable answers can be tried again on every run,
+with no attempt limit, and the job can still succeed. If every answer comes back empty, good
+videos are quarantined after 5 polls. **Once `main` has #355's script, a test run must also
+wait until the site with #355 is live in production.** The new script fails with the old site,
+which can still save videos and call Gemini without a check. Before `main` has that script, a
+test run doesn't have to wait for #325 or #355, **but it still waits for #308, #323 and #349**.
+The old script and site can't use #355's checks. The deployed parameter description doesn't
+mention #355, so it doesn't say any of this. Follow this guide and `YOUTUBE_API_RULES.md` instead. Then follow §7 and §8, **not §6**, because `holosphere-jobs` already exists. Use
 `incremental-ingest.yml`, `holosphere-jobs-incremental-ingest` and
 `IncrementalIngestScheduleState`. In §8, expect `IncrementalIngestSchedule` and
 `IncrementalIngestNoSuccessAlarm`. The GitHub workflow should already be off. Check that
 with `workflow_is_off`, and still check for unfinished runs. Never turn it on: ingestion is only approved on AWS. **If the
 test fails, leave it off in both places.**
-**A test run adds videos to production**, so it has to wait for #308, #323 and #349 too. It also uses
+**A test run adds videos to production**, so all of these conditions apply to it. It also uses
 YouTube and Gemini quota through the site.
 
 **Check all of these in the test run's log**, as well as the general checks in §7. A
-build can succeed even when some of them fail, because up to 9 Gemini errors and 4 polls
-that failed before `videos.list` are allowed:
+build can succeed even when some of them fail. It allows 4 polls that failed before
+`videos.list`, and up to 9 Gemini errors (only 1 if no video was saved or `invalid`, once
+`main` has #355's script):
 
 - `Registry returned N channel(s).` shows the number of channels you expect.
 - There is one `<channel id>: {…}` line for each of the N channels, and `channels` in the
@@ -1069,6 +1094,10 @@ that failed before `videos.list` are allowed:
   `RSS feed failures: 0 / N`. One or two channels may have 0, but check that they really
   have no public videos. If the test ran before #325 was live, its log doesn't have these.
   Check them in the first scheduled run instead.
+- **With #355 live:** each channel's line has `answerCheck`, and it's never `failed`.
+  `answerChecksFailed` in the `Aggregate:` line is 0. With only `not-needed`, the check
+  wasn't tested. If the test ran before `main` had #355's script, its log doesn't have
+  these. Check them in the first scheduled run instead.
 - The log has `HTTP-failed channel polls: 0 / N`, `Lost poll responses: 0 / N` and
   `Malformed poll responses: 0 / N`.
 - There are no `WARNING:` or `ERROR:` lines.
@@ -1089,7 +1118,12 @@ before the #323 fix**, including after a rollback. Videos already saved stay sav
 the next run tries the rest again if they are still in the feed.
 
 **One lost poll response also fails the job**, after the other channels have been
-polled. Reading the RSS feed takes at most about 15 seconds, then `videos.list` at most
+polled, **unless the job reaches its 30-minute limit first**. Then the job still fails,
+but later channels may not be polled, and the totals and final errors can be missing.
+The job polls one channel at a time, so slow polls add up. At 127.5 seconds each, about
+14 channels reach the limit. At 255 seconds each, about 7 do. These rough figures count
+only the waits described below, not requests or other work, so fewer channels may be
+enough. Reading the RSS feed takes at most about 15 seconds, then `videos.list` at most
 about 30. So together they can use about 45 seconds of Vercel's limit before Gemini and
 the database, which have no limit of their own. If those take too long, Vercel can end the request, or the script gives up after 600 seconds. Then
 nobody knows the count, so the log shows `Lost poll responses`. The first runs have the
@@ -1100,7 +1134,32 @@ plan, fluid compute or limit. Check them in Vercel before the test run. If the l
 about 45 seconds or less, Vercel can end the request while it's still waiting for the feed
 or `videos.list`. The job then still fails, but only as a lost response. With 300 seconds,
 about 255 are left for Gemini and the database. We haven't measured whether
-that's enough for 12 new videos.
+that's enough for 12 new videos. The answer check below takes more of that time.
+
+**Retries can use up that time too.** If Gemini keeps sending a 200 whose body isn't JSON,
+the site sends the same prompt 9 times. **The 8 waits between them add up to 127.5
+seconds** (0.5, 1, 2, 4, 8, 16, 32 and 64). That's for one prompt. It doesn't include the
+requests themselves, or the random extra of up to 0.25 seconds for each wait. Network
+errors and 5xx errors have the same waits if they keep happening. But a 5xx error, or a
+429 that can be retried, can ask for other waits, of up to 90 seconds each plus the random
+extra. If a new video and then its check both get invalid JSON
+for one prompt each, the waits add up to **about 255 seconds**. That's all the time left
+with a 300-second limit, before counting any requests. Blocked prompts can add more.
+
+If Vercel ends the request:
+
+- **The job fails** because the response is lost, after polling the other channels unless
+  the job reaches its 30-minute limit first. Then the job still fails, but later
+  channels, the totals and the final errors can be missing. The counts for the channel
+  whose response was lost are always missing, including whether the check failed.
+- **If that happens during the check after a failure, the failure is already saved** and
+  counts. If it happens before the failure is saved, such as during the first 127.5
+  seconds of waits, that try doesn't count.
+- **Streams that were already saved stay saved, but the site's cache isn't refreshed for
+  them.** That only happens at the end of a request. The next poll skips those streams, so
+  it won't refresh the cache for them. Pages can show old data until something else
+  refreshes the cache, such as a later save, or their normal cache time
+  (`cacheLife('hours')`) runs out.
 
 Errors that the poll route reports itself, such as a channel that isn't registered, happen
 before `videos.list`. Only the route adds `"failedBefore": "videos.list"` to these
@@ -1108,8 +1167,9 @@ errors. **An HTTP error without it counts as lost**, whatever its status or `err
 it may come from a gateway, a crash, or a version of the site without the marker.
 
 **One unreadable RSS feed fails the job** (#325), after the other channels have been
-polled. `RSS feed failures` counts them, and the site's logs show the cause. The site tries
-each feed up to 3 times, for up to 5 seconds each, and stops after 15 seconds in total. It
+polled, unless the job reaches its 30-minute limit first (see above). `RSS feed failures`
+counts them, and the site's logs show the cause. The site tries each feed up to 3
+times, for up to 5 seconds each, and stops after 15 seconds in total. It
 retries when there's no answer, and after network errors, 404s, 5xx errors and invalid
 feeds, but **not after 403 or 429**. YouTube doesn't document this feed, so the
 site checks it against what six real feeds have in common. These all count as unreadable:
@@ -1145,6 +1205,109 @@ notice a video that's only there in a form we don't know.
   fail the job unless no other feed has videos. **Nothing new is normal:** the feeds still
   have videos, but they are already saved, so `candidates` is above 0 and `ingested` is 0.
 
+#### Unusable answers and the answer check (#355)
+
+This describes the code. It doesn't mean the fix is live, or that ingest may run: the
+conditions above still apply.
+
+A blocked, empty or unusable answer adds 1 to the video's `attempts`. At 5, the video is
+quarantined. A video's first try needs no check. Before retrying a video with a marker, and
+after one of these failures, the site sends Gemini a fixed, invented video, using the same
+code as for real videos (`src/ingestion/answer-check.ts`). **If that check fails for any
+reason, the request stops.** It also stops, without a new check, if the new failure can't be
+saved. That adds 1 to `dbFailed`, which fails the job by default. Videos that it leaves
+for a later poll are added to `deferred`. Videos without markers go first. Any
+failed check fails the job. So do 2 or more `geminiFailed` videos in a run where no video
+was saved or `invalid` (`ingested + invalid` is 0). `dbFailed` isn't added to that total. A
+video that couldn't be saved did get a usable answer, but `dbFailed` also counts markers
+that couldn't be saved. Neither rule has a limit to change.
+The check hasn't been tested with the real model. #349's check with real requests, which
+still needs its own approval, should include this exact video.
+
+| Limits in the code | Prompts | HTTP requests, with every retry |
+| --- | ---: | ---: |
+| One try of a video, or one check | 4 (normally 1) | 36 |
+| One video, in 5 tries | 20 | 180 |
+| The same, if every first answer is unusable and not blocked | 5 | 45 |
+| One channel request: 12 videos and a check | 52 | 468 |
+
+The limits for one video only hold if all its tries end in content failures that are
+recorded, and requests for its channel don't overlap. They don't include checks.
+**They aren't cost limits:**
+
+- **Checks have no total limit.** There is at most one for each channel request, but a
+  long outage can need one in every request, even when no video is tried. With about 73
+  channels (the repository's own estimate), 12 runs a day and one prompt each, that's up
+  to 876 prompts a day. Using #349's rough estimate of $0.61 to $6.20 for 1,000 videos,
+  that's **about $0.53 to $5.43 a day**. It isn't measured, the check's length may be
+  different, and blocks and HTTP retries can add more, so it isn't a limit. Nor is there
+  an app limit on how long one answer can be.
+- **Some tries don't count, so they have no limit.** Transport and quota errors don't
+  count, even after a blocked prompt. **Nor do 4xx errors from Gemini other than 422 (such
+  as 400, 403 or 404), or errors in our own code.** Counting every 4xx could quarantine
+  good videos when the API key or model name is wrong. `invalid` results and streams
+  that can't be saved don't count either. **Videos that only have these failures never
+  get a marker, so they always go before ones with markers. If 12 keep failing, they can
+  take every slot in every poll.** Videos with markers, and any others later in the feed,
+  then aren't tried and can drop out of the feed. `MAX_GEMINI_FAILED=10` catches 12 Gemini
+  failures in one run. But one can pass in every run, and up to 9 can pass if any video is
+  saved or `invalid`. `invalid` alone never fails the job. A try is also lost if
+  its marker can't be saved, or if Vercel ends the request first. Those two fail
+  the job by default, but the video can be tried again. Overlapping requests can go past
+  5. With at most `k` at once for a channel, a video can have up to `5 + (k − 1)` tries,
+  if every failure is recorded. **Overlap alone may not fail the job.** It can happen
+  after a manual call, or if the site keeps working after the script stops waiting.
+  `seed-historical` doesn't use the markers or the check.
+
+**If every answer becomes unusable,** each channel request tries at most one new video
+before its check fails. Videos with markers then wait. A good video that was new when the
+outage began gets at most 1 failure, however long the outage lasts, if requests don't
+overlap. **Good videos can still be quarantined** in these cases:
+
+- **The outage starts after a check passes.** Every later video in that request can get
+  one more failure, which takes a video from 4 to 5. Repeated short outages can do the
+  same.
+- **Only some answers are bad,** such as those for long descriptions or large collabs.
+  The check can keep passing.
+
+If the job only sees saved or unfinished videos, or short outages fall between runs,
+nothing may test Gemini, so **the job can succeed during an outage**. Quota, network and
+Gemini errors can also make a check fail without a format change. Check the site's logs.
+If the check itself always fails, retries stay stopped. A transport failure on a first
+try doesn't start a check, so one such failure in a run can still pass. The rule for 2
+failures can also fail the job for two unrelated bad videos.
+
+**To recover,** fix the cause. If the parser has to change, that fix must be released.
+The first poll whose check passes can retry waiting videos, at most 12 for each channel,
+those without markers first. Twelve videos without markers can still fill those slots if
+they're unfinished, or if their failures don't count.
+**Waiting videos can drop out of the feed (about 15 items) and be missed**, and videos
+that were never tried have no marker to find them by. Old markers still count, and
+already quarantined videos stay quarantined. There is no safe bulk reset. Changing
+markers in production needs the operator's approval. Don't use
+`copy-local-to-prod.ts`, because it can overwrite them, or
+`ingest-video-override.ts` for a collab, because it saves the host as the only
+participant. Catch-up isn't approved either.
+
+**Before `main` gets the new script, turn the job off in both places and wait until no
+run is in progress. Keep it off, including test runs, until the new site is live in
+production.** Builds use `main`'s script, which can change before the site does. Once the
+site is live, the conditions above still decide whether a run is allowed.
+
+| Script | Site | What happens |
+| --- | --- | --- |
+| Old | Old | No protection from #355. |
+| Old | New | The site makes the checks, but the script ignores `answerCheck`, so **a failed check can be missed**. `dbFailed` still includes markers that couldn't be saved. |
+| New | Old | **The job fails.** Every successful response is malformed, but the other channels are still polled, unless the job reaches its 30-minute limit first. The old site can still call Gemini without a check, so **this failure doesn't limit cost**. |
+| New | New | Both the checks and the new rules work. |
+
+While Vercel switches versions, some requests can still reach the old site. If only the
+site is rolled back, the new script fails. Don't roll back only the script, because it
+would miss failed checks. There is no migration or AWS template change. Both site
+versions can read the same markers.
+
+#### Other limits
+
 Other marked errors, such as an unregistered channel, only fail the job when five or more
 polls fail, or when no other feed has videos. So **up to four channels can still be skipped
 that way in a successful run**. In the test run, check that `HTTP-failed channel polls` is 0.
@@ -1169,7 +1332,7 @@ comes from reading `seed-historical.ts --all`, not from a run:
   fail. Most failures are tried again on the next run. It doesn't refresh the site's
   cache.
 - **YouTube quota:** for each channel, 1 unit, plus 1 for every 50 uploads, plus 1 for
-  every 50 missing videos (each rounded up), before retries. With about 73 channels and
+  every 50 missing videos (each rounded up), before retries. With about 77 channels and
   90,000 videos (the repository's own estimates), that is **about 2,000 units, plus the
   missing videos**. Uploads that were never saved add more. If metrics uses the same
   Google Cloud project, its 3,600 or so units a day count toward the same 10,000. So

@@ -282,15 +282,32 @@
     "recentVideos": {
       "heading": "最近の動画",
       "sub": "{name}の新着アップロード。",
-      "empty": "まだアップロードが記録されていません。データが揃うまでお待ちください。",
+      "empty": "まだアップロードが記録されていません。",
       "watchAria": "「{title}」をYouTubeで見る"
     },
     "debuted": "{date}デビュー",
+    "penlight": {
+      "line": "公式ペンライト: {color}（hololive\u00a0{fes}\u00a0fes.）",
+      "colors": {
+        "RED": "レッド",
+        "BLUE": "ブルー",
+        "WHITE": "ホワイト",
+        "ORANGE": "オレンジ",
+        "GREEN": "グリーン",
+        "PURPLE": "パープル",
+        "PINK": "ピンク",
+        "YELLOW": "イエロー",
+        "LIGHT GREEN": "ライトグリーン",
+        "LIGHT BLUE": "ライトブルー",
+        "LIGHT PINK": "ライトピンク",
+        "VIOLET": "バイオレット"
+      }
+    },
     "statHostedStreams": "ホスト配信数",
     "statTotalAirtime": "総配信時間",
     "statAvgPerStream": "1配信あたり平均",
     "statAppearances": "出演回数",
-    "noHostedStreams": "{name}のホスト配信はまだ記録されていません — データが揃うまでお待ちください。",
+    "noHostedStreams": "{name}のホスト配信はまだ記録されていません。",
     "contentMixHeading": "コンテンツの内訳",
     "contentMixSub": "{name}のホスト配信がカテゴリごとにどう分かれるか。",
     "topGamesHeading": "よく遊ぶゲーム＆トピック",

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import type { TalentMilestone } from '@/db/mappers';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { TrophyCase } from './TrophyCase';
 
@@ -30,7 +31,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 820 }}>
+      <div style={{ padding: 24, maxWidth: 820 }}>
         <Story />
       </div>
     ),
@@ -71,5 +72,27 @@ export const UnknownKindAndHiddenCount: Story = {
     // An alpha suffix on `var(--hs-accent)` would be dropped, leaving no background.
     const badge = canvas.getByTestId('trophy-something_new').querySelector('[style]');
     await expect(badge && getComputedStyle(badge).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  },
+};
+
+/** Talent pages pass the name, which adds a share button. The last card has no stream or date. */
+export const WithShare: Story = {
+  args: {
+    talentName: '兎田ぺこら',
+    locale: 'ja',
+    labels: ja.trophyCase,
+    milestones: [
+      { ...MILESTONES[0], label: 'とても長い節目の名前'.repeat(4) },
+      { ...MILESTONES[1], label: 'Minecraft配信100回', streamId: null, achievedAt: null },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('button')).toHaveLength(2);
+    const noStream = canvas.getByTestId('trophy-nth_game_stream');
+    await expect(within(noStream).queryByRole('link')).toBeNull();
+    await expect(
+      within(noStream).getByRole('button', { name: '「Minecraft配信100回」をシェア' }),
+    ).toBeInTheDocument();
   },
 };

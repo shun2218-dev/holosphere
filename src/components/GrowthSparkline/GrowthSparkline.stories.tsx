@@ -58,7 +58,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 380 }}>
+      <div style={{ padding: 24, maxWidth: 380 }}>
         <Story />
       </div>
     ),
@@ -95,7 +95,7 @@ export const ThemedWithHiddenLatest: Story = {
   },
   decorators: [
     (Story) => (
-      <div style={{ '--hs-accent': '#ff8fdf' } as CSSProperties}>
+      <div style={{ '--hs-accent': '#ff9cb4' } as CSSProperties}>
         <Story />
       </div>
     ),

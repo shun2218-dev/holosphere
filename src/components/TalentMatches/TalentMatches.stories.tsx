@@ -17,7 +17,7 @@ const meta = {
   args: { heading: 'タレント', talents: [] },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-ink">
+      <div className="p-8">
         <Story />
       </div>
     ),
@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Populated: Story = {
   args: {
-    talents: [talent('miko', 'さくらみこ', '#FF8FDF'), talent('suisei', '星街すいせい', '#49E0F4')],
+    talents: [talent('miko', 'さくらみこ', '#FF9CB4'), talent('suisei', '星街すいせい', '#50E5F9')],
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('link', { name: 'さくらみこ' })).toHaveAttribute(

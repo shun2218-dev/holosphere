@@ -58,8 +58,8 @@ views. It only reads cached queries, so it still prerenders.
   activities are in one last section. The pictures and that section come from
   reviewed lists (`docs/UI_SPEC.md` §1.2). Like the music catalog the URL is the
   single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
-  Inside each section, ordering is editorial (branch → generation → debut) and
-  carries no metric.
+  Inside each section, ordering is editorial (branch → generation → debut → roster
+  file) and carries no metric.
 - `/talents?view=collab` — the collaboration orbit + activity timeline, built
   from the full dataset (`getDataset()`).
 - `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
@@ -178,7 +178,7 @@ instance for the ingestion pipeline. A single `docker compose up -d` starts both
 ```bash
 docker compose up -d     # start Postgres (:5432) and n8n (:5678)
 npm run db:migrate       # apply the schema
-npm run db:seed          # load the fixture (74 talents / 15 streams)
+npm run db:seed          # load the fixture (78 talents / 15 streams)
 npm run dev
 ```
 
@@ -197,6 +197,109 @@ Stop with `docker compose down` (data persists in the named volumes; add `-v` to
 wipe it — this destroys **both** the Postgres data and your saved n8n workflows).
 On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
 in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
+
+### Updating talents in the database
+
+**The site shows the names and colours in its database, not the ones in
+`src/data/hololive.ts`.** Changing a name or colour in that file and releasing it
+doesn't change the one in production. Only two things come from the file and change
+with the release, without any database change: the order of people who debuted on the
+same day, and the name tags that `/tags` leaves out. For names, colours and new
+talents, after the change is merged, use
+[`sync-roster.ts`](src/scripts/sync-roster.ts) from a checkout that has the change.
+It only reads unless you add `--apply`, and never deletes talents. For production,
+get the owner's approval before the first step, and again before `--apply`:
+
+```bash
+# 1. Show every difference. --remote is needed for any database that isn't local.
+npx tsx src/scripts/sync-roster.ts --env .env.production --remote
+# 2. Choose what to write. This shows the changes, a plan ID and the undo SQL.
+npx tsx src/scripts/sync-roster.ts --env .env.production --remote --columns color
+# 3. Check and save that output, then write exactly that plan.
+npx tsx src/scripts/sync-roster.ts --env .env.production --remote --columns color \
+  --apply --plan <id>
+```
+
+`--columns` accepts `color`, `name` and `name_jp`, and `--insert <id>,<id>` adds new
+talents. If the target or anything that would be written has changed since step 2,
+nothing is written. To undo it, run the saved SQL on the same database. Each block
+changes everything or nothing, and stops if any of its rows has changed. The block for
+new talents also stops if any row in another table points at them, because deleting a
+talent would delete those rows too (`ON DELETE CASCADE`). It can only check foreign
+keys to exactly `talents.id`, so it stops if there's any other kind. It also stops,
+without deleting anything, if it waits over 10 seconds for a lock, for example during a
+migration. You can run it again later. `--help` has all the steps.
+
+The URL must name its database, and its user name and password must be URL-encoded.
+**Put it in quotes in the env file**: without them, a space and then `#` starts a
+comment, so the rest of the URL is lost. All the scripts that read a database URL with
+`urlFromEnvFile` stop if a `#` without a space before it cut the URL. `sync-roster.ts`
+also stops before it connects or shows any of the URL, if pg could misread the URL it
+gets. It doesn't support sockets.
+
+**When the site shows it.** The script can't refresh the site's caches, and neither
+can the undo SQL, so an undo takes just as long to show as a change. The routes
+don't refresh `TALENTS_TAG`, which the roster read uses: `/api/revalidate-analytics`
+only refreshes `ANALYTICS_TAG`, and the ingestion routes only `STREAMS_TAG`. **Don't
+run ingestion to refresh colours.** Without a new deployment:
+
+- Cached data (`cacheLife('hours')`) is refreshed in the background by the first
+  visit after an hour, and that visit still gets the old data. Without visits, it
+  expires after a day, and the next visit waits for the new data.
+- Each server instance and each prerendered page has its own cache, so old and new
+  colours can appear together for a while. Expect an hour or two on busy pages.
+  There's no exact limit: a quiet page can show the old colours for a day or more, and
+  an open tab until it's reloaded.
+
+A new deployment with a new build starts with empty server caches, so it shows the
+change straight away. For colours and names, it's safe to update the database before or
+after the release: the site shows the database's, and the old and new code work with
+the old or new ones. **If you're also releasing, update them just before merging the
+release PR**, so the new build reads the new ones. The old site may show them before then. If you
+update them after the release, wait, or redeploy with a new build. The same goes for
+new talents, unless their generation is new.
+
+**New talents in a new generation: add them only after the release.** If any talent in
+the database has a generation that the code doesn't know, its pages show the error
+page as soon as they need to read the roster again, for everyone and not only the new
+talents. Most still answer 200, so check what the page shows, not only its status.
+A build of that code fails too. The order is:
+
+1. Apply the migration that adds the generation, before merging the release PR. The
+   old code works with it, as long as no talent uses it. Update colours and names now
+   too, without `--insert`.
+2. Merge. When the new version is live, check it. It works without the new talents.
+   Wait until no pages or builds use the old code with this database: check for traffic
+   to its deployment (its own URL still works), and for builds of other branches.
+3. Run the dry run and `--insert` for the new talents, and save the undo SQL.
+   `copy-local-to-prod.ts` would add them too, so **don't run it before this step**.
+   From now on, a build of any branch without the new generation fails if it uses this
+   database. Merge this change into an old branch before you push it.
+4. To show them straight away, redeploy the **new** version with a new build.
+   Otherwise, wait. A new talent's page that was opened too early can stay "not found"
+   for as long as the old data does.
+
+**To roll back to a version that doesn't know the generation, run the undo SQL for the
+new talents first**, check that they're gone, then roll back. Do this even if pages
+still work, because the old version's caches can hide the problem for a while. If any
+row points at them, such as their videos, the undo stops. Then don't roll back to that
+version: fix the problem in a new release. Leave the generation in the
+enum, which is harmless. Postgres can't remove just one value.
+
+**Update your local database too** (`--env .env.local`, with the same choices).
+For talents already in production, `copy-local-to-prod.ts` overwrites every column
+except `id` and `name_jp`. It adds missing talents with every column, including
+`name_jp`. So an old local database would put the old colours back in production, and
+a `name_jp` fix for a talent already there needs `sync-roster.ts`.
+`copy-prod-to-local.ts` replaces your local colours with production's, so don't use it
+between the two updates.
+
+**If you undo it in production, undo it locally too before you use
+`copy-local-to-prod.ts`.** Otherwise, the copy puts the undone colours and names back
+(but not `name_jp` for talents already there), and adds the undone new talents again.
+Use the undo SQL saved from the **local** run. Don't run production's there, because
+the old values can be different. If you don't have the local SQL, or it stops, **don't
+copy**.
 
 [`vercel.json`](vercel.json) runs the functions in Singapore (`sin1`), in the same
 region as the production database. If the database moves, change this too. The Hobby
@@ -226,12 +329,15 @@ Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 
 ## Scheduled jobs: GitHub Actions and AWS
 
-Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch-up
-and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
-CodeBuild) is ready to take over one job at a time. It hasn't been deployed, every
-schedule is off by default, and **metrics and analytics** are approved.
+**Metrics and analytics run on AWS** (EventBridge Scheduler → CodeBuild): metrics
+since 2026-12-02 01:23 JST, and analytics since 13:24 JST the same day. Their GitHub
+workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled. Incremental
+ingest, catch-up and normalize tags are disabled on GitHub Actions, and their AWS
+schedules are off. AWS takes over one job at a time. Its two stacks were created on
+2026-12-01 (#322 has the current state). **Metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the #325 fix is live.
+#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
+Once `main` has #355's script, test runs must also wait until the site with #355 is live.
 Catch-up and normalize tags aren't approved. To move a job, turn
 its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
 and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
@@ -244,7 +350,7 @@ This section describes the GitHub Actions setup. When its schedule is on, new
 finished streams are picked up automatically by a **GitHub Actions scheduler**
 ([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
 every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
-`/api/ingestion/poll` for each of the ~73 rostered channels, **sequentially**
+`/api/ingestion/poll` for each of the ~77 rostered channels, **sequentially**
 (parallel polls would stampede the Vercel Hobby function limits and the Postgres
 connection pool). All real work — RSS dedup → hydrate → Gemini extract →
 validate → upsert → cache revalidation — happens server-side in the poll
@@ -254,7 +360,9 @@ has no setting to continue after an error, so one failed poll, such as a 502 for
 invalid feed, may stop the remaining channels. Vercel Cron is not used because the Hobby
 plan caps it at once per day. The AWS version of this job is
 [`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
-the workflow is removed, make any change to the limits or messages in both.
+the workflow is removed, make any change to the limits or messages they share in
+both. The AWS version also has stricter checks that the workflow doesn't, including
+the two for Gemini's answers (#355). The start of the script lists them.
 
 > Scheduled workflows only fire from the repository's **default branch** — the
 > workflow files must land there before the cron starts ticking.
@@ -285,15 +393,34 @@ already-ingested row (no Gemini cost) and only true gaps are re-attempted.
 
 Gemini occasionally safety-blocks an extraction; the block is content-level and
 **non-deterministic**, so the extractor first walks a retry ladder (description
-stripped, then plain re-attempts). A video that *keeps* failing at the content
-level is recorded in `ingestion_failures` (one row per video, `attempts`
-counter) and **quarantined after 5 failed polls** — `/api/ingestion/poll` then
-skips it (`skippedQuarantined` in the summary) instead of paying Gemini forever.
-A later success clears the marker automatically. Transport/quota errors never
-count toward quarantine.
+stripped, then plain re-attempts). Each time a try ends in a blocked, empty or
+unusable answer (cut off, or with the wrong JSON or shape), the poll adds 1 to the
+video's `attempts` in `ingestion_failures` (one row per video). **After 5 recorded
+failures, the video is quarantined**: `/api/ingestion/poll` skips it
+(`skippedQuarantined` in the summary). A later success clears the marker.
+Transport and quota errors don't count.
 
-To force a persistently-blocked video in (deterministic YouTube fields,
-host-only participants, operator tags — no Gemini), clearing its quarantine row:
+**A format change could make every answer unusable, so failed videos aren't retried
+without a check** ([#355](https://github.com/shun2218-dev/holosphere/issues/355)).
+A video's first try needs no check. Before retrying a video with a marker, and after a
+blocked, empty or unusable answer, the poll sends Gemini a fixed, invented video. The
+new failure is saved before the check. If it can't be saved, or the check fails for any
+reason, the request stops and leaves the rest for a later poll (`deferred`). There is at
+most one check for each channel request, and its result is reused. Videos without
+markers go first. `answerCheck` in the response is `not-needed`, `ok` or
+`failed`.
+
+**This doesn't limit everything.** Checks cost extra, with no total limit during an
+outage. Some failures don't count toward the 5 tries and have no try limit, including
+4xx errors from Gemini other than 422, and errors in our own code. Partial outages can
+still quarantine good videos, and waiting videos can drop out of the RSS feed. The
+[AWS guide](docs/AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355) has
+the exact limits and the rollout steps.
+
+To force in a video that keeps failing (deterministic YouTube fields, host-only
+participants, operator tags — no Gemini), clearing its quarantine row, use the script
+below. **It saves the host as the only participant, so a collab loses its other
+participants.** Don't use it to recover good videos after an outage:
 
 ```bash
 npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
@@ -311,7 +438,9 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   it, and it fails if the count is 1 or more, is missing, or is unknown because a
   poll response was lost (a timeout, a crash, or a gateway error, which doesn't have
   the route's own marker). It also fails if any channel's RSS feed can't be read, or if
-  no feed has any videos (`candidates`, saved videos included).
+  no feed has any videos (`candidates`, saved videos included). It also fails if any
+  answer check fails, if a response has no valid `answerCheck`, or if 2 or more videos
+  failed in Gemini (`geminiFailed`) and none was saved or `invalid` in the whole run.
 - The run **fails** — which triggers GitHub's scheduled-workflow failure
   notification — when aggregate thresholds are breached (see the `MAX_*` env
   block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
@@ -330,7 +459,8 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 
 > **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
 > must stay off: it's only approved on AWS, once the conditions in
-> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349.
+> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349, and also #325 and #355 for its schedule.
+> Once `main` has #355's script, test runs also wait until the site with #355 is live.
 > To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
 > stay here as a reference for how a cycle works.
 

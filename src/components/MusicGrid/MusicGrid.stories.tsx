@@ -12,7 +12,7 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
   title: `Song #${seq} / covered with love`,
   kind: 'cover',
   talentName: 'Hoshimachi Suisei',
-  talentColor: '#5fd0ff',
+  talentColor: '#50E5F9',
   startedAt: '2024-06-01T12:00:00.000Z',
   durationMin: 4,
   viewCount: 250_000,
@@ -23,7 +23,7 @@ const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
 
 const VIDEOS: VideoCardData[] = [
   makeVideo({ id: 'grid0001', songKey: 'フォニイ', coverCount: 4 }),
-  makeVideo({ id: 'grid0002', kind: 'original', talentName: 'Gawr Gura', talentColor: '#5f8cff' }),
+  makeVideo({ id: 'grid0002', kind: 'original', talentName: 'Gawr Gura', talentColor: '#5D81C7' }),
   makeVideo({ id: 'grid0003', viewCount: null }),
   makeVideo({ id: 'grid0004' }),
   makeVideo({ id: 'grid0005' }),
@@ -36,7 +36,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white">
+      <div className="p-8">
         <Story />
       </div>
     ),

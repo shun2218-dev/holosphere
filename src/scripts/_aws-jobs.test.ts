@@ -116,6 +116,7 @@ exit "$status"
       quotaReason: null,
       invalid: 0,
       dbFailed: 0,
+      answerCheck: 'not-needed',
       ingestedIds: [],
       ...overrides,
     });
@@ -366,6 +367,125 @@ exit "$status"
 
       expect(output).toContain(NO_VIDEOS);
       expect(output.match(/ERROR/g)).toHaveLength(1);
+      expect(status).toBe(1);
+    });
+  });
+
+  describe('Gemini answers (#355)', () => {
+    const CHECK_FAILED = 'Gemini answer check(s) failed';
+    const NONE_SAVED_OR_INVALID = (failed: number) =>
+      `ERROR: no video was saved or invalid, and ${failed} failed in Gemini`;
+
+    it.each([
+      ['a site from before #355, which does not send it', undefined],
+      ['null', null],
+      ['an unknown value', 'maybe'],
+      ['an empty value', ''],
+      ['true', true],
+      ['a list', ['ok']],
+    ])('rejects a response if answerCheck is %s, but polls the other channels', (_, value) => {
+      write('UCa.json', summary({ answerCheck: value }));
+      const { status, output } = ingest();
+
+      expect(output).toContain('malformed response for channel UCa');
+      expect(output).toContain('Malformed poll responses: 1 / 2');
+      expect(output).toContain('UCb: {');
+      expect(status).toBe(1);
+    });
+
+    it('fails with a site from before #355, after polling every channel', () => {
+      write('UCa.json', summary({ answerCheck: undefined }));
+      write('UCb.json', summary({ answerCheck: undefined }));
+      const { status, output } = ingest();
+
+      expect(output).toContain('Malformed poll responses: 2 / 2');
+      expect(read('args').trim().split('\n')).toHaveLength(3);
+      expect(status).toBe(1);
+    });
+
+    it.each(['not-needed', 'ok'])('accepts %s, and shows it for each channel', (value) => {
+      write('UCa.json', summary({ answerCheck: value }));
+      const { status, output } = ingest();
+
+      expect(output).toMatch(new RegExp(`UCa: \\{.*"answerCheck":"${value}"`));
+      expect(output).toMatch(/Aggregate: \{.*"answerChecksFailed":0/);
+      expect(output).not.toContain('ERROR');
+      expect(status).toBe(0);
+    });
+
+    it.each([0, 1])('fails for one failed check with geminiFailed=%i', (geminiFailed) => {
+      write('UCa.json', summary({ ingested: 1, ingestedIds: ['video1'] }));
+      write('UCb.json', summary({ answerCheck: 'failed', geminiFailed }));
+      const { status, output } = ingest({ MAX_GEMINI_FAILED: '100' });
+
+      expect(output).toMatch(/UCb: \{.*"answerCheck":"failed"/);
+      expect(output).toMatch(/Aggregate: \{.*"answerChecksFailed":1/);
+      expect(output).toContain(`ERROR: 1 ${CHECK_FAILED}`);
+      expect(output.match(/ERROR/g)).toHaveLength(1);
+      expect(status).toBe(1);
+    });
+
+    it('adds up the failed checks', () => {
+      write('UCa.json', summary({ answerCheck: 'failed' }));
+      write('UCb.json', summary({ answerCheck: 'failed' }));
+      expect(ingest().output).toContain(`ERROR: 2 ${CHECK_FAILED}`);
+    });
+
+    // [failed, ingested, invalid] for each channel.
+    it.each<[string, number[], number[], number]>([
+      ['one failure', [1, 0, 0], [0, 0, 0], 0],
+      ['two failures in one channel', [2, 0, 0], [0, 0, 0], 1],
+      ['two failures across channels', [1, 0, 0], [1, 0, 0], 1],
+      ['three failures across channels', [2, 0, 0], [1, 0, 0], 1],
+      ['two failures, and one saved in the same channel', [2, 1, 0], [0, 0, 0], 0],
+      ['two failures, and one saved in another channel', [2, 0, 0], [0, 1, 0], 0],
+      ['two failures, and one invalid in another channel', [2, 0, 0], [0, 0, 1], 0],
+      ['nine failures and one saved', [9, 0, 0], [0, 1, 0], 0],
+      ['ten failures and one saved', [10, 0, 0], [0, 1, 0], 1],
+    ])('with passing checks and %s', (label, a, b, expected) => {
+      for (const [name, [geminiFailed, ingested, invalid]] of [
+        ['UCa', a],
+        ['UCb', b],
+      ] as const) {
+        write(
+          `${name}.json`,
+          summary({ answerCheck: 'ok', geminiFailed, ingested, invalid, ingestedIds: [] }),
+        );
+      }
+      const { status, output } = ingest();
+
+      expect(status).toBe(expected);
+      const noneSaved = expected === 1 && !label.startsWith('ten');
+      expect(output.includes(NONE_SAVED_OR_INVALID(a[0] + b[0]))).toBe(noneSaved);
+      expect(output).not.toContain(CHECK_FAILED);
+      // Raising the other limit doesn't turn this rule off.
+      expect(ingest({ MAX_GEMINI_FAILED: '100' }).status).toBe(noneSaved ? 1 : 0);
+    });
+
+    // A video whose save failed got a usable answer, so the message can't say that none
+    // did. But dbFailed isn't added to the total: it includes markers that couldn't be saved.
+    it.each([
+      ['deferred videos', { deferred: 5 }],
+      ['failed saves', { dbFailed: 1 }],
+    ])('does not count %s as saved or invalid', (_, overrides) => {
+      write('UCa.json', summary({ answerCheck: 'ok', geminiFailed: 2 }));
+      write('UCb.json', summary(overrides));
+      const { status, output } = ingest({ MAX_DB_FAILED: '5' });
+
+      expect(output).toContain(NONE_SAVED_OR_INVALID(2));
+      expect(output).not.toContain('usable answer');
+      expect(output.match(/ERROR/g)).toHaveLength(1);
+      expect(status).toBe(1);
+    });
+
+    // The run fails either way, but the operator needs to see both causes.
+    it('reports Gemini failures even when another response is malformed', () => {
+      write('UCa.json', '{}');
+      write('UCb.json', summary({ answerCheck: 'ok', geminiFailed: 2 }));
+      const { status, output } = ingest();
+
+      expect(output).toContain(NONE_SAVED_OR_INVALID(2));
+      expect(output).toContain('ERROR: 1 poll response(s) were malformed');
       expect(status).toBe(1);
     });
   });

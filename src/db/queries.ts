@@ -3,10 +3,12 @@ import 'server-only';
 import { and, arrayOverlaps, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
+import { compareByDebut } from '@/domain/talent/talent-directory';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
@@ -78,16 +80,18 @@ import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from '.
  * models so the pure `src/domain` layer and the visual components are untouched.
  */
 
+/**
+ * Everyone, by debut date, then position in the roster file. Sorted here, not in the
+ * database, so it's the same rule as `compareTalents` and the collation doesn't matter.
+ */
 export async function getTalents(): Promise<Talent[]> {
   'use cache';
   cacheLife('hours');
   cacheTag(TALENTS_TAG);
 
-  const rows = await db.query.talents.findMany({
-    orderBy: [asc(talents.debutDate), asc(talents.id)],
-  });
+  const rows = await db.query.talents.findMany();
 
-  return rows.map(toTalent);
+  return rows.map(toTalent).sort((a, b) => compareByDebut(a, b, ROSTER_ORDER));
 }
 
 export async function getStreams(): Promise<Stream[]> {

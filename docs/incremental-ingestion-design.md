@@ -2,6 +2,8 @@
 
 _Status: proposal · Author: ingestion investigation · Date: 2026-06-11_
 
+> The channel counts below (73) are from that time. The roster now has 77 (#331).
+
 > **Resolved:** the project is on the **Vercel Hobby** plan. Vercel Cron on
 > Hobby runs **at most once per day**, which cannot meet the ~20-min cadence in
 > R1. The scheduler is therefore **GitHub Actions cron** (no alternative). The
@@ -124,8 +126,9 @@ spec are tagged **→ R#** (requirement number from §4).
 - **Quota is not the constraint.** RSS is free (no API units). `videos.list` is
   1 unit/call and only fires when a poll finds fresh ids. Gemini only runs on
   *fresh + finished* videos. Steady state is dominated by actual new videos
-  (~tens–low-hundreds/day), not poll frequency. YouTube's 10k units/day and
-  Gemini's free-tier RPD both have comfortable headroom. **→ R1**
+  (~tens–low-hundreds/day), not poll frequency. YouTube's 10k units/day has
+  comfortable headroom. Gemini's free-tier RPD was estimated for the old model and
+  hasn't been checked for the current one (#349, §6). **→ R1**
 - **Secrets:** the trigger needs `INGEST_API_KEY` (and `CRON_SECRET` if Vercel
   Cron). Store in GitHub Actions secrets / Vercel env. Never inline. **→ R8**
 - **Overlap safety:** runs can overlap harmlessly (dedup + idempotent upsert),
@@ -224,8 +227,9 @@ vercel.json:
     dozen concurrent live streams cost a handful of units/poll. Daily total is
     a few hundred units at most — single-digit % of quota.
 - **Gemini quota:** one call per *fresh + finished* video. New finished VODs/day
-  across 73 channels ≈ tens to low-hundreds → comfortably inside free-tier RPD
-  for `gemini-2.5-flash`. The existing `withRetry` + hard-cap detection already
+  across 73 channels ≈ tens to low-hundreds. That was estimated to fit the free-tier
+  RPD of the old default model, `gemini-2.5-flash`. **It hasn't been checked for the
+  current one, `gemini-3.5-flash-lite` (#349).** The existing `withRetry` + hard-cap detection already
   guards bursts.
 - **Conclusion:** cadence is bounded by *freshness preference*, not quota.
 
@@ -270,6 +274,11 @@ vercel.json:
   in `videos.list` calls that failed or that we stopped waiting for). It fails on any, and on any lost
   poll response (#323). It also adds up `candidates` (the videos in each feed, saved
   ones included). It fails if any feed can't be read, or if no feed has videos (#325).
+  It also adds up the failed answer checks (`answerChecksFailed`). It fails on any, on a
+  missing or unknown `answerCheck`, and if `geminiFailed` is 2 or more in a run where
+  `ingested + invalid` is 0 (#355). Checks are extra Gemini calls, with at most one for
+  each channel request but no total limit. See
+  [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355).
 - **Liveness:** alert if no successful run in > 2 cadences, or if
   `last_successful_ingest` is stale (ties to the optional "data last updated"
   surface).

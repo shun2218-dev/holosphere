@@ -30,7 +30,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="bg-page p-5 text-ink md:p-10">
+      <div className="p-5 md:p-10">
         <Story />
       </div>
     ),

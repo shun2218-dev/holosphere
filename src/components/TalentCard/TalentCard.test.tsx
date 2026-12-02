@@ -6,8 +6,8 @@ import { TalentCard, type TalentCardData, type TalentCardProps } from './TalentC
 const TALENT: TalentCardData = {
   id: 'pekora',
   name: 'Usada Pekora',
-  generation: 'gen3',
-  color: '#7EC2FE',
+  generation: 'Gen 3',
+  color: '#88D2FF',
 };
 const PICTURE = { videoId: 'qY3i8L-YmPU', crop: { x: 206, y: 0, width: 432, squareY: 29 } };
 
@@ -53,8 +53,8 @@ describe('<TalentCard />', () => {
   });
 
   it('lightens the name until it can be read', () => {
-    renderCard({ talent: { ...TALENT, name: 'Sora', color: '#266AFF' } });
-    expect(screen.getByText('Sora')).toHaveStyle({ color: '#90b6fe' });
+    renderCard({ talent: { ...TALENT, name: 'Sora', color: '#245EFF' } });
+    expect(screen.getByText('Sora')).toHaveStyle({ color: '#96b8fe' });
   });
 
   it('keeps the site colours when the colour is malformed', () => {
@@ -72,6 +72,17 @@ describe('<TalentCard />', () => {
     expect(name).toHaveClass('text-[min(15px,3.8vw)]');
   });
 
+  it.each([
+    ['アソビ★まわり隊！', 'アソビ★<wbr>まわり隊！'],
+    ['ASOBI★MAWARI-TAI!', 'ASOBI★<wbr>MAWARI-TAI!'],
+    ['FLOW GLOW', 'FLOW GLOW'],
+  ])('can break the generation %s after 「★」, and anywhere only if it must', (generation, html) => {
+    renderCard({ talent: { ...TALENT, generation } });
+    const label = screen.getByRole('link').lastElementChild?.lastElementChild;
+    expect(label?.innerHTML).toBe(html);
+    expect(label).toHaveClass('break-keep', '[overflow-wrap:anywhere]');
+  });
+
   it('makes a part of seven letters smaller only below 360px', () => {
     const { container } = renderCard({ talent: { ...TALENT, name: 'アキ・ローゼンタール' } });
     const name = container.querySelector('wbr')?.parentElement;
@@ -86,7 +97,7 @@ describe('<TalentCard />', () => {
   });
 
   it('shows no number: the list is not a ranking', () => {
-    const { container } = renderCard({ talent: { ...TALENT, generation: 'holox' } });
+    const { container } = renderCard({ talent: { ...TALENT, generation: 'holoX' } });
     expect(container.textContent).not.toMatch(/\d/);
   });
 });

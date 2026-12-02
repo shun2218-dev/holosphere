@@ -21,6 +21,7 @@ import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { WordCloud } from '@/components/WordCloud/WordCloud';
+import { findPenlight } from '@/data/penlight-colors';
 import type { TalentMilestone } from '@/db/mappers';
 import {
   getDevotionIndex,
@@ -41,10 +42,11 @@ import { buildDevotionTrend } from '@/domain/talent/devotion';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
-import { BRANCH_LABELS, GENERATION_LABELS } from '@/domain/types';
+import { BRANCH_LABELS } from '@/domain/types';
 import { isShorts } from '@/domain/video/music';
 import { musicHrefAt } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';
 import { SITE_NAME } from '@/site';
@@ -395,6 +397,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     timeZone: 'UTC',
   }).format(new Date(talent.debutDate));
 
+  const penlight = findPenlight(talentId);
+
   const contentMix = buildContentMix(profile.categories);
 
   const stats: { label: string; value: string }[] = [
@@ -420,9 +424,17 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             label: BRANCH_LABELS[profile.branch],
             href: branchPath(locale, profile.branch),
           }}
-          generation={GENERATION_LABELS[talent.generation]}
+          generation={localizedGenerationLabel(talent.generation, locale)}
           separator={t.direction.separator}
           debut={fillTemplate(t.debuted, { date: debutDate })}
+          penlight={
+            penlight
+              ? fillTemplate(t.penlight.line, {
+                  color: t.penlight.colors[penlight.color],
+                  fes: penlight.fes,
+                })
+              : null
+          }
           back={{ label: t.backToTalents, href: talentsHref(locale) }}
           songs={
             music.songsFilter

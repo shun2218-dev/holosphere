@@ -40,6 +40,14 @@ test.describe('Music catalog', () => {
     await expect(page.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
   });
 
+  test('talents who debuted on the same day are in the roster file order', async ({ page }) => {
+    // Talent matches don't need any videos. Both datasets have these two, and few
+    // names match, so neither is cut off. By ID, they'd be the other way round.
+    await page.goto('/ja/music?q=wa');
+    const pair = page.getByTestId('talent-matches').locator('a[href$="/watame"], a[href$="/towa"]');
+    await expect(pair).toContainText(['角巻わため', '常闇トワ']);
+  });
+
   test.describe('with JavaScript disabled', () => {
     test.use({ javaScriptEnabled: false });
 

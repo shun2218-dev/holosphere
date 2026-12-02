@@ -1,6 +1,6 @@
 # HoloSphere — Frontend UI & Visualization Spec
 
-_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
+_Status: normative spec (design only) · Audience: contributors (human + AI agents) · Last updated: 2026-12-02 · Tracks: [#75](https://github.com/shun2218-dev/holosphere/issues/75)_
 
 This document specifies **how the analytics data shipped by the data pipeline epic
 ([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
@@ -73,6 +73,13 @@ The talent page and its music view use the talent's own colours. Every other pag
 uses the site's, except for the names on `/talents` (§1.2). Only the colours
 change, never the type, layout or logo.
 
+- Everyone's colour is the lighter one (淡) in the official site's design, from the
+  source in `src/data/hololive.ts`. Don't mix sources. The site shows the database's
+  `talents.color`, so a change to the roster also needs the steps in the README
+  ("Updating talents in the database").
+- Colours that need a lot of lightening can end up almost the same, so never use a
+  colour alone to tell talents apart. In stories, real talents have their roster
+  colours.
 - `talentTheme` works them out, and `TalentTheme` applies them to the whole
   document, including the nav. Its `<style>` is off while Next keeps the page
   hidden, including when a page first loads hidden because someone has left it. Components use the `accent` / `page` tokens, never a fixed hex or
@@ -102,7 +109,18 @@ change, never the type, layout or logo.
 wider pictures would look blurry. Names are in the talents' own colours, made
 lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
 (`talentNameColor`). The rest of the page keeps the site's colours. Inside each
-section, the order is branch, generation, debut, then name. It is never a ranking.
+section, the order is branch, generation, debut, then the roster file
+(`src/data/hololive.ts`). It is never a ranking. `getTalents()` uses the same rule
+without branch and generation. People who aren't in the file come last on their debut
+day, by ID. For people in the same generation with the same debut day, the file matched
+the official list on 2026-12-02, wherever they could be compared. Some can't be, such
+as people who have graduated, because the list shows them separately at the end. So
+don't say that the whole order is official.
+
+**Generation names.** Show them with `localizedGenerationLabel`. They're the same in
+both languages, except for アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English), as on the
+official sites. On a card, the name can break after 「★」. In a branch's list, it goes
+on its own line if it doesn't fit.
 
 **Graduated or ended activities.** These people are in one section after the
 branches, with the same order and cards. Each branch's number counts only the people
@@ -144,12 +162,12 @@ Never compare talents' views.
    G, H and I don't apply, but the others do where they can. Record it as an
    exception. The list only takes videos, so this would need a code change.
 
-If nothing fits, leave them out of the list. Never use Shorts, and in 1–3 never use
-karaoke streams or dance covers without singing. A unit's channel isn't a
-member's own. If two people share one channel, it counts as both people's own. A
-video there is solo if its title says it is one person's version and only that
-person is in the picture. "Solo" follows the site's data, unless the title or
-picture shows that other people took part.
+If nothing fits, leave them out of the list. Never use Shorts or members-only
+videos, and in 1–3 never use karaoke streams or dance covers without singing. A
+unit's channel isn't a member's own. If two people share one channel, it counts as
+both people's own. A video there is solo if its title says it is one person's
+version and only that person is in the picture. "Solo" follows the site's data,
+unless the title or picture shows that other people took part.
 
 | | Condition |
 | --- | --- |
@@ -165,7 +183,7 @@ picture shows that other people took part.
 | J | No bands, borders or margins from outside the picture, in either shape. Decoration drawn as part of the picture may stay. |
 
 **Changing a picture.** View counts never change one. Review a picture only when its
-video is no longer available or the talent's look has changed a lot. A new talent
+video is no longer available to everyone or the talent's look has changed a lot. A new talent
 also needs one.
 
 **No picture.** If a talent isn't in the list, or none of a picture's files load, the
@@ -177,7 +195,7 @@ optimisation. From 640px they use `maxresdefault` WebP (1280×720). The crops ar
 351–540px wide in that file, but only about half that in the next size down, which
 would look soft on high-density screens. Below 640px, where the squares are small,
 they use `sddefault` WebP (640×480, with bars). On 2026-11-30, all 74 pictures had
-both files.
+both files. On 2026-12-02, so did the four new ones for ASOBI★MAWARI-TAI!.
 
 A `<picture>` changes file at the same width as the crop's shape (Tailwind's `sm`),
 so the browser chooses and downloads only one. From 640px the order is
@@ -206,6 +224,32 @@ link would lose keyboard focus. The names look the same, can't be focused and ar
 hidden from screen readers. The content's placeholder is empty and a full screen tall,
 because the prerendered part is the same for all three views. If the roster is slow
 to load, boxes the size of the search and the first pictures show until it's ready.
+
+### 1.3 Official penlight colours
+
+A talent's page shows their colour and the fes. it is from in one line below the
+debut. It is plain `muted` text: official sources give only the names, so there is
+never a hex code, a swatch or text in that colour. Always show the fes., because the
+colour may not be their current one. If someone has no entry, nothing is shown.
+
+`src/data/penlight-colors.ts` has each person's colour from the newest official
+hololive fes. list that has them, the page each list is on, and the date they were
+checked. Don't use other concerts, a unit's colour, unofficial sources or a guess.
+If a colour isn't clear, leave them out. Never record a reason for leaving. The
+English dictionary keeps the official names in normal case. The Japanese names are
+our own, and each colour's must be different.
+
+After each fes., once its official list is out:
+
+1. Add its page to `PENLIGHT_SOURCES`.
+2. Change the colour and the fes. of everyone in the new list, even if their colour
+   is the same. Keep everyone else's entry. New people must be in the roster first.
+3. For a new colour name, also add it to `PENLIGHT_COLORS` and both dictionaries.
+4. Update the review date, and the counts and examples in the tests. Count them on
+   the list itself, not in the data.
+
+Someone must check every added or changed entry against the list, which is an image.
+The tests check IDs, names and counts, so they miss two people with swapped colours.
 
 ---
 
@@ -436,9 +480,9 @@ video's picture is the backdrop, as on `/music`.
 - **Heading:** the number of streams with the tag, and of everyone who hosted one
   ("hosts", 「配信者」), in the roster or not. Both count every stream, not only the 27.
 - **Talents:** only those in the roster, as is the number in the section's heading. If
-  there are other hosts, a note says they aren't included. They're in debut order
-  (`getTalents()`), **never by count**. The counts are only information. 20 show, and a
-  `<details>` opens the rest, whose button keeps focus.
+  there are other hosts, a note says they aren't included. They're in order of debut,
+  then the roster file (`getTalents()`, §1.2), **never by count**. The counts are only
+  information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
   text. With no known talents, the section is left out, so it never says 0. The
   heading still counts the hosts.

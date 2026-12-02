@@ -8,7 +8,7 @@ const meta = {
   component: VideoArt,
   decorators: [
     (Story) => (
-      <div className="bg-page p-8">
+      <div className="p-8">
         <div className="w-64">
           <Story />
         </div>
@@ -117,4 +117,4 @@ export const MissingWithFallback: Story = {
 };
 
 /** No picture at all: the placeholder, tinted with the talent's colour. */
-export const Missing: Story = { args: { videoId: '', shape: 'tall', accentColor: '#FF8FDF' } };
+export const Missing: Story = { args: { videoId: '', shape: 'tall', accentColor: '#FF9CB4' } };

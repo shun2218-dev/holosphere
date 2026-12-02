@@ -6,7 +6,8 @@ import { expect, test } from '@playwright/test';
  * Branches are a closed vocabulary, so unlike the tag view every path here is
  * known and prerendered — these assertions hold for any dataset that has a JP
  * roster, which the CI seed does. The membership/ordering matrix (including the
- * no-shaming roster ordering) lives in `branch-view.test.ts`.
+ * no-shaming roster ordering) lives in `branch-view.test.ts`. Here, one same-day
+ * pair checks that the page uses the roster file's order.
  */
 test.describe('Branch view', () => {
   test('lists the branch members and its activity', async ({ page }) => {
@@ -14,6 +15,38 @@ test.describe('Branch view', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('JP');
     await expect(page.getByTestId('branch-stats')).toBeVisible();
     await expect(page.getByTestId('branch-members')).toBeVisible();
+  });
+
+  for (const [lang, unit] of [
+    ['ja', 'アソビ★まわり隊！'],
+    ['en', 'ASOBI★MAWARI-TAI!'],
+  ]) {
+    test(`/${lang}/branches/jp fits a 320px screen, with the longest unit name`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(`/${lang}/branches/jp`);
+      const rows = page.getByTestId('branch-members').locator('li');
+      await expect(rows.first()).toBeVisible();
+      // CI seeds everyone. Elsewhere, this unit may not be in the database.
+      if (process.env.CI) await expect(rows.filter({ hasText: unit })).toHaveCount(4);
+      const tooWide = await rows.evaluateAll((all) =>
+        all.filter((row) => row.scrollWidth > row.clientWidth).map((row) => row.textContent),
+      );
+      expect(tooWide).toEqual([]);
+    });
+  }
+
+  test('people who debuted on the same day are in the roster file order', async ({ page }) => {
+    await page.goto('/ja/branches/jp');
+    const members = page.getByTestId('branch-members');
+    await expect(members).toBeVisible();
+    // By ID, these two would be the other way round.
+    const pair = members.locator('a[href$="/suzuna-tsuzuri"], a[href$="/hyakuto-kyoko"]');
+    // CI seeds everyone. Elsewhere, they may not be in the database.
+    if (process.env.CI || (await pair.count()) === 2) {
+      await expect(pair).toContainText(['鈴鳴つづり', '百灯キョーコ']);
+    }
   });
 
   test('leads back to the roster', async ({ page }) => {

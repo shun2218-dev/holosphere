@@ -15,6 +15,11 @@ export interface TalentHeroProps {
   separator: string;
   /** Already formatted: "Debuted August 1, 2018". */
   debut: string;
+  /**
+   * Already formatted, with the fes.: "Official penlight: Pink (hololive 7th fes.)".
+   * Null when there is no official colour.
+   */
+  penlight: string | null;
   back: { label: string; href: string };
   /** Null when they have no songs. */
   songs: { label: string; href: string } | null;
@@ -33,6 +38,7 @@ export function TalentHero({
   generation,
   separator,
   debut,
+  penlight,
   back,
   songs,
   art,
@@ -75,6 +81,14 @@ export function TalentHero({
             <br />
             {debut}
           </p>
+          {penlight ? (
+            <p
+              data-testid="talent-penlight"
+              className="mt-2 break-keep text-muted text-sm [overflow-wrap:anywhere]"
+            >
+              {penlight}
+            </p>
+          ) : null}
           {songs ? (
             <Link
               href={songs.href}

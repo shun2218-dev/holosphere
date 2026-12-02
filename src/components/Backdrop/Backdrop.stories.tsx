@@ -8,7 +8,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="relative isolate min-h-[600px] bg-page p-10 text-ink">
+      <div className="relative isolate min-h-[600px] p-10">
         <Story />
         <p className="text-4xl font-light">読める文字</p>
         <p className="text-muted">補助の文字</p>

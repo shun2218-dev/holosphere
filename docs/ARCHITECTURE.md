@@ -12,7 +12,7 @@ Analytics Expansion, and UX Strategy** phase. It records:
 5. [Storybook hosting + Basic Auth (Next.js Proxy)](#5-storybook-hosting--basic-auth)
 6. [Scheduled jobs for DB metric updates](#6-scheduled-jobs-for-db-metric-updates)
 
-> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.21.0). The rest of
+> **Scope note.** §1, §2 and §4.5.1 describe the current code (v1.22.0). The rest of
 > §3–§6 is the June 2026 audit and design. Each of those sections starts with a status
 > note saying what has shipped. Per [`AGENTS.md`](../AGENTS.md), this repo runs **Next.js 16** (with its
 > renamed and reworked APIs); any implementer **must** read the relevant guide in
@@ -35,7 +35,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
-| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). The three others are currently disabled; only metrics and analytics run. AWS (EventBridge Scheduler → CodeBuild) can take over one job at a time once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead; the other three jobs are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
 Key configuration facts:
 
@@ -57,6 +57,8 @@ Key configuration facts:
   `POST /api/revalidate-analytics` only `ANALYTICS_TAG`, and the roster update in
   `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
   `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
+  `sync-roster.ts` writes to the database directly and can't revalidate anything. See
+  "Updating talents in the database" in the [README](../README.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 
@@ -419,18 +421,21 @@ Two more facts that make this clean:
 > videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
 > below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
 >
-> **Where it runs (#322).** GitHub Actions still runs metrics and analytics. The other
-> three workflows are disabled. AWS (EventBridge Scheduler → one CodeBuild project per
-> job) is ready to take over one job at a time. It has not been deployed, and every
-> schedule is off by default. Metrics and analytics are approved for it, and so is
+> **Where it runs (#322).** Metrics and analytics run on AWS (EventBridge Scheduler → one
+> CodeBuild project per job): metrics since 2026-12-02 01:23 JST and analytics since
+> 13:24 JST that day. All five GitHub workflows are disabled, and the other three jobs'
+> AWS schedules are off. Its two stacks were created on 2026-12-01 (#322 has the current
+> state). AWS takes over one job at a time. Metrics and analytics are approved for it, and so is
 > incremental ingest once the fixes for #308 and #323 are live and the Gemini model change
-> (#349) is done. Its schedule also waits for the #325 fix. Catch-up and normalize
+> (#349) is done. Its schedule also waits for the fixes for #325 and #355. Once `main` has
+> #355's script, test runs also wait until the site with #355 is live. Catch-up and normalize
 > tags are not. To move a job, its GitHub workflow is turned off first. Once GitHub has
 > no unfinished run, the job is tested once on AWS, and then its AWS schedule is turned
 > on, so the two never run together. The workflow files stay as a fallback. The `MAX_*` limits GitHub has and the quota
 > rules stay the same. Incremental ingest has its own script on AWS, which is stricter
-> about malformed responses, an empty channel list, `youtubeFailed`, lost responses and
-> RSS feeds that can't be read or have no videos. AWS adds an alert for jobs that run at least daily but don't
+> about malformed responses, an empty channel list, `youtubeFailed`, lost responses,
+> RSS feeds that can't be read or have no videos, failed answer checks, and runs where 2
+> or more videos fail in Gemini and none is saved or `invalid` (#355). AWS adds an alert for jobs that run at least daily but don't
 > succeed in time. See [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). §6.1–§6.5 are
 > the June design, which used only GitHub Actions.
 

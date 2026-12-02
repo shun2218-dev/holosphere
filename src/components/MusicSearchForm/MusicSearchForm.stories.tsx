@@ -10,7 +10,7 @@ const meta = {
   component: MusicSearchForm,
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white">
+      <div className="p-8">
         <Story />
       </div>
     ),

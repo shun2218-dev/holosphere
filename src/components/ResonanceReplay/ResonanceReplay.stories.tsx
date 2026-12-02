@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { ReplayChapterView, ReplayRacerView, TalentReplayView } from '@/db/mappers';
 
@@ -119,8 +119,6 @@ const meta = {
     (Story) => (
       <div
         style={{
-          color: '#e5e7eb',
-          background: '#0b1226',
           padding: 24,
           width: 860,
           maxWidth: '100%',
@@ -148,7 +146,7 @@ export const Default: Story = {
     // The interactive island mounts after the reduced-motion check (real browser → motion ok).
     const player = await canvas.findByTestId('resonance-replay-player');
     await expect(player).toBeInTheDocument();
-    await expect(canvas.getByTestId('replay-scrubber')).toBeInTheDocument();
+    await expect(await canvas.findByTestId('replay-scrubber')).toBeInTheDocument();
     await expect(canvas.getByTestId('replay-timeline')).toBeInTheDocument();
 
     // One pin + one card per detected chapter.
@@ -265,5 +263,43 @@ export const LongTitlesAndGaps: Story = {
     await canvas.findByTestId('resonance-replay-player');
     const standings = canvas.getByTestId('replay-standings');
     await waitFor(() => expect(within(standings).getAllByRole('listitem').length).toBe(4));
+  },
+};
+
+/**
+ * Reduced motion: the static bars and cards from `ReplayStatic`, which are also what
+ * the server renders. The cards can't be clicked, a racer with no counts shows "—",
+ * and a long chapter title is cut off.
+ */
+export const ReducedMotion: Story = {
+  args: {
+    replay: {
+      ...POPULATED,
+      racers: [
+        ...RACERS.slice(0, 2),
+        { videoId: 'vod-hidden', title: 'Hidden counts', values: Array(FRAMES).fill(null) },
+      ],
+      chapters: [
+        { ...CHAPTERS[0], title: 'とても長い配信のタイトル'.repeat(10) },
+        ...CHAPTERS.slice(1),
+      ],
+    },
+  },
+  beforeEach: () => {
+    const matchMedia = window.matchMedia.bind(window);
+    const spy = spyOn(window, 'matchMedia').mockImplementation((query) =>
+      matchMedia(query === '(prefers-reduced-motion: reduce)' ? 'all' : query),
+    );
+    return () => spy.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const fallback = await canvas.findByTestId('resonance-replay-static');
+    const hidden = within(fallback).getAllByRole('listitem')[2];
+    await expect(hidden).toHaveTextContent('—');
+    await expect(canvas.queryByTestId('replay-scrubber')).toBeNull();
+    await expect(within(canvas.getByTestId('replay-chapters')).queryAllByRole('button')).toEqual(
+      [],
+    );
   },
 };

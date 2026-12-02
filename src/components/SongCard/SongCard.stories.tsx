@@ -10,7 +10,7 @@ const meta = {
   component: SongCard,
   decorators: [
     (Story) => (
-      <div className="max-w-sm bg-page p-8 text-white">
+      <div className="max-w-sm p-8">
         <Story />
       </div>
     ),

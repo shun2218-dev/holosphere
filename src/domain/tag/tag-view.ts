@@ -57,8 +57,8 @@ export const normalizeTagName = (value: string): string =>
  *
  * **Ordering is deliberate and load-bearing.** Streams are newest-first — recency
  * is a fact, not a judgement. Talents are returned in **roster order** (the order
- * `getTalents()` yields: debut date, then id), *not* by how often they stream the
- * tag. Sorting them by count would turn every tag page into a cross-talent
+ * `getTalents()` yields: debut date, then roster file), *not* by how often they
+ * stream the tag. Sorting them by count would turn every tag page into a cross-talent
  * leaderboard, which is exactly what the no-shaming rule forbids
  * (`docs/OOUI_MODEL.md` §6.1: "A Branch or Tag single view may not rank the
  * talents inside it"). The per-talent count is still shown, as context.

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { videoRef } from '@/domain/view/refs';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { NowRising, type NowRisingRow } from './NowRising';
 
@@ -26,7 +27,7 @@ const ROWS: NowRisingRow[] = [
   {
     rank: 3,
     video: videoRef('gap1', 'totsumachi marathon (a sweep was missed mid-run)'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
     viewsPerDay: 9_400,
     // A null reading is a gap, never a 0 — the line breaks across it.
     spark: [210_000, null, 226_000, 240_000],
@@ -39,7 +40,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 640 }}>
+      <div style={{ padding: 24, maxWidth: 640 }}>
         <Story />
       </div>
     ),
@@ -86,7 +87,7 @@ export const EdgeCases: Story = {
       {
         rank: 1,
         video: videoRef('lone1', 'brand-new upload with only one reading so far'),
-        talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
+        talent: { id: 'marine', name: 'Houshou Marine', color: '#CA3C28' },
         viewsPerDay: 1_200,
         spark: [5_000], // < 2 known points → sparkline omitted
       },
@@ -116,5 +117,5 @@ export const EdgeCases: Story = {
 
 /** Japanese locale — compact counts and the date format follow `Intl` for `ja`. */
 export const Localized: Story = {
-  args: { locale: 'ja' },
+  args: { locale: 'ja', labels: ja.nowRising },
 };

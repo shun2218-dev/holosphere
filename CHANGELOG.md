@@ -11,6 +11,123 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-02
+
+**The new unit アソビ★まわり隊！ and its four talents are in the roster, talent pages
+show the official penlight colour, and every talent's colour is now the official
+lighter one (淡).** People who debuted on the same day follow the roster file's order,
+and Storybook uses the site's font and colours. Gemini's model is named in the code,
+and unusable answers are handled better, but incremental ingest is still off.
+
+**Migration 0021 is needed:** it adds `asobimawaritai` to the `generation` enum. Apply
+it to production before the release PR is merged. **The four new talents are added to
+production only after this version is live and nothing uses the old code.** Colours
+(and `name_jp`) change in production only when the operator runs `sync-roster.ts`,
+best just before merging. See "Updating talents in the database" in the README.
+
+Incremental ingest must still not run, not even as a test: #349 isn't finished.
+Wrong participants (#336) aren't fixed in this release. The docs now say that metrics
+and analytics run on AWS (since 2026-12-02), with their GitHub workflows turned off.
+
+### Added
+
+- **The roster has the new unit アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English) and its
+  four talents: 熱千めら, 宙科そぴあ, 鈴鳴つづり and 百灯キョーコ** (#331). The unit is
+  in JP, after FLOW GLOW. Each language shows its official name. Like everyone, the
+  four are in order of their debut, then the roster file (#371). Their cards have pictures
+  (#369), chosen as in `docs/UI_SPEC.md` §1.2. They have no entry in the official
+  penlight lists. On narrow screens, the unit's name now stays inside its card or row.
+  **Their videos won't appear automatically while ingestion is off.** Migration 0021
+  adds the generation `asobimawaritai` to the `generation` enum. It must be applied
+  before the release PR is merged. **The four must be added to production only once
+  this version is live and nothing uses the old code.** v1.21.0's pages show the error
+  page with them in the database, and it can't be built. To roll back, remove them
+  first. See "Updating talents in the database" in the README. Once they're in the
+  database, Gemini's list of known talents in extraction prompts includes them too.
+- **`src/scripts/sync-roster.ts` compares the roster with a database's talents, and
+  writes only what the operator chooses** (#365). By default it only reads. `--apply`
+  needs the chosen columns or new talents, and the ID of the plan from the dry run. If
+  anything that would be written has changed, it writes nothing. It prints undo SQL,
+  which won't delete a new talent that other tables point at. It never deletes talents
+  itself. See "Updating talents in the database" in the README. The other operator
+  scripts that read their database URL the same way now also stop if a `#` without a
+  space before it cut off an unquoted URL in the env file.
+- **Talent pages show the official penlight colour** (#366), as text below the debut,
+  with the fes. it is from: for example, "Official penlight: Pink (hololive 7th fes.)".
+  It's from the newest of the official 5th–7th fes. lists that has that person, so it
+  may not be their current colour. It covers 72 talents. The other six in the roster
+  (桐生ココ, 九十九佐命 and the four new talents of #331) aren't in these lists, so their
+  pages have no such line. The
+  Japanese colour names are our own translations. There are no migrations. How to
+  update the data after a fes. is in `docs/UI_SPEC.md` §1.3.
+
+### Changed
+
+- **People who debuted on the same day are now in the order of the roster file**
+  (`src/data/hololive.ts`), instead of by English name or ID (#371). For example,
+  鈴鳴つづり now comes before 百灯キョーコ. `/talents`, branch pages, the talents in a
+  music search, tag pages and the list of talents in the collaboration graph's settings
+  all use this rule. Generations and debut dates are still in the same order, and the
+  graph itself and the rankings don't change. People who aren't in the file come last on
+  their debut day, by ID. On 2026-12-02, the file matched the official list for everyone
+  in the same generation with the same debut day who could be compared. Some can't be,
+  such as people who have graduated, because the list shows them separately. They are in
+  the file's order too. The order changes with the release. There are no database
+  changes or migrations.
+- **Every talent's colour in the roster is now the lighter one (淡) in the official
+  site's design, as recorded by the unofficial wiki** (#365). This changes 47 of the 74
+  talents who were in the roster before #331, and
+  Fuwawa and Mococo now have different colours. Stories and tests that copied the old
+  colours are updated, and real talents in stories now have their roster colours.
+  **The site shows the database's colours, so production doesn't change until
+  the operator runs `sync-roster.ts` there.** It's best to run it just before merging the
+  release PR. Otherwise, pages can show the old colours for a while, as the README
+  explains. There are no migrations.
+- **The default Gemini model is now `gemini-3.5-flash-lite`** (#349), named in the code
+  instead of relying on Google's redirect from `gemini-2.5-flash`. Requests no longer
+  send `temperature`, which this model ignores and later models will reject. The
+  prompt hasn't changed. A blank `GEMINI_MODEL` now means the default model.
+  **This doesn't finish #349, and incremental ingest must still not run, not even as a
+  test.** The real check, the production `GEMINI_MODEL` check and the cost estimate
+  still have to be done.
+- **Storybook now uses the site's font, and its stories use the site's background and
+  text colour** (#359). Stories no longer set their own page background, apart from one
+  that tests a talent's theme. New stories cover states that had none, and some phone
+  layouts and mixed-language text in stories are fixed. The story tests don't need
+  Google Fonts, but Storybook itself and `build-storybook` now fetch the font from
+  Google. The workflow rules now say that every UI update and its Storybook update go
+  in the same PR. The site itself hasn't changed.
+
+### Fixed
+
+- **Talent pages without videos no longer tell people to wait for data** (#369). They
+  only say that no hosted streams are recorded yet. The empty list of recent videos
+  has the same fix.
+- **Gemini answers that are unfinished, or whose lists are missing or have no
+  non-blank text, are now rejected** (#349). "Unfinished" means the finish reason
+  isn't `STOP`. This doesn't catch every bad answer: for example, IDs that aren't
+  on the roster are still dropped, so a collab can still be saved as solo. Spaces
+  around IDs and tags are now removed, so a padded ID on the roster is kept, and
+  padded music tags go through the existing checks. Rejected answers with text count
+  as Gemini errors and, with the #355 change below, toward quarantine. **The #355 fix
+  must be live before the ingest schedule is turned on**. The test run still waits for
+  #349 and, once `main` has the #355 script, for the site with #355 to be live.
+  If Gemini blocked the answer, any text in it is ignored. It's retried like other
+  blocked answers, and counts toward quarantine if every try is blocked. Empty answers are handled as before. Answers split into several
+  parts are joined, and the model's thoughts are never read as the answer.
+- **Unusable Gemini answers now count toward the 5-failure quarantine, and failed
+  videos are only retried after a check** (#355). The poll endpoint sends Gemini a
+  fixed, invented video before such a retry, and after a blocked, empty or unusable
+  answer. If that check fails, or a failure can't be saved, it stops and leaves the
+  other videos for later. Videos without a failure marker go first. The AWS job fails if
+  a check fails, or if 2 or more videos fail in Gemini and none is saved or `invalid`.
+  **The new script fails with the old site, so the job must stay off, including test
+  runs, until the new site is live.** Checks cost extra, with no total limit during an
+  outage. Some failures don't count and have no try limit, partial outages can still
+  quarantine good videos, and videos can drop out of the RSS feed. There are no
+  migrations. **This doesn't allow ingest to run, not even as a test.** See
+  `docs/AWS_SCHEDULED_JOBS.md`.
+
 ## [1.21.0] - 2026-12-01
 
 **The talent and tag pages match the new design, and known spellings of a song are
@@ -1649,7 +1766,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.22.0
 [1.21.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.21.0
 [1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
 [1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0

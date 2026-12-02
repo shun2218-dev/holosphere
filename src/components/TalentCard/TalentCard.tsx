@@ -3,7 +3,6 @@ import { Fragment } from 'react';
 
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { talentNameColor, talentTheme } from '@/domain/talent/talent-theme';
-import { GENERATION_LABELS, type GenerationId } from '@/domain/types';
 import type { ArtworkCrop } from '@/domain/video/artwork';
 import { cn } from '@/utils/cn';
 
@@ -11,7 +10,8 @@ export interface TalentCardData {
   id: string;
   /** In the page's language. */
   name: string;
-  generation: GenerationId;
+  /** Its name, in the page's language. */
+  generation: string;
   /** Their colour (hex). */
   color: string;
 }
@@ -77,20 +77,26 @@ export function TalentCard({ talent, href, picture, eager = false }: TalentCardP
           )}
           style={{ color: talentNameColor(talent.color) ?? undefined }}
         >
-          {nameParts.map((part, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the parts never move.
-            <Fragment key={index}>
-              {index > 0 ? <wbr /> : null}
-              {part}
-            </Fragment>
-          ))}
+          <BreakBetween parts={nameParts} />
         </span>{' '}
-        <span className="mt-0.5 block text-[13px] text-muted leading-normal">
-          {GENERATION_LABELS[talent.generation]}
+        {/* Like the name, but it can break after 「★」. */}
+        <span className="mt-0.5 block break-keep text-[13px] text-muted leading-normal [overflow-wrap:anywhere]">
+          <BreakBetween parts={talent.generation.split(/(?<=★)/)} />
         </span>
       </span>
     </Link>
   );
+}
+
+/** Text that can also break between its parts. */
+function BreakBetween({ parts }: { parts: readonly string[] }) {
+  return parts.map((part, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the parts never move.
+    <Fragment key={index}>
+      {index > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
 }
 
 /** Stands in for a picture: only the talent's colour, never a letter or an outline. */

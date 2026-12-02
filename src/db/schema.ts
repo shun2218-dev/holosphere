@@ -54,7 +54,7 @@ export const talents = pgTable('talents', {
   debutDate: date('debut_date', { mode: 'string' }).notNull(),
   /** Character birthday as "MM-DD" (month-day only). Nullable — may be unknown. */
   birthday: text('birthday'),
-  /** Brand / oshi-mark color, hex string e.g. "#AB47BC". */
+  /** "#RRGGBB". This is what the site shows; `sync-roster.ts` copies it from the roster. */
   color: text('color').notNull(),
   /**
    * YouTube channel id (`UC…`) — the RSS/backfill source for this talent.
@@ -525,13 +525,15 @@ export const tagAliases = pgTable(
 );
 
 /**
- * Dead-letter markers for videos whose Gemini extraction keeps failing at the
- * content level (safety blocks). One row per video — `video_id` is the PRIMARY
- * KEY, so the failure-marker upsert keys on it and increments stay idempotent
- * even under overlapping poll runs. Once `attempts` reaches the quarantine
- * threshold (`@/ingestion/quarantine`), the poll endpoint skips the id instead
- * of re-paying Gemini forever; the manual-override script
- * (`src/scripts/ingest-video-override.ts`) is the escape hatch.
+ * Dead-letter markers for videos whose Gemini extraction failed at the content
+ * level (a blocked, empty or unusable answer). One row per video — `video_id` is
+ * the PRIMARY KEY, and the upsert adds 1 to `attempts` atomically. Overlapping
+ * poll runs don't lose a failure, but each one counts, so this isn't idempotent.
+ * Once `attempts` reaches the quarantine threshold (`@/ingestion/quarantine`), the
+ * poll endpoint skips the id. Before then, it only retries the video if the answer
+ * check passes (`@/ingestion/answer-check`). The manual-override script
+ * (`src/scripts/ingest-video-override.ts`) is the escape hatch, but it saves the
+ * host as the only participant.
  *
  * `channel_id` is the raw YouTube channel id (`UC…`), not a talents FK — it is
  * diagnostic context for the human reviewing the quarantine, and must survive
@@ -540,7 +542,11 @@ export const tagAliases = pgTable(
 export const ingestionFailures = pgTable('ingestion_failures', {
   videoId: text('video_id').primaryKey(),
   channelId: text('channel_id').notNull(),
-  /** Last failure message, e.g. "Gemini blocked the prompt (finishReason: SAFETY)". */
+  /**
+   * Last failure message, e.g. "Gemini blocked the prompt (finishReason: SAFETY)".
+   * Since #355, unusable-answer messages never include text from the answer. NUL is
+   * removed from every message.
+   */
   reason: text('reason').notNull(),
   attempts: integer('attempts').notNull().default(1),
   firstSeen: timestamp('first_seen', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),

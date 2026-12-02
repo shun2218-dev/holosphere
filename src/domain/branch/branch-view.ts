@@ -1,4 +1,4 @@
-import { branchOf, compareTalents } from '../talent/talent-directory';
+import { branchOf, compareTalents, type RosterOrder } from '../talent/talent-directory';
 import type { BranchId, Stream, Talent } from '../types';
 
 /** One member of a branch, in the order the roster presents them. */
@@ -10,7 +10,7 @@ export interface BranchMember {
 
 export interface BranchView {
   branch: BranchId;
-  /** Members in roster order (generation, then debut) — never by a metric. */
+  /** Members in roster order (see `compareTalents`) — never by a metric. */
   members: BranchMember[];
   /** Streams hosted by anyone in the branch. */
   streamCount: number;
@@ -27,7 +27,7 @@ export interface BranchView {
  * the cached stream slice.
  *
  * **Ordering is load-bearing.** Members come back in roster order — the same
- * `compareTalents` the directory sorts by (generation, then debut date) — and
+ * `compareTalents` the directory sorts by (generation, debut, roster file) — and
  * carry no per-talent metric at all. Ranking the talents inside a branch is
  * exactly what the no-shaming rule forbids (`docs/OOUI_MODEL.md` §6.1), and the
  * cheapest way to guarantee it is to not compute the numbers.
@@ -38,10 +38,11 @@ export function buildBranchView(
   talents: readonly Talent[],
   streams: readonly Stream[],
   branch: BranchId,
+  rosterOrder: RosterOrder,
 ): BranchView {
   const members = [...talents]
     .filter((talent) => branchOf(talent) === branch)
-    .sort(compareTalents)
+    .sort((a, b) => compareTalents(a, b, rosterOrder))
     .map((talent) => ({ talentId: talent.id, generation: talent.generation }));
 
   const memberIds = new Set(members.map((member) => member.talentId));

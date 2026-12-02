@@ -26,7 +26,7 @@ const meta = {
   args: { children: <Sample /> },
   decorators: [
     (Story) => (
-      <div className="relative isolate bg-page">
+      <div className="relative isolate">
         <Story />
       </div>
     ),
@@ -37,10 +37,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** A colour that already reads well is used as it is. */
-export const Populated: Story = { args: { theme: talentTheme('#FF8FDF') } };
+export const Populated: Story = { args: { theme: talentTheme('#FF9CB4') } };
 
 /** The darkest registered colour is lightened until it can be read. */
-export const VeryDark: Story = { args: { theme: talentTheme('#351E3B') } };
+export const VeryDark: Story = { args: { theme: talentTheme('#1D3467') } };
 
 /** A colour that can't be read as `#rrggbb` keeps the site's colours. */
 export const NoTheme: Story = {
@@ -73,18 +73,18 @@ function LatePage({ shown }: { shown: string | null }) {
  */
 export const AddedWhileHidden: Story = {
   args: { theme: null },
-  render: () => <LatePage shown="#FF8FDF" />,
+  render: () => <LatePage shown="#FF9CB4" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const accent = () =>
       getComputedStyle(document.documentElement).getPropertyValue('--hs-accent').trim();
     // Both are in the document before anything is switched.
-    await expect(canvas.getAllByTestId('talent-theme')).toHaveLength(2);
-    await expect(accent()).toBe('#ff8fdf');
+    await waitFor(() => expect(canvas.getAllByTestId('talent-theme')).toHaveLength(2));
+    await expect(accent()).toBe('#ff9cb4');
     await userEvent.click(canvas.getByRole('button', { name: 'switch' }));
     await waitFor(() => expect(accent()).toBe('#80a3fc'));
     await userEvent.click(canvas.getByRole('button', { name: 'switch' }));
-    await waitFor(() => expect(accent()).toBe('#ff8fdf'));
+    await waitFor(() => expect(accent()).toBe('#ff9cb4'));
   },
 };
 
@@ -93,7 +93,7 @@ export const AddedWhileHiddenWithoutTheme: Story = {
   args: { theme: null },
   render: () => <LatePage shown={null} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByTestId('talent-theme')).toHaveLength(1);
+    await expect(await within(canvasElement).findAllByTestId('talent-theme')).toHaveLength(1);
     await expect(
       getComputedStyle(document.documentElement).getPropertyValue('--hs-accent').trim(),
     ).toBe('#8fe3ff');

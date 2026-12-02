@@ -12,7 +12,7 @@ const meta = {
   args: { gradientId: GRADIENT_ID, accent: ACCENT, ariaLabel: 'Recent view trend' },
   decorators: [
     (Story) => (
-      <div className="bg-page p-8 text-white">
+      <div className="p-8">
         <SparklineGradient id={GRADIENT_ID} accent={ACCENT} />
         <Story />
       </div>

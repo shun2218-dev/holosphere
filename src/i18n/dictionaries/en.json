@@ -282,15 +282,32 @@
     "recentVideos": {
       "heading": "Recent videos",
       "sub": "{name}'s newest uploads.",
-      "empty": "No uploads recorded yet — check back as the dataset fills in.",
+      "empty": "No uploads recorded yet.",
       "watchAria": "Watch “{title}” on YouTube"
     },
     "debuted": "Debuted {date}",
+    "penlight": {
+      "line": "Official penlight: {color} (hololive\u00a0{fes}\u00a0fes.)",
+      "colors": {
+        "RED": "Red",
+        "BLUE": "Blue",
+        "WHITE": "White",
+        "ORANGE": "Orange",
+        "GREEN": "Green",
+        "PURPLE": "Purple",
+        "PINK": "Pink",
+        "YELLOW": "Yellow",
+        "LIGHT GREEN": "Light green",
+        "LIGHT BLUE": "Light blue",
+        "LIGHT PINK": "Light pink",
+        "VIOLET": "Violet"
+      }
+    },
     "statHostedStreams": "Hosted streams",
     "statTotalAirtime": "Total airtime",
     "statAvgPerStream": "Avg / stream",
     "statAppearances": "Appearances",
-    "noHostedStreams": "No hosted streams recorded for {name} yet — check back as the dataset fills in.",
+    "noHostedStreams": "No hosted streams recorded for {name} yet.",
     "contentMixHeading": "Content mix",
     "contentMixSub": "How {name}'s hosted streams split across categories.",
     "topGamesHeading": "Top games & topics",

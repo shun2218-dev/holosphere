@@ -2,14 +2,18 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { TALENTS } from '@/data/hololive';
+import { ROSTER_ORDER } from '@/data/roster-order';
+import { compareByDebut } from '@/domain/talent/talent-directory';
 import { talentRef } from '@/domain/view/refs';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { type TagTalentItem, TagTalents } from './TagTalents';
 
+/** In the same order as on the page. */
+const ROSTER = TALENTS.toSorted((a, b) => compareByDebut(a, b, ROSTER_ORDER));
 const talents = (count: number): TagTalentItem[] =>
-  TALENTS.slice(0, count).map((talent, index) => ({
+  ROSTER.slice(0, count).map((talent, index) => ({
     ...talentRef(
       talent.id,
       { name: talent.nameJp ?? talent.name, color: talent.color },
@@ -24,7 +28,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="bg-page p-5 text-ink">
+      <div className="p-5">
         <Story />
       </div>
     ),
@@ -64,6 +68,12 @@ export const Default: Story = {
     await expect(button).not.toBeVisible();
     await expect(button.closest('summary')).toHaveFocus();
     await expect(button.closest('summary')?.nextElementSibling).toBe(rest);
+    // These three debuted on the same day, so they are in the roster file's order.
+    const sameDay = ['aki-rosenthal', 'natsuiro-matsuri', 'fubuki'].map(
+      (id) => `/ja/talents/${id}`,
+    );
+    const hrefs = canvas.getAllByRole('link').map((link) => link.getAttribute('href'));
+    await expect(hrefs.filter((href) => href && sameDay.includes(href))).toEqual(sameDay);
     await checkLinks(canvasElement);
   },
 };

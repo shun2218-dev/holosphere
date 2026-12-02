@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { videoRef } from '@/domain/view/refs';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { CrystalBall, type CrystalBallRow } from './CrystalBall';
 
@@ -11,7 +12,7 @@ import { CrystalBall, type CrystalBallRow } from './CrystalBall';
 const ROWS: CrystalBallRow[] = [
   {
     video: videoRef('cusp1m', 'almost a million — the cover that nearly got there'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
     targetMilestone: 1_000_000,
     progress: 0.99,
     viewsPerDay: 5_000,
@@ -20,7 +21,7 @@ const ROWS: CrystalBallRow[] = [
   },
   {
     video: videoRef('road5m', 'climbing to five million'),
-    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
+    talent: { id: 'marine', name: 'Houshou Marine', color: '#CA3C28' },
     targetMilestone: 5_000_000,
     progress: 0.84,
     viewsPerDay: 30_000,
@@ -29,7 +30,7 @@ const ROWS: CrystalBallRow[] = [
   },
   {
     video: videoRef('road10m', 'the long road to ten million'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
+    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
     targetMilestone: 10_000_000,
     progress: 0.85,
     viewsPerDay: 12_000,
@@ -44,7 +45,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ color: '#e5e7eb', background: '#0b1226', padding: 24, maxWidth: 640 }}>
+      <div style={{ padding: 24, maxWidth: 640 }}>
         <Story />
       </div>
     ),
@@ -114,5 +115,5 @@ export const OnTheCusp: Story = {
 
 /** Japanese locale — compact view counts ("100万") and the date format follow `Intl`. */
 export const Localized: Story = {
-  args: { locale: 'ja' },
+  args: { locale: 'ja', labels: ja.crystalBall },
 };

@@ -12,6 +12,7 @@ import {
 } from '@/components/TalentSection/TalentSection';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES, TALENTS_BACKDROP } from '@/data/talent-pictures';
 import { getTalents } from '@/db/queries';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, type Talent } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
@@ -91,7 +93,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  * The heading and the backdrop depend on the view, so they stream with the content.
  *
  * **No-shaming:** the default presentation groups talents by branch and orders
- * them by generation and debut date. People who graduated or ended their activities
+ * them by generation, debut date and the roster file. People who graduated or ended their activities
  * are in one last section, with the same order and cards
  * (`src/data/ended-activities.ts`). Nothing there is sorted by a metric, and the
  * cards carry none. The metric-ordered boards live behind an explicit view
@@ -252,7 +254,7 @@ async function TalentDirectory({
   // search must match the Japanese name in either locale — see `matchesTalentQuery`.
   const roster = await getTalents();
   const matches = filterTalents(roster, filter);
-  const sections = groupTalentsIntoSections(matches, ENDED_IDS);
+  const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER);
   const counts = branchCounts(roster, filter);
 
   // Counted across sections, so a short first one doesn't cost the next its early rows.
@@ -268,7 +270,7 @@ async function TalentDirectory({
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: talent.generation,
+      generation: localizedGenerationLabel(talent.generation, locale),
       color: talent.color,
     },
     href: talentPath(locale, talent.id),
