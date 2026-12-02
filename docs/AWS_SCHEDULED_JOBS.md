@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: both stacks were created on 2026-12-01 with every schedule off. #322 has the current state · Audience: the operator · Last updated: 2026-12-01_
+_Status: both stacks were created on 2026-12-01 with every schedule off. Metrics has run on AWS since 2026-12-02 01:23 JST, and analytics since 13:24 JST that day; the other three schedules are off. #322 has the current state · Audience: the operator · Last updated: 2026-12-02_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:
@@ -26,6 +26,12 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
 >   AWS. Keep that workflow off until #314 is settled. The AWS catch-up job doesn't include
 >   this check, but incremental ingest has its own alarm on AWS.
+>
+> **Where each job runs (2026-12-02):** metrics and analytics have moved to AWS, and
+> their GitHub workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled.
+> Metrics' first scheduled AWS run (00:00 UTC) succeeded. Incremental ingest, catch-up
+> and normalize tags are disabled on GitHub, and their AWS schedules are `DISABLED`.
+> Ingest still waits for the conditions above.
 >
 > Until a job is moved, GitHub Actions is still where it runs, if its workflow is on.
 > Never leave both on for the same job. **Turn the GitHub workflow off before the first
@@ -316,8 +322,8 @@ only `holosphere-jobs`. It can't change any IAM role or policy, or the admin sta
      deployment. The jobs need the build limit, and this policy doesn't stop it being
      changed.
 
-   AWS hasn't evaluated this policy yet. If the first deployment fails with an *explicit
-   deny*, don't use the admin profile to get past it. Find the setting and review the
+   AWS first evaluated this policy when the stacks were created on 2026-12-01. If a
+   deployment fails with an *explicit deny*, don't use the admin profile to get past it. Find the setting and review the
    policy.
 6. **Stored GitHub credentials.** If another project adds GitHub credentials to CodeBuild
    later, HoloSphere's builds might use them. Run that check from §3 again if you use
@@ -696,8 +702,9 @@ changes. Don't repeat the steps above.
 ### If something fails
 
 **Never use the admin profile to get past an error, and don't turn validation off.**
-AWS hasn't run these permissions yet, so the first change set, build or alarm may need
-one that's missing. Find the **denied action and the exact resource ARN** in the error,
+AWS has only used some of these permissions so far (creating the stacks and running
+metrics and analytics), so a later change set, build or alarm, such as another job's
+first run, may need one that's missing. Find the **denied action and the exact resource ARN** in the error,
 and whether it was an *explicit deny*. Work out which step needs it. If it really is
 needed, review the smallest possible change to `admin.yaml` in a PR, then have the
 administrator update `holosphere-admin` (§10). Don't add it just in case. Remove account
@@ -988,7 +995,7 @@ you move the job.
 ## 8. Turn on the AWS schedule, one job at a time
 
 Move metrics first. Move analytics after metrics has run on its AWS schedule without
-problems. **Only do this once every check in §7 has passed**, with the GitHub workflow
+problems. (Both moved this way on 2026-12-02.) **Only do this once every check in §7 has passed**, with the GitHub workflow
 still off. Stay at least 15 minutes from the job's scheduled times. The names for
 analytics are in §7.
 

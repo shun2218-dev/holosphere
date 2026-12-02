@@ -11,6 +11,24 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-02
+
+**The new unit アソビ★まわり隊！ and its four talents are in the roster, talent pages
+show the official penlight colour, and every talent's colour is now the official
+lighter one (淡).** People who debuted on the same day follow the roster file's order,
+and Storybook uses the site's font and colours. Gemini's model is named in the code,
+and unusable answers are handled better, but incremental ingest is still off.
+
+**Migration 0021 is needed:** it adds `asobimawaritai` to the `generation` enum. Apply
+it to production before the release PR is merged. **The four new talents are added to
+production only after this version is live and nothing uses the old code.** Colours
+(and `name_jp`) change in production only when the operator runs `sync-roster.ts`,
+best just before merging. See "Updating talents in the database" in the README.
+
+Incremental ingest must still not run, not even as a test: #349 isn't finished.
+Wrong participants (#336) aren't fixed in this release. The docs now say that metrics
+and analytics run on AWS (since 2026-12-02), with their GitHub workflows turned off.
+
 ### Added
 
 - **The roster has the new unit アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English) and its
@@ -57,7 +75,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   the file's order too. The order changes with the release. There are no database
   changes or migrations.
 - **Every talent's colour in the roster is now the lighter one (淡) in the official
-  site's design, as recorded by the unofficial wiki** (#365). This changes 47 of 74, and
+  site's design, as recorded by the unofficial wiki** (#365). This changes 47 of the 74
+  talents who were in the roster before #331, and
   Fuwawa and Mococo now have different colours. Stories and tests that copied the old
   colours are updated, and real talents in stories now have their roster colours.
   **The site shows the database's colours, so production doesn't change until
@@ -1747,7 +1766,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.22.0
 [1.21.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.21.0
 [1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
 [1.20.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.0

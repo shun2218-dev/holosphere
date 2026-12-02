@@ -43,7 +43,8 @@
  *
  * Usage:   npx tsx src/scripts/refresh-metrics.ts
  * Env:     YOUTUBE_API_KEY, POSTGRES_URL  (loaded from .env.local for local runs;
- *          provided directly by the GitHub Actions job in CI). Optional threshold
+ *          provided directly by the scheduled job: on AWS since 2026-12-02, from
+ *          SSM via scripts/jobs/with-secrets.sh). Optional threshold
  *          overrides: MAX_QUOTA_EXHAUSTED, MAX_DB_FAILED, MAX_HTTP_FAILED. Set
  *          MAX_BATCHES=N to cap a run to the first N batches (a local smoke test
  *          that spends only N quota units); unset ⇒ full sweep (the prod/CI default).
