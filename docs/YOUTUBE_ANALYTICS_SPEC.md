@@ -329,8 +329,9 @@ Add the new tables to the relevant `cacheTag(...)` sets when the read layer is w
 
 ## 5. GitHub Actions cron strategy
 
-> **Update (#322).** GitHub Actions still runs both jobs. AWS can take them over, one at
-> a time, with the same scripts and times, once the operator turns each one on. See
+> **Update (#322).** Both jobs now run on AWS, with the same scripts and times: metrics
+> since 2026-12-02 01:23 JST and analytics since 13:24 JST that day. Their GitHub
+> workflows are disabled and stay as a fallback. See
 > [`AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md). The rest of this section describes
 > the GitHub setup.
 

@@ -329,10 +329,12 @@ Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 
 ## Scheduled jobs: GitHub Actions and AWS
 
-Metrics and analytics still run on **GitHub Actions**. Incremental ingest, catch-up
-and normalize tags are currently disabled there. AWS (EventBridge Scheduler →
-CodeBuild) is ready to take over one job at a time. Its two stacks have been created,
-with every schedule off at first (#322 has the current state). **Metrics and analytics** are approved.
+**Metrics and analytics run on AWS** (EventBridge Scheduler → CodeBuild): metrics
+since 2026-12-02 01:23 JST, and analytics since 13:24 JST the same day. Their GitHub
+workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled. Incremental
+ingest, catch-up and normalize tags are disabled on GitHub Actions, and their AWS
+schedules are off. AWS takes over one job at a time. Its two stacks were created on
+2026-12-01 (#322 has the current state). **Metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
 #308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
 Once `main` has #355's script, test runs must also wait until the site with #355 is live.
