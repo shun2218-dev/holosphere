@@ -51,18 +51,19 @@ test.describe('Talent Detail — the frame (#385)', () => {
       .toBeLessThanOrEqual(1);
     await expect(toc).toBeInViewport();
 
-    // Following a link puts its section just under the table of contents.
-    await toc.getByRole('link', { name: 'Collabs' }).click();
-    await expect(page).toHaveURL(/#collab$/);
-    const collab = page.locator('section#collab');
-    await expect(collab).toBeInViewport();
-    const tocBox = await toc.boundingBox();
-    const sectionBox = await collab.boundingBox();
-    expect(tocBox).not.toBeNull();
-    expect(sectionBox).not.toBeNull();
-    if (tocBox && sectionBox) {
-      expect(sectionBox.y).toBeGreaterThanOrEqual(tocBox.y + tocBox.height - 1);
-    }
+    // Following a link puts its section just under the table of contents: not behind
+    // it, and not far below. A section in the middle of the page, so the browser
+    // can scroll it all the way up and the page's scroll padding decides where it stops.
+    await toc.getByRole('link', { name: 'Big moments' }).click();
+    await expect(page).toHaveURL(/#moments$/);
+    // The gap between the bottom of the table of contents and the top of the section.
+    const gap = async () => {
+      const tocBox = await toc.boundingBox();
+      const sectionBox = await moments.boundingBox();
+      return tocBox && sectionBox ? sectionBox.y - (tocBox.y + tocBox.height) : Number.NaN;
+    };
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    expect(await gap()).toBeLessThan(40);
   });
 
   test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {

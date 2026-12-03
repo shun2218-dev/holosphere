@@ -62,6 +62,10 @@ const htmlOf = async (lang: string, talentId: string) => {
   return text.replaceAll('<!-- -->', '');
 };
 
+/** The PC summary's 「ほかの人の配信への出演」 number. */
+const guestSpotsOf = (html: string) =>
+  /ほかの人の配信への出演<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
+
 /** The penlight line with normal spaces, or undefined when there is none. */
 const penlightOf = async (lang: string, talentId: string) => {
   const text = await htmlOf(lang, talentId);
@@ -165,6 +169,8 @@ it('gives a talent with videos the table of contents, the summary and the number
     expect(html).not.toContain(`href="#${id}"`);
   }
   expect(html).toContain('data-testid="summary-collaborator-miko"');
+  // Her own stream, with a guest, isn't an appearance in someone else's.
+  expect(guestSpotsOf(html)).toBe('0');
   expect(html).toContain('data-testid="talent-stat-row"');
   // The views section shows its own empty state; the number is a dash for now.
   expect(html).toContain('href="#views"');
@@ -194,7 +200,25 @@ it("gives someone who has only appeared in others' streams the normal page, not 
   expect(html).toContain('data-testid="talent-summary"');
   expect(html).toContain('href="#collab"');
   expect(html).toContain('data-testid="summary-collaborator-hyakuto-kyoko"');
+  expect(guestSpotsOf(html)).toBe('1');
   // No videos of her own: no sections about them.
   expect(html).not.toContain('href="#moments"');
   expect(html).not.toContain('href="#views"');
+});
+
+it('keeps the empty state when other talents have streams she is not on', async () => {
+  // Someone else's stream without her: still nothing of hers.
+  data.streams = [
+    {
+      id: 'v3',
+      title: 'Solo',
+      hostId: 'hyakuto-kyoko',
+      participantIds: ['hyakuto-kyoko'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 60,
+      kind: 'solo',
+      tags: [],
+    },
+  ];
+  expect(await htmlOf('ja', 'achichi-mela')).toContain('data-testid="talent-empty"');
 });

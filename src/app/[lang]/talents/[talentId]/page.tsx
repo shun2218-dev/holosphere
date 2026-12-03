@@ -510,7 +510,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // and no songs: what is going on and who they debuted with, instead of a page of
   // zeros (D-empty-sp). Someone who has only appeared in others' streams gets the
   // normal page, with their numbers and collaborators.
-  if (profile.hostedStreamCount === 0 && profile.appearanceCount === 0 && !hasSongLists) {
+  if (profile.hostedStreamCount === 0 && profile.guestAppearanceCount === 0 && !hasSongLists) {
     const mates = roster
       .filter(
         (other) =>
@@ -562,7 +562,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     },
     {
       label: f.stats.appearances,
-      value: formatWholeCount(profile.appearanceCount, locale),
+      value: formatWholeCount(profile.guestAppearanceCount, locale),
       unit: f.stats.unitAppearances,
     },
     {
