@@ -10,6 +10,18 @@ import type { GrowthSeries } from '@/domain/talent/growth';
 import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { compareByDebut } from '@/domain/talent/talent-directory';
+import {
+  buildPairSummary,
+  compareNewestFirst,
+  filterPairStreams,
+  PAIR_PAGE_SIZE,
+  type PairHost,
+  type PairStreamFact,
+  type PairSummary,
+  pairHostOf,
+  pairPageCount,
+  type TalentPair,
+} from '@/domain/talent/talent-pair';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 import { MUSIC_SLICE_CATEGORIES, type MusicVideo } from '@/domain/video/music';
@@ -753,6 +765,113 @@ export async function getTalentRecentStreams(
     durationMin: row.durationMin,
     tags: row.tags,
   }));
+}
+
+/** One row of the pair page's list. */
+export interface PairStreamRow {
+  /** YouTube video id; the picture comes from it (zero API quota). */
+  id: string;
+  title: string;
+  /** ISO-8601. */
+  startedAt: string;
+  /** 0 or less when the length isn't known. */
+  durationMin: number;
+  /** Whose channel it was on. */
+  host: PairHost;
+}
+
+/** One page of the streams two talents were both in, with the numbers above the list. */
+export interface TalentPairStreams {
+  summary: PairSummary;
+  /** How many the filter keeps: `summary.total`, or one of `summary.byHost`. */
+  filteredCount: number;
+  /** The page shown: the one asked for, clamped to the last. */
+  page: number;
+  totalPages: number;
+  /** Newest first, at most `PAIR_PAGE_SIZE`. */
+  rows: PairStreamRow[];
+}
+
+/**
+ * The streams two talents were both in (#400), for `/talents/[a]/with/[b]`.
+ *
+ * Counted by the talent page's rule: both are in the stream's `stream_participants`,
+ * whoever hosted it (`sharesStream`, `buildTalentProfile`'s collaborator count). So
+ * the list's total is the 「640回」 the talent page shows for the partner.
+ *
+ * Bounded by the pair, not the table: each talent's participation ids (the
+ * `stream_participants_talent_id_idx` read `getTalentPageData` already does), then
+ * three columns of the streams in both, then five columns of one page of
+ * `PAIR_PAGE_SIZE`. The numbers (the count, by whose channel, by year) come from the
+ * three columns. Nothing is read from YouTube.
+ *
+ * Tagged like the other per-talent reads: `STREAMS_TAG`, so ingestion's
+ * invalidation refreshes it, and both talents' own tags.
+ */
+export async function getTalentPairStreams(
+  pair: TalentPair,
+  host: PairHost | null,
+  page: number,
+): Promise<TalentPairStreams> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(pair.first), talentTag(pair.second));
+
+  const [firstRows, secondRows] = await Promise.all([
+    db.query.streamParticipants.findMany({
+      where: eq(streamParticipants.talentId, pair.first),
+      columns: { streamId: true },
+    }),
+    db.query.streamParticipants.findMany({
+      where: eq(streamParticipants.talentId, pair.second),
+      columns: { streamId: true },
+    }),
+  ]);
+  const secondIds = new Set(secondRows.map((row) => row.streamId));
+  const sharedIds = [
+    ...new Set(firstRows.map((row) => row.streamId).filter((id) => secondIds.has(id))),
+  ];
+
+  const factRows = sharedIds.length
+    ? await db.query.streams.findMany({
+        where: inArray(streams.id, sharedIds),
+        columns: { id: true, hostId: true, startedAt: true },
+      })
+    : [];
+  const facts: PairStreamFact[] = factRows
+    .map((row) => ({ id: row.id, hostId: row.hostId, startedAt: row.startedAt.toISOString() }))
+    .sort(compareNewestFirst);
+
+  const summary = buildPairSummary(facts, pair);
+  const filtered = filterPairStreams(facts, pair, host);
+  const totalPages = pairPageCount(filtered.length);
+  const current = Math.min(Math.max(1, Math.trunc(page) || 1), totalPages);
+  const pageIds = filtered
+    .slice((current - 1) * PAIR_PAGE_SIZE, current * PAIR_PAGE_SIZE)
+    .map((fact) => fact.id);
+
+  const pageRows = pageIds.length
+    ? await db.query.streams.findMany({
+        where: inArray(streams.id, pageIds),
+        columns: { id: true, title: true, hostId: true, startedAt: true, durationMin: true },
+      })
+    : [];
+  const rowsById = new Map(pageRows.map((row) => [row.id, row]));
+  const rows: PairStreamRow[] = pageIds.flatMap((id) => {
+    const row = rowsById.get(id);
+    if (!row) return [];
+    return [
+      {
+        id: row.id,
+        title: row.title,
+        startedAt: row.startedAt.toISOString(),
+        durationMin: row.durationMin,
+        host: pairHostOf(row.hostId, pair),
+      },
+    ];
+  });
+
+  return { summary, filteredCount: filtered.length, page: current, totalPages, rows };
 }
 
 /**

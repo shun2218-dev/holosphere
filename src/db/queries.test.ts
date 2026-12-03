@@ -55,6 +55,7 @@ import {
   getTalentGrowth,
   getTalentMomentVideos,
   getTalentPageData,
+  getTalentPairStreams,
   getTalentReplay,
   getTalents,
   getTalentTopVideos,
@@ -402,6 +403,67 @@ describe('getTalentPageData', () => {
 
     expect(data.profile.talent.name).toBe('兎田ぺこら');
     expect(data.profile.collaborators[0]?.name).toBe('宝鐘マリン');
+  });
+
+  // The pair page (#400) reads the same rows, so its list and the talent page's count
+  // are one number.
+  describe('getTalentPairStreams', () => {
+    const pair = { first: 'marine', second: 'pekora' };
+    // s3: on noel's channel, both in it. s4: pekora hosted, marine isn't in it.
+    // s5: marine hosted, pekora isn't in it.
+    const s3 = {
+      ...s1,
+      id: 's3',
+      title: 'Holo Summer',
+      hostId: 'noel',
+      startedAt: new Date('2025-08-01T11:00:00Z'),
+      participants: [{ talentId: 'noel' }, { talentId: 'pekora' }, { talentId: 'marine' }],
+    };
+    const s4 = { ...s1, id: 's4', participants: [{ talentId: 'pekora' }] };
+    const s5 = { ...s2, id: 's5', participants: [{ talentId: 'marine' }] };
+    const all = [s1, s2, s3, s4, s5];
+
+    it("lists as many streams as the talent page's count, newest first", async () => {
+      dbMock.talentsFindFirst.mockResolvedValue(pekora);
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      serveStreams(all);
+      const data = await getTalentPageData('pekora', 'en');
+      const shown = data?.profile.collaborators.find((c) => c.talentId === 'marine');
+
+      const result = await getTalentPairStreams(pair, null, 1);
+      expect(result.summary.total).toBe(shown?.sharedStreams);
+      expect(result.filteredCount).toBe(3);
+      expect(result.rows.map((row) => row.id)).toEqual(['s3', 's2', 's1']);
+      expect(result.rows.map((row) => row.host)).toEqual(['others', 'first', 'second']);
+      expect(result.summary.byHost).toEqual({ first: 1, second: 1, others: 1 });
+      expect(result.rows[0]).toEqual({
+        id: 's3',
+        title: 'Holo Summer',
+        startedAt: '2025-08-01T11:00:00.000Z',
+        durationMin: 120,
+        host: 'others',
+      });
+      expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'talent:marine', 'talent:pekora');
+    });
+
+    it('filters by whose channel and clamps the page to the last', async () => {
+      serveStreams(all);
+      const result = await getTalentPairStreams(pair, 'second', 9);
+      expect(result.rows.map((row) => row.id)).toEqual(['s1']);
+      expect(result.filteredCount).toBe(1);
+      expect(result.page).toBe(1);
+      expect(result.totalPages).toBe(1);
+      // The numbers above the list don't follow the filter.
+      expect(result.summary.total).toBe(3);
+    });
+
+    it('reads no streams when the two were never in one', async () => {
+      serveStreams([s4, s5]);
+      const result = await getTalentPairStreams(pair, null, 1);
+      expect(result.summary.total).toBe(0);
+      expect(result.rows).toEqual([]);
+      expect(dbMock.streamsFindMany).not.toHaveBeenCalled();
+    });
   });
 });
 

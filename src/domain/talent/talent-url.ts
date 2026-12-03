@@ -15,6 +15,7 @@
 
 import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
 import type { TalentDirectoryFilter } from './talent-directory';
+import { canonicalPair, type PairQuery, pairHostParam, type TalentPair } from './talent-pair';
 
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawTalentSearchParams = Record<string, string | string[] | undefined>;
@@ -37,6 +38,36 @@ export function talentPath(lang: string, talentId: string): string {
  */
 export function musicTalentPath(lang: string, talentId: string): string {
   return `${talentPath(lang, talentId)}/music`;
+}
+
+/**
+ * Path to the streams two talents were both in (#400), beneath the talent like the
+ * music page. Always in the pair's canonical order (`canonicalPair`), whichever way
+ * round the ids are given, so a link never needs the redirect.
+ */
+export function talentPairPath(lang: string, one: string, other: string): string {
+  const { first, second } = canonicalPair(one, other);
+  return `${talentPath(lang, first)}/with/${encodeURIComponent(second)}`;
+}
+
+/**
+ * The pair's list at `query`. Every stream on page 1 is the bare path, so the
+ * canonical URL stays short; a filter link leaves the page out, so changing the
+ * filter starts again at page 1.
+ */
+export function talentPairHref(
+  lang: string,
+  pair: TalentPair,
+  query: Partial<PairQuery> = {},
+): string {
+  const params = new URLSearchParams();
+  if (query.host) params.set('host', pairHostParam(query.host, pair));
+  if (query.page !== undefined && Number.isInteger(query.page) && query.page > 1) {
+    params.set('page', String(query.page));
+  }
+  const search = params.toString();
+  const path = talentPairPath(lang, pair.first, pair.second);
+  return search ? `${path}?${search}` : path;
 }
 
 /**
