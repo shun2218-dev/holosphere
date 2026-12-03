@@ -212,8 +212,30 @@ export function buildGrowthSeries(
   //    capture time for provenance.
   const perVideo = new Map<string, Map<string, { capturedAt: string } & DayRecord>>();
   let latestCapturedAt = '';
+  // Each video's earliest non-null reading of each count, before the per-day merge keeps
+  // only a day's last reading: the baseline for the days before it was first read (#393),
+  // so a gain between two readings on that first day still counts.
+  const earliest = new Map<
+    string,
+    Record<'view' | 'like' | 'comment', { at: string; value: number } | null>
+  >();
   for (const s of samples) {
     const day = dayOf(s.capturedAt);
+    let first = earliest.get(s.videoId);
+    if (!first) {
+      first = { view: null, like: null, comment: null };
+      earliest.set(s.videoId, first);
+    }
+    for (const [key, value] of [
+      ['view', s.viewCount],
+      ['like', s.likeCount],
+      ['comment', s.commentCount],
+    ] as const) {
+      const known = first[key];
+      if (value != null && (!known || s.capturedAt < known.at)) {
+        first[key] = { at: s.capturedAt, value };
+      }
+    }
     let days = perVideo.get(s.videoId);
     if (!days) {
       days = new Map();
@@ -249,10 +271,11 @@ export function buildGrowthSeries(
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     videoRecords.push(records);
     for (const r of records) allDays.add(r.day);
+    const first = earliest.get(videoId);
     firstKnown.push({
-      view: records.find((r) => r.view != null)?.view ?? null,
-      like: records.find((r) => r.like != null)?.like ?? null,
-      comment: records.find((r) => r.comment != null)?.comment ?? null,
+      view: first?.view?.value ?? null,
+      like: first?.like?.value ?? null,
+      comment: first?.comment?.value ?? null,
     });
     const published = publishedAt?.get(videoId);
     backFrom.push(
@@ -359,7 +382,12 @@ export function buildGrowthSeries(
 
   const first = windowed[0];
   const last = windowed[windowed.length - 1];
-  const viewsGained = last.views != null && first.views != null ? last.views - first.views : null;
+  // One known total says nothing about growth: no gain, not 0 (the row may still be
+  // stored for `measuredAt`, #393).
+  const viewsGained =
+    windowed.length >= MIN_POINTS && last.views != null && first.views != null
+      ? last.views - first.views
+      : null;
 
   return {
     points: windowed,
