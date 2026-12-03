@@ -128,12 +128,8 @@ describe('Backdrop', () => {
       ['muted on the chosen chapter', muted, mix(accent, card, 0.1)],
       ['white on an accent badge', white, mix(accent, page, 0.15)],
       ['text on the accent', rgb(theme.onAccent), accent],
-      // Fixed colours: `WordCloud`, the canvas labels in `ResonanceReplayPlayer`,
-      // and `Badge`, whose story checks that these are what it really paints.
-      ['fuchsia word', rgb('#f0abfc'), card],
-      ['sky word', rgb('#38bdf8'), card],
-      ['amber word', rgb('#fbbf24'), card],
-      ['grey word', rgb('#d4d4d4'), card],
+      // Fixed colours: the canvas labels in `ResonanceReplayPlayer`, and `Badge`,
+      // whose story checks that these are what it really paints.
       ['replay value', mix(white, card, 0.62), card],
       ['amber badge', rgb('#fee685'), mix(rgb('#ffd230'), page, 0.15)],
       ['emerald badge', rgb('#a4f4cf'), mix(rgb('#5ee9b5'), page, 0.15)],

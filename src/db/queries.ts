@@ -4,13 +4,12 @@ import { and, arrayOverlaps, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
-import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
+import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
-import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 import { MUSIC_SLICE_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
@@ -49,7 +48,6 @@ import {
   toTalentGrowth,
   toTalentMilestone,
   toTalentReplay,
-  toTermFrequency,
 } from './mappers';
 import {
   analyticsSnapshots,
@@ -61,7 +59,6 @@ import {
   talentMilestones,
   talentReplay,
   talents,
-  talentTerms,
   videoStats,
 } from './schema';
 import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
@@ -128,17 +125,9 @@ export async function getDataset(): Promise<FandomDataset> {
   return { talents: talentList, streams: streamList };
 }
 
-/** Trend buckets prebuilt per granularity for the Talent Detail activity chart. */
-export interface TalentHostedTrends {
-  week: CategoryTrends;
-  month: CategoryTrends;
-  year: CategoryTrends;
-}
-
 /** Everything the `/talents/[talentId]` page needs, already derived and small. */
 export interface TalentPageData {
   profile: TalentProfile;
-  hostedTrends: TalentHostedTrends;
   /** Built from hosted videos only. Null when no year has enough of them. */
   direction: TalentDirection | null;
 }
@@ -254,18 +243,13 @@ export async function getTalentPageData(
 
   const profile = buildTalentProfile(self, roster, relevantStreams);
   const hostedStreams = relevantStreams.filter((stream) => stream.hostId === talentId);
-  const hostedTrends: TalentHostedTrends = {
-    week: buildCategoryTrends(hostedStreams, 'week'),
-    month: buildCategoryTrends(hostedStreams, 'month'),
-    year: buildCategoryTrends(hostedStreams, 'year'),
-  };
-
+  // Only the years: the direction is all the page shows of the trends (#388).
   const direction = buildDirection(
-    hostedTrends.year.buckets,
+    buildCategoryTrends(hostedStreams, 'year').buckets,
     hostedStreams.map((stream) => stream.startedAt),
   );
 
-  return { profile, hostedTrends, direction };
+  return { profile, direction };
 }
 
 /**
@@ -290,28 +274,6 @@ export async function getTalentMilestones(talentId: string): Promise<TalentMiles
   });
 
   return rows.map(toTalentMilestone);
-}
-
-/**
- * One talent's most-frequent title terms for the Word Cloud (UI_SPEC §3.2).
- *
- * Per-talent scoped read of the top terms by `count` (the table already stores the
- * top ~50 per talent; the limit + tie-break keep the payload bounded and the order
- * deterministic). Tagged with `talentTag(id)` + `TALENTS_TAG` for the same
- * invalidation story as the milestones read. Returns `[]` when no terms exist yet.
- */
-export async function getTalentTerms(talentId: string): Promise<TermFrequency[]> {
-  'use cache';
-  cacheLife('hours');
-  cacheTag(TALENTS_TAG, talentTag(talentId));
-
-  const rows = await db.query.talentTerms.findMany({
-    where: eq(talentTerms.talentId, talentId),
-    orderBy: [desc(talentTerms.count), asc(talentTerms.term)],
-    limit: 50,
-  });
-
-  return rows.map(toTermFrequency);
 }
 
 /**

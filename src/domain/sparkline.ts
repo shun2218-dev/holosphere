@@ -1,7 +1,7 @@
 /**
  * Sparkline geometry (UI_SPEC §3.3) — the pure, deterministic builder behind the
  * **glanceable mobile growth sparkline**. Like every other `src/domain/` builder
- * (`buildGrowthSeries`, `buildWordCloudLayout`, `computeOrbitalLayout`) it is
+ * (`buildGrowthSeries`, `computeOrbitalLayout`) it is
  * framework-free: no DOM, no I/O, no wall-clock. It turns the already-aggregated
  * {@link GrowthPoint}s from `buildGrowthSeries` into SVG path strings the
  * server-rendered sparkline emits verbatim — keeping the component a thin renderer
