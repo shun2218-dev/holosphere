@@ -47,6 +47,15 @@ describe('<TalentMoments />', () => {
     );
   });
 
+  it('starts each filter on its first six rows again', () => {
+    render(<TalentMoments moments={SUISEI_MOMENTS} labels={labels} locale="ja" />);
+    fireEvent.click(screen.getByTestId('moments-show-all'));
+    fireEvent.click(screen.getByRole('button', { name: '記録' }));
+    fireEvent.click(screen.getByRole('button', { name: 'すべて' }));
+    expect(rows()).toHaveLength(6);
+    expect(screen.getByTestId('moments-show-all')).toBeInTheDocument();
+  });
+
   it('filters with real toggle buttons', () => {
     render(<TalentMoments moments={SUISEI_MOMENTS} labels={labels} locale="ja" />);
     const group = screen.getByRole('group', { name: '種類で絞る' });

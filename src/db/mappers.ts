@@ -497,7 +497,7 @@ export interface DevotionTopVideo {
 
 /**
  * Serializable Devotion Index view (#112) — what `getDevotionIndex` returns and the
- * `DevotionMeter` consumes. `warmth` / `conversation` stay **nullable** so a hidden count
+ * 盛り上がった動画 list reads (its `topVideo`). `warmth` / `conversation` stay **nullable** so a hidden count
  * renders as an omitted texture, never a fabricated `0%` (NULL-safe, spec §3.1). `computedAt`
  * is the "data as of …" provenance. An absent row maps to an all-null view so the component
  * shows its encouraging empty state rather than crashing.

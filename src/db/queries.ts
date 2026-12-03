@@ -532,8 +532,8 @@ export async function getPredictions(): Promise<PredictionsView> {
  * UPSERT invalidates exactly this entry, and the coarse `STREAMS_TAG` so ingestion/admin
  * invalidation still busts it (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
  * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
- * historical **trend** is derived separately on the page from `getTalentGrowth`'s already-cached
- * series (`buildDevotionTrend`), so this read stays a pure table lookup. Returns the empty view
+ * like-rate record (`topVideo`) feeds the 盛り上がった動画 list (#387); this read is a
+ * pure table lookup. Returns the empty view
  * — ratios `null` — when the rollup is absent (the reality until the metrics sweep populates
  * `video_stats`), so the component renders its encouraging empty state.
  */

@@ -139,11 +139,6 @@ describe('Backdrop', () => {
       ['emerald badge', rgb('#a4f4cf'), mix(rgb('#5ee9b5'), page, 0.15)],
       ['rose badge', rgb('#ffccd3'), mix(rgb('#ffa1ad'), page, 0.15)],
       ['ink badge', white, mix(white, page, 0.12)],
-      // `DevotionMeter`: the glow at its strongest, and a lit dot behind the text.
-      ['muted on the glow', muted, mix([251, 113, 133], mix(white, card, 0.02), 0.4)],
-      ['rose on the glow', rgb('#ffe4e6'), mix([251, 113, 133], mix(white, card, 0.02), 0.4)],
-      ['muted on a dot', muted, mix(rgb('#22d3ee'), mix(white, card, 0.02), 0.3)],
-      ['cyan on a dot', rgb('#cefafe'), mix(rgb('#22d3ee'), mix(white, card, 0.02), 0.3)],
     ];
     for (const [name, text, behind] of pairs) {
       expect(contrast(text, behind), name).toBeGreaterThanOrEqual(4.5);

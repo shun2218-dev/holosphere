@@ -5,7 +5,6 @@ import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
-import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
@@ -38,7 +37,6 @@ import { branchPath } from '@/domain/branch/branch-param';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
-import { buildDevotionTrend } from '@/domain/talent/devotion';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
@@ -217,37 +215,6 @@ async function GrowthContent({
         <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
       </div>
     </>
-  );
-}
-
-async function DevotionMeterContent({
-  talentId,
-  dict,
-  locale,
-}: {
-  talentId: string;
-  dict: Dictionary;
-  locale: Locale;
-}) {
-  const [devotion, growth] = await Promise.all([
-    getDevotionIndex(talentId),
-    getTalentGrowth(talentId),
-  ]);
-  // Devotion trend reuses the already-loaded growth series (no extra history read):
-  // combined likes-and-comments density per day, derived on the server, null-safe.
-  const devotionTrend = buildDevotionTrend(growth);
-  return (
-    <DevotionMeter
-      warmth={devotion.warmth}
-      conversation={devotion.conversation}
-      warmthSampleSize={devotion.warmthSampleSize}
-      conversationSampleSize={devotion.conversationSampleSize}
-      videoCount={devotion.videoCount}
-      trend={devotionTrend}
-      computedAt={devotion.computedAt}
-      labels={dict.devotion}
-      locale={locale}
-    />
   );
 }
 
@@ -552,21 +519,6 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             >
               <Suspense fallback={<CardSkeleton />}>
                 <GrowthContent talentId={talentId} dict={dict} locale={locale} />
-              </Suspense>
-            </DashboardCard>
-
-            {/* Devotion Index (#112) — engagement *density* (likes/views + comments/views),
-              the same scoped data rendered twice: the per-talent aggregate meter with the
-              historical trend, and (when one qualifies) the most-loved single upload. Both
-              null-safe — a hidden count omits its texture, never a fabricated 0%. */}
-            <DashboardCard
-              padding="sm"
-              className="lg:col-span-2"
-              heading={t.devotionHeading}
-              sub={fillTemplate(t.devotionSub, { name: talent.name })}
-            >
-              <Suspense fallback={<CardSkeleton />}>
-                <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
               </Suspense>
             </DashboardCard>
 

@@ -126,7 +126,9 @@ function recordFromMilestone(
   let fallbackTitle = m.label;
   if (m.kind === MOST_VIEWED) {
     value =
-      m.value == null ? '—' : fillTemplate(labels.views, { count: formatCompact(m.value, locale) });
+      m.value == null
+        ? labels.noValue
+        : fillTemplate(labels.views, { count: formatCompact(m.value, locale) });
     note = labels.mostViewedNote;
     fallbackTitle = labels.mostViewedTitle;
   } else if (m.kind === NTH_GAME && m.value != null) {

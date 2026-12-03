@@ -108,7 +108,11 @@ export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsList
               type="button"
               aria-pressed={pressed}
               data-testid={`moments-filter-${f}`}
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f);
+                // Each filter starts on its first rows again.
+                setExpanded(false);
+              }}
               className={cn(
                 'h-11 rounded px-3.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:px-4 sm:text-sm',
                 pressed ? 'bg-white text-page' : 'bg-white/10 text-white hover:bg-white/15',
@@ -121,7 +125,7 @@ export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsList
       </div>
 
       {visible.length === 0 ? (
-        <p className="mt-4 text-sm text-muted" data-testid="moments-filter-empty">
+        <p role="status" className="mt-4 text-sm text-muted" data-testid="moments-filter-empty">
           {fillTemplate(labels.emptyFilter, { kind: labels.filters[filter] })}
         </p>
       ) : (

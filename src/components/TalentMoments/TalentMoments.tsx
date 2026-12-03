@@ -25,9 +25,13 @@ export interface TalentMomentsProps {
 function formatDate(iso: string, locale: Locale): string | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric' }).format(
-    date,
-  );
+  // Japan time, so a day never moves with the server's zone (hololive's audience is mostly in Japan).
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'Asia/Tokyo',
+  }).format(date);
 }
 
 function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale): MomentRow {
@@ -50,7 +54,10 @@ function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale
 export function TalentMoments({ moments, labels, locale, initialFilter }: TalentMomentsProps) {
   return (
     <section id="moments" aria-labelledby="moments-heading" data-testid="talent-moments">
-      <h2 id="moments-heading" className="text-[28px] font-light">
+      <h2
+        id="moments-heading"
+        className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
+      >
         {labels.heading}
       </h2>
       <p className="mt-1.5 text-[13px] text-muted sm:mt-2 sm:text-sm">{labels.note}</p>
