@@ -291,6 +291,27 @@ performs — and the page reads that row. **The lesson generalizes:** scoping fi
 that are large because they cover everyone; only precomputation fixes reads that grow
 because the underlying table does.
 
+What a point in that series means (#393). The history has a row only when a count changed,
+and a video can be read for the first time partway through the window, so the job gives
+`buildGrowthSeries` three more inputs:
+
+- **Each video's publish time** (`streams.started_at`). A video's first count is also used
+  on the days before its first reading, back to its publish day. An old video read late
+  (ingest resumed, catch-up, or its oldest rows cut by the 200-row-per-video cap) therefore
+  adds no "views gained"; a video published inside the window adds its first count on its
+  publish day, because all of those views came after it went up.
+- **The days the sweep ran**: UTC days with any `video_stats_history` row in the last 120
+  days, roster-wide. A full sweep reads ~90k videos and some always change, so a day with
+  no row at all is a day it did not run. Each such day from the talent's first reading on
+  is a point, so a quiet talent measured daily is not 記録なし; a day the sweep did not run
+  (2026-10-25 → 11-29) still has no point and stays 記録なし. A sweep that stopped partway
+  still counts as a run.
+- **When their videos were last measured**: `max(video_stats.fetched_at)` over their videos,
+  stored as `measuredAt`. The page's 「再生数は…に更新」 uses it, falling back to the latest
+  change (`latestCapturedAt`) for rows written before #393.
+
+The music boards call the same builder without these inputs and are unchanged.
+
 Still reading the whole table, deliberately: `/tags/{tag}` and `/talents?view=collab` (the
 orbit graph) at request time, and `/branches/{branch}`, which is prerendered, when it is
 built or refreshed. Those are their own problem, not this one.

@@ -230,6 +230,12 @@ const PREDICTION_HISTORY_ROWS = 16;
  * what is active now.
  */
 const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
+/**
+ * How far back (days) the job looks for the days the metrics sweep ran (#393), for the growth
+ * series' measured days. Covers the series' 90-day window, the 7-day velocity look-back before it
+ * and slack; a day further back only keeps the points it already has.
+ */
+const SWEEP_DAYS_LOOKBACK = 120;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
 /**
@@ -592,7 +598,11 @@ type RawReplayRow = {
   like_count: string | null;
   comment_count: string | null;
   title: string;
+  started_at: Date | string;
 };
+
+/** One hosted video's history, plus when it went up (`streams.started_at`) for the growth series. */
+type TalentHistoryVideo = ReplayVideo & { publishedAt: string };
 
 /**
  * Fetch one talent's hosted videos' recent history (≤ {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows per
@@ -610,10 +620,10 @@ type RawReplayRow = {
  * are NULL-safe). Rows arrive grouped by `video_id` (ORDER BY `video_id, captured_at`), so
  * consecutive rows fold into one video's ascending sample list.
  */
-async function fetchTalentHistory(db: Db, talentId: string): Promise<ReplayVideo[]> {
+async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHistoryVideo[]> {
   const result = await db.execute<RawReplayRow>(sql`
     WITH videos AS (
-      SELECT id, title FROM streams WHERE host_id = ${talentId}
+      SELECT id, title, started_at FROM streams WHERE host_id = ${talentId}
     ),
     ranked AS (
       SELECT
@@ -622,18 +632,25 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<ReplayVideo
       FROM video_stats_history h
       JOIN videos v ON v.id = h.video_id
     )
-    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title
+    SELECT
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
+      v.started_at
     FROM ranked r
     JOIN videos v ON v.id = r.video_id
     WHERE r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO}
     ORDER BY r.video_id, r.captured_at ASC
   `);
 
-  const byVideo = new Map<string, ReplayVideo & { samples: VelocitySample[] }>();
+  const byVideo = new Map<string, TalentHistoryVideo & { samples: VelocitySample[] }>();
   for (const row of result.rows) {
     let video = byVideo.get(row.video_id);
     if (!video) {
-      video = { videoId: row.video_id, title: row.title, samples: [] };
+      video = {
+        videoId: row.video_id,
+        title: row.title,
+        publishedAt: new Date(row.started_at).toISOString(),
+        samples: [],
+      };
       byVideo.set(row.video_id, video);
     }
     video.samples.push({
@@ -662,6 +679,47 @@ function growthSamplesOf(videos: readonly ReplayVideo[]): GrowthSample[] {
       commentCount: sample.commentCount,
     })),
   );
+}
+
+/**
+ * The UTC days (`YYYY-MM-DD`) in the last {@link SWEEP_DAYS_LOOKBACK} days on which the metrics
+ * sweep ran (#393): days with at least one `video_stats_history` row for any video. The sweep
+ * writes a row only when a count changed, so one talent's rows cannot say whether a quiet day was
+ * measured; but a sweep reads the whole catalogue (~90k videos), and some of them change every
+ * time it runs, so a day without a single row is a day it did not run (e.g. 2026-10-25 → 11-29,
+ * when the scheduled sweep had no runs). It cannot tell a sweep stopped partway from a full one.
+ *
+ * Read once per run. `captured_at` is not indexed on its own, so this scans the table, like the
+ * boards' `active` CTEs; the result is at most {@link SWEEP_DAYS_LOOKBACK} short strings.
+ */
+async function fetchSweepDays(db: Db): Promise<string[]> {
+  const result = await db.execute<{ day: string }>(sql`
+    SELECT DISTINCT to_char(captured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+    FROM video_stats_history
+    WHERE captured_at >= now() - (${SWEEP_DAYS_LOOKBACK}::int * interval '1 day')
+  `);
+  return result.rows.map((row) => row.day);
+}
+
+/**
+ * When each talent's hosted videos were last measured: `max(video_stats.fetched_at)` per host
+ * (#393). Every sweep stamps `fetched_at` on the videos it read, changed or not, so this is the
+ * talent page's "views updated" date — the latest history row is only the latest *change*.
+ */
+async function fetchMeasuredAtByTalent(db: Db): Promise<Map<string, string>> {
+  const result = await db.execute<{ host_id: string; measured_at: Date | string | null }>(sql`
+    SELECT s.host_id, max(vs.fetched_at) AS measured_at
+    FROM video_stats vs
+    JOIN streams s ON s.id = vs.video_id
+    GROUP BY s.host_id
+  `);
+  const byTalent = new Map<string, string>();
+  for (const row of result.rows) {
+    if (row.measured_at !== null) {
+      byTalent.set(row.host_id, new Date(row.measured_at).toISOString());
+    }
+  }
+  return byTalent;
 }
 
 /**
@@ -1150,6 +1208,13 @@ async function main(): Promise<void> {
     // Both UPSERT on the `talent_id` PK, per talent (not one statement) so one rejected rollup never
     // abandons the rest, and idempotent on re-run. The per-video row cap is the job's DB concern;
     // the engines stay pure (`_replay.ts`, `src/domain/talent/growth.ts`).
+    //
+    // The growth series also gets (#393): each video's publish time, so a video read for the first
+    // time partway through (late ingest, catch-up, the per-video row cap) adds no jump while a new
+    // video still counts from zero; the days the sweep ran, so a quiet but measured day is a
+    // reading rather than a gap; and when the talent's videos were last measured.
+    const sweepDays = await fetchSweepDays(db);
+    const measuredAtByTalent = await fetchMeasuredAtByTalent(db);
     for (const talentId of latinLangById.keys()) {
       try {
         const history = await fetchTalentHistory(db, talentId);
@@ -1166,7 +1231,11 @@ async function main(): Promise<void> {
           counts.replayWritten += 1;
         }
 
-        const series = buildGrowthSeries(growthSamplesOf(history));
+        const series = buildGrowthSeries(growthSamplesOf(history), {
+          publishedAt: new Map(history.map((video) => [video.videoId, video.publishedAt])),
+          sweepDays,
+          measuredAt: measuredAtByTalent.get(talentId) ?? null,
+        });
         if (series.hasData) {
           await db
             .insert(talentGrowth)
