@@ -1,0 +1,163 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, userEvent, within } from 'storybook/test';
+
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { TALENTS } from '@/data/hololive';
+import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { SUISEI_MOMENTS } from './fixtures';
+import { TalentMoments } from './TalentMoments';
+
+/** As on the talent page: 星街すいせい's colours. */
+const suisei = talentTheme(TALENTS.find((t) => t.nameJp === '星街すいせい')?.color ?? '');
+
+const meta = {
+  title: 'Talent/TalentMoments',
+  component: TalentMoments,
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
+  args: { moments: SUISEI_MOMENTS, labels: ja.talentMoments, locale: 'ja' as const },
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={suisei}>
+        <div className="min-h-screen">
+          <PageContainer gap="md">
+            <Story />
+          </PageContainer>
+        </div>
+      </TalentTheme>
+    ),
+  ],
+} satisfies Meta<typeof TalentMoments>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Populated: eight moments, the first six shown, then 「すべて見る（8件）」. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(6);
+    const showAll = canvas.getByTestId('moments-show-all');
+    await expect(showAll).toHaveTextContent('すべて見る（8件）');
+    await userEvent.click(showAll);
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
+    await expect(canvas.getByTestId('moment-spike:stellar').querySelector('a')).toHaveFocus();
+  },
+};
+
+/** On the narrowest phone: the number moves under the title; no sideways scroll. */
+export const PopulatedOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const section = within(canvasElement).getByTestId('talent-moments');
+    await expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
+  },
+};
+
+/** The same rows in English. */
+export const English: Story = {
+  args: {
+    labels: en.talentMoments,
+    locale: 'en',
+    moments: SUISEI_MOMENTS.map((m) => ({
+      ...m,
+      value: m.value.replace(/^1日([\d,]+)コメント$/, '$1 comments a day'),
+      note: '',
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Videos that took off',
+    );
+    await expect(canvas.getByRole('button', { name: 'MVs & songs' })).toBeInTheDocument();
+  },
+};
+
+/** Empty: one line, no chips. */
+export const Empty: Story = {
+  args: { moments: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-moments-empty')).toHaveTextContent(
+      ja.talentMoments.empty,
+    );
+    await expect(canvas.queryByRole('group')).toBeNull();
+  },
+};
+
+/** One moment: no 「すべて見る」. */
+export const OneItem: Story = {
+  args: { moments: SUISEI_MOMENTS.slice(0, 1) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.queryByTestId('moments-show-all')).toBeNull();
+  },
+};
+
+const LONG =
+  '【歌枠リレー】みんなで歌う！ホロライブ夏祭りスペシャル2026〜朝まで止まらないメドレー耐久〜 #ホロ夏祭り #星街すいせい #歌枠';
+
+/** Long titles and a long unbroken word wrap inside the row, on a phone too. */
+export const LongTitles: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    moments: [
+      { ...SUISEI_MOMENTS[0], title: LONG },
+      {
+        ...SUISEI_MOMENTS[1],
+        title: 'Supercalifragilisticexpialidocious_Stellar_Stellar_Official_Music_Video_2026',
+      },
+      { ...SUISEI_MOMENTS[4], value: '12,345,678,901回' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const section = within(canvasElement).getByTestId('talent-moments');
+    await expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
+  },
+};
+
+const emptyFilterPlay =
+  (name: string): Story['play'] =>
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name }));
+    await expect(canvas.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByTestId('moments-filter-empty')).toHaveTextContent(
+      `「${name}」は、まだありません。`,
+    );
+  };
+
+/** MV・歌 with nothing: only streams and records. */
+export const NoMusic: Story = {
+  args: { moments: SUISEI_MOMENTS.filter((m) => m.kind !== 'music') },
+  play: emptyFilterPlay('MV・歌'),
+};
+
+/** 配信 with nothing: only songs and records. */
+export const NoStreams: Story = {
+  args: { moments: SUISEI_MOMENTS.filter((m) => m.kind !== 'stream') },
+  play: emptyFilterPlay('配信'),
+};
+
+/** 記録 with nothing: only comment spikes. */
+export const NoRecords: Story = {
+  args: { moments: SUISEI_MOMENTS.filter((m) => m.kind !== 'record') },
+  play: emptyFilterPlay('記録'),
+};
+
+/** A row whose record names no video and has no date: a blank picture and —. */
+export const RecordWithoutVideo: Story = {
+  args: {
+    moments: [{ ...SUISEI_MOMENTS[4], videoId: null, date: null, title: 'いちばん見られた動画' }],
+  },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByTestId('moment-record:most_viewed_stream');
+    await expect(row).toHaveTextContent('—・記録');
+    await expect(row.querySelector('a')).toBeNull();
+  },
+};

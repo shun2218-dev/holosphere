@@ -32,7 +32,7 @@ function RowBody({ row }: { row: MomentRow }) {
   return (
     <>
       {row.videoId ? (
-        <VideoArt videoId={row.videoId} shape="wide" size="sm" />
+        <VideoArt videoId={row.videoId} shape="wide" />
       ) : (
         <span aria-hidden="true" className="block aspect-video rounded-lg bg-white/[0.06]" />
       )}
@@ -79,6 +79,9 @@ export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsList
   const [expanded, setExpanded] = useState(false);
   const [focusFirstNew, setFocusFirstNew] = useState(false);
   const firstNewRef = useRef<HTMLElement | null>(null);
+  const keepFirstNew = (el: HTMLElement | null) => {
+    firstNewRef.current = el;
+  };
 
   useEffect(() => {
     if (!focusFirstNew) return;
@@ -133,7 +136,7 @@ export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsList
               >
                 {row.videoId ? (
                   <a
-                    ref={isFirstNew ? (el) => void (firstNewRef.current = el) : undefined}
+                    ref={isFirstNew ? keepFirstNew : undefined}
                     href={`https://www.youtube.com/watch?v=${row.videoId}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -146,7 +149,7 @@ export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsList
                   </a>
                 ) : (
                   <div
-                    ref={isFirstNew ? (el) => void (firstNewRef.current = el) : undefined}
+                    ref={isFirstNew ? keepFirstNew : undefined}
                     tabIndex={isFirstNew ? -1 : undefined}
                     className={rowClass}
                   >
