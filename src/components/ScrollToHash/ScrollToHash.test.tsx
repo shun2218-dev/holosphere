@@ -1,7 +1,14 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { hashTarget, ScrollToHash, stillWhereTheyLanded } from './ScrollToHash';
+import {
+  atTheSection,
+  hashTarget,
+  type Placement,
+  restoresScroll,
+  ScrollToHash,
+  stillWhereTheyLanded,
+} from './ScrollToHash';
 
 const IDS = ['songs', 'moments', 'collab'];
 
@@ -22,19 +29,60 @@ describe('hashTarget', () => {
   });
 });
 
-describe('stillWhereTheyLanded', () => {
-  it('is true at the top of the page', () => {
-    expect(stillWhereTheyLanded(0, 900, 72)).toBe(true);
+const at = (placement: Partial<Placement>): Placement => ({
+  scrollY: 0,
+  targetTop: 900,
+  padding: 72,
+  viewportHeight: 800,
+  atBottom: false,
+  ...placement,
+});
+
+describe('atTheSection', () => {
+  it('is true with the section at the scroll padding', () => {
+    expect(atTheSection(at({ scrollY: 1200, targetTop: 72 }))).toBe(true);
+    expect(atTheSection(at({ scrollY: 1200, targetTop: 73 }))).toBe(true);
   });
 
-  it("is true where the browser's own jump put the section, under the scroll padding", () => {
-    expect(stillWhereTheyLanded(1200, 72, 72)).toBe(true);
-    expect(stillWhereTheyLanded(1200, 73, 72)).toBe(true);
+  it('is true at the end of a page too short to bring the section that high', () => {
+    expect(atTheSection(at({ scrollY: 600, targetTop: 400, atBottom: true }))).toBe(true);
+  });
+
+  it('is false at the end of the page with the section out of view, or above the line', () => {
+    expect(atTheSection(at({ scrollY: 600, targetTop: 900, atBottom: true }))).toBe(false);
+    expect(atTheSection(at({ scrollY: 600, targetTop: -300, atBottom: true }))).toBe(false);
+  });
+
+  it('is false without the section', () => {
+    expect(atTheSection(at({ scrollY: 600, targetTop: null, atBottom: true }))).toBe(false);
+  });
+});
+
+describe('stillWhereTheyLanded', () => {
+  it('is true at the top of the page', () => {
+    expect(stillWhereTheyLanded(at({ scrollY: 0 }))).toBe(true);
+  });
+
+  it("is true where the browser's own jump put the section", () => {
+    expect(stillWhereTheyLanded(at({ scrollY: 1200, targetTop: 72 }))).toBe(true);
+    expect(stillWhereTheyLanded(at({ scrollY: 600, targetTop: 400, atBottom: true }))).toBe(true);
   });
 
   it('is false anywhere else: the reader has scrolled', () => {
-    expect(stillWhereTheyLanded(400, 500, 72)).toBe(false);
-    expect(stillWhereTheyLanded(400, null, 72)).toBe(false);
+    expect(stillWhereTheyLanded(at({ scrollY: 400, targetTop: 500 }))).toBe(false);
+    expect(stillWhereTheyLanded(at({ scrollY: 400, targetTop: null }))).toBe(false);
+  });
+});
+
+describe('restoresScroll', () => {
+  it('is true for a reload and for back or forward', () => {
+    expect(restoresScroll('reload')).toBe(true);
+    expect(restoresScroll('back_forward')).toBe(true);
+  });
+
+  it('is false for a new visit, or when the browser does not say', () => {
+    expect(restoresScroll('navigate')).toBe(false);
+    expect(restoresScroll(undefined)).toBe(false);
   });
 });
 
@@ -44,6 +92,8 @@ describe('ScrollToHash', () => {
   let reduceMotion: boolean;
   let sectionTop: number;
   const originalRect = Element.prototype.getBoundingClientRect;
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  const originalMatchMedia = window.matchMedia;
 
   const setScrollY = (value: number) =>
     Object.defineProperty(window, 'scrollY', { value, configurable: true });
@@ -69,6 +119,9 @@ describe('ScrollToHash', () => {
   afterEach(() => {
     vi.useRealTimers();
     Element.prototype.getBoundingClientRect = originalRect;
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+    window.matchMedia = originalMatchMedia;
+    vi.restoreAllMocks();
     setScrollY(0);
     window.history.replaceState(null, '', '/');
     document.body.innerHTML = '';
@@ -198,5 +251,65 @@ describe('ScrollToHash', () => {
     render(page(false));
     expect(scrolledElements).toHaveLength(1);
     expect(outside.contains(scrolledElements[0] ?? null)).toBe(false);
+  });
+
+  const arrivedBy = (type: string) =>
+    vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockReturnValue([{ type } as unknown as PerformanceEntry]);
+
+  it('does nothing after a reload or back/forward: the browser restores the place', () => {
+    for (const type of ['reload', 'back_forward']) {
+      arrivedBy(type);
+      window.history.replaceState(null, '', '/#moments');
+      const { unmount } = render(page(false));
+      vi.advanceTimersByTime(10_000);
+      unmount();
+    }
+    expect(scrolled).toEqual([]);
+  });
+
+  it('still goes on a new visit', () => {
+    arrivedBy('navigate');
+    window.history.replaceState(null, '', '/#moments');
+    render(page(false));
+    expect(scrolled).toHaveLength(1);
+  });
+
+  it('leaves the window alone if it moved while waiting, with no input to say so', async () => {
+    window.history.replaceState(null, '', '/#moments');
+    const { rerender } = render(page(true));
+    // The browser puts back an earlier place: no wheel, touch or key.
+    setScrollY(300);
+    rerender(page(false));
+    await act(async () => {});
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('still goes if the window moved to the section itself while waiting', async () => {
+    window.history.replaceState(null, '', '/#moments');
+    const { rerender } = render(page(true));
+    setScrollY(1200);
+    sectionTop = 0;
+    rerender(page(false));
+    await act(async () => {});
+    expect(scrolled.map((s) => s.id)).toEqual(['moments']);
+  });
+
+  it('scrolls only once when it is given a new array of the same ids', () => {
+    window.history.replaceState(null, '', '/#moments');
+    const withIds = (ids: string[]) => (
+      <>
+        <section id="moments" />
+        <ScrollToHash ids={ids} />
+      </>
+    );
+    const { rerender } = render(withIds([...IDS]));
+    expect(scrolled).toHaveLength(1);
+    // The page renders again with an equal, new array.
+    rerender(withIds([...IDS]));
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toHaveLength(1);
   });
 });
