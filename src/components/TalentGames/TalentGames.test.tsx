@@ -27,7 +27,7 @@ describe('<TalentGames />', () => {
       'Apex Legends68本',
       'Minecraft68本',
     ]);
-    expect(screen.getByRole('link', { name: 'テトリス99' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^テトリス99\s*87本$/ })).toHaveAttribute(
       'href',
       tagPath('ja', 'テトリス99'),
     );

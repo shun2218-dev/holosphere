@@ -40,27 +40,34 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const links = within(canvasElement).getAllByRole('link');
+    // Each link is the name and its count.
     await expect(links.map((link) => link.textContent)).toEqual([
-      'テトリス99',
-      'Minecraft',
-      '公式',
-      'MUSIC SPACE',
-      'Apex Legends',
-      'Mario Kart 8 Deluxe',
+      'テトリス9987本',
+      'Minecraft68本',
+      '公式52本',
+      'MUSIC SPACE51本',
+      'Apex Legends32本',
+      'Mario Kart 8 Deluxe26本',
     ]);
     await expect(links[0]).toHaveAttribute('href', tagPath('ja', 'テトリス99'));
   },
 };
 
-/** On a phone, each count stays on the line of its link. */
+/**
+ * On a phone, each count stays on the line of its name, and every link is at least
+ * 44px each way, even 「公式」.
+ */
 export const PopulatedOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
-    for (const item of within(canvasElement).getAllByRole('listitem')) {
-      const [link, count] = [item.firstElementChild, item.lastElementChild] as HTMLElement[];
-      const linkBox = link.getBoundingClientRect();
+    for (const link of within(canvasElement).getAllByRole('link')) {
+      const [name, count] = [link.firstElementChild, link.lastElementChild] as HTMLElement[];
+      const nameBox = name.getBoundingClientRect();
       const countBox = count.getBoundingClientRect();
-      await expect(countBox.left).toBeGreaterThanOrEqual(linkBox.right);
+      await expect(countBox.left).toBeGreaterThanOrEqual(nameBox.right);
+      const box = link.getBoundingClientRect();
+      await expect(box.height).toBeGreaterThanOrEqual(44);
+      await expect(box.width).toBeGreaterThanOrEqual(44);
     }
   },
 };

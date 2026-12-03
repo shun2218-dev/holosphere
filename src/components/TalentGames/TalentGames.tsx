@@ -24,8 +24,7 @@ export interface TalentGamesProps {
 
 /**
  * The games and topics in a talent's own videos (#388): each one a text link to its
- * tag page, with how many videos. A link and its count never break apart. Most
- * first. Renders nothing when there are none, so the page can leave the section out.
+ * tag page, with how many videos, in the same link. Most first. Renders nothing when there are none, so the page can leave the section out.
  */
 export function TalentGames({ games, headingId, labels, locale, className }: TalentGamesProps) {
   if (games.length === 0) return null;
@@ -39,25 +38,27 @@ export function TalentGames({ games, headingId, labels, locale, className }: Tal
       </h2>
       <ul className="mt-1 flex flex-wrap gap-x-[18px] text-[15px] lg:mt-2 lg:gap-x-6 lg:text-[17px]">
         {sorted.map((game) => (
-          // The count stays beside its link. Only a tag too long for the line breaks, inside itself.
-          <li key={game.tag} className="flex min-w-0 max-w-full items-center">
+          <li key={game.tag} className="flex min-w-0 max-w-full">
+            {/* The name and its count are one link, at least 44px each way to touch.
+              The count never leaves its name; only a name too long for the line breaks,
+              inside itself. */}
             <Link
               href={tagPath(locale, game.tag)}
               data-testid={`top-game-${game.tag}`}
-              // 44px tall, to touch.
               className={cn(
-                'inline-flex min-h-11 min-w-0 items-center underline decoration-1 underline-offset-4 [overflow-wrap:anywhere]',
-                'transition-colors hover:text-accent motion-reduce:transition-none',
+                'group inline-flex min-h-11 min-w-11 max-w-full items-center gap-1 lg:gap-1.5',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus',
               )}
             >
-              {game.tag}
+              <span className="min-w-0 underline decoration-1 underline-offset-4 transition-colors [overflow-wrap:anywhere] group-hover:text-accent motion-reduce:transition-none">
+                {game.tag}
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-[13px] text-muted tabular-nums lg:text-sm">
+                {game.count === 1
+                  ? fillTemplate(labels.countOne, { count: number.format(game.count) })
+                  : fillTemplate(labels.countOther, { count: number.format(game.count) })}
+              </span>
             </Link>
-            <span className="ml-1 shrink-0 whitespace-nowrap text-[13px] text-muted tabular-nums lg:ml-1.5 lg:text-sm">
-              {game.count === 1
-                ? fillTemplate(labels.countOne, { count: number.format(game.count) })
-                : fillTemplate(labels.countOther, { count: number.format(game.count) })}
-            </span>
           </li>
         ))}
       </ul>

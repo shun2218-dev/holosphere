@@ -55,8 +55,25 @@ test.describe('Talent Detail — the frame (#385)', () => {
       'href',
       '/en/talents/marine',
     );
-    // The content mix, the word cloud and the stacked chart are gone.
+    // The content mix, the word cloud, the stacked chart and the old collaborators card
+    // are gone. The mix and the old card had no test id, so their headings stand in.
     await expect(page.getByTestId('word-cloud')).toHaveCount(0);
+    await expect(page.getByTestId('category-trends')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Content mix' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Activity over time' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Frequent collaborators' })).toHaveCount(0);
+    // No boxed cards in these sections.
+    for (const id of ['recent', 'direction', 'games', 'collab']) {
+      await expect(page.locator(`section#${id} article`)).toHaveCount(0);
+    }
+    // Each section is named by its heading.
+    await expect(page.getByRole('region', { name: 'Recent videos' })).toHaveAttribute(
+      'id',
+      'recent',
+    );
+    await expect(
+      page.getByRole('region', { name: 'Talents they stream with most' }),
+    ).toHaveAttribute('id', 'collab');
 
     // Scrolled down, the table of contents stays at the top of the window.
     await page.mouse.wheel(0, 3000);

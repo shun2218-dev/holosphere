@@ -34,6 +34,7 @@ const renderJa = (videos: RecentVideoItem[], props: Partial<RecentVideosProps> =
       labels={ja.talent.recentVideos}
       categoryLabels={ja.categoryTrends.chart.categories}
       locale="ja"
+      today="2026-12-03"
       {...props}
     />,
   );
@@ -60,14 +61,30 @@ describe('<RecentVideos />', () => {
     );
   });
 
-  it('adds the year only to videos from before the newest one’s year', () => {
-    renderJa([
-      video({ id: 'new', startedAt: '2026-01-02T03:00:00.000Z' }),
-      video({ id: 'old', startedAt: '2025-12-30T03:00:00.000Z' }),
-    ]);
+  it('adds the year only to videos from before this year in Japan', () => {
+    renderJa(
+      [
+        video({ id: 'new', startedAt: '2026-01-02T03:00:00.000Z' }),
+        // 1 January in Japan, still 31 December in UTC.
+        video({ id: 'new-year', startedAt: '2025-12-31T16:00:00.000Z' }),
+        video({ id: 'old', startedAt: '2025-12-30T03:00:00.000Z' }),
+      ],
+      { today: '2026-01-05' },
+    );
     expect(screen.getByTestId('recent-video-new')).toHaveTextContent('1月2日');
     expect(screen.getByTestId('recent-video-new')).not.toHaveTextContent('2026年');
+    expect(screen.getByTestId('recent-video-new-year')).toHaveTextContent('・1月1日・');
     expect(screen.getByTestId('recent-video-old')).toHaveTextContent('2025年12月30日');
+  });
+
+  it('dates every video with its year when none is from this year', () => {
+    // Someone who hasn't posted for a while: their newest video is from 2024.
+    renderJa([
+      video({ id: 'a', startedAt: '2024-03-04T03:00:00.000Z' }),
+      video({ id: 'b', startedAt: '2024-02-01T03:00:00.000Z' }),
+    ]);
+    expect(screen.getByTestId('recent-video-a')).toHaveTextContent('2024年3月4日');
+    expect(screen.getByTestId('recent-video-b')).toHaveTextContent('2024年2月1日');
   });
 
   it('leaves out a length that isn’t known', () => {
@@ -90,6 +107,7 @@ describe('<RecentVideos />', () => {
         labels={en.talent.recentVideos}
         categoryLabels={en.categoryTrends.chart.categories}
         locale="en"
+        today="2026-12-03"
       />,
     );
     expect(screen.getByTestId('recent-video-abc123').lastElementChild).toHaveTextContent(

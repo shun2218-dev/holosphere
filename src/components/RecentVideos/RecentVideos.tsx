@@ -39,6 +39,8 @@ export interface RecentVideosProps {
   /** The name of each kind, in the page's language. */
   categoryLabels: Record<StreamCategory, string>;
   locale: Locale;
+  /** Today in Japan, `YYYY-MM-DD` (`japanToday`): a video from another year shows its year. */
+  today: string;
   className?: string;
 }
 
@@ -56,14 +58,13 @@ function yearOf(iso: string): string {
 }
 
 /**
- * Month and day. The year too when it isn't the newest video's year, so an old
- * video never looks recent. Compared with the newest video, not today, so the
- * cached page doesn't change at New Year.
+ * Month and day. The year too when it isn't this year in Japan, so a video from
+ * an earlier year never looks recent.
  */
-function formatDate(iso: string, newestYear: string | null, locale: Locale): string {
+function formatDate(iso: string, thisYear: string, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  const withYear = yearOf(iso) !== newestYear;
+  const withYear = yearOf(iso) !== thisYear;
   return new Intl.DateTimeFormat(locale, {
     year: withYear ? 'numeric' : undefined,
     month: locale === 'ja' ? 'long' : 'short',
@@ -78,11 +79,11 @@ export function RecentVideos({
   labels,
   categoryLabels,
   locale,
+  today,
   className,
 }: RecentVideosProps) {
   const shown = videos.slice(0, SHOWN);
-  const newest = shown[0] && !Number.isNaN(Date.parse(shown[0].startedAt)) ? shown[0] : null;
-  const newestYear = newest ? yearOf(newest.startedAt) : null;
+  const thisYear = today.slice(0, 4);
 
   return (
     <div className={className} data-testid="recent-videos-section">
@@ -104,7 +105,7 @@ export function RecentVideos({
           {shown.map((video, index) => {
             const meta = [
               categoryLabels[primaryCategory(video)],
-              formatDate(video.startedAt, newestYear, locale),
+              formatDate(video.startedAt, thisYear, locale),
               video.durationMin > 0 ? formatDuration(video.durationMin, locale) : null,
             ].filter((part): part is string => part !== null);
             return (

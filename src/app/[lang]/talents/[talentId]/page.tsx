@@ -275,14 +275,28 @@ export default function TalentAnalyticsPage({ params }: PageParams) {
 }
 
 /**
- * One section of the main column, with the id the table of contents links to. The
- * sticky table of contents is kept clear by the page's `scroll-padding-top` (set in
- * `globals.css` while the table of contents is on the page), which also covers
- * focus moving behind it.
+ * One section of the main column, with the id the table of contents links to and
+ * named by its heading (`labelledBy`, the heading's id). The sticky table of
+ * contents is kept clear by the page's `scroll-padding-top` (set in `globals.css`
+ * while the table of contents is on the page), which also covers focus moving
+ * behind it.
  */
-function PageSection({ id, children }: { id: TalentSectionId; children: ReactNode }) {
+function PageSection({
+  id,
+  labelledBy,
+  children,
+}: {
+  id: TalentSectionId;
+  labelledBy: string;
+  children: ReactNode;
+}) {
   return (
-    <section id={id} data-testid={`talent-section-${id}`} className="flex flex-col gap-8">
+    <section
+      id={id}
+      aria-labelledby={labelledBy}
+      data-testid={`talent-section-${id}`}
+      className="flex flex-col gap-8"
+    >
       {children}
     </section>
   );
@@ -344,7 +358,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // time (#309).
   await connection();
   // Nothing to look forward to for someone who graduated or ended their activities.
-  const next = ENDED_IDS.has(talentId) ? null : nextCelebration(talent, japanToday(new Date()));
+  const today = japanToday(new Date());
+  const next = ENDED_IDS.has(talentId) ? null : nextCelebration(talent, today);
 
   // Times, written as the date in Japan, like the home page's.
   const dateOf = (iso: string) =>
@@ -524,7 +539,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
           <div className="flex min-w-0 flex-1 flex-col gap-16 lg:gap-20">
             {shows.has('songs') ? (
-              <PageSection id="songs">
+              // Both lists are headed; the first one shown names the section.
+              <PageSection
+                id="songs"
+                labelledBy={music.top.length > 0 ? 'top-songs' : 'recent-originals'}
+              >
                 <div className="flex flex-col gap-12">
                   <TalentSongs
                     id="top-songs"
@@ -553,7 +572,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               videos. Shown when they have their own videos, with a one-line empty
               state until the growth rollup has points. */}
             {shows.has('views') ? (
-              <PageSection id="views">
+              <PageSection id="views" labelledBy="views-heading">
                 <Suspense fallback={<CardSkeleton />}>
                   <ViewsContent
                     talentId={talentId}
@@ -568,7 +587,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
             {/* 盛り上がった動画 (#387): comment spikes and records in one list, streamed. */}
             {shows.has('moments') ? (
-              <PageSection id="moments">
+              <PageSection id="moments" labelledBy="moments-heading">
                 <Suspense fallback={<CardSkeleton />}>
                   <MomentsContent
                     talentId={talentId}
@@ -582,30 +601,31 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
             {/* Recent videos, games and collaborators (#388): no boxes, like the songs. */}
             {shows.has('recent') ? (
-              <PageSection id="recent">
+              <PageSection id="recent" labelledBy="recent-heading">
                 <RecentVideos
                   videos={recent}
                   headingId="recent-heading"
                   labels={t.recentVideos}
                   categoryLabels={dict.categoryTrends.chart.categories}
                   locale={locale}
+                  today={today}
                 />
               </PageSection>
             ) : null}
 
             {shows.has('direction') ? (
-              <PageSection id="direction">
+              <PageSection id="direction" labelledBy="talent-direction">
                 <TalentDirection
                   direction={direction}
                   locale={locale}
                   labels={t.direction}
-                  monthlyHref={talentViewHref(locale, 'activity')}
+                  activityHref={talentViewHref(locale, 'activity')}
                 />
               </PageSection>
             ) : null}
 
             {shows.has('games') ? (
-              <PageSection id="games">
+              <PageSection id="games" labelledBy="games-heading">
                 <TalentGames
                   games={profile.topGames}
                   headingId="games-heading"
@@ -616,7 +636,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             ) : null}
 
             {shows.has('collab') ? (
-              <PageSection id="collab">
+              <PageSection id="collab" labelledBy="collab-heading">
                 <TalentCollabs
                   collabs={profile.collaborators.map((c) => ({
                     id: c.talentId,

@@ -64,6 +64,7 @@ const meta = {
     labels: ja.talent.recentVideos,
     categoryLabels: ja.categoryTrends.chart.categories,
     locale: 'ja' as const,
+    today: '2026-12-03',
   },
   decorators: [
     (Story) => (
@@ -142,6 +143,21 @@ export const LongTitlesAndLastYear: Story = {
     );
     const list = canvas.getByTestId('recent-videos');
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  },
+};
+
+/** No video this year: every date has its year, so none looks recent. */
+export const NoVideoThisYear: Story = {
+  args: {
+    videos: SIX.slice(0, 3).map((video, index) => ({
+      ...video,
+      startedAt: `2024-0${3 - index}-04T03:00:00.000Z`,
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('recent-video-XZvQ8YB01UM')).toHaveTextContent(
+      '2024年3月4日',
+    );
   },
 };
 

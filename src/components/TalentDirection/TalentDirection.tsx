@@ -13,15 +13,15 @@ export interface TalentDirectionProps {
   direction: Direction | null;
   locale: Locale;
   labels: TalentDirectionLabels;
-  /** Where to see every month: the activity view of `/talents`. Left out when absent. */
-  monthlyHref?: string;
+  /** The activity view of `/talents`, across every talent. Left out when absent. */
+  activityHref?: string;
 }
 
 /**
  * Each kind's share of a talent's own videos in the last year shown, beside their own past.
  * Nobody else's numbers appear. Every chart has its own scale, and says so.
  */
-export function TalentDirection({ direction, locale, labels, monthlyHref }: TalentDirectionProps) {
+export function TalentDirection({ direction, locale, labels, activityHref }: TalentDirectionProps) {
   if (!direction) return null;
   const { years, latestAt, rows, highest } = direction;
   const latestYear = years[years.length - 1];
@@ -144,15 +144,16 @@ export function TalentDirection({ direction, locale, labels, monthlyHref }: Tale
       </div>
       <p className="mt-5 text-pretty text-[13px] text-muted" data-testid="direction-note">
         {[labels.note, hasZero && labels.zero, hasGap && labels.gap].filter(Boolean).join(' ')}
-        {monthlyHref ? (
+        {activityHref ? (
           <>
             {' '}
             <Link
-              href={monthlyHref}
-              data-testid="direction-monthly"
-              className="ml-1 text-ink underline decoration-1 underline-offset-4 hover:text-accent"
+              href={activityHref}
+              data-testid="direction-activity"
+              // 44px tall, to touch.
+              className="ml-1 inline-flex min-h-11 items-center text-ink underline decoration-1 underline-offset-4 hover:text-accent"
             >
-              {labels.monthlyLink}
+              {labels.activityLink}
             </Link>
           </>
         ) : null}

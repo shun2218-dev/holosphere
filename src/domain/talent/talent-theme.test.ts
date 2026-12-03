@@ -60,6 +60,23 @@ describe('talentNameColor', () => {
     );
   });
 
+  // A collaborator's name on another talent's page (#388): every partner on every
+  // talent's page background.
+  it('can be read for every talent on every talent’s page', () => {
+    const failing: string[] = [];
+    for (const partner of TALENTS) {
+      const name = talentNameColor(partner.color);
+      if (!name) throw new Error(`no name colour for ${partner.id}`);
+      for (const host of TALENTS) {
+        const base = talentTheme(host.color)?.base;
+        if (!base) throw new Error(`no theme for ${host.id}`);
+        const ratio = contrastRatio(name, base);
+        if (ratio < 4.5) failing.push(`${partner.id} on ${host.id}: ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(failing).toEqual([]);
+  });
+
   it.each(['', 'red', '#fff', 'url(x)'])('gives no colour for %j', (color) => {
     expect(talentNameColor(color)).toBeNull();
   });
