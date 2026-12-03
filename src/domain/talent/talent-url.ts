@@ -41,18 +41,22 @@ export function musicTalentPath(lang: string, talentId: string): string {
 }
 
 /**
- * Path to the streams two talents were both in (#400), beneath the talent like the
- * music page. Always in the pair's canonical order (`canonicalPair`), whichever way
- * round the ids are given, so a link never needs the redirect.
+ * Path to the streams two talents were both in (#400), beneath the first one like the
+ * music page. In the order given: a talent's page links with itself first.
  */
-export function talentPairPath(lang: string, one: string, other: string): string {
-  const { first, second } = canonicalPair(one, other);
+export function talentPairPath(lang: string, first: string, second: string): string {
   return `${talentPath(lang, first)}/with/${encodeURIComponent(second)}`;
 }
 
+/** The pair's canonical path: the ids in code-unit order, whichever way round they come. */
+export function canonicalTalentPairPath(lang: string, one: string, other: string): string {
+  const { first, second } = canonicalPair(one, other);
+  return talentPairPath(lang, first, second);
+}
+
 /**
- * The pair's list at `query`. Every stream on page 1 is the bare path, so the
- * canonical URL stays short; a filter link leaves the page out, so changing the
+ * The pair's list at `query`, in the pair's order. Every stream on page 1 is the bare
+ * path, so the URL stays short; a filter link leaves the page out, so changing the
  * filter starts again at page 1.
  */
 export function talentPairHref(

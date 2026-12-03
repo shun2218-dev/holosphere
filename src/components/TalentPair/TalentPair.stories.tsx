@@ -4,23 +4,25 @@ import { expect, within } from 'storybook/test';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { buildPairSummary, canonicalPair, type PairStreamFact } from '@/domain/talent/talent-pair';
-import { pairTheme } from '@/domain/talent/talent-theme';
+import {
+  buildPairSummary,
+  PAIR_PAGE_SIZE,
+  type PairHost,
+  type TalentPair as PairOfTalents,
+  type PairStreamFact,
+  pairHostOf,
+  pairPageCount,
+} from '@/domain/talent/talent-pair';
+import { pairNameColors, pairTheme } from '@/domain/talent/talent-theme';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { localizedTalentName } from '@/i18n/talent-name';
 
-import {
-  TalentPair,
-  type TalentPairPerson,
-  type TalentPairProps,
-  type TalentPairRow,
-} from './TalentPair';
+import { TalentPair, type TalentPairPerson, type TalentPairProps } from './TalentPair';
 
-/** Two people of the roster, in the URL's order, as the page builds them. */
-function people(one: string, other: string, locale: Locale = 'ja') {
-  const { first, second } = canonicalPair(one, other);
+/** Two people of the roster, in the URL's order (whose page you came from first). */
+function people(first: string, second: string, locale: Locale = 'ja') {
   const talentOf = (id: string) => {
     const talent = TALENTS.find((t) => t.id === id);
     if (!talent) throw new Error(`${id} isn't in the roster`);
@@ -28,55 +30,112 @@ function people(one: string, other: string, locale: Locale = 'ja') {
   };
   const [a, b] = [talentOf(first), talentOf(second)];
   const theme = pairTheme(a.color, b.color);
-  const person = (talent: typeof a, nameColor: string | undefined): TalentPairPerson => ({
+  const names = pairNameColors(theme, a.color, b.color);
+  const person = (talent: typeof a, nameColor: string | null): TalentPairPerson => ({
     id: talent.id,
     name: localizedTalentName(talent, locale),
     color: talent.color,
-    nameColor: nameColor ?? talent.color,
+    nameColor,
     picture: TALENT_PICTURES.find((p) => p.talentId === talent.id),
   });
   return {
-    first: person(a, theme?.firstAccent),
-    second: person(b, theme?.secondAccent),
+    first: person(a, names.first),
+    second: person(b, names.second),
     theme,
   };
 }
 
 const SUISEI_MIKO = people('hoshimachi-suisei', 'miko');
 
-/** The design's six, with pictures that exist. */
-const ROWS: TalentPairRow[] = [
-  ['qz2vIm2XK5A', '2026-10-20T11:00:00Z', 'first', '【#miComet】ふたりでマイクラ夏祭りの続き', 134],
-  ['5A_RqpENxvg', '2026-09-02T12:00:00Z', 'second', '【みこめっと】久しぶりのオフコラボ雑談', 98],
-  ['X9zw0QF12Kc', '2026-07-12T05:00:00Z', 'others', 'ホロライブ 夏の運動会 2026', 242],
-  ['row-4', '2026-05-30T12:00:00Z', 'first', '【#miComet】クイズで勝負！負けたら罰ゲーム', 111],
-  ['row-5', '2026-03-22T13:00:00Z', 'second', 'すいちゃん誕生日おめでとう配信にゲスト出演', 58],
-  ['row-6', '2026-01-03T10:00:00Z', 'others', '新春 ホロライブ かくし芸大会', 200],
-].map(([id, startedAt, host, title, durationMin]) => ({
+const SUISEI_MIKO_PAIR: PairOfTalents = { first: 'hoshimachi-suisei', second: 'miko' };
+
+/** A stream the two were both in, with what the list shows. */
+interface PairStream extends PairStreamFact {
+  title: string;
+  durationMin: number;
+}
+
+/** The design's six, with pictures that exist: the newest. */
+const DESIGNED: PairStream[] = [
+  [
+    'qz2vIm2XK5A',
+    '2026-10-20T11:00:00Z',
+    'hoshimachi-suisei',
+    '【#miComet】ふたりでマイクラ夏祭りの続き',
+    134,
+  ],
+  ['5A_RqpENxvg', '2026-09-02T12:00:00Z', 'miko', '【みこめっと】久しぶりのオフコラボ雑談', 98],
+  ['X9zw0QF12Kc', '2026-07-12T05:00:00Z', 'fubuki', 'ホロライブ 夏の運動会 2026', 242],
+  [
+    'row-4',
+    '2026-05-30T12:00:00Z',
+    'hoshimachi-suisei',
+    '【#miComet】クイズで勝負！負けたら罰ゲーム',
+    111,
+  ],
+  ['row-5', '2026-03-22T13:00:00Z', 'miko', 'すいちゃん誕生日おめでとう配信にゲスト出演', 58],
+  ['row-6', '2026-01-03T10:00:00Z', 'fubuki', '新春 ホロライブ かくし芸大会', 200],
+].map(([id, startedAt, hostId, title, durationMin]) => ({
   id: id as string,
   startedAt: startedAt as string,
-  host: host as TalentPairRow['host'],
+  hostId: hostId as string,
   title: title as string,
   durationMin: durationMin as number,
 }));
 
-/** 640 streams over 2019–2026, as on the talent page. */
-const SUMMARY = {
-  total: 640,
-  byHost: { first: 231, second: 264, others: 145 },
-  years: [
-    [2019, 30],
-    [2020, 62],
-    [2021, 100],
-    [2022, 84],
-    [2023, 70],
-    [2024, 76],
-    [2025, 58],
-    [2026, 60],
-  ].map(([year, count]) => ({ year, count })),
-  firstAt: '2019-03-10T12:00:00Z',
-  lastAt: '2026-10-20T11:00:00Z',
-};
+/** How many more each year: 640 in all from 2019, as on the talent page. */
+const MORE_BY_YEAR = [
+  [2019, 30],
+  [2020, 62],
+  [2021, 100],
+  [2022, 84],
+  [2023, 90],
+  [2024, 96],
+  [2025, 88],
+  [2026, 84],
+] as const;
+const HOSTS = ['hoshimachi-suisei', 'miko', 'miko', 'hoshimachi-suisei', 'miko', 'fubuki'];
+
+/** Every stream of the stories, newest first: the numbers all come from these. */
+const STREAMS: PairStream[] = [
+  ...DESIGNED,
+  ...MORE_BY_YEAR.flatMap(([year, count]) => {
+    // Spread over the year, from March (from January in 2026, up to just before the
+    // newest designed one).
+    const now = year === 2026;
+    const last = now ? Date.UTC(year, 9, 19, 12) : Date.UTC(year, 11, 28, 12);
+    const firstOf = Date.UTC(year, now ? 0 : 2, now ? 1 : 10, 12);
+    return Array.from({ length: count }, (_, i) => ({
+      id: `${year}-${i}`,
+      startedAt: new Date(last - Math.round(((last - firstOf) * i) / count)).toISOString(),
+      hostId: HOSTS[(year + i) % HOSTS.length],
+      title: `【#miComet】${year}年の配信 その${count - i}`,
+      durationMin: 45 + ((year + i * 37) % 150),
+    }));
+  }).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+];
+
+/** What the page gets for these streams, this pair, filter and page. */
+function view(
+  streams: readonly PairStream[],
+  pair: PairOfTalents,
+  host: PairHost | null = null,
+  page = 1,
+): Pick<TalentPairProps, 'summary' | 'host' | 'filteredCount' | 'page' | 'totalPages' | 'rows'> {
+  const filtered = streams.filter(
+    (stream) => host === null || pairHostOf(stream.hostId, pair) === host,
+  );
+  return {
+    summary: buildPairSummary(streams, pair),
+    host,
+    filteredCount: filtered.length,
+    page,
+    totalPages: pairPageCount(filtered.length),
+    rows: filtered
+      .slice((page - 1) * PAIR_PAGE_SIZE, page * PAIR_PAGE_SIZE)
+      .map(({ hostId, ...row }) => ({ ...row, host: pairHostOf(hostId, pair) })),
+  };
+}
 
 const meta = {
   title: 'Talent/TalentPair',
@@ -85,13 +144,8 @@ const meta = {
   args: {
     first: SUISEI_MIKO.first,
     second: SUISEI_MIKO.second,
-    summary: SUMMARY,
+    ...view(STREAMS, SUISEI_MIKO_PAIR),
     importedThrough: '2026-10-25T10:00:00Z',
-    host: null,
-    filteredCount: 640,
-    page: 1,
-    totalPages: 22,
-    rows: ROWS,
     labels: ja.talent.pair,
     locale: 'ja' as const,
   },
@@ -124,9 +178,9 @@ export const Populated: Story = {
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
     await expect(filter.map((chip) => chip.textContent)).toEqual([
       'すべて640',
-      '星街すいせいの配信231',
-      'さくらみこの配信264',
-      'ほかの人の配信145',
+      '星街すいせいの配信213',
+      'さくらみこの配信318',
+      'ほかの人の配信109',
     ]);
     await expect(filter[0]).toHaveAttribute('aria-current', 'page');
     await expect(filter[2]).toHaveAttribute(
@@ -136,7 +190,7 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('pair-row-qz2vIm2XK5A')).toHaveTextContent(
       '2026年10月20日・星街すいせいの配信【#miComet】ふたりでマイクラ夏祭りの続き',
     );
-    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('もっと見る（634本）');
+    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('もっと見る（610本）');
     await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?page=2#pair-list',
@@ -169,36 +223,22 @@ export const PopulatedOnAPhone: Story = {
 
 /** The second page of one filter: where it is, and the way back. */
 export const SecondPageOfAFilter: Story = {
-  args: {
-    host: 'second',
-    filteredCount: 264,
-    page: 2,
-    totalPages: 9,
-  },
+  args: view(STREAMS, SUISEI_MIKO_PAIR, 'second', 2),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'page');
-    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜36本目（264本中）');
+    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60本目（318本中）');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?host=miko#pair-list',
     );
-    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('もっと見る（228本）');
+    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('もっと見る（258本）');
   },
 };
 
-const ONE: PairStreamFact[] = [
-  { id: 'X9zw0QF12Kc', hostId: 'fubuki', startedAt: '2026-07-12T05:00:00Z' },
-];
-
 /** One stream, on someone else's channel: one year, one filter, no more to show. */
 export const OneItem: Story = {
-  args: {
-    summary: buildPairSummary(ONE, canonicalPair('hoshimachi-suisei', 'miko')),
-    filteredCount: 1,
-    totalPages: 1,
-    rows: [ROWS[2]],
-  },
+  args: view([DESIGNED[2]], SUISEI_MIKO_PAIR),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('1回');
@@ -217,16 +257,15 @@ export const OneItemOnAPhone: Story = {
 
 /** Never in a stream together: what the design says, and both of their pages. */
 export const Empty: Story = {
-  args: {
-    summary: buildPairSummary([], canonicalPair('hoshimachi-suisei', 'miko')),
-    filteredCount: 0,
-    totalPages: 1,
-    rows: [],
-  },
+  args: view([], SUISEI_MIKO_PAIR),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // "None" only as far as the videos go: it says how far that is.
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
-      '2人が一緒に出た配信はまだありません',
+      '取り込んだ動画には、2人が一緒に出た配信はありません',
+    );
+    await expect(canvas.getByTestId('pair-empty-imported')).toHaveTextContent(
+      '動画は2026年10月25日まで取り込み済みです。',
     );
     await expect(canvas.getByTestId('pair-empty-link-miko')).toHaveAttribute(
       'href',
@@ -245,18 +284,18 @@ export const EmptyOnAPhone: Story = {
 
 const LONG_TITLE =
   '【#ホロライブ大運動会2026】全員集合！史上最長の耐久リレーで最後まで走り切るまで終われません！！！ありがとうございましたスペシャルエディション【ホロライブ/星街すいせい/さくらみこ】';
-const LONG_ROWS: TalentPairRow[] = [
-  { ...ROWS[2], title: LONG_TITLE },
-  { ...ROWS[0], title: 'x'.repeat(120), durationMin: 0 },
+const LONG_STREAMS: PairStream[] = [
+  { ...DESIGNED[0], title: 'x'.repeat(120), durationMin: 0 },
+  { ...DESIGNED[2], title: LONG_TITLE },
 ];
 
 /** A very long title, and one that can't break, with no known length. */
 export const LongTitle: Story = {
-  args: { rows: LONG_ROWS },
+  args: view(LONG_STREAMS, SUISEI_MIKO_PAIR),
   play: async ({ canvasElement }) => {
     const rows = within(canvasElement).getByTestId('pair-rows');
     await expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
-    await expect(within(rows).getAllByRole('listitem')[1]).not.toHaveTextContent('分');
+    await expect(within(rows).getByTestId('pair-row-qz2vIm2XK5A')).not.toHaveTextContent('分');
   },
 };
 
@@ -264,6 +303,33 @@ export const LongTitle: Story = {
 export const LongTitleOnAPhone: Story = {
   ...LongTitle,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+const MIKO_SUISEI = people('miko', 'hoshimachi-suisei');
+
+/**
+ * From さくらみこ's page: the same streams with her first — her name, the gradient
+ * from her colour, the way back to her, her filter first.
+ */
+export const FromThePartnersPage: Story = {
+  args: {
+    first: MIKO_SUISEI.first,
+    second: MIKO_SUISEI.second,
+    ...view(STREAMS, { first: 'miko', second: 'hoshimachi-suisei' }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'さくらみこと星街すいせい',
+    );
+    await expect(canvas.getByTestId('pair-back')).toHaveAttribute('href', '/ja/talents/miko');
+    const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
+    await expect(filter[1]).toHaveTextContent('さくらみこの配信318');
+    await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
+      'href',
+      '/ja/talents/miko/with/hoshimachi-suisei?page=2#pair-list',
+    );
+  },
 };
 
 const FAR_APART = people('otonose-kanade', 'nerissa-ravencroft');
@@ -305,7 +371,7 @@ export const English: Story = {
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Hoshimachi SuiseiandSakura Miko',
     );
-    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('Show more (634)');
+    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('Show more (610)');
     await expect(
       canvas.getByText(/From March 2019 to October 2026\. Videos imported/),
     ).toBeVisible();

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { TalentPair, type TalentPairPerson } from '@/components/TalentPair/TalentPair';
@@ -8,13 +8,12 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentPairStreams, getTalents } from '@/db/queries';
 import {
-  isCanonicalPair,
   type TalentPair as Pair,
   parsePairSearchParams,
   type RawPairSearchParams,
 } from '@/domain/talent/talent-pair';
-import { pairTheme } from '@/domain/talent/talent-theme';
-import { talentPairPath } from '@/domain/talent/talent-url';
+import { pairNameColors, pairTheme, talentTheme } from '@/domain/talent/talent-theme';
+import { canonicalTalentPairPath } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -69,10 +68,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: fillTemplate(dict.meta.talentPairTitle, names),
     description: fillTemplate(dict.meta.talentPairDescription, names),
-    // Always the canonical order, so the swapped URL never competes with it.
+    // Both orders are pages, but one of them is canonical (the ids in code-unit
+    // order), so search engines see one page per pair.
     alternates: localeAlternates(
       locale,
-      talentPairPath(locale, found.first.id, found.second.id).slice(`/${locale}`.length),
+      canonicalTalentPairPath(locale, found.first.id, found.second.id).slice(`/${locale}`.length),
     ),
   };
 }
@@ -81,9 +81,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * `/talents/[talentId]/with/[partnerId]` (#400): the streams two talents were both
  * in, linked from the talent page's collaborators.
  *
- * One URL per pair: the ids in code-unit order (`talent-pair.ts`). The swapped URL
- * gets a real 308 from `src/proxy.ts` before rendering; the redirect here is the
- * fallback for any request that reaches the page. An unknown id, or the same id
+ * The URL's first id is whose page you came from (owner, 2026-12-03): their name
+ * first, the gradient from their colour, the way back to them, their filter first.
+ * Either order is a page, with the same streams and numbers from the same cache
+ * entries; the code-unit order is the canonical URL. An unknown id, or the same id
  * twice, is not found.
  */
 export default function TalentPairPage({ params, searchParams }: PageProps) {
@@ -101,7 +102,7 @@ export default function TalentPairPage({ params, searchParams }: PageProps) {
   );
 }
 
-function person(talent: Talent, locale: Locale, nameColor: string): TalentPairPerson {
+function person(talent: Talent, locale: Locale, nameColor: string | null): TalentPairPerson {
   return {
     id: talent.id,
     name: localizedTalentName(talent, locale),
@@ -117,17 +118,6 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
 
   const found = await findPair(talentId, partnerId);
   if (!found) notFound();
-  if (!isCanonicalPair(found.first.id, found.second.id)) {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(rawQuery)) {
-      for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
-        query.append(key, v);
-      }
-    }
-    const search = query.toString();
-    const path = talentPairPath(locale, found.first.id, found.second.id);
-    permanentRedirect(search ? `${path}?${search}` : path);
-  }
 
   const pair: Pair = { first: found.first.id, second: found.second.id };
   const asked = parsePairSearchParams(rawQuery, pair);
@@ -141,13 +131,16 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   const data = empty ? await getTalentPairStreams(pair, null, 1) : firstRead;
   const host = empty ? null : asked.host;
 
+  // Both colours make the gradient. If one can't be used, the page has the first
+  // one's colours (or the site's), and each name is coloured on its own.
   const theme = pairTheme(found.first.color, found.second.color);
+  const names = pairNameColors(theme, found.first.color, found.second.color);
   return (
-    <TalentTheme theme={theme?.page ?? null} gradient={theme}>
+    <TalentTheme theme={theme?.page ?? talentTheme(found.first.color)} gradient={theme}>
       <PageContainer gap="md">
         <TalentPair
-          first={person(found.first, locale, theme?.firstAccent ?? found.first.color)}
-          second={person(found.second, locale, theme?.secondAccent ?? found.second.color)}
+          first={person(found.first, locale, names.first)}
+          second={person(found.second, locale, names.second)}
           summary={data.summary}
           importedThrough={importedThrough}
           host={host}

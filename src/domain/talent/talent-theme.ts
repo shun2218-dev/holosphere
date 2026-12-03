@@ -171,6 +171,19 @@ function lightenUntilAll(color: string, backgrounds: readonly string[], contrast
   return result;
 }
 
+/**
+ * Each name's colour on a page about two talents: from `pairTheme` when both colours
+ * work, else each one on its own (`talentNameColor`). Null is the site's text colour.
+ */
+export function pairNameColors(
+  theme: PairTheme | null,
+  firstColor: string,
+  secondColor: string,
+): { first: string | null; second: string | null } {
+  if (theme) return { first: theme.firstAccent, second: theme.secondAccent };
+  return { first: talentNameColor(firstColor), second: talentNameColor(secondColor) };
+}
+
 /** Null when either colour isn't `#rrggbb`, so the page keeps the site's colours. */
 export function pairTheme(firstColor: string, secondColor: string): PairTheme | null {
   const first = talentTheme(firstColor);

@@ -4,18 +4,18 @@ import type { Stream, Talent } from '../types';
 import {
   buildPairSummary,
   canonicalPair,
-  compareNewestFirst,
-  filterPairStreams,
-  isCanonicalPair,
+  mirrorPairHost,
+  mirrorPairSummary,
   PAIR_PAGE_SIZE,
   type PairStreamFact,
   pairHostOf,
   pairPageCount,
+  pairSummaryFromBuckets,
   parsePairSearchParams,
   sharesStream,
 } from './talent-pair';
 import { buildTalentProfile } from './talent-profile';
-import { talentPairHref, talentPairPath } from './talent-url';
+import { canonicalTalentPairPath, talentPairHref, talentPairPath } from './talent-url';
 
 const talent = (id: string): Talent => ({
   id,
@@ -51,16 +51,15 @@ describe('the pair order', () => {
     expect(canonicalPair('hoshimachi-suisei', 'miko').first).toBe('hoshimachi-suisei');
   });
 
-  it('is canonical only in that order, and never with the same id twice', () => {
-    expect(isCanonicalPair('miko', 'suisei')).toBe(true);
-    expect(isCanonicalPair('suisei', 'miko')).toBe(false);
-    expect(isCanonicalPair('miko', 'miko')).toBe(false);
-  });
-
-  it('builds the same path whichever way round', () => {
-    expect(talentPairPath('ja', 'suisei', 'miko')).toBe('/ja/talents/miko/with/suisei');
+  it('keeps the order it is given in the path, the first one being whose page you came from', () => {
+    expect(talentPairPath('ja', 'suisei', 'miko')).toBe('/ja/talents/suisei/with/miko');
     expect(talentPairPath('ja', 'miko', 'suisei')).toBe('/ja/talents/miko/with/suisei');
     expect(talentPairPath('en', 'a b', 'c/d')).toBe('/en/talents/a%20b/with/c%2Fd');
+  });
+
+  it('names one canonical path whichever way round', () => {
+    expect(canonicalTalentPairPath('ja', 'suisei', 'miko')).toBe('/ja/talents/miko/with/suisei');
+    expect(canonicalTalentPairPath('ja', 'miko', 'suisei')).toBe('/ja/talents/miko/with/suisei');
   });
 });
 
@@ -101,6 +100,46 @@ describe('the counting rule', () => {
         ).toBe(shown);
       }
     }
+  });
+});
+
+describe('pairSummaryFromBuckets', () => {
+  it('adds up the database’s buckets, with the empty years between', () => {
+    expect(
+      pairSummaryFromBuckets([
+        {
+          year: 2021,
+          host: 'first',
+          count: 2,
+          firstAt: '2021-03-01T00:00:00Z',
+          lastAt: '2021-05-01T00:00:00Z',
+        },
+        {
+          year: 2019,
+          host: 'others',
+          count: 1,
+          firstAt: '2019-07-01T00:00:00Z',
+          lastAt: '2019-07-01T00:00:00Z',
+        },
+        {
+          year: 2021,
+          host: 'second',
+          count: 3,
+          firstAt: '2021-01-01T00:00:00Z',
+          lastAt: '2021-12-01T00:00:00Z',
+        },
+      ]),
+    ).toEqual({
+      total: 6,
+      byHost: { first: 2, second: 3, others: 1 },
+      years: [
+        { year: 2019, count: 1 },
+        { year: 2020, count: 0 },
+        { year: 2021, count: 5 },
+      ],
+      firstAt: '2019-07-01T00:00:00Z',
+      lastAt: '2021-12-01T00:00:00Z',
+    });
   });
 });
 
@@ -145,26 +184,25 @@ describe('buildPairSummary', () => {
 });
 
 describe('the list', () => {
-  it('orders newest first, and by id A to Z at the same time', () => {
-    const facts: PairStreamFact[] = [
-      { id: 'a', hostId: 'x', startedAt: '2024-01-01T00:00:00Z' },
-      { id: 'c', hostId: 'x', startedAt: '2025-01-01T00:00:00Z' },
-      { id: 'b', hostId: 'x', startedAt: '2024-01-01T00:00:00Z' },
-    ];
-    expect([...facts].sort(compareNewestFirst).map((f) => f.id)).toEqual(['c', 'a', 'b']);
+  it('knows whose channel a stream was on, and the other way round', () => {
+    expect(pairHostOf('miko', pair)).toBe('first');
+    expect(pairHostOf('suisei', pair)).toBe('second');
+    expect(pairHostOf('fubuki', pair)).toBe('others');
+    expect(mirrorPairHost('first')).toBe('second');
+    expect(mirrorPairHost('second')).toBe('first');
+    expect(mirrorPairHost('others')).toBe('others');
   });
 
-  it('filters by whose channel', () => {
+  it('gives the same numbers the other way round, with first and second swapped', () => {
     const facts: PairStreamFact[] = [
       { id: 'v1', hostId: 'miko', startedAt: '2024-01-01T00:00:00Z' },
-      { id: 'v2', hostId: 'suisei', startedAt: '2024-01-01T00:00:00Z' },
-      { id: 'v3', hostId: 'fubuki', startedAt: '2024-01-01T00:00:00Z' },
+      { id: 'v2', hostId: 'suisei', startedAt: '2024-02-01T00:00:00Z' },
+      { id: 'v3', hostId: 'suisei', startedAt: '2025-01-01T00:00:00Z' },
     ];
-    expect(filterPairStreams(facts, pair, null)).toHaveLength(3);
-    expect(filterPairStreams(facts, pair, 'first').map((f) => f.id)).toEqual(['v1']);
-    expect(filterPairStreams(facts, pair, 'second').map((f) => f.id)).toEqual(['v2']);
-    expect(filterPairStreams(facts, pair, 'others').map((f) => f.id)).toEqual(['v3']);
-    expect(pairHostOf('fubuki', pair)).toBe('others');
+    const swapped = { first: pair.second, second: pair.first };
+    expect(buildPairSummary(facts, swapped)).toEqual(
+      mirrorPairSummary(buildPairSummary(facts, pair)),
+    );
   });
 
   it('has at least one page', () => {
@@ -188,6 +226,13 @@ describe('the URL state', () => {
     for (const page of ['0', '-1', '1.5', 'x', undefined]) {
       expect(parsePairSearchParams({ page }, pair).page).toBe(1);
     }
+  });
+
+  it('keeps the pair’s order in the links, whichever it is', () => {
+    const swapped = { first: 'suisei', second: 'miko' };
+    expect(talentPairHref('ja', swapped, { host: 'first' })).toBe(
+      '/ja/talents/suisei/with/miko?host=suisei',
+    );
   });
 
   it('writes page 1 of every stream as the bare path', () => {

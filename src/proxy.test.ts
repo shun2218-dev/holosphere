@@ -117,26 +117,11 @@ describe('retired /{lang}/music/talents/{id}', () => {
   });
 });
 
-describe('two talents the other way round, /{lang}/talents/{b}/with/{a} (#400)', () => {
-  it('308s to the one order at the HTTP level', () => {
-    const res = proxy(request('/ja/talents/miko/with/hoshimachi-suisei'));
-    expect(res?.status).toBe(308);
-    expect(res?.headers.get('location')).toBe(
-      'http://localhost/ja/talents/hoshimachi-suisei/with/miko',
-    );
-  });
-
-  it('keeps the query string', () => {
-    const res = proxy(request('/en/talents/pekora/with/marine?host=pekora&page=2'));
-    expect(res?.headers.get('location')).toBe(
-      'http://localhost/en/talents/marine/with/pekora?host=pekora&page=2',
-    );
-  });
-
-  it('leaves the canonical order, the same id twice and undecodable ids to the page', () => {
-    expect(proxy(request('/en/talents/marine/with/pekora'))).toBeUndefined();
-    expect(proxy(request('/en/talents/marine/with/marine'))).toBeUndefined();
-    expect(proxy(request('/en/talents/%E0%A4%A/with/marine'))).toBeUndefined();
-    expect(proxy(request('/en/talents/pekora/with/marine/extra'))).toBeUndefined();
+describe('two talents’ page, /{lang}/talents/{a}/with/{b} (#400)', () => {
+  // Either order is a page of its own: the first is whose page you came from.
+  it('passes both orders through, with no redirect', () => {
+    expect(proxy(request('/ja/talents/miko/with/hoshimachi-suisei'))).toBeUndefined();
+    expect(proxy(request('/ja/talents/hoshimachi-suisei/with/miko'))).toBeUndefined();
+    expect(proxy(request('/en/talents/pekora/with/marine?host=pekora&page=2'))).toBeUndefined();
   });
 });

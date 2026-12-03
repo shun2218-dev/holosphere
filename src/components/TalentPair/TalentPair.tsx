@@ -25,8 +25,11 @@ export interface TalentPairPerson {
   name: string;
   /** Their colour (hex): fills the アバター's place when there is no picture. */
   color: string;
-  /** Their name's colour, readable everywhere on the page (`pairTheme`). */
-  nameColor: string;
+  /**
+   * Their name's colour, readable everywhere on the page (`pairNameColors`). Null is
+   * the site's text colour.
+   */
+  nameColor: string | null;
   /** The same picture as on `/talents`. Leave out when they have none. */
   picture?: TalentAvatarProps['picture'];
 }
@@ -104,12 +107,10 @@ export function TalentPair(props: TalentPairProps) {
             to: month.format(new Date(summary.lastAt)),
           })
       : null;
-  const note = [
-    period,
-    props.importedThrough
-      ? fillTemplate(labels.imported, { date: day.format(new Date(props.importedThrough)) })
-      : null,
-  ].filter((line) => line !== null);
+  const imported = props.importedThrough
+    ? fillTemplate(labels.imported, { date: day.format(new Date(props.importedThrough)) })
+    : null;
+  const note = [period, imported].filter((line) => line !== null);
 
   return (
     <div data-testid="talent-pair" className="flex flex-col">
@@ -145,7 +146,13 @@ export function TalentPair(props: TalentPairProps) {
       </header>
 
       {summary.total === 0 ? (
-        <PairEmpty first={first} second={second} labels={labels} locale={locale} />
+        <PairEmpty
+          first={first}
+          second={second}
+          imported={imported}
+          labels={labels}
+          locale={locale}
+        />
       ) : (
         <>
           <PairYears summary={summary} labels={labels} locale={locale} />
@@ -161,7 +168,7 @@ function PersonName({ person, locale }: { person: TalentPairPerson; locale: Loca
     <Link
       href={talentPath(locale, person.id)}
       className={cn(linkFocus, 'decoration-1 underline-offset-8 hover:underline')}
-      style={{ color: person.nameColor }}
+      style={person.nameColor ? { color: person.nameColor } : undefined}
       data-testid={`pair-name-${person.id}`}
     >
       {person.name}
@@ -169,12 +176,14 @@ function PersonName({ person, locale }: { person: TalentPairPerson; locale: Loca
   );
 }
 
+/** "None" is only as far as the import goes, so it says how far that is. */
 function PairEmpty({
   first,
   second,
+  imported,
   labels,
   locale,
-}: Pick<TalentPairProps, 'first' | 'second' | 'labels' | 'locale'>) {
+}: Pick<TalentPairProps, 'first' | 'second' | 'labels' | 'locale'> & { imported: string | null }) {
   return (
     <section
       aria-labelledby="pair-empty-heading"
@@ -187,6 +196,14 @@ function PairEmpty({
       >
         {labels.emptyHeading}
       </h2>
+      {imported ? (
+        <p
+          className="mt-2 text-muted text-xs leading-[1.8] lg:text-[13px]"
+          data-testid="pair-empty-imported"
+        >
+          {imported}
+        </p>
+      ) : null}
       <ul className="mt-3 flex flex-col">
         {[first, second].map((person) => (
           <li key={person.id}>

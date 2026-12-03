@@ -6,6 +6,7 @@ import {
   contrastRatio,
   LIGHTEST_BACKDROP,
   pairGradientStops,
+  pairNameColors,
   pairTheme,
   talentNameColor,
   talentTheme,
@@ -110,6 +111,18 @@ describe('pairTheme', () => {
     ['#ffffff', 'red'],
   ])('gives no theme for %j and %j', (one, other) => {
     expect(pairTheme(one, other)).toBeNull();
+  });
+
+  it("colours each name on its own when one colour doesn't work, never with the raw colour", () => {
+    expect(pairNameColors(pairTheme('#1D3467', 'red'), '#1D3467', 'red')).toEqual({
+      first: talentNameColor('#1D3467'),
+      second: null,
+    });
+    const theme = pairTheme('#FF9CB4', '#50E5F9');
+    expect(pairNameColors(theme, '#FF9CB4', '#50E5F9')).toEqual({
+      first: theme?.firstAccent,
+      second: theme?.secondAccent,
+    });
   });
 
   // Every pair of talents (and the extreme colours), at both ends of the gradient and

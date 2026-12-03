@@ -1,6 +1,20 @@
 import 'server-only';
 
-import { and, arrayOverlaps, asc, desc, eq, inArray, isNotNull, max, or } from 'drizzle-orm';
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  max,
+  min,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -11,15 +25,15 @@ import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import {
-  buildPairSummary,
-  compareNewestFirst,
-  filterPairStreams,
+  canonicalPair,
+  mirrorPairHost,
+  mirrorPairSummary,
   PAIR_PAGE_SIZE,
   type PairHost,
-  type PairStreamFact,
   type PairSummary,
   pairHostOf,
   pairPageCount,
+  pairSummaryFromBuckets,
   type TalentPair,
 } from '@/domain/talent/talent-pair';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
@@ -792,106 +806,152 @@ export interface TalentPairStreams {
   rows: PairStreamRow[];
 }
 
+/** The second talent's participation, for the pair's self-join. */
+const partnerParticipants = alias(streamParticipants, 'partner_participants');
+
 /**
- * Every stream two talents were both in (#400): its id, whose channel and when,
- * newest first.
- *
- * Counted by the talent page's rule: both are in the stream's `stream_participants`,
- * whoever hosted it (`sharesStream`, `buildTalentProfile`'s collaborator count). So
- * the list's total is the 「640回」 the talent page shows for the partner.
- *
- * Bounded by the pair, not the table: each talent's participation ids (the
- * `stream_participants_talent_id_idx` read `getTalentPageData` already does), then
- * three columns of the streams in both. One entry per pair, whatever the URL asks.
- *
- * Tagged like the other per-talent reads: `STREAMS_TAG`, so ingestion's
- * invalidation refreshes it, and both talents' own tags.
+ * Both talents in the stream, by the talent page's rule: both are in its
+ * `stream_participants`, whoever hosted it (`sharesStream`, `buildTalentProfile`'s
+ * collaborator count). So the list's total is the 「640回」 the talent page shows for
+ * the partner. The join is in the database: the first talent's rows (by
+ * `stream_participants_talent_id_idx`), the second's by the primary key, then the stream.
  */
-async function getTalentPairFacts(pair: TalentPair): Promise<PairStreamFact[]> {
+const partnerJoin = (pair: TalentPair) =>
+  and(
+    eq(partnerParticipants.streamId, streamParticipants.streamId),
+    eq(partnerParticipants.talentId, pair.second),
+  );
+
+/** A stream's year in Japan, where hololive streams. Inline SQL: no parameter. */
+const japanYear = sql<number>`extract(year from ${streams.startedAt} at time zone 'Asia/Tokyo')::int`;
+
+/**
+ * The numbers above the list for a pair in code-unit order: the streams both were in,
+ * counted by year (in Japan) and by whose channel, with the oldest and newest of each.
+ * The database groups them, so a few rows come back however many streams there are,
+ * and nothing is read when there are none. One entry per pair, whatever the URL asks.
+ *
+ * Tagged like the other per-talent reads: `STREAMS_TAG`, so ingestion's invalidation
+ * refreshes it, and both talents' own tags.
+ */
+async function getTalentPairSummary(pair: TalentPair): Promise<PairSummary> {
   'use cache';
   cacheLife('hours');
   cacheTag(STREAMS_TAG, talentTag(pair.first), talentTag(pair.second));
 
-  const [firstRows, secondRows] = await Promise.all([
-    db.query.streamParticipants.findMany({
-      where: eq(streamParticipants.talentId, pair.first),
-      columns: { streamId: true },
-    }),
-    db.query.streamParticipants.findMany({
-      where: eq(streamParticipants.talentId, pair.second),
-      columns: { streamId: true },
-    }),
-  ]);
-  const secondIds = new Set(secondRows.map((row) => row.streamId));
-  const sharedIds = [
-    ...new Set(firstRows.map((row) => row.streamId).filter((id) => secondIds.has(id))),
-  ];
-  if (sharedIds.length === 0) return [];
+  const host = sql<PairHost>`case when ${streams.hostId} = ${pair.first} then 'first' when ${streams.hostId} = ${pair.second} then 'second' else 'others' end`;
+  const rows = await db
+    .select({
+      year: japanYear,
+      host,
+      count: sql<number>`count(*)::int`,
+      firstAt: min(streams.startedAt),
+      lastAt: max(streams.startedAt),
+    })
+    .from(streamParticipants)
+    .innerJoin(partnerParticipants, partnerJoin(pair))
+    .innerJoin(streams, eq(streams.id, streamParticipants.streamId))
+    .where(eq(streamParticipants.talentId, pair.first))
+    // By position: the CASE's parameters would differ from the select's, and Postgres
+    // would then not see them as the same expression.
+    .groupBy(sql`1`, sql`2`);
 
-  const rows = await db.query.streams.findMany({
-    where: inArray(streams.id, sharedIds),
-    columns: { id: true, hostId: true, startedAt: true },
-  });
-  return rows
-    .map((row) => ({ id: row.id, hostId: row.hostId, startedAt: row.startedAt.toISOString() }))
-    .sort(compareNewestFirst);
+  return pairSummaryFromBuckets(
+    rows.flatMap((row) =>
+      row.firstAt && row.lastAt
+        ? [
+            {
+              year: Number(row.year),
+              host: row.host,
+              count: Number(row.count),
+              firstAt: row.firstAt.toISOString(),
+              lastAt: row.lastAt.toISOString(),
+            },
+          ]
+        : [],
+    ),
+  );
 }
 
 /**
- * The list's rows for one page's ids (at most `PAIR_PAGE_SIZE`), in that order. Five
- * columns by primary key. Keyed by ids that exist, so a made-up `?page=` can't add
- * entries.
+ * One page of a pair's streams (pair in code-unit order, `host` relative to it), newest
+ * first, `PAIR_PAGE_SIZE` at a time: five columns, `LIMIT`/`OFFSET` in the database.
+ * `page` is clamped before it gets here, so a made-up `?page=` can't add entries.
  */
-async function getTalentPairRows(pair: TalentPair, ids: string[]): Promise<PairStreamRow[]> {
+async function getTalentPairPage(
+  pair: TalentPair,
+  host: PairHost | null,
+  page: number,
+): Promise<(Omit<PairStreamRow, 'host'> & { hostId: string })[]> {
   'use cache';
   cacheLife('hours');
   cacheTag(STREAMS_TAG, talentTag(pair.first), talentTag(pair.second));
 
-  if (ids.length === 0) return [];
-  const rows = await db.query.streams.findMany({
-    where: inArray(streams.id, ids),
-    columns: { id: true, title: true, hostId: true, startedAt: true, durationMin: true },
-  });
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  return ids.flatMap((id) => {
-    const row = byId.get(id);
-    if (!row) return [];
-    return [
-      {
-        id: row.id,
-        title: row.title,
-        startedAt: row.startedAt.toISOString(),
-        durationMin: row.durationMin,
-        host: pairHostOf(row.hostId, pair),
-      },
-    ];
-  });
+  const byHost =
+    host === 'first'
+      ? eq(streams.hostId, pair.first)
+      : host === 'second'
+        ? eq(streams.hostId, pair.second)
+        : host === 'others'
+          ? notInArray(streams.hostId, [pair.first, pair.second])
+          : undefined;
+  const rows = await db
+    .select({
+      id: streams.id,
+      title: streams.title,
+      hostId: streams.hostId,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+    })
+    .from(streamParticipants)
+    .innerJoin(partnerParticipants, partnerJoin(pair))
+    .innerJoin(streams, eq(streams.id, streamParticipants.streamId))
+    .where(and(eq(streamParticipants.talentId, pair.first), byHost))
+    // `id` settles two at the same time, so pages never overlap.
+    .orderBy(desc(streams.startedAt), asc(streams.id))
+    .limit(PAIR_PAGE_SIZE)
+    .offset((page - 1) * PAIR_PAGE_SIZE);
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    hostId: row.hostId,
+    startedAt: row.startedAt.toISOString(),
+    durationMin: row.durationMin,
+  }));
 }
 
 /**
  * One page of the streams two talents were both in, for `/talents/[a]/with/[b]`, with
  * the numbers above the list (the count, by whose channel, by year).
  *
- * Not cached itself: it filters and clamps the page outside the cache, between the
- * pair's one cached list ({@link getTalentPairFacts}) and the cached rows of the ids
- * on the page, so the URL's `?page=` and `?host=` never make a new entry on their own.
- * Nothing is read from YouTube.
+ * Not cached itself. It reads the pair's cached numbers, clamps the page with them,
+ * then reads that page's cached rows, so the URL's `?page=` never makes an entry on
+ * its own. Either order of the pair (`pair.first` is whose page you came from) reads
+ * the same entries, keyed by the pair in code-unit order; first and second are
+ * swapped here. Nothing is read from YouTube.
  */
 export async function getTalentPairStreams(
   pair: TalentPair,
   host: PairHost | null,
   page: number,
 ): Promise<TalentPairStreams> {
-  const facts = await getTalentPairFacts(pair);
-  const summary = buildPairSummary(facts, pair);
-  const filtered = filterPairStreams(facts, pair, host);
-  const totalPages = pairPageCount(filtered.length);
+  const sorted = canonicalPair(pair.first, pair.second);
+  const swapped = sorted.first !== pair.first;
+  const sortedSummary = await getTalentPairSummary(sorted);
+  const summary = swapped ? mirrorPairSummary(sortedSummary) : sortedSummary;
+  const filteredCount = host === null ? summary.total : summary.byHost[host];
+  const totalPages = pairPageCount(filteredCount);
   const current = Math.min(Math.max(1, Math.trunc(page) || 1), totalPages);
-  const pageIds = filtered
-    .slice((current - 1) * PAIR_PAGE_SIZE, current * PAIR_PAGE_SIZE)
-    .map((fact) => fact.id);
-  const rows = await getTalentPairRows(pair, pageIds);
-  return { summary, filteredCount: filtered.length, page: current, totalPages, rows };
+  const sortedHost = host !== null && swapped ? mirrorPairHost(host) : host;
+  const rows =
+    filteredCount === 0
+      ? []
+      : (await getTalentPairPage(sorted, sortedHost, current)).map(({ hostId, ...row }) => ({
+          ...row,
+          host: pairHostOf(hostId, pair),
+        }));
+  return { summary, filteredCount, page: current, totalPages, rows };
 }
 
 /**

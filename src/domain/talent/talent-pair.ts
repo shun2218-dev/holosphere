@@ -8,10 +8,11 @@
  * page's 「640回」 and the length of this list are the same number
  * (`talent-pair.test.ts` proves it on one dataset).
  *
- * **One URL per pair.** The two ids are in code-unit order (`'hoshimachi-suisei'`
- * before `'miko'`). The order needs nothing from the database, so `src/proxy.ts` can
- * send the swapped URL a real 308 before rendering, and a cached permanent redirect
- * can never point the other way later. The page takes the colours of the first.
+ * **Either order.** The URL's first id is the person whose page you came from: their
+ * name first, the page in their colours, the way back to them (owner, 2026-12-03).
+ * Both orders show the same streams and numbers, read once per pair in code-unit
+ * order (`canonicalPair`), and name that order as the canonical URL, so search
+ * engines see one page.
  *
  * Pure and framework-free, like every `src/domain` module.
  */
@@ -28,7 +29,7 @@ export const OTHERS_HOST = 'others';
 /** Whose channel a stream was on: either talent of the pair, or someone else's. */
 export type PairHost = 'first' | 'second' | 'others';
 
-/** A pair's two ids, in the canonical order. */
+/** A pair's two ids, in the URL's order: whose page you came from first. */
 export interface TalentPair {
   first: string;
   second: string;
@@ -66,12 +67,7 @@ export interface PairQuery {
   page: number;
 }
 
-/** Whether `[first, second]` is the URL's order: code-unit order, never the same id twice. */
-export function isCanonicalPair(first: string, second: string): boolean {
-  return first < second;
-}
-
-/** The pair in its URL order, whichever way round it is given. */
+/** The pair in code-unit order, whichever way round it is given: one cache entry, one canonical URL. */
 export function canonicalPair(one: string, other: string): TalentPair {
   return one < other ? { first: one, second: other } : { first: other, second: one };
 }
@@ -95,49 +91,85 @@ function japanYear(iso: string): number {
   return Number(JAPAN_YEAR.format(new Date(iso)));
 }
 
-/** The numbers above the list: the count, by whose channel, and by year. */
-export function buildPairSummary(facts: readonly PairStreamFact[], pair: TalentPair): PairSummary {
+/**
+ * The pair's streams counted by one year (in Japan) and one host: what the database
+ * groups them into, so only a few rows leave it however many streams there are.
+ */
+export interface PairBucket {
+  year: number;
+  host: PairHost;
+  count: number;
+  /** ISO-8601 of the oldest and the newest in the bucket. */
+  firstAt: string;
+  lastAt: string;
+}
+
+/** The numbers above the list (the count, by whose channel, by year) from the buckets. */
+export function pairSummaryFromBuckets(buckets: readonly PairBucket[]): PairSummary {
   const byHost: Record<PairHost, number> = { first: 0, second: 0, others: 0 };
   const perYear = new Map<number, number>();
+  let total = 0;
   let firstAt: string | null = null;
   let lastAt: string | null = null;
 
-  for (const fact of facts) {
-    byHost[pairHostOf(fact.hostId, pair)] += 1;
-    const year = japanYear(fact.startedAt);
-    perYear.set(year, (perYear.get(year) ?? 0) + 1);
-    if (firstAt === null || fact.startedAt < firstAt) firstAt = fact.startedAt;
-    if (lastAt === null || fact.startedAt > lastAt) lastAt = fact.startedAt;
+  for (const bucket of buckets) {
+    total += bucket.count;
+    byHost[bucket.host] += bucket.count;
+    perYear.set(bucket.year, (perYear.get(bucket.year) ?? 0) + bucket.count);
+    if (firstAt === null || bucket.firstAt < firstAt) firstAt = bucket.firstAt;
+    if (lastAt === null || bucket.lastAt > lastAt) lastAt = bucket.lastAt;
   }
 
   const years: PairYear[] = [];
-  if (firstAt !== null && lastAt !== null) {
-    for (let year = japanYear(firstAt); year <= japanYear(lastAt); year += 1) {
+  const known = [...perYear.keys()];
+  if (known.length > 0) {
+    for (let year = Math.min(...known); year <= Math.max(...known); year += 1) {
       years.push({ year, count: perYear.get(year) ?? 0 });
     }
   }
 
-  return { total: facts.length, byHost, years, firstAt, lastAt };
+  return { total, byHost, years, firstAt, lastAt };
 }
 
 /**
- * Newest first, like the talent page's recent videos; the id (A→Z) settles two at the
- * same time, so pages never overlap.
+ * The same numbers from the streams themselves, in the same buckets: what the database
+ * read does, for tests and stories.
  */
-export function compareNewestFirst(a: PairStreamFact, b: PairStreamFact): number {
-  if (a.startedAt !== b.startedAt) return a.startedAt < b.startedAt ? 1 : -1;
-  if (a.id === b.id) return 0;
-  return a.id < b.id ? -1 : 1;
+export function buildPairSummary(facts: readonly PairStreamFact[], pair: TalentPair): PairSummary {
+  const buckets = new Map<string, PairBucket>();
+  for (const fact of facts) {
+    const year = japanYear(fact.startedAt);
+    const host = pairHostOf(fact.hostId, pair);
+    const key = `${year}:${host}`;
+    const bucket = buckets.get(key);
+    if (!bucket) {
+      buckets.set(key, { year, host, count: 1, firstAt: fact.startedAt, lastAt: fact.startedAt });
+      continue;
+    }
+    bucket.count += 1;
+    if (fact.startedAt < bucket.firstAt) bucket.firstAt = fact.startedAt;
+    if (fact.startedAt > bucket.lastAt) bucket.lastAt = fact.startedAt;
+  }
+  return pairSummaryFromBuckets([...buckets.values()]);
 }
 
-/** The streams the `host` filter keeps, in the order given. */
-export function filterPairStreams<T extends PairStreamFact>(
-  facts: readonly T[],
-  pair: TalentPair,
-  host: PairHost | null,
-): T[] {
-  if (host === null) return [...facts];
-  return facts.filter((fact) => pairHostOf(fact.hostId, pair) === host);
+/** The other one's host: the pair the other way round. */
+export function mirrorPairHost(host: PairHost): PairHost {
+  if (host === 'first') return 'second';
+  if (host === 'second') return 'first';
+  return 'others';
+}
+
+/** The numbers for the pair the other way round: the same, with first and second swapped. */
+export function mirrorPairSummary(summary: PairSummary): PairSummary {
+  return {
+    ...summary,
+    byHost: {
+      first: summary.byHost.second,
+      second: summary.byHost.first,
+      others: summary.byHost.others,
+    },
+  };
 }
 
 /** Pages for `count` streams; at least one, so an empty list still has a page 1. */

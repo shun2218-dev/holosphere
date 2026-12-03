@@ -437,7 +437,7 @@
       "previous": "Previous {count}",
       "range": "{from}–{to} of {total}",
       "newTab": "(opens in a new tab)",
-      "emptyHeading": "They haven't been in a stream together yet",
+      "emptyHeading": "No stream with both of them among the imported videos",
       "emptyLink": "{name}'s page"
     }
   },

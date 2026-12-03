@@ -437,7 +437,7 @@
       "previous": "前の{count}本",
       "range": "{from}〜{to}本目（{total}本中）",
       "newTab": "（新しいタブで開きます）",
-      "emptyHeading": "2人が一緒に出た配信はまだありません",
+      "emptyHeading": "取り込んだ動画には、2人が一緒に出た配信はありません",
       "emptyLink": "{name}のページへ"
     }
   },
