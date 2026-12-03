@@ -27,12 +27,16 @@ const HEX = /^#[0-9a-f]{6}$/i;
  * `talentTheme` and `pairTheme` only return `#rrggbb` values; a gradient with anything
  * else is left out, so nothing else can end up in the CSS. The gradient is mixed in
  * OKLab where the browser can, as `pairGradientStops` checks it, and in sRGB elsewhere.
+ *
+ * The gradient is a layer fixed to the window behind everything (`html::before`), not
+ * a `fixed` background: iOS Safari ignores `background-attachment: fixed`, and the
+ * gradient would then repeat down a long page with a hard edge.
  */
 const cssOf = ({ base, accent, onAccent, muted }: Theme, gradient: ThemeGradient | null) => {
   const root = `:root{--hs-page:${base};--hs-accent:${accent};--hs-on-accent:${onAccent};--hs-muted:${muted};--hs-focus:#ffffff}`;
   if (!gradient || !HEX.test(gradient.from) || !HEX.test(gradient.to)) return root;
   const { from, to } = gradient;
-  return `${root}html{background:${from} linear-gradient(135deg,${from},${to}) fixed;background:${from} linear-gradient(135deg in oklab,${from},${to}) fixed}`;
+  return `${root}html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(135deg,${from},${to});background:linear-gradient(135deg in oklab,${from},${to})}`;
 };
 
 /** React runs this when the page is shown, and its cleanup when Next hides the page. */

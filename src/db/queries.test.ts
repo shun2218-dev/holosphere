@@ -457,6 +457,29 @@ describe('getTalentPageData', () => {
       expect(result.summary.total).toBe(3);
     });
 
+    it('pages by 30, newest first, and reads only the rows of the page shown', async () => {
+      // 32 streams both were in, one a day: 2025-01-01 … 2025-02-01.
+      const many = Array.from({ length: 32 }, (_, i) => ({
+        ...s1,
+        id: `m${String(i).padStart(2, '0')}`,
+        startedAt: new Date(Date.UTC(2025, 0, 1 + i, 12)),
+      }));
+      serveStreams(many);
+      const first = await getTalentPairStreams(pair, null, 1);
+      expect(first.totalPages).toBe(2);
+      expect(first.rows).toHaveLength(30);
+      expect(first.rows[0]?.id).toBe('m31');
+
+      dbMock.streamsFindMany.mockClear();
+      const second = await getTalentPairStreams(pair, null, 2);
+      expect(second.page).toBe(2);
+      expect(second.rows.map((row) => row.id)).toEqual(['m01', 'm00']);
+      expect(second.summary.total).toBe(32);
+      // The last read is the page's rows: its two ids, nothing else.
+      const rowRead = (await readRows()).at(-1);
+      expect(rowRead?.map((row) => row.id).sort()).toEqual(['m00', 'm01']);
+    });
+
     it('reads no streams when the two were never in one', async () => {
       serveStreams([s4, s5]);
       const result = await getTalentPairStreams(pair, null, 1);

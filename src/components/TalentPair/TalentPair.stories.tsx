@@ -209,6 +209,12 @@ export const OneItem: Story = {
   },
 };
 
+/** The same on a phone: one year, so one label under its bar. */
+export const OneItemOnAPhone: Story = {
+  ...OneItem,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
 /** Never in a stream together: what the design says, and both of their pages. */
 export const Empty: Story = {
   args: {
@@ -269,7 +275,7 @@ const FAR_APART = people('otonose-kanade', 'nerissa-ravencroft');
 export const VeryDifferentColours: Story = {
   args: { first: FAR_APART.first, second: FAR_APART.second },
   play: async ({ canvasElement }) => {
-    await expect(getComputedStyle(document.documentElement).backgroundImage).toContain(
+    await expect(getComputedStyle(document.documentElement, '::before').backgroundImage).toContain(
       'linear-gradient',
     );
     const canvas = within(canvasElement);

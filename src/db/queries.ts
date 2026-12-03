@@ -793,7 +793,8 @@ export interface TalentPairStreams {
 }
 
 /**
- * The streams two talents were both in (#400), for `/talents/[a]/with/[b]`.
+ * Every stream two talents were both in (#400): its id, whose channel and when,
+ * newest first.
  *
  * Counted by the talent page's rule: both are in the stream's `stream_participants`,
  * whoever hosted it (`sharesStream`, `buildTalentProfile`'s collaborator count). So
@@ -801,18 +802,12 @@ export interface TalentPairStreams {
  *
  * Bounded by the pair, not the table: each talent's participation ids (the
  * `stream_participants_talent_id_idx` read `getTalentPageData` already does), then
- * three columns of the streams in both, then five columns of one page of
- * `PAIR_PAGE_SIZE`. The numbers (the count, by whose channel, by year) come from the
- * three columns. Nothing is read from YouTube.
+ * three columns of the streams in both. One entry per pair, whatever the URL asks.
  *
  * Tagged like the other per-talent reads: `STREAMS_TAG`, so ingestion's
  * invalidation refreshes it, and both talents' own tags.
  */
-export async function getTalentPairStreams(
-  pair: TalentPair,
-  host: PairHost | null,
-  page: number,
-): Promise<TalentPairStreams> {
+async function getTalentPairFacts(pair: TalentPair): Promise<PairStreamFact[]> {
   'use cache';
   cacheLife('hours');
   cacheTag(STREAMS_TAG, talentTag(pair.first), talentTag(pair.second));
@@ -831,34 +826,35 @@ export async function getTalentPairStreams(
   const sharedIds = [
     ...new Set(firstRows.map((row) => row.streamId).filter((id) => secondIds.has(id))),
   ];
+  if (sharedIds.length === 0) return [];
 
-  const factRows = sharedIds.length
-    ? await db.query.streams.findMany({
-        where: inArray(streams.id, sharedIds),
-        columns: { id: true, hostId: true, startedAt: true },
-      })
-    : [];
-  const facts: PairStreamFact[] = factRows
+  const rows = await db.query.streams.findMany({
+    where: inArray(streams.id, sharedIds),
+    columns: { id: true, hostId: true, startedAt: true },
+  });
+  return rows
     .map((row) => ({ id: row.id, hostId: row.hostId, startedAt: row.startedAt.toISOString() }))
     .sort(compareNewestFirst);
+}
 
-  const summary = buildPairSummary(facts, pair);
-  const filtered = filterPairStreams(facts, pair, host);
-  const totalPages = pairPageCount(filtered.length);
-  const current = Math.min(Math.max(1, Math.trunc(page) || 1), totalPages);
-  const pageIds = filtered
-    .slice((current - 1) * PAIR_PAGE_SIZE, current * PAIR_PAGE_SIZE)
-    .map((fact) => fact.id);
+/**
+ * The list's rows for one page's ids (at most `PAIR_PAGE_SIZE`), in that order. Five
+ * columns by primary key. Keyed by ids that exist, so a made-up `?page=` can't add
+ * entries.
+ */
+async function getTalentPairRows(pair: TalentPair, ids: string[]): Promise<PairStreamRow[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(pair.first), talentTag(pair.second));
 
-  const pageRows = pageIds.length
-    ? await db.query.streams.findMany({
-        where: inArray(streams.id, pageIds),
-        columns: { id: true, title: true, hostId: true, startedAt: true, durationMin: true },
-      })
-    : [];
-  const rowsById = new Map(pageRows.map((row) => [row.id, row]));
-  const rows: PairStreamRow[] = pageIds.flatMap((id) => {
-    const row = rowsById.get(id);
+  if (ids.length === 0) return [];
+  const rows = await db.query.streams.findMany({
+    where: inArray(streams.id, ids),
+    columns: { id: true, title: true, hostId: true, startedAt: true, durationMin: true },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
     if (!row) return [];
     return [
       {
@@ -870,7 +866,31 @@ export async function getTalentPairStreams(
       },
     ];
   });
+}
 
+/**
+ * One page of the streams two talents were both in, for `/talents/[a]/with/[b]`, with
+ * the numbers above the list (the count, by whose channel, by year).
+ *
+ * Not cached itself: it filters and clamps the page outside the cache, between the
+ * pair's one cached list ({@link getTalentPairFacts}) and the cached rows of the ids
+ * on the page, so the URL's `?page=` and `?host=` never make a new entry on their own.
+ * Nothing is read from YouTube.
+ */
+export async function getTalentPairStreams(
+  pair: TalentPair,
+  host: PairHost | null,
+  page: number,
+): Promise<TalentPairStreams> {
+  const facts = await getTalentPairFacts(pair);
+  const summary = buildPairSummary(facts, pair);
+  const filtered = filterPairStreams(facts, pair, host);
+  const totalPages = pairPageCount(filtered.length);
+  const current = Math.min(Math.max(1, Math.trunc(page) || 1), totalPages);
+  const pageIds = filtered
+    .slice((current - 1) * PAIR_PAGE_SIZE, current * PAIR_PAGE_SIZE)
+    .map((fact) => fact.id);
+  const rows = await getTalentPairRows(pair, pageIds);
   return { summary, filteredCount: filtered.length, page: current, totalPages, rows };
 }
 

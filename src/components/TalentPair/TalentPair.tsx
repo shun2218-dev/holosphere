@@ -241,8 +241,8 @@ function PairYears({
               data-testid={`pair-year-${y.year}`}
               className={cn(
                 'min-w-0 flex-1 rounded-sm',
-                index === last ? 'bg-accent' : 'bg-white/42',
-                y.count === 0 && 'bg-white/14',
+                // One colour each: `cn` doesn't settle two conflicting classes.
+                y.count === 0 ? 'bg-white/14' : index === last ? 'bg-accent' : 'bg-white/42',
               )}
               style={{ height: y.count === 0 ? '1px' : `max(2px, ${(y.count / most) * 100}%)` }}
             />

@@ -51,7 +51,7 @@ const PAIR = pairTheme('#F8F8F8', '#2233FB');
 export const Pair: Story = {
   args: { theme: PAIR?.page ?? null, gradient: PAIR },
   play: async () => {
-    await expect(getComputedStyle(document.documentElement).backgroundImage).toContain(
+    await expect(getComputedStyle(document.documentElement, '::before').backgroundImage).toContain(
       'linear-gradient',
     );
   },

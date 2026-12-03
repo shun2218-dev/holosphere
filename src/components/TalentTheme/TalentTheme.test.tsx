@@ -126,7 +126,7 @@ describe('TalentTheme', () => {
     const { rerender } = render(page('visible'));
     expect(styles()).toHaveLength(1);
     expect(styles()[0].textContent).toContain(
-      'html{background:#322130 linear-gradient(135deg,#322130,#122157) fixed;',
+      'html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(135deg,#322130,#122157);',
     );
     expect(styles()[0].textContent).toContain('linear-gradient(135deg in oklab,#322130,#122157)');
     rerender(page('hidden'));
