@@ -20,9 +20,15 @@ const dbMock = vi.hoisted(() => ({
   videoStatsHistoryFindMany: vi.fn(),
   talentReplayFindFirst: vi.fn(),
   talentGrowthFindFirst: vi.fn(),
+  selectFrom: vi.fn(),
+  select: vi.fn(),
 }));
 vi.mock('@/db/client', () => ({
   db: {
+    select: (fields: unknown) => {
+      dbMock.select(fields);
+      return { from: dbMock.selectFrom };
+    },
     query: {
       talents: { findMany: dbMock.talentsFindMany, findFirst: dbMock.talentsFindFirst },
       streams: { findMany: dbMock.streamsFindMany },
@@ -44,6 +50,7 @@ import { buildTalentProfile } from '@/domain/talent/talent-profile';
 
 import {
   getDataset,
+  getLatestStreamDate,
   getStreams,
   getTalentGrowth,
   getTalentPageData,
@@ -486,5 +493,26 @@ describe('getTalentReplay', () => {
     expect(view.frameCount).toBe(5);
     expect(view.racers[0].values).toEqual([0, 100, 200, 300, 400]);
     expect(view.computedAt).toBe('2026-06-21T05:30:00.000Z');
+  });
+});
+
+describe('getLatestStreamDate', () => {
+  it('returns the newest video date as ISO-8601, tagged "streams"', async () => {
+    dbMock.selectFrom.mockResolvedValue([{ latest: new Date('2026-10-25T12:00:00Z') }]);
+    await expect(getLatestStreamDate()).resolves.toBe('2026-10-25T12:00:00.000Z');
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams');
+  });
+
+  it('asks the database for the newest start time, not the oldest', async () => {
+    dbMock.selectFrom.mockResolvedValue([{ latest: null }]);
+    await getLatestStreamDate();
+    const [fields] = dbMock.select.mock.calls[0] as [{ latest: SQL }];
+    const { sql } = new PgDialect().sqlToQuery(fields.latest);
+    expect(sql).toBe('max("streams"."started_at")');
+  });
+
+  it('is null with no videos', async () => {
+    dbMock.selectFrom.mockResolvedValue([{ latest: null }]);
+    await expect(getLatestStreamDate()).resolves.toBeNull();
   });
 });

@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { localizedGenerationLabel } from '@/i18n/generation-label';
 
@@ -105,7 +107,9 @@ export const NoPenlight: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('talent-penlight')).toBeNull();
     const facts = canvas.getByText(/デビュー/);
-    await expect(facts.nextElementSibling).toBe(canvas.getByTestId('talent-songs-link'));
+    await expect(facts.nextElementSibling).toBe(
+      canvas.getByTestId('talent-songs-link').parentElement,
+    );
   },
 };
 
@@ -234,6 +238,132 @@ export const LongGenerationInEnglish: Story = {
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero).toHaveTextContent('ASOBI★MAWARI-TAI!');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+const CHANNEL = {
+  label: 'YouTubeチャンネル',
+  shortLabel: 'YouTube',
+  href: 'https://www.youtube.com/channel/UC-hM6YJuNYVAmUWxeIr9FeA',
+  newTab: '（新しいタブで開きます）',
+};
+
+/**
+ * The design's top: the next celebration under the penlight, and the channel as an
+ * outline button beside the songs.
+ */
+export const WithCelebrationAndChannel: Story = {
+  args: {
+    celebration: '次のお祝い　誕生日、3月5日（あと92日）',
+    channel: CHANNEL,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const line = canvas.getByTestId('talent-celebration');
+    // The ideographic space is kept, so the label stands apart as in the design.
+    await expect(line.textContent).toBe('次のお祝い　誕生日、3月5日（あと92日）');
+    await expect(canvas.getByTestId('talent-penlight').nextElementSibling).toBe(line);
+    const channel = canvas.getByTestId('talent-channel-link');
+    await expect(channel).toHaveAttribute('target', '_blank');
+    await expect(channel).toHaveAttribute('rel', 'noopener noreferrer');
+    // The arrow is hidden; screen readers hear that it opens a new tab instead.
+    await expect(channel).toHaveAccessibleName(/^YouTubeチャンネル ?（新しいタブで開きます）$/);
+    // An outline, not a second filled button.
+    await expect(channel).toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0)' });
+    for (const button of [channel, canvas.getByTestId('talent-songs-link')]) {
+      await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+  },
+};
+
+/** Their birthday is today. */
+export const BirthdayToday: Story = {
+  args: {
+    celebration: '次のお祝い　誕生日とデビュー9周年、3月22日（今日）',
+    channel: CHANNEL,
+  },
+};
+
+/**
+ * On a phone, the three numbers go between the facts and the buttons. They are not
+ * shown from `lg`, where the summary column has them.
+ */
+export const NumbersOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile2' } },
+  args: {
+    celebration: '次のお祝い　誕生日、3月5日（あと92日）',
+    channel: CHANNEL,
+    stats: (
+      <TalentStatRow
+        label="主な数字"
+        stats={[
+          { label: '90日の再生', value: '+1,203', unit: '万' },
+          { label: '自分の配信', value: '1,987', unit: '本' },
+          { label: 'ほかへの出演', value: '1,420', unit: '回' },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-stat-row')).toBeVisible();
+    const hero = canvas.getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+    // Both buttons on one line, the channel one with its short label. (On the narrowest
+    // phones, 320px, the channel button wraps to the next line.)
+    const channel = canvas.getByTestId('talent-channel-link');
+    await expect(channel).toHaveAccessibleName(/^YouTube ?（新しいタブで開きます）$/);
+    await expect(channel.getBoundingClientRect().top).toBe(
+      canvas.getByTestId('talent-songs-link').getBoundingClientRect().top,
+    );
+  },
+};
+
+/** The same numbers are hidden on a PC. */
+export const NumbersHiddenOnAPc: Story = {
+  args: NumbersOnAPhone.args,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-stat-row')).not.toBeVisible();
+  },
+};
+
+const SOPIA = TALENT_PICTURES.find((picture) => picture.talentId === 'sorashina-sopia');
+
+/**
+ * Someone with no videos yet (D-empty-sp): their `/talents` picture, large, and the
+ * channel as the main button, since there are no songs.
+ */
+export const NewTalentWithPortrait: Story = {
+  args: {
+    name: '宙科そぴあ',
+    generation: localizedGenerationLabel('asobimawaritai', 'ja'),
+    debut: '2026年9月24日デビュー',
+    penlight: null,
+    celebration: '次のお祝い　誕生日、6月13日（あと192日）',
+    songs: null,
+    channel: { ...CHANNEL, label: 'YouTubeチャンネルを開く' },
+    art: [],
+    portrait: SOPIA ? { videoId: SOPIA.videoId, crop: SOPIA.crop } : null,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-hero-portrait')).toBeInTheDocument();
+    const channel = canvas.getByTestId('talent-channel-link');
+    await expect(channel).not.toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0)' });
+  },
+};
+
+/** The same, on a phone: the picture comes first, as in the design. */
+export const NewTalentOnAPhone: Story = {
+  args: NewTalentWithPortrait.args,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const portrait = canvas.getByTestId('talent-hero-portrait');
+    const title = canvas.getByRole('heading', { level: 1 });
+    await expect(portrait.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      title.getBoundingClientRect().top,
+    );
   },
 };
 
