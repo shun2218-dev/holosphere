@@ -381,7 +381,7 @@
       "barsAriaWeek": "week to {date}: {views}",
       "barsAriaShortWeek": "{from} to {to}: {views}",
       "noRecord": "no record",
-      "noRecordNote": "Dotted weeks are periods with no view readings (they still count toward the total).",
+      "noRecordNote": "Dotted weeks are weeks with readings missing, so how much they grew is unknown (they still count toward the total).",
       "empty": "There isn't enough view history yet to show how views grew.",
       "topHeading": "Most-viewed videos"
     },

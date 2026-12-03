@@ -167,6 +167,10 @@ export const WeeksWithNoRecord: Story = {
     // gap's catch-up.
     const height = (bar: HTMLElement) => Number.parseFloat(bar.style.height);
     await expect(height(bars[11])).toBeLessThan(height(bars[0]) * 1.5);
+    // The scale comes from the recorded weeks only: the tallest of them is the full
+    // height (so the bars are not all shrunk by a hidden catch-up value).
+    const recorded = bars.filter((bar) => !bar.hasAttribute('data-unrecorded'));
+    await expect(Math.max(...recorded.map(height))).toBe(100);
     await expect(canvas.getByRole('img')).toHaveAccessibleName(
       /10月28日までの週 \d[^、]*、11月4日までの週 記録なし、.*、11月25日までの週 記録なし、12月2日までの週 \d/,
     );
