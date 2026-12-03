@@ -45,7 +45,8 @@ describe('<RecentVideos />', () => {
     expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc123');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
-    expect(link).toHaveAccessibleName('「A stream title」をYouTubeで見る');
+    // Named by what it shows, so the kind, date and length are read out too.
+    expect(link).toHaveAccessibleName(/^A stream title\s*ゲーム・6月14日・2時間7分$/);
   });
 
   it('says the kind in Japanese, the date in Japan and the length', () => {

@@ -1,23 +1,64 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import type { TalentMilestone } from '@/db/mappers';
+import type { MomentVideo } from '@/domain/talent/moments';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
+import type { Stream } from '@/domain/types';
 
 import TalentPage from './page';
 
 vi.mock('server-only', () => ({}));
-// No videos: only the top of the page and the "no streams" note are rendered.
-vi.mock('@/db/queries', () => ({
-  getTalents: async () => TALENTS,
-  getTalentPageData: async (talentId: string) => {
-    const talent = TALENTS.find(({ id }) => id === talentId);
-    return talent ? { profile: buildTalentProfile(talent, TALENTS, []), direction: null } : null;
-  },
-  getTalentMusic: async () => ({ art: [], top: [], originals: [], songsFilter: null }),
-  getTalentRecentStreams: async () => [],
+// Outside Next there is no request to wait for.
+vi.mock('next/server', () => ({ connection: async () => {} }));
+
+const data = vi.hoisted(() => ({
+  streams: [] as Stream[],
+  milestones: [] as TalentMilestone[],
+  momentVideos: [] as MomentVideo[],
 }));
+
+// No videos unless a test adds some: only the top of the page and the empty state.
+vi.mock('@/db/queries', async () => {
+  const mappers = await import('@/db/mappers');
+  return {
+    getTalents: async () => TALENTS,
+    getTalentPageData: async (talentId: string) => {
+      const talent = TALENTS.find(({ id }) => id === talentId);
+      return talent
+        ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: null }
+        : null;
+    },
+    getTalentMusic: async () => ({ art: [], top: [], originals: [], songsFilter: null }),
+    getTalentRecentStreams: async () => [],
+    // No growth points yet, but a metrics sweep has run.
+    getTalentGrowth: async () => ({
+      ...mappers.toTalentGrowth(null),
+      latestCapturedAt: '2026-12-02T03:00:00Z',
+    }),
+    getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
+    getTalentReplay: async () => mappers.toTalentReplay(null),
+    getTalentMilestones: async () => data.milestones,
+    getTalentMomentVideos: async () => data.momentVideos,
+    getTalentTopVideos: async () => [],
+    getDevotionIndex: async () => mappers.toDevotionIndex(null),
+  };
+});
+
+beforeEach(() => {
+  // 0:30 on 3 December in Japan, still 2 December in UTC (#309).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-02T15:30:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  data.streams = [];
+  data.milestones = [];
+  data.momentVideos = [];
+});
 
 /** The page's HTML, without React's comments between pieces of text. */
 const htmlOf = async (lang: string, talentId: string) => {
@@ -30,10 +71,14 @@ const htmlOf = async (lang: string, talentId: string) => {
   return text.replaceAll('<!-- -->', '');
 };
 
+/** The PC summary's 「ほかの人の配信への出演」 number. */
+const guestSpotsOf = (html: string) =>
+  /ほかの人の配信への出演<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
+
 /** The penlight line with normal spaces, or undefined when there is none. */
 const penlightOf = async (lang: string, talentId: string) => {
   const text = await htmlOf(lang, talentId);
-  return /data-testid="talent-penlight"[^>]*>([^<]*)</.exec(text)?.[1].replaceAll('\u00a0', ' ');
+  return /data-testid="talent-penlight"[^>]*>([^<]*)</.exec(text)?.[1].replaceAll(' ', ' ');
 };
 
 it.each([
@@ -61,9 +106,194 @@ it.each([
 });
 
 it.each([
-  ['ja', 'achichi-mela', 'Achichi Melaのホスト配信はまだ記録されていません。'],
-  ['en', 'hyakuto-kyoko', 'No hosted streams recorded for Hyakuto Kyoko yet.'],
-])('/%s/talents/%s only says that there are no streams yet', async (lang, id, note) => {
-  // The whole text of its element, so nothing can follow it. The fake query doesn't translate names.
-  expect(await htmlOf(lang, id)).toContain(`>${note}<`);
+  ['ja', 'hoshimachi-suisei', '>次のお祝い　誕生日とデビュー9周年、3月22日（あと109日）<'],
+  ['ja', 'achichi-mela', '>次のお祝い　誕生日、4月16日（あと134日）<'],
+  ['en', 'hyakuto-kyoko', '>Next celebration: birthday, May 8 (in 156 days)<'],
+])('/%s/talents/%s counts the days to the next celebration from today in Japan', async (lang, id, line) => {
+  expect(await htmlOf(lang, id)).toContain(line);
+});
+
+it('has no next celebration for someone who ended their activities', async () => {
+  const html = await htmlOf('ja', 'minato-aqua');
+  expect(html).not.toContain('data-testid="talent-celebration"');
+});
+
+it.each([
+  [
+    'ja',
+    'achichi-mela',
+    '動画はまだ集計していません',
+    'このサイトは今、2026年10月25日までの動画を取り込んでいます。Achichi Melaの歌や配信は、次の取り込みから出ます。',
+  ],
+  [
+    'en',
+    'hyakuto-kyoko',
+    'No videos counted yet',
+    'This site has imported videos up to October 25, 2026. Hyakuto Kyoko&#x27;s songs and streams will appear after the next import.',
+  ],
+])('/%s/talents/%s says no videos are counted yet, instead of zeros', async (lang, id, heading, body) => {
+  // The fake query doesn't translate names.
+  const html = await htmlOf(lang, id);
+  expect(html).toContain(`>${heading}<`);
+  expect(html).toContain(`>${body}<`);
+  expect(html).not.toContain('data-testid="talent-toc"');
+  expect(html).not.toContain('data-testid="talent-summary"');
+  expect(html).not.toContain('data-testid="talent-stat-row"');
+});
+
+it("lists the others in the unit, and the talent's YouTube channel", async () => {
+  const html = await htmlOf('ja', 'achichi-mela');
+  for (const mate of ['sorashina-sopia', 'hyakuto-kyoko', 'suzuna-tsuzuri']) {
+    expect(html).toContain(`data-testid="talent-mate-${mate}"`);
+  }
+  expect(html).not.toContain('data-testid="talent-mate-achichi-mela"');
+  expect(html).toContain('data-testid="talent-hero-portrait"');
+  expect(html).toMatch(
+    /href="https:\/\/www\.youtube\.com\/channel\/UC8eitCE9Z6EwUCs-VUi1blg"[^>]*data-testid="talent-channel-link"/,
+  );
+});
+
+it('gives a talent with videos the table of contents, the summary and the numbers', async () => {
+  const host = 'hoshimachi-suisei';
+  data.streams = [
+    {
+      id: 'v1',
+      title: 'Minecraft',
+      hostId: host,
+      participantIds: [host, 'miko'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 120,
+      kind: 'collab',
+      tags: ['Minecraft'],
+    },
+  ];
+  const html = await htmlOf('ja', host);
+  expect(html).toContain('data-testid="talent-toc"');
+  // Only the sections with content, linked by id.
+  for (const id of ['views', 'moments', 'games', 'collab']) {
+    expect(html).toContain(`href="#${id}"`);
+    expect(html).toContain(`id="${id}"`);
+  }
+  for (const id of ['songs', 'recent', 'direction']) {
+    expect(html).not.toContain(`href="#${id}"`);
+  }
+  expect(html).toContain('data-testid="summary-collaborator-miko"');
+  // Her own stream, with a guest, isn't an appearance in someone else's.
+  expect(guestSpotsOf(html)).toBe('0');
+  expect(html).toContain('data-testid="talent-stat-row"');
+  // The views section shows its own empty state; the number is a dash for now.
+  expect(html).toContain('href="#views"');
+  expect(html).toContain('>90日間の再生<');
+  expect(html).toContain('>動画は2026年10月25日まで取り込み済み<br/>再生数は2026年12月2日に更新<');
+  expect(html).toContain('>動画は2026年10月25日まで取り込み済み・再生数は2026年12月2日に更新<');
+  // The old boxes and the calendar are gone.
+  expect(html).not.toContain('data-testid="stat-');
+  expect(html).not.toContain('data-testid="talent-empty"');
+});
+
+it("gives someone who has only appeared in others' streams the normal page, not the empty state", async () => {
+  data.streams = [
+    {
+      id: 'v2',
+      title: 'Collab',
+      hostId: 'hyakuto-kyoko',
+      participantIds: ['hyakuto-kyoko', 'achichi-mela'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 60,
+      kind: 'collab',
+      tags: [],
+    },
+  ];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).not.toContain('data-testid="talent-empty"');
+  expect(html).toContain('data-testid="talent-summary"');
+  expect(html).toContain('href="#collab"');
+  expect(html).toContain('data-testid="summary-collaborator-hyakuto-kyoko"');
+  expect(guestSpotsOf(html)).toBe('1');
+  // No videos of her own: no sections about them.
+  expect(html).not.toContain('href="#moments"');
+  expect(html).not.toContain('href="#views"');
+});
+
+it('keeps the empty state when other talents have streams she is not on', async () => {
+  // Someone else's stream without her: still nothing of hers.
+  data.streams = [
+    {
+      id: 'v3',
+      title: 'Solo',
+      hostId: 'hyakuto-kyoko',
+      participantIds: ['hyakuto-kyoko'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 60,
+      kind: 'solo',
+      tags: [],
+    },
+  ];
+  expect(await htmlOf('ja', 'achichi-mela')).toContain('data-testid="talent-empty"');
+});
+
+/**
+ * What a section's Suspense boundary streamed in. React writes the fallback inside the
+ * section with a `B:<n>` marker and sends the content later in `<div hidden id="S:<n>">`.
+ */
+const streamedInto = (html: string, sectionId: string) => {
+  const section = new RegExp(`<section id="${sectionId}"[^>]*>(.*?)</section>`, 's').exec(
+    html,
+  )?.[1];
+  const boundary = section && /<template id="B:(\d+)">/.exec(section)?.[1];
+  if (!boundary) return section;
+  return new RegExp(`<div hidden(?:="")? id="S:${boundary}">(.*?)</div><script>`, 's').exec(
+    html,
+  )?.[1];
+};
+
+const suiseiStream: Stream = {
+  id: 'v1',
+  title: 'Minecraft',
+  hostId: 'hoshimachi-suisei',
+  participantIds: ['hoshimachi-suisei'],
+  startedAt: '2026-10-20T12:00:00Z',
+  durationMin: 120,
+  kind: 'solo',
+  tags: ['Minecraft'],
+};
+
+it('streams the moments list into its section, with one line when there is nothing', async () => {
+  data.streams = [suiseiStream];
+  const html = await htmlOf('ja', 'hoshimachi-suisei');
+  const moments = streamedInto(html, 'moments');
+  expect(moments).toContain('data-testid="talent-moments"');
+  expect(moments).toContain('>盛り上がった動画<');
+  expect(moments).toContain('data-testid="talent-moments-empty"');
+  // The page's section owns the id; the list adds none of its own.
+  expect(html.match(/id="moments"/g)).toHaveLength(1);
+});
+
+it('shows a record from the milestones, dated in Japan time, with a share button', async () => {
+  data.streams = [suiseiStream];
+  data.milestones = [
+    {
+      kind: 'most_viewed_stream',
+      label: 'Most-viewed stream',
+      streamId: 'bibi',
+      value: 190_000_000,
+      achievedAt: '2024-03-21T15:30:00Z',
+      computedAt: '2026-12-01T00:00:00Z',
+    },
+  ];
+  data.momentVideos = [
+    {
+      id: 'bibi',
+      title: 'ビビデバ / 星街すいせい(official)',
+      startedAt: '2024-03-21T15:30:00Z',
+      durationMin: 3,
+      tags: ['original'],
+    },
+  ];
+  const moments = streamedInto(await htmlOf('ja', 'hoshimachi-suisei'), 'moments');
+  expect(moments).toContain('data-testid="moment-record:most_viewed_stream"');
+  // 15:30 UTC on 21 March is 22 March in Japan.
+  expect(moments).toContain('2024年3月22日・');
+  expect(moments).toContain('1.9億回');
+  expect(moments).toContain('aria-label="「ビビデバ / 星街すいせい(official)」の記録を共有"');
 });

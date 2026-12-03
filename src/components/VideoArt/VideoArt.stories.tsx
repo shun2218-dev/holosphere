@@ -63,23 +63,6 @@ export const Portrait: Story = {
   },
 };
 
-/** The same face, 3:4 at every width: a small picture in a list on phones. */
-export const Upright: Story = {
-  globals: { viewport: { value: 'mobile1' } },
-  args: {
-    videoId: 'X9zw0QF12Kc',
-    shape: 'upright',
-    size: 'lg',
-    crop: { x: 176, y: 36, width: 378, squareY: 112 },
-    className: 'w-12',
-  },
-  beforeEach: ignoreLoading,
-  play: async ({ canvasElement }) => {
-    const box = canvasElement.querySelector('[data-testid^="video-art-"]') as HTMLElement;
-    await expect(box.clientHeight / box.clientWidth).toBeCloseTo(4 / 3, 1);
-  },
-};
-
 /** The same picture on a phone. */
 export const PortraitOnAPhone: Story = {
   ...Portrait,

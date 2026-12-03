@@ -95,24 +95,6 @@ describe('VideoArt', () => {
     expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
   });
 
-  it('crops an upright picture to its 3:4 part at every width', () => {
-    const { container } = render(
-      <VideoArt
-        videoId="abc"
-        shape="upright"
-        size="lg"
-        crop={{ x: 160, y: 72, width: 320, squareY: 180 }}
-      />,
-    );
-    expect(screen.getByTestId('video-art-abc')).toHaveClass('aspect-[3/4]');
-    expect(screen.getByTestId('video-art-abc')).not.toHaveClass('aspect-square');
-    const frame = image(container).closest('span') as HTMLElement;
-    expect(frame.className).toContain('[transform:translate(var(--x),var(--y))]');
-    expect(frame.className).not.toContain('--square-y');
-    // A smaller file on phones, like a cropped portrait.
-    expect(container.querySelector('source')).toHaveAttribute('srcset', MAXRES);
-  });
-
   it('keeps the same full frame for every file in a bleed, with a smaller one on phones', () => {
     const { container } = render(<VideoArt videoId="abc" shape="bleed" size="lg" />);
     expect(container.querySelector('source')).toHaveAttribute('srcset', MAXRES);

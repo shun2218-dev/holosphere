@@ -99,7 +99,7 @@ export const OneWithoutAPicture: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(
-      within(canvasElement).getAllByTestId('talent-colour-panel').length,
+      within(canvasElement).getAllByTestId('talent-avatar-colour').length,
     ).toBeGreaterThan(0);
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
       'Gen 0・1回',

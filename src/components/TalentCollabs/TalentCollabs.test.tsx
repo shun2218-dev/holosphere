@@ -68,7 +68,7 @@ describe('<TalentCollabs />', () => {
     );
     expect(screen.getByTestId('collaborator-x')).toHaveTextContent(/^X1 stream$/);
     // No picture: their colour instead, in both layouts.
-    expect(screen.getAllByTestId('talent-colour-panel')).toHaveLength(2);
+    expect(screen.getAllByTestId('talent-avatar-colour')).toHaveLength(2);
   });
 
   it('renders nothing when there is no one', () => {

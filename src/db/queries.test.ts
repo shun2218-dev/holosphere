@@ -20,9 +20,15 @@ const dbMock = vi.hoisted(() => ({
   videoStatsHistoryFindMany: vi.fn(),
   talentReplayFindFirst: vi.fn(),
   talentGrowthFindFirst: vi.fn(),
+  selectFrom: vi.fn(),
+  select: vi.fn(),
 }));
 vi.mock('@/db/client', () => ({
   db: {
+    select: (fields: unknown) => {
+      dbMock.select(fields);
+      return { from: dbMock.selectFrom };
+    },
     query: {
       talents: { findMany: dbMock.talentsFindMany, findFirst: dbMock.talentsFindFirst },
       streams: { findMany: dbMock.streamsFindMany },
@@ -44,11 +50,14 @@ import { buildTalentProfile } from '@/domain/talent/talent-profile';
 
 import {
   getDataset,
+  getLatestStreamDate,
   getStreams,
   getTalentGrowth,
+  getTalentMomentVideos,
   getTalentPageData,
   getTalentReplay,
   getTalents,
+  getTalentTopVideos,
 } from './queries';
 
 beforeEach(() => {
@@ -481,5 +490,127 @@ describe('getTalentReplay', () => {
     expect(view.frameCount).toBe(5);
     expect(view.racers[0].values).toEqual([0, 100, 200, 300, 400]);
     expect(view.computedAt).toBe('2026-06-21T05:30:00.000Z');
+  });
+});
+
+describe('getTalentTopVideos', () => {
+  /** Records each step of a `db.select()` chain and resolves to `rows`. */
+  function serveSelect(rows: unknown[]) {
+    const calls: Record<string, unknown[]> = {};
+    const step =
+      (name: string) =>
+      (...args: unknown[]) => {
+        calls[name] = args;
+        return chain;
+      };
+    const chain = {
+      innerJoin: step('innerJoin'),
+      where: step('where'),
+      orderBy: step('orderBy'),
+      limit: async (...args: unknown[]) => {
+        calls.limit = args;
+        return rows;
+      },
+    };
+    dbMock.select.mockImplementation((...args: unknown[]) => {
+      calls.select = args;
+    });
+    dbMock.selectFrom.mockImplementation(step('from'));
+    return calls;
+  }
+  const toSql = (part: unknown) => new PgDialect().sqlToQuery(part as SQL);
+
+  it('reads the hosted videos with a view count, most viewed first, up to the limit', async () => {
+    const calls = serveSelect([
+      { id: 'bibi', title: 'ビビデバ', viewCount: 190_000_000 },
+      { id: 'phony', title: 'フォニイ', viewCount: 67_280_000 },
+    ]);
+
+    const videos = await getTalentTopVideos('suisei', 5);
+
+    expect(videos).toEqual([
+      { id: 'bibi', title: 'ビビデバ', viewCount: 190_000_000 },
+      { id: 'phony', title: 'フォニイ', viewCount: 67_280_000 },
+    ]);
+    // Only the three columns the list shows.
+    expect(Object.keys(calls.select[0] as object).sort()).toEqual(['id', 'title', 'viewCount']);
+    const where = toSql(calls.where[0]);
+    expect(where.sql).toBe('("streams"."host_id" = $1 and "video_stats"."view_count" is not null)');
+    expect(where.params).toEqual(['suisei']);
+    expect(calls.orderBy.map((part) => toSql(part).sql)).toEqual([
+      '"video_stats"."view_count" desc',
+      '"streams"."id" asc',
+    ]);
+    expect(calls.limit).toEqual([5]);
+    // Analytics too, so the list refreshes with the growth numbers after the nightly job.
+    expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'streams', 'talent:suisei');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('returns an empty list for a talent with no counted videos', async () => {
+    serveSelect([]);
+    expect(await getTalentTopVideos('newcomer', 5)).toEqual([]);
+  });
+});
+
+describe('getTalentMomentVideos', () => {
+  const toSql = (part: unknown) => new PgDialect().sqlToQuery(part as SQL);
+
+  it('reads only the named videos, five columns, as ISO dates', async () => {
+    const where = vi.fn().mockResolvedValue([
+      {
+        id: 'bibi',
+        title: 'ビビデバ',
+        startedAt: new Date('2024-03-22T09:00:00Z'),
+        durationMin: 3,
+        tags: ['original'],
+      },
+    ]);
+    dbMock.selectFrom.mockReturnValue({ where });
+
+    const videos = await getTalentMomentVideos('suisei', ['bibi', 'ghost']);
+
+    expect(videos).toEqual([
+      {
+        id: 'bibi',
+        title: 'ビビデバ',
+        startedAt: '2024-03-22T09:00:00.000Z',
+        durationMin: 3,
+        tags: ['original'],
+      },
+    ]);
+    const [fields] = dbMock.select.mock.calls[0] as [object];
+    expect(Object.keys(fields).sort()).toEqual(['durationMin', 'id', 'startedAt', 'tags', 'title']);
+    const clause = toSql(where.mock.calls[0][0]);
+    expect(clause.sql).toBe('"streams"."id" in ($1, $2)');
+    expect(clause.params).toEqual(['bibi', 'ghost']);
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'talent:suisei');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('asks the database nothing when no video is named', async () => {
+    await expect(getTalentMomentVideos('newcomer', [])).resolves.toEqual([]);
+    expect(dbMock.select).not.toHaveBeenCalled();
+  });
+});
+
+describe('getLatestStreamDate', () => {
+  it('returns the newest video date as ISO-8601, tagged "streams"', async () => {
+    dbMock.selectFrom.mockResolvedValue([{ latest: new Date('2026-10-25T12:00:00Z') }]);
+    await expect(getLatestStreamDate()).resolves.toBe('2026-10-25T12:00:00.000Z');
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams');
+  });
+
+  it('asks the database for the newest start time, not the oldest', async () => {
+    dbMock.selectFrom.mockResolvedValue([{ latest: null }]);
+    await getLatestStreamDate();
+    const [fields] = dbMock.select.mock.calls[0] as [{ latest: SQL }];
+    const { sql } = new PgDialect().sqlToQuery(fields.latest);
+    expect(sql).toBe('max("streams"."started_at")');
+  });
+
+  it('is null with no videos', async () => {
+    dbMock.selectFrom.mockResolvedValue([{ latest: null }]);
+    await expect(getLatestStreamDate()).resolves.toBeNull();
   });
 });

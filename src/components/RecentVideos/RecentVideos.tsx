@@ -116,7 +116,6 @@ export function RecentVideos({
                   href={`https://www.youtube.com/watch?v=${video.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={labels.watchAria.replace('{title}', video.title)}
                   data-testid={`recent-video-${video.id}`}
                   className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
                 >

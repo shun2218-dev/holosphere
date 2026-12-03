@@ -1,10 +1,8 @@
 import Link from 'next/link';
 
-import { ColourPanel } from '@/components/TalentCard/TalentCard';
-import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPath } from '@/domain/talent/talent-url';
-import type { ArtworkCrop } from '@/domain/video/artwork';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -22,7 +20,7 @@ export interface TalentCollab {
   /** How many streams the two were both in. */
   sharedStreams: number;
   /** The same picture as on `/talents`. Leave out when they have none. */
-  picture?: { videoId: string; crop: ArtworkCrop };
+  picture?: TalentAvatarProps['picture'];
 }
 
 export interface TalentCollabsProps {
@@ -84,7 +82,7 @@ export function TalentCollabs({
               data-testid={`collaborator-${collab.id}`}
               className={cn(linkClass, 'block')}
             >
-              <Avatar collab={collab} shape="portrait" />
+              <TalentAvatar picture={collab.picture} color={collab.color} size="tile" />
               <span
                 className="mt-2.5 block break-keep font-light text-lg leading-snug decoration-1 underline-offset-4 [overflow-wrap:anywhere] group-hover:underline"
                 style={nameStyle(collab)}
@@ -107,7 +105,7 @@ export function TalentCollabs({
               data-testid={`collaborator-row-${collab.id}`}
               className={cn(linkClass, 'flex items-center gap-3.5 py-2')}
             >
-              <Avatar collab={collab} shape="upright" className="w-12 shrink-0 rounded" />
+              <TalentAvatar picture={collab.picture} color={collab.color} size="row" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span
                   className="break-keep font-light text-[17px] leading-snug [overflow-wrap:anywhere] group-hover:underline"
@@ -128,33 +126,5 @@ export function TalentCollabs({
         ))}
       </ul>
     </div>
-  );
-}
-
-/** Their picture, or their colour when they have none. Decorative: the link names them. */
-function Avatar({
-  collab,
-  shape,
-  className,
-}: {
-  collab: TalentCollab;
-  shape: 'portrait' | 'upright';
-  className?: string;
-}) {
-  const panel = <ColourPanel color={collab.color} />;
-  if (!collab.picture) {
-    return (
-      <span className={cn('relative block aspect-[3/4] overflow-hidden', className)}>{panel}</span>
-    );
-  }
-  return (
-    <VideoArt
-      videoId={collab.picture.videoId}
-      shape={shape}
-      crop={collab.picture.crop}
-      size="lg"
-      fallback={panel}
-      className={className}
-    />
   );
 }

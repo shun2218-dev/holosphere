@@ -100,7 +100,7 @@ function BreakBetween({ parts }: { parts: readonly string[] }) {
 }
 
 /** Stands in for a picture: only the talent's colour, never a letter or an outline. */
-export function ColourPanel({ color }: { color: string }) {
+function ColourPanel({ color }: { color: string }) {
   const theme = talentTheme(color);
   const base = theme?.base ?? 'var(--hs-page)';
   const glow = theme?.accent ?? 'var(--hs-accent)';
