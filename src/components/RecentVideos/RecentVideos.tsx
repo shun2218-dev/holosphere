@@ -1,131 +1,144 @@
-import { MusicThumbnail } from '@/components/MusicThumbnail/MusicThumbnail';
-import { CATEGORY_COLORS, CATEGORY_LABELS, primaryCategory } from '@/domain/tag/category-trends';
+import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { primaryCategory } from '@/domain/tag/category-trends';
+import type { StreamCategory } from '@/domain/tag/tags';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatMinutes } from '@/utils/format';
+import { formatDuration } from '@/utils/format';
 
 /**
- * The talent page's Recent Videos strip (epic #222, issue #226) — the newest
- * uploads with their thumbnails, so the page opens with *what the talent
- * actually made* rather than only aggregate charts.
+ * A talent's newest videos (#226, redrawn in #388): pictures in a grid like the
+ * music page, each with its title and 「{kind}・{date}・{length}」.
  *
- * Thumbnails come from `MusicThumbnail`, which derives the image URL from the
- * video id (`i.ytimg.com/vi/<id>/hqdefault.jpg`) and swaps in a gradient
- * placeholder when YouTube serves nothing (deleted/private video). That means
- * **zero YouTube API quota** and no request-path fetching — the id is already
- * in the database.
+ * The pictures come from the video id (`VideoArt`), so there is no YouTube API call
+ * and nothing is fetched while the page renders.
  *
- * Deliberately **no view counts**: this is a "what's new" strip, not a
- * leaderboard (UI_SPEC's no-shaming rule). Each item shows title, date,
- * duration and its category — facts about the upload, not a judgement of it.
- *
- * A pure Server Component; each card links out to YouTube in a new tab. The
- * heading and the "{name}'s newest uploads" sub-line belong to the enclosing
- * `DashboardCard`, so this renders the strip only.
+ * No view counts: this says what is new, it isn't a ranking (UI_SPEC's no-shaming
+ * rule). Six on wider screens (3 × 2), four on phones (2 × 2).
  */
 export type RecentVideosLabels = Dictionary['talent']['recentVideos'];
 
 export interface RecentVideoItem {
-  /** YouTube video id — the thumbnail is derived from it. */
+  /** YouTube video id — the picture comes from it. */
   id: string;
   title: string;
   /** ISO-8601. */
   startedAt: string;
+  /** 0 or less when the length isn't known: it is left out. */
   durationMin: number;
-  /** Canonical tags; the first known category drives the badge. */
+  /** Canonical tags; the first known category names its kind. */
   tags: string[];
 }
 
 export interface RecentVideosProps {
-  videos: RecentVideoItem[];
-  /** Locale-resolved strings. Defaults to English so the component stands alone. */
-  labels?: RecentVideosLabels;
-  /** Active locale — drives `Intl` date formatting. */
-  locale?: Locale;
+  /** Newest first. Only the first six are shown. */
+  videos: readonly RecentVideoItem[];
+  /** The id of the `h2`, for the section's `aria-labelledby`. */
+  headingId: string;
+  labels: RecentVideosLabels;
+  /** The name of each kind, in the page's language. */
+  categoryLabels: Record<StreamCategory, string>;
+  locale: Locale;
   className?: string;
 }
 
-export const DEFAULT_LABELS: RecentVideosLabels = {
-  heading: 'Recent videos',
-  sub: "{name}'s newest uploads.",
-  empty: 'No uploads recorded yet.',
-  watchAria: 'Watch “{title}” on YouTube',
-};
+/** Six on wider screens, four on phones. */
+const SHOWN = 6;
+const SHOWN_ON_PHONES = 4;
 
-function formatDate(iso: string, locale: Locale): string {
+/** Japanese time, like the rest of the site's dates for hololive. */
+const TIME_ZONE = 'Asia/Tokyo';
+
+function yearOf(iso: string): string {
+  return new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: TIME_ZONE }).format(
+    new Date(iso),
+  );
+}
+
+/**
+ * Month and day. The year too when it isn't the newest video's year, so an old
+ * video never looks recent. Compared with the newest video, not today, so the
+ * cached page doesn't change at New Year.
+ */
+function formatDate(iso: string, newestYear: string | null, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
+  const withYear = yearOf(iso) !== newestYear;
   return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
+    year: withYear ? 'numeric' : undefined,
+    month: locale === 'ja' ? 'long' : 'short',
     day: 'numeric',
+    timeZone: TIME_ZONE,
   }).format(date);
 }
 
 export function RecentVideos({
   videos,
-  labels = DEFAULT_LABELS,
-  locale = 'en',
+  headingId,
+  labels,
+  categoryLabels,
+  locale,
   className,
 }: RecentVideosProps) {
-  if (videos.length === 0) {
-    return (
-      <p
-        className="py-6 text-center text-sm text-muted"
-        data-testid="recent-videos-empty"
-        data-empty="true"
-      >
-        {labels.empty}
-      </p>
-    );
-  }
+  const shown = videos.slice(0, SHOWN);
+  const newest = shown[0] && !Number.isNaN(Date.parse(shown[0].startedAt)) ? shown[0] : null;
+  const newestYear = newest ? yearOf(newest.startedAt) : null;
 
   return (
-    <ul
-      data-testid="recent-videos"
-      className={cn('grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4', className)}
-    >
-      {videos.map((video) => {
-        const category = primaryCategory(video);
-        return (
-          <li key={video.id}>
-            <a
-              href={`https://www.youtube.com/watch?v=${video.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={labels.watchAria.replace('{title}', video.title)}
-              data-testid={`recent-video-${video.id}`}
-              className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:border-white/20 hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-            >
-              {/* No `priority` here, unlike the music catalog's grid: that grid is
-                  the first thing on its page, while this strip sits below the
-                  breadcrumb, songs and stat tiles — off-screen on
-                  load even at 1280×900. Preloading it would only compete with the
-                  real LCP element for bandwidth. */}
-              <MusicThumbnail videoId={video.id} />
-              <span className="flex flex-1 flex-col gap-1.5 p-3">
-                <span className="line-clamp-2 font-medium text-sm text-white/90 leading-snug group-hover:text-white">
-                  {video.title}
-                </span>
-                <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-muted text-xs">
-                  <span className="inline-flex items-center gap-1">
-                    {/* The dot repeats the category the label already names — color is never the only channel. */}
-                    <span
-                      aria-hidden="true"
-                      className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: CATEGORY_COLORS[category] }}
-                    />
-                    {CATEGORY_LABELS[category]}
+    <div className={className} data-testid="recent-videos-section">
+      <h2
+        id={headingId}
+        className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
+      >
+        {labels.heading}
+      </h2>
+      {shown.length === 0 ? (
+        <p className="mt-4 text-muted text-sm" data-testid="recent-videos-empty">
+          {labels.empty}
+        </p>
+      ) : (
+        <ul
+          data-testid="recent-videos"
+          className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 md:mt-5 md:grid-cols-3 md:gap-x-5 md:gap-y-7"
+        >
+          {shown.map((video, index) => {
+            const meta = [
+              categoryLabels[primaryCategory(video)],
+              formatDate(video.startedAt, newestYear, locale),
+              video.durationMin > 0 ? formatDuration(video.durationMin, locale) : null,
+            ].filter((part): part is string => part !== null);
+            return (
+              <li
+                key={video.id}
+                className={cn('min-w-0', index >= SHOWN_ON_PHONES && 'hidden md:block')}
+              >
+                <a
+                  href={`https://www.youtube.com/watch?v=${video.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={labels.watchAria.replace('{title}', video.title)}
+                  data-testid={`recent-video-${video.id}`}
+                  className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+                >
+                  <VideoArt videoId={video.id} shape="wide" size="sm" />
+                  <span className="mt-2 block line-clamp-2 text-[13px] leading-normal [overflow-wrap:anywhere] transition-colors group-hover:text-accent motion-reduce:transition-none md:mt-2.5 md:text-base">
+                    {video.title}
                   </span>
-                  <time dateTime={video.startedAt}>{formatDate(video.startedAt, locale)}</time>
-                  <span>{formatMinutes(video.durationMin)}</span>
-                </span>
-              </span>
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+                  <span className="block text-muted text-xs tabular-nums md:text-[13px]">
+                    {meta.map((part, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the parts never move.
+                      <span key={i}>
+                        {i > 0 ? labels.separator : null}
+                        {i === 1 ? <time dateTime={video.startedAt}>{part}</time> : part}
+                      </span>
+                    ))}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

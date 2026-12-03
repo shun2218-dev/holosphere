@@ -63,6 +63,18 @@ describe('buildTalentProfile', () => {
       ['c', 1],
     ]);
     expect(profile.collaborators[0].name).toBe('B'); // resolved from the roster
+    expect(profile.collaborators[0].generation).toBe('gen1');
+  });
+
+  it('leaves the generation empty for a collaborator outside the roster', () => {
+    const profile = buildTalentProfile(
+      talent('a'),
+      [talent('a')],
+      [stream('s1', 'a', ['a', 'x'], ['game'])],
+    );
+    expect(profile.collaborators).toEqual([
+      { talentId: 'x', name: 'x', color: '#94a3b8', generation: null, sharedStreams: 1 },
+    ]);
   });
 
   it('summarises the category mix and top games over hosted streams only', () => {

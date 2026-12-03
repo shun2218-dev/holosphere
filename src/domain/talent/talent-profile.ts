@@ -13,7 +13,13 @@
  */
 import { primaryCategory } from '../tag/category-trends';
 import { isStreamCategory, type StreamCategory } from '../tag/tags';
-import { type BranchId, GENERATION_BRANCH, type StreamFacts, type Talent } from '../types';
+import {
+  type BranchId,
+  GENERATION_BRANCH,
+  type GenerationId,
+  type StreamFacts,
+  type Talent,
+} from '../types';
 
 export interface CategoryCount {
   category: StreamCategory;
@@ -31,6 +37,8 @@ export interface Collaborator {
   talentId: string;
   name: string;
   color: string;
+  /** Null when they aren't in the roster that was read. */
+  generation: GenerationId | null;
   /** Number of streams the two shared. */
   sharedStreams: number;
 }
@@ -151,6 +159,7 @@ export function buildTalentProfile(
         talentId: id,
         name: other?.name ?? id,
         color: other?.color ?? '#94a3b8',
+        generation: other?.generation ?? null,
         sharedStreams,
       };
     })

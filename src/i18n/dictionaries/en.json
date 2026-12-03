@@ -281,9 +281,22 @@
     "backToTalents": "Back to talents",
     "recentVideos": {
       "heading": "Recent videos",
-      "sub": "{name}'s newest uploads.",
       "empty": "No uploads recorded yet.",
-      "watchAria": "Watch “{title}” on YouTube"
+      "watchAria": "Watch “{title}” on YouTube",
+      "separator": " · "
+    },
+    "games": {
+      "heading": "Games and topics they play most",
+      "countOne": "1 video",
+      "countOther": "{count} videos"
+    },
+    "collabs": {
+      "heading": "Talents they stream with most",
+      "headingShort": "Streams most with",
+      "sub": "How many streams they were both in.",
+      "countOne": "1 stream",
+      "countOther": "{count} streams",
+      "separator": " · "
     },
     "debuted": "Debuted {date}",
     "penlight": {
@@ -308,24 +321,10 @@
     "statAvgPerStream": "Avg / stream",
     "statAppearances": "Appearances",
     "noHostedStreams": "No hosted streams recorded for {name} yet.",
-    "contentMixHeading": "Content mix",
-    "contentMixSub": "How {name}'s hosted streams split across categories.",
-    "topGamesHeading": "Top games & topics",
-    "topGamesSub": "Most-streamed specific titles.",
-    "topGamesEmpty": "No specific titles tagged yet.",
-    "activityHeading": "Activity over time",
-    "activitySub": "{name}'s hosted streams, stacked by category.",
-    "collaboratorsHeading": "Frequent collaborators",
-    "collaboratorsSub": "Talents {name} streams with most.",
-    "collaboratorsEmpty": "No collaborations recorded.",
-    "streamOne": "stream",
-    "streamOther": "streams",
     "celebrationsHeading": "Celebrations",
     "celebrationsSub": "Upcoming birthday and debut anniversary.",
     "trophyCaseHeading": "Trophy case",
     "trophyCaseSub": "{name}'s personal milestones — measured against their own history.",
-    "wordCloudHeading": "Favourite themes",
-    "wordCloudSub": "The words {name} reaches for most in stream titles.",
     "growthHeading": "Growth & trends",
     "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history.",
     "devotionHeading": "Devotion Index",
@@ -357,7 +356,8 @@
         "chatting": "Chatting",
         "shorts": "Shorts",
         "other": "Other"
-      }
+      },
+      "monthlyLink": "See it month by month"
     }
   },
   "talents": {
@@ -394,20 +394,6 @@
     "share": "Share",
     "shareAria": "Share “{label}”",
     "shareText": "{name} — {label}"
-  },
-  "wordCloud": {
-    "empty": "No recurring title themes yet — they'll appear as more streams are tagged.",
-    "ariaLabel": "Word cloud of the most-used title words; larger words are used more often.",
-    "listLabel": "Most-used title words",
-    "tableCaption": "Most-used title words and how often they appear",
-    "colTerm": "Word",
-    "colCount": "Times used",
-    "colLang": "Language",
-    "timesUsed": "{count}×",
-    "langJa": "Japanese",
-    "langEn": "English",
-    "langId": "Indonesian",
-    "langOther": "Other"
   },
   "engagementByTag": {
     "headingNone": "Response rates by tag",
