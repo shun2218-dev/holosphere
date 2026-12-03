@@ -33,8 +33,8 @@ const LARGEST = 111;
 /** Line widths, for the fewest and the most shared streams. */
 const THINNEST = 2;
 const THICKEST = 10;
-/** Where the partner with the most shared streams goes: a little right of the top. */
-const FIRST_ANGLE = -70;
+/** Straight up, where the rings' counts are written. */
+const UP = -90;
 
 export interface EgoPartnerInput {
   talentId: string;
@@ -133,7 +133,9 @@ export function buildEgoMap(
   const partners = kept.map((partner, rank): EgoPartner => {
     const share = partner.sharedStreams / max;
     const distance = distanceFor(partner.sharedStreams, max);
-    const angle = FIRST_ANGLE + (slots[rank] * 360) / kept.length;
+    // The slots leave straight up free, halfway between two of them, for the
+    // rings' counts; the partner with the most shared streams is just right of it.
+    const angle = UP + 180 / kept.length + (slots[rank] * 360) / kept.length;
     const radians = (angle * Math.PI) / 180;
     return {
       talentId: partner.talentId,

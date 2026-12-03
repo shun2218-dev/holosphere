@@ -1,0 +1,139 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, userEvent, within } from 'storybook/test';
+
+import { TALENTS } from '@/data/hololive';
+import { ROSTER_ORDER } from '@/data/roster-order';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { compareByDebut } from '@/domain/talent/talent-directory';
+import { GENERATION_BRANCH } from '@/domain/types';
+import type { Locale } from '@/i18n/config';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+import { localizedTalentName } from '@/i18n/talent-name';
+
+import { CollabPicker, type PickerTalent } from './CollabPicker';
+
+const PICTURES = new Map(
+  TALENT_PICTURES.map((picture) => [
+    picture.talentId,
+    { videoId: picture.videoId, crop: picture.crop },
+  ]),
+);
+
+/** Everyone, in the page's order. */
+const talentsIn = (locale: Locale): PickerTalent[] =>
+  TALENTS.toSorted((a, b) => compareByDebut(a, b, ROSTER_ORDER)).map((talent) => ({
+    id: talent.id,
+    label: localizedTalentName(talent, locale),
+    name: talent.name,
+    nameJp: talent.nameJp,
+    color: talent.color,
+    branch: GENERATION_BRANCH[talent.generation],
+    picture: PICTURES.get(talent.id),
+  }));
+
+const meta = {
+  title: 'Talent/CollabPicker',
+  component: CollabPicker,
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    talents: talentsIn('ja'),
+    selectedId: null,
+    intro: ja.collabView.intro,
+    labels: ja.collabView.picker,
+    locale: 'ja',
+  },
+} satisfies Meta<typeof CollabPicker>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const fitsTheScreen = async () => {
+  await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+};
+
+/** Nobody chosen: two rows on a PC, then 「78人すべてを出す」. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('collab-picker-show-all')).toHaveTextContent(
+      `${TALENTS.length}人すべてを出す`,
+    );
+    await fitsTheScreen();
+  },
+};
+
+/** One chosen: a ring round them. */
+export const Selected: Story = {
+  args: { selectedId: 'hoshimachi-suisei' },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId('collab-picker-hoshimachi-suisei'),
+    ).toHaveAttribute('aria-current', 'true');
+  },
+};
+
+/** 「すべてを出す」 shows everyone. */
+export const ShowAll: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const last = canvas.getByTestId(`collab-picker-${talentsIn('ja').at(-1)?.id}`);
+    await expect(last).not.toBeVisible();
+    await userEvent.click(canvas.getByTestId('collab-picker-show-all'));
+    await expect(last).toBeVisible();
+  },
+};
+
+/** A name narrows the avatars as it is typed. */
+export const Search: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('searchbox'), 'ぺこ');
+    const list = within(canvas.getByTestId('collab-picker-list'));
+    await expect(list.getAllByRole('link')).toHaveLength(1);
+  },
+};
+
+/** No name matches. */
+export const NoMatch: Story = {
+  args: { initialQuery: 'zzzz' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('collab-picker-empty')).toBeVisible();
+  },
+};
+
+/** No talents at all. */
+export const Empty: Story = {
+  args: { talents: [] },
+};
+
+/** On a phone: one row that scrolls sideways, and never widens the page. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { selectedId: 'hoshimachi-suisei' },
+  play: async ({ canvasElement }) => {
+    const list = within(canvasElement).getByTestId('collab-picker-list');
+    await expect(list.scrollWidth).toBeGreaterThan(list.clientWidth);
+    // Everyone is in the row already, so there is nothing to show.
+    await expect(within(canvasElement).getByTestId('collab-picker-show-all')).not.toBeVisible();
+    await fitsTheScreen();
+  },
+};
+
+/** In English, where the names are long. */
+export const English: Story = {
+  args: {
+    talents: talentsIn('en'),
+    labels: en.collabView.picker,
+    locale: 'en',
+    intro: en.collabView.intro,
+  },
+  play: fitsTheScreen,
+};

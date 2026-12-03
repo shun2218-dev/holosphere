@@ -1,0 +1,115 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { TALENTS } from '@/data/hololive';
+import { GENERATION_BRANCH } from '@/domain/types';
+import ja from '@/i18n/dictionaries/ja.json';
+import { localizedTalentName } from '@/i18n/talent-name';
+
+import { CollabPicker, type PickerTalent } from './CollabPicker';
+
+const talents: PickerTalent[] = TALENTS.map((talent) => ({
+  id: talent.id,
+  label: localizedTalentName(talent, 'ja'),
+  name: talent.name,
+  nameJp: talent.nameJp,
+  color: talent.color,
+  branch: GENERATION_BRANCH[talent.generation],
+}));
+
+const labels = ja.collabView.picker;
+
+const renderPicker = (props: Partial<Parameters<typeof CollabPicker>[0]> = {}) =>
+  render(
+    <CollabPicker
+      talents={talents}
+      selectedId={null}
+      intro={ja.collabView.intro}
+      labels={labels}
+      locale="ja"
+      {...props}
+    />,
+  );
+
+const avatars = () =>
+  within(screen.getByRole('list', { name: labels.listAria })).getAllByRole('link');
+
+describe('<CollabPicker />', () => {
+  it('links every talent to the map around them', () => {
+    renderPicker();
+    expect(avatars()).toHaveLength(talents.length);
+    expect(screen.getByTestId('collab-picker-miko')).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab&talent=miko',
+    );
+  });
+
+  it('marks the chosen talent', () => {
+    renderPicker({ selectedId: 'miko' });
+    expect(screen.getByTestId('collab-picker-miko')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('collab-picker-miko')).toHaveTextContent(labels.selected);
+    expect(screen.getByTestId('collab-picker-sora')).not.toHaveAttribute('aria-current');
+  });
+
+  it('narrows the avatars by either name as you type', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    await user.type(screen.getByRole('searchbox'), 'すいせい');
+    expect(avatars().map((a) => a.getAttribute('data-testid'))).toEqual([
+      'collab-picker-hoshimachi-suisei',
+    ]);
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), 'Suisei');
+    expect(avatars()).toHaveLength(1);
+  });
+
+  it('narrows by branch, with the counts for the current search', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    const en = talents.filter((t) => t.branch === 'EN');
+    const enButton = screen.getByTestId('collab-picker-branch-EN');
+    expect(enButton).toHaveTextContent(`EN ${en.length}`);
+    await user.click(enButton);
+    expect(enButton).toHaveAttribute('aria-pressed', 'true');
+    expect(avatars()).toHaveLength(en.length);
+  });
+
+  it('reads a search sent without JavaScript', () => {
+    renderPicker({ initialQuery: 'みこ' });
+    expect(screen.getByRole('searchbox')).toHaveValue('みこ');
+    expect(avatars()).toHaveLength(1);
+  });
+
+  it('is a GET form to the collab view, so it works without JavaScript', () => {
+    renderPicker();
+    const form = screen.getByRole('search');
+    expect(form).toHaveAttribute('action', '/ja/talents');
+    expect(form).toHaveAttribute('method', 'GET');
+    expect(within(form).getByDisplayValue('collab')).toHaveAttribute('name', 'view');
+  });
+
+  it('says so when no name matches', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    await user.type(screen.getByRole('searchbox'), 'zzzz');
+    expect(screen.getByTestId('collab-picker-empty')).toHaveTextContent(labels.noMatch);
+  });
+
+  it('hides all but two rows on a PC until 「すべてを出す」', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    const items = screen.getAllByRole('listitem');
+    expect(items[19].className).not.toMatch(/md:hidden/);
+    expect(items[20].className).toMatch(/md:hidden lg:flex/);
+    expect(items[32].className).toMatch(/md:hidden/);
+    await user.click(screen.getByTestId('collab-picker-show-all'));
+    expect(screen.getAllByRole('listitem')[32].className).not.toMatch(/md:hidden/);
+    expect(screen.getByTestId('collab-picker-show-fewer')).toBeInTheDocument();
+  });
+
+  it('starts with everyone shown when the chosen talent is past the first rows', () => {
+    renderPicker({ selectedId: talents[40].id });
+    expect(screen.getAllByRole('listitem')[40].className).not.toMatch(/md:hidden/);
+  });
+});

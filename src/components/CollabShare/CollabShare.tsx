@@ -34,7 +34,18 @@ export function CollabShare({ share, labels, locale, className }: CollabSharePro
   }
 
   const highest = Math.max(...years.map((year) => year.share));
-  const [before, after] = fillAround(labels.headline, 'percent', { year: last.year });
+  const sentence = (template: string) => {
+    const [before, after] = fillAround(template, 'percent', { year: last.year });
+    return (
+      <>
+        {before}
+        <span className="font-light text-[30px] tabular-nums md:text-[44px]">
+          {percentOf(last.share)}
+        </span>
+        {after}
+      </>
+    );
+  };
   const latestDay = latest
     ? new Intl.DateTimeFormat(locale, {
         month: 'long',
@@ -46,11 +57,9 @@ export function CollabShare({ share, labels, locale, className }: CollabSharePro
   return (
     <div className={className} data-testid="collab-share">
       <p className="text-base md:text-xl" data-testid="collab-share-headline">
-        {before}
-        <span className="font-light text-[30px] tabular-nums md:text-[44px]">
-          {percentOf(last.share)}
-        </span>
-        {after}
+        {/* The long sentence leaves one character on a line of its own on a phone. */}
+        <span className="md:hidden">{sentence(labels.headlineShort)}</span>
+        <span className="hidden md:inline">{sentence(labels.headline)}</span>
       </p>
       <ol
         aria-label={labels.chartAria}

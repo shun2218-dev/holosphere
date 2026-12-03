@@ -141,7 +141,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
       </div>
 
       {/* The map. Its labels may reach past the sides; they never widen the page. */}
-      <div className="overflow-x-clip pb-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pb-12">
+      <div className="overflow-x-clip pb-7 sm:pb-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pb-12">
         <div
           role="group"
           aria-label={fillTemplate(labels.mapAria, {
@@ -187,7 +187,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
             <span
               key={r.count}
               aria-hidden="true"
-              className="absolute -translate-y-full pb-0.5 pl-2 text-[10px] text-muted/75 tabular-nums sm:text-[11px]"
+              className="absolute -translate-x-1/2 -translate-y-full whitespace-nowrap pb-0.5 text-[10px] text-muted/75 tabular-nums sm:text-[11px]"
               style={{ left: '50%', top: pct(EGO_CENTRE - r.radius) }}
             >
               {fillTemplate(labels.ringLabel, { count: number.format(r.count) })}

@@ -47,8 +47,13 @@ export interface CollabPickerProps {
 const TWO_ROWS_MD = 20;
 const TWO_ROWS_LG = 32;
 
-const TAB =
-  'inline-flex min-h-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+const FOCUS =
+  'hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+
+const TAB = `inline-flex min-h-11 items-center ${FOCUS}`;
+
+/** A PC only: a phone scrolls through everyone. (`cn` can't override a display.) */
+const MORE = `mt-2 hidden min-h-11 items-center text-sm underline decoration-1 underline-offset-4 md:inline-flex ${FOCUS}`;
 
 /**
  * Choosing who goes in the middle of the collab map (#418): a name search, the
@@ -206,11 +211,7 @@ export function CollabPicker({
           type="button"
           onClick={() => setExpanded(true)}
           aria-controls="collab-picker-list"
-          className={cn(
-            TAB,
-            'mt-2 hidden text-sm underline decoration-1 underline-offset-4 md:inline-flex',
-            shown.length <= TWO_ROWS_LG && 'lg:hidden',
-          )}
+          className={cn(MORE, shown.length <= TWO_ROWS_LG && 'lg:hidden')}
           data-testid="collab-picker-show-all"
         >
           {fillTemplate(labels.showAll, { count: number.format(shown.length) })}
@@ -220,11 +221,7 @@ export function CollabPicker({
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          className={cn(
-            TAB,
-            'mt-2 hidden text-sm underline decoration-1 underline-offset-4 md:inline-flex',
-            shown.length <= TWO_ROWS_LG && 'lg:hidden',
-          )}
+          className={cn(MORE, shown.length <= TWO_ROWS_LG && 'lg:hidden')}
           data-testid="collab-picker-show-fewer"
         >
           {labels.showFewer}

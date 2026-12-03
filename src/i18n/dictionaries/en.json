@@ -100,6 +100,7 @@
     "share": {
       "heading": "Share of collabs",
       "headline": "In {year}, {percent}% of streams had someone else on them",
+      "headlineShort": "In {year}, {percent}% of streams were with others",
       "bar": "{year}: {percent}%",
       "chartAria": "Share of streams with someone else on them, by year",
       "note": "Of each year's streams, the share with two or more people on them.",

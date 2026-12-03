@@ -55,6 +55,14 @@ describe('buildEgoMap', () => {
     expect(Math.min(gap, 360 - gap)).toBeGreaterThan(360 / 8);
   });
 
+  it.each([1, 2, 3, 5, 8])('leaves straight up free for the rings’ counts (%i partners)', (n) => {
+    const { partners } = buildEgoMap(Array.from({ length: n }, (_, i) => partner(`t${i}`, 50 - i)));
+    for (const p of partners) {
+      const fromUp = Math.abs(((((p.angle + 90) % 360) + 540) % 360) - 180);
+      expect(fromUp).toBeGreaterThanOrEqual(Math.min(180, 180 / n) - 1e-9);
+    }
+  });
+
   it('keeps the caller’s order for equal counts', () => {
     const { partners } = buildEgoMap([partner('x', 5), partner('y', 5), partner('z', 5)]);
     expect(partners.map((p) => p.talentId)).toEqual(['x', 'y', 'z']);

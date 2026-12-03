@@ -100,6 +100,7 @@
     "share": {
       "heading": "コラボの割合",
       "headline": "{year}年は、配信の {percent}% がほかの人と一緒の配信",
+      "headlineShort": "{year}年は、配信の {percent}% がほかの人と一緒",
       "bar": "{year}年 {percent}%",
       "chartAria": "年ごとの、ほかの人と一緒の配信の割合",
       "note": "その年の配信のうち、2人以上が出ていた配信の割合。",
