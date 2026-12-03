@@ -4,15 +4,36 @@ import { type ReactNode, useState, useSyncExternalStore } from 'react';
 
 import type { TalentTheme as Theme } from '@/domain/talent/talent-theme';
 
+/** A page about two talents (#400): from the first one's page colour to the second's. */
+export interface ThemeGradient {
+  from: string;
+  to: string;
+}
+
 export interface TalentThemeProps {
-  /** From `talentTheme`. Null keeps the site's colours. */
+  /** From `talentTheme`, or `pairTheme(…).page`. Null keeps the site's colours. */
   theme: Theme | null;
+  /**
+   * From `pairTheme`: the document's background runs diagonally from `from` (top left)
+   * to `to` (bottom right), fixed to the window so a long page doesn't band.
+   */
+  gradient?: ThemeGradient | null;
   children: ReactNode;
 }
 
-/** `talentTheme` only returns `#rrggbb` values, so nothing else can end up in the CSS. */
-const cssOf = ({ base, accent, onAccent, muted }: Theme) =>
-  `:root{--hs-page:${base};--hs-accent:${accent};--hs-on-accent:${onAccent};--hs-muted:${muted};--hs-focus:#ffffff}`;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/**
+ * `talentTheme` and `pairTheme` only return `#rrggbb` values; a gradient with anything
+ * else is left out, so nothing else can end up in the CSS. The gradient is mixed in
+ * OKLab where the browser can, as `pairGradientStops` checks it, and in sRGB elsewhere.
+ */
+const cssOf = ({ base, accent, onAccent, muted }: Theme, gradient: ThemeGradient | null) => {
+  const root = `:root{--hs-page:${base};--hs-accent:${accent};--hs-on-accent:${onAccent};--hs-muted:${muted};--hs-focus:#ffffff}`;
+  if (!gradient || !HEX.test(gradient.from) || !HEX.test(gradient.to)) return root;
+  const { from, to } = gradient;
+  return `${root}html{background:${from} linear-gradient(135deg,${from},${to}) fixed;background:${from} linear-gradient(135deg in oklab,${from},${to}) fixed}`;
+};
 
 /** React runs this when the page is shown, and its cleanup when Next hides the page. */
 const onlyWhileShown = (style: HTMLStyleElement | null) => {
@@ -48,13 +69,13 @@ function useFirstMedia() {
  * still apply, so it is switched off while hidden (Next's "Preserving UI state"
  * guide, "Global styles"). Each page switches only its own.
  */
-export function TalentTheme({ theme, children }: TalentThemeProps) {
+export function TalentTheme({ theme, gradient = null, children }: TalentThemeProps) {
   const media = useFirstMedia();
   return (
     <>
       {theme ? (
         <style ref={onlyWhileShown} media={media} data-testid="talent-theme">
-          {cssOf(theme)}
+          {cssOf(theme, gradient)}
         </style>
       ) : null}
       {children}

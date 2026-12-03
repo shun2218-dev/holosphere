@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Activity, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { talentTheme } from '@/domain/talent/talent-theme';
+import { pairTheme, talentTheme } from '@/domain/talent/talent-theme';
 
 import { TalentTheme } from './TalentTheme';
 
@@ -41,6 +41,27 @@ export const Populated: Story = { args: { theme: talentTheme('#FF9CB4') } };
 
 /** The darkest registered colour is lightened until it can be read. */
 export const VeryDark: Story = { args: { theme: talentTheme('#1D3467') } };
+
+const PAIR = pairTheme('#F8F8F8', '#2233FB');
+
+/**
+ * A page about two talents (#400) with very different colours, near white and a
+ * saturated blue: the background runs from one's page colour to the other's.
+ */
+export const Pair: Story = {
+  args: { theme: PAIR?.page ?? null, gradient: PAIR },
+  play: async () => {
+    await expect(getComputedStyle(document.documentElement).backgroundImage).toContain(
+      'linear-gradient',
+    );
+  },
+};
+
+/** The same pair on a phone. */
+export const PairOnAPhone: Story = {
+  ...Pair,
+  globals: { viewport: { value: 'mobile1' } },
+};
 
 /** A colour that can't be read as `#rrggbb` keeps the site's colours. */
 export const NoTheme: Story = {

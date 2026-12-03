@@ -114,6 +114,34 @@ describe('TalentTheme', () => {
     expect(accent()).toBe('#80a3fc');
   });
 
+  it("gives a pair's page a gradient, switched off with the rest while hidden", () => {
+    const gradient = { from: '#322130', to: '#122157' };
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <TalentTheme theme={MIKO} gradient={gradient}>
+          page
+        </TalentTheme>
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    expect(styles()).toHaveLength(1);
+    expect(styles()[0].textContent).toContain(
+      'html{background:#322130 linear-gradient(135deg,#322130,#122157) fixed;',
+    );
+    expect(styles()[0].textContent).toContain('linear-gradient(135deg in oklab,#322130,#122157)');
+    rerender(page('hidden'));
+    expect(styles()[0].media).toBe('not all');
+  });
+
+  it('leaves out a gradient that isn’t two #rrggbb colours', () => {
+    render(
+      <TalentTheme theme={MIKO} gradient={{ from: 'red;}body{x:y', to: '#122157' }}>
+        page
+      </TalentTheme>,
+    );
+    expect(styles()[0].textContent).not.toContain('gradient');
+  });
+
   it('keeps the site colours without a theme', () => {
     render(<TalentTheme theme={null}>page</TalentTheme>);
     expect(accent()).toBe('');

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 
-import { contrastRatio, LIGHTEST_BACKDROP, talentNameColor, talentTheme } from './talent-theme';
+import {
+  contrastRatio,
+  LIGHTEST_BACKDROP,
+  pairGradientStops,
+  pairTheme,
+  talentNameColor,
+  talentTheme,
+} from './talent-theme';
 
 describe('talentTheme', () => {
   it('keeps a colour that already reads well', () => {
@@ -79,5 +86,60 @@ describe('talentNameColor', () => {
 
   it.each(['', 'red', '#fff', 'url(x)'])('gives no colour for %j', (color) => {
     expect(talentNameColor(color)).toBeNull();
+  });
+});
+
+describe('pairTheme', () => {
+  it('runs from the first one’s page colour to the second’s', () => {
+    const theme = pairTheme('#FF9CB4', '#50E5F9');
+    expect(theme?.from).toBe(talentTheme('#FF9CB4')?.base);
+    expect(theme?.to).toBe(talentTheme('#50E5F9')?.base);
+    expect(theme?.page.base).toBe(theme?.from);
+    expect(theme?.page.accent).toBe(theme?.firstAccent);
+  });
+
+  it('starts and ends at the two colours, mixing smoothly between them', () => {
+    const stops = pairGradientStops('#331e39', '#122157', 4);
+    expect(stops).toHaveLength(5);
+    expect(stops[0]).toBe('#331e39');
+    expect(stops[4]).toBe('#122157');
+  });
+
+  it.each([
+    ['', '#ffffff'],
+    ['#ffffff', 'red'],
+  ])('gives no theme for %j and %j', (one, other) => {
+    expect(pairTheme(one, other)).toBeNull();
+  });
+
+  // Every pair of talents (and the extreme colours), at both ends of the gradient and
+  // along it: the text, the muted text, both names and the text on the accent pass AA.
+  it('can be read everywhere on the gradient, for every pair of talents', () => {
+    const colours = [
+      ...new Set([...TALENTS.map((t) => t.color), '#ffffff', '#000000', '#ff0000', '#0000ff']),
+    ];
+    const failing: string[] = [];
+    for (const one of colours) {
+      for (const other of colours) {
+        if (one === other) continue;
+        const theme = pairTheme(one, other);
+        if (!theme) throw new Error(`no theme for ${one} and ${other}`);
+        for (const background of pairGradientStops(theme.from, theme.to)) {
+          for (const [what, text] of [
+            ['text', '#ffffff'],
+            ['muted', theme.page.muted],
+            ['first name', theme.firstAccent],
+            ['second name', theme.secondAccent],
+          ] as const) {
+            const ratio = contrastRatio(text, background);
+            if (ratio < 4.5) failing.push(`${what} ${one}/${other} on ${background}: ${ratio}`);
+          }
+        }
+        if (contrastRatio(theme.page.onAccent, theme.page.accent) < 4.5) {
+          failing.push(`on the accent ${one}/${other}`);
+        }
+      }
+    }
+    expect(failing).toEqual([]);
   });
 });
