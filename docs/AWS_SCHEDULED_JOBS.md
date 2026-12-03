@@ -1056,11 +1056,12 @@ the test fails, or you stop here" in §7. If you have already run the change set
 Only do this, **including the test run**, once the fixes for both #308 and #323 are live
 in production and the Gemini model change (#349) is done. Since 2026-12-01, Google has sent
 requests for the old default model, `gemini-2.5-flash`, to `gemini-3.5-flash-lite`. The code
-now names the new model itself, **but that alone doesn't finish #349**. All 106 requests in
-one comparison got usable answers, but that doesn't cover every video or this version of the
-request, and how much the model is used hasn't been checked. The operator's check
-with real requests, the production `GEMINI_MODEL` check (it overrides the default) and the cost
-estimate must be done too. Without #323, a run that couldn't get any video details from YouTube would
+now names the new model itself. **#349 is done:** on 2026-12-03 the operator's check with
+real requests (36 invented videos, including the answer-check video) got usable answers
+for all of them; `GEMINI_MODEL` isn't set in Vercel, GitHub or AWS, so the default is used;
+and answers are capped at 1,024 output tokens. The measured cost was about $0.83 for
+1,000 prompts. Real descriptions can be longer, so the older range below stays as the
+upper estimate. Without #323, a run that couldn't get any video details from YouTube would
 still succeed. **The schedule must also stay off until the fixes for both #325 and #355 are live in
 production.** Without #325, a run that couldn't read some RSS feeds would still succeed.
 Without #355, a video that keeps getting unusable answers can be tried again on every run,
@@ -1221,8 +1222,8 @@ failed check fails the job. So do 2 or more `geminiFailed` videos in a run where
 was saved or `invalid` (`ingested + invalid` is 0). `dbFailed` isn't added to that total. A
 video that couldn't be saved did get a usable answer, but `dbFailed` also counts markers
 that couldn't be saved. Neither rule has a limit to change.
-The check hasn't been tested with the real model. #349's check with real requests, which
-still needs its own approval, should include this exact video.
+#349's check with real requests (2026-12-03) included this exact video, and its answer
+was usable.
 
 | Limits in the code | Prompts | HTTP requests, with every retry |
 | --- | ---: | ---: |
@@ -1239,9 +1240,9 @@ recorded, and requests for its channel don't overlap. They don't include checks.
   long outage can need one in every request, even when no video is tried. With about 73
   channels (the repository's own estimate), 12 runs a day and one prompt each, that's up
   to 876 prompts a day. Using #349's rough estimate of $0.61 to $6.20 for 1,000 videos,
-  that's **about $0.53 to $5.43 a day**. It isn't measured, the check's length may be
-  different, and blocks and HTTP retries can add more, so it isn't a limit. Nor is there
-  an app limit on how long one answer can be.
+  that's **about $0.53 to $5.43 a day** (the 2026-12-03 measurement, about $0.83 for
+  1,000 prompts, is near the low end). Blocks and HTTP retries can add more, so it isn't a
+  limit. One answer's output is capped at 1,024 tokens (about $0.003).
 - **Some tries don't count, so they have no limit.** Transport and quota errors don't
   count, even after a blocked prompt. **Nor do 4xx errors from Gemini other than 422 (such
   as 400, 403 or 404), or errors in our own code.** Counting every 4xx could quarantine
