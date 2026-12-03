@@ -1,111 +1,67 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { videoRef } from '@/domain/view/refs';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
 
-import { CrystalBall, type CrystalBallRow } from './CrystalBall';
+import { CrystalBall, type CrystalBallRow, formatEta } from './CrystalBall';
 
-const rows: CrystalBallRow[] = [
-  {
-    video: videoRef('cusp1m', 'almost a million'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
-    targetMilestone: 1_000_000,
-    progress: 0.99,
-    viewsPerDay: 5000,
-    etaDaysSoonest: 1,
-    etaDaysLatest: 3, // near → days
-  },
-  {
-    video: videoRef('road5m', 'climbing to five million'),
-    talent: { id: 'marine', name: 'Houshou Marine', color: '#ff5f8c' },
-    targetMilestone: 5_000_000,
-    progress: 0.84,
-    viewsPerDay: 30_000,
-    etaDaysSoonest: 21,
-    etaDaysLatest: 40, // mid → weeks
-  },
-  {
-    video: videoRef('road10m', 'the long road to ten million'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#5fd0ff' },
-    targetMilestone: 10_000_000,
-    progress: 0.85,
-    viewsPerDay: 12_000,
-    etaDaysSoonest: 95,
-    etaDaysLatest: 140, // far → months
-  },
-];
+const row = (
+  id: string,
+  targetMilestone: number,
+  soonest: number,
+  latest: number,
+): CrystalBallRow => ({
+  video: videoRef(id, `video ${id}`),
+  talent: { id: 'pekora', name: '兎田ぺこら', color: '#88D2FF', href: '/ja/talents/pekora' },
+  targetMilestone,
+  etaDaysSoonest: soonest,
+  etaDaysLatest: latest,
+});
 
-describe('<CrystalBall />', () => {
-  it('renders the empty state when there are no rows', () => {
-    render(<CrystalBall rows={[]} />);
-    expect(screen.getByTestId('crystal-ball-empty')).toBeInTheDocument();
+describe('formatEta', () => {
+  const t = ja.activity.milestones;
+
+  it('never says 0, and says 「約」 for a single value', () => {
+    expect(formatEta(0, 1, t)).toBe('あと約1日');
+    expect(formatEta(0, 0, t)).toBe('あと約1日');
   });
 
-  it('links each title to its YouTube watch page in a new tab', () => {
-    render(<CrystalBall rows={rows} />);
-    const link = screen.getByTestId('crystal-link-cusp1m');
-    expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=cusp1m');
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  it('keeps the range, coarsened with distance', () => {
+    expect(formatEta(1, 3, t)).toBe('あと1〜3日');
+    expect(formatEta(21, 40, t)).toBe('あと3〜6週間');
+    expect(formatEta(95, 140, t)).toBe('あと3〜5か月');
   });
 
-  it('frames each ETA as an honest RANGE, never a single exact date', () => {
-    render(<CrystalBall rows={rows} />);
-    // The "≈" + a two-ended band is the whole guardrail — assert ranges, in coarsening units.
-    expect(screen.getByTestId('crystal-eta-cusp1m')).toHaveTextContent('T‑minus ≈ 1–3 days');
-    expect(screen.getByTestId('crystal-eta-road5m')).toHaveTextContent('T‑minus ≈ 3–6 weeks');
-    expect(screen.getByTestId('crystal-eta-road10m')).toHaveTextContent('T‑minus ≈ 3–5 months');
-  });
-
-  it('renders a forward-looking "Road to …" goal for each milestone', () => {
-    render(<CrystalBall rows={rows} />);
-    expect(screen.getByText('Road to 1M')).toBeInTheDocument();
-    expect(screen.getByText('Road to 5M')).toBeInTheDocument();
-    expect(screen.getByText('Road to 10M')).toBeInTheDocument();
-  });
-
-  it('draws a progress ring with the percent toward the goal for each row', () => {
-    render(<CrystalBall rows={rows} />);
-    expect(screen.getByTestId('crystal-ring-cusp1m')).toBeInTheDocument();
-    // The ring is labelled with how far along it is, for screen readers (no raw geometry leaks).
-    expect(screen.getByTestId('crystal-ring-cusp1m')).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('99%'),
-    );
-  });
-
-  it('states the truthful-data footnote (an estimate / range, not a promise)', () => {
-    render(<CrystalBall rows={rows} />);
-    expect(screen.getByTestId('crystal-ball-footnote')).toHaveTextContent(
-      /estimated .* recent view trend .* range, never an exact date/i,
-    );
-  });
-
-  it('never uses live-ticking / "right now" framing in its copy', () => {
-    render(<CrystalBall rows={rows} />);
-    expect(screen.queryByText(/right now/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/ticking/i)).not.toBeInTheDocument();
-  });
-
-  it('surfaces the snapshot compute time as provenance when provided', () => {
-    render(<CrystalBall rows={rows} computedAt="2026-06-21T05:30:00Z" />);
-    expect(screen.getByTestId('crystal-ball-as-of')).toBeInTheDocument();
+  it('uses the singular in English only for one', () => {
+    expect(formatEta(0, 1, en.activity.milestones)).toBe('in about 1 day');
+    expect(formatEta(2, 2, en.activity.milestones)).toBe('in about 2 days');
   });
 });
 
-describe('<CrystalBall /> object navigation', () => {
-  it('links each talent to their own page', () => {
-    const linked: CrystalBallRow[] = rows.map((r) => ({
-      ...r,
-      talent: { ...r.talent, href: `/en/talents/${r.talent.id}` },
-    }));
-    render(<CrystalBall rows={linked} />);
-    for (const link of screen.getAllByRole('link')) {
-      // Every in-app link on this board points at a talent page; the titles go to YouTube.
-      const href = link.getAttribute('href') ?? '';
-      expect(href.startsWith('/en/talents/') || href.startsWith('https://www.youtube.com/')).toBe(
-        true,
-      );
-    }
+describe('<CrystalBall />', () => {
+  const rows = Array.from({ length: 12 }, (_, index) => row(`v${index}`, 100_000, 0, 1));
+
+  it('shows six, then all, with the milestone and the estimate', () => {
+    render(<CrystalBall rows={rows} labels={ja.activity.milestones} locale="ja" />);
+    expect(screen.getAllByTestId(/^crystal-tile-/)).toHaveLength(6);
+    expect(screen.getByTestId('crystal-tile-v0')).toHaveTextContent('10万回まで あと約1日');
+    fireEvent.click(screen.getByTestId('crystal-ball-show-all'));
+    expect(screen.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
+  });
+
+  it('draws no progress rings', () => {
+    const { container } = render(
+      <CrystalBall rows={rows.slice(0, 1)} labels={ja.activity.milestones} locale="ja" />,
+    );
+    expect(container.querySelector('circle')).toBeNull();
+  });
+
+  it('says so when there is nothing', () => {
+    render(<CrystalBall rows={[]} labels={ja.activity.milestones} locale="ja" />);
+    expect(screen.getByTestId('crystal-ball-empty')).toHaveTextContent(
+      ja.activity.milestones.empty,
+    );
   });
 });

@@ -4,8 +4,8 @@
     "rootDescription": "ホロライブのファンダムデータを探索:全タレント、歌ってみた・オリジナル曲、配信行動アナリティクス、そして軌道マップで見るコラボネットワーク。",
     "orbitTitle": "コラボレーションオービット",
     "orbitDescription": "ホロライブのコラボネットワークを軌道マップで、配信アクティビティのタイムラインとともに — 誰が誰と、いつ配信しているか。",
-    "analyticsTitle": "アナリティクス",
-    "analyticsDescription": "ホロライブの配信行動アナリティクス：アクティビティヒートマップ、ブランチ間コラボマトリクス、配信時間ランキング、近日中のお祝い。",
+    "analyticsTitle": "アクティビティ",
+    "analyticsDescription": "ホロライブ全体でいま何が起きているか：今週のお祝い、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
     "talentTitleSuffix": "HoloSphere アナリティクス",
     "talentDescription": "{name}の配信アナリティクス：配信時間、コンテンツの内訳、よく遊ぶゲーム、頻繁なコラボ相手。",
     "talentNotFound": "タレントが見つかりません",
@@ -213,54 +213,6 @@
     }
   },
   "analytics": {
-    "title": "アナリティクス",
-    "intro": "ホロライブの配信行動と社会的なつながりをのぞく窓 — いつ配信が始まるか、誰がブランチを越えてコラボするか、誰が最も配信時間を積むか、次に何をお祝いするか。（これらは活動量を示すもので、視聴者数ではありません。）",
-    "fandomPulse": {
-      "heading": "ファンの鼓動",
-      "tooltipLabel": "「ファンの鼓動」の見方",
-      "tooltipTitle": "ロスター全体は今どう動いている？",
-      "bullet1": "1本のアンビエントなライン。全チャンネルを合算した、ロスター全体の視聴の勢いです。",
-      "bullet2": "各ポイントは1日2回のメトリクス取得です — ラインは1日2回更新され、リアルタイムではありません。",
-      "bullet3": "形（上昇か落ち着きか）が手がかりです。ここにタレント個別のランキングはありません。",
-      "sub": "ロスター全体のファン活動の合計 — 1日2回更新。"
-    },
-    "nowRising": {
-      "heading": "いま伸びている",
-      "tooltipLabel": "「いま伸びている」の見方",
-      "tooltipTitle": "勢いが出ているのは？",
-      "bullet1": "各配信はロスター全体ではなく、そのタレント自身の最近の再生ペースと比べてスコア化されます — だから規模の小さい推しでもトップに立てます。",
-      "bullet2": "「直近24時間で上昇」は1日2回の最新メトリクス取得を反映したもので、リアルタイムのカウンターではありません。",
-      "bullet3": "タイトルをタップするとYouTubeで配信を視聴できます。",
-      "sub": "各タレント自身の最近のペースと比べて、最も速く再生数を伸ばしている配信。"
-    },
-    "comeback": {
-      "heading": "ザ・カムバック",
-      "tooltipLabel": "「ザ・カムバック」の見方",
-      "tooltipTitle": "この昔の配信、なぜまた？",
-      "bullet1": "長く眠っていた自分のペースをはるかに超えて再生が伸び始めた、古い配信です — 新しい投稿ではなく、埋もれた名作の再浮上です。",
-      "bullet2": "一定の規模のしきい値を超え、さらに新しいコメントで裏付けられたときだけ「急上昇」と判定されるので、日々の小さなブレはここには出ません。",
-      "bullet3": "「↻ 直近24時間でまた話題」は1日2回の取得を反映したもので、リアルタイムのカウンターではありません。",
-      "sub": "突然ふたたび伸び始めた、古い配信。"
-    },
-    "crystalBall": {
-      "heading": "クリスタルボール",
-      "tooltipLabel": "「クリスタルボール」の見方",
-      "tooltipTitle": "この配信、いつ大台に届く？",
-      "bullet1": "各リングは、伸びている配信が次のキリ番の再生数（100万、500万、1000万…）まであとどれくらいかを表します。",
-      "bullet2": "「T‑minus」の時間は最近の再生トレンドからの推定で、つねに幅（「およそ7〜10日」）で表示します — 正確な日付ではありません。",
-      "bullet3": "頭打ち・失速・まだ遠い配信は推測せず除外するので、誤解を招くカウントダウンは表示されません。",
-      "sub": "次の再生数の大台へ着実に近づいている配信。"
-    },
-    "liveClock": {
-      "heading": "ライブクロック",
-      "tooltipLabel": "ライブクロックの見方",
-      "tooltipTitle": "ホロライブはいつ配信する？",
-      "bullet1": "各セルは曜日×時間帯のスロットで、JST（日本標準時）です。",
-      "bullet2": "濃いほどその時間帯に始まった配信が多いことを表します。（配信時間の合計は下のランキングにあります。）",
-      "bullet3": "セルにホバーすると正確な件数が表示されます。",
-      "sub": "曜日×時間帯の配信アクティビティ（日本標準時）。",
-      "dataAsOf": "{date}時点のデータ"
-    },
     "crossBranch": {
       "heading": "ブランチ間コラボ",
       "tooltipLabel": "コラボマトリクスの見方",
@@ -269,14 +221,6 @@
       "bullet2": "破線の対角線はブランチ内のコラボを数えます。",
       "bullet3": "年で絞り込むと、混ざり方の変化が見られます。",
       "sub": "ホロライブの各ブランチの組み合わせをつなぐコラボ配信。"
-    },
-    "celebrations": {
-      "heading": "近日中のお祝い",
-      "sub": "今後30日間の誕生日とデビュー記念日。"
-    },
-    "leaderboard": {
-      "heading": "配信時間ランキング",
-      "sub": "ホストした総配信時間（分）でタレントをランキング — データに視聴者指標がないなかでの、人気の正直な代役です。"
     }
   },
   "talent": {
@@ -509,74 +453,6 @@
     "dataAsOf": "{date}時点",
     "separator": "、"
   },
-  "fandomPulse": {
-    "empty": "次回以降の取得でロスター全体に新しい再生数が集まると、ここに鼓動が表示されます。",
-    "caption": "ファン活動 — 1日2回更新",
-    "seriesAria": "直近のメトリクス取得にわたるロスター全体のファン活動",
-    "dataAsOf": "{date}時点のデータ"
-  },
-  "nowRising": {
-    "empty": "まだ勢いづいている配信はありません — 次回以降の取得で新しい再生数が集まると、ここに表示されます。",
-    "listAria": "各タレント自身の最近のペースと比べて最も速く伸びている配信",
-    "rising": "直近24時間で上昇",
-    "viewsPerDay": "{count} 再生/日",
-    "rank": "#{rank}",
-    "sparklineAria": "{title} の最近の再生数の推移",
-    "footnote": "各配信がそのタレント自身の最近のペースと比べてどれだけ加速しているかでランク付けしています — だから規模の大きい推しだけでなく、どの推しでも上位に入れます。",
-    "dataAsOf": "{date}時点のデータ"
-  },
-  "comeback": {
-    "empty": "まだカムバックはありません — 古い配信がふたたび伸び始めると、次回以降の取得でここに再浮上します。",
-    "listAria": "ふたたび伸び始めた古い配信を、再浮上の勢いが大きい順に表示",
-    "trendingAgain": "↻ 直近24時間でまた話題",
-    "viewsPerDay": "{count} 再生/日",
-    "surge": "通常ペースの{multiple}倍",
-    "firstAired": "初回配信 {ago}",
-    "rank": "#{rank}",
-    "sparklineAria": "{title} の最近の再生数の推移 — 長く横ばいのあと、ふたたび上昇",
-    "footnote": "長く眠っていた自分のペースをはるかに超えて再生が伸び、さらに新しいコメントで裏付けられた古い配信です — 一時的なブレではなく、本物の再浮上。",
-    "dataAsOf": "{date}時点のデータ"
-  },
-  "crystalBall": {
-    "empty": "まだカウントダウンはありません — 伸びている配信が次の大台へ着実に近づくと、その「Road to …」がここに表示されます。",
-    "listAria": "再生数の大台に近づいている配信を、到達が早い順に表示",
-    "roadTo": "Road to {target}",
-    "tMinus": "T‑minus およそ {eta}",
-    "etaRange": "{low}〜{high}{unit}",
-    "etaSingle": "約{value}{unit}",
-    "unitDays": "日",
-    "unitWeeks": "週間",
-    "unitMonths": "か月",
-    "perDayNow": "現在 {count} 再生/日",
-    "ringAria": "{title}：{target} 再生まで {percent}",
-    "footnote": "各配信の最近の再生トレンドからの推定で、正確な日付ではなく幅で表示しています — 頭打ちや遠い配信は推測せず除外しています。",
-    "dataAsOf": "{date}時点の推定"
-  },
-  "celebrationCalendar": {
-    "loading": "お祝いを読み込み中…",
-    "empty": "今後{days}日間にお祝いはありません。",
-    "today": "今日",
-    "tomorrow": "明日",
-    "inDays": "{days}日後",
-    "birthday": "誕生日",
-    "anniversary": "デビュー{n}周年",
-    "legendBirthday": "誕生日",
-    "legendAnniversary": "デビュー記念日",
-    "bandToday": "今日",
-    "bandWeek": "今後7日間",
-    "bandLater": "それ以降",
-    "axisToday": "今日",
-    "tickDays": "+{n}日",
-    "tickMonths": "+{n}か月",
-    "viewDetails": "詳細を見る",
-    "modalTitle": "近日中のお祝い",
-    "modalSub": "誕生日とデビュー記念日を、近い順に表示。",
-    "close": "閉じる",
-    "timelineAria": "近日中のお祝いのタイムライン",
-    "listAria": "お祝い — {band}",
-    "countOne": "{count}件のお祝い",
-    "countOther": "{count}件のお祝い"
-  },
   "collaborationGraph": {
     "show": "表示",
     "all": "すべて",
@@ -704,6 +580,100 @@
         "other": "その他",
         "rest": "そのほか"
       }
+    }
+  },
+  "activity": {
+    "title": "アクティビティ",
+    "intro": "ホロライブ全体で、いま何が起きているか。再生数は1日2回更新。",
+    "introAsOf": "ホロライブ全体で、いま何が起きているか。再生数は1日2回更新（{date}のデータ）。",
+    "celebrations": {
+      "heading": "今週のお祝い",
+      "today": "今日・{date}",
+      "next": "次は・{date}・{when}",
+      "tomorrow": "明日",
+      "inDays": "{days}日後",
+      "dateWithDay": "{date}・{day}",
+      "birthday": "誕生日",
+      "anniversary": "デビュー{n}周年",
+      "join": "・",
+      "listAria": "30日先までのお祝い",
+      "showMore": "30日先まで見る（あと{count}件）",
+      "empty": "30日先まで、誕生日もデビュー記念日もありません。"
+    },
+    "rising": {
+      "heading": "いま伸びている動画",
+      "tablistAria": "動画の種類",
+      "tabRecent": "最近の動画",
+      "tabComeback": "昔の動画がまた伸びている",
+      "recentNote": "それぞれのタレントの、いつもの伸び方と比べて速い順。チャンネルの大きさでは並べていません。",
+      "comebackNote": "昔の動画のうち、いつもの伸び方を大きく超えて、新しいコメントも増えているもの。いつもより伸びている順。",
+      "viewsUnit": "回",
+      "perDay": "1日あたり",
+      "surge": "いつもの{multiple}倍",
+      "age": "{ago}の動画",
+      "rank": "{rank}",
+      "rankSeparator": "・",
+      "showMore": "{count}本まで見る",
+      "emptyRecent": "まだ伸びている動画はありません。再生数の更新が進むと、ここに出ます。",
+      "emptyComeback": "いま、また伸びている昔の動画はありません。"
+    },
+    "milestones": {
+      "heading": "もうすぐ大台",
+      "lead": "いまの伸び方なら、もうすぐ次の大台に届きそうな動画",
+      "target": "{target}",
+      "until": "回まで {eta}",
+      "etaSingle": "あと約{value}{unit}",
+      "etaRange": "あと{low}〜{high}{unit}",
+      "unitDay": "日",
+      "unitDays": "日",
+      "unitWeek": "週間",
+      "unitWeeks": "週間",
+      "unitMonth": "か月",
+      "unitMonths": "か月",
+      "listAria": "もうすぐ大台に届きそうな動画（早い順）",
+      "showAll": "{count}本すべて見る",
+      "scrollHint": "横にスクロール。",
+      "note": "いまの伸び方から見た目安で、日付は約束できません。",
+      "empty": "いま、大台に届きそうな動画はありません。"
+    },
+    "pulse": {
+      "heading": "全体の再生の増え方",
+      "headline": "ホロライブ全体で1日あたり {value}回。",
+      "more": "1週間前より {percent} 多い",
+      "fewer": "1週間前より {percent} 少ない",
+      "same": "1週間前とほぼ同じ",
+      "chartAria": "{start}から{end}までの{count}回の記録ごとの、1日あたりの再生の増え方",
+      "caption": "記録している動画の再生数が、1日に増えた分の合計。1日2回の記録ごとに1本。",
+      "empty": "記録がまだ足りません。次の更新のあとに出ます。"
+    },
+    "heatmap": {
+      "heading": "配信の時間帯",
+      "headlineSameHour": "配信がいちばん多いのは {day}。時間はどの曜日も {hour}",
+      "headlineCell": "配信がいちばん多いのは {day}。いちばん多い時間は {cell}",
+      "weekdays": ["月", "火", "水", "木", "金", "土", "日"],
+      "weekdaysLong": ["月曜", "火曜", "水曜", "木曜", "金曜", "土曜", "日曜"],
+      "hour": "{hour}時台",
+      "hourTick": "{hour}時",
+      "cell": "{day}{hour}",
+      "count": "{count}",
+      "countUnit": "本",
+      "readout": "{day} {hour}・{count}本",
+      "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶと本数が出ます。",
+      "captionPhone": "日本時間。スマホでは縦が時間、横が曜日。",
+      "asOf": "{date}時点のデータ。",
+      "tableCaption": "曜日ごとの配信（日本時間）：合計といちばん多い時間",
+      "tableDay": "曜日",
+      "tableTotal": "配信",
+      "tableBusiest": "いちばん多い時間",
+      "empty": "まだ配信の記録がありません。"
+    },
+    "airtime": {
+      "summary": "全員の配信時間を見る",
+      "note": "開くと、ブランチごとに名前順で、それぞれの配信時間の合計を出します。",
+      "streamsOne": "1本",
+      "streamsOther": "{count}本",
+      "separator": "・",
+      "empty": "まだ配信時間の記録がありません。"
     }
   }
 }

@@ -1,153 +1,112 @@
-import { Icon } from '@/components/ui/Icon';
+import { LEAD_FIGURE, SECTION_HEADING, SECTION_LEAD } from '@/components/ui/type-scale';
 import type { FandomPulsePoint } from '@/domain/analytics';
-import { buildSparkline } from '@/domain/sparkline';
-import type { GrowthPoint } from '@/domain/talent/growth';
+import { summarizePulse } from '@/domain/fandom-pulse';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { fillNodes } from '@/utils/fill-nodes';
+import { formatCount } from '@/utils/format';
+import { fillTemplate } from '@/utils/template';
 
-/**
- * "Fandom Pulse" roster heartbeat (#113) — a single ambient line of the whole roster's
- * collective view velocity over recent sweeps (the curated `fandom_pulse` snapshot). A
- * **pure Server Component** that renders the prebuilt {@link buildSparkline} geometry as
- * inline SVG, so it ships **zero client JS** and is identical on mobile and desktop — the
- * "mobile gets zero-JS SVG" acceptance criterion, met by giving everyone the same light line
- * (no heavy client chart, per the epic's out-of-scope).
- *
- * Truthful by construction:
- *   - **An aggregate of velocities, bounded by a window** — the points are the roster's
- *     summed per-day view velocity per sweep, never the raw history (the #113 rule).
- *   - **No "realtime" framing.** The copy is "fandom activity — updated twice daily" and a
- *     "data as of …" line carries provenance — it reflects the twice-daily sweep, never a
- *     ticking live figure.
- *   - **No absolute leaderboard.** The line is unlabelled on the y-axis (the *shape* of the
- *     collective rhythm is the signal), so it never invites cross-talent comparison
- *     (no-shaming, UI_SPEC principle 1).
- */
-export type FandomPulseLabels = Dictionary['fandomPulse'];
+export type FandomPulseLabels = Dictionary['activity']['pulse'];
 
 export interface FandomPulseProps {
-  /** Prebuilt, ascending-by-time heartbeat points from `getFandomPulse`, built on the server. */
-  points: FandomPulsePoint[];
-  /** ISO compute time of the snapshot, surfaced as "data as of …". */
-  computedAt?: string | null;
-  /** Locale-resolved strings. Defaults to English so the component stands alone. */
-  labels?: FandomPulseLabels;
-  /** Active locale — drives `Intl` date formatting. */
-  locale?: Locale;
+  /** The `fandom_pulse` snapshot's readings, ascending by time. */
+  points: readonly FandomPulsePoint[];
+  labels: FandomPulseLabels;
+  locale: Locale;
   className?: string;
 }
 
-const DEFAULT_LABELS: FandomPulseLabels = {
-  empty:
-    'The heartbeat appears here as fresh view counts roll in across the roster over the next sweeps.',
-  caption: 'Fandom activity — updated twice daily',
-  seriesAria: 'Roster-wide fandom activity over recent metrics sweeps',
-  dataAsOf: 'Data as of {date}',
-};
-
-const ACCENT = '#8fe3ff'; // the site accent
-const GRADIENT_ID = 'fandom-pulse-fill';
-// Wide, short hero viewBox; `preserveAspectRatio="none"` + `w-full` stretches it to the card.
-const PULSE_W = 720;
-const PULSE_H = 160;
-
-/** Replace `{token}` placeholders in a dictionary string. */
-function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
-}
-
-function formatDate(iso: string, locale: Locale): string {
+/** "11月27日" / "Nov 27", in Japan time. */
+function formatDay(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'Asia/Tokyo',
   }).format(new Date(iso));
 }
 
-/** Adapt the heartbeat points to the shared sparkline builder's `GrowthPoint` input. */
-function pointsToGrowth(points: FandomPulsePoint[]): GrowthPoint[] {
-  return points.map((p) => ({
-    date: p.capturedAt,
-    views: p.viewsPerDay,
-    likes: null,
-    comments: null,
-    viewVelocity: null,
-  }));
-}
+/**
+ * 「全体の再生の増え方」 (#419): one bar for each reading the snapshot has, the latest
+ * in the accent colour, under a sentence with the latest views per day. The change
+ * from a week before is said only when there is a reading about a week before; with
+ * fewer readings there is no comparison rather than an invented one. The dates under
+ * the bars are the readings' own. A Server Component with no client JS.
+ */
+export function FandomPulse({ points, labels, locale, className }: FandomPulseProps) {
+  const summary = summarizePulse(points);
+  const headingId = 'fandom-pulse-heading';
 
-export function FandomPulse({
-  points,
-  computedAt,
-  labels = DEFAULT_LABELS,
-  locale = 'en',
-  className,
-}: FandomPulseProps) {
-  const geo = buildSparkline(pointsToGrowth(points), { width: PULSE_W, height: PULSE_H });
-
-  // Fewer than two plottable sweeps → the encouraging empty state, never a degenerate line.
-  if (!geo.hasLine) {
+  if (!summary) {
     return (
-      <figure className={className} data-testid="fandom-pulse">
-        <div
-          className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-8"
-          data-testid="fandom-pulse-empty"
-        >
-          <Icon name="heart-pulse" size="lg" className="opacity-70" />
-          <p className="text-sm text-muted">{labels.empty}</p>
-        </div>
-      </figure>
+      <section aria-labelledby={headingId} className={className} data-testid="fandom-pulse">
+        <h2 id={headingId} className={SECTION_HEADING}>
+          {labels.heading}
+        </h2>
+        <p className="mt-4 text-muted" data-testid="fandom-pulse-empty">
+          {labels.empty}
+        </p>
+      </section>
     );
   }
 
-  const asOf =
-    computedAt != null ? fill(labels.dataAsOf, { date: formatDate(computedAt, locale) }) : null;
+  const max = Math.max(...points.map((p) => p.viewsPerDay));
+  const first = points[0];
+  const last = summary.latest;
+  const percent =
+    summary.change === null
+      ? null
+      : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+          Math.abs(summary.change),
+        );
+  const change =
+    summary.change === null || percent === null
+      ? null
+      : Math.round(Math.abs(summary.change) * 100) === 0
+        ? labels.same
+        : fillNodes(summary.change > 0 ? labels.more : labels.fewer, {
+            percent: <span className="text-accent">{percent}</span>,
+          });
 
   return (
-    <figure className={className} data-testid="fandom-pulse">
-      <svg
+    <section aria-labelledby={headingId} className={className} data-testid="fandom-pulse">
+      <h2 id={headingId} className={SECTION_HEADING}>
+        {labels.heading}
+      </h2>
+      <p className={cn(SECTION_LEAD, 'mt-3 md:mt-3.5')} data-testid="fandom-pulse-headline">
+        {fillNodes(labels.headline, {
+          value: <span className={LEAD_FIGURE}>{formatCount(last.viewsPerDay, locale)}</span>,
+        })}
+        {change}
+      </p>
+
+      <div
         role="img"
-        aria-label={labels.seriesAria}
-        viewBox={`0 0 ${geo.width} ${geo.height}`}
-        preserveAspectRatio="none"
-        className="block h-32 w-full sm:h-40"
-        data-testid="fandom-pulse-svg"
+        aria-label={fillTemplate(labels.chartAria, {
+          count: points.length,
+          start: formatDay(first.capturedAt, locale),
+          end: formatDay(last.capturedAt, locale),
+        })}
+        className="mt-6 flex h-28 items-end gap-1 md:mt-7 md:h-40 md:gap-2"
+        data-testid="fandom-pulse-bars"
       >
-        <defs>
-          <linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={ACCENT} stopOpacity="0.35" />
-            <stop offset="100%" stopColor={ACCENT} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {geo.areas.map((d) => (
-          <path key={`a-${d}`} d={d} fill={`url(#${GRADIENT_ID})`} stroke="none" />
-        ))}
-        {geo.lines.map((d) => (
-          <path
-            key={`l-${d}`}
-            d={d}
-            fill="none"
-            stroke={ACCENT}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
+        {points.map((point, index) => (
+          <span
+            key={point.capturedAt}
+            className={cn(
+              'min-w-0 flex-1 rounded-[2px]',
+              index === points.length - 1 ? 'bg-accent' : 'bg-white/40',
+            )}
+            style={{ height: `${max > 0 ? Math.max(1, (point.viewsPerDay / max) * 100) : 1}%` }}
           />
         ))}
-        {geo.endPoint && (
-          <circle cx={geo.endPoint.x} cy={geo.endPoint.y} r={3.5} fill={ACCENT} stroke="#0b1226" />
-        )}
-      </svg>
-
-      <figcaption className="mt-3 flex flex-col gap-0.5">
-        <span className="text-sm font-semibold text-white/85" data-testid="fandom-pulse-caption">
-          {labels.caption}
-        </span>
-        {asOf && (
-          <span className="text-xs text-muted" data-testid="fandom-pulse-as-of">
-            {asOf}
-          </span>
-        )}
-      </figcaption>
-    </figure>
+      </div>
+      <p className="mt-2 flex justify-between text-muted text-xs" aria-hidden="true">
+        <span>{formatDay(first.capturedAt, locale)}</span>
+        {points.length > 1 ? <span>{formatDay(last.capturedAt, locale)}</span> : null}
+      </p>
+      <p className="mt-3 text-muted text-xs md:text-[13px]">{labels.caption}</p>
+    </section>
   );
 }

@@ -2,80 +2,100 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import type { FandomPulsePoint } from '@/domain/analytics';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { FandomPulse } from './FandomPulse';
 
-/** One sweep's heartbeat point (likes/comments aren't plotted — only the view velocity). */
-function point(capturedAt: string, viewsPerDay: number, contributors = 8): FandomPulsePoint {
-  return { capturedAt, viewsPerDay, likesPerDay: null, commentsPerDay: null, contributors };
-}
+/** `views.length` readings 12 hours apart, the last at 2026-12-03 21:00 UTC. */
+const readings = (views: number[]): FandomPulsePoint[] =>
+  views.map((viewsPerDay, index) => ({
+    capturedAt: new Date(
+      Date.UTC(2026, 11, 3, 21) - (views.length - 1 - index) * 12 * 3_600_000,
+    ).toISOString(),
+    viewsPerDay,
+    likesPerDay: null,
+    commentsPerDay: null,
+    contributors: 9_000,
+  }));
 
-// Roughly two weeks of twice-daily sweeps — a living roster rhythm that rises into a
-// weekend stream wave and eases off, never a flat line.
-const POINTS: FandomPulsePoint[] = [
-  point('2026-06-08T00:00:00Z', 110_000),
-  point('2026-06-08T12:00:00Z', 124_000),
-  point('2026-06-09T00:00:00Z', 138_000),
-  point('2026-06-09T12:00:00Z', 132_000),
-  point('2026-06-10T00:00:00Z', 151_000),
-  point('2026-06-10T12:00:00Z', 167_000),
-  point('2026-06-11T00:00:00Z', 159_000),
-  point('2026-06-11T12:00:00Z', 144_000),
-  point('2026-06-12T00:00:00Z', 178_000),
-  point('2026-06-12T12:00:00Z', 192_000),
-];
+// Fourteen readings: the first is 6.5 days before the last, close enough to a week.
+const FOURTEEN = readings([
+  26.8e6, 25.1e6, 28.5e6, 30.7e6, 27.6e6, 25.9e6, 29.8e6, 32.0e6, 30.2e6, 33.3e6, 31.1e6, 29.4e6,
+  27.1e6, 28.4e6,
+]);
 
 const meta = {
-  title: 'Visualizations/FandomPulse',
+  title: 'Activity/FandomPulse',
   component: FandomPulse,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ padding: 24, maxWidth: 820 }}>
+      <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10">
         <Story />
       </div>
     ),
   ],
-  args: { points: POINTS, locale: 'en', computedAt: '2026-06-12T12:30:00Z' },
+  args: { points: FOURTEEN, labels: ja.activity.pulse, locale: 'ja' },
 } satisfies Meta<typeof FandomPulse>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Populated: the roster-wide heartbeat line + the twice-daily provenance. */
-export const Default: Story = {
+/** A bar for each reading; the latest views per day and the change from a week before. */
+export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('fandom-pulse-svg')).toBeInTheDocument();
-    const caption = canvas.getByTestId('fandom-pulse-caption');
-    await expect(caption).toHaveTextContent(/updated twice daily/i);
-    // Honest framing — never a realtime / live counter.
-    await expect(caption).not.toHaveTextContent(/real[- ]?time|right now|live/i);
-    await expect(canvas.getByTestId('fandom-pulse-as-of')).toBeInTheDocument();
+    await expect(canvas.getByTestId('fandom-pulse-headline')).toHaveTextContent(
+      'ホロライブ全体で1日あたり 2,840万回。1週間前より 6% 多い',
+    );
+    await expect(canvas.getByTestId('fandom-pulse-bars').children).toHaveLength(14);
   },
 };
 
-/** Empty: no sweeps yet → the encouraging empty state, never a degenerate line. */
+/** On a phone. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Fewer views than a week before. */
+export const Fewer: Story = {
+  args: {
+    points: readings([
+      30e6, 29e6, 28e6, 27e6, 26e6, 25e6, 24e6, 23e6, 22e6, 21e6, 20e6, 19e6, 18e6, 17e6,
+    ]),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('fandom-pulse-headline')).toHaveTextContent(
+      '1週間前より 43% 少ない',
+    );
+  },
+};
+
+/** Three days of readings: no reading a week before, so no comparison. */
+export const NoWeekEarlier: Story = {
+  args: { points: readings([20e6, 21e6, 22e6, 23e6, 24e6, 25e6]) },
+  play: async ({ canvasElement }) => {
+    const headline = within(canvasElement).getByTestId('fandom-pulse-headline');
+    await expect(headline).toHaveTextContent('ホロライブ全体で1日あたり 2,500万回。');
+    await expect(headline).not.toHaveTextContent('1週間前');
+  },
+};
+
+/** One reading: one bar and one date. */
+export const SingleReading: Story = {
+  args: { points: readings([18e6]) },
+};
+
+/** No readings yet. */
 export const Empty: Story = {
   args: { points: [] },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('fandom-pulse-empty')).toBeInTheDocument();
-    await expect(canvas.queryByTestId('fandom-pulse-svg')).not.toBeInTheDocument();
+    await expect(within(canvasElement).getByTestId('fandom-pulse-empty')).toBeVisible();
   },
 };
 
-/** Edge: a single sweep has nothing to connect — the line needs ≥ 2 points. */
-export const SinglePoint: Story = {
-  args: { points: [point('2026-06-12T00:00:00Z', 140_000)], computedAt: null },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('fandom-pulse-empty')).toBeInTheDocument();
-  },
-};
-
-/** Japanese locale — the "data as of" date renders via `Intl` for `ja`. */
-export const Localized: Story = {
-  args: { locale: 'ja', labels: ja.fandomPulse },
+/** English. */
+export const English: Story = {
+  args: { labels: en.activity.pulse, locale: 'en' },
 };

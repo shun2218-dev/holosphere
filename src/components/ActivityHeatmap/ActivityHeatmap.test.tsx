@@ -1,68 +1,80 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { activityHeatmapFromSnapshot } from '@/domain/analytics';
-import { buildActivityHeatmap } from '@/domain/heatmap';
-import type { Stream } from '@/domain/types';
+import {
+  type ActivityHeatmap as ActivityHeatmapData,
+  buildActivityHeatmap,
+} from '@/domain/heatmap';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { ActivityHeatmap } from './ActivityHeatmap';
 
-const make = (id: string, startedAt: string, durationMin = 60): Stream => ({
-  id,
-  title: id,
-  hostId: 'x',
-  startedAt,
-  durationMin,
-  kind: 'solo',
-  participantIds: ['x'],
-  tags: [],
-});
+const grid = (count: (weekday: number, hour: number) => number): ActivityHeatmapData => {
+  const heatmap = buildActivityHeatmap([]);
+  for (const cell of heatmap.cells) cell.streamCount = count(cell.weekday, cell.hour);
+  heatmap.maxStreamCount = Math.max(...heatmap.cells.map((cell) => cell.streamCount));
+  return heatmap;
+};
 
-// The component takes the prebuilt grid (as the pages compute it server-side).
-const heatmapOf = (streams: Stream[]) => buildActivityHeatmap(streams);
+const renderIt = (heatmap: ActivityHeatmapData, computedAt: string | null = null) =>
+  render(
+    <ActivityHeatmap
+      heatmap={heatmap}
+      computedAt={computedAt}
+      labels={ja.activity.heatmap}
+      locale="ja"
+    />,
+  );
 
 describe('<ActivityHeatmap />', () => {
-  it('renders the empty state when there are no streams', () => {
-    render(<ActivityHeatmap heatmap={heatmapOf([])} />);
-    expect(screen.getByTestId('heatmap-empty')).toBeInTheDocument();
-  });
-
-  it('renders the hovered cell and the per-weekday data table when active', () => {
-    // 2024-01-01 is a Monday; 00:00 UTC + 9h = Mon 09:00 JST → weekday 0, hour 9.
-    render(<ActivityHeatmap heatmap={heatmapOf([make('a', '2024-01-01T00:00:00Z')])} />);
-    expect(screen.getByTestId('heatmap-cell-0-9')).toBeInTheDocument();
-    expect(screen.getByText(/Stream activity by weekday/i)).toBeInTheDocument();
-  });
-
-  it('toggles between the stream-count and live-minute metrics', async () => {
-    const user = userEvent.setup();
-    render(<ActivityHeatmap heatmap={heatmapOf([make('a', '2024-01-01T00:00:00Z')])} />);
-    const minutes = screen.getByTestId('heatmap-metric-minutes');
-    expect(minutes).toHaveAttribute('aria-pressed', 'false');
-    await user.click(minutes);
-    expect(minutes).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('hides the live-minutes toggle when fed a counts-only snapshot', () => {
-    const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
-    grid[1][9] = 4; // snapshot Monday 09:00
-    render(
-      <ActivityHeatmap
-        heatmap={activityHeatmapFromSnapshot({
-          metric: 'stream_activity_volume',
-          timeZone: 'Asia/Tokyo',
-          dayOfWeekConvention: '0=Sunday … 6=Saturday',
-          total: 4,
-          byDayOfWeek: [],
-          byHour: [],
-          grid,
-        })}
-      />,
+  it('says the busiest weekday and the hour that is busiest on every day', () => {
+    renderIt(grid((weekday, hour) => (hour === 22 ? 10 + weekday : 1)));
+    expect(screen.getByTestId('heatmap-headline')).toHaveTextContent(
+      '配信がいちばん多いのは 日曜。時間はどの曜日も 22時台',
     );
-    // No minutes data → no metric toggle (and no fabricated "0 minutes").
-    expect(screen.queryByTestId('heatmap-metric-minutes')).not.toBeInTheDocument();
-    // Counts still render — Monday 09:00 maps to component weekday 0, hour 9.
-    expect(screen.getByTestId('heatmap-cell-0-9')).toBeInTheDocument();
+  });
+
+  it('names the busiest square when the days differ', () => {
+    renderIt(grid((weekday, hour) => (weekday === 5 && hour === 13 ? 50 : hour === 22 ? 10 : 0)));
+    expect(screen.getByTestId('heatmap-headline')).toHaveTextContent(
+      'いちばん多いのは 土曜。いちばん多い時間は 土曜13時台',
+    );
+  });
+
+  it('puts each weekday’s total on the right, in Japanese', () => {
+    renderIt(grid((weekday) => (weekday === 0 ? 100 : 1)));
+    expect(screen.getByTestId('heatmap-total-0')).toHaveTextContent('2,400本');
+    expect(screen.queryByText(/Mon|Less|More|JST/)).not.toBeInTheDocument();
+  });
+
+  it('shows a square’s count when it is selected', () => {
+    renderIt(grid((weekday, hour) => (weekday === 5 && hour === 22 ? 7 : 1)));
+    fireEvent.click(screen.getAllByTestId('heatmap-cell-5-22')[0]);
+    expect(screen.getByTestId('heatmap-readout')).toHaveTextContent('土曜 22時台・7本');
+  });
+
+  it('draws the grid twice: across on a PC, turned on a phone', () => {
+    renderIt(grid(() => 1));
+    expect(screen.getByTestId('heatmap-grid-pc')).toHaveClass('hidden', 'md:block');
+    expect(screen.getByTestId('heatmap-grid-phone')).toHaveClass('md:hidden');
+    expect(screen.getAllByTestId('heatmap-cell-0-0')).toHaveLength(2);
+  });
+
+  it('gives screen readers a table of the totals', () => {
+    renderIt(grid((_, hour) => (hour === 21 ? 3 : 0)));
+    expect(screen.getByRole('table')).toHaveTextContent('土曜321時台');
+  });
+
+  it('says the date of the data', () => {
+    renderIt(
+      grid(() => 1),
+      '2026-12-03T18:00:00Z',
+    );
+    expect(screen.getByTestId('heatmap-as-of')).toHaveTextContent('2026年12月4日時点のデータ。');
+  });
+
+  it('says so when there are no streams', () => {
+    renderIt(buildActivityHeatmap([]));
+    expect(screen.getByTestId('heatmap-empty')).toHaveTextContent(ja.activity.heatmap.empty);
   });
 });
