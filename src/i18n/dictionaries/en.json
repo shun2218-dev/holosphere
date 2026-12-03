@@ -292,7 +292,7 @@
       },
       "summaryAria": "Summary",
       "stats": {
-        "viewsGained": "Views gained in the last {days} days",
+        "viewsGained": "Views gained over {days} days",
         "viewsGainedShort": "Views, {days} days",
         "hosted": "Videos on their own channel",
         "hostedShort": "Own videos",
@@ -378,9 +378,10 @@
       "heading": "Views",
       "unit": " views",
       "count": "{count} views",
-      "sentence": "Views gained in the last {days} days ({from} – {to}), across {count} videos on their own channel.",
+      "sentence": "Views gained from {from} to {to} ({days} days), across {count} videos on their own channel.",
       "barsAria": "Bar chart of views gained each week. {weeks}",
       "barsAriaWeek": "week to {date}: {views}",
+      "barsAriaShortWeek": "{from} to {to}: {views}",
       "empty": "There isn't enough view history yet to show how views grew.",
       "topHeading": "Most-viewed videos"
     },

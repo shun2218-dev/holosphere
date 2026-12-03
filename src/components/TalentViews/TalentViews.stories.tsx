@@ -64,7 +64,7 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('talent-views-total')).toHaveTextContent(/^\+\d[\d,.]*万回$/);
     await expect(
       canvas.getByText(
-        'この90日（2026年9月3日〜2026年12月2日）に増えた再生数。自分のチャンネルの1,144本の合計です。',
+        '2026年9月3日〜2026年12月2日（90日間）に増えた再生数。自分のチャンネルの1,144本の合計です。',
       ),
     ).toBeVisible();
     const bars = canvas.getByRole('img');
@@ -113,7 +113,7 @@ export const NoHistoryWithVideos: Story = {
   },
 };
 
-/** Four days of history: a single short week, in the accent colour. */
+/** Four days of history: a single short week, read with its real first and last day. */
 export const OneWeekOnly: Story = {
   args: {
     gains: buildViewGains(series('2026-11-28', 4, () => 31_000)),
@@ -123,27 +123,60 @@ export const OneWeekOnly: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-views-total')).toHaveTextContent('+12.4万回');
-    await expect(canvas.getByRole('img').children).toHaveLength(1);
+    const bars = canvas.getByRole('img');
+    await expect(bars.children).toHaveLength(1);
+    await expect(bars).toHaveAccessibleName(
+      '週ごとに増えた再生数の棒グラフ。11月28日〜12月2日 12.4万回',
+    );
+  },
+};
+
+/** Views counted, but none gained: `0`, without a plus, like the summary. */
+export const NoGain: Story = {
+  args: { gains: buildViewGains(series('2026-09-03', 90, () => 0)) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-views-total')).toHaveTextContent(
+      /^0回$/,
+    );
   },
 };
 
 /** One week far above the others: it sets the scale, small weeks still show. */
 export const BigOutlierWeek: Story = {
   args: {
+    // Days 63–69 are one whole week (weeks end on day 90).
     gains: buildViewGains(
-      series('2026-09-03', 90, (day) => (day > 63 && day <= 70 ? 9_000_000 : 150_000)),
+      series('2026-09-03', 90, (day) => (day > 62 && day <= 69 ? 9_000_000 : 150_000)),
     ),
   },
   play: async ({ canvasElement }) => {
     const bars = [...within(canvasElement).getByRole('img').children] as HTMLElement[];
-    const heights = bars.map((bar) => Number.parseFloat(bar.style.height));
-    await expect(Math.max(...heights)).toBe(100);
-    await expect(Math.min(...heights)).toBeGreaterThan(0);
+    const heights = bars.map((bar) => bar.getBoundingClientRect().height);
+    const tallest = heights.indexOf(Math.max(...heights));
+    // The outlier week (the 9th of 12) is the full height; every other week is a
+    // thin bar that still shows, far below it.
+    await expect(tallest).toBe(8);
+    await expect(bars[tallest].style.height).toBe('100%');
+    for (const [index, height] of heights.entries()) {
+      if (index === tallest) continue;
+      await expect(height).toBeGreaterThan(0);
+      await expect(height).toBeLessThan(heights[tallest] / 10);
+    }
   },
 };
 
-/** Long titles wrap to two lines and never push the count off the row. */
+/**
+ * Long titles wrap to two lines and never push the count off the row, at phone
+ * width (390px less the 16px gutters).
+ */
 export const LongTitles: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: 358 }}>
+        <Story />
+      </div>
+    ),
+  ],
   args: {
     topVideos: [
       {
@@ -162,5 +195,17 @@ export const LongTitles: Story = {
     const rows = within(canvasElement).getAllByRole('listitem');
     await expect(rows[0]).toHaveTextContent(/12\.3億回$/);
     await expect(rows[1]).toHaveTextContent(/9,999回$/);
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+      for (const cell of [...row.children]) {
+        const cellBox = cell.getBoundingClientRect();
+        await expect(cellBox.left).toBeGreaterThanOrEqual(box.left);
+        await expect(cellBox.right).toBeLessThanOrEqual(box.right + 0.5);
+      }
+    }
+    // The count is on one line, not squeezed under the title.
+    const count = rows[0].lastElementChild as HTMLElement;
+    await expect(count.getBoundingClientRect().height).toBeLessThan(30);
   },
 };

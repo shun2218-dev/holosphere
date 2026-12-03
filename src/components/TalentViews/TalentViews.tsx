@@ -1,8 +1,9 @@
 import type { TopVideo } from '@/db/queries';
+import { viewGainStat } from '@/domain/talent/talent-frame';
 import { monthTicks, type ViewGains } from '@/domain/talent/weekly-views';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
-import { formatCount, splitCount } from '@/utils/format';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export interface TalentViewsProps {
@@ -50,7 +51,8 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
   const ticks = monthTicks(weeks);
   const count = (value: number) =>
     fillTemplate(labels.count, { count: formatCount(value, locale) });
-  const big = gains ? splitCount(gains.total, locale) : null;
+  // The same figure, sign and unit as the page's summary (`+4,871` + `万`; `0` has no sign).
+  const big = gains ? viewGainStat(gains, locale) : null;
 
   return (
     <div data-testid="talent-views">
@@ -67,9 +69,9 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
             className="mt-2 font-light text-[44px] leading-[1.15] tracking-[-0.04em] tabular-nums md:mt-3 md:text-[56px]"
             data-testid="talent-views-total"
           >
-            +{big.number}
+            {big.value}
             <span className="text-lg tracking-normal md:text-[22px]">
-              {big.suffix}
+              {big.unit}
               {labels.unit}
             </span>
           </p>
@@ -87,10 +89,17 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
             aria-label={fillTemplate(labels.barsAria, {
               weeks: weeks
                 .map((week) =>
-                  fillTemplate(labels.barsAriaWeek, {
-                    date: formatDay(week.end, locale, false),
-                    views: count(week.views),
-                  }),
+                  // A short week (under 7 days of data) is read with its real first and last day.
+                  week.days < 7
+                    ? fillTemplate(labels.barsAriaShortWeek, {
+                        from: formatDay(week.start, locale, false),
+                        to: formatDay(week.end, locale, false),
+                        views: count(week.views),
+                      })
+                    : fillTemplate(labels.barsAriaWeek, {
+                        date: formatDay(week.end, locale, false),
+                        views: count(week.views),
+                      }),
                 )
                 .join(locale === 'ja' ? '、' : ', '),
             })}

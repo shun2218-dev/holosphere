@@ -39,6 +39,10 @@ describe('formatCount', () => {
     expect(formatCount(48_708_000, 'ja')).toBe('4,871万');
     expect(formatCount(1_234_000, 'ja')).toBe('123万');
     expect(formatCount(999_600, 'ja')).toBe('100万');
+    // 99.95万 rounds up to 100万, not 「100.0万」 or 「99.9万」; 999.5K to 1M, not 「1,000K」.
+    expect(formatCount(999_500, 'ja')).toBe('100万');
+    expect(formatCount(999_500, 'en')).toBe('1M');
+    expect(formatCount(999_499, 'ja')).toBe('99.9万');
     expect(formatCount(123_456, 'en')).toBe('123K');
   });
 

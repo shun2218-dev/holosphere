@@ -40,8 +40,8 @@ describe('buildViewGains', () => {
       days: 14,
       total: 210,
       weeks: [
-        { start: '2026-09-01', end: '2026-09-08', views: 70 },
-        { start: '2026-09-08', end: '2026-09-15', views: 140 },
+        { start: '2026-09-01', end: '2026-09-08', days: 7, views: 70 },
+        { start: '2026-09-08', end: '2026-09-15', days: 7, views: 140 },
       ],
     });
   });
@@ -51,14 +51,16 @@ describe('buildViewGains', () => {
 
     expect(gains?.days).toBe(2);
     expect(gains?.total).toBe(1_200);
-    expect(gains?.weeks).toEqual([{ start: '2026-11-28', end: '2026-11-30', views: 1_200 }]);
+    expect(gains?.weeks).toEqual([
+      { start: '2026-11-28', end: '2026-11-30', days: 2, views: 1_200 },
+    ]);
   });
 
   it('leaves the days before the oldest whole week out of the bars, but not the total', () => {
     // 10 days: one whole week (days 3–10) and three days before it.
     const gains = buildViewGains(daily('2026-09-01', [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]));
 
-    expect(gains?.weeks).toEqual([{ start: '2026-09-03', end: '2026-09-10', views: 35 }]);
+    expect(gains?.weeks).toEqual([{ start: '2026-09-03', end: '2026-09-10', days: 7, views: 35 }]);
     expect(gains?.total).toBe(45);
   });
 
@@ -74,8 +76,8 @@ describe('buildViewGains', () => {
     // Week one (09-01 → 09-08): nothing known after 09-01, so no gain.
     // Week two (09-08 → 09-15): 100 → 1,000.
     expect(gains?.weeks).toEqual([
-      { start: '2026-09-01', end: '2026-09-08', views: 0 },
-      { start: '2026-09-08', end: '2026-09-15', views: 900 },
+      { start: '2026-09-01', end: '2026-09-08', days: 7, views: 0 },
+      { start: '2026-09-08', end: '2026-09-15', days: 7, views: 900 },
     ]);
   });
 
@@ -127,12 +129,17 @@ describe('buildViewGains', () => {
     expect(gains?.to).toBe('2026-12-02');
     expect(gains?.days).toBe(90);
     expect(gains?.weeks).toHaveLength(12);
-    expect(gains?.weeks.at(-1)).toEqual({ start: '2026-11-25', end: '2026-12-02', views: 700 });
+    expect(gains?.weeks.at(-1)).toEqual({
+      start: '2026-11-25',
+      end: '2026-12-02',
+      days: 7,
+      views: 700,
+    });
   });
 });
 
 describe('monthTicks', () => {
-  const week = (end: string): WeeklyViewGain => ({ start: end, end, views: 0 });
+  const week = (end: string): WeeklyViewGain => ({ start: end, end, days: 7, views: 0 });
 
   it('returns nothing for no weeks', () => {
     expect(monthTicks([])).toEqual([]);

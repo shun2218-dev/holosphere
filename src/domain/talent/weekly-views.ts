@@ -20,12 +20,14 @@
 
 import type { GrowthPoint } from './growth';
 
-/** One bar: the views gained in the 7 days that end on `end`. */
+/** One bar: the views gained from the total on `start` to the total on `end`. */
 export interface WeeklyViewGain {
   /** The last day before this week (`YYYY-MM-DD`, UTC): the total it starts from. */
   start: string;
   /** The last day of this week (`YYYY-MM-DD`, UTC). */
   end: string;
+  /** 7 for a whole week; fewer for the one short week of a series under 7 days. */
+  days: number;
   /** Views gained over the week; never negative. */
   views: number;
 }
@@ -82,12 +84,18 @@ export function buildViewGains(points: readonly GrowthPoint[]): ViewGains | null
   const span = last - first;
   const weeks: WeeklyViewGain[] = [];
   if (span < WEEK) {
-    weeks.push({ start: dayString(first), end: dayString(last), views: gain(first, last) });
+    weeks.push({
+      start: dayString(first),
+      end: dayString(last),
+      days: span,
+      views: gain(first, last),
+    });
   } else {
     for (let end = last; end - WEEK >= first; end -= WEEK) {
       weeks.push({
         start: dayString(end - WEEK),
         end: dayString(end),
+        days: WEEK,
         views: gain(end - WEEK, end),
       });
     }

@@ -174,7 +174,7 @@ it('gives a talent with videos the table of contents, the summary and the number
   expect(html).toContain('data-testid="talent-stat-row"');
   // The views section shows its own empty state; the number is a dash for now.
   expect(html).toContain('href="#views"');
-  expect(html).toContain('>この90日の再生<');
+  expect(html).toContain('>90日間の再生<');
   expect(html).toContain('>動画は2026年10月25日まで取り込み済み<br/>再生数は2026年12月2日に更新<');
   expect(html).toContain('>動画は2026年10月25日まで取り込み済み・再生数は2026年12月2日に更新<');
   // The old boxes and the calendar are gone.

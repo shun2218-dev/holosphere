@@ -30,7 +30,7 @@ const suisei = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei');
 
 /** 星街すいせい's numbers on 2 December 2026, as in the design. */
 const STATS = [
-  { label: 'この90日の再生', value: '+4,977', unit: '万回' },
+  { label: '90日間の再生', value: '+4,977', unit: '万回' },
   { label: '自分のチャンネルの配信', value: '1,144', unit: '本' },
   { label: 'ほかの人の配信への出演', value: '2,244', unit: '回' },
   { label: '配信時間の合計', value: '1,324', unit: '時間' },
@@ -97,7 +97,7 @@ export const Populated: Story = {
 /** No growth data yet and nobody streamed with: a dash, and no empty list. */
 export const NoCollaborators: Story = {
   args: {
-    stats: [{ label: 'この90日の再生', value: '—', unit: '' }, ...STATS.slice(1)],
+    stats: [{ label: '90日間の再生', value: '—', unit: '' }, ...STATS.slice(1)],
     collaborators: [],
     note: ['動画は2026年10月25日まで取り込み済み'],
   },
@@ -131,7 +131,7 @@ export const LongNames: Story = {
 export const Empty: Story = {
   args: {
     stats: [
-      { label: 'この90日の再生', value: '—', unit: '' },
+      { label: '90日間の再生', value: '—', unit: '' },
       { label: '自分のチャンネルの配信', value: '0', unit: '本' },
       { label: 'ほかの人の配信への出演', value: '0', unit: '回' },
       { label: '配信時間の合計', value: '0', unit: '時間' },

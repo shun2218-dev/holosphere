@@ -292,7 +292,7 @@
       },
       "summaryAria": "まとめ",
       "stats": {
-        "viewsGained": "この{days}日の再生",
+        "viewsGained": "{days}日間の再生",
         "viewsGainedShort": "{days}日の再生",
         "hosted": "自分のチャンネルの配信",
         "hostedShort": "自分の配信",
@@ -378,9 +378,10 @@
       "heading": "再生数",
       "unit": "回",
       "count": "{count}回",
-      "sentence": "この{days}日（{from}〜{to}）に増えた再生数。自分のチャンネルの{count}本の合計です。",
+      "sentence": "{from}〜{to}（{days}日間）に増えた再生数。自分のチャンネルの{count}本の合計です。",
       "barsAria": "週ごとに増えた再生数の棒グラフ。{weeks}",
       "barsAriaWeek": "{date}までの週 {views}",
+      "barsAriaShortWeek": "{from}〜{to} {views}",
       "empty": "再生数の記録がまだ足りないので、増え方はまだ出せません。",
       "topHeading": "いちばん見られている動画"
     },
