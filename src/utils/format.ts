@@ -30,6 +30,31 @@ export function formatDuration(minutes: number, locale: Locale): string {
   return rest === 0 ? `${hours}${hourUnit}` : `${hours}${hourUnit}${gap}${rest}${minuteUnit}`;
 }
 
+/**
+ * A count, short: `99.9万`, `4,977万`, `1.9億`, `49.8M`. One decimal only while
+ * the number before the unit is below 100. Below 10,000 it is the whole number
+ * with separators (`9,999`), never a decimal (#378).
+ */
+export function formatCount(value: number, locale: Locale): string {
+  if (Math.abs(value) < 10_000) {
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+  }
+  const compact = (maximumFractionDigits: number) =>
+    new Intl.NumberFormat(locale, {
+      notation: 'compact',
+      maximumFractionDigits,
+      useGrouping: 'always',
+    });
+  const parts = compact(1).formatToParts(value);
+  const before = parts
+    .filter((part) => part.type === 'integer')
+    .map((part) => part.value)
+    .join('');
+  return Number(before) >= 100
+    ? compact(0).format(value)
+    : parts.map((part) => part.value).join('');
+}
+
 /** The start of a chart's bucket: `2025年7月`, `July 2025`. A week or day is a full date. */
 export function formatPeriod(start: string, granularity: Granularity, locale: Locale): string {
   const options: Intl.DateTimeFormatOptions =
