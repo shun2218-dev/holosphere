@@ -34,9 +34,9 @@ const svgCoord = (n: number): string => n.toFixed(2);
  */
 export interface CollaborationGraphLabels {
   show: string;
+  branchFilterAria: string;
   all: string;
   none: string;
-  advancedSettings: string;
   empty: string;
   legendRing: string;
   legendDotSize: string;
@@ -52,9 +52,9 @@ export interface CollaborationGraphLabels {
 
 const DEFAULT_LABELS: CollaborationGraphLabels = {
   show: 'Show',
+  branchFilterAria: 'Filter talents by branch',
   all: 'All',
   none: 'None',
-  advancedSettings: 'Advanced settings — toggle by talent',
   empty: 'No talents selected — pick a branch or talent to show the network.',
   legendRing: 'Ring — debut generation',
   legendDotSize: 'Dot size — collab streams',
@@ -117,8 +117,8 @@ export function CollaborationGraph({
   // default to visible without this state going stale.
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  // Branches present in this graph, in canonical order, each with its nodes.
-  // Drives both the branch chips and the per-talent detail panel.
+  // Branches present in this graph, in canonical order, each with its nodes, for
+  // the branch chips.
   const branches = useMemo(() => {
     const byBranch = new Map<BranchId, GraphNode[]>();
     for (const node of graph.nodes) {
@@ -169,9 +169,7 @@ export function CollaborationGraph({
   };
 
   // Branch chips do a bulk toggle: if every talent in the branch is currently
-  // visible, hide them all; otherwise reveal them all. Per-talent checkboxes
-  // flip a single id. Both mutate the shared hidden set so the chip counts and
-  // checkboxes always agree.
+  // visible, hide them all; otherwise reveal them all.
   const toggleBranch = (nodes: readonly GraphNode[]) => {
     setHiddenIds((prev) => {
       const next = new Set(prev);
@@ -180,14 +178,6 @@ export function CollaborationGraph({
         if (allVisible) next.add(node.id);
         else next.delete(node.id);
       }
-      return next;
-    });
-  };
-  const toggleTalent = (id: string) => {
-    setHiddenIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
       return next;
     });
   };
@@ -207,14 +197,13 @@ export function CollaborationGraph({
 
   return (
     <div className={className}>
-      {/* Filters: branch chips for coarse on/off, plus a collapsible per-talent
-          panel for fine control. Both write to the same hidden-id set, so the
-          chip counts always reflect the detailed checkboxes. */}
-      <div className="mb-5 space-y-3">
+      {/* Filters: branch chips. The per-talent checkboxes (78 of them) went in #418:
+          choosing one talent is what the collab view's picker is for now. */}
+      <div className="mb-5">
         <div
           className="flex flex-wrap items-center gap-2"
           role="group"
-          aria-label="Filter talents by branch"
+          aria-label={labels.branchFilterAria}
         >
           <span className="mr-1 text-xs text-muted">{labels.show}</span>
           {branches.map(({ id, nodes }) => {
@@ -259,43 +248,6 @@ export function CollaborationGraph({
             </button>
           </span>
         </div>
-
-        <details className="rounded-lg border border-white/10 bg-white/[0.02]">
-          <summary className="cursor-pointer select-none px-3 py-2 text-xs text-muted transition hover:text-white/90">
-            {labels.advancedSettings}
-          </summary>
-          <div
-            className="max-h-64 space-y-3 overflow-y-auto px-3 pb-3 pt-1"
-            style={{
-              scrollbarWidth: 'thin',
-              scrollbarColor: 'rgba(255,255,255,0.25) transparent',
-            }}
-          >
-            {branches.map(({ id, nodes }) => (
-              <fieldset key={id} className="space-y-1.5">
-                <legend className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-                  {BRANCH_LABELS[id]}
-                </legend>
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                  {nodes.map((node) => (
-                    <label
-                      key={node.id}
-                      className="flex cursor-pointer items-center gap-1.5 text-xs text-muted"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={!hiddenIds.has(node.id)}
-                        onChange={() => toggleTalent(node.id)}
-                        className="h-3.5 w-3.5 accent-accent"
-                      />
-                      {node.label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
-          </div>
-        </details>
       </div>
 
       {/* Graph area — its own relative anchor so the details card overlays the

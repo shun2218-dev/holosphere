@@ -74,7 +74,9 @@ describe('<CollaborationGraph />', () => {
   it('renders English chrome by default and the dictionary labels when provided', () => {
     const { rerender } = render(<CollaborationGraph graph={graph} />);
     // Default (no labels prop) falls back to the English strings.
-    expect(screen.getByText(en.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: en.collaborationGraph.branchFilterAria }),
+    ).toBeInTheDocument();
     expect(screen.getByText(en.collaborationGraph.show)).toBeInTheDocument();
     expect(screen.getByTestId('graph-legend')).toHaveTextContent(
       en.collaborationGraph.legendLineThickness,
@@ -82,9 +84,17 @@ describe('<CollaborationGraph />', () => {
 
     rerender(<CollaborationGraph graph={graph} labels={ja.collaborationGraph} />);
     // Localized labels flow through to chrome and the interpolated aria-label.
-    expect(screen.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: ja.collaborationGraph.branchFilterAria }),
+    ).toBeInTheDocument();
     expect(screen.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: /コラボネットワーク/ })).toBeInTheDocument();
+  });
+
+  it('has no per-talent checkboxes: the branch chips are the only filter (#418)', () => {
+    render(<CollaborationGraph graph={graph} />);
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByTestId('branch-filter-JP')).toBeInTheDocument();
   });
 
   it('exposes a named group rather than an atomic image so nodes stay reachable', () => {

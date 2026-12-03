@@ -3,7 +3,7 @@
     "rootTitle": "HoloSphere — Hololive fandom data, visualized",
     "rootDescription": "Explore Hololive fandom data: every talent, their songs and covers, streaming-behaviour analytics, and the collaboration network as an orbital map.",
     "orbitTitle": "Collaboration Orbit",
-    "orbitDescription": "The Hololive collaboration network as an orbital map, plus the stream-activity timeline — who streams with whom, and when.",
+    "orbitDescription": "Who each hololive talent streams with most: a map around one talent, collabs across branches, and the share of collabs each year.",
     "analyticsTitle": "Analytics",
     "analyticsDescription": "Streaming-behaviour analytics for Hololive: the activity heatmap, cross-branch collaboration matrix, airtime leaderboard, and upcoming celebrations.",
     "talentTitleSuffix": "HoloSphere Analytics",
@@ -44,29 +44,68 @@
     "collabMap": "Collab network",
     "tags": "Browse tags"
   },
-  "orbit": {
-    "pageTitle": "Orbit",
-    "tagline": "An interactive view of Hololive fandom data — the collaboration network as an orbital map, and stream activity over time. Hover or select a talent to trace their collaborations.",
-    "orbit": {
-      "heading": "Collaboration Orbit",
-      "tooltipLabel": "How to read the Collaboration Orbit",
-      "tooltipTitle": "How to read this graph",
-      "estimateNote": "Collaborations are inferred automatically from stream metadata, so some connections may be imperfect.",
-      "bullets": {
-        "ringsTerm": "Rings",
-        "ringsText": " — each orbit is a debut generation; inner rings debuted earlier, outer rings more recently.",
-        "dotSizeTerm": "Dot size",
-        "dotSizeText": " — larger dots took part in more collaboration streams.",
-        "dotColorTerm": "Dot color",
-        "dotColorText": " — the talent's brand color.",
-        "linesTerm": "Lines",
-        "linesText": " — connect talents who have collaborated; thicker lines mean more streams shared.",
-        "hoverTerm": "Hover or select",
-        "hoverText": " a talent to light up their collaborators and dim everyone else.",
-        "filters": "Use the branch chips or Advanced settings to show only the talents you care about."
-      }
+  "collabView": {
+    "heading": "Collabs",
+    "intro": "Choose someone to put them in the middle, with the people they stream with most close by.",
+    "picker": {
+      "searchLabel": "Search talents",
+      "searchPlaceholder": "Talent name",
+      "searchSubmit": "Search",
+      "branchGroup": "Branch",
+      "allBranches": "All",
+      "withCount": "{label} {count}",
+      "listAria": "Choose a talent",
+      "selected": "selected",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer",
+      "scrollHint": "Scroll sideways for all {count}. Type a name to narrow them down.",
+      "noMatch": "No talent has that name."
     },
-    "streamActivity": "Stream Activity"
+    "ego": {
+      "profile": "{branch}, {generation}",
+      "profilePhone": "{branch}, {generation} · on others' streams {count} times",
+      "statsLabel": "{name}'s streams",
+      "guestAppearances": "On other people's streams",
+      "guestUnit": "",
+      "hostedStreams": "Streams on their own channel",
+      "hostedUnit": "",
+      "partnersHeading": "Streams most with",
+      "countUnit": "",
+      "ringLabel": "{count}",
+      "mapAria": "{name} in the middle, with the {count} people they stream with most",
+      "partnerLink": "{name}, {count} streams together. Put {name} in the middle",
+      "partnersAll": "All {count}",
+      "talentPage": "{name}'s page",
+      "note": "The closer someone is, the more streams the two were both on. Choose someone to put them in the middle.",
+      "wholeMap": "See everyone",
+      "noPartners": "No streams with {name} and someone else have been found yet."
+    },
+    "wholeMapPrompt": "Choose someone to see the map around them.",
+    "estimateNote": "Who was on a stream is read from its title and description, so it can be wrong.",
+    "importedVideos": "Videos imported up to {date}.",
+    "crossBranch": {
+      "heading": "Collabs across branches",
+      "headline": "{first} and {second} were on the same stream {count} times.",
+      "rest": "{first} and {second}: {count}",
+      "restSeparator": ", ",
+      "restEnd": ".",
+      "yearsAria": "Choose a period",
+      "allTime": "All time",
+      "year": "{year}",
+      "caption": "Streams shared by each pair of branches ({period})",
+      "corner": "Branch",
+      "note": "Collabs inside one branch are dimmed. The numbers count streams.",
+      "empty": "No collabs to count yet."
+    },
+    "share": {
+      "heading": "Share of collabs",
+      "headline": "In {year}, {percent}% of streams had someone else on them",
+      "bar": "{year}: {percent}%",
+      "chartAria": "Share of streams with someone else on them, by year",
+      "note": "Of each year's streams, the share with two or more people on them.",
+      "partialYear": "{year} runs to {date}.",
+      "empty": "No streams yet."
+    }
   },
   "music": {
     "title": "Music",
@@ -579,9 +618,9 @@
   },
   "collaborationGraph": {
     "show": "Show",
+    "branchFilterAria": "Filter talents by branch",
     "all": "All",
     "none": "None",
-    "advancedSettings": "Advanced settings — toggle by talent",
     "empty": "No talents selected — pick a branch or talent to show the network.",
     "legendRing": "Ring — debut generation",
     "legendDotSize": "Dot size — collab streams",

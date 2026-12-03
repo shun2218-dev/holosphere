@@ -49,18 +49,12 @@ export const Japanese: Story = {
   args: { graph, labels: ja.collaborationGraph },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The advanced-settings disclosure shows the localized label.
-    await expect(canvas.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
+    // The branch chips are named in Japanese, and there are no per-talent checkboxes (#418).
+    await expect(
+      canvas.getByRole('group', { name: ja.collaborationGraph.branchFilterAria }),
+    ).toBeInTheDocument();
     await expect(canvas.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
-    // Its list ends with the newest unit: by debut, then the roster file.
-    const [jp] = canvasElement.querySelectorAll('fieldset');
-    const names = [...jp.querySelectorAll('label')].map((label) => label.textContent);
-    await expect(names.slice(-4)).toEqual([
-      'Achichi Mela',
-      'Sorashina Sopia',
-      'Suzuna Tsuzuri',
-      'Hyakuto Kyoko',
-    ]);
+    await expect(canvas.queryAllByRole('checkbox')).toHaveLength(0);
   },
 };
 

@@ -1,6 +1,5 @@
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
-import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { Comeback, type ComebackRow } from '@/components/Comeback/Comeback';
 import { CrystalBall, type CrystalBallRow } from '@/components/CrystalBall/CrystalBall';
@@ -11,7 +10,6 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import {
   getAirtimeTotals,
   getAnalyticsSnapshots,
-  getBranchMatrix,
   getComebacks,
   getFandomPulse,
   getNowRising,
@@ -19,7 +17,6 @@ import {
   getTalents,
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot } from '@/domain/analytics';
-import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildActivityHeatmap } from '@/domain/heatmap';
 import { airtimeLeaderboardFromTotals } from '@/domain/talent/leaderboard';
 import { talentPath } from '@/domain/talent/talent-url';
@@ -54,10 +51,9 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   // (ARCHITECTURE §3.2). The nightly job precomputes them now (#190). Client components
   // still receive only small prebuilt aggregates, never raw stream rows (at ~70k streams
   // the raw rows once bloated this page's prerendered HTML to ~23MB).
-  const [snapshots, branchMatrix, airtime, nowRising, fandomPulse, comebacks, predictions, roster] =
+  const [snapshots, airtime, nowRising, fandomPulse, comebacks, predictions, roster] =
     await Promise.all([
       getAnalyticsSnapshots(),
-      getBranchMatrix(),
       getAirtimeTotals(),
       getNowRising(),
       getFandomPulse(),
@@ -282,28 +278,6 @@ export async function ActivityView({ locale }: { locale: Locale }) {
               {heatmapAsOf}
             </p>
           )}
-        </DashboardCard>
-
-        <DashboardCard
-          heading={t.crossBranch.heading}
-          sub={t.crossBranch.sub}
-          tooltip={{
-            label: t.crossBranch.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">
-                  {t.crossBranch.tooltipTitle}
-                </p>
-                <ul className="space-y-1.5">
-                  <li>{t.crossBranch.bullet1}</li>
-                  <li>{t.crossBranch.bullet2}</li>
-                  <li>{t.crossBranch.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <BranchMatrix matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()} />
         </DashboardCard>
 
         <DashboardCard heading={t.celebrations.heading} sub={t.celebrations.sub}>

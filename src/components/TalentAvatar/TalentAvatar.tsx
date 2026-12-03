@@ -7,6 +7,8 @@ const SIZES = {
   sm: 'size-8 rounded-full',
   /** Beside a name: a 48px circle. */
   md: 'size-12 rounded-full',
+  /** A circle as wide as its box, which sets the size: the collab map's varied sizes. */
+  fill: 'size-full rounded-full',
   /** A 48 × 64 picture, for a row on a phone. */
   row: 'w-12 aspect-[3/4] rounded',
   /** A 3:4 picture as wide as its column, for a tile. */
@@ -27,7 +29,7 @@ export interface TalentAvatarProps {
  * Decorative: the name is always next to it.
  */
 export function TalentAvatar({ picture, color, size = 'md' }: TalentAvatarProps) {
-  const isCircle = size === 'sm' || size === 'md';
+  const isCircle = size === 'sm' || size === 'md' || size === 'fill';
   const panel = (
     <span
       data-testid="talent-avatar-colour"

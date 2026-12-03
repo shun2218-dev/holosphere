@@ -143,10 +143,15 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
   const sp = await searchParams;
   const view = parseTalentView(sp.view);
 
+  // Full width, like the roster: it places its own glow, which must not be inside a
+  // positioned box.
+  if (view === 'collab') {
+    return <CollabView locale={locale} talent={sp.talent} query={sp.q} />;
+  }
   if (view !== 'roster') {
     return (
       <PageContainer as="div" gap="md">
-        {view === 'collab' ? <CollabView locale={locale} /> : <ActivityView locale={locale} />}
+        <ActivityView locale={locale} />
       </PageContainer>
     );
   }

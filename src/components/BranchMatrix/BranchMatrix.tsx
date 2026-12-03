@@ -1,10 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
-import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
-import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import type { BranchCollabMatrix, BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { BRANCH_LABELS, type BranchId } from '@/domain/types';
+import type { Locale } from '@/i18n/config';
+import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { fillAround, fillTemplate } from '@/utils/template';
+
+export type BranchMatrixLabels = Dictionary['collabView']['crossBranch'];
 
 export interface BranchMatrixProps {
   /**
@@ -14,15 +19,10 @@ export interface BranchMatrixProps {
    * matrix is a handful of cells.
    */
   matrixByYear: BranchMatrixByYear;
+  labels: BranchMatrixLabels;
+  locale: Locale;
   className?: string;
 }
-
-const CELL = 64;
-const LEFT = 64;
-const TOP = 24;
-const FILL = '#8fe3ff'; // the site accent
-/** At this fill opacity and above, black labels are easier to read than white ones. */
-const DARK_LABEL_OPACITY = 0.47;
 
 /**
  * The stored matrix names its own axes. One from before DEV_IS joined JP still has
@@ -31,183 +31,153 @@ const DARK_LABEL_OPACITY = 0.47;
  */
 const labelOf = (branch: BranchId): string => BRANCH_LABELS[branch] ?? branch;
 
-const chipClass = (active: boolean): string =>
-  `rounded-control px-3 py-1 text-sm transition ${
-    active ? 'bg-white text-black' : 'bg-white/10 text-muted hover:bg-white/20'
-  }`;
+const TAB =
+  'inline-flex min-h-11 shrink-0 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+
+/** Every pair of different branches, in axis order: JP–EN, JP–ID, EN–ID. */
+function bridges(matrix: BranchCollabMatrix) {
+  const n = matrix.branches.length;
+  const pairs: { first: BranchId; second: BranchId; count: number }[] = [];
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      pairs.push({
+        first: matrix.branches[i],
+        second: matrix.branches[j],
+        count: matrix.cells[i * n + j].collabStreams,
+      });
+    }
+  }
+  return pairs;
+}
 
 /**
- * Cross-branch collaboration matrix — answers "is the EN × JP wall breaking
- * down?". The all-time and per-year matrices arrive prebuilt (see
- * `BranchMatrixProps.matrixByYear`); this component owns the year filter and
- * the SVG rendering. Off-diagonal (bridge) cells use the accent colour scale;
- * diagonal (intra-branch) cells are shown muted, since intra-branch collabs
- * dominate and would otherwise wash out the cross-branch signal. Counts are
- * printed in-cell, so the matrix is legible without hover.
+ * 「ブランチを越えたコラボ」 (#418): how many streams had people from two branches
+ * on them, as a sentence and a plain 3×3 table of numbers. The diagonal — collabs
+ * inside one branch — is dimmed, because it dwarfs the rest. A year switch picks
+ * all time or one year; every matrix arrives prebuilt (see `matrixByYear`).
  */
-export function BranchMatrix({ matrixByYear, className }: BranchMatrixProps) {
+export function BranchMatrix({ matrixByYear, labels, locale, className }: BranchMatrixProps) {
   const { years } = matrixByYear;
-
   const [year, setYear] = useState<number | 'all'>('all');
-
-  const matrix =
-    year === 'all' ? matrixByYear.all : (matrixByYear.byYear[year] ?? matrixByYear.all);
-
-  // Colour scale uses the off-diagonal max so the cross-branch cells stay legible.
-  const offMax = useMemo(() => {
-    let m = 0;
-    for (const c of matrix.cells) {
-      if (c.source !== c.target && c.collabStreams > m) m = c.collabStreams;
-    }
-    return m;
-  }, [matrix]);
-
-  const n = matrix.branches.length;
-  const VIEW_W = LEFT + n * CELL;
-  const VIEW_H = TOP + n * CELL;
-  const label = year === 'all' ? 'all time' : `${year}`;
+  const number = new Intl.NumberFormat(locale);
 
   // No collab anywhere in the matrix: either the roster genuinely has none, or the
   // nightly rollup that feeds this board has not run yet (#190). A grid of zeros would
   // read as "measured zero", so say "nothing to show yet" instead.
   if (matrixByYear.all.max === 0 && years.length === 0) {
     return (
-      <figure className={className} data-testid="branch-matrix">
-        <p className="py-8 text-center text-sm text-muted" data-testid="matrix-empty">
-          No collaborations to chart yet.
+      <div className={className} data-testid="branch-matrix">
+        <p className="text-muted" data-testid="matrix-empty">
+          {labels.empty}
         </p>
-      </figure>
+      </div>
     );
   }
 
-  return (
-    <figure className={className} data-testid="branch-matrix">
-      <div
-        className="mb-4 flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label="Filter by year"
-      >
-        <button
-          type="button"
-          onClick={() => setYear('all')}
-          aria-pressed={year === 'all'}
-          data-testid="matrix-year-all"
-          className={chipClass(year === 'all')}
-        >
-          All time
-        </button>
-        {years.map((y) => (
-          <button
-            key={y}
-            type="button"
-            onClick={() => setYear(y)}
-            aria-pressed={year === y}
-            data-testid={`matrix-year-${y}`}
-            className={chipClass(year === y)}
-          >
-            {y}
-          </button>
-        ))}
-      </div>
-
-      <div className="overflow-x-auto">
-        <svg
-          role="img"
-          aria-label={`Cross-branch collaboration matrix (${label}). Rows and columns are hololive branches; each cell counts collab streams bridging the two branches, with the diagonal counting intra-branch collabs.`}
-          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-          className="w-full"
-          style={{ minWidth: 360, maxWidth: 520 }}
-        >
-          {matrix.branches.map((branch, j) => (
-            <text
-              key={`col-${branch}`}
-              x={LEFT + j * CELL + CELL / 2}
-              y={TOP - 8}
-              textAnchor="middle"
-              fontSize={11}
-              fill="rgba(255,255,255,0.6)"
-            >
-              {labelOf(branch)}
-            </text>
-          ))}
-          {matrix.branches.map((branch, i) => (
-            <text
-              key={`row-${branch}`}
-              x={LEFT - 10}
-              y={TOP + i * CELL + CELL / 2 + 4}
-              textAnchor="end"
-              fontSize={11}
-              fill="rgba(255,255,255,0.6)"
-            >
-              {labelOf(branch)}
-            </text>
-          ))}
-          {matrix.branches.map((rowBranch, i) =>
-            matrix.branches.map((colBranch, j) => {
-              const cell = matrix.cells[i * n + j];
-              const isDiagonal = i === j;
-              const opacity = isDiagonal
-                ? 0
-                : cell.collabStreams === 0
-                  ? 0.06
-                  : 0.18 + 0.82 * (offMax === 0 ? 0 : cell.collabStreams / offMax);
-              const x = LEFT + j * CELL;
-              const y = TOP + i * CELL;
-              return (
-                <g key={`${rowBranch}-${colBranch}`}>
-                  <rect
-                    x={x + 2}
-                    y={y + 2}
-                    width={CELL - 4}
-                    height={CELL - 4}
-                    rx={6}
-                    fill={isDiagonal ? 'rgba(255,255,255,0.05)' : FILL}
-                    fillOpacity={isDiagonal ? 1 : opacity}
-                    stroke={isDiagonal ? 'rgba(255,255,255,0.12)' : 'transparent'}
-                    strokeDasharray={isDiagonal ? '3 3' : undefined}
-                  />
-                  <text
-                    x={x + CELL / 2}
-                    y={y + CELL / 2 + 4}
-                    textAnchor="middle"
-                    fontSize={13}
-                    data-testid={`matrix-label-${rowBranch}-${colBranch}`}
-                    fill={opacity >= DARK_LABEL_OPACITY ? '#000000' : '#ffffff'}
-                  >
-                    {cell.collabStreams}
-                  </text>
-                </g>
-              );
+  const matrix =
+    year === 'all' ? matrixByYear.all : (matrixByYear.byYear[year] ?? matrixByYear.all);
+  const n = matrix.branches.length;
+  const [lead, ...rest] = bridges(matrix);
+  const period = year === 'all' ? labels.allTime : fillTemplate(labels.year, { year });
+  const [before, after] = lead
+    ? fillAround(labels.headline, 'count', {
+        first: labelOf(lead.first),
+        second: labelOf(lead.second),
+      })
+    : ['', ''];
+  const restText =
+    rest.length > 0
+      ? rest
+          .map((pair) =>
+            fillTemplate(labels.rest, {
+              first: labelOf(pair.first),
+              second: labelOf(pair.second),
+              count: number.format(pair.count),
             }),
-          )}
-        </svg>
+          )
+          .join(labels.restSeparator) + labels.restEnd
+      : '';
+
+  return (
+    <div className={className} data-testid="branch-matrix">
+      {lead ? (
+        <p className="text-base md:text-xl" data-testid="matrix-headline">
+          {before}
+          <span className="font-light text-[30px] tabular-nums tracking-[-0.02em] md:text-[44px]">
+            {number.format(lead.count)}
+          </span>
+          {after}
+          {/* The other pairs are in the table right below; a phone skips them here. */}
+          <span className="hidden md:inline">{restText}</span>
+        </p>
+      ) : null}
+
+      <div
+        role="group"
+        aria-label={labels.yearsAria}
+        className="-mr-5 mt-1.5 flex gap-x-4 overflow-x-auto whitespace-nowrap pr-5 text-[13px] tabular-nums md:mt-4 md:mr-0 md:flex-wrap md:gap-x-[22px] md:pr-0 md:text-sm"
+      >
+        {(['all', ...years.toReversed()] as const).map((option) => {
+          const active = option === year;
+          return (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setYear(option)}
+              aria-pressed={active}
+              data-testid={`matrix-year-${option}`}
+              className={cn(TAB, active && 'text-accent underline decoration-1 underline-offset-8')}
+            >
+              {option === 'all' ? labels.allTime : option}
+            </button>
+          );
+        })}
       </div>
 
-      <VisuallyHidden>
-        <table>
-          <caption>Collab streams between hololive branches ({label})</caption>
-          <thead>
-            <tr>
-              <th scope="col">Branch</th>
-              {matrix.branches.map((b) => (
-                <th key={b} scope="col">
-                  {labelOf(b)}
-                </th>
+      <table className="mt-2 w-full table-fixed border-collapse md:mt-4 md:w-[680px]">
+        <caption className="sr-only">{fillTemplate(labels.caption, { period })}</caption>
+        <colgroup>
+          <col className="w-11 md:w-20" />
+          {matrix.branches.map((branch) => (
+            <col key={branch} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr className="text-left text-muted text-xs md:text-[13px]">
+            <th scope="col" className="pb-2 font-normal">
+              <span className="sr-only">{labels.corner}</span>
+            </th>
+            {matrix.branches.map((branch) => (
+              <th key={branch} scope="col" className="pb-2 font-normal">
+                {labelOf(branch)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {matrix.branches.map((rowBranch, i) => (
+            <tr key={rowBranch} className="border-line border-t">
+              <th scope="row" className="text-left font-normal text-muted text-xs md:text-[13px]">
+                {labelOf(rowBranch)}
+              </th>
+              {matrix.branches.map((columnBranch, j) => (
+                <td
+                  key={columnBranch}
+                  data-testid={`matrix-label-${rowBranch}-${columnBranch}`}
+                  data-diagonal={i === j ? 'true' : undefined}
+                  className={cn(
+                    'py-2.5 font-light text-[22px] tabular-nums md:py-3.5 md:text-[32px]',
+                    i === j && 'text-muted opacity-70',
+                  )}
+                >
+                  {number.format(matrix.cells[i * n + j].collabStreams)}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {matrix.branches.map((rowBranch, i) => (
-              <tr key={rowBranch}>
-                <th scope="row">{labelOf(rowBranch)}</th>
-                {matrix.branches.map((colBranch, j) => (
-                  <td key={colBranch}>{matrix.cells[i * n + j].collabStreams}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </VisuallyHidden>
-    </figure>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-muted text-xs md:text-[13px]">{labels.note}</p>
+    </div>
   );
 }

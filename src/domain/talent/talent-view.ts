@@ -31,3 +31,11 @@ export function parseTalentView(value: string | string[] | undefined): TalentVie
 export function talentViewHref(lang: string, view: TalentView): string {
   return view === DEFAULT_TALENT_VIEW ? `/${lang}/talents` : `/${lang}/talents?view=${view}`;
 }
+
+/**
+ * The collab view with one talent in the middle of its map (#418): `?talent=` is
+ * the only state, so the link can be shared.
+ */
+export function talentCollabHref(lang: string, talentId: string): string {
+  return `${talentViewHref(lang, 'collab')}&talent=${encodeURIComponent(talentId)}`;
+}

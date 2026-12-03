@@ -49,6 +49,31 @@ export const Row: Story = {
   },
 };
 
+/** A circle as wide as its box: the collab map sizes each one by itself. */
+export const Fill: Story = {
+  args: { size: 'fill' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 120, height: 120 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    const box = avatar.getBoundingClientRect();
+    await expect(box.width).toBe(120);
+    await expect(box.height).toBe(120);
+    await expect(getComputedStyle(avatar).borderRadius).not.toBe('0px');
+  },
+};
+
+/** The same with no picture: their colour fills the circle. */
+export const FillEmpty: Story = {
+  args: { size: 'fill', picture: undefined, color: '#53B0FF' },
+  decorators: Fill.decorators,
+};
+
 /** 3:4 and as wide as its column: a tile of the collaborators. */
 export const Tile: Story = {
   args: { size: 'tile' },

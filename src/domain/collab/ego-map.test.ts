@@ -4,7 +4,7 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 
 import { buildCollaborationGraph } from '../graph';
 import { buildTalentProfile } from '../talent/talent-profile';
-import { EGO_BOX, EGO_PARTNER_LIMIT, buildEgoMap, parseEgoTalent, ringStep } from './ego-map';
+import { buildEgoMap, EGO_BOX, EGO_PARTNER_LIMIT, parseEgoTalent, ringStep } from './ego-map';
 
 const partner = (talentId: string, sharedStreams: number) => ({ talentId, sharedStreams });
 
@@ -42,7 +42,7 @@ describe('buildEgoMap', () => {
       Array.from({ length: 12 }, (_, i) => partner(`t${i}`, 100 - i)),
     );
     expect(partners).toHaveLength(EGO_PARTNER_LIMIT);
-    const angles = partners.map((p) => (((p.angle % 360) + 360) % 360)).sort((a, b) => a - b);
+    const angles = partners.map((p) => ((p.angle % 360) + 360) % 360).sort((a, b) => a - b);
     const gaps = angles.map((a, i) => (i === 0 ? a + 360 - angles.at(-1)! : a - angles[i - 1]));
     for (const gap of gaps) expect(gap).toBeCloseTo(360 / EGO_PARTNER_LIMIT, 5);
   });

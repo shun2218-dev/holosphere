@@ -3,6 +3,8 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildBranchMatrixByYear, emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { BranchMatrix } from './BranchMatrix';
 import { OLD_BRANCHES, OLD_COUNTS, STORED_BEFORE_MERGE } from './stored-before-merge';
@@ -13,7 +15,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ padding: 24 }}>
+      <div className="px-5 py-6 md:px-10">
         <Story />
       </div>
     ),
@@ -21,34 +23,85 @@ const meta = {
   // The component takes the prebuilt matrices (as the pages compute them server-side).
   args: {
     matrixByYear: buildBranchMatrixByYear(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+    labels: ja.collabView.crossBranch,
+    locale: 'ja',
   },
 } satisfies Meta<typeof BranchMatrix>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+/** The sample data: a sentence, the year switch and the 3×3 table. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('matrix-headline')).toHaveTextContent(
+      /^JPとENが同じ配信に出たのは/,
+    );
+    await expect(canvas.getAllByRole('row')).toHaveLength(4);
+    // Nothing on the page is wider than the screen.
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** On a phone: the sentence stops after the first pair, and the years scroll sideways. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: Default.play,
+};
+
+/** Large numbers, as on production, so the widest cell is checked. */
+export const LargeNumbers: Story = {
+  args: {
+    matrixByYear: (() => {
+      const counts = [13893, 1652, 1251, 1652, 4635, 1248, 1251, 1248, 3702];
+      const base = emptyBranchMatrixByYear();
+      const all = {
+        ...base.all,
+        cells: base.all.cells.map((cell, index) => ({ ...cell, collabStreams: counts[index] })),
+        max: 13893,
+      };
+      return {
+        years: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026],
+        all,
+        byYear: {},
+      };
+    })(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('matrix-label-JP-JP')).toHaveTextContent('13,893');
+    await expect(canvas.getByTestId('matrix-headline')).toHaveTextContent('1,652本');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** The same on the narrowest phone. */
+export const LargeNumbersPhone: Story = {
+  ...LargeNumbers,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** In English. */
+export const English: Story = {
+  args: { labels: en.collabView.crossBranch, locale: 'en' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('matrix-headline')).toHaveTextContent(
+      /^JP and EN were on the same stream/,
+    );
+  },
+};
 
 /** Stored while DEV_IS was a branch, and not recomputed yet: it keeps its own axes. */
 export const StoredBeforeDevIsMerged: Story = {
   args: { matrixByYear: STORED_BEFORE_MERGE },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Each number is under its column's name and beside its row's.
-    const centre = (el: Element) => {
-      const { x, y, width, height } = el.getBoundingClientRect();
-      return { x: x + width / 2, y: y + height / 2 };
-    };
-    const svg = canvas.getByRole('img');
     for (const [row, rowBranch] of OLD_BRANCHES.entries()) {
       for (const [column, columnBranch] of OLD_BRANCHES.entries()) {
-        const cell = canvas.getByTestId(`matrix-label-${rowBranch}-${columnBranch}`);
-        await expect(cell).toHaveTextContent(String(OLD_COUNTS[row][column]));
-        const [columnName, rowName] = [columnBranch, rowBranch].map((branch) =>
-          within(svg as HTMLElement).getAllByText(branch),
-        );
-        await expect(Math.abs(centre(cell).x - centre(columnName[0]).x)).toBeLessThan(2);
-        await expect(Math.abs(centre(cell).y - centre(rowName[1]).y)).toBeLessThan(4);
+        await expect(
+          canvas.getByTestId(`matrix-label-${rowBranch}-${columnBranch}`),
+        ).toHaveTextContent(String(OLD_COUNTS[row][column]));
       }
     }
   },
@@ -64,13 +117,13 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('matrix-empty')).toBeInTheDocument();
-    await expect(canvas.queryByRole('img')).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('table')).not.toBeInTheDocument();
   },
 };
 
 /**
  * Streams exist but none of them are collabs — a **measured** zero, unlike {@link Empty}.
- * The grid renders with its year chips and all-zero cells, because "we looked and there
+ * The table renders with its years and all-zero cells, because "we looked and there
  * were none" is a different statement from "we have not looked yet".
  */
 export const SoloOnly: Story = {
@@ -82,7 +135,7 @@ export const SoloOnly: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('img')).toBeInTheDocument();
+    await expect(canvas.getByRole('table')).toBeInTheDocument();
     await expect(canvas.queryByTestId('matrix-empty')).not.toBeInTheDocument();
   },
 };
@@ -90,13 +143,15 @@ export const SoloOnly: Story = {
 export const FiltersByYear: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Year chips are labelled with a 4-digit year; pick the first one present.
-    const yearChips = canvas
+    const yearButtons = canvas
       .getAllByRole('button')
       .filter((b) => /^\d{4}$/.test(b.textContent ?? ''));
-    await expect(yearChips.length).toBeGreaterThan(0);
+    await expect(yearButtons.length).toBeGreaterThan(0);
 
-    await userEvent.click(yearChips[0]);
-    await expect(yearChips[0]).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(yearButtons[0]);
+    await expect(yearButtons[0]).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('table')).toHaveAccessibleName(
+      new RegExp(`${yearButtons[0].textContent}年`),
+    );
   },
 };
