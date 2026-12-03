@@ -11,6 +11,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-04
+
+**Two talents' shared streams get their own page (#400), and weekly view gains no longer
+count late-read old videos (#393).** Gemini's model change (#349) is finished.
+
+### Added
+
+- **`/talents/[a]/with/[b]` — the streams two talents were both in (#400).** Their
+  avatars and names in their own colours over a gradient of both talents' page colours,
+  how many streams they shared (the same count as the talent page's collaborators), the
+  streams per year, and the list, newest first, 30 at a time, filterable by whose
+  channel it was. The person whose page you came from comes first; both URL orders
+  show the page, and the canonical URL is the one with the ids sorted. Each row's
+  「〇〇の配信」 is in that host's colour. With no shared streams, the page says so for
+  the imported videos and shows how far the import has reached. The talent page's
+  collaborators now link here. Reads only the database.
+
 ### Changed
 
 - **Gemini's answers are capped at 1,024 tokens** (`maxOutputTokens`, #349), so one
@@ -19,8 +36,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   `gemini-3.5-flash-lite` (36 invented videos, including the answer-check video), every
   answer was usable, the longest was 64 tokens, thinking used none, and the run cost
   $0.03 (about $0.83 for 1,000 prompts). Participants matched 28 of 31 judged cases,
-  the same as before the model change. This finishes #349. Incremental ingest still
-  waits for #393, and its AWS test run still needs the owner's approval.
+  the same as before the model change. This finishes #349. #393 is in this release too; incremental ingest's
+  AWS test run still needs the owner's approval.
+
+### Fixed
+
+- **Weekly view gains no longer count an old video's lifetime views when it is first
+  read partway through the window** (#393). A video's first reading now stands for the
+  days back to when it went up, so an old video adds nothing and a new one counts from
+  its publish day. Days the metrics sweep ran but nothing changed are measured days, so
+  a quiet talent no longer shows 記録なし; days the sweep didn't run (2026-10-25 → 11-29)
+  still do. 「再生数は…に更新」 now uses when the talent's videos were last measured.
+  The history read keeps every reading of the last 120 days, so the per-video row cap
+  can't drop in-window gains. A read-only comparison on production (6 talents) changed
+  only what it should: e.g. one week for Calliope lost about 180,000 views from a
+  late-read video. The new numbers appear after the next nightly analytics run. Known
+  limits: a sweep that stopped partway looks like a full one (#412), and the music
+  rising boards still count late-read videos (#411).
 
 ## [1.23.0] - 2026-12-03
 
@@ -1819,7 +1851,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.23.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.24.0
 [1.23.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.23.0
 [1.22.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.22.0
 [1.21.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.21.0
