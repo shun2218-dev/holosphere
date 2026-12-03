@@ -60,7 +60,8 @@
       "showFewer": "Show fewer",
       "scrollHint": "Scroll sideways for all {count}. Type a name to narrow them down.",
       "noMatch": "No talent has that name.",
-      "resultCount": "{count} shown"
+      "resultCount": "{count} shown",
+      "resultCountPartial": "Showing {visible} of {count}"
     },
     "ego": {
       "profile": "{branch}, {generation}",
@@ -79,6 +80,7 @@
       "partnerLink": "{name}, {count} streams together. Put {name} in the middle",
       "partnerLinkOne": "{name}, 1 stream together. Put {name} in the middle",
       "partnersAll": "All {count}",
+      "partnersClose": "Show fewer",
       "talentPage": "{name}'s page",
       "note": "The closer someone is, the more streams the two were both on. Choose someone to put them in the middle.",
       "wholeMap": "See everyone",
@@ -100,6 +102,7 @@
       "caption": "Streams shared by each pair of branches ({period})",
       "corner": "Branch",
       "note": "Collabs inside one branch are dimmed. The numbers count streams.",
+      "computedAt": "Counted on {date}.",
       "empty": "No collabs to count yet."
     },
     "share": {

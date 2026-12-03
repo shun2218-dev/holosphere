@@ -21,6 +21,11 @@ export interface BranchMatrixProps {
   matrixByYear: BranchMatrixByYear;
   labels: BranchMatrixLabels;
   locale: Locale;
+  /**
+   * When the nightly snapshot was counted (`computedAt`), or null when unknown. The
+   * counts are not live, so the table says how old they are (UI_SPEC principle 3).
+   */
+  computedAt?: string | null;
   className?: string;
 }
 
@@ -57,10 +62,26 @@ function bridges(matrix: BranchCollabMatrix) {
  * inside one branch — is dimmed, because it dwarfs the rest. A year switch picks
  * all time or one year; every matrix arrives prebuilt (see `matrixByYear`).
  */
-export function BranchMatrix({ matrixByYear, labels, locale, className }: BranchMatrixProps) {
+export function BranchMatrix({
+  matrixByYear,
+  labels,
+  locale,
+  computedAt = null,
+  className,
+}: BranchMatrixProps) {
   const { years } = matrixByYear;
   const [year, setYear] = useState<number | 'all'>('all');
   const number = new Intl.NumberFormat(locale);
+  const counted = computedAt ? new Date(computedAt) : null;
+  const asOf =
+    counted && !Number.isNaN(counted.getTime())
+      ? new Intl.DateTimeFormat(locale, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'Asia/Tokyo',
+        }).format(counted)
+      : null;
 
   // No collab anywhere in the matrix: either the roster genuinely has none, or the
   // nightly rollup that feeds this board has not run yet (#190). A grid of zeros would
@@ -180,7 +201,14 @@ export function BranchMatrix({ matrixByYear, labels, locale, className }: Branch
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-muted text-xs md:text-[13px]">{labels.note}</p>
+      <p className="mt-3 text-muted text-xs md:text-[13px]">
+        {labels.note}
+        {asOf ? (
+          <span className="ml-1" data-testid="matrix-computed-at">
+            {fillTemplate(labels.computedAt, { date: asOf })}
+          </span>
+        ) : null}
+      </p>
     </div>
   );
 }

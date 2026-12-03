@@ -60,7 +60,8 @@
       "showFewer": "閉じる",
       "scrollHint": "横にスクロールで{count}人。名前を打つと絞り込み。",
       "noMatch": "その名前のタレントは見つかりませんでした。",
-      "resultCount": "{count}人を表示中"
+      "resultCount": "{count}人を表示中",
+      "resultCountPartial": "{count}人のうち{visible}人を表示中"
     },
     "ego": {
       "profile": "{branch}、{generation}",
@@ -79,6 +80,7 @@
       "partnerLink": "{name}、一緒の配信{count}回。{name}を真ん中にする",
       "partnerLinkOne": "{name}、一緒の配信1回。{name}を真ん中にする",
       "partnersAll": "{count}人すべて",
+      "partnersClose": "閉じる",
       "talentPage": "{name}のページへ",
       "note": "近い人ほど、同じ配信に出ていた回数が多い人です。相手を選ぶと、その人が真ん中に移ります。",
       "wholeMap": "全員の図で見る",
@@ -100,6 +102,7 @@
       "caption": "ブランチの組み合わせごとの、一緒に出た配信の本数（{period}）",
       "corner": "ブランチ",
       "note": "同じブランチの中のコラボは薄い字。数字は配信の本数です。",
+      "computedAt": "集計日: {date}",
       "empty": "まだ数えられるコラボがありません。"
     },
     "share": {

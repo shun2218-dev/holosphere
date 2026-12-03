@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { TALENTS } from '@/data/hololive';
@@ -141,6 +142,7 @@ export const PhoneSelectedFar: Story = {
     await expect(itemBox.right).toBeLessThanOrEqual(listBox.right);
     // Only the row scrolled, not the page.
     await expect(window.scrollY).toBe(0);
+    await fitsTheScreen();
   },
 };
 
@@ -152,6 +154,53 @@ export const BranchTabs: Story = {
     await expect(box.width).toBeGreaterThanOrEqual(44);
     await expect(box.height).toBeGreaterThanOrEqual(44);
   },
+};
+
+/** Opened by `?all=1`, as 「すべてを出す」 does without JavaScript. */
+export const OpenedFromTheUrl: Story = {
+  args: { initialExpanded: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const last = canvas.getByTestId(`collab-picker-${talentsIn('ja').at(-1)?.id}`);
+    await expect(last).toBeVisible();
+    await expect(canvas.getByTestId('collab-picker-show-fewer')).toBeInTheDocument();
+  },
+};
+
+/**
+ * A partner chosen on the map while a search and a branch tab would hide them: both
+ * are cleared, so the new choice is in the list.
+ */
+export const ChosenOnTheMap: Story = {
+  render: function ChosenOnTheMap(args) {
+    const [selectedId, setSelectedId] = useState<string | null>('pekora');
+    return (
+      <>
+        <button type="button" onClick={() => setSelectedId('mori-calliope')}>
+          Choose Calliope on the map
+        </button>
+        <CollabPicker {...args} selectedId={selectedId} />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('collab-picker-branch-JP'));
+    await userEvent.type(canvas.getByRole('searchbox'), 'ぺこ');
+    await userEvent.click(canvas.getByRole('button', { name: 'Choose Calliope on the map' }));
+    await expect(canvas.getByRole('searchbox')).toHaveValue('');
+    await expect(canvas.getByTestId('collab-picker-mori-calliope')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await fitsTheScreen();
+  },
+};
+
+/** The same on the narrowest phone: the row scrolls to the new choice, the page stays put. */
+export const ChosenOnTheMapPhone: Story = {
+  ...ChosenOnTheMap,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** In English, where the names are long. */

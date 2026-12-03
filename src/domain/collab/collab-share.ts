@@ -13,10 +13,8 @@
  *
  * Pure and deterministic. Streams with an unreadable `startedAt` are skipped.
  */
+import { japanYear } from '../japan-year';
 import type { StreamKind } from '../types';
-
-/** Japan has no daylight saving time, so a fixed offset is exact. */
-const JAPAN_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 export interface CollabShareYear {
   year: number;
@@ -49,7 +47,7 @@ export function buildCollabShare(
   for (const stream of streams) {
     const ms = Date.parse(stream.startedAt);
     if (Number.isNaN(ms)) continue;
-    const year = new Date(ms + JAPAN_OFFSET_MS).getUTCFullYear();
+    const year = japanYear(ms);
     const counts = byYear.get(year) ?? { streams: 0, collabs: 0 };
     counts.streams += 1;
     if (stream.kind === 'collab') counts.collabs += 1;

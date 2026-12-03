@@ -9,7 +9,7 @@ import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/
 import { Icon } from '@/components/ui/Icon';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
 import { talentNameColor } from '@/domain/talent/talent-theme';
-import { talentCollabHref } from '@/domain/talent/talent-view';
+import { talentCollabHref, talentViewHref } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, BRANCHES, type BranchId } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -38,6 +38,8 @@ export interface CollabPickerProps {
   selectedId: string | null;
   /** `?q=`: the search sent without JavaScript. */
   initialQuery?: string;
+  /** `?all=1`: 「すべてを出す」 followed without JavaScript. */
+  initialExpanded?: boolean;
   /** 「1人を選ぶと、…」, between the search and the branches. */
   intro: string;
   labels: CollabPickerLabels;
@@ -75,6 +77,7 @@ export function CollabPicker({
   talents,
   selectedId,
   initialQuery = '',
+  initialExpanded = false,
   intro,
   labels,
   locale,
@@ -85,8 +88,9 @@ export function CollabPicker({
   const [ownBranch, setOwnBranch] = useState<BranchId | null>(null);
   const branch = shared ? shared.branch : ownBranch;
   const setBranch = shared ? shared.setBranch : setOwnBranch;
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initialExpanded);
   const listRef = useRef<HTMLUListElement>(null);
+  const tier = useBreakpoint();
   const number = new Intl.NumberFormat(locale);
 
   const named = talents.filter((talent) => matchesTalentQuery(talent, query));
@@ -100,18 +104,43 @@ export function CollabPicker({
   const mdRows = selectedIndex >= TWO_ROWS_MD && !selectedFar ? TWO_ROWS_LG : TWO_ROWS_MD;
   const collapsed = !expanded && !query.trim() && !selectedFar;
 
+  // Following a partner on the map changes only `selectedId`. If the search or the
+  // branch tab would hide the new choice, clear them, so the chosen talent is always
+  // in the list (and marked `aria-current`).
+  const lastSelected = useRef(selectedId);
+  useEffect(() => {
+    if (lastSelected.current === selectedId) return;
+    lastSelected.current = selectedId;
+    const chosen = talents.find((talent) => talent.id === selectedId);
+    if (!chosen) return;
+    if (!matchesTalentQuery(chosen, query)) setQuery('');
+    if (branch && chosen.branch !== branch) setBranch(null);
+  }, [selectedId, talents, query, branch, setBranch]);
+
   // On a phone the avatars scroll sideways: bring the chosen one to the middle, so
   // the person in the middle of the map is also in view here. Only sideways — the
-  // page itself stays where it is.
+  // page itself stays where it is. Runs after every render until it has happened for
+  // this choice, because clearing a filter above first has to show them.
+  const scrolledTo = useRef<string | null>(null);
   useEffect(() => {
     const list = listRef.current;
-    if (!list || !selectedId || list.scrollWidth <= list.clientWidth) return;
+    if (!list || !selectedId || scrolledTo.current === selectedId) return;
     const item = list.querySelector<HTMLElement>(`[data-talent-id="${CSS.escape(selectedId)}"]`);
     if (!item) return;
+    scrolledTo.current = selectedId;
+    if (list.scrollWidth <= list.clientWidth) return;
     const listBox = list.getBoundingClientRect();
     const itemBox = item.getBoundingClientRect();
     list.scrollLeft += itemBox.left - listBox.left - (list.clientWidth - itemBox.width) / 2;
-  }, [selectedId]);
+  });
+
+  // How many avatars are on screen: everyone on a phone (they scroll), two rows on a
+  // PC until 「すべてを出す」.
+  const visible = !collapsed
+    ? shown.length
+    : Math.min(shown.length, tier === 'lg' ? TWO_ROWS_LG : tier === 'md' ? mdRows : shown.length);
+  // Without JavaScript 「すべてを出す」 is a link to `?all=1`; with it, the list opens here.
+  const here = selectedId ? talentCollabHref(locale, selectedId) : talentViewHref(locale, 'collab');
   const withCount = (label: string, count: number) =>
     fillTemplate(labels.withCount, { label, count: number.format(count) });
   const inputId = 'collab-picker-q';
@@ -204,7 +233,7 @@ export function CollabPicker({
                   href={talentCollabHref(locale, talent.id)}
                   aria-current={selected ? 'true' : undefined}
                   data-testid={`collab-picker-${talent.id}`}
-                  className="group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus md:gap-1.5"
+                  className="group relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus md:gap-1.5"
                 >
                   <span
                     className="block size-[52px] rounded-full md:size-14"
@@ -224,6 +253,8 @@ export function CollabPicker({
                   >
                     {talent.label}
                   </span>
+                  {/* `relative` on the link keeps this inside the scrolling row: an
+                      absolute box with no positioned parent would widen the page. */}
                   {selected ? <span className="sr-only">{labels.selected}</span> : null}
                 </Link>
               </li>
@@ -232,9 +263,15 @@ export function CollabPicker({
         </ul>
       )}
 
-      {/* The count after a search or a branch tab, for screen readers. */}
+      {/* The count after a search or a branch tab, for screen readers: how many
+          match, and how many of them are on screen while the list is closed. */}
       <p className="sr-only" aria-live="polite" data-testid="collab-picker-count">
-        {fillTemplate(labels.resultCount, { count: number.format(shown.length) })}
+        {visible < shown.length
+          ? fillTemplate(labels.resultCountPartial, {
+              count: number.format(shown.length),
+              visible: number.format(visible),
+            })
+          : fillTemplate(labels.resultCount, { count: number.format(shown.length) })}
       </p>
       {shown.length > 0 ? (
         <p className="mt-1.5 text-muted text-xs md:hidden">
@@ -242,26 +279,52 @@ export function CollabPicker({
         </p>
       ) : null}
       {collapsed && shown.length > mdRows ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
+        <a
+          href={`${here}&all=1#collab-picker-list`}
+          onClick={(event) => {
+            event.preventDefault();
+            setExpanded(true);
+          }}
           aria-controls="collab-picker-list"
           className={cn(MORE, shown.length <= TWO_ROWS_LG && 'lg:hidden')}
           data-testid="collab-picker-show-all"
         >
           {fillTemplate(labels.showAll, { count: number.format(shown.length) })}
-        </button>
+        </a>
       ) : null}
       {expanded && !query.trim() && !selectedFar && shown.length > mdRows ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(false)}
+        <a
+          href={`${here}#collab-picker-list`}
+          onClick={(event) => {
+            event.preventDefault();
+            setExpanded(false);
+          }}
+          aria-controls="collab-picker-list"
           className={cn(MORE, shown.length <= TWO_ROWS_LG && 'lg:hidden')}
           data-testid="collab-picker-show-fewer"
         >
           {labels.showFewer}
-        </button>
+        </a>
       ) : null}
     </div>
   );
+}
+
+/** Tailwind's `md` (48rem) and `lg` (64rem); a phone until the browser says otherwise. */
+function useBreakpoint(): 'phone' | 'md' | 'lg' {
+  const [tier, setTier] = useState<'phone' | 'md' | 'lg'>('phone');
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const md = window.matchMedia('(min-width: 48rem)');
+    const lg = window.matchMedia('(min-width: 64rem)');
+    const update = () => setTier(lg.matches ? 'lg' : md.matches ? 'md' : 'phone');
+    update();
+    md.addEventListener('change', update);
+    lg.addEventListener('change', update);
+    return () => {
+      md.removeEventListener('change', update);
+      lg.removeEventListener('change', update);
+    };
+  }, []);
+  return tier;
 }

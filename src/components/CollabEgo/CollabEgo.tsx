@@ -303,13 +303,18 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
             />
             {partners.length > PHONE_ROWS ? (
               <details className="group lg:hidden" data-testid="collab-ego-more">
+                {/* Stays in both states: 「8人すべて」 to open, 「閉じる」 to close. */}
                 <summary
                   className={cn(
                     LINK,
-                    'mt-3 inline-flex min-h-11 cursor-pointer list-none items-center text-sm group-open:hidden [&::-webkit-details-marker]:hidden',
+                    'mt-3 inline-flex min-h-11 cursor-pointer list-none items-center text-sm [&::-webkit-details-marker]:hidden',
                   )}
+                  data-testid="collab-ego-more-toggle"
                 >
-                  {fillTemplate(labels.partnersAll, { count: number.format(partners.length) })}
+                  <span className="group-open:hidden">
+                    {fillTemplate(labels.partnersAll, { count: number.format(partners.length) })}
+                  </span>
+                  <span className="hidden group-open:inline">{labels.partnersClose}</span>
                 </summary>
                 <PartnerRows
                   partners={partners.slice(PHONE_ROWS)}

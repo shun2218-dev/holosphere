@@ -92,6 +92,12 @@ export const Phone: Story = {
     await userEvent.click(canvas.getByText('8人すべて'));
     const more = within(canvas.getByTestId('collab-ego-more'));
     await expect(more.getByTestId('collab-ego-more-row-watame')).toBeVisible();
+    // The control stays, now saying 「閉じる」, and closes the list again.
+    const toggle = canvas.getByTestId('collab-ego-more-toggle');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveTextContent('閉じる');
+    await userEvent.click(toggle);
+    await expect(more.getByTestId('collab-ego-more-row-watame')).not.toBeVisible();
     await fitsTheScreen();
   },
 };

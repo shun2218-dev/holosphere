@@ -11,6 +11,8 @@
  * don't resolve to a known talent are ignored rather than throwing, so one dirty
  * row can't blank the matrix.
  */
+
+import { japanYear } from '../japan-year';
 import { BRANCHES, type BranchId, GENERATION_BRANCH, type Stream, type Talent } from '../types';
 
 export interface BranchMatrixCell {
@@ -89,9 +91,6 @@ export function buildBranchCollabMatrix(
   return { branches: BRANCHES, cells, max };
 }
 
-/** Japan has no daylight saving time, so a fixed offset is exact. */
-const JAPAN_OFFSET_MS = 9 * 60 * 60 * 1000;
-
 /** The matrix for every year filter the UI offers, prebuilt server-side. */
 export interface BranchMatrixByYear {
   /** Ascending years observed across the streams, in Japan time (like the site's other years). */
@@ -128,8 +127,8 @@ export function buildBranchMatrixByYear(
 ): BranchMatrixByYear {
   const perYear = new Map<number, Stream[]>();
   for (const stream of streams) {
-    // The year in Japan, as the collab view's share of collabs counts it (#418).
-    const year = new Date(Date.parse(stream.startedAt) + JAPAN_OFFSET_MS).getUTCFullYear();
+    // The year in Japan, as the share of collabs and the nightly fold count it (#418).
+    const year = japanYear(Date.parse(stream.startedAt));
     if (Number.isNaN(year)) continue;
     const bucket = perYear.get(year);
     if (bucket) bucket.push(stream);

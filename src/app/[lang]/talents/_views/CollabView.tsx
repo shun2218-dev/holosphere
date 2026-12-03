@@ -34,6 +34,8 @@ export interface CollabViewProps {
   talent?: string | string[];
   /** `?q=`: a search sent without JavaScript. */
   query?: string | string[];
+  /** `?all=1`: the picker's 「すべてを出す」, followed without JavaScript. */
+  all?: string | string[];
 }
 
 /**
@@ -50,7 +52,7 @@ export interface CollabViewProps {
  * receive small aggregates only, never the stream rows: props to a client component
  * are serialized into the page, and at ~70k streams the raw rows once made it ~26MB.
  */
-export async function CollabView({ locale, talent: talentParam, query }: CollabViewProps) {
+export async function CollabView({ locale, talent: talentParam, query, all }: CollabViewProps) {
   const dict = await getDictionary(locale);
   const t = dict.collabView;
 
@@ -96,6 +98,7 @@ export async function CollabView({ locale, talent: talentParam, query }: CollabV
           talents={pickerTalents}
           selectedId={selectedId}
           initialQuery={typeof query === 'string' ? query : ''}
+          initialExpanded={(Array.isArray(all) ? all[0] : all) === '1'}
           intro={t.intro}
           labels={t.picker}
           locale={locale}
@@ -143,6 +146,7 @@ export async function CollabView({ locale, talent: talentParam, query }: CollabV
           matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()}
           labels={t.crossBranch}
           locale={locale}
+          computedAt={branchMatrix.computedAt}
         />
       </section>
 

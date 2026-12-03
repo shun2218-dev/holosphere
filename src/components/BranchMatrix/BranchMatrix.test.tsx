@@ -115,6 +115,34 @@ describe('<BranchMatrix />', () => {
     );
   });
 
+  it('says when the snapshot was counted, as a Japan date (UI_SPEC principle 3)', () => {
+    render(
+      <BranchMatrix
+        matrixByYear={matrixOf(STREAMS)}
+        labels={labels}
+        locale="ja"
+        computedAt="2026-12-03T18:30:00Z"
+      />,
+    );
+    expect(screen.getByTestId('matrix-computed-at')).toHaveTextContent('集計日: 2026年12月4日');
+  });
+
+  it('leaves the date out when it is unknown or unreadable', () => {
+    const { rerender } = render(
+      <BranchMatrix matrixByYear={matrixOf(STREAMS)} labels={labels} locale="ja" />,
+    );
+    expect(screen.queryByTestId('matrix-computed-at')).not.toBeInTheDocument();
+    rerender(
+      <BranchMatrix
+        matrixByYear={matrixOf(STREAMS)}
+        labels={labels}
+        locale="ja"
+        computedAt="not a date"
+      />,
+    );
+    expect(screen.queryByTestId('matrix-computed-at')).not.toBeInTheDocument();
+  });
+
   it('says there is nothing yet instead of a grid of zeros', () => {
     render(<BranchMatrix matrixByYear={emptyBranchMatrixByYear()} labels={labels} locale="ja" />);
     expect(screen.getByTestId('matrix-empty')).toHaveTextContent(labels.empty);

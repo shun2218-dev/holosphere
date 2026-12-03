@@ -171,6 +171,74 @@ describe('<CollabPicker />', () => {
     expect(count).toHaveTextContent('1人を表示中');
   });
 
+  it('clears a search and a branch tab that would hide a talent chosen on the map', async () => {
+    const user = userEvent.setup();
+    const props = { talents, intro: ja.collabView.intro, labels, locale: 'ja' as const };
+    const { rerender } = render(<CollabPicker {...props} selectedId="pekora" />);
+    await user.click(screen.getByTestId('collab-picker-branch-JP'));
+    await user.type(screen.getByRole('searchbox'), 'ぺこ');
+    expect(avatars()).toHaveLength(1);
+    // Following an EN partner on the map: neither the search nor JP would show her.
+    rerender(<CollabPicker {...props} selectedId="mori-calliope" />);
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByTestId('collab-picker-branch-all')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('collab-picker-mori-calliope')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+  });
+
+  it('keeps a search and a branch tab that still show the new choice', async () => {
+    const user = userEvent.setup();
+    const props = { talents, intro: ja.collabView.intro, labels, locale: 'ja' as const };
+    const { rerender } = render(<CollabPicker {...props} selectedId="pekora" />);
+    await user.click(screen.getByTestId('collab-picker-branch-JP'));
+    rerender(<CollabPicker {...props} selectedId="marine" />);
+    expect(screen.getByTestId('collab-picker-branch-JP')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('collab-picker-marine')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('opens everyone without JavaScript: 「すべてを出す」 is a link to ?all=1', () => {
+    renderPicker({ selectedId: 'miko' });
+    expect(screen.getByTestId('collab-picker-show-all')).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab&talent=miko&all=1#collab-picker-list',
+    );
+  });
+
+  it('starts open when the page was asked for ?all=1', () => {
+    renderPicker({ initialExpanded: true });
+    expect(screen.getAllByRole('listitem')[40].className).not.toMatch(/md:hidden/);
+    expect(screen.getByTestId('collab-picker-show-fewer')).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab#collab-picker-list',
+    );
+  });
+
+  it('announces how many of the matches are on screen while the list is closed', async () => {
+    const original = window.matchMedia;
+    // A large PC: two rows are 32.
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const user = userEvent.setup();
+      renderPicker();
+      expect(screen.getByTestId('collab-picker-count')).toHaveTextContent(
+        `${talents.length}人のうち32人を表示中`,
+      );
+      await user.click(screen.getByTestId('collab-picker-show-all'));
+      expect(screen.getByTestId('collab-picker-count')).toHaveTextContent(
+        `${talents.length}人を表示中`,
+      );
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('keeps the chosen talent when the search is sent without JavaScript', () => {
     renderPicker({ selectedId: 'miko' });
     const form = screen.getByRole('search');

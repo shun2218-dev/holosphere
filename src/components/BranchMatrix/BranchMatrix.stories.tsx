@@ -25,6 +25,7 @@ const meta = {
     matrixByYear: buildBranchMatrixByYear(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
     labels: ja.collabView.crossBranch,
     locale: 'ja',
+    computedAt: '2026-12-03T18:30:00Z',
   },
 } satisfies Meta<typeof BranchMatrix>;
 
@@ -38,9 +39,18 @@ export const Default: Story = {
     await expect(canvas.getByTestId('matrix-headline')).toHaveTextContent(
       /^JPとENが同じ配信に出たのは/,
     );
+    await expect(canvas.getByTestId('matrix-computed-at')).toHaveTextContent('2026年12月4日');
     await expect(canvas.getAllByRole('row')).toHaveLength(4);
     // Nothing on the page is wider than the screen.
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** No snapshot date (an old row): the note goes without it. */
+export const NoDate: Story = {
+  args: { computedAt: null },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('matrix-computed-at')).not.toBeInTheDocument();
   },
 };
 

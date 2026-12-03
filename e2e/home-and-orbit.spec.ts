@@ -105,8 +105,17 @@ test.describe('Collab view (#418)', () => {
 
   test('the map is in the server’s HTML, its partners plain links', async ({ request }) => {
     const html = await (await request.get('/ja/talents?view=collab&talent=pekora')).text();
-    expect(html).toContain('兎田ぺこら');
-    expect(html).toContain('href="/ja/talents?view=collab&amp;talent=marine"');
+    // The picker also links to everyone, so look only inside the map: from its
+    // container to the partner list after it.
+    const start = html.indexOf('data-testid="collab-ego-map"');
+    const end = html.indexOf('data-testid="collab-ego-partners"', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const map = html.slice(start, end);
+    const marine = map.match(/<a\b[^>]*data-testid="collab-ego-partner-marine"[^>]*>/)?.[0];
+    expect(marine).toContain('href="/ja/talents?view=collab&amp;talent=marine"');
+    // And the heading is Pekora's, in the server's HTML too.
+    expect(html).toMatch(/data-testid="collab-ego-name"[^>]*>兎田ぺこら</);
   });
 
   test('an unknown id shows the view as if nobody were chosen', async ({ page }) => {
