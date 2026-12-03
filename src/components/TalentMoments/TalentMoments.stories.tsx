@@ -213,8 +213,9 @@ export const RecordWithoutVideo: Story = {
 };
 
 /**
- * Records only, each with a share button. With no share sheet, the link is copied and
- * one line says so.
+ * Records only. Each milestone has a share button; the engagement record has none, as
+ * it has no share card of its own. With no share sheet, the link is copied and one
+ * line says so.
  */
 export const ShareARecord: Story = {
   args: { moments: SUISEI_MOMENTS.filter((m) => m.kind === 'record') },
@@ -228,6 +229,7 @@ export const ShareARecord: Story = {
       value: { writeText: async (text: string) => void copied.push(text) },
       configurable: true,
     });
+    await expect(canvas.queryByTestId('moment-share-record:engagement')).toBeNull();
     try {
       const button = canvas.getByRole('button', {
         name: '「ビビデバ / 星街すいせい(official)」の記録を共有',

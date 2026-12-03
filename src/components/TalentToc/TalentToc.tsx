@@ -24,6 +24,9 @@ export function onTocClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
   const own = root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
   if (!own || document.getElementById(id) === own) return;
   event.preventDefault();
+  // The keyboard goes on from the section, as after the link's own jump.
+  if (!own.hasAttribute('tabindex')) own.setAttribute('tabindex', '-1');
+  own.focus({ preventScroll: true });
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // `scrollIntoView` keeps to the page's `scroll-padding-top`, like the link would.
   own.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });

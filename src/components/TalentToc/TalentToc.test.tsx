@@ -47,6 +47,7 @@ describe('TalentToc', () => {
     expect(click).toBe(false); // prevented
     expect(ownScroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
     expect(hiddenScroll).not.toHaveBeenCalled();
+    expect(screen.getByTestId('own')).toHaveFocus();
     expect(window.location.hash).toBe('#moments');
   });
 
