@@ -73,6 +73,10 @@ views. It only reads cached queries, so it still prerenders.
   week, the videos that took off, recent videos, how their mix of videos has changed
   over their own years, games and topics, and the talents they stream with. A
   talent with no videos yet gets a short page that says so.
+- `/talents/[talentId]/with/[partnerId]` — the streams two talents were both in:
+  the count (the same as the talent page's collaborators), streams per year and the
+  list, filterable by whose channel it was, over a gradient of both talents' colours.
+  The person whose page you came from comes first; the canonical URL sorts the ids.
 - `/talents/[talentId]/music` — that talent's discography with an own-history
   top 5 (the sole ranked section; a talent is only ever measured against their
   own catalog — the no-shaming rule).
