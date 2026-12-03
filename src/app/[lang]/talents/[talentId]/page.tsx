@@ -5,6 +5,7 @@ import { type ReactNode, Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
+import { ScrollToHash } from '@/components/ScrollToHash/ScrollToHash';
 import { TalentCollabs } from '@/components/TalentCollabs/TalentCollabs';
 import { TalentDirection } from '@/components/TalentDirection/TalentDirection';
 import { TalentEmptyState } from '@/components/TalentEmptyState/TalentEmptyState';
@@ -512,6 +513,9 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         <TalentHero {...hero} stats={<TalentStatRow stats={phoneStats} label={t.statsAria} />} />
 
         <TalentToc items={toc} label={f.toc.aria} />
+        {/* A shared `…#moments` link: the sections stream in after the browser has
+          looked for the id, so this scrolls there once they have (#398). */}
+        <ScrollToHash ids={toc.map((item) => item.id)} />
 
         <div className="mt-3 flex flex-col gap-16 lg:mt-4 lg:flex-row lg:items-start">
           <div className="hidden w-[240px] shrink-0 lg:block">

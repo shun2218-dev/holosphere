@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_SECTIONS, talentTocItems } from '@/domain/talent/talent-frame';
@@ -93,6 +94,41 @@ export const ScrollPaddingOnAPc: Story = {
     await expect(nav.getBoundingClientRect().height).toBeLessThan(50);
     await keepsTargetsClear(nav);
   },
+};
+
+/**
+ * Over the backdrop's artwork, as at the top of a talent page. On a screen wider than
+ * the page (1440px and up) the band runs to both edges of the window, so its ends
+ * aren't seen as square corners, and it is a touch see-through, so it veils the art
+ * rather than cutting a solid strip across it. Still no sideways scrolling.
+ */
+export const OverTheBackdrop: Story = {
+  decorators: [
+    (Story) => (
+      <>
+        <Backdrop art={[{ videoId: 'UpEPkPg8YP4', vertical: false }]} tone="faint" />
+        <div className="h-48" />
+        <Story />
+      </>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    const style = getComputedStyle(nav);
+    // The shadow that carries the band out to the window's edges, clipped to its height.
+    await expect(style.boxShadow).not.toBe('none');
+    await expect(style.clipPath).toMatch(/^inset\(/);
+    // See-through: the page's colour, not quite opaque.
+    await expect(style.backgroundColor).not.toMatch(/^rgb\(/);
+    const root = document.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The same on a phone: the band already spans the screen, and nothing scrolls sideways. */
+export const OverTheBackdropOnAPhone: Story = {
+  ...OverTheBackdrop,
+  globals: { viewport: { value: 'mobile2' } },
 };
 
 /** Only the sections with content: someone with no songs, views or games yet. */

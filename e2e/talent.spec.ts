@@ -97,6 +97,26 @@ test.describe('Talent Detail — the frame (#385)', () => {
     expect(await gap()).toBeLessThan(40);
   });
 
+  test('a shared link to a section opens at that section, under the table of contents (#398)', async ({
+    page,
+  }) => {
+    // The sections stream in after the browser has looked for the id, so without help
+    // it stays at the top of the page.
+    await page.goto('/en/talents/pekora#moments');
+    const toc = page.getByTestId('talent-toc');
+    const heading = page.locator('#moments-heading');
+    await expect(heading).toBeVisible();
+    // The gap between the bottom of the table of contents and the section's heading.
+    const gap = async () => {
+      const tocBox = await toc.boundingBox();
+      const headingBox = await heading.boundingBox();
+      return tocBox && headingBox ? headingBox.y - (tocBox.y + tocBox.height) : Number.NaN;
+    };
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    await expect.poll(gap).toBeLessThan(40);
+  });
+
   test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {
     await page.goto('/ja/talents/hyakuto-kyoko');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('百灯キョーコ');
