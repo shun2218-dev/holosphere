@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -18,7 +18,12 @@ const meta = {
   title: 'Talent/TalentMoments',
   component: TalentMoments,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
-  args: { moments: SUISEI_MOMENTS, labels: ja.talentMoments, locale: 'ja' as const },
+  args: {
+    moments: SUISEI_MOMENTS,
+    labels: ja.talentMoments,
+    locale: 'ja' as const,
+    talentName: '星街すいせい',
+  },
   decorators: [
     (Story) => (
       <TalentTheme theme={suisei}>
@@ -76,7 +81,7 @@ export const English: Story = {
       const records: Record<string, [string, string]> = {
         'record:most_viewed_stream': ['190M views', '(the most viewed)'],
         'record:nth_game_stream': ['Minecraft stream no. 100', ''],
-        'record:like_rate': ['13.37% like rate', '(the highest)'],
+        'record:engagement': ['13.37% likes and comments per view', '(the highest)'],
       };
       const [value, note] = records[m.key] ?? [m.value, m.note];
       return { ...m, value, note };
@@ -171,5 +176,39 @@ export const RecordWithoutVideo: Story = {
     const row = within(canvasElement).getByTestId('moment-record:most_viewed_stream');
     await expect(row).toHaveTextContent('—・記録');
     await expect(row.querySelector('a')).toBeNull();
+  },
+};
+
+/**
+ * Records only, each with a share button. With no share sheet, the link is copied and
+ * one line says so.
+ */
+export const ShareARecord: Story = {
+  args: { moments: SUISEI_MOMENTS.filter((m) => m.kind === 'record') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copied: string[] = [];
+    const share = Object.getOwnPropertyDescriptor(navigator, 'share');
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text: string) => void copied.push(text) },
+      configurable: true,
+    });
+    try {
+      const button = canvas.getByRole('button', {
+        name: '「ビビデバ / 星街すいせい(official)」の記録を共有',
+      });
+      await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      await userEvent.click(button);
+      const status = canvas.getByTestId('moment-share-status-record:most_viewed_stream');
+      await waitFor(() => expect(status).toHaveTextContent('リンクをコピーしました。'));
+      await expect(new URL(copied[0]).searchParams.get('m')).toBe('most_viewed_stream');
+    } finally {
+      if (share) Object.defineProperty(navigator, 'share', share);
+      else Reflect.deleteProperty(navigator, 'share');
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   },
 };

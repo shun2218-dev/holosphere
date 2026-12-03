@@ -6,7 +6,8 @@
  *   - **Comment spikes** — `getTalentReplay(id).chapters`: days a video's comments rose far
  *     above its usual pace. Several spikes of one video collapse to its strongest.
  *   - **Records** — `getTalentMilestones(id)`: the most-viewed video, the Nth stream of a game.
- *   - **Highest like rate** — `getDevotionIndex(id).topVideo`, shown as a record too.
+ *   - **Most likes and comments per view** — `getDevotionIndex(id).topVideo`, chosen by the
+ *     nightly job on (likes + comments) ÷ views, so the number shown is warmth + conversation.
  *
  * A spike is classed as MV・歌 or 配信 from the video's own category tags (the same
  * vocabulary the music pages use); records are always 記録. Pure and deterministic: the
@@ -49,6 +50,11 @@ export interface TalentMoment {
   value: string;
   /** What the number means, e.g. 「（ふだんは2以下）」; empty when the value says it all. */
   note: string;
+  /**
+   * For a milestone record, its kind: the share link carries it as `?m=<kind>`, so the
+   * page's share card shows that milestone. `null` for every other row.
+   */
+  milestoneKind: string | null;
 }
 
 export type TalentMomentsLabels = Dictionary['talentMoments'];
@@ -143,6 +149,7 @@ function recordFromMilestone(
     videoId: m.streamId,
     value,
     note,
+    milestoneKind: m.kind,
   };
 }
 
@@ -182,6 +189,7 @@ export function buildTalentMoments(
       note: fillTemplate(labels.usual, {
         count: formatCount(Math.max(1, Math.ceil(c.baselineCommentsPerDay)), locale),
       }),
+      milestoneKind: null,
     });
   }
 
@@ -199,13 +207,17 @@ export function buildTalentMoments(
   if (top) {
     const video = videos.get(top.videoId);
     moments.push({
-      key: 'record:like_rate',
+      key: 'record:engagement',
       kind: 'record',
       date: video?.startedAt ?? null,
       title: video?.title ?? top.title,
       videoId: top.videoId,
-      value: fillTemplate(labels.likeRate, { rate: formatPercent(top.warmth, locale) }),
-      note: labels.likeRateNote,
+      // The nightly job picks this video by (likes + comments) ÷ views, so that is the number.
+      value: fillTemplate(labels.engagementRate, {
+        rate: formatPercent(top.warmth + top.conversation, locale),
+      }),
+      note: labels.engagementNote,
+      milestoneKind: null,
     });
   }
 

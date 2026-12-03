@@ -200,10 +200,12 @@ function CardSkeleton() {
  */
 async function MomentsContent({
   talentId,
+  talentName,
   dict,
   locale,
 }: {
   talentId: string;
+  talentName: string;
   dict: Dictionary;
   locale: Locale;
 }) {
@@ -215,7 +217,14 @@ async function MomentsContent({
   const sources = { chapters: replay.chapters, milestones, topVideo: devotion.topVideo };
   const videos = await getTalentMomentVideos(talentId, momentVideoIds(sources));
   const moments = buildTalentMoments({ ...sources, videos }, dict.talentMoments, locale);
-  return <TalentMoments moments={moments} labels={dict.talentMoments} locale={locale} />;
+  return (
+    <TalentMoments
+      moments={moments}
+      labels={dict.talentMoments}
+      locale={locale}
+      talentName={talentName}
+    />
+  );
 }
 
 async function WordCloudContent({ talentId, dict }: { talentId: string; dict: Dictionary }) {
@@ -596,7 +605,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             {shows.has('moments') ? (
               <PageSection id="moments">
                 <Suspense fallback={<CardSkeleton />}>
-                  <MomentsContent talentId={talentId} dict={dict} locale={locale} />
+                  <MomentsContent
+                    talentId={talentId}
+                    talentName={talent.name}
+                    dict={dict}
+                    locale={locale}
+                  />
                 </Suspense>
               </PageSection>
             ) : null}

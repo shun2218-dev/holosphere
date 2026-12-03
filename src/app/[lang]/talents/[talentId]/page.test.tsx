@@ -3,6 +3,8 @@ import { renderToReadableStream } from 'react-dom/server.edge';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import type { TalentMilestone } from '@/db/mappers';
+import type { MomentVideo } from '@/domain/talent/moments';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import type { Stream } from '@/domain/types';
 
@@ -12,7 +14,11 @@ vi.mock('server-only', () => ({}));
 // Outside Next there is no request to wait for.
 vi.mock('next/server', () => ({ connection: async () => {} }));
 
-const data = vi.hoisted(() => ({ streams: [] as Stream[] }));
+const data = vi.hoisted(() => ({
+  streams: [] as Stream[],
+  milestones: [] as TalentMilestone[],
+  momentVideos: [] as MomentVideo[],
+}));
 
 // No videos unless a test adds some: only the top of the page and the empty state.
 vi.mock('@/db/queries', async () => {
@@ -34,7 +40,9 @@ vi.mock('@/db/queries', async () => {
     }),
     getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
     getTalentReplay: async () => mappers.toTalentReplay(null),
-    getTalentMilestones: async () => [],
+    getTalentMilestones: async () => data.milestones,
+    getTalentMomentVideos: async () => data.momentVideos,
+    getTalentTopVideos: async () => [],
     getTalentTerms: async () => [],
     getDevotionIndex: async () => mappers.toDevotionIndex(null),
   };
@@ -49,6 +57,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   data.streams = [];
+  data.milestones = [];
+  data.momentVideos = [];
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -221,4 +231,70 @@ it('keeps the empty state when other talents have streams she is not on', async 
     },
   ];
   expect(await htmlOf('ja', 'achichi-mela')).toContain('data-testid="talent-empty"');
+});
+
+/**
+ * What a section's Suspense boundary streamed in. React writes the fallback inside the
+ * section with a `B:<n>` marker and sends the content later in `<div hidden id="S:<n>">`.
+ */
+const streamedInto = (html: string, sectionId: string) => {
+  const section = new RegExp(`<section id="${sectionId}"[^>]*>(.*?)</section>`, 's').exec(
+    html,
+  )?.[1];
+  const boundary = section && /<template id="B:(\d+)">/.exec(section)?.[1];
+  if (!boundary) return section;
+  return new RegExp(`<div hidden(?:="")? id="S:${boundary}">(.*?)</div><script>`, 's').exec(
+    html,
+  )?.[1];
+};
+
+const suiseiStream: Stream = {
+  id: 'v1',
+  title: 'Minecraft',
+  hostId: 'hoshimachi-suisei',
+  participantIds: ['hoshimachi-suisei'],
+  startedAt: '2026-10-20T12:00:00Z',
+  durationMin: 120,
+  kind: 'solo',
+  tags: ['Minecraft'],
+};
+
+it('streams the moments list into its section, with one line when there is nothing', async () => {
+  data.streams = [suiseiStream];
+  const html = await htmlOf('ja', 'hoshimachi-suisei');
+  const moments = streamedInto(html, 'moments');
+  expect(moments).toContain('data-testid="talent-moments"');
+  expect(moments).toContain('>盛り上がった動画<');
+  expect(moments).toContain('data-testid="talent-moments-empty"');
+  // The page's section owns the id; the list adds none of its own.
+  expect(html.match(/id="moments"/g)).toHaveLength(1);
+});
+
+it('shows a record from the milestones, dated in Japan time, with a share button', async () => {
+  data.streams = [suiseiStream];
+  data.milestones = [
+    {
+      kind: 'most_viewed_stream',
+      label: 'Most-viewed stream',
+      streamId: 'bibi',
+      value: 190_000_000,
+      achievedAt: '2024-03-21T15:30:00Z',
+      computedAt: '2026-12-01T00:00:00Z',
+    },
+  ];
+  data.momentVideos = [
+    {
+      id: 'bibi',
+      title: 'ビビデバ / 星街すいせい(official)',
+      startedAt: '2024-03-21T15:30:00Z',
+      durationMin: 3,
+      tags: ['original'],
+    },
+  ];
+  const moments = streamedInto(await htmlOf('ja', 'hoshimachi-suisei'), 'moments');
+  expect(moments).toContain('data-testid="moment-record:most_viewed_stream"');
+  // 15:30 UTC on 21 March is 22 March in Japan.
+  expect(moments).toContain('2024年3月22日・');
+  expect(moments).toContain('1.9億回');
+  expect(moments).toContain('aria-label="「ビビデバ / 星街すいせい(official)」の記録を共有"');
 });

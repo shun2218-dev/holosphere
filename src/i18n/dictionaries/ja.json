@@ -455,8 +455,12 @@
     "mostViewedNote": "（いちばん見られた）",
     "mostViewedTitle": "いちばん見られた動画",
     "nthGame": "{game}の{n}回目の配信",
-    "likeRate": "いいね率{rate}",
-    "likeRateNote": "（いちばん高い）",
+    "engagementRate": "いいねとコメントの率{rate}",
+    "engagementNote": "（いちばん高い）",
+    "shareAria": "「{title}」の記録を共有",
+    "shareText": "{name}の記録：{title}（{value}）",
+    "copied": "リンクをコピーしました。",
+    "copyFailed": "リンクをコピーできませんでした。",
     "ogViews": "回視聴"
   },
   "wordCloud": {

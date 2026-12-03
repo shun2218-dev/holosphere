@@ -6,7 +6,7 @@ import { type MomentFilter, type MomentRow, MomentsList } from './MomentsList';
 
 /**
  * 盛り上がった動画 (#387) — the talent page's one list of standout moments: days a video's
- * comments rose far above usual, and records (most viewed, highest like rate, Nth stream of a
+ * comments rose far above usual, and records (most viewed, most likes and comments per view, Nth stream of a
  * game), newest first, each with its thumbnail. Replaces the Time Machine, the Trophy Case
  * and the most-loved upload.
  *
@@ -21,6 +21,8 @@ export interface TalentMomentsProps {
   moments: TalentMoment[];
   labels: TalentMomentsLabels;
   locale: Locale;
+  /** For the share text on record rows. */
+  talentName: string;
   /** Start on another filter — for stories. */
   initialFilter?: MomentFilter;
 }
@@ -51,10 +53,18 @@ function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale
     videoId: moment.videoId,
     value: moment.value,
     note: moment.note,
+    shareable: moment.kind === 'record',
+    milestoneKind: moment.milestoneKind,
   };
 }
 
-export function TalentMoments({ moments, labels, locale, initialFilter }: TalentMomentsProps) {
+export function TalentMoments({
+  moments,
+  labels,
+  locale,
+  talentName,
+  initialFilter,
+}: TalentMomentsProps) {
   return (
     <div data-testid="talent-moments">
       <h2
@@ -72,6 +82,7 @@ export function TalentMoments({ moments, labels, locale, initialFilter }: Talent
         <MomentsList
           rows={moments.map((m) => toRow(m, labels, locale))}
           labels={labels}
+          talentName={talentName}
           initialFilter={initialFilter}
         />
       )}

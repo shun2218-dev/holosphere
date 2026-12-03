@@ -118,10 +118,10 @@ describe('buildTalentMoments', () => {
       note: '（ふだんは2以下）',
     });
     expect(moments[1]).toMatchObject({
-      key: 'record:like_rate',
+      key: 'record:engagement',
       kind: 'record',
       title: 'Backstage digest',
-      value: 'いいね率13.37%',
+      value: 'いいねとコメントの率14.37%',
       note: '（いちばん高い）',
     });
   });
@@ -168,7 +168,7 @@ describe('buildTalentMoments', () => {
       topVideo: { videoId: 'gone', title: 'Gone', warmth: 0.1, conversation: 0 },
     });
     const keys = buildTalentMoments(input, ja.talentMoments, 'ja').map((m) => m.key);
-    expect(keys).toEqual(['spike:b', 'spike:a', 'record:most_viewed_stream', 'record:like_rate']);
+    expect(keys).toEqual(['spike:b', 'spike:a', 'record:most_viewed_stream', 'record:engagement']);
     const reversed = { ...input, chapters: [...input.chapters].reverse() };
     expect(buildTalentMoments(reversed, ja.talentMoments, 'ja').map((m) => m.key)).toEqual(keys);
   });

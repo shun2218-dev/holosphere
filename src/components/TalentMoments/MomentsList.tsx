@@ -19,6 +19,10 @@ export interface MomentRow {
   videoId: string | null;
   value: string;
   note: string;
+  /** Records only: rows that get the share button. */
+  shareable: boolean;
+  /** A milestone record's kind, carried as `?m=<kind>` so the share card shows it. */
+  milestoneKind: string | null;
 }
 
 export type MomentFilter = 'all' | MomentKind;
@@ -59,12 +63,145 @@ function RowBody({ row }: { row: MomentRow }) {
   );
 }
 
+/** Upload/share glyph, inline so it needs no icon font. */
+function ShareIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
+      <path d="M12 15V3" />
+      <path d="m8 7 4-4 4 4" />
+    </svg>
+  );
+}
+
+/**
+ * The page's link for a record: this page, with `?m=<kind>` for a milestone so the
+ * share card (page metadata → `/api/og/milestone`) shows it, and `#moments`.
+ */
+export function shareUrlFor(href: string, milestoneKind: string | null): string {
+  const url = new URL(href);
+  if (milestoneKind) url.searchParams.set('m', milestoneKind);
+  else url.searchParams.delete('m');
+  url.hash = 'moments';
+  return url.toString();
+}
+
+type ShareStatus = 'idle' | 'copied' | 'failed';
+
+/**
+ * Shares a record: the system share sheet where there is one, otherwise the link is
+ * copied and one line says so. Nothing runs until the click.
+ */
+async function shareRecord(
+  row: MomentRow,
+  labels: TalentMomentsLabels,
+  talentName: string,
+): Promise<ShareStatus> {
+  const url = shareUrlFor(window.location.href, row.milestoneKind);
+  const text = fillTemplate(labels.shareText, {
+    name: talentName,
+    title: row.title,
+    value: row.value,
+  });
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: 'HoloSphere', text, url });
+      return 'idle';
+    } catch (error) {
+      // Closing the sheet is not a failure.
+      if (error instanceof DOMException && error.name === 'AbortError') return 'idle';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}
+
+function MomentItem({
+  row,
+  labels,
+  talentName,
+  rowRef,
+  focusable,
+}: {
+  row: MomentRow;
+  labels: TalentMomentsLabels;
+  talentName: string;
+  rowRef?: (el: HTMLElement | null) => void;
+  focusable: boolean;
+}) {
+  const [status, setStatus] = useState<ShareStatus>('idle');
+  return (
+    <li className="border-t border-white/14" data-testid={`moment-${row.key}`}>
+      <div className="flex items-center gap-2">
+        {row.videoId ? (
+          <a
+            ref={rowRef}
+            href={`https://www.youtube.com/watch?v=${row.videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              rowClass,
+              'min-w-0 flex-1 rounded-sm transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none',
+            )}
+          >
+            <RowBody row={row} />
+          </a>
+        ) : (
+          <div
+            ref={rowRef}
+            tabIndex={focusable ? -1 : undefined}
+            className={cn(rowClass, 'min-w-0 flex-1')}
+          >
+            <RowBody row={row} />
+          </div>
+        )}
+        {row.shareable ? (
+          <button
+            type="button"
+            aria-label={fillTemplate(labels.shareAria, { title: row.title })}
+            data-testid={`moment-share-${row.key}`}
+            onClick={async () => setStatus(await shareRecord(row, labels, talentName))}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+          >
+            <ShareIcon />
+          </button>
+        ) : null}
+      </div>
+      {row.shareable ? (
+        <p
+          role="status"
+          className="pb-3 text-xs text-muted empty:hidden"
+          data-testid={`moment-share-status-${row.key}`}
+        >
+          {status === 'copied' ? labels.copied : status === 'failed' ? labels.copyFailed : ''}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
 const rowClass =
   'grid grid-cols-[112px_minmax(0,1fr)] items-start gap-3 py-3.5 sm:grid-cols-[168px_minmax(0,1fr)_auto] sm:items-center sm:gap-5 sm:py-4';
 
 export interface MomentsListProps {
   rows: MomentRow[];
   labels: TalentMomentsLabels;
+  /** For the share text: 「{name}の記録：…」. */
+  talentName: string;
   /** Start on another filter — for stories and tests. */
   initialFilter?: MomentFilter;
 }
@@ -74,7 +211,7 @@ export interface MomentsListProps {
  * first {@link MOMENTS_INITIAL} rows show, and 「すべて見る」 opens the rest in place and moves
  * focus to the first new row.
  */
-export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsListProps) {
+export function MomentsList({ rows, labels, talentName, initialFilter = 'all' }: MomentsListProps) {
   const [filter, setFilter] = useState<MomentFilter>(initialFilter);
   const [expanded, setExpanded] = useState(false);
   const [focusFirstNew, setFocusFirstNew] = useState(false);
@@ -133,34 +270,14 @@ export function MomentsList({ rows, labels, initialFilter = 'all' }: MomentsList
           {shown.map((row, index) => {
             const isFirstNew = expanded && index === MOMENTS_INITIAL;
             return (
-              <li
+              <MomentItem
                 key={row.key}
-                className="border-t border-white/14"
-                data-testid={`moment-${row.key}`}
-              >
-                {row.videoId ? (
-                  <a
-                    ref={isFirstNew ? keepFirstNew : undefined}
-                    href={`https://www.youtube.com/watch?v=${row.videoId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      rowClass,
-                      'rounded-sm transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none',
-                    )}
-                  >
-                    <RowBody row={row} />
-                  </a>
-                ) : (
-                  <div
-                    ref={isFirstNew ? keepFirstNew : undefined}
-                    tabIndex={isFirstNew ? -1 : undefined}
-                    className={rowClass}
-                  >
-                    <RowBody row={row} />
-                  </div>
-                )}
-              </li>
+                row={row}
+                labels={labels}
+                talentName={talentName}
+                rowRef={isFirstNew ? keepFirstNew : undefined}
+                focusable={isFirstNew}
+              />
             );
           })}
         </ol>

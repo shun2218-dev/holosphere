@@ -455,8 +455,12 @@
     "mostViewedNote": "(the most viewed)",
     "mostViewedTitle": "The most-viewed video",
     "nthGame": "{game} stream no. {n}",
-    "likeRate": "{rate} like rate",
-    "likeRateNote": "(the highest)",
+    "engagementRate": "{rate} likes and comments per view",
+    "engagementNote": "(the highest)",
+    "shareAria": "Share the record “{title}”",
+    "shareText": "{name}'s record: {title} ({value})",
+    "copied": "Link copied.",
+    "copyFailed": "Couldn't copy the link.",
     "ogViews": "views"
   },
   "wordCloud": {
