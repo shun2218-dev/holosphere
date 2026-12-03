@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { hashTarget, ScrollToHash } from './ScrollToHash';
+import { hashTarget, ScrollToHash, stillWhereTheyLanded } from './ScrollToHash';
 
 const IDS = ['songs', 'moments', 'collab'];
 
@@ -22,17 +22,44 @@ describe('hashTarget', () => {
   });
 });
 
+describe('stillWhereTheyLanded', () => {
+  it('is true at the top of the page', () => {
+    expect(stillWhereTheyLanded(0, 900, 72)).toBe(true);
+  });
+
+  it("is true where the browser's own jump put the section, under the scroll padding", () => {
+    expect(stillWhereTheyLanded(1200, 72, 72)).toBe(true);
+    expect(stillWhereTheyLanded(1200, 73, 72)).toBe(true);
+  });
+
+  it('is false anywhere else: the reader has scrolled', () => {
+    expect(stillWhereTheyLanded(400, 500, 72)).toBe(false);
+    expect(stillWhereTheyLanded(400, null, 72)).toBe(false);
+  });
+});
+
 describe('ScrollToHash', () => {
   let scrolled: Array<{ id: string; options: ScrollIntoViewOptions | undefined }>;
+  let scrolledElements: Element[];
   let reduceMotion: boolean;
+  let sectionTop: number;
+  const originalRect = Element.prototype.getBoundingClientRect;
+
+  const setScrollY = (value: number) =>
+    Object.defineProperty(window, 'scrollY', { value, configurable: true });
 
   beforeEach(() => {
     vi.useFakeTimers();
     scrolled = [];
     reduceMotion = false;
+    sectionTop = 900;
+    setScrollY(0);
+    scrolledElements = [];
     Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
       scrolled.push({ id: this.id, options: options as ScrollIntoViewOptions });
+      scrolledElements.push(this);
     };
+    Element.prototype.getBoundingClientRect = () => ({ top: sectionTop }) as DOMRect;
     window.matchMedia = ((query: string) => ({
       matches: query.includes('reduce') && reduceMotion,
       media: query,
@@ -41,6 +68,8 @@ describe('ScrollToHash', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    Element.prototype.getBoundingClientRect = originalRect;
+    setScrollY(0);
     window.history.replaceState(null, '', '/');
     document.body.innerHTML = '';
   });
@@ -105,5 +134,69 @@ describe('ScrollToHash', () => {
     window.dispatchEvent(new WheelEvent('wheel'));
     vi.advanceTimersByTime(10_000);
     expect(scrolled).toEqual([]);
+  });
+
+  it('leaves the page alone when the reader scrolled before it started', () => {
+    window.history.replaceState(null, '', '/#moments');
+    setScrollY(400);
+    render(page(false));
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  it("still goes when the browser's own jump is what moved the page", () => {
+    window.history.replaceState(null, '', '/#moments');
+    setScrollY(1200);
+    // `globals.css` is not loaded here, so the scroll padding is 0.
+    sectionTop = 0;
+    render(page(false));
+    expect(scrolled.map((s) => s.id)).toEqual(['moments']);
+  });
+
+  it('gives up when the address moves to another hash while it waits', async () => {
+    window.history.replaceState(null, '', '/#moments');
+    const { rerender } = render(page(true));
+    window.history.replaceState(null, '', '/#collab');
+    rerender(page(false));
+    await act(async () => {});
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('stops on a back or forward that changes the hash', () => {
+    window.history.replaceState(null, '', '/#moments');
+    render(page(true));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  /** Elsewhere on the document: a section with the same id, and something loading. */
+  const addOutside = () => {
+    const outside = document.createElement('div');
+    outside.innerHTML = '<section id="moments"></section><div aria-busy="true"></div>';
+    document.body.append(outside);
+    return outside;
+  };
+
+  it('does not scroll to a section outside the page it is placed in', () => {
+    window.history.replaceState(null, '', '/#moments');
+    addOutside();
+    render(
+      <>
+        <section id="songs" />
+        <ScrollToHash ids={IDS} />
+      </>,
+    );
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('is not held up by something loading outside its page', () => {
+    window.history.replaceState(null, '', '/#moments');
+    const outside = addOutside();
+    render(page(false));
+    expect(scrolledElements).toHaveLength(1);
+    expect(outside.contains(scrolledElements[0] ?? null)).toBe(false);
   });
 });

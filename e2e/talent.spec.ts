@@ -112,9 +112,19 @@ test.describe('Talent Detail — the frame (#385)', () => {
       const headingBox = await heading.boundingBox();
       return tocBox && headingBox ? headingBox.y - (tocBox.y + tocBox.height) : Number.NaN;
     };
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await expect.poll(gap).toBeGreaterThanOrEqual(0);
-    await expect.poll(gap).toBeLessThan(40);
+    // Wait until it has scrolled and come to rest: the same place two readings apart.
+    await expect
+      .poll(async () => {
+        const before = await page.evaluate(() => window.scrollY);
+        await page.waitForTimeout(250);
+        const after = await page.evaluate(() => window.scrollY);
+        return before > 0 && before === after;
+      })
+      .toBe(true);
+    // Then one reading, checked both ways.
+    const settled = await gap();
+    expect(settled).toBeGreaterThanOrEqual(0);
+    expect(settled).toBeLessThan(40);
   });
 
   test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {
