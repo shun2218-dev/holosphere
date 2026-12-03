@@ -26,7 +26,8 @@ count late-read old videos (#393).** Gemini's model change (#349) is finished.
   show the page, and the canonical URL is the one with the ids sorted. Each row's
   「〇〇の配信」 is in that host's colour. With no shared streams, the page says so for
   the imported videos and shows how far the import has reached. The talent page's
-  collaborators now link here. Reads only the database.
+  collaborators section now links here (the summary column still opens each person's
+  page). Reads only the database.
 
 ### Changed
 
@@ -52,7 +53,9 @@ count late-read old videos (#393).** Gemini's model change (#349) is finished.
   only what it should: e.g. one week for Calliope lost about 180,000 views from a
   late-read video. The new numbers appear after the next nightly analytics run. Known
   limits: a sweep that stopped partway looks like a full one (#412), and the music
-  rising boards still count late-read videos (#411).
+  rising boards still count late-read videos (#411). A late-read video's baseline is its
+  earliest reading, so the gain between its first two readings on its first day still
+  counts, and a talent with a single reading stores no gain (`viewsGained: null`), not 0.
 
 ## [1.23.0] - 2026-12-03
 
