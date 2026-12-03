@@ -25,6 +25,8 @@ describe('<AirtimeLeaderboard />', () => {
     render(<AirtimeLeaderboard entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
     expect(screen.getByTestId('airtime-leaderboard')).not.toHaveAttribute('open');
     expect(screen.getByText(ja.activity.airtime.summary)).toBeInTheDocument();
+    // The note is in the summary, so it shows while closed (#419 review).
+    expect(screen.getByTestId('airtime-note').closest('summary')).not.toBeNull();
   });
 
   it('lists talents by branch and name, never by airtime, with no rank', () => {

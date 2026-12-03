@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -60,9 +60,22 @@ describe('<ActivityHeatmap />', () => {
     expect(screen.getAllByTestId('heatmap-cell-0-0')).toHaveLength(2);
   });
 
-  it('gives screen readers a table of the totals', () => {
-    renderIt(grid((_, hour) => (hour === 21 ? 3 : 0)));
-    expect(screen.getByRole('table')).toHaveTextContent('土曜321時台');
+  it('gives screen readers every square’s count as a table (#419 review)', () => {
+    renderIt(grid((weekday, hour) => (weekday === 5 && hour === 21 ? 3 : 0)));
+    const table = screen.getByRole('table');
+    // Weekday + 24 hours + total.
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(26);
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(7);
+    const saturday = within(screen.getByTestId('heatmap-table-row-5')).getAllByRole('cell');
+    expect(saturday).toHaveLength(25);
+    expect(saturday[21]).toHaveTextContent('3');
+    expect(saturday[20]).toHaveTextContent('0');
+    expect(saturday[24]).toHaveTextContent('3');
+  });
+
+  it('names the busiest square when a weekday ties two hours (#419 review)', () => {
+    renderIt(grid((weekday, hour) => (hour === 22 || (weekday === 0 && hour === 21) ? 10 : 0)));
+    expect(screen.getByTestId('heatmap-headline')).not.toHaveTextContent('どの曜日も');
   });
 
   it('says the date of the data', () => {

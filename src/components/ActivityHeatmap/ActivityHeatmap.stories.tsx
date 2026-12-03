@@ -88,6 +88,25 @@ export const DaysDiffer: Story = {
   },
 };
 
+/**
+ * Every day is busiest at 22:00, but Sunday is as busy at 21:00: no single hour is
+ * Sunday's busiest, so the sentence names the busiest square rather than 「どの曜日も」.
+ */
+export const TiedHours: Story = {
+  args: {
+    heatmap: grid((weekday, hour) =>
+      hour === 22 || (weekday === 6 && hour === 21) ? 300 + weekday * 10 : 60,
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-headline')).not.toHaveTextContent('どの曜日も');
+    await expect(canvas.getByTestId('heatmap-headline')).toHaveTextContent('いちばん多い時間は');
+    // Screen readers get every square's count: weekday, 24 hours and the total.
+    await expect(canvas.getAllByRole('columnheader', { hidden: true })).toHaveLength(26);
+  },
+};
+
 /** A single stream: one square lit. */
 export const SingleStream: Story = {
   args: {

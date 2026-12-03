@@ -62,10 +62,11 @@ views. It only reads cached queries, so it still prerenders.
   file) and carries no metric.
 - `/talents?view=collab` — the collaboration orbit + activity timeline, built
   from the full dataset (`getDataset()`).
-- `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
-  matrix, rising / resurfacing streams, milestone countdowns, fandom pulse,
-  weekly rhythm, celebrations). The celebrations come from the roster; every
-  other board reads a **precomputed nightly rollup**. Since v1.19.0 this view
+- `/talents?view=activity` — what is happening across hololive, as one column
+  to read (#419): this week's celebrations, rising and resurfacing videos, videos
+  near a milestone, the overall daily growth in views, when streams start, and
+  everyone's airtime (closed until opened). The celebrations come from the roster;
+  every other section reads a **precomputed nightly rollup**. Since v1.19.0 this view
   never reads the raw `streams` table.
 - `/talents/[talentId]` — one talent's page, in their own colours: their artwork
   and next celebration, a sticky table of contents and (on wide screens) a summary

@@ -49,6 +49,16 @@ describe('<RisingVideos />', () => {
     expect(screen.getByTestId('rising-panel-comeback')).toBeInTheDocument();
   });
 
+  it('moves to the first and last tab with Home and End (#419 review)', () => {
+    renderIt();
+    fireEvent.keyDown(screen.getByTestId('rising-tab-recent'), { key: 'End' });
+    expect(screen.getByTestId('rising-tab-comeback')).toHaveFocus();
+    expect(screen.getByTestId('rising-tab-comeback')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(screen.getByTestId('rising-tab-comeback'), { key: 'Home' });
+    expect(screen.getByTestId('rising-tab-recent')).toHaveFocus();
+    expect(screen.getByTestId('rising-panel-recent')).toBeInTheDocument();
+  });
+
   it('says a rate per day, and links titles to YouTube and names to the talent page', () => {
     renderIt();
     const first = screen.getByTestId('rising-row-v0');

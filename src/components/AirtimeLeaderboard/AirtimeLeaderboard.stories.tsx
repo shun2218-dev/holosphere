@@ -36,11 +36,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Closed until asked for. */
+/** Closed until asked for, with the note saying what opening it shows. */
 export const Closed: Story = {
   play: async ({ canvasElement }) => {
-    const details = within(canvasElement).getByTestId('airtime-leaderboard');
-    await expect(details).not.toHaveAttribute('open');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('airtime-leaderboard')).not.toHaveAttribute('open');
+    await expect(canvas.getByTestId('airtime-note')).toBeVisible();
   },
 };
 

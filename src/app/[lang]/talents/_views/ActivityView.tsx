@@ -1,3 +1,5 @@
+import { connection } from 'next/server';
+
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
@@ -22,6 +24,7 @@ import {
 import { activityHeatmapFromSnapshot } from '@/domain/analytics';
 import { buildActivityHeatmap } from '@/domain/heatmap';
 import { airtimeLeaderboardFromTotals } from '@/domain/talent/leaderboard';
+import { japanToday } from '@/domain/talent/next-celebration';
 import { talentPath } from '@/domain/talent/talent-url';
 import { withObjectRefs } from '@/domain/view/board-rows';
 import type { Locale } from '@/i18n/config';
@@ -70,6 +73,19 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   // Names in the page's language, resolved here, outside the cached reads.
   const talents = localizeTalentNames(roster, locale);
   const talentsById = new Map(talents.map((talent) => [talent.id, talent]));
+  // Only what the celebrations need goes to the browser.
+  const celebrationTalents = talents.map(({ id, name, color, birthday, debutDate }) => ({
+    id,
+    name,
+    color,
+    birthday,
+    debutDate,
+  }));
+  // "Today" differs per request, so it waits for one (the view already streams under
+  // `<Suspense>`). Counted in Japan, and on the server, so the celebrations are in the
+  // first HTML rather than filling in after load.
+  await connection();
+  const today = japanToday(new Date());
   // Every talent named here links to their own page (UI_SPEC principle 4).
   const talentLink = { talentHref: (talentId: string) => talentPath(locale, talentId) };
 
@@ -125,7 +141,8 @@ export async function ActivityView({ locale }: { locale: Locale }) {
 
       <CelebrationCalendar
         className="mt-14 md:mt-20"
-        talents={talents}
+        talents={celebrationTalents}
+        referenceDate={today}
         pictures={PICTURES}
         labels={t.celebrations}
         locale={locale}

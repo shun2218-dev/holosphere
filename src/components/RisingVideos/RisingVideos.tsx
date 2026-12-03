@@ -95,9 +95,18 @@ export function RisingVideos({ recent, comebacks, labels, locale, className }: R
 
   const tabLabel = (t: Tab) => (t === 'recent' ? labels.tabRecent : labels.tabComeback);
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    // Two tabs: the arrows move to the other one, Home and End to the first and last.
+    let next: Tab;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      next = tab === 'recent' ? 'comeback' : 'recent';
+    } else if (event.key === 'Home') {
+      next = TABS[0];
+    } else if (event.key === 'End') {
+      next = TABS[TABS.length - 1];
+    } else {
+      return;
+    }
     event.preventDefault();
-    const next = tab === 'recent' ? 'comeback' : 'recent';
     setTab(next);
     tabRefs.current[next]?.focus();
   };

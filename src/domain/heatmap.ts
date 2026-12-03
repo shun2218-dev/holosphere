@@ -102,7 +102,8 @@ export interface HeatmapSummary {
   busiestWeekday: number | null;
   /**
    * The hour that is the busiest on every weekday, when it is the same one. Null when
-   * it differs, or when some weekday has no streams.
+   * it differs, when some weekday has no streams, or when some weekday's busiest hour is
+   * tied with another hour (then no single hour is its busiest).
    */
   sameBusiestHour: number | null;
   /** The cell with the most streams. Null when there are none. Ties: the earlier cell. */
@@ -118,6 +119,7 @@ export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
   const weekdayTotals = Array.from({ length: WEEKDAYS }, () => 0);
   const busiestHours: (number | null)[] = Array.from({ length: WEEKDAYS }, () => null);
   const busiestCounts = Array.from({ length: WEEKDAYS }, () => 0);
+  const tied = Array.from({ length: WEEKDAYS }, () => false);
   let busiestCell: HeatmapCell | null = null;
 
   for (const cell of heatmap.cells) {
@@ -125,6 +127,9 @@ export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
     if (cell.streamCount > busiestCounts[cell.weekday]) {
       busiestCounts[cell.weekday] = cell.streamCount;
       busiestHours[cell.weekday] = cell.hour;
+      tied[cell.weekday] = false;
+    } else if (cell.streamCount > 0 && cell.streamCount === busiestCounts[cell.weekday]) {
+      tied[cell.weekday] = true;
     }
     if (cell.streamCount > 0 && (!busiestCell || cell.streamCount > busiestCell.streamCount)) {
       busiestCell = cell;
@@ -141,7 +146,9 @@ export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
 
   const [first] = busiestHours;
   const sameBusiestHour =
-    first !== null && busiestHours.every((hour) => hour === first) ? first : null;
+    first !== null && busiestHours.every((hour, weekday) => hour === first && !tied[weekday])
+      ? first
+      : null;
 
   return { weekdayTotals, busiestWeekday, sameBusiestHour, busiestCell };
 }

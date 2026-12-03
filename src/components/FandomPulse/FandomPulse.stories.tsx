@@ -19,10 +19,10 @@ const readings = (views: number[]): FandomPulsePoint[] =>
     contributors: 9_000,
   }));
 
-// Fourteen readings: the first is 6.5 days before the last, close enough to a week.
-const FOURTEEN = readings([
-  26.8e6, 25.1e6, 28.5e6, 30.7e6, 27.6e6, 25.9e6, 29.8e6, 32.0e6, 30.2e6, 33.3e6, 31.1e6, 29.4e6,
-  27.1e6, 28.4e6,
+// Fifteen readings 12 hours apart: the first is the same sweep a week before the last.
+const FIFTEEN = readings([
+  26.8e6, 26.8e6, 25.1e6, 28.5e6, 30.7e6, 27.6e6, 25.9e6, 29.8e6, 32.0e6, 30.2e6, 33.3e6, 31.1e6,
+  29.4e6, 27.1e6, 28.4e6,
 ]);
 
 const meta = {
@@ -36,7 +36,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { points: FOURTEEN, labels: ja.activity.pulse, locale: 'ja' },
+  args: { points: FIFTEEN, labels: ja.activity.pulse, locale: 'ja' },
 } satisfies Meta<typeof FandomPulse>;
 
 export default meta;
@@ -49,7 +49,8 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('fandom-pulse-headline')).toHaveTextContent(
       'ホロライブ全体で1日あたり 2,840万回。1週間前より 6% 多い',
     );
-    await expect(canvas.getByTestId('fandom-pulse-bars').children).toHaveLength(14);
+    await expect(canvas.getAllByTestId('fandom-pulse-bar')).toHaveLength(15);
+    await expect(canvas.queryByTestId('fandom-pulse-gap')).not.toBeInTheDocument();
   },
 };
 
@@ -62,12 +63,12 @@ export const Phone: Story = {
 export const Fewer: Story = {
   args: {
     points: readings([
-      30e6, 29e6, 28e6, 27e6, 26e6, 25e6, 24e6, 23e6, 22e6, 21e6, 20e6, 19e6, 18e6, 17e6,
+      31e6, 30e6, 29e6, 28e6, 27e6, 26e6, 25e6, 24e6, 23e6, 22e6, 21e6, 20e6, 19e6, 18e6, 17e6,
     ]),
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('fandom-pulse-headline')).toHaveTextContent(
-      '1週間前より 43% 少ない',
+      '1週間前より 45% 少ない',
     );
   },
 };
@@ -79,6 +80,43 @@ export const NoWeekEarlier: Story = {
     const headline = within(canvasElement).getByTestId('fandom-pulse-headline');
     await expect(headline).toHaveTextContent('ホロライブ全体で1日あたり 2,500万回。');
     await expect(headline).not.toHaveTextContent('1週間前');
+  },
+};
+
+/**
+ * Readings that aren't evenly spaced, as production once had (23 October to 3 December):
+ * bars on a time axis, the long stretches as dashed lines, and no comparison.
+ */
+export const IrregularGaps: Story = {
+  args: {
+    points: (
+      [
+        ['2026-10-23T00:00:00Z', 21e6],
+        ['2026-10-23T12:00:00Z', 26e6],
+        ['2026-10-24T00:00:00Z', 22e6],
+        ['2026-10-24T12:00:00Z', 27e6],
+        ['2026-11-12T00:00:00Z', 23e6],
+        ['2026-11-12T12:00:00Z', 28e6],
+        ['2026-12-01T12:00:00Z', 29e6],
+        ['2026-12-02T00:00:00Z', 24e6],
+        ['2026-12-02T12:00:00Z', 30e6],
+        ['2026-12-03T00:00:00Z', 25e6],
+      ] as const
+    ).map(([capturedAt, viewsPerDay]) => ({
+      capturedAt,
+      viewsPerDay,
+      likesPerDay: null,
+      commentsPerDay: null,
+      contributors: 9_000,
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByTestId('fandom-pulse-gap')).toHaveLength(2);
+    await expect(canvas.getByTestId('fandom-pulse-caption')).toHaveTextContent(
+      '10月23日から12月3日までの10回の記録',
+    );
+    await expect(canvas.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
   },
 };
 

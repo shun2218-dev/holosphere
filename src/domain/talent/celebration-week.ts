@@ -6,8 +6,7 @@
  * (`japanToday`), as hololive does. In UTC, from midnight to 9am in Japan it is still
  * the day before, which once showed today's celebration as tomorrow's.
  */
-import type { Talent } from '../types';
-import { buildCelebrationCalendar } from './calendar';
+import { buildCelebrationCalendar, type CelebrationTalent } from './calendar';
 
 /** One talent's celebrations on one day: a birthday, an anniversary, or both. */
 export interface CelebrationEntry {
@@ -50,7 +49,7 @@ export function addDays(referenceDate: string, days: number): string {
  * orders them.
  */
 export function planCelebrationWeek(
-  talents: readonly Talent[],
+  talents: readonly CelebrationTalent[],
   referenceDate: string,
   horizonDays = 30,
 ): CelebrationWeek {

@@ -1,6 +1,6 @@
 import { LEAD_FIGURE, SECTION_HEADING, SECTION_LEAD } from '@/components/ui/type-scale';
 import type { FandomPulsePoint } from '@/domain/analytics';
-import { summarizePulse } from '@/domain/fandom-pulse';
+import { layoutPulse, summarizePulse } from '@/domain/fandom-pulse';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -30,9 +30,12 @@ function formatDay(iso: string, locale: Locale): string {
 /**
  * 「全体の再生の増え方」 (#419): one bar for each reading the snapshot has, the latest
  * in the accent colour, under a sentence with the latest views per day. The change
- * from a week before is said only when there is a reading about a week before; with
- * fewer readings there is no comparison rather than an invented one. The dates under
- * the bars are the readings' own. A Server Component with no client JS.
+ * from a week before is said only when there is the same sweep a week before; without
+ * one there is no comparison rather than an invented one.
+ *
+ * The bars sit on a time axis (`layoutPulse`): the readings aren't evenly spaced, so a
+ * long stretch without readings shows as a dashed line, and the dates under the bars
+ * and the caption's span and count are the readings' own. A Server Component.
  */
 export function FandomPulse({ points, labels, locale, className }: FandomPulseProps) {
   const summary = summarizePulse(points);
@@ -51,9 +54,10 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
     );
   }
 
-  const max = Math.max(...points.map((p) => p.viewsPerDay));
-  const first = points[0];
   const last = summary.latest;
+  const layout = layoutPulse(points);
+  const startDay = formatDay(points[0].capturedAt, locale);
+  const endDay = formatDay(last.capturedAt, locale);
   const percent =
     summary.change === null
       ? null
@@ -85,28 +89,55 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
         role="img"
         aria-label={fillTemplate(labels.chartAria, {
           count: points.length,
-          start: formatDay(first.capturedAt, locale),
-          end: formatDay(last.capturedAt, locale),
+          start: startDay,
+          end: endDay,
         })}
-        className="mt-6 flex h-28 items-end gap-1 md:mt-7 md:h-40 md:gap-2"
+        className="relative mt-6 h-28 md:mt-7 md:h-40"
         data-testid="fandom-pulse-bars"
       >
-        {points.map((point, index) => (
+        {layout.gaps.map((gap) => (
           <span
-            key={point.capturedAt}
+            key={gap.left}
+            className="absolute bottom-0 border-white/40 border-b border-dashed"
+            style={{ left: `${gap.left}%`, width: `${gap.width}%` }}
+            data-testid="fandom-pulse-gap"
+          />
+        ))}
+        {layout.bars.map((bar, index) => (
+          <span
+            key={bar.point.capturedAt}
             className={cn(
-              'min-w-0 flex-1 rounded-[2px]',
-              index === points.length - 1 ? 'bg-accent' : 'bg-white/40',
+              'absolute bottom-0 rounded-[2px]',
+              index === layout.bars.length - 1 ? 'bg-accent' : 'bg-white/40',
             )}
-            style={{ height: `${max > 0 ? Math.max(1, (point.viewsPerDay / max) * 100) : 1}%` }}
+            style={{ left: `${bar.left}%`, width: `${bar.width}%`, height: `${bar.height}%` }}
+            data-testid="fandom-pulse-bar"
           />
         ))}
       </div>
-      <p className="mt-2 flex justify-between text-muted text-xs" aria-hidden="true">
-        <span>{formatDay(first.capturedAt, locale)}</span>
-        {points.length > 1 ? <span>{formatDay(last.capturedAt, locale)}</span> : null}
+      <p className="relative mt-2 h-4 text-muted text-xs" aria-hidden="true">
+        {layout.labels.map((label, index) => (
+          <span
+            key={label.capturedAt}
+            className="absolute top-0 whitespace-nowrap"
+            style={
+              index > 0 && index === layout.labels.length - 1
+                ? { right: 0 }
+                : { left: `${label.left}%` }
+            }
+          >
+            {formatDay(label.capturedAt, locale)}
+          </span>
+        ))}
       </p>
-      <p className="mt-3 text-muted text-xs md:text-[13px]">{labels.caption}</p>
+      <p className="mt-3 text-muted text-xs md:text-[13px]" data-testid="fandom-pulse-caption">
+        {fillTemplate(points.length === 1 ? labels.captionOne : labels.caption, {
+          count: points.length,
+          start: startDay,
+          end: endDay,
+        })}
+        {layout.gaps.length > 0 ? labels.gapNote : null}
+      </p>
     </section>
   );
 }

@@ -103,7 +103,6 @@ export const EdgeCases: Story = {
       {
         id: 'long-name',
         name: 'とてもとても長い名前のタレントがここにいますとてもとても長い名前',
-        generation: 'gen0',
         debutDate: '2019-12-04',
         birthday: '12-04',
         color: '#53B0FF',

@@ -48,7 +48,7 @@ function shade(count: number, max: number): number {
  * is busiest on every day or, when the days differ, the busiest square. The weekday
  * totals are on the right. On phones the grid turns, with hours down and days across,
  * so it fits without scrolling. Selecting a square shows its count; screen readers get
- * the same numbers as a table.
+ * every square's count as a table, a row per weekday and a column per hour.
  */
 export function ActivityHeatmap({
   heatmap,
@@ -217,23 +217,24 @@ export function ActivityHeatmap({
           <thead>
             <tr>
               <th scope="col">{labels.tableDay}</th>
+              {HOURS.map((hour) => (
+                <th key={hour} scope="col">
+                  {hourLabel(hour)}
+                </th>
+              ))}
               <th scope="col">{labels.tableTotal}</th>
-              <th scope="col">{labels.tableBusiest}</th>
             </tr>
           </thead>
           <tbody>
-            {WEEKDAYS.map((weekday) => {
-              const busiest = HOURS.map((hour) => cellAt(weekday, hour)).reduce((best, cell) =>
-                cell.streamCount > best.streamCount ? cell : best,
-              );
-              return (
-                <tr key={weekday}>
-                  <th scope="row">{dayLong(weekday)}</th>
-                  <td>{number.format(summary.weekdayTotals[weekday])}</td>
-                  <td>{busiest.streamCount > 0 ? hourLabel(busiest.hour) : '—'}</td>
-                </tr>
-              );
-            })}
+            {WEEKDAYS.map((weekday) => (
+              <tr key={weekday} data-testid={`heatmap-table-row-${weekday}`}>
+                <th scope="row">{dayLong(weekday)}</th>
+                {HOURS.map((hour) => (
+                  <td key={hour}>{number.format(cellAt(weekday, hour).streamCount)}</td>
+                ))}
+                <td>{number.format(summary.weekdayTotals[weekday])}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </VisuallyHidden>

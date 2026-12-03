@@ -90,6 +90,16 @@ describe('summarizeHeatmap', () => {
     expect(summary.busiestWeekday).toBe(5);
   });
 
+  it('has no common hour when a weekday ties two hours (#419 review)', () => {
+    const counts: [number, number, number][] = [];
+    for (let weekday = 0; weekday < 7; weekday += 1) counts.push([weekday, 22, 10]);
+    // Monday is as busy at 21:00 as at 22:00: 22:00 isn't its busiest hour alone.
+    counts.push([0, 21, 10]);
+    const summary = summarizeHeatmap(grid(counts));
+    expect(summary.sameBusiestHour).toBeNull();
+    expect(summary.busiestCell).not.toBeNull();
+  });
+
   it('has no common hour when a weekday has no streams', () => {
     const summary = summarizeHeatmap(grid([[0, 22, 4]]));
     expect(summary.sameBusiestHour).toBeNull();

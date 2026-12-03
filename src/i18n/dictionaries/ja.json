@@ -634,7 +634,8 @@
       "showAll": "{count}本すべて見る",
       "scrollHint": "横にスクロール。",
       "note": "いまの伸び方から見た目安で、日付は約束できません。",
-      "empty": "いま、大台に届きそうな動画はありません。"
+      "empty": "いま、大台に届きそうな動画はありません。",
+      "etaWithin": "あと{high}{unit}以内"
     },
     "pulse": {
       "heading": "全体の再生の増え方",
@@ -643,8 +644,10 @@
       "fewer": "1週間前より {percent} 少ない",
       "same": "1週間前とほぼ同じ",
       "chartAria": "{start}から{end}までの{count}回の記録ごとの、1日あたりの再生の増え方",
-      "caption": "記録している動画の再生数が、1日に増えた分の合計。1日2回の記録ごとに1本。",
-      "empty": "記録がまだ足りません。次の更新のあとに出ます。"
+      "caption": "{start}から{end}までの{count}回の記録。それぞれ、記録している動画の再生数が1日に増えた分の合計。",
+      "empty": "記録がまだ足りません。次の更新のあとに出ます。",
+      "captionOne": "{start}の1回の記録。記録している動画の再生数が1日に増えた分の合計。",
+      "gapNote": "点線のところは記録がない期間。"
     },
     "heatmap": {
       "heading": "配信の時間帯",
@@ -655,16 +658,14 @@
       "hour": "{hour}時台",
       "hourTick": "{hour}時",
       "cell": "{day}{hour}",
-      "count": "{count}",
       "countUnit": "本",
       "readout": "{day} {hour}・{count}本",
       "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶと本数が出ます。",
       "captionPhone": "日本時間。スマホでは縦が時間、横が曜日。",
       "asOf": "{date}時点のデータ。",
-      "tableCaption": "曜日ごとの配信（日本時間）：合計といちばん多い時間",
+      "tableCaption": "曜日と時間ごとの配信の本数（日本時間）",
       "tableDay": "曜日",
-      "tableTotal": "配信",
-      "tableBusiest": "いちばん多い時間",
+      "tableTotal": "合計",
       "empty": "まだ配信の記録がありません。"
     },
     "airtime": {

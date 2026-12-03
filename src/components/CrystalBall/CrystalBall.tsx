@@ -45,25 +45,32 @@ const DAYS_PER_WEEK = 7;
 const DAYS_PER_MONTH = 30;
 
 /**
- * 「あと約1日」, 「あと1〜3日」: always the range the job computed, coarsened with
- * distance, and never 0 or a single exact date.
+ * 「あと約1日」, 「あと1〜3日」, 「あと3週間以内」: always the range the job computed,
+ * coarsened with distance, and never 0 or a single exact date. When the soonest end is
+ * under one of the chosen unit, the range would have to start at 1 and overstate it
+ * (2 to 15 days is not 「1〜3週間」), so it says 「以内」 instead.
  */
 export function formatEta(soonest: number, latest: number, labels: CrystalBallLabels): string {
   let low: number;
   let high: number;
   let units: [string, string];
   if (latest <= DAYS_MAX) {
+    // Days are fine-grained enough: 0 days reads as about a day.
     low = Math.max(1, Math.round(soonest));
     high = Math.max(low, Math.round(latest));
     units = [labels.unitDay, labels.unitDays];
-  } else if (latest <= WEEKS_MAX) {
-    low = Math.max(1, Math.floor(soonest / DAYS_PER_WEEK));
-    high = Math.max(low, Math.ceil(latest / DAYS_PER_WEEK));
-    units = [labels.unitWeek, labels.unitWeeks];
   } else {
-    low = Math.max(1, Math.floor(soonest / DAYS_PER_MONTH));
-    high = Math.max(low, Math.ceil(latest / DAYS_PER_MONTH));
-    units = [labels.unitMonth, labels.unitMonths];
+    const days = latest <= WEEKS_MAX ? DAYS_PER_WEEK : DAYS_PER_MONTH;
+    units =
+      latest <= WEEKS_MAX
+        ? [labels.unitWeek, labels.unitWeeks]
+        : [labels.unitMonth, labels.unitMonths];
+    low = Math.floor(soonest / days);
+    high = Math.max(1, Math.ceil(latest / days));
+    if (low < 1) {
+      return fillTemplate(labels.etaWithin, { high, unit: high === 1 ? units[0] : units[1] });
+    }
+    high = Math.max(low, high);
   }
   const unit = high === 1 ? units[0] : units[1];
   return low === high

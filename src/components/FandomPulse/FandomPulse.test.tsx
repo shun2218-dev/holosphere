@@ -38,18 +38,40 @@ describe('<FandomPulse />', () => {
     expect(screen.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
   });
 
-  it('draws one bar per reading, labelled with the readings’ own dates', () => {
+  it('draws one bar per reading on a time axis, with the readings’ own span and count', () => {
     renderIt([
-      point('2026-11-30T09:00:00Z', 1),
-      point('2026-11-30T21:00:00Z', 2),
+      point('2026-11-20T09:00:00Z', 1),
+      point('2026-11-20T21:00:00Z', 2),
+      point('2026-11-21T09:00:00Z', 1),
       point('2026-12-03T21:00:00Z', 4),
     ]);
-    const bars = screen.getByTestId('fandom-pulse-bars');
-    expect(bars.children).toHaveLength(3);
-    // In Japan time: 11/30 18:00 and 12/4 06:00.
-    expect(bars).toHaveAttribute('aria-label', expect.stringContaining('11月30日から12月4日まで'));
-    expect((bars.children[2] as HTMLElement).style.height).toBe('100%');
-    expect((bars.children[0] as HTMLElement).style.height).toBe('25%');
+    const bars = screen.getAllByTestId('fandom-pulse-bar');
+    expect(bars).toHaveLength(4);
+    expect(bars[3].style.height).toBe('100%');
+    expect(bars[0].style.height).toBe('25%');
+    expect(bars[0].style.left).toBe('0%');
+    // Placed by time: the last is far from the third, not one step along.
+    expect(Number.parseFloat(bars[3].style.left)).toBeGreaterThan(90);
+    expect(screen.getByTestId('fandom-pulse-gap')).toBeInTheDocument();
+    // In Japan time: 11/20 18:00 and 12/4 06:00.
+    expect(screen.getByTestId('fandom-pulse-bars')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('11月20日から12月4日まで'),
+    );
+    const caption = screen.getByTestId('fandom-pulse-caption');
+    expect(caption).toHaveTextContent('11月20日から12月4日までの4回の記録。');
+    expect(caption).toHaveTextContent('点線のところは記録がない期間。');
+  });
+
+  it('never calls the other half of the day a week before', () => {
+    const halves = Array.from({ length: 14 }, (_, i) =>
+      point(
+        new Date(Date.UTC(2026, 11, 3, 12) - (13 - i) * 12 * 3_600_000).toISOString(),
+        i % 2 ? 30e6 : 20e6,
+      ),
+    );
+    renderIt(halves);
+    expect(screen.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
   });
 
   it('says so when there are no readings', () => {

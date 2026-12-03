@@ -634,7 +634,8 @@
       "showAll": "Show all {count}",
       "scrollHint": "Scroll sideways.",
       "note": "An estimate from the current pace, so the date can't be promised.",
-      "empty": "No video is on course for a milestone right now."
+      "empty": "No video is on course for a milestone right now.",
+      "etaWithin": "within {high} {unit}"
     },
     "pulse": {
       "heading": "How fast views are growing",
@@ -643,8 +644,10 @@
       "fewer": " {percent} fewer than a week earlier",
       "same": " About the same as a week earlier",
       "chartAria": "Daily view gain at each of {count} readings, {start} to {end}",
-      "caption": "The total daily gain in views of the videos we track. One bar for each reading, taken twice a day.",
-      "empty": "Not enough readings yet. The bars appear after the next updates."
+      "caption": "{count} readings from {start} to {end}. Each bar is the total daily gain in views of the videos we track.",
+      "empty": "Not enough readings yet. The bars appear after the next updates.",
+      "captionOne": "One reading, on {start}: the total daily gain in views of the videos we track.",
+      "gapNote": " A dashed line is a stretch with no readings."
     },
     "heatmap": {
       "heading": "When streams start",
@@ -663,16 +666,14 @@
       "hour": "{hour}:00",
       "hourTick": "{hour}:00",
       "cell": "{day} {hour}",
-      "count": "{count}",
       "countUnit": " streams",
       "readout": "{day} {hour} · {count} streams",
       "caption": "Japan time. Darker means more streams. Select a square for its count.",
       "captionPhone": "Japan time. On phones, hours go down and days go across.",
       "asOf": "Data as of {date}.",
-      "tableCaption": "Streams by weekday, Japan time: total and busiest hour",
+      "tableCaption": "Streams by weekday and hour, Japan time",
       "tableDay": "Day",
-      "tableTotal": "Streams",
-      "tableBusiest": "Busiest hour",
+      "tableTotal": "Total",
       "empty": "No streams to show yet."
     },
     "airtime": {

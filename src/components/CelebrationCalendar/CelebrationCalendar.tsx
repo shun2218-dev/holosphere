@@ -5,11 +5,11 @@ import { useEffect, useId, useState } from 'react';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
+import type { CelebrationTalent } from '@/domain/talent/calendar';
 import { type CelebrationEntry, planCelebrationWeek } from '@/domain/talent/celebration-week';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPath } from '@/domain/talent/talent-url';
-import type { Talent } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -18,13 +18,17 @@ import { fillTemplate } from '@/utils/template';
 export type CelebrationLabels = Dictionary['activity']['celebrations'];
 
 export interface CelebrationCalendarProps {
-  /** The roster, with names in the page's language. */
-  talents: readonly Talent[];
+  /**
+   * The roster, with names in the page's language: only the fields a celebration
+   * needs, as everything passed here is sent to the browser.
+   */
+  talents: readonly CelebrationTalent[];
   /** Each talent's `/talents` picture, by id. A talent without one gets their colour. */
   pictures: Readonly<Record<string, TalentAvatarProps['picture']>>;
   /**
-   * Today, `YYYY-MM-DD`, for tests and stories. Left out, it is today in Japan, read
-   * in the browser after the page loads, so the page can still be prerendered.
+   * Today in Japan, `YYYY-MM-DD`. The activity view passes it from the request, so the
+   * section is in the first HTML and the page doesn't move when it appears. Left out,
+   * it is read in the browser after the page loads.
    */
   referenceDate?: string;
   labels: CelebrationLabels;

@@ -34,6 +34,12 @@ describe('formatEta', () => {
     expect(formatEta(95, 140, t)).toBe('あと3〜5か月');
   });
 
+  it('never overstates the soonest end: under one unit, it says within (#419 review)', () => {
+    expect(formatEta(2, 15, t)).toBe('あと3週間以内');
+    expect(formatEta(10, 100, t)).toBe('あと4か月以内');
+    expect(formatEta(10, 100, en.activity.milestones)).toBe('within 4 months');
+  });
+
   it('uses the singular in English only for one', () => {
     expect(formatEta(0, 1, en.activity.milestones)).toBe('in about 1 day');
     expect(formatEta(2, 2, en.activity.milestones)).toBe('in about 2 days');

@@ -48,16 +48,21 @@ export function AirtimeLeaderboard({
       className={cn('group border-line border-t pt-7', className)}
       data-testid="airtime-leaderboard"
     >
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-        <span className="underline decoration-1 underline-offset-4 group-hover:text-accent">
-          {labels.summary}
+      {/* The note is part of the summary, so it is read and seen while closed. */}
+      <summary className="block w-fit cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+        <span className="inline-flex min-h-11 items-center gap-2 text-lg">
+          <span className="underline decoration-1 underline-offset-4 group-hover:text-accent">
+            {labels.summary}
+          </span>
+          <Icon
+            name="caret-down"
+            className="-rotate-90 text-muted transition-transform group-open:rotate-0 motion-reduce:transition-none"
+          />
         </span>
-        <Icon
-          name="caret-down"
-          className="-rotate-90 text-muted transition-transform group-open:rotate-0 motion-reduce:transition-none"
-        />
+        <span className="mt-1 block text-muted text-xs md:text-[13px]" data-testid="airtime-note">
+          {labels.note}
+        </span>
       </summary>
-      <p className="mt-1 text-muted text-xs md:text-[13px]">{labels.note}</p>
 
       {groups.length === 0 ? (
         <p className="mt-5 text-muted" data-testid="leaderboard-empty">

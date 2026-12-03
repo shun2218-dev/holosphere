@@ -12,6 +12,9 @@ import type { Talent } from '../types';
 
 export type CelebrationKind = 'birthday' | 'debut-anniversary';
 
+/** The parts of a talent a celebration is worked out from. */
+export type CelebrationTalent = Pick<Talent, 'id' | 'name' | 'color' | 'birthday' | 'debutDate'>;
+
 export interface Celebration {
   talentId: string;
   name: string;
@@ -66,7 +69,7 @@ function nextOccurrence(ref: Date, month: number, day: number): { date: Date; ye
  * the reference date, sorted soonest-first (ties broken by name).
  */
 export function buildCelebrationCalendar(
-  talents: readonly Talent[],
+  talents: readonly CelebrationTalent[],
   options: CelebrationCalendarOptions,
 ): Celebration[] {
   const parsedRef = new Date(options.referenceDate);
