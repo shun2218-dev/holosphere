@@ -24,8 +24,15 @@ describe('formatEta', () => {
   const t = ja.activity.milestones;
 
   it('never says 0, and says 「約」 for a single value', () => {
-    expect(formatEta(0, 1, t)).toBe('あと約1日');
-    expect(formatEta(0, 0, t)).toBe('あと約1日');
+    expect(formatEta(0.4, 1, t)).toBe('あと約1日');
+    expect(formatEta(2, 2, t)).toBe('あと約2日');
+  });
+
+  it('says within when the soonest end is now or past (#419 review)', () => {
+    expect(formatEta(0, 2, t)).toBe('あと2日以内');
+    expect(formatEta(-1.5, 0.3, t)).toBe('あと1日以内');
+    expect(formatEta(-1, 2.2, en.activity.milestones)).toBe('within 3 days');
+    expect(formatEta(-1, 0.5, en.activity.milestones)).toBe('within 1 day');
   });
 
   it('keeps the range, coarsened with distance', () => {
@@ -41,13 +48,13 @@ describe('formatEta', () => {
   });
 
   it('uses the singular in English only for one', () => {
-    expect(formatEta(0, 1, en.activity.milestones)).toBe('in about 1 day');
+    expect(formatEta(0.5, 1, en.activity.milestones)).toBe('in about 1 day');
     expect(formatEta(2, 2, en.activity.milestones)).toBe('in about 2 days');
   });
 });
 
 describe('<CrystalBall />', () => {
-  const rows = Array.from({ length: 12 }, (_, index) => row(`v${index}`, 100_000, 0, 1));
+  const rows = Array.from({ length: 12 }, (_, index) => row(`v${index}`, 100_000, 0.5, 1));
 
   it('shows six, then all, with the milestone and the estimate', () => {
     render(<CrystalBall rows={rows} labels={ja.activity.milestones} locale="ja" />);

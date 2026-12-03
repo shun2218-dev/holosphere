@@ -34,6 +34,13 @@ describe('<RisingVideos />', () => {
     expect(screen.getByText(ja.activity.rising.recentNote)).toBeInTheDocument();
   });
 
+  it('names the first tab for what it lists: faster than usual, not recent (#419 review)', () => {
+    renderIt();
+    // The list isn't limited by upload date, so it isn't called 「最近の動画」.
+    expect(screen.getByTestId('rising-tab-recent')).toHaveTextContent('いつもより伸びている');
+    expect(screen.getByText(/いつもの伸び方と比べて、いま速く伸びている動画/)).toBeInTheDocument();
+  });
+
   it('switches to the older videos, with how many times their usual pace', () => {
     renderIt();
     fireEvent.click(screen.getByTestId('rising-tab-comeback'));

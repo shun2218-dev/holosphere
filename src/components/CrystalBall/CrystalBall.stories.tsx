@@ -28,7 +28,7 @@ const SIX: CrystalBallRow[] = [
     '角巻わため 3rd Album『Hop Step Sheep』クロスフェード',
     ['tsunomaki-watame', '角巻わため', '#FFF29E'],
     100_000,
-    0,
+    0.6,
     1,
   ),
   tile(
@@ -44,8 +44,9 @@ const SIX: CrystalBallRow[] = [
     '放課後に自撮りしたよ🫶 #もんた界隈 #shorts #ホロライブ',
     ['hakui-koyori', '博衣こより', '#FFACD3'],
     100_000,
-    1,
-    1,
+    // The soonest end has passed since the reading: any time now.
+    -0.5,
+    1.6,
   ),
   tile(
     '2Z6f4XNNOls',
@@ -98,7 +99,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Six pictures in three columns, then all twelve. Every estimate is a range or 「約」. */
+/**
+ * Six pictures in three columns, then all twelve. Every estimate is a range, 「約」, or
+ * 「以内」 when its soonest end has passed.
+ */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -107,6 +111,7 @@ export const Populated: Story = {
       '回まで あと約1日',
     );
     await expect(canvas.getByTestId('crystal-eta-7eArl_Aj6uQ')).toHaveTextContent('あと1〜3日');
+    await expect(canvas.getByTestId('crystal-eta-9I2joAEu_Ds')).toHaveTextContent('あと2日以内');
     await expect(canvas.getByTestId('crystal-eta-uWcSGNdbcb8')).toHaveTextContent('あと4〜9週間');
     await expect(canvas.getByTestId('crystal-eta-oCUVQ3S23KA')).toHaveTextContent('あと3〜5か月');
     await userEvent.click(canvas.getByTestId('crystal-ball-show-all'));

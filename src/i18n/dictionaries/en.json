@@ -603,9 +603,9 @@
     "rising": {
       "heading": "Videos picking up now",
       "tablistAria": "Which videos",
-      "tabRecent": "Recent videos",
+      "tabRecent": "Faster than usual",
       "tabComeback": "Older videos climbing again",
-      "recentNote": "Fastest first compared with each talent's usual pace, not ranked by channel size.",
+      "recentNote": "Videos growing faster right now than each talent's usual pace, fastest first. Not ranked by channel size.",
       "comebackNote": "Older videos growing far faster than they usually do, with new comments too. The biggest jump over their usual pace first.",
       "viewsUnit": " views",
       "perDay": "a day",
@@ -614,7 +614,7 @@
       "rank": "{rank}",
       "rankSeparator": " · ",
       "showMore": "Show up to {count}",
-      "emptyRecent": "Nothing is picking up yet. Videos appear here as new view counts come in.",
+      "emptyRecent": "Nothing is growing faster than usual yet. Videos appear here as new view counts come in.",
       "emptyComeback": "No older video is climbing again right now."
     },
     "milestones": {
@@ -651,8 +651,8 @@
     },
     "heatmap": {
       "heading": "When streams start",
-      "headlineSameHour": "Most streams start on {day}. On every day, the busiest hour is {hour}",
-      "headlineCell": "Most streams start on {day}. The busiest hour is {cell}",
+      "headlineSameHour": "On every day, the busiest hour is {hour}",
+      "headlineCell": "The busiest hour is {cell}",
       "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       "weekdaysLong": [
         "Monday",
@@ -668,13 +668,14 @@
       "cell": "{day} {hour}",
       "countUnit": " streams",
       "readout": "{day} {hour} · {count} streams",
-      "caption": "Japan time. Darker means more streams. Select a square for its count.",
+      "caption": "Japan time. Darker means more streams. Select a square, or move with the arrow keys, for its count.",
       "captionPhone": "Japan time. On phones, hours go down and days go across.",
-      "asOf": "Data as of {date}.",
-      "tableCaption": "Streams by weekday and hour, Japan time",
-      "tableDay": "Day",
-      "tableTotal": "Total",
-      "empty": "No streams to show yet."
+      "asOf": " Data as of {date}.",
+      "empty": "No streams to show yet.",
+      "headlineDay": "{day} has the most stream starts. ",
+      "headlineDays": "{day} have the most stream starts. ",
+      "gridAria": "Streams by weekday and hour, Japan time. Move between squares with the arrow keys.",
+      "totalPrefix": "Total "
     },
     "airtime": {
       "summary": "See everyone's airtime",

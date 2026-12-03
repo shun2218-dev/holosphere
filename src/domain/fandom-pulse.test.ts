@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest';
 import type { FandomPulsePoint } from './analytics';
 import { layoutPulse, summarizePulse } from './fandom-pulse';
 
-const point = (capturedAt: string, viewsPerDay: number): FandomPulsePoint => ({
+const point = (
+  capturedAt: string,
+  viewsPerDay: number,
+  contributors = 10_000,
+): FandomPulsePoint => ({
   capturedAt,
   viewsPerDay,
   likesPerDay: null,
   commentsPerDay: null,
-  contributors: 10,
+  contributors,
 });
 
 /** `count` readings 12 hours apart, ending at 2026-12-04 00:00 UTC. */
@@ -55,6 +59,22 @@ describe('summarizePulse', () => {
       point('2026-12-04T00:00:00Z', 150),
     ]);
     expect(summary?.weekEarlier).toBeNull();
+  });
+
+  it('makes no comparison when the readings counted different numbers of videos (#419 review)', () => {
+    // A sweep that stopped part way covers fewer videos: its total isn't a drop.
+    const partial = summarizePulse([
+      point('2026-11-27T00:00:00Z', 100, 10_000),
+      point('2026-12-04T00:00:00Z', 60, 8_000),
+    ]);
+    expect(partial?.weekEarlier).not.toBeNull();
+    expect(partial?.change).toBeNull();
+    // Within 10%: compared.
+    const close = summarizePulse([
+      point('2026-11-27T00:00:00Z', 100, 10_000),
+      point('2026-12-04T00:00:00Z', 110, 9_000),
+    ]);
+    expect(close?.change).toBeCloseTo(0.1);
   });
 
   it('makes no comparison with a reading of 0', () => {
@@ -123,6 +143,16 @@ describe('layoutPulse', () => {
       point('2026-11-30T00:00:00Z', 1),
     ]);
     expect(layout.labels.map((l) => l.capturedAt)).toContain('2026-11-15T00:00:00Z');
+  });
+
+  it('gives a reading of 0 no bar (#419 review)', () => {
+    const layout = layoutPulse([
+      point('2026-12-03T00:00:00Z', 0),
+      point('2026-12-03T12:00:00Z', 1),
+      point('2026-12-04T00:00:00Z', 1_000),
+    ]);
+    expect(layout.bars.map((b) => b.height)).toEqual([0, 1, 100]);
+    expect(layoutPulse([point('2026-12-04T00:00:00Z', 0)]).bars[0].height).toBe(0);
   });
 
   it('draws one bar for one reading', () => {

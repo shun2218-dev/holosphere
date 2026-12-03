@@ -21,9 +21,9 @@ export interface CrystalBallRow {
   talent: TalentRef;
   /** The next round number of views it is heading for. */
   targetMilestone: number;
-  /** The soonest honest estimate, in days: the low end of the range. */
+  /** The soonest honest estimate, in days from now: the low end. 0 or less: any time now. */
   etaDaysSoonest: number;
-  /** The latest honest estimate, in days: the high end of the range. */
+  /** The latest honest estimate, in days from now: the high end. Always more than 0. */
   etaDaysLatest: number;
 }
 
@@ -45,17 +45,26 @@ const DAYS_PER_WEEK = 7;
 const DAYS_PER_MONTH = 30;
 
 /**
- * 「あと約1日」, 「あと1〜3日」, 「あと3週間以内」: always the range the job computed,
- * coarsened with distance, and never 0 or a single exact date. When the soonest end is
- * under one of the chosen unit, the range would have to start at 1 and overstate it
- * (2 to 15 days is not 「1〜3週間」), so it says 「以内」 instead.
+ * 「あと約1日」, 「あと1〜3日」, 「あと3週間以内」: the range counted from now
+ * (`etaFromNow`), coarsened with distance, and never 0 or a single exact date. When the
+ * soonest end is 0 or past, or under one of the chosen unit, the range would have to
+ * start at 1 and overstate it (2 to 15 days is not 「1〜3週間」), so it says 「以内」.
  */
 export function formatEta(soonest: number, latest: number, labels: CrystalBallLabels): string {
   let low: number;
   let high: number;
   let units: [string, string];
   if (latest <= DAYS_MAX) {
-    // Days are fine-grained enough: 0 days reads as about a day.
+    // The soonest end already reached (counted from now, see `etaFromNow`): it may be
+    // there any time, so 「あと2日以内」 rather than a range starting at 1.
+    if (soonest <= 0) {
+      const within = Math.max(1, Math.ceil(latest));
+      return fillTemplate(labels.etaWithin, {
+        high: within,
+        unit: within === 1 ? labels.unitDay : labels.unitDays,
+      });
+    }
+    // Days are fine-grained enough: under a day reads as about a day.
     low = Math.max(1, Math.round(soonest));
     high = Math.max(low, Math.round(latest));
     units = [labels.unitDay, labels.unitDays];

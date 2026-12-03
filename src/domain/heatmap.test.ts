@@ -76,7 +76,7 @@ describe('summarizeHeatmap', () => {
     }
     const summary = summarizeHeatmap(grid(counts));
     expect(summary.sameBusiestHour).toBe(22);
-    expect(summary.busiestWeekday).toBe(6);
+    expect(summary.busiestWeekdays).toEqual([6]);
     expect(summary.weekdayTotals).toEqual([13, 14, 15, 16, 17, 18, 19]);
   });
 
@@ -87,7 +87,7 @@ describe('summarizeHeatmap', () => {
     const summary = summarizeHeatmap(grid(counts));
     expect(summary.sameBusiestHour).toBeNull();
     expect(summary.busiestCell).toMatchObject({ weekday: 5, hour: 13, streamCount: 9 });
-    expect(summary.busiestWeekday).toBe(5);
+    expect(summary.busiestWeekdays).toEqual([5]);
   });
 
   it('has no common hour when a weekday ties two hours (#419 review)', () => {
@@ -103,24 +103,24 @@ describe('summarizeHeatmap', () => {
   it('has no common hour when a weekday has no streams', () => {
     const summary = summarizeHeatmap(grid([[0, 22, 4]]));
     expect(summary.sameBusiestHour).toBeNull();
-    expect(summary.busiestWeekday).toBe(0);
+    expect(summary.busiestWeekdays).toEqual([0]);
   });
 
-  it('breaks ties towards the earlier day and cell', () => {
+  it('names every weekday that ties for the most, and the earlier cell (#419 review)', () => {
     const summary = summarizeHeatmap(
       grid([
         [2, 20, 6],
         [4, 21, 6],
       ]),
     );
-    expect(summary.busiestWeekday).toBe(2);
+    expect(summary.busiestWeekdays).toEqual([2, 4]);
     expect(summary.busiestCell).toMatchObject({ weekday: 2, hour: 20 });
   });
 
   it('is empty for an empty grid', () => {
     expect(summarizeHeatmap(buildActivityHeatmap([]))).toEqual({
       weekdayTotals: [0, 0, 0, 0, 0, 0, 0],
-      busiestWeekday: null,
+      busiestWeekdays: [],
       sameBusiestHour: null,
       busiestCell: null,
     });

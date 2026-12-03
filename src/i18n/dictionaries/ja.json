@@ -603,9 +603,9 @@
     "rising": {
       "heading": "いま伸びている動画",
       "tablistAria": "動画の種類",
-      "tabRecent": "最近の動画",
+      "tabRecent": "いつもより伸びている",
       "tabComeback": "昔の動画がまた伸びている",
-      "recentNote": "それぞれのタレントの、いつもの伸び方と比べて速い順。チャンネルの大きさでは並べていません。",
+      "recentNote": "それぞれのタレントのいつもの伸び方と比べて、いま速く伸びている動画。速い順で、チャンネルの大きさでは並べていません。",
       "comebackNote": "昔の動画のうち、いつもの伸び方を大きく超えて、新しいコメントも増えているもの。いつもより伸びている順。",
       "viewsUnit": "回",
       "perDay": "1日あたり",
@@ -614,7 +614,7 @@
       "rank": "{rank}",
       "rankSeparator": "・",
       "showMore": "{count}本まで見る",
-      "emptyRecent": "まだ伸びている動画はありません。再生数の更新が進むと、ここに出ます。",
+      "emptyRecent": "いつもより伸びている動画は、まだありません。再生数の更新が進むと、ここに出ます。",
       "emptyComeback": "いま、また伸びている昔の動画はありません。"
     },
     "milestones": {
@@ -651,8 +651,8 @@
     },
     "heatmap": {
       "heading": "配信の時間帯",
-      "headlineSameHour": "配信がいちばん多いのは {day}。時間はどの曜日も {hour}",
-      "headlineCell": "配信がいちばん多いのは {day}。いちばん多い時間は {cell}",
+      "headlineSameHour": "時間はどの曜日も {hour}",
+      "headlineCell": "いちばん多い時間は {cell}",
       "weekdays": ["月", "火", "水", "木", "金", "土", "日"],
       "weekdaysLong": ["月曜", "火曜", "水曜", "木曜", "金曜", "土曜", "日曜"],
       "hour": "{hour}時台",
@@ -660,13 +660,14 @@
       "cell": "{day}{hour}",
       "countUnit": "本",
       "readout": "{day} {hour}・{count}本",
-      "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶと本数が出ます。",
+      "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶか、矢印キーで動かすと本数が出ます。",
       "captionPhone": "日本時間。スマホでは縦が時間、横が曜日。",
       "asOf": "{date}時点のデータ。",
-      "tableCaption": "曜日と時間ごとの配信の本数（日本時間）",
-      "tableDay": "曜日",
-      "tableTotal": "合計",
-      "empty": "まだ配信の記録がありません。"
+      "empty": "まだ配信の記録がありません。",
+      "headlineDay": "配信がいちばん多いのは {day}。",
+      "headlineDays": "配信がいちばん多いのは {day}。",
+      "gridAria": "曜日と時間ごとの配信の本数（日本時間）。矢印キーでマスを移動できます。",
+      "totalPrefix": "合計 "
     },
     "airtime": {
       "summary": "全員の配信時間を見る",

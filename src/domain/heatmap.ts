@@ -98,8 +98,11 @@ export function buildActivityHeatmap(
 export interface HeatmapSummary {
   /** Streams per weekday, Monday first. */
   weekdayTotals: number[];
-  /** The weekday with the most streams. Null when there are none. Ties: the earlier day. */
-  busiestWeekday: number | null;
+  /**
+   * The weekdays with the most streams, Monday first: one, or several when they tie.
+   * Empty when there are none.
+   */
+  busiestWeekdays: number[];
   /**
    * The hour that is the busiest on every weekday, when it is the same one. Null when
    * it differs, when some weekday has no streams, or when some weekday's busiest hour is
@@ -111,7 +114,8 @@ export interface HeatmapSummary {
 }
 
 /**
- * What the heatmap's headline says (#419): the busiest weekday, and either the hour
+ * What the heatmap's headline says (#419): the busiest weekday (or weekdays, when they
+ * tie), and either the hour
  * that is busiest on every day or, when the days differ, the busiest cell. Read from
  * the grid, never written by hand.
  */
@@ -136,13 +140,9 @@ export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
     }
   }
 
-  let busiestWeekday: number | null = null;
-  for (let weekday = 0; weekday < WEEKDAYS; weekday += 1) {
-    const total = weekdayTotals[weekday];
-    if (total > 0 && (busiestWeekday === null || total > weekdayTotals[busiestWeekday])) {
-      busiestWeekday = weekday;
-    }
-  }
+  const most = Math.max(...weekdayTotals);
+  const busiestWeekdays =
+    most > 0 ? weekdayTotals.flatMap((total, weekday) => (total === most ? [weekday] : [])) : [];
 
   const [first] = busiestHours;
   const sameBusiestHour =
@@ -150,5 +150,5 @@ export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
       ? first
       : null;
 
-  return { weekdayTotals, busiestWeekday, sameBusiestHour, busiestCell };
+  return { weekdayTotals, busiestWeekdays, sameBusiestHour, busiestCell };
 }

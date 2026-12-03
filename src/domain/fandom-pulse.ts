@@ -18,12 +18,28 @@ const WEEK_DAYS = 7;
  */
 const WEEK_TOLERANCE_HOURS = 3;
 const MS_PER_HOUR = 3_600_000;
+/**
+ * The most the two readings' numbers of videos may differ by and still be compared.
+ * The metrics job also writes a sweep that stopped part way (#412); its total covers
+ * fewer videos, and comparing it would show the missing videos as a drop.
+ */
+const MAX_CONTRIBUTOR_DIFFERENCE = 0.1;
+
+/** Whether two readings counted close enough to the same videos to be compared. */
+function sameCoverage(a: FandomPulsePoint, b: FandomPulsePoint): boolean {
+  const larger = Math.max(a.contributors, b.contributors);
+  if (larger <= 0) return false;
+  return Math.abs(a.contributors - b.contributors) / larger <= MAX_CONTRIBUTOR_DIFFERENCE;
+}
 
 export interface PulseSummary {
   latest: FandomPulsePoint;
   /** The reading closest to a week before `latest`, within a few hours of it. Null when there is none. */
   weekEarlier: FandomPulsePoint | null;
-  /** `latest / weekEarlier - 1`. Null without `weekEarlier`, or when it was 0. */
+  /**
+   * `latest / weekEarlier - 1`. Null without `weekEarlier`, when it was 0, or when the
+   * two readings' numbers of videos differ by more than 10% (a partial sweep).
+   */
   change: number | null;
 }
 
@@ -47,7 +63,7 @@ export function summarizePulse(points: readonly FandomPulsePoint[]): PulseSummar
   }
 
   const change =
-    weekEarlier && weekEarlier.viewsPerDay > 0
+    weekEarlier && weekEarlier.viewsPerDay > 0 && sameCoverage(latest, weekEarlier)
       ? latest.viewsPerDay / weekEarlier.viewsPerDay - 1
       : null;
   return { latest, weekEarlier, change };
@@ -101,7 +117,8 @@ export function layoutPulse(points: readonly FandomPulsePoint[]): PulseLayout {
     point,
     left: leftOf(times[index]),
     width,
-    height: max > 0 ? Math.max(1, (point.viewsPerDay / max) * 100) : 1,
+    // A reading of 0 has no bar; any other is at least a sliver, so it stays visible.
+    height: point.viewsPerDay > 0 && max > 0 ? Math.max(1, (point.viewsPerDay / max) * 100) : 0,
   }));
 
   const gaps: PulseLayout['gaps'] = [];

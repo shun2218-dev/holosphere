@@ -120,6 +120,28 @@ export const IrregularGaps: Story = {
   },
 };
 
+/**
+ * The latest sweep stopped part way (#412) and covered fewer videos, so its total is
+ * low, with a reading of 0 before it: no comparison, and no bar for the 0.
+ */
+export const PartialSweep: Story = {
+  args: {
+    points: FIFTEEN.map((point, index) =>
+      index === 13
+        ? { ...point, viewsPerDay: 0, contributors: 0 }
+        : index === 14
+          ? { ...point, viewsPerDay: 14e6, contributors: 4_500 }
+          : point,
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
+    const bars = canvas.getAllByTestId('fandom-pulse-bar');
+    await expect(bars[13].style.height).toBe('0%');
+  },
+};
+
 /** One reading: one bar and one date. */
 export const SingleReading: Story = {
   args: { points: readings([18e6]) },

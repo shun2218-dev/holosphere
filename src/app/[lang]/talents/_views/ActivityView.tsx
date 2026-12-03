@@ -23,6 +23,7 @@ import {
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot } from '@/domain/analytics';
 import { buildActivityHeatmap } from '@/domain/heatmap';
+import { etaFromNow } from '@/domain/milestone-eta';
 import { airtimeLeaderboardFromTotals } from '@/domain/talent/leaderboard';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { talentPath } from '@/domain/talent/talent-url';
@@ -85,7 +86,8 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   // `<Suspense>`). Counted in Japan, and on the server, so the celebrations are in the
   // first HTML rather than filling in after load.
   await connection();
-  const today = japanToday(new Date());
+  const now = new Date();
+  const today = japanToday(now);
   // Every talent named here links to their own page (UI_SPEC principle 4).
   const talentLink = { talentHref: (talentId: string) => talentPath(locale, talentId) };
 
@@ -105,21 +107,28 @@ export async function ActivityView({ locale }: { locale: Locale }) {
     surgeRatio: entry.surgeRatio,
     ageDays: entry.ageDays,
   }));
-  // The estimate stays the honest range the nightly job computed, never an exact date.
+  // The estimate stays the honest range the nightly job computed, never an exact date,
+  // but counted from now rather than from the video's reading, which can be days old.
+  // A video whose whole range has passed has probably got there, so it isn't shown.
   const milestoneRows: CrystalBallRow[] = withObjectRefs(
     predictions.entries,
     talentsById,
     talentLink,
-  ).map(({ entry, talent, video }) => ({
-    video,
-    talent,
-    targetMilestone: entry.targetMilestone,
-    etaDaysSoonest: entry.etaDaysSoonest,
-    etaDaysLatest: entry.etaDaysLatest,
-  }));
+  )
+    .flatMap(({ entry, talent, video }) => {
+      const eta = etaFromNow(
+        entry.etaDaysSoonest,
+        entry.etaDaysLatest,
+        entry.latestCapturedAt,
+        now,
+      );
+      return eta ? [{ video, talent, targetMilestone: entry.targetMilestone, ...eta }] : [];
+    })
+    .sort((a, b) => a.etaDaysSoonest - b.etaDaysSoonest || a.etaDaysLatest - b.etaDaysLatest);
 
-  // The view counts on this page come from the twice-daily metrics sweep.
-  const viewsAsOf = nowRising.computedAt ?? fandomPulse.computedAt;
+  // The view counts on this page come from the twice-daily metrics sweep: the date is
+  // that of its newest reading, not of when the nightly job summed it. No reading, no date.
+  const viewsAsOf = fandomPulse.points.at(-1)?.capturedAt ?? null;
   const intro = viewsAsOf
     ? fillTemplate(t.introAsOf, {
         date: new Intl.DateTimeFormat(locale, {

@@ -65,6 +65,31 @@ export const Populated: Story = {
   },
 };
 
+/** The keyboard: one tab stop, then the arrow keys move between squares and show the count. */
+export const Keyboard: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.tab();
+    const start = canvas.getAllByTestId('heatmap-cell-5-22')[0];
+    await expect(start).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(canvas.getAllByTestId('heatmap-cell-5-21')[0]).toHaveFocus();
+    await expect(canvas.getByTestId('heatmap-readout')).toHaveTextContent('土曜 21時台・');
+  },
+};
+
+/** Two weekdays tie for the most streams: both are named. */
+export const TiedDays: Story = {
+  args: {
+    heatmap: grid((weekday, hour) => Math.round((weekday >= 5 ? 200 : 100) * HOUR_SHAPE[hour])),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('heatmap-headline')).toHaveTextContent(
+      '配信がいちばん多いのは 土曜、日曜。',
+    );
+  },
+};
+
 /** On a phone: hours down, weekdays across. */
 export const Phone: Story = {
   globals: { viewport: { value: 'mobile1' } },
@@ -102,8 +127,8 @@ export const TiedHours: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('heatmap-headline')).not.toHaveTextContent('どの曜日も');
     await expect(canvas.getByTestId('heatmap-headline')).toHaveTextContent('いちばん多い時間は');
-    // Screen readers get every square's count: weekday, 24 hours and the total.
-    await expect(canvas.getAllByRole('columnheader', { hidden: true })).toHaveLength(26);
+    // Every square is named with its count.
+    await expect(canvas.getByRole('gridcell', { name: '日曜 21時台・360本' })).toBeInTheDocument();
   },
 };
 
