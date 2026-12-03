@@ -114,7 +114,8 @@ export interface GrowthSeriesOptions {
   publishedAt?: ReadonlyMap<string, string>;
   /**
    * UTC days (`YYYY-MM-DD`) on which the metrics sweep ran, whether or not any count
-   * changed (#393). Each one from the first reading on gets a point.
+   * changed (#393). Each one from the first reading on, up to the day of `measuredAt`
+   * when given, gets a point.
    */
   sweepDays?: Iterable<string>;
   /** When the talent's videos were last measured (ISO-8601), e.g. `max(video_stats.fetched_at)`. */
@@ -178,7 +179,9 @@ interface DayAgg {
  *
  * Accepts an empty array (the common case until the YouTube metrics sweep populates
  * `video_stats_history`) and a single lone reading — both yield `hasData: false` so
- * the component shows its encouraging empty state rather than a degenerate line.
+ * the component shows its encouraging empty state rather than a degenerate line. A lone
+ * reading followed by sweep days (`sweepDays`) does have data: it was measured again
+ * and did not change, which is a gain of 0.
  */
 export function buildGrowthSeries(
   samples: readonly GrowthSample[],
@@ -245,10 +248,18 @@ export function buildGrowthSeries(
     );
   }
   // Days the sweep measured without changing any of this talent's counts (#393): from
-  // the first reading on, they are days with a reading too.
+  // the first reading on, they are days with a reading too. Not after the day their
+  // videos were last measured: a sweep still running (or stopped) may not have read
+  // them yet, and a flat point there would hide that day's gain.
   const firstDay = [...allDays].sort()[0];
+  const measuredDay =
+    options.measuredAt != null && Number.isFinite(Date.parse(options.measuredAt))
+      ? new Date(options.measuredAt).toISOString().slice(0, 10)
+      : null;
   for (const day of options.sweepDays ?? []) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day >= firstDay) allDays.add(day);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < firstDay) continue;
+    if (measuredDay !== null && day > measuredDay) continue;
+    allDays.add(day);
   }
   const sortedDays = [...allDays].sort();
 

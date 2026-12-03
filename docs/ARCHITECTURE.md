@@ -299,13 +299,16 @@ and a video can be read for the first time partway through the window, so the jo
   on the days before its first reading, back to its publish day. An old video read late
   (ingest resumed, catch-up, or its oldest rows cut by the 200-row-per-video cap) therefore
   adds no "views gained"; a video published inside the window adds its first count on its
-  publish day, because all of those views came after it went up.
+  publish day, because all of those views came after it went up. If that video was read
+  late (ingest was off when it went up), its views up to the first reading all land on
+  the publish day's week: the total is right, the week is approximate.
 - **The days the sweep ran**: UTC days with any `video_stats_history` row in the last 120
   days, roster-wide. A full sweep reads ~90k videos and some always change, so a day with
   no row at all is a day it did not run. Each such day from the talent's first reading on
   is a point, so a quiet talent measured daily is not 記録なし; a day the sweep did not run
   (2026-10-25 → 11-29) still has no point and stays 記録なし. A sweep that stopped partway
-  still counts as a run.
+  still counts as a run. No day after the talent's `measuredAt` day is added, so a sweep
+  still running when the job reads does not add a flat point for videos it has not read.
 - **When their videos were last measured**: `max(video_stats.fetched_at)` over their videos,
   stored as `measuredAt`. The page's 「再生数は…に更新」 uses it, falling back to the latest
   change (`latestCapturedAt`) for rows written before #393.

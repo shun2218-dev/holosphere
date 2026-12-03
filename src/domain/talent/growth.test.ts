@@ -240,6 +240,41 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
     expect(series.viewsGained).toBe(20 * 100 + 30_000 + 8 * 1_000);
   });
 
+  it('treats a video with an unparseable publish time as old', () => {
+    const samples = [
+      ...dailySamples('v1', START, 10, (d) => 10_000 + d * 100),
+      ...dailySamples('v2', START, 10, () => 1_000_000, 5),
+    ];
+    const publishedAt = new Map([
+      ['v1', START],
+      ['v2', 'not a date'],
+    ]);
+    expect(buildGrowthSeries(samples, { publishedAt }).viewsGained).toBe(900);
+  });
+
+  it('carries likes and comments back the same way, each from when it is first known', () => {
+    // v2 is old and read from day 2; its likes are hidden on its first reading and
+    // known from day 3; its comments are always hidden.
+    const samples = [
+      s('v1', `${START}T06:00:00Z`, 100, 10, 1),
+      s('v1', `${dayAfter(START, 4)}T06:00:00Z`, 140, 14, 5),
+      s('v2', `${dayAfter(START, 2)}T06:00:00Z`, 5_000, null, null),
+      s('v2', `${dayAfter(START, 3)}T06:00:00Z`, 5_010, 300, null),
+    ];
+    const series = buildGrowthSeries(samples, {
+      publishedAt: new Map([
+        ['v1', '2025-01-01T00:00:00Z'],
+        ['v2', '2024-01-01T00:00:00Z'],
+      ]),
+    });
+    expect(series.points.map((p) => [p.views, p.likes, p.comments])).toEqual([
+      [5_100, 310, 1],
+      [5_100, 310, 1],
+      [5_110, 310, 1],
+      [5_150, 314, 5],
+    ]);
+  });
+
   it('counts a video published and read on the same day from zero', () => {
     const samples = [
       ...dailySamples('v1', START, 5, (d) => 10_000 + d * 100),
@@ -260,9 +295,10 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
   });
 
   it('does not count the readings cut off by the per-video row cap as a jump', () => {
-    // The job reads each video's newest 200 rows. v2 changes 4 times a day, so its
-    // oldest kept row is 50 days back, inside the 90-day window; v1 changes once a day,
-    // so all of its 90 days are kept.
+    // The job reads each video's newest 200 rows. At today's two sweeps a day that is
+    // 100 days, but a busier video (more sweeps, or overlapping runs) reaches less far:
+    // v2 changes 4 times a day, so its oldest kept row is 50 days back, inside the
+    // 90-day window; v1 changes once a day, so all of its 90 days are kept.
     const v1 = dailySamples('v1', START, 91, (d) => 50_000 + d * 10);
     const v2All: GrowthSample[] = [];
     for (let d = 0; d <= 90; d += 1) {
@@ -329,6 +365,67 @@ describe('buildGrowthSeries — measured days (#393)', () => {
     expect(series.points.map((p) => p.date)).not.toContain(dayAfter(START, 10));
     // Weeks end on day 28: (0,7], (7,14], (14,21], (21,28].
     expect(buildViewGains(series.points)?.weeks.map((w) => w.views)).toEqual([0, null, null, 100]);
+  });
+
+  it('gives a lone reading followed by quiet sweep days a gain of 0, not the empty state', () => {
+    const series = buildGrowthSeries([s('v1', `${START}T06:00:00Z`, 100)], {
+      sweepDays: daysFrom(START, 3),
+    });
+    expect(series.hasData).toBe(true);
+    expect(series.points.map((p) => p.views)).toEqual([100, 100, 100]);
+    expect(series.viewsGained).toBe(0);
+  });
+
+  it('adds no point after the day their videos were last measured', () => {
+    // Today's sweep has started (some video has a row today) but has not read these
+    // videos yet: today must not be a flat point that hides today's gain.
+    const samples = dailySamples('v1', START, 15, (d) => 1_000 + d * 70);
+    const series = buildGrowthSeries(samples, {
+      sweepDays: daysFrom(START, 16),
+      measuredAt: `${dayAfter(START, 14)}T00:05:00Z`,
+    });
+    expect(series.points.at(-1)).toMatchObject({ date: dayAfter(START, 14), views: 1_980 });
+    expect(buildViewGains(series.points)?.weeks.map((w) => w.views)).toEqual([490, 490]);
+  });
+
+  it('works with publish times and sweep days together, as the job calls it', () => {
+    // The sweep ran every day except days 15–19. An old quiet video changed only on
+    // day 0; an old video is read from day 9 (+10 a day); a new video went up on day 16,
+    // inside the gap, and is first read on day 20.
+    const inGap = (d: number) => d >= 15 && d <= 19;
+    const sweepDays = daysFrom(START, 29).filter((_, d) => !inGap(d));
+    const samples = [
+      s('quiet', `${START}T06:00:00Z`, 50_000),
+      ...dailySamples('late', START, 29, (d) => 800_000 + (d - 9) * 10, 9).filter(
+        (_, i) => !inGap(9 + i),
+      ),
+      s('new', `${dayAfter(START, 20)}T06:00:00Z`, 9_000),
+      s('new', `${dayAfter(START, 27)}T06:00:00Z`, 9_700),
+    ];
+    const series = buildGrowthSeries(samples, {
+      publishedAt: new Map([
+        ['quiet', '2020-01-01T00:00:00Z'],
+        ['late', '2021-01-01T00:00:00Z'],
+        ['new', `${dayAfter(START, 16)}T10:00:00Z`],
+      ]),
+      sweepDays,
+      measuredAt: `${dayAfter(START, 28)}T00:05:00Z`,
+    });
+
+    // A point every sweep day, and none in the gap.
+    expect(series.points.map((p) => p.date)).toEqual(sweepDays);
+    // Weeks end on day 28: (0,7], (7,14], (14,21], (21,28]. The late video adds only
+    // its 10 a day from day 9; the new one's first 9,000 land in the week it went up.
+    // (A gap inside a week whose two ends were measured is not marked yet: that is a
+    // separate point in #393's comments.)
+    expect(buildViewGains(series.points)?.weeks.map((w) => w.views)).toEqual([
+      0,
+      50,
+      9_000 + 70,
+      700 + 70,
+    ]);
+    // Everything the new video has is in the total; nothing of the two old ones' counts.
+    expect(series.viewsGained).toBe(9_700 + 190);
   });
 
   it('adds no points before the first reading', () => {
