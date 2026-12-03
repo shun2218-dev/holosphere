@@ -54,7 +54,9 @@ function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale
     videoId: moment.videoId,
     value: moment.value,
     note: moment.note,
-    shareable: moment.kind === 'record',
+    // Only a milestone has a share card of its own (`?m=<kind>`). The engagement
+    // record has none, so its link would preview a different video.
+    shareable: moment.kind === 'record' && moment.milestoneKind !== null,
     milestoneKind: moment.milestoneKind,
   };
 }

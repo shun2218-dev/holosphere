@@ -267,7 +267,9 @@ export async function getTalentPageData(
 export async function getTalentMilestones(talentId: string): Promise<TalentMilestone[]> {
   'use cache';
   cacheLife('hours');
-  cacheTag(TALENTS_TAG, talentTag(talentId));
+  // `ANALYTICS_TAG` too: the nightly job rewrites milestones, and the page sets them
+  // beside `getTalentTopVideos`, which refreshes on that tag.
+  cacheTag(ANALYTICS_TAG, TALENTS_TAG, talentTag(talentId));
 
   const rows = await db.query.talentMilestones.findMany({
     where: eq(talentMilestones.talentId, talentId),

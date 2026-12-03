@@ -1,3 +1,7 @@
+'use client';
+
+import type { MouseEvent } from 'react';
+
 import type { TocItem } from '@/domain/talent/talent-frame';
 
 export interface TalentTocProps {
@@ -5,6 +9,28 @@ export interface TalentTocProps {
   items: readonly TocItem[];
   /** 「このページの目次」 */
   label: string;
+}
+
+/**
+ * Next keeps a page you leave in the document, hidden. After going from one talent to
+ * another, the hidden page's section can come first with the same id, and a plain
+ * `#id` link would jump to it, which doesn't move the window. Only then does a click
+ * scroll to this page's own section instead, and put the hash in the address.
+ */
+export function onTocClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const root = event.currentTarget.closest('nav')?.parentElement;
+  const own = root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+  if (!own || document.getElementById(id) === own) return;
+  event.preventDefault();
+  // The keyboard goes on from the section, as after the link's own jump.
+  if (!own.hasAttribute('tabindex')) own.setAttribute('tabindex', '-1');
+  own.focus({ preventScroll: true });
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // `scrollIntoView` keeps to the page's `scroll-padding-top`, like the link would.
+  own.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  window.history.pushState(window.history.state, '', `#${id}`);
 }
 
 /**
@@ -35,6 +61,7 @@ export function TalentToc({ items, label }: TalentTocProps) {
           <li key={item.id}>
             <a
               href={`#${item.id}`}
+              onClick={(event) => onTocClick(event, item.id)}
               data-testid={`talent-toc-${item.id}`}
               className="flex min-h-11 min-w-11 items-center justify-start text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
