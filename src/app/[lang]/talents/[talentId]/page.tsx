@@ -642,6 +642,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             {shows.has('collab') ? (
               <PageSection id="collab" labelledBy="collab-heading">
                 <TalentCollabs
+                  talentId={talentId}
                   collabs={profile.collaborators.map((c) => ({
                     id: c.talentId,
                     name: c.name,

@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { talentPath } from '@/domain/talent/talent-url';
+import { talentPairPath } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -43,6 +43,7 @@ const meta = {
   component: TalentCollabs,
   parameters: { layout: 'fullscreen' },
   args: {
+    talentId: 'hoshimachi-suisei',
     collabs: EIGHT.map(([id, count]) => collab(id, count)),
     headingId: 'collab-heading',
     labels: ja.talent.collabs,
@@ -60,14 +61,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Eight tiles, 4 × 2. Each links to that talent's page. */
+/** Eight tiles, 4 × 2. Each links to the streams the two were both in (#400). */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const tiles = within(canvas.getByTestId('collab-tiles')).getAllByRole('link');
     await expect(tiles).toHaveLength(8);
-    await expect(tiles[0]).toHaveAttribute('href', talentPath('ja', 'miko'));
-    await expect(tiles[0]).toHaveTextContent('さくらみこ0期生・640回');
+    await expect(tiles[0]).toHaveAttribute(
+      'href',
+      talentPairPath('ja', 'hoshimachi-suisei', 'miko'),
+    );
+    await expect(tiles[0]).toHaveTextContent('さくらみこ0期生・640回2人の配信を見る');
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
       'よく一緒に配信するタレント',
     );
@@ -83,6 +87,8 @@ export const PopulatedOnAPhone: Story = {
     const rows = within(canvas.getByTestId('collab-rows')).getAllByRole('link');
     await expect(rows).toHaveLength(5);
     await expect(rows[0]).toHaveTextContent('640回');
+    await expect(rows[0]).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
+    await expect(canvas.getByText('同じ配信に出ていた回数。押すと2人の配信の一覧へ')).toBeVisible();
     // 44px or more to touch.
     await expect(rows[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     // Only the shorter heading is read out.
@@ -135,7 +141,7 @@ export const LongNames: Story = {
   play: async ({ canvasElement }) => {
     const tiles = within(canvasElement).getByTestId('collab-tiles');
     await expect(tiles.scrollWidth).toBeLessThanOrEqual(tiles.clientWidth);
-    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(/3回$/);
+    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(/3回2人の配信を見る$/);
   },
 };
 
@@ -155,7 +161,7 @@ export const English: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
-      'Sakura MikoGen 0 · 640 streams',
+      'Sakura MikoGen 0 · 640 streamsSee their streams',
     );
   },
 };

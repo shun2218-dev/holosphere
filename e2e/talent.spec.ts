@@ -51,9 +51,10 @@ test.describe('Talent Detail — the frame (#385)', () => {
       'href',
       /^\/en\/tags\/minecraft$/i,
     );
+    // Each collaborator links to the streams the two were both in (#400).
     await expect(page.locator('section#collab').getByTestId('collaborator-marine')).toHaveAttribute(
       'href',
-      '/en/talents/marine',
+      '/en/talents/marine/with/pekora',
     );
     // The content mix, the word cloud, the stacked chart and the old collaborators card
     // are gone. The mix and the old card had no test id, so their headings stand in.

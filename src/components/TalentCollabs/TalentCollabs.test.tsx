@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { talentNameColor } from '@/domain/talent/talent-theme';
-import { talentPath } from '@/domain/talent/talent-url';
+import { talentPairPath } from '@/domain/talent/talent-url';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -30,19 +30,30 @@ const collab = (id: string, sharedStreams: number, extra: Partial<TalentCollab> 
 const many = Array.from({ length: 10 }, (_, i) => collab(`t${i}`, 100 - i));
 
 describe('<TalentCollabs />', () => {
-  it('shows eight tiles and five rows, each linking to that talent', () => {
-    render(<TalentCollabs collabs={many} headingId="h" labels={ja.talent.collabs} locale="ja" />);
+  it('shows eight tiles and five rows, each linking to the two talents’ streams', () => {
+    render(
+      <TalentCollabs
+        talentId="suisei"
+        collabs={many}
+        headingId="h"
+        labels={ja.talent.collabs}
+        locale="ja"
+      />,
+    );
     const tiles = within(screen.getByTestId('collab-tiles')).getAllByRole('link');
     const rows = within(screen.getByTestId('collab-rows')).getAllByRole('link');
     expect(tiles).toHaveLength(8);
     expect(rows).toHaveLength(5);
-    expect(tiles[0]).toHaveAttribute('href', talentPath('ja', 't0'));
-    expect(rows[0]).toHaveAttribute('href', talentPath('ja', 't0'));
+    expect(tiles[0]).toHaveAttribute('href', talentPairPath('ja', 'suisei', 't0'));
+    expect(tiles[0]).toHaveAttribute('href', '/ja/talents/suisei/with/t0');
+    expect(rows[0]).toHaveAttribute('href', talentPairPath('ja', 'suisei', 't0'));
+    expect(tiles[0]).toHaveTextContent('2人の配信を見る');
   });
 
   it('writes the generation and the count, and the name in their readable colour', () => {
     render(
       <TalentCollabs
+        talentId="suisei"
         collabs={[collab('miko', 640)]}
         headingId="h"
         labels={ja.talent.collabs}
@@ -50,7 +61,7 @@ describe('<TalentCollabs />', () => {
       />,
     );
     const tile = screen.getByTestId('collaborator-miko');
-    expect(tile).toHaveTextContent('MIKO0期生・640回');
+    expect(tile).toHaveTextContent('MIKO0期生・640回2人の配信を見る');
     expect(within(tile).getByText('MIKO')).toHaveStyle({
       color: talentNameColor('#FF9CB4') as string,
     });
@@ -60,20 +71,27 @@ describe('<TalentCollabs />', () => {
   it('leaves out an unknown generation and counts one stream in the singular', () => {
     render(
       <TalentCollabs
+        talentId="suisei"
         collabs={[collab('x', 1, { generation: null, picture: undefined })]}
         headingId="h"
         labels={en.talent.collabs}
         locale="en"
       />,
     );
-    expect(screen.getByTestId('collaborator-x')).toHaveTextContent(/^X1 stream$/);
+    expect(screen.getByTestId('collaborator-x')).toHaveTextContent(/^X1 streamSee their streams$/);
     // No picture: their colour instead, in both layouts.
     expect(screen.getAllByTestId('talent-avatar-colour')).toHaveLength(2);
   });
 
   it('renders nothing when there is no one', () => {
     const { container } = render(
-      <TalentCollabs collabs={[]} headingId="h" labels={ja.talent.collabs} locale="ja" />,
+      <TalentCollabs
+        talentId="suisei"
+        collabs={[]}
+        headingId="h"
+        labels={ja.talent.collabs}
+        locale="ja"
+      />,
     );
     expect(container).toBeEmptyDOMElement();
   });
