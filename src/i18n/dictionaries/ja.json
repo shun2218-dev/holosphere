@@ -338,9 +338,21 @@
     },
     "recentVideos": {
       "heading": "最近の動画",
-      "sub": "{name}の新着アップロード。",
       "empty": "まだアップロードが記録されていません。",
-      "watchAria": "「{title}」をYouTubeで見る"
+      "separator": "・"
+    },
+    "games": {
+      "heading": "よく遊ぶゲームとトピック",
+      "countOne": "{count}本",
+      "countOther": "{count}本"
+    },
+    "collabs": {
+      "heading": "よく一緒に配信するタレント",
+      "headingShort": "よく一緒に配信する",
+      "sub": "同じ配信に出ていた回数です。",
+      "countOne": "{count}回",
+      "countOther": "{count}回",
+      "separator": "・"
     },
     "debuted": "{date}デビュー",
     "penlight": {
@@ -360,18 +372,6 @@
         "VIOLET": "バイオレット"
       }
     },
-    "contentMixHeading": "コンテンツの内訳",
-    "contentMixSub": "{name}のホスト配信がカテゴリごとにどう分かれるか。",
-    "topGamesHeading": "よく遊ぶゲーム＆トピック",
-    "topGamesSub": "最も配信された具体的なタイトル。",
-    "activityHeading": "時系列のアクティビティ",
-    "activitySub": "{name}のホスト配信を、カテゴリ別に積み上げています。",
-    "collaboratorsHeading": "頻繁なコラボ相手",
-    "collaboratorsSub": "{name}が最もよく一緒に配信するタレント。",
-    "streamOne": "配信",
-    "streamOther": "配信",
-    "wordCloudHeading": "好きなテーマ",
-    "wordCloudSub": "{name}が配信タイトルでよく使う言葉。",
     "views": {
       "heading": "再生数",
       "unit": "回",
@@ -406,7 +406,8 @@
         "chatting": "雑談",
         "shorts": "Shorts",
         "other": "その他"
-      }
+      },
+      "activityLink": "全員の配信の推移を見る"
     }
   },
   "talents": {
@@ -462,20 +463,6 @@
     "copied": "リンクをコピーしました。",
     "copyFailed": "リンクをコピーできませんでした。",
     "ogViews": "回視聴"
-  },
-  "wordCloud": {
-    "empty": "まだ繰り返し使われるテーマはありません — 配信にタグが付くと表示されます。",
-    "ariaLabel": "よく使われるタイトル語のワードクラウド。大きい語ほど使用頻度が高いことを表します。",
-    "listLabel": "よく使われるタイトル語",
-    "tableCaption": "よく使われるタイトル語と、その使用回数",
-    "colTerm": "語",
-    "colCount": "使用回数",
-    "colLang": "言語",
-    "timesUsed": "{count}回",
-    "langJa": "日本語",
-    "langEn": "英語",
-    "langId": "インドネシア語",
-    "langOther": "その他"
   },
   "engagementByTag": {
     "headingNone": "タグごとの反応の割合",

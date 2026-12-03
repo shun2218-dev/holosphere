@@ -43,7 +43,6 @@ vi.mock('@/db/queries', async () => {
     getTalentMilestones: async () => data.milestones,
     getTalentMomentVideos: async () => data.momentVideos,
     getTalentTopVideos: async () => [],
-    getTalentTerms: async () => [],
     getDevotionIndex: async () => mappers.toDevotionIndex(null),
   };
 });

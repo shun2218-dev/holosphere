@@ -254,9 +254,6 @@ describe('getTalentPageData', () => {
     expect(data.profile.collaborators).toEqual([
       expect.objectContaining({ talentId: 'marine', name: 'Houshou Marine', sharedStreams: 2 }),
     ]);
-    // Trends are built from hosted streams only (s1 → primary category "game").
-    expect(data.hostedTrends.month.categories).toEqual(['game']);
-    expect(data.hostedTrends.month.buckets).toHaveLength(1);
 
     expect(cache.cacheLife).toHaveBeenCalledWith('hours');
     expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams', 'talent:pekora');
@@ -325,8 +322,6 @@ describe('getTalentPageData', () => {
       });
       // Not `no-host-edge`: Pekora isn't in its participant list.
       expect(data?.profile.collaborators).toMatchObject([{ talentId: 'marine', sharedStreams: 4 }]);
-      // The trends leave out the guest streams.
-      expect(data?.hostedTrends.year.buckets[0].total).toBe(4);
     });
 
     it('reads each stream once, without its title, description or raw tags', async () => {

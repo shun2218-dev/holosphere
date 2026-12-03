@@ -1,0 +1,80 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { talentNameColor } from '@/domain/talent/talent-theme';
+import { talentPath } from '@/domain/talent/talent-url';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { type TalentCollab, TalentCollabs } from './TalentCollabs';
+
+// `next/image` validates `remotePatterns` from next.config, which jsdom doesn't load.
+vi.mock('next/image', () => ({
+  __esModule: true,
+  default: ({ src, alt }: { src: string; alt: string }) => (
+    // biome-ignore lint/performance/noImgElement: test stub for next/image
+    <img src={src} alt={alt} />
+  ),
+}));
+
+const collab = (id: string, sharedStreams: number, extra: Partial<TalentCollab> = {}) => ({
+  id,
+  name: id.toUpperCase(),
+  generation: 'Gen 0',
+  color: '#FF9CB4',
+  sharedStreams,
+  picture: { videoId: `v-${id}`, crop: { x: 100, y: 0, width: 300, squareY: 40 } },
+  ...extra,
+});
+
+const many = Array.from({ length: 10 }, (_, i) => collab(`t${i}`, 100 - i));
+
+describe('<TalentCollabs />', () => {
+  it('shows eight tiles and five rows, each linking to that talent', () => {
+    render(<TalentCollabs collabs={many} headingId="h" labels={ja.talent.collabs} locale="ja" />);
+    const tiles = within(screen.getByTestId('collab-tiles')).getAllByRole('link');
+    const rows = within(screen.getByTestId('collab-rows')).getAllByRole('link');
+    expect(tiles).toHaveLength(8);
+    expect(rows).toHaveLength(5);
+    expect(tiles[0]).toHaveAttribute('href', talentPath('ja', 't0'));
+    expect(rows[0]).toHaveAttribute('href', talentPath('ja', 't0'));
+  });
+
+  it('writes the generation and the count, and the name in their readable colour', () => {
+    render(
+      <TalentCollabs
+        collabs={[collab('miko', 640)]}
+        headingId="h"
+        labels={ja.talent.collabs}
+        locale="ja"
+      />,
+    );
+    const tile = screen.getByTestId('collaborator-miko');
+    expect(tile).toHaveTextContent('MIKOGen 0・640回');
+    expect(within(tile).getByText('MIKO')).toHaveStyle({
+      color: talentNameColor('#FF9CB4') as string,
+    });
+    expect(screen.getByTestId('collaborator-row-miko')).toHaveTextContent('640回');
+  });
+
+  it('leaves out an unknown generation and counts one stream in the singular', () => {
+    render(
+      <TalentCollabs
+        collabs={[collab('x', 1, { generation: null, picture: undefined })]}
+        headingId="h"
+        labels={en.talent.collabs}
+        locale="en"
+      />,
+    );
+    expect(screen.getByTestId('collaborator-x')).toHaveTextContent(/^X1 stream$/);
+    // No picture: their colour instead, in both layouts.
+    expect(screen.getAllByTestId('talent-avatar-colour')).toHaveLength(2);
+  });
+
+  it('renders nothing when there is no one', () => {
+    const { container } = render(
+      <TalentCollabs collabs={[]} headingId="h" labels={ja.talent.collabs} locale="ja" />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+});

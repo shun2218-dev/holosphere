@@ -1,7 +1,7 @@
 /**
  * Growth-trend geometry (UI_SPEC §3.3 / §3.6) — the pure, deterministic builder
  * behind the desktop growth charts and (future) glanceable sparkline. Like every
- * other `src/domain/` builder (`computeOrbitalLayout`, `buildWordCloudLayout`), it
+ * other `src/domain/` builder (`computeOrbitalLayout`), it
  * is **framework-free**: no DOM, no I/O. It *does* read the timestamps it is given
  * (parsing `capturedAt` is input-derived, not wall-clock), so the same samples
  * always produce the same series — exhaustively unit-testable, with the component

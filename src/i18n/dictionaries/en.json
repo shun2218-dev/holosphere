@@ -338,9 +338,21 @@
     },
     "recentVideos": {
       "heading": "Recent videos",
-      "sub": "{name}'s newest uploads.",
       "empty": "No uploads recorded yet.",
-      "watchAria": "Watch “{title}” on YouTube"
+      "separator": " · "
+    },
+    "games": {
+      "heading": "Games and topics they play most",
+      "countOne": "1 video",
+      "countOther": "{count} videos"
+    },
+    "collabs": {
+      "heading": "Talents they stream with most",
+      "headingShort": "Streams most with",
+      "sub": "How many streams they were both in.",
+      "countOne": "1 stream",
+      "countOther": "{count} streams",
+      "separator": " · "
     },
     "debuted": "Debuted {date}",
     "penlight": {
@@ -360,18 +372,6 @@
         "VIOLET": "Violet"
       }
     },
-    "contentMixHeading": "Content mix",
-    "contentMixSub": "How {name}'s hosted streams split across categories.",
-    "topGamesHeading": "Top games & topics",
-    "topGamesSub": "Most-streamed specific titles.",
-    "activityHeading": "Activity over time",
-    "activitySub": "{name}'s hosted streams, stacked by category.",
-    "collaboratorsHeading": "Frequent collaborators",
-    "collaboratorsSub": "Talents {name} streams with most.",
-    "streamOne": "stream",
-    "streamOther": "streams",
-    "wordCloudHeading": "Favourite themes",
-    "wordCloudSub": "The words {name} reaches for most in stream titles.",
     "views": {
       "heading": "Views",
       "unit": " views",
@@ -406,7 +406,8 @@
         "chatting": "Chatting",
         "shorts": "Shorts",
         "other": "Other"
-      }
+      },
+      "activityLink": "Activity across all talents"
     }
   },
   "talents": {
@@ -462,20 +463,6 @@
     "copied": "Link copied.",
     "copyFailed": "Couldn't copy the link.",
     "ogViews": "views"
-  },
-  "wordCloud": {
-    "empty": "No recurring title themes yet — they'll appear as more streams are tagged.",
-    "ariaLabel": "Word cloud of the most-used title words; larger words are used more often.",
-    "listLabel": "Most-used title words",
-    "tableCaption": "Most-used title words and how often they appear",
-    "colTerm": "Word",
-    "colCount": "Times used",
-    "colLang": "Language",
-    "timesUsed": "{count}×",
-    "langJa": "Japanese",
-    "langEn": "English",
-    "langId": "Indonesian",
-    "langOther": "Other"
   },
   "engagementByTag": {
     "headingNone": "Response rates by tag",

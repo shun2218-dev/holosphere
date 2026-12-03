@@ -38,6 +38,40 @@ export const Small: Story = {
   },
 };
 
+/** 48 × 64, all of the 3:4 picture: a row of the collaborators on a phone. */
+export const Row: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { picture: pictureOf('miko'), color: '#FF9CB4', size: 'row' },
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(48);
+    await expect(box.height).toBe(64);
+  },
+};
+
+/** 3:4 and as wide as its column: a tile of the collaborators. */
+export const Tile: Story = {
+  args: { size: 'tile' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 240 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(240);
+    await expect(box.height).toBe(320);
+  },
+};
+
+/** A tile with no picture yet: their colour, never a letter. */
+export const TileEmpty: Story = {
+  args: { size: 'tile', picture: undefined, color: '#53B0FF' },
+  decorators: Tile.decorators,
+};
+
 /** No picture yet: a circle in their colour, never a letter. */
 export const Empty: Story = {
   args: { picture: undefined, color: '#53B0FF' },

@@ -1,0 +1,161 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { TALENTS } from '@/data/hololive';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { talentPath } from '@/domain/talent/talent-url';
+import type { Locale } from '@/i18n/config';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
+import { localizedTalentName } from '@/i18n/talent-name';
+
+import { type TalentCollab, TalentCollabs } from './TalentCollabs';
+
+/** Someone in the roster, as the page builds them. */
+const collab = (talentId: string, sharedStreams: number, locale: Locale = 'ja'): TalentCollab => {
+  const talent = TALENTS.find(({ id }) => id === talentId);
+  if (!talent) throw new Error(`${talentId} isn't in the roster`);
+  return {
+    id: talent.id,
+    name: localizedTalentName(talent, locale),
+    generation: localizedGenerationLabel(talent.generation, locale),
+    color: talent.color,
+    sharedStreams,
+    picture: TALENT_PICTURES.find((picture) => picture.talentId === talentId),
+  };
+};
+
+/** 星街すいせい's eight, as in the design. */
+const EIGHT: [string, number][] = [
+  ['miko', 640],
+  ['fubuki', 431],
+  ['towa', 353],
+  ['noel', 280],
+  ['oozora-subaru', 259],
+  ['omaru-polka', 241],
+  ['watame', 229],
+  ['nekomata-okayu', 221],
+];
+
+const meta = {
+  title: 'Talent/TalentCollabs',
+  component: TalentCollabs,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    collabs: EIGHT.map(([id, count]) => collab(id, count)),
+    headingId: 'collab-heading',
+    labels: ja.talent.collabs,
+    locale: 'ja' as const,
+  },
+  decorators: [
+    (Story) => (
+      <div className="p-5 md:p-10">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof TalentCollabs>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Eight tiles, 4 × 2. Each links to that talent's page. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tiles = within(canvas.getByTestId('collab-tiles')).getAllByRole('link');
+    await expect(tiles).toHaveLength(8);
+    await expect(tiles[0]).toHaveAttribute('href', talentPath('ja', 'miko'));
+    await expect(tiles[0]).toHaveTextContent('さくらみこGen 0・640回');
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
+      'よく一緒に配信するタレント',
+    );
+  },
+};
+
+/** On a phone: the first five as a list, under the shorter heading. */
+export const PopulatedOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('collab-tiles')).not.toBeVisible();
+    const rows = within(canvas.getByTestId('collab-rows')).getAllByRole('link');
+    await expect(rows).toHaveLength(5);
+    await expect(rows[0]).toHaveTextContent('640回');
+    // 44px or more to touch.
+    await expect(rows[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    // Only the shorter heading is read out.
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
+      'よく一緒に配信する',
+    );
+  },
+};
+
+/** One partner, and someone with no picture, who gets their colour instead. */
+export const OneWithoutAPicture: Story = {
+  args: {
+    collabs: [{ ...collab('miko', 1), picture: undefined }],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getAllByTestId('talent-avatar-colour').length,
+    ).toBeGreaterThan(0);
+    await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
+      'Gen 0・1回',
+    );
+  },
+};
+
+/** Long names and an unknown generation, on a phone: nothing leaves the page. */
+export const LongNamesOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    collabs: [
+      collab('ouro-kronii', 12_345),
+      {
+        id: 'invented',
+        name: 'とてもながいなまえのタレント・ブラッドフレイム・ローゼンタール',
+        generation: null,
+        color: '#4FB286',
+        sharedStreams: 3,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const rows = within(canvasElement).getByTestId('collab-rows');
+    await expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
+    await expect(within(rows).getAllByRole('link')[0]).toHaveTextContent('12,345回');
+  },
+};
+
+/** The same at desktop width, as tiles. */
+export const LongNames: Story = {
+  args: LongNamesOnAPhone.args,
+  play: async ({ canvasElement }) => {
+    const tiles = within(canvasElement).getByTestId('collab-tiles');
+    await expect(tiles.scrollWidth).toBeLessThanOrEqual(tiles.clientWidth);
+    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(/3回$/);
+  },
+};
+
+/** No one: nothing at all, so the page leaves the section out. */
+export const Empty: Story = {
+  args: { collabs: [] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('talent-collabs')).toBeNull();
+  },
+};
+
+export const English: Story = {
+  args: {
+    collabs: EIGHT.map(([id, count]) => collab(id, count, 'en')),
+    labels: en.talent.collabs,
+    locale: 'en' as const,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
+      'Sakura MikoGen 0 · 640 streams',
+    );
+  },
+};
