@@ -22,7 +22,7 @@ export default defineConfig({
   // runner discovers them mid-run, re-optimizes, and reloads a test — a flaky
   // "Failed to fetch dynamically imported module" on a cold cache (e.g. in CI).
   optimizeDeps: {
-    include: ['next/link', 'next/navigation', 'framer-motion', 'recharts'],
+    include: ['next/link', 'next/navigation', 'framer-motion'],
   },
   test: {
     projects: [

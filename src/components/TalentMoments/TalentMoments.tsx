@@ -13,6 +13,9 @@ import { type MomentFilter, type MomentRow, MomentsList } from './MomentsList';
  * The rows come from `buildTalentMoments`; this formats the dates on the server and hands
  * the filter chips and the 「すべて見る」 expansion to the {@link MomentsList} client island.
  * Thumbnails come from the video id (no YouTube API).
+ *
+ * The page wraps it in its `<section id="moments">` (`PageSection`), so the table of
+ * contents can link to it while it streams in; this renders no section of its own.
  */
 export interface TalentMomentsProps {
   moments: TalentMoment[];
@@ -53,7 +56,7 @@ function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale
 
 export function TalentMoments({ moments, labels, locale, initialFilter }: TalentMomentsProps) {
   return (
-    <section id="moments" aria-labelledby="moments-heading" data-testid="talent-moments">
+    <div data-testid="talent-moments">
       <h2
         id="moments-heading"
         className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
@@ -72,6 +75,6 @@ export function TalentMoments({ moments, labels, locale, initialFilter }: Talent
           initialFilter={initialFilter}
         />
       )}
-    </section>
+    </div>
   );
 }

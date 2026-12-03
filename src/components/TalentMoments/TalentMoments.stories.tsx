@@ -62,17 +62,29 @@ export const English: Story = {
   args: {
     labels: en.talentMoments,
     locale: 'en',
-    moments: SUISEI_MOMENTS.map((m) => ({
-      ...m,
-      value: m.value.replace(/^1日([\d,]+)コメント$/, '$1 comments a day'),
-      note: '',
-    })),
+    // The numbers as `buildTalentMoments` writes them with the English labels.
+    moments: SUISEI_MOMENTS.map((m) => {
+      const spike = /^1日([\d,]+)コメント$/.exec(m.value);
+      const usual = /（ふだんは(\d+)以下）/.exec(m.note);
+      if (spike) {
+        return {
+          ...m,
+          value: `${spike[1]} comments a day`,
+          note: usual ? `(usually ${usual[1]} or fewer)` : '',
+        };
+      }
+      const records: Record<string, [string, string]> = {
+        'record:most_viewed_stream': ['190M views', '(the most viewed)'],
+        'record:nth_game_stream': ['Minecraft stream no. 100', ''],
+        'record:like_rate': ['13.37% like rate', '(the highest)'],
+      };
+      const [value, note] = records[m.key] ?? [m.value, m.note];
+      return { ...m, value, note };
+    }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Videos that took off',
-    );
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Big moments');
     await expect(canvas.getByRole('button', { name: 'MVs & songs' })).toBeInTheDocument();
   },
 };

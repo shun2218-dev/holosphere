@@ -16,6 +16,7 @@
 import type { DevotionTopVideo, ReplayChapterView, TalentMilestone } from '@/db/mappers';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { isKaraoke, MUSIC_SLICE_CATEGORIES } from '../video/music';
@@ -88,16 +89,6 @@ export function momentKindOf(video: MomentVideo | undefined): 'music' | 'stream'
   return isMusic && !isKaraoke(video) ? 'music' : 'stream';
 }
 
-function formatCount(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale).format(Math.round(value));
-}
-
-function formatCompact(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
-}
-
 function formatPercent(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
     value,
@@ -115,28 +106,34 @@ function compareMoments(a: TalentMoment, b: TalentMoment): number {
   return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 }
 
+/**
+ * A milestone as a 記録 row, or `null` for a kind this list can't write in the reader's
+ * language: the job's labels are English, so an unknown kind (or an Nth-game label that
+ * doesn't parse) is left out rather than shown in English.
+ */
 function recordFromMilestone(
   m: TalentMilestone,
   video: MomentVideo | undefined,
   labels: TalentMomentsLabels,
   locale: Locale,
-): TalentMoment {
-  let value = m.label;
+): TalentMoment | null {
+  let value: string;
   let note = '';
-  let fallbackTitle = m.label;
+  let fallbackTitle: string;
   if (m.kind === MOST_VIEWED) {
     value =
       m.value == null
         ? labels.noValue
-        : fillTemplate(labels.views, { count: formatCompact(m.value, locale) });
+        : fillTemplate(labels.views, { count: formatCount(m.value, locale) });
     note = labels.mostViewedNote;
     fallbackTitle = labels.mostViewedTitle;
   } else if (m.kind === NTH_GAME && m.value != null) {
     const game = NTH_GAME_LABEL.exec(m.label)?.[1];
-    if (game) {
-      value = fillTemplate(labels.nthGame, { game, n: formatCount(m.value, locale) });
-      fallbackTitle = value;
-    }
+    if (!game) return null;
+    value = fillTemplate(labels.nthGame, { game, n: formatCount(m.value, locale) });
+    fallbackTitle = value;
+  } else {
+    return null;
   }
   return {
     key: `record:${m.kind}`,
@@ -178,7 +175,9 @@ export function buildTalentMoments(
       date: c.startedAt,
       title: video?.title ?? c.title,
       videoId: c.videoId,
-      value: fillTemplate(labels.commentsPerDay, { count: formatCount(c.commentsPerDay, locale) }),
+      value: fillTemplate(labels.commentsPerDay, {
+        count: formatCount(Math.round(c.commentsPerDay), locale),
+      }),
       // "Usually N or fewer": the baseline rounded up, and at least 1 so it never reads "0 or fewer".
       note: fillTemplate(labels.usual, {
         count: formatCount(Math.max(1, Math.ceil(c.baselineCommentsPerDay)), locale),
@@ -187,9 +186,13 @@ export function buildTalentMoments(
   }
 
   for (const m of sources.milestones) {
-    moments.push(
-      recordFromMilestone(m, m.streamId ? videos.get(m.streamId) : undefined, labels, locale),
+    const row = recordFromMilestone(
+      m,
+      m.streamId ? videos.get(m.streamId) : undefined,
+      labels,
+      locale,
     );
+    if (row) moments.push(row);
   }
 
   const top = sources.topVideo;

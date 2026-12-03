@@ -48,6 +48,11 @@ export interface TalentProfile {
   collabCount: number;
   /** Streams this talent took part in (host or guest). */
   appearanceCount: number;
+  /**
+   * Streams on someone else's channel that this talent was on: a participant, not the
+   * host. 「ほかの人の配信への出演」 on their page.
+   */
+  guestAppearanceCount: number;
   /** ISO datetime of the earliest / latest hosted stream (null when none). */
   firstStreamAt: string | null;
   lastStreamAt: string | null;
@@ -85,6 +90,7 @@ export function buildTalentProfile(
   let soloCount = 0;
   let collabCount = 0;
   let appearanceCount = 0;
+  let guestAppearanceCount = 0;
   let firstStreamAt: string | null = null;
   let lastStreamAt: string | null = null;
 
@@ -98,6 +104,7 @@ export function buildTalentProfile(
     if (!isHost && !isParticipant) continue;
 
     appearanceCount += 1;
+    if (!isHost) guestAppearanceCount += 1;
 
     // Collaborators: anyone else who shared this stream with the talent.
     if (isParticipant) {
@@ -166,6 +173,7 @@ export function buildTalentProfile(
     soloCount,
     collabCount,
     appearanceCount,
+    guestAppearanceCount,
     firstStreamAt,
     lastStreamAt,
     categories,

@@ -279,6 +279,63 @@
   },
   "talent": {
     "backToTalents": "Back to talents",
+    "frame": {
+      "toc": {
+        "aria": "On this page",
+        "songs": "Songs",
+        "views": "Views",
+        "moments": "Big moments",
+        "recent": "Recent videos",
+        "direction": "What they stream",
+        "games": "Games",
+        "collab": "Collabs"
+      },
+      "summaryAria": "Summary",
+      "stats": {
+        "viewsGained": "Views gained over {days} days",
+        "viewsGainedShort": "Views, {days} days",
+        "hosted": "Videos on their own channel",
+        "hostedShort": "Own videos",
+        "appearances": "Appearances in others' streams",
+        "appearancesShort": "Guest spots",
+        "airtime": "Total airtime",
+        "unitViews": " views",
+        "unitStreams": "",
+        "unitAppearances": "",
+        "unitHours": " hours"
+      },
+      "collaboratorsTop": "Streams most often with",
+      "collaboratorCount": "{count}×",
+      "importedVideos": "Videos imported up to {date}",
+      "updatedViews": "views updated {date}",
+      "noteJoin": " · ",
+      "channel": "YouTube channel",
+      "channelShort": "YouTube",
+      "newTab": " (opens in a new tab)",
+      "celebration": {
+        "line": "Next celebration: {what}, {date} ({when})",
+        "birthday": "birthday",
+        "anniversary": "{n} debut anniversary",
+        "both": "{a} and {b}",
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "inDays": "in {n} days",
+        "ordinal": {
+          "zero": "th",
+          "one": "st",
+          "two": "nd",
+          "few": "rd",
+          "many": "th",
+          "other": "th"
+        }
+      },
+      "empty": {
+        "heading": "No videos counted yet",
+        "body": "This site has imported videos up to {date}. {name}'s songs and streams will appear after the next import.",
+        "bodyNoDate": "{name}'s songs and streams will appear after the next import.",
+        "mates": "Members of {group}"
+      }
+    },
     "recentVideos": {
       "heading": "Recent videos",
       "sub": "{name}'s newest uploads.",
@@ -287,7 +344,7 @@
     },
     "debuted": "Debuted {date}",
     "penlight": {
-      "line": "Official penlight: {color} (hololive\u00a0{fes}\u00a0fes.)",
+      "line": "Official penlight: {color} (hololive {fes} fes.)",
       "colors": {
         "RED": "Red",
         "BLUE": "Blue",
@@ -303,29 +360,29 @@
         "VIOLET": "Violet"
       }
     },
-    "statHostedStreams": "Hosted streams",
-    "statTotalAirtime": "Total airtime",
-    "statAvgPerStream": "Avg / stream",
-    "statAppearances": "Appearances",
-    "noHostedStreams": "No hosted streams recorded for {name} yet.",
     "contentMixHeading": "Content mix",
     "contentMixSub": "How {name}'s hosted streams split across categories.",
     "topGamesHeading": "Top games & topics",
     "topGamesSub": "Most-streamed specific titles.",
-    "topGamesEmpty": "No specific titles tagged yet.",
     "activityHeading": "Activity over time",
     "activitySub": "{name}'s hosted streams, stacked by category.",
     "collaboratorsHeading": "Frequent collaborators",
     "collaboratorsSub": "Talents {name} streams with most.",
-    "collaboratorsEmpty": "No collaborations recorded.",
     "streamOne": "stream",
     "streamOther": "streams",
-    "celebrationsHeading": "Celebrations",
-    "celebrationsSub": "Upcoming birthday and debut anniversary.",
     "wordCloudHeading": "Favourite themes",
     "wordCloudSub": "The words {name} reaches for most in stream titles.",
-    "growthHeading": "Growth & trends",
-    "growthSub": "How {name}'s tracked views, likes, and comments climb over time — measured against their own history.",
+    "views": {
+      "heading": "Views",
+      "unit": " views",
+      "count": "{count} views",
+      "sentence": "Views gained from {from} to {to} ({days} days), across {count} videos on their own channel.",
+      "barsAria": "Bar chart of views gained each week. {weeks}",
+      "barsAriaWeek": "week to {date}: {views}",
+      "barsAriaShortWeek": "{from} to {to}: {views}",
+      "empty": "There isn't enough view history yet to show how views grew.",
+      "topHeading": "Most-viewed videos"
+    },
     "songsLink": "See their songs",
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
@@ -377,7 +434,7 @@
     }
   },
   "talentMoments": {
-    "heading": "Videos that took off",
+    "heading": "Big moments",
     "note": "Days when a video's comments rose far above usual, and records. Live chat isn't counted.",
     "filterAria": "Filter by type",
     "filters": {
@@ -472,25 +529,6 @@
     "ringAria": "{title}: {percent} of the way to {target} views",
     "footnote": "Estimated from each stream’s recent view trend and shown as a range, never an exact date — plateaued or far-off streams are left out rather than guessed at.",
     "dataAsOf": "Estimated as of {date}"
-  },
-  "growthChart": {
-    "emptyTitle": "Not enough data yet",
-    "empty": "Growth trends appear here as views, likes, and comments are tracked over time — check back soon.",
-    "modeGroup": "Chart metric",
-    "modeCumulative": "Totals",
-    "modeVelocity": "View velocity",
-    "seriesGroup": "Series to plot",
-    "seriesViews": "Views",
-    "seriesLikes": "Likes",
-    "seriesComments": "Comments",
-    "velocityUnit": "views/day",
-    "velocityNote": "Average views gained per day, over a {days}-day window.",
-    "noneSelected": "Select at least one series to plot.",
-    "tableCaption": "Tracked totals and view velocity by date",
-    "colDate": "Date",
-    "summary": "+{gained} views across {videos} streams over {days} days",
-    "dataAsOf": "Data as of {date}",
-    "sparklineAria": "Recent view-growth trend"
   },
   "celebrationCalendar": {
     "loading": "Loading celebrations…",

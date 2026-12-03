@@ -57,12 +57,23 @@ describe('buildTalentProfile', () => {
     ]);
 
     expect(profile.appearanceCount).toBe(3);
+    // Only the two on other channels are guest appearances.
+    expect(profile.guestAppearanceCount).toBe(2);
     // b shared two streams, c shared one.
     expect(profile.collaborators.map((c) => [c.talentId, c.sharedStreams])).toEqual([
       ['b', 2],
       ['c', 1],
     ]);
     expect(profile.collaborators[0].name).toBe('B'); // resolved from the roster
+  });
+
+  it('counts no guest appearances for someone who only hosts, even with guests', () => {
+    const profile = buildTalentProfile(talent('a'), talents, [
+      stream('s1', 'a', ['a', 'b'], ['game']),
+      stream('s2', 'a', ['a'], ['game']),
+    ]);
+    expect(profile.appearanceCount).toBe(2);
+    expect(profile.guestAppearanceCount).toBe(0);
   });
 
   it('summarises the category mix and top games over hosted streams only', () => {

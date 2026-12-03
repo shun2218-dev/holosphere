@@ -191,6 +191,29 @@ describe('buildTalentMoments', () => {
     const [m] = buildTalentMoments(sources({ chapters: [chapter()] }), ja.talentMoments, 'ja');
     expect(m).toMatchObject({ kind: 'stream', title: 'Chapter title' });
   });
+
+  it('writes counts like the rest of the page', () => {
+    const [m] = buildTalentMoments(
+      sources({ milestones: [milestone({ value: 49_770_000 })] }),
+      ja.talentMoments,
+      'ja',
+    );
+    expect(m.value).toBe('4,977万回');
+  });
+
+  it('leaves out a record it can only write in English', () => {
+    const moments = buildTalentMoments(
+      sources({
+        milestones: [
+          milestone({ kind: 'longest_stream', label: 'Longest stream', value: 600 }),
+          milestone({ kind: 'nth_game_stream', label: 'A game milestone', value: 100 }),
+        ],
+      }),
+      ja.talentMoments,
+      'ja',
+    );
+    expect(moments).toEqual([]);
+  });
 });
 
 describe('momentKindOf', () => {

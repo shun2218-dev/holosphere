@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatDuration, formatMinutes, formatPeriod } from './format';
+import { formatCount, formatDuration, formatMinutes, formatPeriod } from './format';
 
 describe('formatMinutes', () => {
   it('renders sub-hour durations as minutes', () => {
@@ -16,6 +16,40 @@ describe('formatMinutes', () => {
   it('renders hours and minutes together', () => {
     expect(formatMinutes(90)).toBe('1h 30m');
     expect(formatMinutes(125)).toBe('2h 5m');
+  });
+});
+
+describe('formatCount', () => {
+  it('writes counts below 10,000 as whole numbers with separators', () => {
+    expect(formatCount(0, 'ja')).toBe('0');
+    expect(formatCount(999, 'ja')).toBe('999');
+    expect(formatCount(9_999, 'ja')).toBe('9,999');
+    expect(formatCount(9_999, 'en')).toBe('9,999');
+    expect(formatCount(1_454.4, 'ja')).toBe('1,454');
+  });
+
+  it('uses 万 and 億 in Japanese, with separators', () => {
+    expect(formatCount(10_000, 'ja')).toBe('1万');
+    expect(formatCount(49_770_000, 'ja')).toBe('4,977万');
+    expect(formatCount(999_000, 'ja')).toBe('99.9万');
+    expect(formatCount(190_000_000, 'ja')).toBe('1.9億');
+  });
+
+  it('drops the decimal once the number before the unit reaches 100', () => {
+    expect(formatCount(48_708_000, 'ja')).toBe('4,871万');
+    expect(formatCount(1_234_000, 'ja')).toBe('123万');
+    expect(formatCount(999_600, 'ja')).toBe('100万');
+    // 99.95万 rounds up to 100万, not 「100.0万」 or 「99.9万」; 999.5K to 1M, not 「1,000K」.
+    expect(formatCount(999_500, 'ja')).toBe('100万');
+    expect(formatCount(999_500, 'en')).toBe('1M');
+    expect(formatCount(999_499, 'ja')).toBe('99.9万');
+    expect(formatCount(123_456, 'en')).toBe('123K');
+  });
+
+  it('uses K and M in English', () => {
+    expect(formatCount(10_000, 'en')).toBe('10K');
+    expect(formatCount(49_770_000, 'en')).toBe('49.8M');
+    expect(formatCount(190_000_000, 'en')).toBe('190M');
   });
 });
 

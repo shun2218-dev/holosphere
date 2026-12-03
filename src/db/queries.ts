@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, arrayOverlaps, asc, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, inArray, isNotNull, max, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -316,8 +316,8 @@ export async function getTalentTerms(talentId: string): Promise<TermFrequency[]>
 }
 
 /**
- * One talent's growth-trend series for the desktop chart and the mobile sparkline
- * (UI_SPEC §3.3 / §3.6) — read from the single `talent_growth` row the nightly job UPSERTs.
+ * One talent's growth-trend series — the daily view totals the talent page turns into
+ * weekly gains (#386) — read from the single `talent_growth` row the nightly job UPSERTs.
  *
  * This used to derive the series per request from `video_stats_history`, which could not stay
  * bounded (#190): `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
@@ -824,6 +824,61 @@ export async function getTalentMomentVideos(
     durationMin: row.durationMin,
     tags: row.tags,
   }));
+}
+
+/** One of a talent's most-viewed videos. */
+export interface TopVideo {
+  /** YouTube video id. */
+  id: string;
+  title: string;
+  /** Views at the latest metrics sweep. */
+  viewCount: number;
+}
+
+/**
+ * A talent's most-viewed videos on their own channel (#386): hosted videos only,
+ * by their latest `video_stats` view count, most first. A video whose count was
+ * never read (or is hidden) is left out rather than ranked as 0. `id` breaks ties,
+ * so the order is stable.
+ *
+ * Bounded per talent: the host filter is served by `streams_host_id_idx` and the
+ * join by the `video_stats` primary key. Tagged like the other per-talent reads, plus
+ * `ANALYTICS_TAG` so it refreshes with the growth numbers after the nightly job.
+ */
+export async function getTalentTopVideos(talentId: string, limit: number): Promise<TopVideo[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG, talentTag(talentId));
+
+  const rows = await db
+    .select({ id: streams.id, title: streams.title, viewCount: videoStats.viewCount })
+    .from(streams)
+    .innerJoin(videoStats, eq(videoStats.videoId, streams.id))
+    .where(and(eq(streams.hostId, talentId), isNotNull(videoStats.viewCount)))
+    .orderBy(desc(videoStats.viewCount), asc(streams.id))
+    .limit(limit);
+
+  return rows.flatMap((row) =>
+    row.viewCount === null ? [] : [{ id: row.id, title: row.title, viewCount: row.viewCount }],
+  );
+}
+
+/**
+ * How far the import has reached: the newest `started_at` of any video, as ISO-8601,
+ * or null with no videos. The talent page says 「動画は{date}まで取り込み済み」 with it
+ * (#385), so a reader can tell "no videos yet" from "the import is behind".
+ *
+ * Site-wide on purpose: a talent who hasn't posted lately isn't behind. One
+ * aggregate row, so it costs one scan per cache window, and every talent page shares
+ * the entry. Tagged `STREAMS_TAG`, so an ingest refreshes it.
+ */
+export async function getLatestStreamDate(): Promise<string | null> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG);
+
+  const [row] = await db.select({ latest: max(streams.startedAt) }).from(streams);
+  return row?.latest ? row.latest.toISOString() : null;
 }
 
 /** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */
