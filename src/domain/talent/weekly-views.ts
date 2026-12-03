@@ -8,6 +8,8 @@
  *
  * - **Gaps.** A day with no point, or a point whose views are unknown, keeps the
  *   previous known total: no reading means no change we can see, never a drop.
+ *   The rollup gives every day the metrics sweep ran a point, even when no count
+ *   changed (#393), so a missing day means the sweep did not run that day.
  * - **Weeks with no record (#395).** When the total at a week's start or end is carried
  *   from a reading more than {@link STALE_DAYS} days older, the week's gain is unknown:
  *   whatever grew during the gap lands on the first week after it, which would look

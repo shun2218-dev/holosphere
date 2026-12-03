@@ -26,6 +26,25 @@
  *      Null when either endpoint is unknown, so gaps break the line rather than
  *      reading as a cliff to zero.
  *
+ * Two opt-in corrections for the per-talent rollup (#393), off unless their option
+ * is given (the music boards call this without them):
+ *
+ *   - **Late first reading** (`publishedAt`). A video read for the first time partway
+ *     through the series — ingested late, caught up, or cut short by the job's
+ *     per-video row cap — would otherwise add its whole lifetime count on that day,
+ *     which reads as a surge. With `publishedAt`, a video's first known count is also
+ *     used on the days *before* its first reading, back to the UTC day it was
+ *     published. So an old video adds nothing to the growth (its count is in the
+ *     total from the start), while a video published inside the series counts from
+ *     zero: it adds nothing before its publish day and its first count on that day,
+ *     because every view it has was gained after it went up. A video missing from
+ *     the map is treated as old.
+ *   - **Measured days** (`sweepDays`). The sweep writes history only when a count
+ *     changed, so a quiet catalogue has no rows on days it was measured. Each sweep
+ *     day from the talent's first reading on gets a point (every count carried
+ *     forward, which is what an unchanged count is). A day the sweep did not run
+ *     still gets no point, so the weekly bars still show it as 記録なし.
+ *
  * The series is framed **only against the talent's own history** — never compared
  * across talents (no-shaming guardrail, principle 1). Days are bucketed in **UTC**
  * for determinism (the sweep writes UTC `captured_at`); the velocity window is in
@@ -70,8 +89,14 @@ export interface GrowthSeries {
   velocityWindowDays: number;
   /** Days actually spanned (first → last point). */
   spanDays: number;
-  /** Full-precision latest `captured_at`, surfaced as "data as of …". */
+  /** Full-precision latest `captured_at` (the latest reading that changed a count). */
   latestCapturedAt: string | null;
+  /**
+   * When the talent's videos were last measured, changed or not: the later of the
+   * `measuredAt` option and {@link latestCapturedAt} (#393). Absent on rows the job
+   * wrote before #393; read it as `measuredAt ?? latestCapturedAt`.
+   */
+  measuredAt?: string | null;
 }
 
 export interface GrowthSeriesOptions {
@@ -81,6 +106,20 @@ export interface GrowthSeriesOptions {
   windowDays?: number;
   /** Hard cap on emitted points; evenly downsampled past it. Default 365. */
   maxPoints?: number;
+  /**
+   * Publish time (ISO-8601) of each video, by id. When given, a video's first known
+   * count is carried back to its publish day (see the module comment, #393). A video
+   * missing here, or with an unparseable time, is treated as published before the series.
+   */
+  publishedAt?: ReadonlyMap<string, string>;
+  /**
+   * UTC days (`YYYY-MM-DD`) on which the metrics sweep ran, whether or not any count
+   * changed (#393). Each one from the first reading on, up to the day of `measuredAt`
+   * when given, gets a point.
+   */
+  sweepDays?: Iterable<string>;
+  /** When the talent's videos were last measured (ISO-8601), e.g. `max(video_stats.fetched_at)`. */
+  measuredAt?: string | null;
 }
 
 const DEFAULT_VELOCITY_WINDOW_DAYS = 7;
@@ -99,11 +138,30 @@ const emptySeries = (velocityWindowDays: number): GrowthSeries => ({
   velocityWindowDays,
   spanDays: 0,
   latestCapturedAt: null,
+  measuredAt: null,
 });
 
 /** UTC day bucket of an ISO timestamp (`2024-03-04T17:00Z` → `2024-03-04`). */
 function dayOf(iso: string): string {
   return iso.slice(0, 10);
+}
+
+/**
+ * Whether the nightly job stores this series (#393): when it can draw a trend, and also when
+ * it can't yet but the talent's videos were measured, so the page can still say when. The
+ * gain stays empty with fewer than two points.
+ */
+export function shouldStoreGrowth(series: GrowthSeries): boolean {
+  return series.hasData || series.measuredAt != null;
+}
+
+/** The later of two ISO times; an unparseable or missing one loses. */
+function laterOf(a: string | null, b: string | null): string | null {
+  const ta = a === null ? NaN : Date.parse(a);
+  const tb = b === null ? NaN : Date.parse(b);
+  if (!Number.isFinite(ta)) return Number.isFinite(tb) ? b : null;
+  if (!Number.isFinite(tb)) return a;
+  return ta >= tb ? a : b;
 }
 
 /** Integer day number of a `YYYY-MM-DD` day (days since epoch), for date arithmetic. */
@@ -130,7 +188,9 @@ interface DayAgg {
  *
  * Accepts an empty array (the common case until the YouTube metrics sweep populates
  * `video_stats_history`) and a single lone reading — both yield `hasData: false` so
- * the component shows its encouraging empty state rather than a degenerate line.
+ * the component shows its encouraging empty state rather than a degenerate line. A lone
+ * reading followed by sweep days (`sweepDays`) does have data: it was measured again
+ * and did not change, which is a gain of 0.
  */
 export function buildGrowthSeries(
   samples: readonly GrowthSample[],
@@ -140,7 +200,13 @@ export function buildGrowthSeries(
   const windowDays = options.windowDays ?? DEFAULT_WINDOW_DAYS;
   const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
 
-  if (samples.length === 0) return emptySeries(velocityWindowDays);
+  if (samples.length === 0) {
+    return {
+      ...emptySeries(velocityWindowDays),
+      measuredAt: laterOf(options.measuredAt ?? null, null),
+    };
+  }
+  const publishedAt = options.publishedAt;
 
   // 1. Per (video, day): keep the latest sweep of that day. Track the global latest
   //    capture time for provenance.
@@ -168,13 +234,46 @@ export function buildGrowthSeries(
 
   // 2. Per video: a day-ascending list of records. 3. The global day axis.
   const videoRecords: DayRecord[][] = [];
+  // With `publishedAt` (#393): each video's first known counts, and the first day they
+  // stand for — its publish day, or '' (every day) for a video treated as old.
+  const firstKnown: {
+    view: number | null;
+    like: number | null;
+    comment: number | null;
+  }[] = [];
+  const backFrom: string[] = [];
   const allDays = new Set<string>();
-  for (const days of perVideo.values()) {
+  for (const [videoId, days] of perVideo) {
     const records = [...days.values()]
       .map(({ day, view, like, comment }) => ({ day, view, like, comment }))
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     videoRecords.push(records);
     for (const r of records) allDays.add(r.day);
+    firstKnown.push({
+      view: records.find((r) => r.view != null)?.view ?? null,
+      like: records.find((r) => r.like != null)?.like ?? null,
+      comment: records.find((r) => r.comment != null)?.comment ?? null,
+    });
+    const published = publishedAt?.get(videoId);
+    backFrom.push(
+      published !== undefined && Number.isFinite(Date.parse(published))
+        ? new Date(published).toISOString().slice(0, 10)
+        : '',
+    );
+  }
+  // Days the sweep measured without changing any of this talent's counts (#393): from
+  // the first reading on, they are days with a reading too. Not after the day their
+  // videos were last measured: a sweep still running (or stopped) may not have read
+  // them yet, and a flat point there would hide that day's gain.
+  const firstDay = [...allDays].sort()[0];
+  const measuredDay =
+    options.measuredAt != null && Number.isFinite(Date.parse(options.measuredAt))
+      ? new Date(options.measuredAt).toISOString().slice(0, 10)
+      : null;
+  for (const day of options.sweepDays ?? []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < firstDay) continue;
+    if (measuredDay !== null && day > measuredDay) continue;
+    allDays.add(day);
   }
   const sortedDays = [...allDays].sort();
 
@@ -187,7 +286,6 @@ export function buildGrowthSeries(
     view: null as number | null,
     like: null as number | null,
     comment: null as number | null,
-    seen: false,
   }));
 
   const aggregated: DayAgg[] = [];
@@ -199,18 +297,23 @@ export function buildGrowthSeries(
         if (r.view != null) lastKnown[v].view = r.view;
         if (r.like != null) lastKnown[v].like = r.like;
         if (r.comment != null) lastKnown[v].comment = r.comment;
-        lastKnown[v].seen = true;
         pointer[v] += 1;
       }
     }
     let views: number | null = null;
     let likes: number | null = null;
     let comments: number | null = null;
-    for (const lk of lastKnown) {
-      if (!lk.seen) continue;
-      if (lk.view != null) views = (views ?? 0) + lk.view;
-      if (lk.like != null) likes = (likes ?? 0) + lk.like;
-      if (lk.comment != null) comments = (comments ?? 0) + lk.comment;
+    for (let v = 0; v < lastKnown.length; v += 1) {
+      const lk = lastKnown[v];
+      // Before a count is first known, use the first known count back to the publish
+      // day (only with `publishedAt`, #393), so a late first reading is no jump.
+      const back = publishedAt !== undefined && day >= backFrom[v] ? firstKnown[v] : null;
+      const view = lk.view ?? back?.view ?? null;
+      const like = lk.like ?? back?.like ?? null;
+      const comment = lk.comment ?? back?.comment ?? null;
+      if (view != null) views = (views ?? 0) + view;
+      if (like != null) likes = (likes ?? 0) + like;
+      if (comment != null) comments = (comments ?? 0) + comment;
     }
     aggregated.push({ day, views, likes, comments });
   }
@@ -267,5 +370,6 @@ export function buildGrowthSeries(
     velocityWindowDays,
     spanDays: dayIndex(last.date) - dayIndex(first.date),
     latestCapturedAt: latestCapturedAt || null,
+    measuredAt: laterOf(options.measuredAt ?? null, latestCapturedAt || null),
   };
 }

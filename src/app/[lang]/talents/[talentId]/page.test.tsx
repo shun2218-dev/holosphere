@@ -18,6 +18,8 @@ const data = vi.hoisted(() => ({
   streams: [] as Stream[],
   milestones: [] as TalentMilestone[],
   momentVideos: [] as MomentVideo[],
+  /** When the sweep last measured their videos; null for a rollup written before #393. */
+  measuredAt: null as string | null,
 }));
 
 // No videos unless a test adds some: only the top of the page and the empty state.
@@ -37,6 +39,7 @@ vi.mock('@/db/queries', async () => {
     getTalentGrowth: async () => ({
       ...mappers.toTalentGrowth(null),
       latestCapturedAt: '2026-12-02T03:00:00Z',
+      measuredAt: data.measuredAt,
     }),
     getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
     getTalentReplay: async () => mappers.toTalentReplay(null),
@@ -58,6 +61,7 @@ afterEach(() => {
   data.streams = [];
   data.milestones = [];
   data.momentVideos = [];
+  data.measuredAt = null;
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -189,6 +193,28 @@ it('gives a talent with videos the table of contents, the summary and the number
   // The old boxes and the calendar are gone.
   expect(html).not.toContain('data-testid="stat-');
   expect(html).not.toContain('data-testid="talent-empty"');
+});
+
+it('dates the views by when the sweep last measured them, not by the last change (#393)', async () => {
+  const host = 'hoshimachi-suisei';
+  data.streams = [
+    {
+      id: 'v1',
+      title: 'Minecraft',
+      hostId: host,
+      participantIds: [host],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 120,
+      kind: 'solo',
+      tags: ['Minecraft'],
+    },
+  ];
+  // Nothing changed after 2 December, but the sweep measured them on 3 December (Japan).
+  data.measuredAt = '2026-12-03T00:10:00Z';
+  const html = await htmlOf('ja', host);
+
+  expect(html).toContain('再生数は2026年12月3日に更新');
+  expect(html).not.toContain('再生数は2026年12月2日に更新');
 });
 
 it("gives someone who has only appeared in others' streams the normal page, not the empty state", async () => {
