@@ -85,8 +85,11 @@ These are always shown **in the context of an owner** and never get their own UR
 | **Generation / unit** | Branch | A sub-grouping used for ordering and labels, not a destination. |
 | **Milestone** | Talent | The Trophy Case entries; shareable via OG image, not via a page. |
 | **Anniversary** | Song, Talent | A computed badge on an existing view. |
-| **Collaboration** | Talent × Talent | A *relationship*, not a thing. It is rendered as an edge on a Talent-collection view (the orbit) and as a list on a Talent's single view. It never gets its own URL. |
+| **Collaboration** | Talent × Talent | A *relationship*, not a thing. It is rendered as an edge on a Talent-collection view (the orbit) and as a list on a Talent's single view. Since v1.24.0 (#400, owner decision 2026-12-03) a pair also has one subordinate view, `/talents/[a]/with/[b]`: the list of streams both were in, reached only from the talent page's collaborators section. It is a filtered list of Streams under a Talent, not a Collaboration object: no ranking of pairs, no pair index, and only pairs that share streams are linked. |
 
+> The pair page (#400) doesn't change this: it is a view of Streams filtered by two
+> Talents, linked from one Talent's page, with a canonical URL per pair.
+>
 > **Why Collaboration is not first-class.** It has no stable identity a visitor would name
 > or bookmark ("Pekora × Marine" is a pair, not an entity with a history page). Modelling it
 > as a first-class object would create an unbounded URL space (n² pairs) for content that is

@@ -196,6 +196,28 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
     ]);
   });
 
+  it("keeps the gain between an old video's first two readings on its first day", () => {
+    // v2 (old) is first read on day 5 at 06:00 with 10,000 views and at 18:00 with 10,600.
+    // The day keeps the evening reading, but the days before stand for the morning one,
+    // so the 600 views gained that day count.
+    const samples = [
+      ...dailySamples('v1', START, 8, (d) => 1_000 + d * 10),
+      s('v2', `${dayAfter(START, 5)}T06:00:00Z`, 10_000),
+      s('v2', `${dayAfter(START, 5)}T18:00:00Z`, 10_600),
+      s('v2', `${dayAfter(START, 6)}T18:00:00Z`, 10_700),
+      s('v2', `${dayAfter(START, 7)}T18:00:00Z`, 10_800),
+    ];
+    const series = buildGrowthSeries(samples, {
+      publishedAt: new Map([
+        ['v1', START],
+        ['v2', '2023-05-01T12:00:00Z'],
+      ]),
+    });
+    const views = series.points.map((p) => p.views);
+    const steps = views.slice(1).map((v, i) => (v ?? 0) - (views[i] ?? 0));
+    expect(steps).toEqual([10, 10, 10, 10, 610, 110, 110]);
+  });
+
   it('still jumps without publish times (the music boards keep the old behaviour)', () => {
     const samples = [
       ...dailySamples('v1', START, 10, (d) => 10_000 + d * 100),
@@ -329,9 +351,10 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
     expect(buildViewGains(series.points)?.total).toBe(9_900);
 
     // The cap alone (the old query) kept v2 only from day 101: its first kept reading was
-    // carried back over days 60–100, and 41 days of its gain were lost.
+    // carried back over days 60–100, and 41 days of its gain were lost. (Day 101's own
+    // gain after its first kept reading, 00:00 → 18:00, still counts: +75.)
     const capped = buildGrowthSeries([...v1, ...v2All.slice(-200)], { publishedAt });
-    expect(capped.viewsGained).toBe(90 * 10 + 49 * 100);
+    expect(capped.viewsGained).toBe(90 * 10 + 49 * 100 + 75);
   });
 });
 
@@ -459,6 +482,8 @@ describe('buildGrowthSeries — measured days (#393)', () => {
       measuredAt: '2026-12-02T00:05:00Z',
     });
     expect(one.hasData).toBe(false);
+    // One total says nothing about growth: no gain, not 0.
+    expect(one.viewsGained).toBeNull();
     expect(one.measuredAt).toBe('2026-12-02T00:05:00Z');
     expect(shouldStoreGrowth(one)).toBe(true);
     // The gain stays empty.
