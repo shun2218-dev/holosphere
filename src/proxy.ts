@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { isCanonicalPair } from '@/domain/talent/talent-pair';
+import { talentPairPath } from '@/domain/talent/talent-url';
 import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from '@/i18n/config';
 import { isStorybookAuthorized, STORYBOOK_BASIC_AUTH_REALM } from '@/security/storybook-auth';
 
@@ -28,6 +30,18 @@ const LOCALE_COOKIE = 'NEXT_LOCALE';
  * exactly as it arrived.
  */
 const LEGACY_TALENT_MUSIC = /^\/([a-z]{2})\/music\/talents\/([^/]+)\/?$/;
+
+/** `/{lang}/talents/{id}/with/{id}` — two talents' page (#400), either way round. */
+const SWAPPED_PAIR = /^\/([a-z]{2})\/talents\/([^/]+)\/with\/([^/]+)\/?$/;
+
+/** A path segment as the id it names; null when it can't be decoded. */
+function decodeSegment(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Pick the best supported locale from an `Accept-Language` header. A tiny
@@ -99,6 +113,20 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname = `/${lang}/talents/${talentId}/music`;
     // Search params ride along on `nextUrl`, so a shared filtered view survives.
     return NextResponse.redirect(request.nextUrl, 308);
+  }
+
+  // 2b. A pair's page with the ids the other way round (#400). Same reason as above:
+  //    the segments are dynamic, so only the proxy can make the 308 a real one. The
+  //    order needs no database (`canonicalPair`), so it is decided here.
+  const swappedPair = SWAPPED_PAIR.exec(pathname);
+  if (swappedPair) {
+    const [, lang, rawFirst, rawSecond] = swappedPair;
+    const first = decodeSegment(rawFirst);
+    const second = decodeSegment(rawSecond);
+    if (first !== null && second !== null && first !== second && !isCanonicalPair(first, second)) {
+      request.nextUrl.pathname = talentPairPath(lang, first, second);
+      return NextResponse.redirect(request.nextUrl, 308);
+    }
   }
 
   // 3. Locale routing. Already locale-prefixed (`/en`, `/ja/talents`, …)? Pass through.

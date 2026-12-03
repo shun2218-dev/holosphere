@@ -15,7 +15,9 @@
     "talentMusicTitle": "{name} — 楽曲",
     "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。",
     "talentsTitle": "タレント",
-    "talentsDescription": "HoloSphereが追跡しているホロライブの全タレントを一覧。支部で絞り込み、名前で検索して、アナリティクスや楽曲のページへ。"
+    "talentsDescription": "HoloSphereが追跡しているホロライブの全タレントを一覧。支部で絞り込み、名前で検索して、アナリティクスや楽曲のページへ。",
+    "talentPairTitle": "{first}と{second}",
+    "talentPairDescription": "{first}と{second}が一緒に出た配信の一覧。新しい順に、どちらの配信かで絞り込めます。"
   },
   "nav": {
     "home": "HoloSphere ホーム",
@@ -352,7 +354,9 @@
       "sub": "同じ配信に出ていた回数です。",
       "countOne": "{count}回",
       "countOther": "{count}回",
-      "separator": "・"
+      "separator": "・",
+      "subPhone": "同じ配信に出ていた回数。押すと2人の配信の一覧へ",
+      "pairLink": "2人の配信を見る"
     },
     "debuted": "{date}デビュー",
     "penlight": {
@@ -410,6 +414,31 @@
         "other": "その他"
       },
       "activityLink": "全員の配信の推移を見る"
+    },
+    "pair": {
+      "and": "と",
+      "countLabel": "同じ配信に出ていた回数",
+      "countUnit": "回",
+      "period": "{from}から{to}まで。",
+      "periodOne": "{month}。",
+      "imported": "動画は{date}まで取り込み済みです。",
+      "noteJoin": "",
+      "yearsHeading": "年ごとの本数",
+      "yearCount": "{year}年 {count}本",
+      "listHeading": "2人が出た配信",
+      "filterAria": "どちらの配信かで絞る",
+      "filterAll": "すべて",
+      "filterHost": "{name}の配信",
+      "filterOthers": "ほかの人の配信",
+      "hostOf": "{name}の配信",
+      "hostOthers": "ほかの人の配信",
+      "separator": "・",
+      "more": "もっと見る（{count}本）",
+      "previous": "前の{count}本",
+      "range": "{from}〜{to}本目（{total}本中）",
+      "newTab": "（新しいタブで開きます）",
+      "emptyHeading": "2人が一緒に出た配信はまだありません",
+      "emptyLink": "{name}のページへ"
     }
   },
   "talents": {
