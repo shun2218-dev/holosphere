@@ -25,7 +25,12 @@ const meta = {
       </div>
     ),
   ],
-  args: { entries: ENTRIES, labels: ja.activity.airtime, locale: 'ja' },
+  args: {
+    entries: ENTRIES,
+    sortNames: new Map(HOLOLIVE_DATASET.talents.map((talent) => [talent.id, talent.name])),
+    labels: ja.activity.airtime,
+    locale: 'ja',
+  },
 } satisfies Meta<typeof AirtimeLeaderboard>;
 
 export default meta;
@@ -43,8 +48,11 @@ export const Closed: Story = {
 export const Opened: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByText(ja.activity.airtime.summary));
-    await expect(canvas.getByTestId('airtime-leaderboard')).toHaveAttribute('open');
+    const details = canvas.getByTestId('airtime-leaderboard');
+    const summary = details.querySelector('summary');
+    if (!summary) throw new Error('no summary');
+    await userEvent.click(summary);
+    await expect(details).toHaveAttribute('open');
     await expect(canvas.getByRole('heading', { name: 'JP' })).toBeVisible();
   },
 };

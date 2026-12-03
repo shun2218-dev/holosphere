@@ -122,15 +122,25 @@ export interface AirtimeBranch {
 
 /**
  * Group airtime by branch, in the order of `BRANCHES`, with each branch's talents in
- * name order for `locale`. A branch with nobody in it is left out. Nothing here is a
- * ranking: the numbers are only shown next to each name.
+ * name order. A branch with nobody in it is left out. Nothing here is a ranking: the
+ * numbers are only shown next to each name.
+ *
+ * `sortNames` gives the name to order by, by talent id: the romanized names, because a
+ * Japanese collator orders kanji by code point, not by how they are read
+ * (「角巻わため」 would come before 「大神ミオ」 for no visible reason). Without one, the
+ * shown name is used.
  */
-export function airtimeByBranch(entries: readonly AirtimeEntry[], locale: string): AirtimeBranch[] {
-  const collator = new Intl.Collator(locale);
+export function airtimeByBranch(
+  entries: readonly AirtimeEntry[],
+  locale: string,
+  sortNames?: ReadonlyMap<string, string>,
+): AirtimeBranch[] {
+  const collator = new Intl.Collator(sortNames ? 'en' : locale);
+  const key = (entry: AirtimeEntry) => sortNames?.get(entry.talentId) ?? entry.name;
   return BRANCHES.flatMap((branch) => {
     const members = entries
       .filter((entry) => GENERATION_BRANCH[entry.generation] === branch)
-      .sort((a, b) => collator.compare(a.name, b.name) || a.talentId.localeCompare(b.talentId));
+      .sort((a, b) => collator.compare(key(a), key(b)) || a.talentId.localeCompare(b.talentId));
     return members.length > 0 ? [{ branch, entries: members }] : [];
   });
 }

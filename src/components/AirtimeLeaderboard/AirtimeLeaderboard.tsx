@@ -16,6 +16,8 @@ export type AirtimeLeaderboardLabels = Dictionary['activity']['airtime'];
 export interface AirtimeLeaderboardProps {
   /** Each talent's hosted totals, from the nightly rollup. Any order. */
   entries: readonly AirtimeEntry[];
+  /** The romanized name of each talent, by id, to order by (see `airtimeByBranch`). */
+  sortNames?: ReadonlyMap<string, string>;
   labels: AirtimeLeaderboardLabels;
   locale: Locale;
   className?: string;
@@ -29,11 +31,12 @@ export interface AirtimeLeaderboardProps {
  */
 export function AirtimeLeaderboard({
   entries,
+  sortNames,
   labels,
   locale,
   className,
 }: AirtimeLeaderboardProps) {
-  const groups = airtimeByBranch(entries, locale);
+  const groups = airtimeByBranch(entries, locale, sortNames);
   const number = new Intl.NumberFormat(locale);
   const streams = (count: number) =>
     count === 1

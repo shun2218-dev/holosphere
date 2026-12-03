@@ -160,6 +160,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
       <AirtimeLeaderboard
         className={SECTION}
         entries={airtimeLeaderboardFromTotals(talents, airtime.entries)}
+        sortNames={new Map(roster.map((talent) => [talent.id, talent.name]))}
         labels={t.airtime}
         locale={locale}
       />

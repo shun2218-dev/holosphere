@@ -105,6 +105,18 @@ describe('airtimeByBranch', () => {
     expect(groups[0].entries.map((e) => e.talentId)).toEqual(['miko', 'suisei']);
   });
 
+  it('orders by the romanized names when given, so kanji follow their reading', () => {
+    const groups = airtimeByBranch(
+      [entry('watame', '角巻わため', 'gen4', 1), entry('mio', '大神ミオ', 'gamers', 1)],
+      'ja',
+      new Map([
+        ['watame', 'Tsunomaki Watame'],
+        ['mio', 'Ookami Mio'],
+      ]),
+    );
+    expect(groups[0].entries.map((e) => e.talentId)).toEqual(['mio', 'watame']);
+  });
+
   it('leaves out a branch with nobody in it', () => {
     const groups = airtimeByBranch([entry('miko', 'さくらみこ', 'gen0', 1)], 'ja');
     expect(groups.map((group) => group.branch)).toEqual(['JP']);
