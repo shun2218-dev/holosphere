@@ -315,6 +315,18 @@ function PairList({
     rowHost === 'others'
       ? labels.hostOthers
       : fillTemplate(labels.hostOf, { name: rowHost === 'first' ? first.name : second.name });
+  /**
+   * Whose stream it is, in their name's colour (`pairNameColors`, readable on the whole
+   * gradient). Someone else's is muted, like the date. No colour of their own: the
+   * site's text colour.
+   */
+  const hostStyle = (rowHost: PairHost) => {
+    if (rowHost === 'others') return { className: undefined, style: undefined };
+    const nameColor = (rowHost === 'first' ? first : second).nameColor;
+    return nameColor
+      ? { className: undefined, style: { color: nameColor } }
+      : { className: 'text-ink', style: undefined };
+  };
   const shownFrom = (page - 1) * PAIR_PAGE_SIZE + 1;
   const shownTo = shownFrom + rows.length - 1;
   const remaining = Math.max(0, filteredCount - shownTo);
@@ -401,7 +413,9 @@ function PairList({
                 <span className="text-muted text-xs lg:text-[13px]">
                   <time dateTime={row.startedAt}>{day.format(new Date(row.startedAt))}</time>
                   {labels.separator}
-                  <span className="text-accent">{hostLabel(row.host)}</span>
+                  <span {...hostStyle(row.host)} data-testid={`pair-row-host-${row.id}`}>
+                    {hostLabel(row.host)}
+                  </span>
                 </span>
                 <a
                   href={`https://www.youtube.com/watch?v=${encodeURIComponent(row.id)}`}

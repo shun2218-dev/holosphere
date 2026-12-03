@@ -329,6 +329,13 @@ export const FromThePartnersPage: Story = {
       'href',
       '/ja/talents/miko/with/hoshimachi-suisei?page=2#pair-list',
     );
+    // Whose stream it is, in their own name's colour, not in the first one's.
+    await expect(canvas.getByTestId('pair-row-host-qz2vIm2XK5A')).toHaveStyle({
+      color: MIKO_SUISEI.second.nameColor ?? '',
+    });
+    await expect(canvas.getByTestId('pair-row-host-5A_RqpENxvg')).toHaveStyle({
+      color: MIKO_SUISEI.first.nameColor ?? '',
+    });
   },
 };
 
