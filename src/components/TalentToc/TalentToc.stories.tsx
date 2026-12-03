@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_SECTIONS, talentTocItems } from '@/domain/talent/talent-frame';
@@ -92,6 +93,114 @@ export const ScrollPaddingOnAPc: Story = {
     const nav = within(canvasElement).getByTestId('talent-toc');
     await expect(nav.getBoundingClientRect().height).toBeLessThan(50);
     await keepsTargetsClear(nav);
+  },
+};
+
+/** A computed colour's alpha: `oklab(… / 0.9)`, `rgba(…, 0.9)`, or 1 when it has none. */
+const alphaOf = (color: string) => {
+  const slash = color.match(/\/\s*([\d.]+)\s*\)$/);
+  if (slash) return Number(slash[1]);
+  const rgba = color.match(/^rgba\(.*,\s*([\d.]+)\)$/);
+  if (rgba) return Number(rgba[1]);
+  return color === 'transparent' ? 0 : 1;
+};
+
+/**
+ * The widest of a computed `box-shadow`'s layers (`<colour> 0px 0px 0px <spread>px`).
+ * Tailwind lays empty ring and inset layers in front of the one we set.
+ */
+const parseShadow = (computed: string) => {
+  const layers = computed.split(/,(?![^(]*\))/).map(parseLayer);
+  return layers.reduce((a, b) => (b.spread > a.spread ? b : a));
+};
+
+const parseLayer = (shadow: string) => {
+  const lengths = shadow.match(/-?[\d.]+px/g) ?? [];
+  const at = shadow.search(/\s-?[\d.]+px/);
+  return {
+    color: at > 0 ? shadow.slice(0, at).trim() : '',
+    spread: Number.parseFloat(lengths[3] ?? '0'),
+  };
+};
+
+/** A computed `inset(…)` clip's lengths in px (`vmax` worked out against the window). */
+const clipInsets = (clip: string) => {
+  const vmax = Math.max(window.innerWidth, window.innerHeight) / 100;
+  return (clip.match(/inset\((.*)\)/)?.[1] ?? '').split(/\s+/).map((length) => {
+    const value = Number.parseFloat(length);
+    return length.endsWith('vmax') ? value * vmax : value;
+  });
+};
+
+/**
+ * Over the backdrop's artwork, as at the top of a talent page. On a screen wider than
+ * the page (1440px and up) the band runs to both edges of the window, so its ends
+ * aren't seen as square corners, and it is a touch see-through, so it veils the art
+ * rather than cutting a solid strip across it. Still no sideways scrolling.
+ */
+export const OverTheBackdrop: Story = {
+  decorators: [
+    (Story) => (
+      <>
+        <Backdrop art={[{ videoId: 'UpEPkPg8YP4', vertical: false }]} tone="faint" />
+        <div className="h-48" />
+        <Story />
+      </>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    const rect = nav.getBoundingClientRect();
+    const band = getComputedStyle(nav, '::before');
+
+    // The band's colour: there, and a touch see-through.
+    const alpha = alphaOf(band.backgroundColor);
+    await expect(alpha).toBeGreaterThan(0.5);
+    await expect(alpha).toBeLessThan(1);
+
+    // The shadow is the same colour, and spreads far enough to reach the window's left
+    // and right edges (a shadow can't be hit-tested, so this checks the geometry).
+    const { color, spread } = parseShadow(band.boxShadow);
+    await expect(color).toBe(band.backgroundColor);
+    await expect(rect.left - spread).toBeLessThanOrEqual(0);
+    await expect(rect.right + spread).toBeGreaterThanOrEqual(window.innerWidth);
+    // The clip lets it out sideways just as far, and not up or down.
+    const [vertical, horizontal = vertical] = clipInsets(band.clipPath);
+    await expect(vertical).toBe(0);
+    await expect(rect.left + horizontal).toBeLessThanOrEqual(0);
+    await expect(rect.right - horizontal).toBeGreaterThanOrEqual(window.innerWidth);
+
+    // Only the band is clipped, never the links.
+    await expect(getComputedStyle(nav).clipPath).toBe('none');
+    const root = document.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The same on a phone: the band already spans the screen, and nothing scrolls sideways. */
+export const OverTheBackdropOnAPhone: Story = {
+  ...OverTheBackdrop,
+  globals: { viewport: { value: 'mobile2' } },
+};
+
+/** The first link reached with the keyboard: its focus ring shows whole, top included. */
+export const FocusedFirstLink: Story = {
+  decorators: OverTheBackdrop.decorators,
+  play: async ({ canvasElement }) => {
+    const first = within(canvasElement).getAllByRole('link')[0];
+    await userEvent.tab();
+    await expect(first).toHaveFocus();
+    await expect(getComputedStyle(first).outlineStyle).toBe('solid');
+    // Nothing on the table of contents itself clips it.
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    await expect(getComputedStyle(nav).clipPath).toBe('none');
+    await expect(getComputedStyle(nav).overflow).toBe('visible');
+    // And with the bar stuck at the very top of the window, the ring's top edge still
+    // fits inside it, not above the window.
+    const ring = Number.parseFloat(getComputedStyle(first).outlineWidth);
+    await expect(
+      first.getBoundingClientRect().top - nav.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(ring);
   },
 };
 
