@@ -108,4 +108,18 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByTestId('talent-mate-suzuna-tsuzuri')).toBeVisible();
     await expect(page.getByTestId('talent-mate-hyakuto-kyoko')).toHaveCount(0);
   });
+
+  test('the generation is 「3期生」 in Japanese and "Gen 3" in English (#399)', async ({
+    page,
+  }) => {
+    await page.goto('/ja/talents/pekora');
+    const hero = page.getByTestId('talent-hero');
+    await expect(hero).toContainText('3期生');
+    // The hero and the collaborators: video titles may say anything.
+    await expect(hero).not.toContainText(/\bGen \d|Gamers/);
+    await expect(page.locator('section#collab')).not.toContainText(/\bGen \d|Gamers/);
+
+    await page.goto('/en/talents/pekora');
+    await expect(page.getByTestId('talent-hero')).toContainText('Gen 3');
+  });
 });

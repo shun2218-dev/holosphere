@@ -20,7 +20,7 @@ vi.mock('next/image', () => ({
 const collab = (id: string, sharedStreams: number, extra: Partial<TalentCollab> = {}) => ({
   id,
   name: id.toUpperCase(),
-  generation: 'Gen 0',
+  generation: '0期生',
   color: '#FF9CB4',
   sharedStreams,
   picture: { videoId: `v-${id}`, crop: { x: 100, y: 0, width: 300, squareY: 40 } },
@@ -50,7 +50,7 @@ describe('<TalentCollabs />', () => {
       />,
     );
     const tile = screen.getByTestId('collaborator-miko');
-    expect(tile).toHaveTextContent('MIKOGen 0・640回');
+    expect(tile).toHaveTextContent('MIKO0期生・640回');
     expect(within(tile).getByText('MIKO')).toHaveStyle({
       color: talentNameColor('#FF9CB4') as string,
     });

@@ -22,7 +22,7 @@ const meta = {
   args: {
     name: 'さくらみこ',
     branch: { label: 'JP', href: '/ja/branches/jp' },
-    generation: 'Gen 0',
+    generation: '0期生',
     separator: '、',
     debut: '2018年8月1日デビュー',
     penlight: '公式ペンライト: ライトピンク（hololive\u00a07th\u00a0fes.）',
@@ -117,7 +117,7 @@ export const NoPenlight: Story = {
 export const OlderFes: Story = {
   args: {
     name: '湊あくあ',
-    generation: 'Gen 2',
+    generation: '2期生',
     debut: '2018年8月8日デビュー',
     penlight: '公式ペンライト: ライトピンク（hololive\u00a05th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },

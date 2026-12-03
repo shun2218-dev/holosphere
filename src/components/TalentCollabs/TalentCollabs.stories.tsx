@@ -67,7 +67,7 @@ export const Populated: Story = {
     const tiles = within(canvas.getByTestId('collab-tiles')).getAllByRole('link');
     await expect(tiles).toHaveLength(8);
     await expect(tiles[0]).toHaveAttribute('href', talentPath('ja', 'miko'));
-    await expect(tiles[0]).toHaveTextContent('さくらみこGen 0・640回');
+    await expect(tiles[0]).toHaveTextContent('さくらみこ0期生・640回');
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
       'よく一緒に配信するタレント',
     );
@@ -102,7 +102,7 @@ export const OneWithoutAPicture: Story = {
       within(canvasElement).getAllByTestId('talent-avatar-colour').length,
     ).toBeGreaterThan(0);
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
-      'Gen 0・1回',
+      '0期生・1回',
     );
   },
 };

@@ -84,9 +84,24 @@ export const GENERATION_LABELS: Record<GenerationId, string> = {
   id_gen3: 'ID Gen 3',
 };
 
-/** Only the labels that are different in Japanese, as on the official sites. */
+/**
+ * Only the labels that are different in Japanese (#399). Numbered generations are
+ * written 「0期生」, and hololive Indonesia's keep `ID` so they can't be taken for
+ * the JP ones. holoX, ReGLOSS, FLOW GLOW and the EN units are written in Latin
+ * letters on the official Japanese site too, so they aren't here.
+ */
 export const GENERATION_LABELS_JA: Partial<Record<GenerationId, string>> = {
+  gen0: '0期生',
+  gen1: '1期生',
+  gen2: '2期生',
+  gamers: 'ゲーマーズ',
+  gen3: '3期生',
+  gen4: '4期生',
+  gen5: '5期生',
   asobimawaritai: 'アソビ★まわり隊！',
+  id_gen1: 'ID 1期生',
+  id_gen2: 'ID 2期生',
+  id_gen3: 'ID 3期生',
 };
 
 /** Which branch each generation/unit belongs to. */
