@@ -30,20 +30,19 @@ test.describe('Talent Detail — Persona A components (#77)', () => {
     ).toBeVisible();
   });
 
-  test('renders the desktop Growth & trends section (empty state until history exists)', async ({
-    page,
-  }) => {
-    // Desktop Chrome (1280px) ≥ the `lg` breakpoint, so the desktop-only growth
-    // section is visible. `video_stats_history` is empty in CI, so it shows the
-    // encouraging empty state rather than the Recharts chart — and crucially the
-    // chart library is never fetched on this path (loader is desktop+data gated).
+  test('renders the views section (no number until there is view history)', async ({ page }) => {
+    // `video_stats_history` is empty in CI, so the section explains that there is not
+    // enough history yet instead of showing a number and weekly bars (#386).
     await page.goto('/en/analytics');
     const link = page.getByTestId(/^leaderboard-link-/).first();
     await expect(link).toBeVisible();
     await link.click();
 
     await expect(page).toHaveURL(/\/talents\/.+/);
-    await expect(page.getByTestId('growth-trend')).toBeVisible();
-    await expect(page.getByTestId('growth-trend-empty')).toBeVisible();
+    const views = page.locator('section#views');
+    await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
+    await expect(
+      views.getByTestId('talent-views-total').or(views.getByTestId('talent-views-empty')),
+    ).toBeVisible();
   });
 });

@@ -7,14 +7,13 @@ import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
 import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
-import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
-import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TalentDirection } from '@/components/TalentDirection/TalentDirection';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { TalentViews } from '@/components/TalentViews/TalentViews';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -33,14 +32,15 @@ import {
   getTalentReplay,
   getTalents,
   getTalentTerms,
+  getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
-import { buildDevotionTrend } from '@/domain/talent/devotion';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { buildViewGains } from '@/domain/talent/weekly-views';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
 import { BRANCH_LABELS } from '@/domain/types';
 import { isShorts } from '@/domain/video/music';
@@ -216,29 +216,14 @@ async function WordCloudContent({ talentId, dict }: { talentId: string; dict: Di
   return <WordCloud layout={buildWordCloudLayout(terms)} labels={dict.wordCloud} />;
 }
 
-async function GrowthContent({
-  talentId,
-  dict,
-  locale,
-}: {
-  talentId: string;
-  dict: Dictionary;
-  locale: Locale;
-}) {
-  const growth = await getTalentGrowth(talentId);
-  return (
-    <>
-      <div className="lg:hidden">
-        <GrowthSparkline series={growth} labels={dict.growthChart} locale={locale} />
-      </div>
-      <div className="hidden lg:block">
-        <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
-      </div>
-    </>
-  );
-}
+/** How many of their top videos the 再生数 section lists. */
+const TOP_VIDEOS = 5;
 
-async function DevotionMeterContent({
+/**
+ * The 再生数 section (#386): the weekly view gains come from the cached growth
+ * series, the list from a bounded read of their own videos.
+ */
+async function ViewsContent({
   talentId,
   dict,
   locale,
@@ -247,24 +232,17 @@ async function DevotionMeterContent({
   dict: Dictionary;
   locale: Locale;
 }) {
-  const [devotion, growth] = await Promise.all([
-    getDevotionIndex(talentId),
+  const [growth, topVideos] = await Promise.all([
     getTalentGrowth(talentId),
+    getTalentTopVideos(talentId, TOP_VIDEOS),
   ]);
-  // Devotion trend reuses the already-loaded growth series (no extra history read):
-  // combined likes-and-comments density per day, derived on the server, null-safe.
-  const devotionTrend = buildDevotionTrend(growth);
   return (
-    <DevotionMeter
-      warmth={devotion.warmth}
-      conversation={devotion.conversation}
-      warmthSampleSize={devotion.warmthSampleSize}
-      conversationSampleSize={devotion.conversationSampleSize}
-      videoCount={devotion.videoCount}
-      trend={devotionTrend}
-      computedAt={devotion.computedAt}
-      labels={dict.devotion}
+    <TalentViews
+      gains={buildViewGains(growth.points)}
+      videoCount={growth.videoCount}
+      topVideos={topVideos}
       locale={locale}
+      labels={dict.talent.views}
     />
   );
 }
@@ -628,36 +606,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               />
             </DashboardCard>
 
-            {/* Growth & trends — the same scoped `getTalentGrowth` series, rendered two
-              ways by viewport. Below `lg`: the lightweight pure-SVG sparkline (§3.3),
-              zero chart JS for Persona A's phone. At `lg`+: the rich Recharts chart
-              (§3.6), whose loader `matchMedia`-gates the chunk so it's never fetched
-              on mobile (the load-bearing half of the bundle guardrail). */}
-            <DashboardCard
-              padding="sm"
-              className="lg:col-span-2"
-              heading={t.growthHeading}
-              sub={fillTemplate(t.growthSub, { name: talent.name })}
-            >
+            {/* 再生数 (#386): views gained lately, week by week, and the most-viewed videos. */}
+            <section id="views" aria-labelledby="views-heading" className="lg:col-span-2">
               <Suspense fallback={<CardSkeleton />}>
-                <GrowthContent talentId={talentId} dict={dict} locale={locale} />
+                <ViewsContent talentId={talentId} dict={dict} locale={locale} />
               </Suspense>
-            </DashboardCard>
-
-            {/* Devotion Index (#112) — engagement *density* (likes/views + comments/views),
-              the same scoped data rendered twice: the per-talent aggregate meter with the
-              historical trend, and (when one qualifies) the most-loved single upload. Both
-              null-safe — a hidden count omits its texture, never a fabricated 0%. */}
-            <DashboardCard
-              padding="sm"
-              className="lg:col-span-2"
-              heading={t.devotionHeading}
-              sub={fillTemplate(t.devotionSub, { name: talent.name })}
-            >
-              <Suspense fallback={<CardSkeleton />}>
-                <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
-              </Suspense>
-            </DashboardCard>
+            </section>
 
             {/* Most-loved single upload — conditional on a qualifying video; streams independently
               (fallback `null` so nothing renders until it resolves, matching the prior conditional).
