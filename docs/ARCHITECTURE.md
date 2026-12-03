@@ -292,12 +292,15 @@ that are large because they cover everyone; only precomputation fixes reads that
 because the underlying table does.
 
 What a point in that series means (#393). The history has a row only when a count changed,
-and a video can be read for the first time partway through the window, so the job gives
-`buildGrowthSeries` three more inputs:
+and a video can be read for the first time partway through the window. The per-talent read
+keeps each video's newest 200 rows (all the replay uses) **plus every row in the last 120
+days and the last row before them**, so the cap never drops a reading inside the window;
+the 120 days bound the extra rows (at two sweeps a day, at most ~240 per video). The job
+also gives `buildGrowthSeries` three more inputs:
 
 - **Each video's publish time** (`streams.started_at`). A video's first count is also used
   on the days before its first reading, back to its publish day. An old video read late
-  (ingest resumed, catch-up, or its oldest rows cut by the 200-row-per-video cap) therefore
+  (ingest resumed, or catch-up) therefore
   adds no "views gained"; a video published inside the window adds its first count on its
   publish day, because all of those views came after it went up. If that video was read
   late (ingest was off when it went up), its views up to the first reading all land on
@@ -311,9 +314,21 @@ and a video can be read for the first time partway through the window, so the jo
   still running when the job reads does not add a flat point for videos it has not read.
 - **When their videos were last measured**: `max(video_stats.fetched_at)` over their videos,
   stored as `measuredAt`. The page's 「再生数は…に更新」 uses it, falling back to the latest
-  change (`latestCapturedAt`) for rows written before #393.
+  change (`latestCapturedAt`) for rows written before #393. A talent whose videos were
+  measured but who has fewer than two points still gets a row, with this date and no gain.
 
 The music boards call the same builder without these inputs and are unchanged.
+
+Known limits, not fixed by #393:
+
+- **A sweep that stopped partway looks like a full one.** Any history row makes the day a
+  sweep day for everyone. A failed AWS run fails the job and sends an alert; telling the two
+  apart in the data needs a "sweep finished" marker, which is a separate issue.
+- **A video published on a day the sweep did not run** has no point on its publish day, so
+  its first count lands on the next measured day, which can be in the next week.
+- **Before the last 120 days** only the 200-row cap applies. If the sweep has not run for
+  more than about 30 days, the 90-day window reaches back past that and a busy video's
+  oldest in-window readings can again be cut.
 
 Still reading the whole table, deliberately: `/tags/{tag}` and `/talents?view=collab` (the
 orbit graph) at request time, and `/branches/{branch}`, which is prerendered, when it is

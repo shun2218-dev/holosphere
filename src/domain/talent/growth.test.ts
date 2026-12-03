@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildGrowthSeries, type GrowthSample } from './growth';
+import { buildGrowthSeries, type GrowthSample, shouldStoreGrowth } from './growth';
 import { buildViewGains } from './weekly-views';
 
 /** Terse sample builder. */
@@ -294,34 +294,44 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
     ]);
   });
 
-  it('does not count the readings cut off by the per-video row cap as a jump', () => {
-    // The job reads each video's newest 200 rows. At today's two sweeps a day that is
-    // 100 days, but a busier video (more sweeps, or overlapping runs) reaches less far:
-    // v2 changes 4 times a day, so its oldest kept row is 50 days back, inside the
-    // 90-day window; v1 changes once a day, so all of its 90 days are kept.
-    const v1 = dailySamples('v1', START, 91, (d) => 50_000 + d * 10);
+  it('keeps every reading in the window when the per-video row cap would cut inside it', () => {
+    // 151 days. v1 gains 10 a day; v2 changes on all 4 sweeps a day (+25 each, 100 a day),
+    // so its newest 200 rows reach back only 50 days, inside the 90-day window.
+    const DAYS = 151;
+    const v1 = dailySamples('v1', START, DAYS, (d) => 50_000 + d * 10);
     const v2All: GrowthSample[] = [];
-    for (let d = 0; d <= 90; d += 1) {
+    for (let d = 0; d < DAYS; d += 1) {
       for (const hour of ['00', '06', '12', '18']) {
-        const n = v2All.length;
-        v2All.push(s('v2', `${dayAfter(START, d)}T${hour}:00:00Z`, 2_000_000 + n * 25));
+        v2All.push(s('v2', `${dayAfter(START, d)}T${hour}:00:00Z`, 2_000_000 + v2All.length * 25));
       }
     }
-    const v2 = v2All.slice(-200); // what the capped query returns
-    const firstKept = v2[0].capturedAt.slice(0, 10);
-    expect(firstKept > START).toBe(true);
+    const publishedAt = new Map([
+      ['v1', '2025-01-01T00:00:00Z'],
+      ['v2', '2025-02-01T00:00:00Z'],
+    ]);
+    // What the job's query keeps of one video: its newest 200 rows, every row in the last
+    // 120 days, and the last row before them.
+    const sinceDay = dayAfter(START, DAYS - 1 - 120);
+    const asTheJobReads = (rows: GrowthSample[]) => {
+      const lastBefore = rows.findLast((r) => r.capturedAt.slice(0, 10) < sinceDay);
+      return rows.filter(
+        (r, i) =>
+          i >= rows.length - 200 || r.capturedAt.slice(0, 10) >= sinceDay || r === lastBefore,
+      );
+    };
 
-    const series = buildGrowthSeries([...v1, ...v2], {
-      publishedAt: new Map([
-        ['v1', '2025-01-01T00:00:00Z'],
-        ['v2', '2025-02-01T00:00:00Z'],
-      ]),
+    const series = buildGrowthSeries([...asTheJobReads(v1), ...asTheJobReads(v2All)], {
+      publishedAt,
     });
-    const byDate = new Map(series.points.map((p) => [p.date, p.views ?? 0]));
-    const before = byDate.get(dayAfter(firstKept, -1))!;
-    const on = byDate.get(firstKept)!;
-    // Only v1's 10 a day, and nothing of v2's 2,000,000 views.
-    expect(on - before).toBe(10);
+    // The window is days 60–150: v1's 900 and v2's 9,000, nothing lost and no jump.
+    expect(series.points[0].date).toBe(dayAfter(START, 60));
+    expect(series.viewsGained).toBe(90 * 10 + 90 * 100);
+    expect(buildViewGains(series.points)?.total).toBe(9_900);
+
+    // The cap alone (the old query) kept v2 only from day 101: its first kept reading was
+    // carried back over days 60–100, and 41 days of its gain were lost.
+    const capped = buildGrowthSeries([...v1, ...v2All.slice(-200)], { publishedAt });
+    expect(capped.viewsGained).toBe(90 * 10 + 49 * 100);
   });
 });
 
@@ -442,6 +452,23 @@ describe('buildGrowthSeries — measured days (#393)', () => {
       dayAfter(START, 7),
     ]);
     expect(series.points.at(-1)?.views).toBe(110);
+  });
+
+  it('keeps when they were measured with fewer than two points, and is stored then', () => {
+    const one = buildGrowthSeries([s('v1', '2026-12-02T00:05:00Z', 100)], {
+      measuredAt: '2026-12-02T00:05:00Z',
+    });
+    expect(one.hasData).toBe(false);
+    expect(one.measuredAt).toBe('2026-12-02T00:05:00Z');
+    expect(shouldStoreGrowth(one)).toBe(true);
+    // The gain stays empty.
+    expect(buildViewGains(one.points)).toBeNull();
+
+    const none = buildGrowthSeries([], { measuredAt: '2026-12-02T00:05:00Z' });
+    expect(none.measuredAt).toBe('2026-12-02T00:05:00Z');
+    expect(shouldStoreGrowth(none)).toBe(true);
+    // Never measured and nothing to draw: no row.
+    expect(shouldStoreGrowth(buildGrowthSeries([]))).toBe(false);
   });
 
   it('reports when the videos were last measured, changed or not', () => {

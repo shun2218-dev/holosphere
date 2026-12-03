@@ -146,6 +146,15 @@ function dayOf(iso: string): string {
   return iso.slice(0, 10);
 }
 
+/**
+ * Whether the nightly job stores this series (#393): when it can draw a trend, and also when
+ * it can't yet but the talent's videos were measured, so the page can still say when. The
+ * gain stays empty with fewer than two points.
+ */
+export function shouldStoreGrowth(series: GrowthSeries): boolean {
+  return series.hasData || series.measuredAt != null;
+}
+
 /** The later of two ISO times; an unparseable or missing one loses. */
 function laterOf(a: string | null, b: string | null): string | null {
   const ta = a === null ? NaN : Date.parse(a);
@@ -191,7 +200,12 @@ export function buildGrowthSeries(
   const windowDays = options.windowDays ?? DEFAULT_WINDOW_DAYS;
   const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
 
-  if (samples.length === 0) return emptySeries(velocityWindowDays);
+  if (samples.length === 0) {
+    return {
+      ...emptySeries(velocityWindowDays),
+      measuredAt: laterOf(options.measuredAt ?? null, null),
+    };
+  }
   const publishedAt = options.publishedAt;
 
   // 1. Per (video, day): keep the latest sweep of that day. Track the global latest
