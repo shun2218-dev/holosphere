@@ -1,14 +1,15 @@
 # HoloSphere
 
 A searchable guide to Hololive (VTuber) songs and fandom data. It has song and
-talent pages, a collaboration network drawn as an **orbital map**, and a
-tag-filterable **stream activity timeline**.
+talent pages, and a collab view: one talent in the middle of the people they
+stream with most, the whole network as an **orbital map**, collabs across branches
+and the share of collabs each year.
 
 Built with Next.js 16 (App Router + Cache Components), React 19, Tailwind CSS v4,
 Vercel Postgres + Drizzle ORM, and TypeScript.
 
 > **New to the visualizations?** See [`docs/visualizations.md`](docs/visualizations.md)
-> for a developer spec of the collaboration graph and the activity timeline.
+> for a developer spec of the collaboration graph and the collab view's map.
 >
 > **New to the UI structure?** See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) — the
 > objects the product is made of, the views each one gets, and how they link together.
@@ -34,7 +35,8 @@ Key domain modules:
 
 - `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
 - `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
-- `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
+- `collab/ego-map.ts` — `buildEgoMap` → one talent's partners placed round them (#418).
+- `collab/collab-share.ts` — `buildCollabShare` → each year's share of collab streams.
 - `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
 - `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
 - `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.

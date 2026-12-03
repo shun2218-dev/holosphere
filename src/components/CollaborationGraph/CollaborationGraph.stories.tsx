@@ -49,18 +49,39 @@ export const Japanese: Story = {
   args: { graph, labels: ja.collaborationGraph },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The advanced-settings disclosure shows the localized label.
-    await expect(canvas.getByText(ja.collaborationGraph.advancedSettings)).toBeInTheDocument();
-    await expect(canvas.getByText(ja.collaborationGraph.show)).toBeInTheDocument();
-    // Its list ends with the newest unit: by debut, then the roster file.
-    const [jp] = canvasElement.querySelectorAll('fieldset');
-    const names = [...jp.querySelectorAll('label')].map((label) => label.textContent);
-    await expect(names.slice(-4)).toEqual([
-      'Achichi Mela',
-      'Sorashina Sopia',
-      'Suzuna Tsuzuri',
-      'Hyakuto Kyoko',
-    ]);
+    // The graph has no filter of its own: the picker's branch tabs filter it (#418).
+    await expect(canvas.queryAllByRole('checkbox')).toHaveLength(0);
+    await expect(canvas.queryByTestId('branch-filter-JP')).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('graph-legend')).toHaveTextContent(
+      ja.collaborationGraph.legend,
+    );
+  },
+};
+
+/** Filtered to one branch, as the picker's EN tab does. */
+export const OneBranch: Story = {
+  args: { graph, labels: ja.collaborationGraph, branch: 'EN' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('graph-node-pekora')).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('graph-node-mori-calliope')).toBeInTheDocument();
+  },
+};
+
+/** A branch with nobody in it. */
+export const EmptyBranch: Story = {
+  args: {
+    graph: buildCollaborationGraph(
+      talents.filter((talent) => talent.id === 'pekora' || talent.id === 'marine'),
+      HOLOLIVE_DATASET.streams,
+    ),
+    labels: ja.collaborationGraph,
+    branch: 'ID',
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('graph-empty')).toHaveTextContent(
+      ja.collaborationGraph.empty,
+    );
   },
 };
 

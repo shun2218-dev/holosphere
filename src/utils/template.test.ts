@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fillTemplate } from './template';
+import { fillAround, fillTemplate } from './template';
 
 describe('fillTemplate', () => {
   it('substitutes named tokens', () => {
@@ -17,5 +17,18 @@ describe('fillTemplate', () => {
 
   it('resolves unknown tokens to an empty string', () => {
     expect(fillTemplate('Hi {missing}!', {})).toBe('Hi !');
+  });
+});
+
+describe('fillAround', () => {
+  it('fills the text on each side of the token', () => {
+    expect(fillAround('{a}と{b}は {count}本。', 'count', { a: 'JP', b: 'EN' })).toEqual([
+      'JPとENは ',
+      '本。',
+    ]);
+  });
+
+  it('puts everything before when the token is missing', () => {
+    expect(fillAround('{a} only', 'count', { a: 'x' })).toEqual(['x only', '']);
   });
 });

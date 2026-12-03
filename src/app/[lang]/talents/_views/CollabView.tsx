@@ -1,106 +1,204 @@
-import { CollaborationGraph } from '@/components/CollaborationGraph/CollaborationGraph';
-import { StreamTimeline } from '@/components/StreamTimeline/StreamTimeline';
-import { Card } from '@/components/ui/Card';
-import { DashboardCard } from '@/components/ui/DashboardCard';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { getDataset } from '@/db/queries';
+import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
+import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
+import { CollabBranchGraph, CollabBranchProvider } from '@/components/CollabBranch/CollabBranch';
+import { CollabEgo, type CollabEgoProps } from '@/components/CollabEgo/CollabEgo';
+import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
+import { CollabShare } from '@/components/CollabShare/CollabShare';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { getBranchMatrix, getDataset } from '@/db/queries';
+import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import { buildCollabShare } from '@/domain/collab/collab-share';
+import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
 import { buildCollaborationGraph } from '@/domain/graph';
-import { packTimelineStreams } from '@/domain/timeline-wire';
+import { buildTalentProfile } from '@/domain/talent/talent-profile';
+import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
+import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
+import { fillTemplate } from '@/utils/template';
+
+const PICTURES = new Map(
+  TALENT_PICTURES.map((picture) => [
+    picture.talentId,
+    { videoId: picture.videoId, crop: picture.crop },
+  ]),
+);
+
+const SECTION_HEADING =
+  'font-light text-[28px] leading-[1.2] tracking-[-0.02em] md:text-[44px] md:tracking-[-0.03em]';
+
+export interface CollabViewProps {
+  locale: Locale;
+  /** `?talent=`: who goes in the middle of the map. Checked against the roster here. */
+  talent?: string | string[];
+  /** `?q=`: a search sent without JavaScript. */
+  query?: string | string[];
+  /** `?all=1`: the picker's 「すべてを出す」, followed without JavaScript. */
+  all?: string | string[];
+}
 
 /**
- * The **collaboration** presentation of the talent collection: the orbital map
- * of who collaborates with whom, plus the stream-activity timeline.
+ * The **collaboration** presentation of the talent collection (#418): choose a
+ * talent, and the map puts them in the middle with the people they stream with
+ * most around them. With nobody chosen, the whole roster's orbital map. Then how
+ * often the branches meet, and the share of collabs each year.
  *
- * Lived at `/orbit` until the OOUI restructure — a route named after a
- * visualization rather than an object. It is a way of looking at the roster, so
- * it is a view of the roster (`docs/OOUI_MODEL.md` §3.1); `/orbit` now 308s to
- * `/talents?view=collab`. The visualizations themselves are unchanged.
+ * Lived at `/orbit` until the OOUI restructure; `/orbit` now 308s to
+ * `/talents?view=collab` (`docs/OOUI_MODEL.md` §3.1).
+ *
+ * Every number comes from the cached `getDataset()` read and the nightly
+ * `branch_matrix` snapshot — nothing is fetched from YouTube. Client components
+ * receive small aggregates only, never the stream rows: props to a client component
+ * are serialized into the page, and at ~70k streams the raw rows once made it ~26MB.
  */
-export async function CollabView({ locale }: { locale: Locale }) {
+export async function CollabView({ locale, talent: talentParam, query, all }: CollabViewProps) {
   const dict = await getDictionary(locale);
-  const t = dict.orbit;
-  const b = t.orbit.bullets;
+  const t = dict.collabView;
 
-  // Fetched on the server from Vercel Postgres via cached (`use cache`) reads.
-  // Client components must receive AGGREGATES (or the packed timeline
-  // projection), never the raw stream rows — props to a client component are
-  // serialized into the page payload, and at ~70k streams the raw rows once
-  // bloated this page's prerendered HTML to ~26MB (and tripped V8's string
-  // limit during the build's single-worker prerender).
-  const { talents: roster, streams } = await getDataset();
-  // Resolve display names for the active locale here, per request and outside the
-  // cached read, so the localized name flows through the graph automatically.
+  const [{ talents: roster, streams }, branchMatrix] = await Promise.all([
+    getDataset(),
+    getBranchMatrix(),
+  ]);
+  // Display names for this locale, resolved per request outside the cached read, so
+  // they flow through the builders below (as on the talent page).
   const talents = localizeTalentNames(roster, locale);
-  const graph = buildCollaborationGraph(talents, streams);
-  const timelineWire = packTimelineStreams(streams);
+  const byId = new Map(talents.map((talent) => [talent.id, talent]));
+  const selectedId = parseEgoTalent(talentParam, new Set(byId.keys()));
+  const selected = selectedId ? byId.get(selectedId) : undefined;
+  const share = buildCollabShare(streams);
+
+  const pickerTalents: PickerTalent[] = roster.map((talent) => ({
+    id: talent.id,
+    label: byId.get(talent.id)?.name ?? talent.name,
+    name: talent.name,
+    nameJp: talent.nameJp,
+    color: talent.color,
+    branch: GENERATION_BRANCH[talent.generation],
+    picture: PICTURES.get(talent.id),
+  }));
+
+  const importedDate = share.latest
+    ? new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'Asia/Tokyo',
+      }).format(new Date(share.latest))
+    : null;
 
   return (
-    <>
-      <PageHeader title={t.pageTitle} intro={t.tagline} />
+    <div className="mx-auto w-full max-w-[1280px] px-5 pt-4 pb-12 md:px-10 md:pt-7 md:pb-24">
+      <GradientBackdrop />
+      <h1 className="sr-only">{t.heading}</h1>
 
-      <section className="flex flex-col gap-6 sm:gap-8" aria-label="Visualizations">
-        {/* Hero: the collaboration orbit is the primary view, so it gets the full
-            width and the largest footprint, centered and capped so the square
-            graph stays a comfortable size on wide screens. */}
-        <DashboardCard
-          heading={t.orbit.heading}
-          tooltip={{
-            label: t.orbit.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">{t.orbit.tooltipTitle}</p>
-                <ul className="space-y-1.5">
-                  <li>
-                    <span className="text-white/90">{b.ringsTerm}</span>
-                    {b.ringsText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.dotSizeTerm}</span>
-                    {b.dotSizeText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.dotColorTerm}</span>
-                    {b.dotColorText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.linesTerm}</span>
-                    {b.linesText}
-                  </li>
-                  <li>
-                    <span className="text-white/90">{b.hoverTerm}</span>
-                    {b.hoverText}
-                  </li>
-                  <li>{b.filters}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <CollaborationGraph
-            graph={graph}
-            labels={dict.collaborationGraph}
-            lang={locale}
-            className="mx-auto w-full max-w-3xl text-white"
+      {/* The picker's branch tabs also filter the whole-roster graph. */}
+      <CollabBranchProvider>
+        <CollabPicker
+          talents={pickerTalents}
+          selectedId={selectedId}
+          initialQuery={typeof query === 'string' ? query : ''}
+          initialExpanded={(Array.isArray(all) ? all[0] : all) === '1'}
+          intro={t.intro}
+          labels={t.picker}
+          locale={locale}
+        />
+
+        {selected ? (
+          <CollabEgo
+            className="mt-9 lg:mt-16"
+            locale={locale}
+            labels={t.ego}
+            {...egoProps(selected, talents, streams, locale)}
           />
-          {/* Honesty note: collab/solo is auto-inferred from stream metadata, so
-              the network is approximate. Rendered inline (not hover-gated) so the
-              caveat is always visible and reachable by assistive tech. */}
-          <p className="mx-auto mt-3 max-w-3xl text-center text-xs text-muted">
-            {t.orbit.estimateNote}
-          </p>
-        </DashboardCard>
+        ) : (
+          <section
+            className="mt-9 lg:mt-16"
+            aria-labelledby="collab-whole-map"
+            data-testid="collab-whole-map"
+          >
+            <h2 id="collab-whole-map" className="sr-only">
+              {t.wholeMapHeading}
+            </h2>
+            <p className="text-[17px] md:text-xl">{t.wholeMapPrompt}</p>
+            <CollabBranchGraph
+              graph={buildCollaborationGraph(talents, streams)}
+              labels={dict.collaborationGraph}
+              lang={locale}
+              className="mx-auto mt-6 w-full max-w-3xl text-white"
+            />
+          </section>
+        )}
+      </CollabBranchProvider>
 
-        {/* Secondary: stream activity + tag filter, below the hero. */}
-        <Card as="article" padding="md">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">
-            {t.streamActivity}
-          </h2>
-          <StreamTimeline wire={timelineWire} initialGranularity="month" />
-        </Card>
+      {/* Who was on a stream is read from its text, so say so wherever the counts are. */}
+      <p className="mt-5 text-muted text-xs md:text-[13px]" data-testid="collab-note">
+        {t.estimateNote}
+        {importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null}
+      </p>
+
+      <section className="mt-16 md:mt-[120px]" aria-labelledby="collab-cross-branch">
+        <h2 id="collab-cross-branch" className={SECTION_HEADING}>
+          {t.crossBranch.heading}
+        </h2>
+        <BranchMatrix
+          className="mt-2 md:mt-3.5"
+          matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()}
+          labels={t.crossBranch}
+          locale={locale}
+          computedAt={branchMatrix.computedAt}
+        />
       </section>
-    </>
+
+      <section className="mt-16 md:mt-[120px]" aria-labelledby="collab-share">
+        <h2 id="collab-share" className={SECTION_HEADING}>
+          {t.share.heading}
+        </h2>
+        <CollabShare className="mt-2 md:mt-3.5" share={share} labels={t.share} locale={locale} />
+      </section>
+    </div>
   );
+}
+
+/**
+ * The chosen talent and their partners, from the talent page's own builder: the
+ * partners are its `collaborators`, so the counts and the order are the ones their
+ * page shows (and the whole-roster graph's edges — `ego-map.test.ts`).
+ */
+function egoProps(
+  talent: Talent,
+  talents: readonly Talent[],
+  streams: Parameters<typeof buildTalentProfile>[2],
+  locale: Locale,
+): Pick<CollabEgoProps, 'centre' | 'map'> {
+  const profile = buildTalentProfile(talent, talents, streams, {
+    collaboratorsLimit: EGO_PARTNER_LIMIT,
+  });
+  const map = buildEgoMap(profile.collaborators);
+  const byId = new Map(profile.collaborators.map((c) => [c.talentId, c]));
+  return {
+    centre: {
+      id: talent.id,
+      name: talent.name,
+      color: talent.color,
+      picture: PICTURES.get(talent.id),
+      branch: BRANCH_LABELS[profile.branch],
+      generation: localizedGenerationLabel(talent.generation, locale),
+      guestAppearances: profile.guestAppearanceCount,
+      hostedStreams: profile.hostedStreamCount,
+    },
+    map: {
+      ...map,
+      partners: map.partners.map((partner) => {
+        const collaborator = byId.get(partner.talentId);
+        return {
+          ...partner,
+          id: partner.talentId,
+          name: collaborator?.name ?? partner.talentId,
+          color: collaborator?.color ?? '#94a3b8',
+          picture: PICTURES.get(partner.talentId),
+        };
+      }),
+    },
+  };
 }

@@ -1,0 +1,240 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, userEvent, within } from 'storybook/test';
+
+import { TALENTS } from '@/data/hololive';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { CollabEgo } from './CollabEgo';
+import { egoFixture, SUISEI_PARTNERS } from './ego-fixture';
+
+const meta = {
+  title: 'Visualizations/CollabEgo',
+  component: CollabEgo,
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    ...egoFixture(TALENTS, 'hoshimachi-suisei', SUISEI_PARTNERS),
+    labels: ja.collabView.ego,
+    locale: 'ja',
+  },
+} satisfies Meta<typeof CollabEgo>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/** No partner's name covers the one in the middle or the rings' counts. */
+const labelsClear = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const middle = canvas.getByTestId('collab-ego-centre').getBoundingClientRect();
+  for (const label of canvasElement.querySelectorAll('[data-label-side]')) {
+    const box = label.getBoundingClientRect();
+    await expect(overlaps(box, middle)).toBe(false);
+    // Nor the rings' counts.
+    for (const ring of canvas.getAllByTestId('collab-ego-ring')) {
+      await expect(overlaps(box, ring.getBoundingClientRect())).toBe(false);
+    }
+  }
+};
+
+/** No part of the page is wider than the screen. */
+const fitsTheScreen = async () => {
+  await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+};
+
+/** Suisei in the middle, her eight around her: the map, the numbers and the list. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('collab-ego-name')).toHaveTextContent('星街すいせい');
+    // The partner with the most shared streams is the nearest to the middle.
+    const middle = canvas.getByTestId('collab-ego-centre').getBoundingClientRect();
+    const distance = (id: string) => {
+      const box = canvas.getByTestId(`collab-ego-partner-${id}`).getBoundingClientRect();
+      return Math.hypot(
+        box.x + box.width / 2 - (middle.x + middle.width / 2),
+        box.y + box.height / 2 - (middle.y + middle.height / 2),
+      );
+    };
+    await expect(distance('miko')).toBeLessThan(distance('nekomata-okayu'));
+    await labelsClear(canvasElement);
+    // A partner on the map puts them in the middle; a row goes to their page.
+    await expect(canvas.getByTestId('collab-ego-partner-miko')).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab&talent=miko',
+    );
+    await expect(canvas.getByTestId('collab-ego-row-miko')).toHaveAttribute(
+      'href',
+      '/ja/talents/miko',
+    );
+    await fitsTheScreen();
+  },
+};
+
+/** On a phone: name first, then the map, then five rows and 「8人すべて」. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rows = within(canvas.getByTestId('collab-ego-partners'));
+    await expect(rows.getByTestId('collab-ego-row-noel')).toBeVisible();
+    await expect(rows.getByTestId('collab-ego-row-watame')).not.toBeVisible();
+    await labelsClear(canvasElement);
+    await userEvent.click(canvas.getByText('8人すべて'));
+    const more = within(canvas.getByTestId('collab-ego-more'));
+    await expect(more.getByTestId('collab-ego-more-row-watame')).toBeVisible();
+    // The control stays, now saying 「閉じる」, and closes the list again.
+    const toggle = canvas.getByTestId('collab-ego-more-toggle');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveTextContent('閉じる');
+    await userEvent.click(toggle);
+    await expect(more.getByTestId('collab-ego-more-row-watame')).not.toBeVisible();
+    await fitsTheScreen();
+  },
+};
+
+/** The widest phone the site is checked at. */
+export const PhoneWide: Story = {
+  globals: { viewport: { value: 'mobile2' } },
+  play: fitsTheScreen,
+};
+
+/** Nobody found who streamed with them: the map has only them, and the page says so. */
+export const NoPartners: Story = {
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [], 'ja', {
+    guestAppearances: 0,
+    hostedStreams: 12,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('collab-ego-none')).toHaveTextContent('星街すいせい');
+    await expect(canvas.queryByTestId('collab-ego-partners')).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('collab-ego-talent-page')).toBeInTheDocument();
+  },
+};
+
+/** One partner, one ring. */
+export const OnePartner: Story = {
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [['miko', 1]]),
+};
+
+/** The longest names on the map and in the heading. */
+export const LongNames: Story = {
+  args: egoFixture(TALENTS, 'laplus', [
+    ['takane-lui', 512],
+    ['hakui-koyori', 498],
+    ['sakamata-chloe', 470],
+    ['kazama-iroha', 430],
+    ['aki-rosenthal', 120],
+    ['hakos-baelz', 40],
+    ['ceres-fauna', 33],
+    ['ouro-kronii', 25],
+  ]),
+  play: fitsTheScreen,
+};
+
+/** The same on the narrowest phone. */
+export const LongNamesPhone: Story = {
+  ...LongNames,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Ten at most: rings at 10 and 5, never four or five crowded rings. */
+export const MaxTen: Story = {
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [
+    ['miko', 10],
+    ['fubuki', 8],
+    ['towa', 7],
+    ['noel', 5],
+    ['oozora-subaru', 4],
+    ['omaru-polka', 3],
+    ['watame', 2],
+    ['nekomata-okayu', 1],
+  ]),
+  play: async ({ canvasElement }) => {
+    // The rings' counts, written straight up.
+    const rings = [...canvasElement.querySelectorAll('[data-testid="collab-ego-ring"]')].map(
+      (ring) => ring.textContent,
+    );
+    await expect(rings).toEqual(['10回', '5回']);
+  },
+};
+
+/** A hundred at most: rings at 100 and 50. */
+export const MaxHundred: Story = {
+  play: async ({ canvasElement }) => {
+    const rings = [...canvasElement.querySelectorAll('[data-testid="collab-ego-ring"]')].map(
+      (ring) => ring.textContent,
+    );
+    await expect(rings).toEqual(['100回', '50回']);
+  },
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [
+    ['miko', 100],
+    ['fubuki', 82],
+    ['towa', 64],
+    ['noel', 51],
+    ['oozora-subaru', 40],
+    ['omaru-polka', 22],
+    ['watame', 13],
+    ['nekomata-okayu', 6],
+  ]),
+};
+
+/**
+ * Eight near-equal counts on the narrowest phone: all eight sit on one ring, so the
+ * names in the upper half go above their avatars, clear of the one in the middle.
+ */
+export const NearlyEqualPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [
+    ['miko', 300],
+    ['fubuki', 299],
+    ['towa', 298],
+    ['noel', 297],
+    ['oozora-subaru', 296],
+    ['omaru-polka', 295],
+    ['watame', 294],
+    ['nekomata-okayu', 293],
+  ]),
+  play: async ({ canvasElement }) => {
+    await labelsClear(canvasElement);
+    await fitsTheScreen();
+  },
+};
+
+/** Partner avatars are small on a phone, but each is at least 44px to tap. */
+export const PhoneTapTargets: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByTestId('collab-ego-partner-nekomata-okayu');
+    const after = getComputedStyle(link, '::after');
+    await expect(Number.parseFloat(after.width)).toBeGreaterThanOrEqual(44);
+    await expect(Number.parseFloat(after.height)).toBeGreaterThanOrEqual(44);
+  },
+};
+
+/** In English. */
+export const English: Story = {
+  args: {
+    ...egoFixture(TALENTS, 'hoshimachi-suisei', SUISEI_PARTNERS, 'en'),
+    labels: en.collabView.ego,
+    locale: 'en',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('collab-ego-name')).toHaveTextContent('Hoshimachi Suisei');
+    await expect(canvas.getByTestId('collab-ego-partner-miko')).toHaveAttribute(
+      'href',
+      '/en/talents?view=collab&talent=miko',
+    );
+  },
+};

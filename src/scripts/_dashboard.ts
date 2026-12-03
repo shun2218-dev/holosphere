@@ -26,6 +26,7 @@
 
 import type { BranchCollabMatrix, BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { bucketKey, bucketStart, type Granularity } from '@/domain/buckets';
+import { japanYear } from '@/domain/japan-year';
 import {
   type CategoryTrendBucket,
   type CategoryTrends,
@@ -222,7 +223,8 @@ export function accumulateBranchMatrix(
   acc: BranchMatrixAccumulator,
   stream: DashboardStream,
 ): void {
-  const year = stream.startedAt.getUTCFullYear();
+  // The year in Japan, exactly as `buildBranchMatrixByYear` and the share of collabs (#418).
+  const year = japanYear(stream.startedAt.getTime());
   let counts: number[][] | undefined;
   if (!Number.isNaN(year)) {
     counts = acc.byYear.get(year);

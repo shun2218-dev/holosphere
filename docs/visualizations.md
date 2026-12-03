@@ -1,7 +1,7 @@
 # Visualizations — developer spec
 
-This document explains the two dashboard visualizations (the **Collaboration
-Orbit** graph and the **Stream Activity** timeline), the domain model they read
+This document explains the collab view's visualizations (the **Collaboration
+Orbit** graph and the **map around one talent**), the domain model they read
 from, and how data flows from Postgres to the screen.
 
 The guiding principle: **all aggregation and geometry lives in pure,
@@ -79,6 +79,11 @@ coordinates. **Pure, no randomness, no time** — same input ⇒ same picture:
 - Tracks `hoveredId ?? selectedId` as the **active** talent. While active, the
   talent and its neighbours stay lit; everyone else dims to `opacity: 0.25`.
 - Clicking a node toggles selection and calls `onSelect?.(id | null)`.
+- Has no filter of its own (#418): an optional `branch` prop shows only that
+  branch. In the collab view, the picker's branch tabs set it through
+  `CollabBranchProvider` (`src/components/CollabBranch/`). Lines are faint
+  (`strokeOpacity` 0.12), and one sentence under the graph says what the rings,
+  dots and lines mean.
 - Shows an **explainer / details card** (`data-testid="graph-info-card"`):
   - **No active talent** → a "what is this" blurb + legend (ring = generation,
     dot size = collab streams, line thickness = shared streams).
@@ -96,24 +101,35 @@ keyboard (Enter/Space toggles selection).
 
 ---
 
-## Stream Activity
+## The map around one talent (#418)
 
-A tag-filterable activity timeline. Component:
-[`StreamTimeline.tsx`](../src/components/StreamTimeline/StreamTimeline.tsx); logic
-in [`src/domain/timeline.ts`](../src/domain/timeline.ts).
+`/talents?view=collab&talent=<id>` puts one talent in the middle. Component:
+[`CollabEgo.tsx`](../src/components/CollabEgo/CollabEgo.tsx); geometry in
+[`src/domain/collab/ego-map.ts`](../src/domain/collab/ego-map.ts).
 
-- **`buildTimeline(streams, granularity)`** buckets streams by `day` / `week` /
-  `month`. All date math is **UTC** (weeks are Monday-based, ISO convention) so
-  results don't drift with the runner's timezone. Each bucket carries
-  `total` / `solo` / `collab` counts and its `streamIds`. Buckets are sorted
-  ascending; **empty intervals are omitted** (the axis shows observed activity,
-  not a dense calendar). `maxTotal` is exposed for normalizing bar heights.
-- **`filterStreamsByTags(streams, selected)`** uses **OR** semantics — a stream
-  is kept if it carries *any* selected tag; an empty selection matches all.
-- **`collectTags(streams)`** returns the sorted distinct tag set for the chips.
+- **The partners** are the talent's `collaborators` from `buildTalentProfile`, the
+  same list and order as their page, limited to 8. Their counts equal the
+  whole-roster graph's edge weights (`ego-map.test.ts` checks every pair in the
+  sample data).
+- **`buildEgoMap(collaborators)`** places them in a 1000-unit square: nearer, larger
+  and with a thicker line the more streams the two shared. The slots are evenly
+  spaced, consecutive ranks skip about three-eighths of the way round, and straight
+  up is left free for the rings' counts. Rings sit at round counts, never more
+  than three (`ringStep`: 641 → 600, 400, 200; 10 → 10, 5). On a phone the
+  counts are written under the map instead, because the names above the avatars
+  in the upper half would cover them.
+- Each line is in the partner's colour at `talentNameColor`'s lightness, and the
+  glow round the middle in the chosen talent's colour (UI_SPEC §1.2, approved
+  2026-12-04). Names go above the avatar in the upper half and below it in the
+  lower half, never towards the middle.
+- The component places everything in percentages, so the map scales with its
+  column, and renders on the server: each partner is a link to `?talent=<id>`.
+  An unknown `?talent=` shows the view as if nobody were chosen.
+- **`buildCollabShare(streams)`** counts each year's streams (the year in Japan)
+  and the `collab` ones among them — the same test as the graph and the branch
+  matrix, which ingestion sets exactly when a stream has two or more participants.
 
-The component owns only the controls (granularity buttons + tag chips) and the
-bar rendering; each bar splits solo vs collaboration.
+The stream-activity timeline that used to be on this page was removed in #418.
 
 ---
 

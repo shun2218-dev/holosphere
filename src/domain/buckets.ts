@@ -1,9 +1,9 @@
 /**
  * Shared chronological bucketing for the time-series visualizations.
  *
- * Both the stream timeline (`./timeline.ts`) and the category trends
- * (`./category-trends.ts`) bucket streams onto the same day/week/month/year
- * grid, so the date math lives here once. All arithmetic is UTC, so results
+ * The category trends (`./tag/category-trends.ts`) bucket streams onto a
+ * day/week/month/year grid; the date math lives here. (The stream timeline that
+ * also used it was removed in #418.) All arithmetic is UTC, so results
  * never drift with the test runner's or server's local timezone.
  */
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildBranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import { buildCollabShare } from '@/domain/collab/collab-share';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { airtimeLeaderboardFromTotals, buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
 import type { Stream } from '@/domain/types';
@@ -100,6 +101,27 @@ describe('branch matrix accumulator', () => {
     if (!collab) throw new Error('fixture has no collab stream');
     const dirty: Stream = { ...collab, participantIds: [...collab.participantIds, 'ghost-talent'] };
     expect(foldMatrix([dirty])).toEqual(buildBranchMatrixByYear(talents, [dirty]));
+  });
+
+  it('puts a stream in its Japan year, like the builder and the share of collabs (#418)', () => {
+    const collab = streams.find((stream) => stream.kind === 'collab');
+    if (!collab) throw new Error('fixture has no collab stream');
+    // 2025-01-01 01:00 in Japan: 2024 in UTC.
+    const newYear: Stream = { ...collab, startedAt: '2024-12-31T16:00:00Z' };
+    const folded = foldMatrix([newYear]);
+    expect(folded.years).toEqual([2025]);
+    expect(folded).toEqual(buildBranchMatrixByYear(talents, [newYear]));
+    expect(buildCollabShare([newYear]).years.map((year) => year.year)).toEqual([2025]);
+  });
+
+  it('still matches the builder with the fixture moved to New Year’s Eve, UTC', () => {
+    // Every stream at 15:00–23:59 UTC on 31 December: the next year in Japan.
+    const shifted = streams.map((stream, index) => ({
+      ...stream,
+      startedAt: `${2020 + (index % 6)}-12-31T${String(15 + (index % 9)).padStart(2, '0')}:30:00Z`,
+    }));
+    expect(foldMatrix(shifted)).toEqual(buildBranchMatrixByYear(talents, shifted));
+    expect(foldMatrix(shifted).years).toEqual([2021, 2022, 2023, 2024, 2025, 2026]);
   });
 
   it('counts a duplicated participant once, like the builder', () => {
