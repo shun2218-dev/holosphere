@@ -1,0 +1,137 @@
+/**
+ * Views a talent's own channel gained, week by week (#386).
+ *
+ * The input is the cumulative, talent-wide view total from `getTalentGrowth`
+ * (one point per UTC day, only the talent's hosted videos). A cumulative line is
+ * almost flat to the eye, so the talent page shows how much it grew each week
+ * instead.
+ *
+ * - **Gaps.** A day with no point, or a point whose views are unknown, keeps the
+ *   previous known total: no reading means no change we can see, never a drop.
+ * - **Never negative.** The total can fall (a video is deleted or made private).
+ *   A week whose total fell counts as 0, not as "minus" views.
+ * - **Whole weeks.** Weeks end on the latest day and go back 7 days at a time. Days
+ *   before the oldest whole week are left out of the bars, so a short first week
+ *   never looks like a slump. With less than 7 days of data there is one short week.
+ * - **UTC days.** Dates are the series' UTC days. The metrics sweep runs at a time
+ *   when the UTC date and the Japan date are the same, so they read as Japan dates.
+ * - Pure and deterministic: no clock, no I/O.
+ */
+
+import type { GrowthPoint } from './growth';
+
+/** One bar: the views gained from the total on `start` to the total on `end`. */
+export interface WeeklyViewGain {
+  /** The last day before this week (`YYYY-MM-DD`, UTC): the total it starts from. */
+  start: string;
+  /** The last day of this week (`YYYY-MM-DD`, UTC). */
+  end: string;
+  /** 7 for a whole week; fewer for the one short week of a series under 7 days. */
+  days: number;
+  /** Views gained over the week; never negative. */
+  views: number;
+}
+
+export interface ViewGains {
+  /** The first day with a known total (`YYYY-MM-DD`). */
+  from: string;
+  /** The latest day with a known total (`YYYY-MM-DD`). */
+  to: string;
+  /** Days from `from` to `to`. */
+  days: number;
+  /** Views gained from `from` to `to`; never negative. */
+  total: number;
+  /** Oldest week first. */
+  weeks: WeeklyViewGain[];
+}
+
+const MS_PER_DAY = 86_400_000;
+const WEEK = 7;
+
+const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / MS_PER_DAY);
+const dayString = (n: number) => new Date(n * MS_PER_DAY).toISOString().slice(0, 10);
+
+/**
+ * The weekly view gains of a growth series, or `null` when fewer than two days
+ * have a known total (nothing can be said about growth then).
+ */
+export function buildViewGains(points: readonly GrowthPoint[]): ViewGains | null {
+  const known = points
+    .filter((point): point is GrowthPoint & { views: number } => point.views !== null)
+    .map((point) => ({ day: dayNumber(point.date), views: point.views }))
+    .filter((point) => Number.isFinite(point.day))
+    .sort((a, b) => a.day - b.day);
+  if (known.length < 2) return null;
+
+  const first = known[0].day;
+  const last = known[known.length - 1].day;
+  if (last === first) return null;
+
+  // The total on every day from `first` to `last`, carried forward over gaps.
+  const totals: number[] = [];
+  let next = 0;
+  let current = known[0].views;
+  for (let day = first; day <= last; day++) {
+    while (next < known.length && known[next].day === day) {
+      current = known[next].views;
+      next++;
+    }
+    totals.push(current);
+  }
+  const totalOn = (day: number) => totals[day - first];
+  const gain = (from: number, to: number) => Math.max(0, totalOn(to) - totalOn(from));
+
+  const span = last - first;
+  const weeks: WeeklyViewGain[] = [];
+  if (span < WEEK) {
+    weeks.push({
+      start: dayString(first),
+      end: dayString(last),
+      days: span,
+      views: gain(first, last),
+    });
+  } else {
+    for (let end = last; end - WEEK >= first; end -= WEEK) {
+      weeks.push({
+        start: dayString(end - WEEK),
+        end: dayString(end),
+        days: WEEK,
+        views: gain(end - WEEK, end),
+      });
+    }
+    weeks.reverse();
+  }
+
+  return {
+    from: dayString(first),
+    to: dayString(last),
+    days: span,
+    total: gain(first, last),
+    weeks,
+  };
+}
+
+/** A month label under the bars: the first week that ends in a new month. */
+export interface MonthTick {
+  /** Index into `weeks`. */
+  index: number;
+  /** `YYYY-MM`. */
+  month: string;
+}
+
+/**
+ * Where the month labels go: at the first week ending in each month. The month
+ * of the oldest week is labelled too, unless the next label follows straight after it.
+ */
+export function monthTicks(weeks: readonly WeeklyViewGain[]): MonthTick[] {
+  const ticks: MonthTick[] = [];
+  weeks.forEach((week, index) => {
+    const month = week.end.slice(0, 7);
+    if (ticks.length === 0 || ticks[ticks.length - 1].month !== month) {
+      ticks.push({ index, month });
+    }
+  });
+  // Two labels on neighbouring bars would overlap; keep the later, whole month.
+  if (ticks.length > 1 && ticks[1].index - ticks[0].index < 2) ticks.shift();
+  return ticks;
+}

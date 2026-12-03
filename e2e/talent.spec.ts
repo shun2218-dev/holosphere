@@ -37,7 +37,9 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.locator('section#songs')).toHaveCount(0);
 
     // The views section shows its empty state until the rollup has points.
-    await expect(page.locator('section#views').getByTestId('growth-trend-empty')).toBeVisible();
+    const views = page.locator('section#views');
+    await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
+    await expect(views.getByTestId('talent-views-empty')).toBeVisible();
     // The seeded DB carries no milestones or replay: empty states, but they render.
     const moments = page.locator('section#moments');
     await expect(moments.getByTestId('trophy-case')).toBeVisible();

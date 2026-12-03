@@ -3,6 +3,11 @@
  * the numbers in its summary.
  */
 
+import type { Locale } from '@/i18n/config';
+import { splitCount } from '@/utils/format';
+
+import type { ViewGains } from './weekly-views';
+
 /** The sections of the main column, in page order. Each is also the section's `id`. */
 export const TALENT_SECTIONS = [
   'songs',
@@ -42,44 +47,18 @@ export interface StatValue {
 const GROWTH_WINDOW_DAYS = 90;
 
 /**
- * Views gained over the growth series, and over how many days: the series can be
- * shorter than its 90-day window, and the label says the real span. A drop (videos
- * taken down, YouTube correcting counts) is shown as 0, not as negative views.
- * Null views when there is no series yet.
+ * The summary's "views gained" figure, from the same `buildViewGains` result as the
+ * views section's headline (#386), so the two always agree: `+4,977` and `万`,
+ * `+49.8` and `M`. The label uses `days`, the real span of the series. A dash with
+ * no unit, over the 90-day window, when there is no series yet.
  */
-export function recentViewGain(series: {
-  hasData: boolean;
-  viewsGained: number | null;
-  spanDays: number;
-}): { views: number | null; days: number } {
-  if (!series.hasData || series.viewsGained === null || series.spanDays < 1) {
-    return { views: null, days: GROWTH_WINDOW_DAYS };
-  }
-  return { views: Math.max(0, series.viewsGained), days: series.spanDays };
-}
-
-/**
- * Views gained, signed and compact: `+4,977` and `万` in Japanese, `+49.8` and `M`
- * in English. `—` with no unit when unknown.
- */
-export function formatViewsGained(views: number | null, locale: string): StatValue {
-  if (views === null) return { value: '—', unit: '' };
-  const parts = new Intl.NumberFormat(locale, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-    useGrouping: 'always',
-  }).formatToParts(views);
-  return {
-    value: parts
-      .filter((part) => part.type !== 'compact' && part.type !== 'literal')
-      .map((part) => part.value)
-      .join(''),
-    unit: parts
-      .filter((part) => part.type === 'compact')
-      .map((part) => part.value)
-      .join(''),
-  };
+export function viewGainStat(
+  gains: Pick<ViewGains, 'total' | 'days'> | null,
+  locale: Locale,
+): StatValue & { days: number } {
+  if (gains === null) return { value: '—', unit: '', days: GROWTH_WINDOW_DAYS };
+  const { number, suffix } = splitCount(gains.total, locale);
+  return { value: gains.total > 0 ? `+${number}` : number, unit: suffix, days: gains.days };
 }
 
 /** A count with grouping: `1,144`. */

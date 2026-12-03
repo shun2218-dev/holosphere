@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, arrayOverlaps, asc, desc, eq, inArray, max, or } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, inArray, isNotNull, max, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -315,8 +315,8 @@ export async function getTalentTerms(talentId: string): Promise<TermFrequency[]>
 }
 
 /**
- * One talent's growth-trend series for the desktop chart and the mobile sparkline
- * (UI_SPEC §3.3 / §3.6) — read from the single `talent_growth` row the nightly job UPSERTs.
+ * One talent's growth-trend series — the daily view totals the talent page turns into
+ * weekly gains (#386) — read from the single `talent_growth` row the nightly job UPSERTs.
  *
  * This used to derive the series per request from `video_stats_history`, which could not stay
  * bounded (#190): `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
@@ -530,9 +530,8 @@ export async function getPredictions(): Promise<PredictionsView> {
  * over `video_stats` (ARCHITECTURE §3). Tagged with the precise `talentTag(id)` so the nightly
  * UPSERT invalidates exactly this entry, and the coarse `STREAMS_TAG` so ingestion/admin
  * invalidation still busts it (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
- * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
- * historical **trend** is derived separately on the page from `getTalentGrowth`'s already-cached
- * series (`buildDevotionTrend`), so this read stays a pure table lookup. Returns the empty view
+ * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. This
+ * read stays a pure table lookup. Returns the empty view
  * — ratios `null` — when the rollup is absent (the reality until the metrics sweep populates
  * `video_stats`), so the component renders its encouraging empty state.
  */
@@ -788,6 +787,43 @@ export async function getTalentRecentStreams(
     durationMin: row.durationMin,
     tags: row.tags,
   }));
+}
+
+/** One of a talent's most-viewed videos. */
+export interface TopVideo {
+  /** YouTube video id. */
+  id: string;
+  title: string;
+  /** Views at the latest metrics sweep. */
+  viewCount: number;
+}
+
+/**
+ * A talent's most-viewed videos on their own channel (#386): hosted videos only,
+ * by their latest `video_stats` view count, most first. A video whose count was
+ * never read (or is hidden) is left out rather than ranked as 0. `id` breaks ties,
+ * so the order is stable.
+ *
+ * Bounded per talent: the host filter is served by `streams_host_id_idx` and the
+ * join by the `video_stats` primary key. Tagged like the other per-talent reads, plus
+ * `ANALYTICS_TAG` so it refreshes with the growth numbers after the nightly job.
+ */
+export async function getTalentTopVideos(talentId: string, limit: number): Promise<TopVideo[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG, talentTag(talentId));
+
+  const rows = await db
+    .select({ id: streams.id, title: streams.title, viewCount: videoStats.viewCount })
+    .from(streams)
+    .innerJoin(videoStats, eq(videoStats.videoId, streams.id))
+    .where(and(eq(streams.hostId, talentId), isNotNull(videoStats.viewCount)))
+    .orderBy(desc(videoStats.viewCount), asc(streams.id))
+    .limit(limit);
+
+  return rows.flatMap((row) =>
+    row.viewCount === null ? [] : [{ id: row.id, title: row.title, viewCount: row.viewCount }],
+  );
 }
 
 /**

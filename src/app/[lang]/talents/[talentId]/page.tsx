@@ -7,8 +7,6 @@ import { type ReactNode, Suspense } from 'react';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { DevotionMeter } from '@/components/DevotionMeter/DevotionMeter';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
-import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
-import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TalentDirection } from '@/components/TalentDirection/TalentDirection';
@@ -22,6 +20,7 @@ import {
 } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TalentToc } from '@/components/TalentToc/TalentToc';
+import { TalentViews } from '@/components/TalentViews/TalentViews';
 import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
 import { DashboardCard } from '@/components/ui/DashboardCard';
@@ -42,12 +41,12 @@ import {
   getTalentReplay,
   getTalents,
   getTalentTerms,
+  getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
-import { buildDevotionTrend } from '@/domain/talent/devotion';
 import {
   formatNextCelebration,
   japanToday,
@@ -55,14 +54,14 @@ import {
 } from '@/domain/talent/next-celebration';
 import {
   formatHours,
-  formatViewsGained,
   formatWholeCount,
-  recentViewGain,
   type TalentSectionId,
   talentTocItems,
+  viewGainStat,
 } from '@/domain/talent/talent-frame';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
+import { buildViewGains, type ViewGains } from '@/domain/talent/weekly-views';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
 import { BRANCH_LABELS } from '@/domain/types';
 import { isShorts } from '@/domain/video/music';
@@ -245,55 +244,35 @@ async function WordCloudContent({ talentId, dict }: { talentId: string; dict: Di
   return <WordCloud layout={buildWordCloudLayout(terms)} labels={dict.wordCloud} />;
 }
 
-async function GrowthContent({
-  talentId,
-  dict,
-  locale,
-}: {
-  talentId: string;
-  dict: Dictionary;
-  locale: Locale;
-}) {
-  const growth = await getTalentGrowth(talentId);
-  return (
-    <>
-      <div className="lg:hidden">
-        <GrowthSparkline series={growth} labels={dict.growthChart} locale={locale} />
-      </div>
-      <div className="hidden lg:block">
-        <GrowthTrendChart series={growth} labels={dict.growthChart} locale={locale} />
-      </div>
-    </>
-  );
-}
+/** How many of their top videos the 再生数 section lists. */
+const TOP_VIDEOS = 5;
 
-async function DevotionMeterContent({
+/**
+ * The 再生数 section (#386). The weekly gains come from the growth rollup the page
+ * already read for the summary, so the summary and the headline are one number;
+ * only the list of their most-viewed videos streams in.
+ */
+async function ViewsContent({
   talentId,
+  gains,
+  videoCount,
   dict,
   locale,
 }: {
   talentId: string;
+  gains: ViewGains | null;
+  videoCount: number;
   dict: Dictionary;
   locale: Locale;
 }) {
-  const [devotion, growth] = await Promise.all([
-    getDevotionIndex(talentId),
-    getTalentGrowth(talentId),
-  ]);
-  // Devotion trend reuses the already-loaded growth series (no extra history read):
-  // combined likes-and-comments density per day, derived on the server, null-safe.
-  const devotionTrend = buildDevotionTrend(growth);
+  const topVideos = await getTalentTopVideos(talentId, TOP_VIDEOS);
   return (
-    <DevotionMeter
-      warmth={devotion.warmth}
-      conversation={devotion.conversation}
-      warmthSampleSize={devotion.warmthSampleSize}
-      conversationSampleSize={devotion.conversationSampleSize}
-      videoCount={devotion.videoCount}
-      trend={devotionTrend}
-      computedAt={devotion.computedAt}
-      labels={dict.devotion}
+    <TalentViews
+      gains={gains}
+      videoCount={videoCount}
+      topVideos={topVideos}
       locale={locale}
+      labels={dict.talent.views}
     />
   );
 }
@@ -547,13 +526,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   const contentMix = buildContentMix(profile.categories);
 
-  const gain = recentViewGain(growth);
-  const views = formatViewsGained(gain.views, locale);
+  // One source for the summary's number and the views section's headline (#386).
+  const viewGains = buildViewGains(growth.points);
+  const views = viewGainStat(viewGains, locale);
   const stats: TalentStat[] = [
     {
-      label: fillTemplate(f.stats.viewsGained, { days: gain.days }),
+      label: fillTemplate(f.stats.viewsGained, { days: views.days }),
       value: views.value,
-      unit: gain.views === null ? '' : `${views.unit}${f.stats.unitViews}`,
+      unit: viewGains === null ? '' : `${views.unit}${f.stats.unitViews}`,
     },
     {
       label: f.stats.hosted,
@@ -573,7 +553,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   ];
   const phoneStats: TalentStat[] = [
     {
-      label: fillTemplate(f.stats.viewsGainedShort, { days: gain.days }),
+      label: fillTemplate(f.stats.viewsGainedShort, { days: views.days }),
       value: views.value,
       unit: views.unit,
     },
@@ -656,32 +636,20 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               </PageSection>
             ) : null}
 
-            {/* #386 replaces these with the views section. Growth & trends — the same
-              scoped `getTalentGrowth` series, rendered two ways by viewport; and the
-              Devotion Index (#112), null-safe. */}
+            {/* 再生数 (#386): views gained lately, week by week, and the most-viewed
+              videos. Shown when they have their own videos, with a one-line empty
+              state until the growth rollup has points. */}
             {shows.has('views') ? (
               <PageSection id="views">
-                <DashboardCard
-                  padding="sm"
-                  className="lg:col-span-2"
-                  heading={t.growthHeading}
-                  sub={fillTemplate(t.growthSub, { name: talent.name })}
-                >
-                  <Suspense fallback={<CardSkeleton />}>
-                    <GrowthContent talentId={talentId} dict={dict} locale={locale} />
-                  </Suspense>
-                </DashboardCard>
-
-                <DashboardCard
-                  padding="sm"
-                  className="lg:col-span-2"
-                  heading={t.devotionHeading}
-                  sub={fillTemplate(t.devotionSub, { name: talent.name })}
-                >
-                  <Suspense fallback={<CardSkeleton />}>
-                    <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
-                  </Suspense>
-                </DashboardCard>
+                <Suspense fallback={<CardSkeleton />}>
+                  <ViewsContent
+                    talentId={talentId}
+                    gains={viewGains}
+                    videoCount={growth.videoCount}
+                    dict={dict}
+                    locale={locale}
+                  />
+                </Suspense>
               </PageSection>
             ) : null}
 

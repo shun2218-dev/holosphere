@@ -4,11 +4,10 @@ import ja from '@/i18n/dictionaries/ja.json';
 
 import {
   formatHours,
-  formatViewsGained,
   formatWholeCount,
-  recentViewGain,
   TALENT_SECTIONS,
   talentTocItems,
+  viewGainStat,
 } from './talent-frame';
 
 describe('talentTocItems', () => {
@@ -39,47 +38,34 @@ describe('talentTocItems', () => {
   });
 });
 
-describe('recentViewGain', () => {
-  it('uses the real span of the series, not always 90 days', () => {
-    expect(recentViewGain({ hasData: true, viewsGained: 12_000, spanDays: 41 })).toEqual({
-      views: 12_000,
+describe('viewGainStat', () => {
+  it('splits the figure from its unit, with a sign, and keeps the real span', () => {
+    expect(viewGainStat({ total: 49_770_000, days: 90 }, 'ja')).toEqual({
+      value: '+4,977',
+      unit: '万',
+      days: 90,
+    });
+    expect(viewGainStat({ total: 49_770_000, days: 41 }, 'en')).toEqual({
+      value: '+49.8',
+      unit: 'M',
       days: 41,
     });
-  });
-
-  it('shows a drop as 0', () => {
-    expect(recentViewGain({ hasData: true, viewsGained: -300, spanDays: 90 })).toEqual({
-      views: 0,
-      days: 90,
+    expect(viewGainStat({ total: 1_900_000_000, days: 90 }, 'ja')).toMatchObject({
+      value: '+19',
+      unit: '億',
     });
   });
 
-  it('has no number without a series', () => {
-    expect(recentViewGain({ hasData: false, viewsGained: null, spanDays: 0 })).toEqual({
-      views: null,
-      days: 90,
-    });
-  });
-});
-
-describe('formatViewsGained', () => {
-  it('splits the figure from its unit, with a sign', () => {
-    expect(formatViewsGained(49_770_000, 'ja')).toEqual({ value: '+4,977', unit: '万' });
-    expect(formatViewsGained(49_770_000, 'en')).toEqual({ value: '+49.8', unit: 'M' });
-    expect(formatViewsGained(1_900_000_000, 'ja')).toEqual({ value: '+19', unit: '億' });
+  it('has no unit below ten thousand', () => {
+    expect(viewGainStat({ total: 812, days: 3 }, 'ja')).toMatchObject({ value: '+812', unit: '' });
   });
 
-  it('has no unit below ten thousand in Japanese', () => {
-    expect(formatViewsGained(812, 'ja')).toEqual({ value: '+812', unit: '' });
+  it('has no sign for zero', () => {
+    expect(viewGainStat({ total: 0, days: 90 }, 'ja')).toMatchObject({ value: '0', unit: '' });
   });
 
-  it('has no sign for zero, and a minus for a loss', () => {
-    expect(formatViewsGained(0, 'ja')).toEqual({ value: '0', unit: '' });
-    expect(formatViewsGained(-25_000, 'ja').value).toBe('-2.5');
-  });
-
-  it('is a dash when unknown', () => {
-    expect(formatViewsGained(null, 'en')).toEqual({ value: '—', unit: '' });
+  it('is a dash over the 90-day window without a series', () => {
+    expect(viewGainStat(null, 'en')).toEqual({ value: '—', unit: '', days: 90 });
   });
 });
 

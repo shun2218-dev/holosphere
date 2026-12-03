@@ -4,7 +4,7 @@ import type { Dictionary } from '@/i18n/types';
  * Shared label contract for the Resonance Replay family (server empty-state, the
  * Canvas race + scrubber island, and the static zero-JS fallback). Kept in its own
  * module — no `'use client'`, no React — so every surface can import the type and the
- * English defaults without a circular dependency, mirroring `GrowthTrendChart/labels.ts`.
+ * English defaults without a circular dependency.
  */
 export type ResonanceReplayLabels = Dictionary['resonanceReplay'];
 
