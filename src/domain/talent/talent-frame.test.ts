@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import {
-  formatCount,
   formatHours,
   formatViewsGained,
+  formatWholeCount,
+  recentViewGain,
   TALENT_SECTIONS,
   talentTocItems,
 } from './talent-frame';
@@ -38,6 +39,29 @@ describe('talentTocItems', () => {
   });
 });
 
+describe('recentViewGain', () => {
+  it('uses the real span of the series, not always 90 days', () => {
+    expect(recentViewGain({ hasData: true, viewsGained: 12_000, spanDays: 41 })).toEqual({
+      views: 12_000,
+      days: 41,
+    });
+  });
+
+  it('shows a drop as 0', () => {
+    expect(recentViewGain({ hasData: true, viewsGained: -300, spanDays: 90 })).toEqual({
+      views: 0,
+      days: 90,
+    });
+  });
+
+  it('has no number without a series', () => {
+    expect(recentViewGain({ hasData: false, viewsGained: null, spanDays: 0 })).toEqual({
+      views: null,
+      days: 90,
+    });
+  });
+});
+
 describe('formatViewsGained', () => {
   it('splits the figure from its unit, with a sign', () => {
     expect(formatViewsGained(49_770_000, 'ja')).toEqual({ value: '+4,977', unit: '万' });
@@ -59,9 +83,9 @@ describe('formatViewsGained', () => {
   });
 });
 
-describe('formatCount / formatHours', () => {
+describe('formatWholeCount / formatHours', () => {
   it('groups digits and rounds minutes to hours', () => {
-    expect(formatCount(2244, 'ja')).toBe('2,244');
+    expect(formatWholeCount(2244, 'ja')).toBe('2,244');
     expect(formatHours(79_440, 'ja')).toBe('1,324');
     expect(formatHours(29, 'en')).toBe('0');
   });

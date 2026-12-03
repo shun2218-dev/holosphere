@@ -43,9 +43,10 @@ export const Populated: Story = {
       TALENT_SECTIONS.map((id) => `#${id}`),
     );
     await expect(nav).toHaveStyle({ position: 'sticky' });
-    // Big enough to tap.
+    // Big enough to tap, even 「歌」.
     for (const link of links) {
       await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      await expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     }
   },
 };
@@ -65,13 +66,32 @@ export const OnAPhone: Story = {
   },
 };
 
-/** In English the labels are longer: still no sideways scrolling. */
+/** The page's scroll padding, which keeps what a link or focus scrolls to clear of it. */
+const keepsTargetsClear = async (nav: HTMLElement) => {
+  const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+  await expect(padding).toBeGreaterThan(nav.getBoundingClientRect().height);
+};
+
+/**
+ * In English, on the narrowest phone (320px), the labels take three lines: still no
+ * sideways scrolling, and the page's scroll padding is taller than all three.
+ */
 export const InEnglishOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: { items: talentTocItems(all, en.talent.frame.toc), label: en.talent.frame.toc.aria },
   play: async ({ canvasElement }) => {
     const nav = within(canvasElement).getByTestId('talent-toc');
     await expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
+    await keepsTargetsClear(nav);
+  },
+};
+
+/** On a PC it is one line, and the scroll padding is smaller but still clears it. */
+export const ScrollPaddingOnAPc: Story = {
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    await expect(nav.getBoundingClientRect().height).toBeLessThan(50);
+    await keepsTargetsClear(nav);
   },
 };
 
@@ -94,10 +114,11 @@ export const SomeSections: Story = {
   },
 };
 
-/** No sections: nothing at all, not an empty bar. */
+/** No sections: nothing at all, not an empty bar, and no scroll padding. */
 export const Empty: Story = {
   args: { items: [] },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('talent-toc')).toBeNull();
+    await expect(getComputedStyle(document.documentElement).scrollPaddingTop).toBe('auto');
   },
 };

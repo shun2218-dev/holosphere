@@ -30,7 +30,7 @@ describe('nextCelebration', () => {
   it('merges a birthday and an anniversary on the same day', () => {
     // 星街すいせい: both on 22 March.
     expect(nextCelebration(talent('2018-03-22', '03-22'), '2026-12-02')).toEqual({
-      monthDay: '03-22',
+      date: '2027-03-22',
       daysUntil: 110,
       birthday: true,
       anniversary: 9,
@@ -39,7 +39,7 @@ describe('nextCelebration', () => {
 
   it('picks the sooner of the two', () => {
     expect(nextCelebration(talent('2018-08-01', '03-05'), '2026-07-20')).toEqual({
-      monthDay: '08-01',
+      date: '2026-08-01',
       daysUntil: 12,
       birthday: false,
       anniversary: 8,
@@ -56,7 +56,7 @@ describe('nextCelebration', () => {
 
   it('has no anniversary before the first year is over, only the birthday', () => {
     expect(nextCelebration(talent('2026-09-24', '06-13'), '2026-12-03')).toEqual({
-      monthDay: '06-13',
+      date: '2027-06-13',
       daysUntil: 192,
       birthday: true,
       anniversary: null,
@@ -65,10 +65,26 @@ describe('nextCelebration', () => {
 
   it('gives the first anniversary when there is no birthday', () => {
     expect(nextCelebration(talent('2026-09-24', null), '2026-12-03')).toEqual({
-      monthDay: '09-24',
+      date: '2027-09-24',
       daysUntil: 295,
       birthday: false,
       anniversary: 1,
+    });
+  });
+
+  it('gives a 29 February birthday the day it is counted on: 1 March outside leap years', () => {
+    // ハコス・ベールズ's birthday is 29 February; 2027 isn't a leap year.
+    const next = nextCelebration(talent('2021-08-23', '02-29'), '2026-12-03');
+    expect(next).toEqual({ date: '2027-03-01', daysUntil: 88, birthday: true, anniversary: null });
+    expect(next && formatNextCelebration(next, ja.talent.frame.celebration, 'ja')).toBe(
+      '次のお祝い　誕生日、3月1日（あと88日）',
+    );
+  });
+
+  it('keeps 29 February in a leap year', () => {
+    expect(nextCelebration(talent('2021-08-23', '02-29'), '2027-12-03')).toMatchObject({
+      date: '2028-02-29',
+      daysUntil: 88,
     });
   });
 
@@ -82,7 +98,7 @@ describe('formatNextCelebration', () => {
   const en_ = en.talent.frame.celebration;
 
   it('writes both, as in the design', () => {
-    const next = { monthDay: '03-22', daysUntil: 110, birthday: true, anniversary: 9 };
+    const next = { date: '2027-03-22', daysUntil: 110, birthday: true, anniversary: 9 };
     expect(formatNextCelebration(next, ja_, 'ja')).toBe(
       '次のお祝い　誕生日とデビュー9周年、3月22日（あと110日）',
     );
@@ -94,7 +110,7 @@ describe('formatNextCelebration', () => {
   it('uses English ordinals', () => {
     const at = (anniversary: number) =>
       formatNextCelebration(
-        { monthDay: '06-01', daysUntil: 5, birthday: false, anniversary },
+        { date: '2027-06-01', daysUntil: 5, birthday: false, anniversary },
         en_,
         'en',
       );
@@ -107,7 +123,7 @@ describe('formatNextCelebration', () => {
 
   it('says today and tomorrow in words', () => {
     const on = (daysUntil: number) => ({
-      monthDay: '02-29',
+      date: '2028-02-29',
       daysUntil,
       birthday: true,
       anniversary: null,

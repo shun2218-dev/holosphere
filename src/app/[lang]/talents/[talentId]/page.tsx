@@ -54,9 +54,10 @@ import {
   nextCelebration,
 } from '@/domain/talent/next-celebration';
 import {
-  formatCount,
   formatHours,
   formatViewsGained,
+  formatWholeCount,
+  recentViewGain,
   type TalentSectionId,
   talentTocItems,
 } from '@/domain/talent/talent-frame';
@@ -381,16 +382,13 @@ export default function TalentAnalyticsPage({ params }: PageParams) {
 
 /**
  * One section of the main column, with the id the table of contents links to. The
- * scroll margin keeps its top clear of the sticky table of contents, which takes two
- * lines on a phone.
+ * sticky table of contents is kept clear by the page's `scroll-padding-top` (set in
+ * `globals.css` while the table of contents is on the page), which also covers
+ * focus moving behind it.
  */
 function PageSection({ id, children }: { id: TalentSectionId; children: ReactNode }) {
   return (
-    <section
-      id={id}
-      data-testid={`talent-section-${id}`}
-      className="flex scroll-mt-28 flex-col gap-8 lg:scroll-mt-16"
-    >
+    <section id={id} data-testid={`talent-section-${id}`} className="flex flex-col gap-8">
       {children}
     </section>
   );
@@ -451,7 +449,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // "Today" is different on every request, so it waits for one. Counted in Japan
   // time (#309).
   await connection();
-  const next = nextCelebration(talent, japanToday(new Date()));
+  // Nothing to look forward to for someone who graduated or ended their activities.
+  const next = ENDED_IDS.has(talentId) ? null : nextCelebration(talent, japanToday(new Date()));
 
   // Times, written as the date in Japan, like the home page's.
   const dateOf = (iso: string) =>
@@ -507,9 +506,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     art,
   };
 
-  // Nothing of theirs counted yet: what is going on and who they debuted with,
-  // instead of a page of zeros (D-empty-sp).
-  if (profile.hostedStreamCount === 0 && !hasSongLists) {
+  // Nothing of theirs counted yet — no videos of their own, no appearances in others'
+  // and no songs: what is going on and who they debuted with, instead of a page of
+  // zeros (D-empty-sp). Someone who has only appeared in others' streams gets the
+  // normal page, with their numbers and collaborators.
+  if (profile.hostedStreamCount === 0 && profile.appearanceCount === 0 && !hasSongLists) {
     const mates = roster
       .filter(
         (other) =>
@@ -546,22 +547,22 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   const contentMix = buildContentMix(profile.categories);
 
-  const views = formatViewsGained(growth.hasData ? growth.viewsGained : null, locale);
-  const hasViews = views.value !== '—';
+  const gain = recentViewGain(growth);
+  const views = formatViewsGained(gain.views, locale);
   const stats: TalentStat[] = [
     {
-      label: f.stats.views90,
+      label: fillTemplate(f.stats.viewsGained, { days: gain.days }),
       value: views.value,
-      unit: hasViews ? `${views.unit}${f.stats.unitViews}` : '',
+      unit: gain.views === null ? '' : `${views.unit}${f.stats.unitViews}`,
     },
     {
       label: f.stats.hosted,
-      value: formatCount(profile.hostedStreamCount, locale),
+      value: formatWholeCount(profile.hostedStreamCount, locale),
       unit: f.stats.unitStreams,
     },
     {
       label: f.stats.appearances,
-      value: formatCount(profile.appearanceCount, locale),
+      value: formatWholeCount(profile.appearanceCount, locale),
       unit: f.stats.unitAppearances,
     },
     {
@@ -571,7 +572,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     },
   ];
   const phoneStats: TalentStat[] = [
-    { label: f.stats.views90Short, value: views.value, unit: views.unit },
+    {
+      label: fillTemplate(f.stats.viewsGainedShort, { days: gain.days }),
+      value: views.value,
+      unit: views.unit,
+    },
     { ...stats[1], label: f.stats.hostedShort },
     { ...stats[2], label: f.stats.appearancesShort },
   ];
@@ -579,7 +584,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const toc = talentTocItems(
     {
       songs: hasSongLists,
-      views: growth.hasData,
+      // The views section has its own empty state until the rollup has points.
+      views: profile.hostedStreamCount > 0,
       moments: profile.hostedStreamCount > 0,
       recent: recent.length > 0,
       direction: direction !== null,
@@ -614,7 +620,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 href: talentPath(locale, c.talentId),
                 picture: PICTURES.get(c.talentId),
                 count: fillTemplate(f.collaboratorCount, {
-                  count: formatCount(c.sharedStreams, locale),
+                  count: formatWholeCount(c.sharedStreams, locale),
                 }),
               }))}
               collaboratorsHeading={f.collaboratorsTop}

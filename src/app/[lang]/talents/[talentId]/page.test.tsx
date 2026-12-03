@@ -41,9 +41,9 @@ vi.mock('@/db/queries', async () => {
 });
 
 beforeEach(() => {
-  // 9:30 on 3 December in Japan, still 2 December in UTC (#309).
+  // 0:30 on 3 December in Japan, still 2 December in UTC (#309).
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-03T00:30:00Z'));
+  vi.setSystemTime(new Date('2026-12-02T15:30:00Z'));
 });
 
 afterEach(() => {
@@ -100,6 +100,11 @@ it.each([
   expect(await htmlOf(lang, id)).toContain(line);
 });
 
+it('has no next celebration for someone who ended their activities', async () => {
+  const html = await htmlOf('ja', 'minato-aqua');
+  expect(html).not.toContain('data-testid="talent-celebration"');
+});
+
 it.each([
   [
     'ja',
@@ -152,18 +157,44 @@ it('gives a talent with videos the table of contents, the summary and the number
   const html = await htmlOf('ja', host);
   expect(html).toContain('data-testid="talent-toc"');
   // Only the sections with content, linked by id.
-  for (const id of ['moments', 'games', 'collab']) {
+  for (const id of ['views', 'moments', 'games', 'collab']) {
     expect(html).toContain(`href="#${id}"`);
     expect(html).toContain(`id="${id}"`);
   }
-  for (const id of ['songs', 'views', 'recent', 'direction']) {
+  for (const id of ['songs', 'recent', 'direction']) {
     expect(html).not.toContain(`href="#${id}"`);
   }
   expect(html).toContain('data-testid="summary-collaborator-miko"');
   expect(html).toContain('data-testid="talent-stat-row"');
+  // The views section shows its own empty state; the number is a dash for now.
+  expect(html).toContain('href="#views"');
+  expect(html).toContain('>この90日の再生<');
   expect(html).toContain('>動画は2026年10月25日まで取り込み済み<br/>再生数は2026年12月2日に更新<');
   expect(html).toContain('>動画は2026年10月25日まで取り込み済み・再生数は2026年12月2日に更新<');
   // The old boxes and the calendar are gone.
   expect(html).not.toContain('data-testid="stat-');
   expect(html).not.toContain('data-testid="talent-empty"');
+});
+
+it("gives someone who has only appeared in others' streams the normal page, not the empty state", async () => {
+  data.streams = [
+    {
+      id: 'v2',
+      title: 'Collab',
+      hostId: 'hyakuto-kyoko',
+      participantIds: ['hyakuto-kyoko', 'achichi-mela'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 60,
+      kind: 'collab',
+      tags: [],
+    },
+  ];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).not.toContain('data-testid="talent-empty"');
+  expect(html).toContain('data-testid="talent-summary"');
+  expect(html).toContain('href="#collab"');
+  expect(html).toContain('data-testid="summary-collaborator-hyakuto-kyoko"');
+  // No videos of her own: no sections about them.
+  expect(html).not.toContain('href="#moments"');
+  expect(html).not.toContain('href="#views"');
 });

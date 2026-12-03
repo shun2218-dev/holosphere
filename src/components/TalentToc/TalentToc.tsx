@@ -18,6 +18,8 @@ export function TalentToc({ items, label }: TalentTocProps) {
     <nav
       aria-label={label}
       data-testid="talent-toc"
+      // `globals.css` keeps scroll targets clear of it while this is on the page.
+      data-talent-toc=""
       // The page's own colour behind it, so the sections pass under it cleanly.
       className="sticky top-0 z-30 -mx-5 bg-page px-5 md:-mx-10 md:px-10"
     >
@@ -27,7 +29,7 @@ export function TalentToc({ items, label }: TalentTocProps) {
             <a
               href={`#${item.id}`}
               data-testid={`talent-toc-${item.id}`}
-              className="flex min-h-11 items-center text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              className="flex min-h-11 min-w-11 items-center justify-center text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {item.label}
             </a>

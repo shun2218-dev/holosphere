@@ -4,54 +4,65 @@ test.describe('Talent Detail — the frame (#385)', () => {
   test('a talent with videos gets the table of contents, the summary and the sections', async ({
     page,
   }) => {
-    // Drill in from the leaderboard's top talent — guaranteed to have hosted
-    // streams, so the sections render.
-    await page.goto('/en/analytics');
-    const link = page.getByTestId(/^leaderboard-link-/).first();
-    await expect(link).toBeVisible();
-    await link.click();
-
-    await expect(page).toHaveURL(/\/talents\/.+/);
+    // Seeded: Pekora hosts a Minecraft collab with Marine, Noel and Flare (`s-001`).
+    await page.goto('/en/talents/pekora');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     // Desktop Chrome (1280px) is `lg`: the summary column, not the phone's numbers.
-    await expect(page.getByTestId('talent-summary')).toBeVisible();
+    const summary = page.getByTestId('talent-summary');
+    await expect(summary).toBeVisible();
     await expect(page.getByTestId('talent-stat-row')).toBeHidden();
     await expect(page.getByTestId('talent-data-note')).toContainText('Videos imported up to');
+    await expect(summary.getByTestId('summary-collaborator-marine')).toBeVisible();
+    // `talent_growth` is empty in CI: the number is a dash.
+    await expect(summary.getByRole('definition').first()).toHaveText('—');
     // The old boxes are gone.
     await expect(page.getByTestId(/^stat-/)).toHaveCount(0);
 
-    // Every link in the table of contents goes to a section on the page.
+    // The sections a talent with this seed always has, each linked from the table of
+    // contents. Named, so the test fails if a section and its link disappear together.
     const toc = page.getByTestId('talent-toc');
-    await expect(toc).toBeVisible();
-    const hrefs = await toc
-      .getByRole('link')
-      .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-    expect(hrefs.length).toBeGreaterThan(0);
-    for (const href of hrefs) {
-      await expect(page.locator(`section${href}`)).toHaveCount(1);
+    for (const [id, label] of [
+      ['views', 'Views'],
+      ['moments', 'Big moments'],
+      ['recent', 'Recent videos'],
+      ['games', 'Games'],
+      ['collab', 'Collabs'],
+    ]) {
+      await expect(toc.getByRole('link', { name: label })).toHaveAttribute('href', `#${id}`);
+      await expect(page.locator(`section#${id}`)).toHaveCount(1);
     }
+    // No songs in the seed: no songs section and no link to it.
+    await expect(toc.getByRole('link', { name: 'Songs' })).toHaveCount(0);
+    await expect(page.locator('section#songs')).toHaveCount(0);
 
-    // `talent_growth` is empty in CI: no views section, and a dash for the number.
-    await expect(toc.getByRole('link', { name: 'Views' })).toHaveCount(0);
-    await expect(page.locator('section#views')).toHaveCount(0);
-    await expect(page.getByTestId('talent-summary').getByRole('definition').first()).toHaveText(
-      '—',
-    );
-
-    // The seeded DB carries no milestones or replay, so these show their empty states
-    // — but the components themselves render, under 盛り上がった動画.
+    // The views section shows its empty state until the rollup has points.
+    await expect(page.locator('section#views').getByTestId('growth-trend-empty')).toBeVisible();
+    // The seeded DB carries no milestones or replay: empty states, but they render.
     const moments = page.locator('section#moments');
     await expect(moments.getByTestId('trophy-case')).toBeVisible();
-    await expect(moments.getByTestId('resonance-replay')).toBeVisible();
     await expect(moments.getByTestId('resonance-replay-empty')).toBeVisible();
+    await expect(page.locator('section#games').getByTestId('top-game-minecraft')).toBeVisible();
 
-    // Following a link moves to its section, clear of the sticky table of contents.
-    await toc.getByRole('link', { name: 'Big moments' }).click();
-    await expect(page).toHaveURL(/#moments$/);
+    // Scrolled down, the table of contents stays at the top of the window.
+    await page.mouse.wheel(0, 3000);
+    await expect
+      .poll(async () => (await toc.boundingBox())?.y ?? Number.NaN)
+      .toBeLessThanOrEqual(1);
+    await expect(toc).toBeInViewport();
+
+    // Following a link puts its section just under the table of contents.
+    await toc.getByRole('link', { name: 'Collabs' }).click();
+    await expect(page).toHaveURL(/#collab$/);
+    const collab = page.locator('section#collab');
+    await expect(collab).toBeInViewport();
     const tocBox = await toc.boundingBox();
-    const sectionBox = await moments.boundingBox();
-    expect(tocBox && sectionBox && sectionBox.y >= tocBox.y + tocBox.height - 1).toBe(true);
+    const sectionBox = await collab.boundingBox();
+    expect(tocBox).not.toBeNull();
+    expect(sectionBox).not.toBeNull();
+    if (tocBox && sectionBox) {
+      expect(sectionBox.y).toBeGreaterThanOrEqual(tocBox.y + tocBox.height - 1);
+    }
   });
 
   test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {

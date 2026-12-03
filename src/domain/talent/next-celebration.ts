@@ -20,8 +20,11 @@ export function japanToday(now: Date): string {
 }
 
 export interface NextCelebration {
-  /** `MM-DD`. */
-  monthDay: string;
+  /**
+   * The day it is celebrated, `YYYY-MM-DD`. A 29 February birthday is 1 March in a
+   * year that isn't a leap year, as `buildCelebrationCalendar` counts it.
+   */
+  date: string;
   /** 0 is today. */
   daysUntil: number;
   birthday: boolean;
@@ -44,8 +47,13 @@ export function nextCelebration(talent: Talent, referenceDate: string): NextCele
   if (!first) return null;
   const sameDay = upcoming.filter((c) => c.daysUntil === first.daysUntil);
   const anniversary = sameDay.find((c) => c.kind === 'debut-anniversary');
+  // The day that was counted, not the day on file: they differ for 29 February.
+  const [year, month, day] = referenceDate.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + first.daysUntil))
+    .toISOString()
+    .slice(0, 10);
   return {
-    monthDay: first.monthDay,
+    date,
     daysUntil: first.daysUntil,
     birthday: sameDay.some((c) => c.kind === 'birthday'),
     anniversary: anniversary?.yearsSince ?? null,
@@ -73,13 +81,12 @@ export function formatNextCelebration(
   labels: NextCelebrationLabels,
   locale: string,
 ): string {
-  const [month, day] = next.monthDay.split('-').map(Number);
-  // A leap year, so 29 February can be written. Read as UTC, so the day never moves.
+  // A date without a time: read as UTC, so the day never moves.
   const date = new Intl.DateTimeFormat(locale, {
     month: 'long',
     day: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(Date.UTC(2024, month - 1, day)));
+  }).format(new Date(`${next.date}T00:00:00Z`));
 
   const anniversary =
     next.anniversary === null

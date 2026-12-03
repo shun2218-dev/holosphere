@@ -38,6 +38,26 @@ export interface StatValue {
   unit: string;
 }
 
+/** The growth rollup's window when it has no points yet (`buildGrowthSeries`' default). */
+const GROWTH_WINDOW_DAYS = 90;
+
+/**
+ * Views gained over the growth series, and over how many days: the series can be
+ * shorter than its 90-day window, and the label says the real span. A drop (videos
+ * taken down, YouTube correcting counts) is shown as 0, not as negative views.
+ * Null views when there is no series yet.
+ */
+export function recentViewGain(series: {
+  hasData: boolean;
+  viewsGained: number | null;
+  spanDays: number;
+}): { views: number | null; days: number } {
+  if (!series.hasData || series.viewsGained === null || series.spanDays < 1) {
+    return { views: null, days: GROWTH_WINDOW_DAYS };
+  }
+  return { views: Math.max(0, series.viewsGained), days: series.spanDays };
+}
+
 /**
  * Views gained, signed and compact: `+4,977` and `万` in Japanese, `+49.8` and `M`
  * in English. `—` with no unit when unknown.
@@ -63,11 +83,11 @@ export function formatViewsGained(views: number | null, locale: string): StatVal
 }
 
 /** A count with grouping: `1,144`. */
-export function formatCount(count: number, locale: string): string {
+export function formatWholeCount(count: number, locale: string): string {
   return new Intl.NumberFormat(locale).format(count);
 }
 
 /** Minutes as whole hours: `1,324`. */
 export function formatHours(minutes: number, locale: string): string {
-  return formatCount(Math.round(minutes / 60), locale);
+  return formatWholeCount(Math.round(minutes / 60), locale);
 }
