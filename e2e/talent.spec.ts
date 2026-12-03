@@ -1,48 +1,82 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Talent Detail — Persona A components (#77)', () => {
-  test('renders the Trophy Case and Word Cloud after drilling into a talent', async ({ page }) => {
-    // Drill in from the leaderboard's top talent — guaranteed to have hosted
-    // streams, so the detail grid (which holds these components) renders.
-    await page.goto('/en/analytics');
-    const link = page.getByTestId(/^leaderboard-link-/).first();
-    await expect(link).toBeVisible();
-    await link.click();
-
-    await expect(page).toHaveURL(/\/talents\/.+/);
+test.describe('Talent Detail — the frame (#385)', () => {
+  test('a talent with videos gets the table of contents, the summary and the sections', async ({
+    page,
+  }) => {
+    // Seeded: Pekora hosts a Minecraft collab with Marine, Noel and Flare (`s-001`).
+    await page.goto('/en/talents/pekora');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    // The seeded DB carries no milestones/terms, so these may show their empty
-    // states — but the components themselves must always render.
-    await expect(page.getByTestId('trophy-case')).toBeVisible();
-    await expect(page.getByTestId('word-cloud')).toBeVisible();
+    // Desktop Chrome (1280px) is `lg`: the summary column, not the phone's numbers.
+    const summary = page.getByTestId('talent-summary');
+    await expect(summary).toBeVisible();
+    await expect(page.getByTestId('talent-stat-row')).toBeHidden();
+    await expect(page.getByTestId('talent-data-note')).toContainText('Videos imported up to');
+    await expect(summary.getByTestId('summary-collaborator-marine')).toBeVisible();
+    // `talent_growth` is empty in CI: the number is a dash.
+    await expect(summary.getByRole('definition').first()).toHaveText('—');
+    // The old boxes are gone.
+    await expect(page.getByTestId(/^stat-/)).toHaveCount(0);
 
-    // Resonance Replay (#134) leads the page. `talent_replay` is empty in CI, so it
-    // shows its encouraging empty state — and ships no canvas/player JS on that path.
-    await expect(page.getByTestId('resonance-replay')).toBeVisible();
-    await expect(page.getByTestId('resonance-replay-empty')).toBeVisible();
+    // The sections a talent with this seed always has, each linked from the table of
+    // contents. Named, so the test fails if a section and its link disappear together.
+    const toc = page.getByTestId('talent-toc');
+    for (const [id, label] of [
+      ['views', 'Views'],
+      ['moments', 'Big moments'],
+      ['recent', 'Recent videos'],
+      ['games', 'Games'],
+      ['collab', 'Collabs'],
+    ]) {
+      await expect(toc.getByRole('link', { name: label })).toHaveAttribute('href', `#${id}`);
+      await expect(page.locator(`section#${id}`)).toHaveCount(1);
+    }
+    // No songs in the seed: no songs section and no link to it.
+    await expect(toc.getByRole('link', { name: 'Songs' })).toHaveCount(0);
+    await expect(page.locator('section#songs')).toHaveCount(0);
 
-    // Recent videos (#226). Data-independent: the talent was reached via the
-    // leaderboard, so they have hosted streams — but assert grid-or-empty anyway,
-    // since the section renders either way.
-    await expect(
-      page.getByTestId('recent-videos').or(page.getByTestId('recent-videos-empty')),
-    ).toBeVisible();
-  });
-
-  test('renders the views section (no number until there is view history)', async ({ page }) => {
-    // `video_stats_history` is empty in CI, so the section explains that there is not
-    // enough history yet instead of showing a number and weekly bars (#386).
-    await page.goto('/en/analytics');
-    const link = page.getByTestId(/^leaderboard-link-/).first();
-    await expect(link).toBeVisible();
-    await link.click();
-
-    await expect(page).toHaveURL(/\/talents\/.+/);
+    // The views section shows its empty state until the rollup has points.
     const views = page.locator('section#views');
     await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
-    await expect(
-      views.getByTestId('talent-views-total').or(views.getByTestId('talent-views-empty')),
-    ).toBeVisible();
+    await expect(views.getByTestId('talent-views-empty')).toBeVisible();
+    // The seeded DB carries no milestones or replay: empty states, but they render.
+    const moments = page.locator('section#moments');
+    await expect(moments.getByTestId('trophy-case')).toBeVisible();
+    await expect(moments.getByTestId('resonance-replay-empty')).toBeVisible();
+    await expect(page.locator('section#games').getByTestId('top-game-minecraft')).toBeVisible();
+
+    // Scrolled down, the table of contents stays at the top of the window.
+    await page.mouse.wheel(0, 3000);
+    await expect
+      .poll(async () => (await toc.boundingBox())?.y ?? Number.NaN)
+      .toBeLessThanOrEqual(1);
+    await expect(toc).toBeInViewport();
+
+    // Following a link puts its section just under the table of contents: not behind
+    // it, and not far below. A section in the middle of the page, so the browser
+    // can scroll it all the way up and the page's scroll padding decides where it stops.
+    await toc.getByRole('link', { name: 'Big moments' }).click();
+    await expect(page).toHaveURL(/#moments$/);
+    // The gap between the bottom of the table of contents and the top of the section.
+    const gap = async () => {
+      const tocBox = await toc.boundingBox();
+      const sectionBox = await moments.boundingBox();
+      return tocBox && sectionBox ? sectionBox.y - (tocBox.y + tocBox.height) : Number.NaN;
+    };
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    expect(await gap()).toBeLessThan(40);
+  });
+
+  test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {
+    await page.goto('/ja/talents/hyakuto-kyoko');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('百灯キョーコ');
+    await expect(page.getByRole('heading', { name: '動画はまだ集計していません' })).toBeVisible();
+    await expect(page.getByTestId('talent-toc')).toHaveCount(0);
+    await expect(page.getByTestId('talent-summary')).toHaveCount(0);
+    await expect(page.getByTestId('talent-celebration')).toContainText('次のお祝い');
+    // The others in her unit.
+    await expect(page.getByTestId('talent-mate-suzuna-tsuzuri')).toBeVisible();
+    await expect(page.getByTestId('talent-mate-hyakuto-kyoko')).toHaveCount(0);
   });
 });

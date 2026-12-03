@@ -2,7 +2,7 @@ import type { TopVideo } from '@/db/queries';
 import { monthTicks, type ViewGains } from '@/domain/talent/weekly-views';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
-import { formatCount } from '@/utils/format';
+import { formatCount, splitCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export interface TalentViewsProps {
@@ -33,18 +33,6 @@ function formatMonth(month: string, locale: Locale): string {
   );
 }
 
-/**
- * The big number split in two, so `万` / `M` can be set smaller with the unit
- * (`4,977` + `万回`), as in the design.
- */
-function splitCount(value: number, locale: Locale): { number: string; suffix: string } {
-  const text = formatCount(value, locale);
-  const compact = /[^\d.,\s]+$/u.exec(text);
-  return compact
-    ? { number: text.slice(0, compact.index).trimEnd(), suffix: compact[0] }
-    : { number: text, suffix: '' };
-}
-
 /** The lowest a non-zero bar can be, so a small week still shows (% of the chart). */
 const MIN_BAR = 2;
 
@@ -66,7 +54,10 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
 
   return (
     <div data-testid="talent-views">
-      <h2 id="views-heading" className="font-light text-[28px] tracking-[-0.02em]">
+      <h2
+        id="views-heading"
+        className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
+      >
         {labels.heading}
       </h2>
 

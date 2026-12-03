@@ -55,6 +55,18 @@ export function formatCount(value: number, locale: Locale): string {
     : parts.map((part) => part.value).join('');
 }
 
+/**
+ * {@link formatCount} split in two, so the unit (`万`, `M`) can be set smaller than
+ * the figure: `4,871` + `万`, `49.8` + `M`, `812` + ``.
+ */
+export function splitCount(value: number, locale: Locale): { number: string; suffix: string } {
+  const text = formatCount(value, locale);
+  const compact = /[^\d.,\s]+$/u.exec(text);
+  return compact
+    ? { number: text.slice(0, compact.index).trimEnd(), suffix: compact[0] }
+    : { number: text, suffix: '' };
+}
+
 /** The start of a chart's bucket: `2025年7月`, `July 2025`. A week or day is a full date. */
 export function formatPeriod(start: string, granularity: Granularity, locale: Locale): string {
   const options: Intl.DateTimeFormatOptions =

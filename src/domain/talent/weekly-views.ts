@@ -13,6 +13,8 @@
  * - **Whole weeks.** Weeks end on the latest day and go back 7 days at a time. Days
  *   before the oldest whole week are left out of the bars, so a short first week
  *   never looks like a slump. With less than 7 days of data there is one short week.
+ * - **UTC days.** Dates are the series' UTC days. The metrics sweep runs at a time
+ *   when the UTC date and the Japan date are the same, so they read as Japan dates.
  * - Pure and deterministic: no clock, no I/O.
  */
 
