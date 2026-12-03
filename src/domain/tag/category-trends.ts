@@ -7,7 +7,7 @@
  * stack height of a bucket equals its stream count, so a stream is never
  * double-counted across bands.
  *
- * Pure and deterministic — bucketing is UTC (shared with `./timeline.ts`), so
+ * Pure and deterministic — bucketing is UTC (`../buckets.ts`), so
  * results don't drift with the runner's timezone. Streams with an unparseable
  * `startedAt` are skipped; buckets come back sorted ascending and empty
  * intervals are omitted (the chart shows observed activity, not a dense axis).

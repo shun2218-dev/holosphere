@@ -13,7 +13,8 @@ test.describe('Talents — activity view', () => {
 
   test('renders the roster-activity panels', async ({ page }) => {
     await expect(page.getByTestId('activity-heatmap')).toBeVisible();
-    await expect(page.getByTestId('branch-matrix')).toBeVisible();
+    // The branch matrix moved to the collab view (#418).
+    await expect(page.getByTestId('branch-matrix')).toHaveCount(0);
     await expect(page.getByTestId('airtime-leaderboard')).toBeVisible();
     await expect(page.getByTestId('celebration-calendar')).toBeVisible();
   });

@@ -63,37 +63,62 @@ test.describe('Retired routes', () => {
   });
 });
 
-test.describe('Collaboration Orbit', () => {
-  test.beforeEach(async ({ page }) => {
+test.describe('Collab view (#418)', () => {
+  test('with nobody chosen: the picker, the whole map and the two sections', async ({ page }) => {
     // Visit the locale-prefixed path directly so the suite doesn't depend on
     // Accept-Language negotiation in the proxy.
     await page.goto('/en/talents?view=collab');
-  });
-
-  test('renders the header and both visualizations', async ({ page }) => {
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+    await expect(page.getByTestId('collab-picker')).toBeVisible();
     await expect(page.getByTestId('collaboration-graph')).toBeVisible();
-    await expect(page.getByTestId('stream-timeline')).toBeVisible();
+    await expect(page.getByTestId('collab-ego')).toHaveCount(0);
+    await expect(page.getByTestId('branch-matrix')).toBeVisible();
+    await expect(page.getByTestId('collab-share')).toBeVisible();
+    // The stream-activity timeline moved out (#418).
+    await expect(page.getByTestId('stream-timeline')).toHaveCount(0);
   });
 
-  test('selecting a talent in the graph toggles aria-pressed', async ({ page }) => {
+  test('selecting a talent in the whole map toggles aria-pressed', async ({ page }) => {
+    await page.goto('/en/talents?view=collab');
     const node = page.getByTestId('graph-node-pekora');
     await expect(node).toHaveAttribute('aria-pressed', 'false');
     await node.click();
     await expect(node).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('filtering the timeline by tag narrows the buckets', async ({ page }) => {
-    const timeline = page.getByTestId('stream-timeline');
-    // Pick week granularity explicitly: the default is month, under which the
-    // small seeded sample (all within one month) collapses to a single bucket.
-    // Week keeps multiple buckets so the narrowing is observable.
-    await timeline.getByRole('button', { name: 'week', exact: true }).click();
-    const initialBuckets = await timeline.getByTestId(/^bucket-/).count();
-    expect(initialBuckets).toBeGreaterThan(1);
+  test('choosing a talent puts them in the middle, and a partner moves there', async ({ page }) => {
+    await page.goto('/en/talents?view=collab');
+    await page.getByTestId('collab-picker-pekora').click();
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab&talent=pekora$/);
+    await expect(page.getByTestId('collab-ego-name')).toHaveText('Usada Pekora');
+    await expect(page.getByTestId('collab-picker-pekora')).toHaveAttribute('aria-current', 'true');
 
-    await page.getByTestId('tag-apex').click();
-    const filteredBuckets = await timeline.getByTestId(/^bucket-/).count();
-    expect(filteredBuckets).toBeLessThan(initialBuckets);
+    // The seed has Pekora on three streams each with Marine and Flare.
+    await expect(page.getByTestId('collab-ego-partners').getByRole('link').first()).toHaveAttribute(
+      'href',
+      '/en/talents/marine',
+    );
+    await page.getByTestId('collab-ego-partner-marine').click();
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab&talent=marine$/);
+    await expect(page.getByTestId('collab-ego-name')).toHaveText('Houshou Marine');
+  });
+
+  test('the map is in the server’s HTML, its partners plain links', async ({ request }) => {
+    const html = await (await request.get('/ja/talents?view=collab&talent=pekora')).text();
+    expect(html).toContain('兎田ぺこら');
+    expect(html).toContain('href="/ja/talents?view=collab&amp;talent=marine"');
+  });
+
+  test('an unknown id shows the view as if nobody were chosen', async ({ page }) => {
+    const response = await page.goto('/en/talents?view=collab&talent=no-such-talent');
+    expect(response?.status()).toBe(200);
+    await expect(page.getByTestId('collab-ego')).toHaveCount(0);
+    await expect(page.getByTestId('collaboration-graph')).toBeVisible();
+  });
+
+  test('the search narrows the avatars', async ({ page }) => {
+    await page.goto('/ja/talents?view=collab');
+    await page.getByTestId('collab-picker-input').fill('ぺこ');
+    await expect(page.getByTestId('collab-picker-list').getByRole('link')).toHaveCount(1);
   });
 });

@@ -2,7 +2,7 @@ import type { Preview } from '@storybook/nextjs-vite';
 import { IBM_Plex_Sans_JP } from 'next/font/google';
 
 // Load the app's global Tailwind v4 stylesheet so utility classes resolve inside
-// Storybook (otherwise Tailwind-driven components like StreamTimeline render
+// Storybook (otherwise Tailwind-driven components like BranchMatrix render
 // unstyled). Processed by @tailwindcss/postcss via the Vite framework. It also
 // sets the page's background and text colour, so stories don't have to.
 import '../src/app/globals.css';
