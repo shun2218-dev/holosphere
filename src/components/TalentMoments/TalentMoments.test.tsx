@@ -147,6 +147,20 @@ describe('<TalentMoments />', () => {
     expect(screen.queryByTestId('moment-share-spike:hanamuke')).toBeNull();
   });
 
+  it('gives the engagement record no share button: it has no share card of its own', () => {
+    render(
+      <TalentMoments
+        moments={SUISEI_MOMENTS}
+        labels={labels}
+        locale="ja"
+        talentName="星街すいせい"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('moments-show-all'));
+    expect(screen.getByTestId('moment-record:engagement')).toBeInTheDocument();
+    expect(screen.queryByTestId('moment-share-record:engagement')).toBeNull();
+  });
+
   it('copies the milestone link and says so when there is no share sheet', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: { writeText } });
