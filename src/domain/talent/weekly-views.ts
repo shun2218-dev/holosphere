@@ -8,6 +8,11 @@
  *
  * - **Gaps.** A day with no point, or a point whose views are unknown, keeps the
  *   previous known total: no reading means no change we can see, never a drop.
+ * - **Weeks with no record (#395).** When the total at a week's start or end is carried
+ *   from a reading more than {@link STALE_DAYS} days older, the week's gain is unknown:
+ *   whatever grew during the gap lands on the first week after it, which would look
+ *   like a surge. Such a week has `views: null` (drawn as 記録なし). The headline
+ *   total still counts everything from the first to the last reading.
  * - **Never negative.** The total can fall (a video is deleted or made private).
  *   A week whose total fell counts as 0, not as "minus" views.
  * - **Whole weeks.** Weeks end on the latest day and go back 7 days at a time. Days
@@ -28,8 +33,11 @@ export interface WeeklyViewGain {
   end: string;
   /** 7 for a whole week; fewer for the one short week of a series under 7 days. */
   days: number;
-  /** Views gained over the week; never negative. */
-  views: number;
+  /**
+   * Views gained over the week; never negative. `null` when the total at `start` or
+   * `end` is carried from a reading more than {@link STALE_DAYS} days older (記録なし).
+   */
+  views: number | null;
 }
 
 export interface ViewGains {
@@ -47,6 +55,8 @@ export interface ViewGains {
 
 const MS_PER_DAY = 86_400_000;
 const WEEK = 7;
+/** A total carried from a reading older than this many days is not a record of that day. */
+export const STALE_DAYS = 3;
 
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / MS_PER_DAY);
 const dayString = (n: number) => new Date(n * MS_PER_DAY).toISOString().slice(0, 10);
@@ -67,19 +77,27 @@ export function buildViewGains(points: readonly GrowthPoint[]): ViewGains | null
   const last = known[known.length - 1].day;
   if (last === first) return null;
 
-  // The total on every day from `first` to `last`, carried forward over gaps.
+  // The total on every day from `first` to `last`, carried forward over gaps, and the
+  // day of the reading it was carried from.
   const totals: number[] = [];
+  const readOn: number[] = [];
   let next = 0;
   let current = known[0].views;
+  let currentDay = first;
   for (let day = first; day <= last; day++) {
     while (next < known.length && known[next].day === day) {
       current = known[next].views;
+      currentDay = day;
       next++;
     }
     totals.push(current);
+    readOn.push(currentDay);
   }
   const totalOn = (day: number) => totals[day - first];
+  const isStale = (day: number) => day - readOn[day - first] > STALE_DAYS;
   const gain = (from: number, to: number) => Math.max(0, totalOn(to) - totalOn(from));
+  const weekGain = (from: number, to: number) =>
+    isStale(from) || isStale(to) ? null : gain(from, to);
 
   const span = last - first;
   const weeks: WeeklyViewGain[] = [];
@@ -88,7 +106,7 @@ export function buildViewGains(points: readonly GrowthPoint[]): ViewGains | null
       start: dayString(first),
       end: dayString(last),
       days: span,
-      views: gain(first, last),
+      views: weekGain(first, last),
     });
   } else {
     for (let end = last; end - WEEK >= first; end -= WEEK) {
@@ -96,7 +114,7 @@ export function buildViewGains(points: readonly GrowthPoint[]): ViewGains | null
         start: dayString(end - WEEK),
         end: dayString(end),
         days: WEEK,
-        views: gain(end - WEEK, end),
+        views: weekGain(end - WEEK, end),
       });
     }
     weeks.reverse();

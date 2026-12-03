@@ -64,21 +64,67 @@ describe('buildViewGains', () => {
     expect(gains?.total).toBe(45);
   });
 
-  it('carries the last total over missing days and unknown views', () => {
+  it('carries the last total over a gap of up to 3 days, and unknown views', () => {
     const gains = buildViewGains([
       p('2026-09-01', 100),
-      // 09-02 … 09-07 missing; 09-08 unknown.
+      // 09-02 … 09-04 missing: 09-04 is carried from 09-01, 3 days old.
+      p('2026-09-05', 200),
+      // 09-06 … 09-07 missing; 09-08 unknown: 09-08 is carried from 09-05, 3 days old.
       p('2026-09-08', null),
       p('2026-09-09', 400),
       p('2026-09-15', 1_000),
     ]);
 
-    // Week one (09-01 → 09-08): nothing known after 09-01, so no gain.
-    // Week two (09-08 → 09-15): 100 → 1,000.
     expect(gains?.weeks).toEqual([
-      { start: '2026-09-01', end: '2026-09-08', days: 7, views: 0 },
-      { start: '2026-09-08', end: '2026-09-15', days: 7, views: 900 },
+      { start: '2026-09-01', end: '2026-09-08', days: 7, views: 100 },
+      { start: '2026-09-08', end: '2026-09-15', days: 7, views: 800 },
     ]);
+  });
+
+  it('marks a week as 記録なし when its start or end is carried more than 3 days (#395)', () => {
+    const gains = buildViewGains([
+      p('2026-09-01', 100),
+      // 09-02 … 09-07 missing; 09-08 unknown: 09-08 is carried from 09-01, 7 days old.
+      p('2026-09-08', null),
+      p('2026-09-09', 400),
+      p('2026-09-15', 1_000),
+    ]);
+
+    // Both weeks touch 09-08, so neither gain is known; the total still is.
+    expect(gains?.weeks).toEqual([
+      { start: '2026-09-01', end: '2026-09-08', days: 7, views: null },
+      { start: '2026-09-08', end: '2026-09-15', days: 7, views: null },
+    ]);
+    expect(gains?.total).toBe(900);
+  });
+
+  it('marks the weeks of a 4-week gap and the week after it, keeping the total', () => {
+    // Daily readings for 9 weeks, +1,000 a day, except no readings on days 22–49.
+    const points = daily(
+      '2026-09-01',
+      Array.from({ length: 64 }, (_, i) => (i > 21 && i < 50 ? null : i * 1_000)),
+    );
+    const gains = buildViewGains(points);
+
+    // Weeks end on day 63: (0,7], (7,14], (14,21], (21,28], …, (56,63].
+    expect(gains?.weeks.map((week) => week.views)).toEqual([
+      7_000,
+      7_000,
+      7_000,
+      null, // day 28 carried from day 21
+      null,
+      null,
+      null, // day 49 carried from day 21
+      null, // starts on day 49: carried, so the jump would land here
+      7_000,
+    ]);
+    // The headline still counts everything from the first to the last reading.
+    expect(gains?.total).toBe(63_000);
+  });
+
+  it('keeps a short week whose readings are fresh', () => {
+    const gains = buildViewGains([p('2026-11-25', 100), p('2026-11-26', 200)]);
+    expect(gains?.weeks).toEqual([{ start: '2026-11-25', end: '2026-11-26', days: 1, views: 100 }]);
   });
 
   it('ignores unknown views at the edges', () => {

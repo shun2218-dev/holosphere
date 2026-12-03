@@ -167,6 +167,39 @@ export const NoRecords: Story = {
   play: emptyFilterPlay('記録'),
 };
 
+/**
+ * A comment spike on a video we have no row for (#395): its kind is unknown, so the row
+ * shows its date only, appears under すべて, and is in neither MV・歌 nor 配信.
+ */
+export const SpikeWithoutVideoRow: Story = {
+  args: {
+    moments: [
+      {
+        ...SUISEI_MOMENTS[0],
+        key: 'spike:dzeal',
+        kind: null,
+        title: 'D/Zeal「餞の鳥」/ ときのそら × 星街すいせい(Cover)',
+        videoId: 'dzeal',
+      },
+      SUISEI_MOMENTS[2],
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = canvas.getByTestId('moment-spike:dzeal');
+    await expect(row).toHaveTextContent('2026年10月15日D/Zeal');
+    await expect(row).not.toHaveTextContent('・');
+    await expect(row).not.toHaveTextContent('配信');
+    await userEvent.click(canvas.getByRole('button', { name: '配信' }));
+    await expect(canvas.queryByTestId('moment-spike:dzeal')).toBeNull();
+    await expect(canvas.getByTestId('moment-spike:zatsudan')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'MV・歌' }));
+    await expect(canvas.getByTestId('moments-filter-empty')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'すべて' }));
+    await expect(canvas.getByTestId('moment-spike:dzeal')).toBeVisible();
+  },
+};
+
 /** A row whose record names no video and has no date: a blank picture and —. */
 export const RecordWithoutVideo: Story = {
   args: {

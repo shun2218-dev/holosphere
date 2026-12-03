@@ -380,6 +380,8 @@
       "barsAria": "週ごとに増えた再生数の棒グラフ。{weeks}",
       "barsAriaWeek": "{date}までの週 {views}",
       "barsAriaShortWeek": "{from}〜{to} {views}",
+      "noRecord": "記録なし",
+      "noRecordNote": "点線の週は、記録が欠けていて増え方が分からない週です（合計には含みます）。",
       "empty": "再生数の記録がまだ足りないので、増え方はまだ出せません。",
       "topHeading": "いちばん見られている動画"
     },

@@ -187,9 +187,9 @@ describe('buildTalentMoments', () => {
     });
   });
 
-  it('falls back to the chapter title and 配信 when the video row is missing', () => {
+  it('falls back to the chapter title, with no kind, when the video row is missing (#395)', () => {
     const [m] = buildTalentMoments(sources({ chapters: [chapter()] }), ja.talentMoments, 'ja');
-    expect(m).toMatchObject({ kind: 'stream', title: 'Chapter title' });
+    expect(m).toMatchObject({ kind: null, title: 'Chapter title' });
   });
 
   it('writes counts like the rest of the page', () => {
@@ -221,7 +221,10 @@ describe('momentKindOf', () => {
     expect(momentKindOf(video({ tags: ['original'] }))).toBe('music');
     expect(momentKindOf(video({ tags: ['dance'] }))).toBe('music');
     expect(momentKindOf(video({ tags: ['game'] }))).toBe('stream');
-    expect(momentKindOf(undefined)).toBe('stream');
+  });
+
+  it('gives no kind to a video we have no row for, rather than guessing 配信 (#395)', () => {
+    expect(momentKindOf(undefined)).toBeNull();
   });
 
   it('classes a karaoke live as 配信 even with a cover tag', () => {

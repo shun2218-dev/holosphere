@@ -11,9 +11,14 @@ import { fillTemplate } from '@/utils/template';
 /** One row, already formatted on the server (dates included), so nothing here depends on the clock. */
 export interface MomentRow {
   key: string;
-  kind: MomentKind;
-  /** The date line before the kind, e.g. 「2026年10月14日・」 (— when the date is unknown). */
+  /** `null` when the kind is unknown: the row shows under すべて only. */
+  kind: MomentKind | null;
+  /**
+   * The date line before the kind, e.g. 「2026年10月14日・」 (— when the date is unknown);
+   * the date alone when there is no kind.
+   */
   dateLead: string;
+  /** Empty when there is no kind. */
   kindText: string;
   title: string;
   videoId: string | null;
@@ -43,7 +48,7 @@ function RowBody({ row }: { row: MomentRow }) {
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-xs text-muted sm:text-[13px]">
           {row.dateLead}
-          <span className="text-accent">{row.kindText}</span>
+          {row.kindText ? <span className="text-accent">{row.kindText}</span> : null}
         </span>
         <span className="text-sm font-medium leading-normal break-words sm:text-base">
           {row.title}

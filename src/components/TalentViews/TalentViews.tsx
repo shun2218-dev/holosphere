@@ -47,10 +47,13 @@ const MIN_BAR = 2;
  */
 export function TalentViews({ gains, videoCount, topVideos, locale, labels }: TalentViewsProps) {
   const weeks = gains?.weeks ?? [];
-  const max = Math.max(0, ...weeks.map((week) => week.views));
+  const max = Math.max(0, ...weeks.map((week) => week.views ?? 0));
+  const hasUnrecorded = weeks.some((week) => week.views === null);
   const ticks = monthTicks(weeks);
   const count = (value: number) =>
     fillTemplate(labels.count, { count: formatCount(value, locale) });
+  /** A week's number for the screen reader: 「記録なし」 when there is none. */
+  const weekViews = (views: number | null) => (views === null ? labels.noRecord : count(views));
   // The same figure, sign and unit as the page's summary (`+4,871` + `万`; `0` has no sign).
   const big = gains ? viewGainStat(gains, locale) : null;
 
@@ -94,11 +97,11 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
                     ? fillTemplate(labels.barsAriaShortWeek, {
                         from: formatDay(week.start, locale, false),
                         to: formatDay(week.end, locale, false),
-                        views: count(week.views),
+                        views: weekViews(week.views),
                       })
                     : fillTemplate(labels.barsAriaWeek, {
                         date: formatDay(week.end, locale, false),
-                        views: count(week.views),
+                        views: weekViews(week.views),
                       }),
                 )
                 .join(locale === 'ja' ? '、' : ', '),
@@ -107,6 +110,16 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
             data-testid="talent-views-bars"
           >
             {weeks.map((week, index) => {
+              // 記録なし (#395): a dotted outline the full height, never a bar.
+              if (week.views === null) {
+                return (
+                  <span
+                    key={week.end}
+                    data-unrecorded=""
+                    className="h-full min-w-0 flex-1 rounded-[2px] border border-white/42 border-dashed"
+                  />
+                );
+              }
               const height =
                 max === 0 || week.views === 0 ? 0 : Math.max(MIN_BAR, (week.views / max) * 100);
               return (
@@ -134,6 +147,11 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
                 </span>
               ))}
             </div>
+          ) : null}
+          {hasUnrecorded ? (
+            <p className="mt-2 text-xs text-muted" data-testid="talent-views-unrecorded-note">
+              {labels.noRecordNote}
+            </p>
           ) : null}
         </>
       ) : (
