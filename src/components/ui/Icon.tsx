@@ -40,6 +40,7 @@ export type IconName =
   | 'music-note' // thumbnail placeholder
   | 'arrow-right' // "go to this section" affordance on link cards
   | 'arrow-left' // "back to the parent" breadcrumb
+  | 'arrow-up-right' // a link that leaves the site (a YouTube channel)
   | 'check' // selected facet / filter chip
   | 'caret-up' // trend rising
   | 'caret-down' // trend falling
@@ -168,6 +169,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M19 12H6" />
       <path d="M11 7l-5 5 5 5" />
+    </>
+  ),
+  'arrow-up-right': (
+    <>
+      <path d="M7 17L17 7" />
+      <path d="M9 7h8v8" />
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,

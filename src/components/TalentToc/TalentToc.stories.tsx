@@ -1,0 +1,103 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { TALENT_SECTIONS, talentTocItems } from '@/domain/talent/talent-frame';
+import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { TalentToc } from './TalentToc';
+
+const all = Object.fromEntries(TALENT_SECTIONS.map((id) => [id, true]));
+
+const meta = {
+  title: 'Talent/TalentToc',
+  component: TalentToc,
+  parameters: { layout: 'fullscreen' },
+  args: { items: talentTocItems(all, ja.talent.frame.toc), label: ja.talent.frame.toc.aria },
+  decorators: [
+    (Story) => (
+      // 星街すいせい's colours, as on her page.
+      <TalentTheme theme={talentTheme('#50E5F9')}>
+        <PageContainer gap="md">
+          <Story />
+          {/* Something to scroll under it. */}
+          <div className="h-[150vh] bg-white/[0.04]" />
+        </PageContainer>
+      </TalentTheme>
+    ),
+  ],
+} satisfies Meta<typeof TalentToc>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Every section, in page order, each a link to its id. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByRole('navigation', { name: 'このページの目次' });
+    const links = within(nav).getAllByRole('link');
+    await expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      TALENT_SECTIONS.map((id) => `#${id}`),
+    );
+    await expect(nav).toHaveStyle({ position: 'sticky' });
+    // Big enough to tap.
+    for (const link of links) {
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+  },
+};
+
+/** On a phone, the links wrap onto a second line instead of running off the side. */
+export const OnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    await expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
+    const tops = new Set(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => Math.round(link.getBoundingClientRect().top)),
+    );
+    await expect(tops.size).toBeGreaterThan(1);
+  },
+};
+
+/** In English the labels are longer: still no sideways scrolling. */
+export const InEnglishOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { items: talentTocItems(all, en.talent.frame.toc), label: en.talent.frame.toc.aria },
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    await expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
+  },
+};
+
+/** Only the sections with content: someone with no songs, views or games yet. */
+export const SomeSections: Story = {
+  args: {
+    items: talentTocItems(
+      { moments: true, recent: true, direction: true, collab: true },
+      ja.talent.frame.toc,
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const links = within(canvasElement).getAllByRole('link');
+    await expect(links.map((link) => link.textContent)).toEqual([
+      '盛り上がった動画',
+      '最近の動画',
+      '配信の傾向',
+      'コラボ',
+    ]);
+  },
+};
+
+/** No sections: nothing at all, not an empty bar. */
+export const Empty: Story = {
+  args: { items: [] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('talent-toc')).toBeNull();
+  },
+};

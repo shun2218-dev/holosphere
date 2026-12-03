@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, arrayOverlaps, asc, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, inArray, max, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -788,6 +788,24 @@ export async function getTalentRecentStreams(
     durationMin: row.durationMin,
     tags: row.tags,
   }));
+}
+
+/**
+ * How far the import has reached: the newest `started_at` of any video, as ISO-8601,
+ * or null with no videos. The talent page says 「動画は{date}まで取り込み済み」 with it
+ * (#385), so a reader can tell "no videos yet" from "the import is behind".
+ *
+ * Site-wide on purpose: a talent who hasn't posted lately isn't behind. One
+ * aggregate row, so it costs one scan per cache window, and every talent page shares
+ * the entry. Tagged `STREAMS_TAG`, so an ingest refreshes it.
+ */
+export async function getLatestStreamDate(): Promise<string | null> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG);
+
+  const [row] = await db.select({ latest: max(streams.startedAt) }).from(streams);
+  return row?.latest ? row.latest.toISOString() : null;
 }
 
 /** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */

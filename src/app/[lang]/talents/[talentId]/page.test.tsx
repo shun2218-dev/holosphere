@@ -1,23 +1,55 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
+import type { Stream } from '@/domain/types';
 
 import TalentPage from './page';
 
 vi.mock('server-only', () => ({}));
-// No videos: only the top of the page and the "no streams" note are rendered.
-vi.mock('@/db/queries', () => ({
-  getTalents: async () => TALENTS,
-  getTalentPageData: async (talentId: string) => {
-    const talent = TALENTS.find(({ id }) => id === talentId);
-    return talent ? { profile: buildTalentProfile(talent, TALENTS, []), direction: null } : null;
-  },
-  getTalentMusic: async () => ({ art: [], top: [], originals: [], songsFilter: null }),
-  getTalentRecentStreams: async () => [],
-}));
+// Outside Next there is no request to wait for.
+vi.mock('next/server', () => ({ connection: async () => {} }));
+
+const data = vi.hoisted(() => ({ streams: [] as Stream[] }));
+
+// No videos unless a test adds some: only the top of the page and the empty state.
+vi.mock('@/db/queries', async () => {
+  const mappers = await import('@/db/mappers');
+  return {
+    getTalents: async () => TALENTS,
+    getTalentPageData: async (talentId: string) => {
+      const talent = TALENTS.find(({ id }) => id === talentId);
+      return talent
+        ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: null }
+        : null;
+    },
+    getTalentMusic: async () => ({ art: [], top: [], originals: [], songsFilter: null }),
+    getTalentRecentStreams: async () => [],
+    // No growth points yet, but a metrics sweep has run.
+    getTalentGrowth: async () => ({
+      ...mappers.toTalentGrowth(null),
+      latestCapturedAt: '2026-12-02T03:00:00Z',
+    }),
+    getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
+    getTalentReplay: async () => mappers.toTalentReplay(null),
+    getTalentMilestones: async () => [],
+    getTalentTerms: async () => [],
+    getDevotionIndex: async () => mappers.toDevotionIndex(null),
+  };
+});
+
+beforeEach(() => {
+  // 9:30 on 3 December in Japan, still 2 December in UTC (#309).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-03T00:30:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  data.streams = [];
+});
 
 /** The page's HTML, without React's comments between pieces of text. */
 const htmlOf = async (lang: string, talentId: string) => {
@@ -33,7 +65,7 @@ const htmlOf = async (lang: string, talentId: string) => {
 /** The penlight line with normal spaces, or undefined when there is none. */
 const penlightOf = async (lang: string, talentId: string) => {
   const text = await htmlOf(lang, talentId);
-  return /data-testid="talent-penlight"[^>]*>([^<]*)</.exec(text)?.[1].replaceAll('\u00a0', ' ');
+  return /data-testid="talent-penlight"[^>]*>([^<]*)</.exec(text)?.[1].replaceAll(' ', ' ');
 };
 
 it.each([
@@ -61,9 +93,77 @@ it.each([
 });
 
 it.each([
-  ['ja', 'achichi-mela', 'Achichi Melaのホスト配信はまだ記録されていません。'],
-  ['en', 'hyakuto-kyoko', 'No hosted streams recorded for Hyakuto Kyoko yet.'],
-])('/%s/talents/%s only says that there are no streams yet', async (lang, id, note) => {
-  // The whole text of its element, so nothing can follow it. The fake query doesn't translate names.
-  expect(await htmlOf(lang, id)).toContain(`>${note}<`);
+  ['ja', 'hoshimachi-suisei', '>次のお祝い　誕生日とデビュー9周年、3月22日（あと109日）<'],
+  ['ja', 'achichi-mela', '>次のお祝い　誕生日、4月16日（あと134日）<'],
+  ['en', 'hyakuto-kyoko', '>Next celebration: birthday, May 8 (in 156 days)<'],
+])('/%s/talents/%s counts the days to the next celebration from today in Japan', async (lang, id, line) => {
+  expect(await htmlOf(lang, id)).toContain(line);
+});
+
+it.each([
+  [
+    'ja',
+    'achichi-mela',
+    '動画はまだ集計していません',
+    'このサイトは今、2026年10月25日までの動画を取り込んでいます。Achichi Melaの歌や配信は、次の取り込みから出ます。',
+  ],
+  [
+    'en',
+    'hyakuto-kyoko',
+    'No videos counted yet',
+    'This site has imported videos up to October 25, 2026. Hyakuto Kyoko&#x27;s songs and streams will appear after the next import.',
+  ],
+])('/%s/talents/%s says no videos are counted yet, instead of zeros', async (lang, id, heading, body) => {
+  // The fake query doesn't translate names.
+  const html = await htmlOf(lang, id);
+  expect(html).toContain(`>${heading}<`);
+  expect(html).toContain(`>${body}<`);
+  expect(html).not.toContain('data-testid="talent-toc"');
+  expect(html).not.toContain('data-testid="talent-summary"');
+  expect(html).not.toContain('data-testid="talent-stat-row"');
+});
+
+it("lists the others in the unit, and the talent's YouTube channel", async () => {
+  const html = await htmlOf('ja', 'achichi-mela');
+  for (const mate of ['sorashina-sopia', 'hyakuto-kyoko', 'suzuna-tsuzuri']) {
+    expect(html).toContain(`data-testid="talent-mate-${mate}"`);
+  }
+  expect(html).not.toContain('data-testid="talent-mate-achichi-mela"');
+  expect(html).toContain('data-testid="talent-hero-portrait"');
+  expect(html).toMatch(
+    /href="https:\/\/www\.youtube\.com\/channel\/UC8eitCE9Z6EwUCs-VUi1blg"[^>]*data-testid="talent-channel-link"/,
+  );
+});
+
+it('gives a talent with videos the table of contents, the summary and the numbers', async () => {
+  const host = 'hoshimachi-suisei';
+  data.streams = [
+    {
+      id: 'v1',
+      title: 'Minecraft',
+      hostId: host,
+      participantIds: [host, 'miko'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 120,
+      kind: 'collab',
+      tags: ['Minecraft'],
+    },
+  ];
+  const html = await htmlOf('ja', host);
+  expect(html).toContain('data-testid="talent-toc"');
+  // Only the sections with content, linked by id.
+  for (const id of ['moments', 'games', 'collab']) {
+    expect(html).toContain(`href="#${id}"`);
+    expect(html).toContain(`id="${id}"`);
+  }
+  for (const id of ['songs', 'views', 'recent', 'direction']) {
+    expect(html).not.toContain(`href="#${id}"`);
+  }
+  expect(html).toContain('data-testid="summary-collaborator-miko"');
+  expect(html).toContain('data-testid="talent-stat-row"');
+  expect(html).toContain('>動画は2026年10月25日まで取り込み済み<br/>再生数は2026年12月2日に更新<');
+  expect(html).toContain('>動画は2026年10月25日まで取り込み済み・再生数は2026年12月2日に更新<');
+  // The old boxes and the calendar are gone.
+  expect(html).not.toContain('data-testid="stat-');
+  expect(html).not.toContain('data-testid="talent-empty"');
 });

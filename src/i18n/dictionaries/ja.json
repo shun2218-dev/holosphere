@@ -279,6 +279,63 @@
   },
   "talent": {
     "backToTalents": "タレント一覧に戻る",
+    "frame": {
+      "toc": {
+        "aria": "このページの目次",
+        "songs": "歌",
+        "views": "再生数",
+        "moments": "盛り上がった動画",
+        "recent": "最近の動画",
+        "direction": "配信の傾向",
+        "games": "ゲーム",
+        "collab": "コラボ"
+      },
+      "summaryAria": "まとめ",
+      "stats": {
+        "views90": "この90日の再生",
+        "views90Short": "90日の再生",
+        "hosted": "自分のチャンネルの配信",
+        "hostedShort": "自分の配信",
+        "appearances": "ほかの人の配信への出演",
+        "appearancesShort": "ほかへの出演",
+        "airtime": "配信時間の合計",
+        "unitViews": "回",
+        "unitStreams": "本",
+        "unitAppearances": "回",
+        "unitHours": "時間"
+      },
+      "collaboratorsTop": "よく一緒に配信する",
+      "collaboratorCount": "{count}回",
+      "importedVideos": "動画は{date}まで取り込み済み",
+      "updatedViews": "再生数は{date}に更新",
+      "noteJoin": "・",
+      "channel": "YouTubeチャンネル",
+      "channelShort": "YouTube",
+      "newTab": "（新しいタブで開きます）",
+      "celebration": {
+        "line": "次のお祝い　{what}、{date}（{when}）",
+        "birthday": "誕生日",
+        "anniversary": "デビュー{n}周年",
+        "both": "{a}と{b}",
+        "today": "今日",
+        "tomorrow": "明日",
+        "inDays": "あと{n}日",
+        "ordinal": {
+          "zero": "",
+          "one": "",
+          "two": "",
+          "few": "",
+          "many": "",
+          "other": ""
+        }
+      },
+      "empty": {
+        "heading": "動画はまだ集計していません",
+        "body": "このサイトは今、{date}までの動画を取り込んでいます。{name}の歌や配信は、次の取り込みから出ます。",
+        "bodyNoDate": "{name}の歌や配信は、次の取り込みから出ます。",
+        "mates": "{group}のメンバー"
+      }
+    },
     "recentVideos": {
       "heading": "最近の動画",
       "sub": "{name}の新着アップロード。",
@@ -287,7 +344,7 @@
     },
     "debuted": "{date}デビュー",
     "penlight": {
-      "line": "公式ペンライト: {color}（hololive\u00a0{fes}\u00a0fes.）",
+      "line": "公式ペンライト: {color}（hololive {fes} fes.）",
       "colors": {
         "RED": "レッド",
         "BLUE": "ブルー",
@@ -303,11 +360,6 @@
         "VIOLET": "バイオレット"
       }
     },
-    "statHostedStreams": "ホスト配信数",
-    "statTotalAirtime": "総配信時間",
-    "statAvgPerStream": "1配信あたり平均",
-    "statAppearances": "出演回数",
-    "noHostedStreams": "{name}のホスト配信はまだ記録されていません。",
     "contentMixHeading": "コンテンツの内訳",
     "contentMixSub": "{name}のホスト配信がカテゴリごとにどう分かれるか。",
     "topGamesHeading": "よく遊ぶゲーム＆トピック",
@@ -320,8 +372,6 @@
     "collaboratorsEmpty": "コラボの記録はありません。",
     "streamOne": "配信",
     "streamOther": "配信",
-    "celebrationsHeading": "お祝い",
-    "celebrationsSub": "近日中の誕生日とデビュー記念日。",
     "trophyCaseHeading": "トロフィーケース",
     "trophyCaseSub": "{name}個人のマイルストーン — 過去の自分との比較です。",
     "wordCloudHeading": "好きなテーマ",

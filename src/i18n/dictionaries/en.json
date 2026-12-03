@@ -279,6 +279,63 @@
   },
   "talent": {
     "backToTalents": "Back to talents",
+    "frame": {
+      "toc": {
+        "aria": "On this page",
+        "songs": "Songs",
+        "views": "Views",
+        "moments": "Big moments",
+        "recent": "Recent videos",
+        "direction": "What they stream",
+        "games": "Games",
+        "collab": "Collabs"
+      },
+      "summaryAria": "Summary",
+      "stats": {
+        "views90": "Views gained in the last 90 days",
+        "views90Short": "Views, 90 days",
+        "hosted": "Videos on their own channel",
+        "hostedShort": "Own videos",
+        "appearances": "Appearances in others' streams",
+        "appearancesShort": "Guest spots",
+        "airtime": "Total airtime",
+        "unitViews": " views",
+        "unitStreams": "",
+        "unitAppearances": "",
+        "unitHours": " hours"
+      },
+      "collaboratorsTop": "Streams most often with",
+      "collaboratorCount": "{count}×",
+      "importedVideos": "Videos imported up to {date}",
+      "updatedViews": "views updated {date}",
+      "noteJoin": " · ",
+      "channel": "YouTube channel",
+      "channelShort": "YouTube",
+      "newTab": " (opens in a new tab)",
+      "celebration": {
+        "line": "Next celebration: {what}, {date} ({when})",
+        "birthday": "birthday",
+        "anniversary": "{n} debut anniversary",
+        "both": "{a} and {b}",
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "inDays": "in {n} days",
+        "ordinal": {
+          "zero": "th",
+          "one": "st",
+          "two": "nd",
+          "few": "rd",
+          "many": "th",
+          "other": "th"
+        }
+      },
+      "empty": {
+        "heading": "No videos counted yet",
+        "body": "This site has imported videos up to {date}. {name}'s songs and streams will appear after the next import.",
+        "bodyNoDate": "{name}'s songs and streams will appear after the next import.",
+        "mates": "Members of {group}"
+      }
+    },
     "recentVideos": {
       "heading": "Recent videos",
       "sub": "{name}'s newest uploads.",
@@ -287,7 +344,7 @@
     },
     "debuted": "Debuted {date}",
     "penlight": {
-      "line": "Official penlight: {color} (hololive\u00a0{fes}\u00a0fes.)",
+      "line": "Official penlight: {color} (hololive {fes} fes.)",
       "colors": {
         "RED": "Red",
         "BLUE": "Blue",
@@ -303,11 +360,6 @@
         "VIOLET": "Violet"
       }
     },
-    "statHostedStreams": "Hosted streams",
-    "statTotalAirtime": "Total airtime",
-    "statAvgPerStream": "Avg / stream",
-    "statAppearances": "Appearances",
-    "noHostedStreams": "No hosted streams recorded for {name} yet.",
     "contentMixHeading": "Content mix",
     "contentMixSub": "How {name}'s hosted streams split across categories.",
     "topGamesHeading": "Top games & topics",
@@ -320,8 +372,6 @@
     "collaboratorsEmpty": "No collaborations recorded.",
     "streamOne": "stream",
     "streamOther": "streams",
-    "celebrationsHeading": "Celebrations",
-    "celebrationsSub": "Upcoming birthday and debut anniversary.",
     "trophyCaseHeading": "Trophy case",
     "trophyCaseSub": "{name}'s personal milestones — measured against their own history.",
     "wordCloudHeading": "Favourite themes",
