@@ -11,6 +11,48 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-03
+
+**The talent page is rebuilt in the new design (#384).** The boxed cards are gone. The
+page now reads top to bottom: songs, views, videos that took off, recent videos, the
+mix of videos, games and collaborators, with a sticky table of contents and, on wide
+screens, a summary column. Japanese pages now write generations as 「0期生」.
+
+No migrations, no infrastructure changes, and no change to the scheduled jobs.
+Incremental ingest must still not run, not even as a test: #349 isn't finished, and
+#393 must land first.
+
+### Added
+
+- **Table of contents, summary column and next celebration** (#385): the contents
+  stick to the top of the window; wide screens get a column with the avatar, numbers,
+  top five collaborators and the dates videos and views were last updated. The hero
+  says when the next birthday or debut anniversary is, counted from today in Japan.
+- **Views** (#386): views gained over the last 90 days, a bar for each week and the
+  five most viewed videos. Weeks without readings are drawn dotted, not as a surge
+  (#395). The views are counted from the recorded daily totals; readings were missing
+  from 2026-10-26 to 2026-11-28.
+- **Videos that took off** (#387): days when a video's comments jumped, and records,
+  in one list with filters. Records can be shared, and a link with `#moments` now
+  scrolls to the list once it has loaded (#398).
+- **Collaborators** with avatars, and games and topics as links (#388).
+- **A talent with no videos yet** gets a page that says so, with their YouTube channel
+  and the other members of their unit or generation (#385).
+
+### Changed
+
+- Japanese pages write generations as 「0期生」…「5期生」, 「ゲーマーズ」 and
+  「ID 1期生」…; unit names and English pages are unchanged (#399).
+- Recent videos are a grid of thumbnails with Japanese category names (#388).
+- The sticky table of contents reaches the edges of wide screens (#398).
+
+### Removed
+
+- From the talent page: the four stat boxes, the celebration calendar, Resonance
+  Replay, the Trophy Case, the growth chart (and the `recharts` dependency), the
+  devotion meter, the content-mix bar, the word cloud and the stacked activity chart.
+  The nightly job still writes `talent_terms` (#394).
+
 ## [1.22.0] - 2026-12-02
 
 **The new unit アソビ★まわり隊！ and its four talents are in the roster, talent pages
@@ -1766,7 +1808,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.23.0
 [1.22.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.22.0
 [1.21.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.21.0
 [1.20.1]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.20.1
