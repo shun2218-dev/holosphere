@@ -368,7 +368,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
   const answer = (finishReason: string | undefined, parts: unknown[]) =>
     geminiOk({ candidates: [{ finishReason, content: { parts } }] });
 
-  it('sends only the JSON settings, with no temperature or thinking level', async () => {
+  it('sends only the JSON settings and the output cap, with no temperature or thinking level', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(valid);
     vi.stubGlobal('fetch', fetchMock);
 
@@ -386,6 +386,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
         },
         required: ['participantIds', 'tags'],
       },
+      maxOutputTokens: 1024,
     });
   });
 

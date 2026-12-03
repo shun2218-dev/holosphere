@@ -11,6 +11,16 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **Gemini's answers are capped at 1,024 tokens** (`maxOutputTokens`, #349), so one
+  answer can't cost more than about $0.003. In the owner-approved check on
+  `gemini-3.5-flash-lite` (36 invented videos, including the answer-check video), every
+  answer was usable, the longest was 64 tokens, thinking used none, and the run cost
+  $0.03 (about $0.83 for 1,000 prompts). Participants matched 28 of 31 judged cases,
+  the same as before the model change. This finishes #349. Incremental ingest still
+  waits for #393, and its AWS test run still needs the owner's approval.
+
 ## [1.23.0] - 2026-12-03
 
 **The talent page is rebuilt in the new design (#384).** The boxed cards are gone. The
