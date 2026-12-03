@@ -127,6 +127,33 @@ export const Phone: Story = {
   },
 };
 
+/** On a phone, someone far along the row is chosen: the row scrolls to put them in the middle. */
+export const PhoneSelectedFar: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { selectedId: talentsIn('ja')[50].id },
+  play: async ({ canvasElement }) => {
+    const list = within(canvasElement).getByTestId('collab-picker-list');
+    const item = within(canvasElement).getByTestId(`collab-picker-${talentsIn('ja')[50].id}`);
+    await expect(list.scrollLeft).toBeGreaterThan(0);
+    const listBox = list.getBoundingClientRect();
+    const itemBox = item.getBoundingClientRect();
+    await expect(itemBox.left).toBeGreaterThanOrEqual(listBox.left);
+    await expect(itemBox.right).toBeLessThanOrEqual(listBox.right);
+    // Only the row scrolled, not the page.
+    await expect(window.scrollY).toBe(0);
+  },
+};
+
+/** The branch tabs are at least 44px wide, 「ID」 too. */
+export const BranchTabs: Story = {
+  play: async ({ canvasElement }) => {
+    const tab = within(canvasElement).getByTestId('collab-picker-branch-ID');
+    const box = tab.getBoundingClientRect();
+    await expect(box.width).toBeGreaterThanOrEqual(44);
+    await expect(box.height).toBeGreaterThanOrEqual(44);
+  },
+};
+
 /** In English, where the names are long. */
 export const English: Story = {
   args: {

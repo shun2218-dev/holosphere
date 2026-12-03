@@ -89,9 +89,12 @@ export function buildBranchCollabMatrix(
   return { branches: BRANCHES, cells, max };
 }
 
+/** Japan has no daylight saving time, so a fixed offset is exact. */
+const JAPAN_OFFSET_MS = 9 * 60 * 60 * 1000;
+
 /** The matrix for every year filter the UI offers, prebuilt server-side. */
 export interface BranchMatrixByYear {
-  /** Ascending (UTC) years observed across the streams. */
+  /** Ascending years observed across the streams, in Japan time (like the site's other years). */
   years: number[];
   /** The all-time matrix (no year filter). */
   all: BranchCollabMatrix;
@@ -125,7 +128,8 @@ export function buildBranchMatrixByYear(
 ): BranchMatrixByYear {
   const perYear = new Map<number, Stream[]>();
   for (const stream of streams) {
-    const year = new Date(stream.startedAt).getUTCFullYear();
+    // The year in Japan, as the collab view's share of collabs counts it (#418).
+    const year = new Date(Date.parse(stream.startedAt) + JAPAN_OFFSET_MS).getUTCFullYear();
     if (Number.isNaN(year)) continue;
     const bucket = perYear.get(year);
     if (bucket) bucket.push(stream);

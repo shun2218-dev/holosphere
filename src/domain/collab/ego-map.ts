@@ -88,12 +88,26 @@ export function ringStep(max: number): number {
   const rough = max / 3;
   const power = 10 ** Math.floor(Math.log10(rough));
   // The candidate nearest a third of the largest count; the smaller one on a tie.
-  const step = [1, 2, 5, 10]
+  let step = [1, 2, 5, 10]
     .map((m) => m * power)
     .reduce((best, candidate) =>
       Math.abs(candidate - rough) < Math.abs(best - rough) ? candidate : best,
     );
-  return Math.max(1, Math.round(step));
+  step = Math.max(1, Math.round(step));
+  // Never more than three rings: a fourth and fifth crowd each other's counts on a
+  // phone (10 → 5, not 2; 100 → 50, not 20).
+  while (Math.floor(max / step) > MAX_RINGS) step = nextRoundStep(step);
+  return step;
+}
+
+/** At most this many rings. */
+const MAX_RINGS = 3;
+
+/** The next of 1, 2, 5, 10, 20, 50, … after `step`. */
+function nextRoundStep(step: number): number {
+  const power = 10 ** Math.floor(Math.log10(step));
+  const mantissa = Math.round(step / power);
+  return mantissa === 1 ? 2 * power : mantissa === 2 ? 5 * power : 10 * power;
 }
 
 /**

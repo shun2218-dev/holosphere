@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BranchId, Stream, Talent } from '../types';
-import { type BranchCollabMatrix, buildBranchCollabMatrix } from './branch-matrix';
+import {
+  type BranchCollabMatrix,
+  buildBranchCollabMatrix,
+  buildBranchMatrixByYear,
+} from './branch-matrix';
 
 const talent = (id: string, generation: Talent['generation']): Talent => ({
   id,
@@ -67,5 +71,19 @@ describe('buildBranchCollabMatrix', () => {
     const solo: Stream = { ...collab('a', ['jp1']), kind: 'solo' };
     const m = buildBranchCollabMatrix(talents, [solo, collab('b', ['jp1', 'ghost'])]);
     expect(m.max).toBe(0);
+  });
+});
+
+describe('buildBranchMatrixByYear', () => {
+  it('counts the year in Japan, like the share of collabs', () => {
+    // 2024-12-31 16:00 UTC is 2025-01-01 01:00 in Japan.
+    const late = { ...collab('s', ['jp1', 'en1']), startedAt: '2024-12-31T16:00:00Z' };
+    const result = buildBranchMatrixByYear(talents, [late]);
+    expect(result.years).toEqual([2025]);
+  });
+
+  it('skips an unreadable date', () => {
+    const bad = { ...collab('s', ['jp1', 'en1']), startedAt: 'not a date' };
+    expect(buildBranchMatrixByYear(talents, [bad]).years).toEqual([]);
   });
 });

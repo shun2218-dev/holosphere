@@ -108,7 +108,8 @@ change, never the type, layout or logo.
 640px (3:4) and three below that (square). The page is at most 1280px wide, because
 wider pictures would look blurry. Names are in the talents' own colours, made
 lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
-(`talentNameColor`). The rest of the page keeps the site's colours. Inside each
+(`talentNameColor`). The rest of the page keeps the site's colours.
+コラボの図では、線と真ん中の光にもタレントの色を使う（2026-12-04 承認のデザイン）。 Inside each
 section, the order is branch, generation, debut, then the roster file
 (`src/data/hololive.ts`). It is never a ranking. `getTalents()` uses the same rule
 without branch and generation. People who aren't in the file come last on their debut

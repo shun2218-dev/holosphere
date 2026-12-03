@@ -59,7 +59,8 @@
       "showAll": "{count}人すべてを出す",
       "showFewer": "閉じる",
       "scrollHint": "横にスクロールで{count}人。名前を打つと絞り込み。",
-      "noMatch": "その名前のタレントは見つかりませんでした。"
+      "noMatch": "その名前のタレントは見つかりませんでした。",
+      "resultCount": "{count}人を表示中"
     },
     "ego": {
       "profile": "{branch}、{generation}",
@@ -72,6 +73,8 @@
       "partnersHeading": "よく一緒に配信する",
       "countUnit": "回",
       "ringLabel": "{count}回",
+      "ringsCaption": "輪は内側から {counts}",
+      "ringsJoin": "・",
       "mapAria": "{name}を真ん中に、よく一緒に配信する{count}人を並べた図",
       "partnerLink": "{name}、一緒の配信{count}回。{name}を真ん中にする",
       "partnerLinkOne": "{name}、一緒の配信1回。{name}を真ん中にする",
@@ -81,6 +84,7 @@
       "wholeMap": "全員の図で見る",
       "noPartners": "{name}がほかの人と一緒に出た配信は、まだ見つかっていません。"
     },
+    "wholeMapHeading": "みんなのコラボの図",
     "wholeMapPrompt": "1人選ぶと、その人中心の図になります。",
     "estimateNote": "配信のタイトルと説明から読み取った出演者なので、実際と違うことがあります。",
     "importedVideos": "動画は{date}まで取り込み済み。",
@@ -619,14 +623,8 @@
     "countOther": "{count}件のお祝い"
   },
   "collaborationGraph": {
-    "show": "表示",
-    "branchFilterAria": "ブランチで絞る",
-    "all": "すべて",
-    "none": "なし",
-    "empty": "タレントが選択されていません — ブランチまたはタレントを選んでネットワークを表示してください。",
-    "legendRing": "リング — デビュー世代",
-    "legendDotSize": "ドットの大きさ — コラボ配信数",
-    "legendLineThickness": "線の太さ — 共有した配信数",
+    "empty": "このブランチにはタレントがいません。",
+    "legend": "輪はデビューの世代、点はコラボ配信が多いほど大きく、線は一緒に出た配信が多いほど太く描いています。",
     "generation": "世代",
     "collaborators": "コラボ相手",
     "collabStreams": "コラボ配信",

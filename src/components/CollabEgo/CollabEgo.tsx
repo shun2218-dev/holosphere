@@ -60,6 +60,14 @@ const ring = (color: string, width: number): CSSProperties => ({
   boxShadow: `0 0 0 2px var(--color-page), 0 0 0 ${2 + width}px ${color}`,
 });
 
+/** Where a partner's name goes: away from the middle, so it never covers it. */
+const labelSide = (p: EgoPartner): 'above' | 'below' => (p.y < EGO_CENTRE ? 'above' : 'below');
+
+const LABEL_PLACE = {
+  above: 'bottom-full mb-0.5 sm:mb-1.5',
+  below: 'top-full mt-0.5 sm:mt-1.5',
+} as const;
+
 /** Long names get a smaller heading, so they stay on one or two lines. */
 const headingSize = (name: string): string =>
   name.length > 9
@@ -141,12 +149,15 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
       </div>
 
       {/* The map. Its labels may reach past the sides; they never widen the page. */}
-      <div className="overflow-x-clip pb-7 sm:pb-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pb-12">
+      <div className="overflow-x-clip pb-2 sm:pb-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pb-12">
         <div
-          role="group"
-          aria-label={fillTemplate(labels.mapAria, {
-            name: centre.name,
-            count: number.format(partners.length),
+          // With nobody to place, the map is only their avatar: no group to name.
+          {...(partners.length > 0 && {
+            role: 'group',
+            'aria-label': fillTemplate(labels.mapAria, {
+              name: centre.name,
+              count: number.format(partners.length),
+            }),
           })}
           className="relative mx-auto aspect-square w-full max-w-[720px]"
           data-testid="collab-ego-map"
@@ -175,8 +186,10 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
                 y1={EGO_CENTRE}
                 x2={p.x}
                 y2={p.y}
-                className="stroke-accent"
-                strokeOpacity={0.5}
+                // Each partner's colour, at the lightness their name is written in, so a
+                // pale colour still shows on the dark page (UI_SPEC §1.2, approved 2026-12-04).
+                style={{ stroke: talentNameColor(p.color) ?? 'var(--color-accent)' }}
+                strokeOpacity={0.55}
                 strokeWidth={p.lineWidth}
                 strokeLinecap="round"
               />
@@ -187,7 +200,10 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
             <span
               key={r.count}
               aria-hidden="true"
-              className="absolute -translate-x-1/2 -translate-y-full whitespace-nowrap pb-0.5 text-[10px] text-muted/75 tabular-nums sm:text-[11px]"
+              data-testid="collab-ego-ring"
+              // On a phone the names above the avatars would cover these, so the
+              // counts are written under the map instead.
+              className="absolute hidden -translate-x-1/2 -translate-y-full whitespace-nowrap sm:block pb-0.5 text-[10px] text-muted/75 tabular-nums sm:text-[11px]"
               style={{ left: '50%', top: pct(EGO_CENTRE - r.radius) }}
             >
               {fillTemplate(labels.ringLabel, { count: number.format(r.count) })}
@@ -206,15 +222,22 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
                 },
               )}
               data-testid={`collab-ego-partner-${p.id}`}
-              className="group absolute block w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 sm:w-[calc(var(--s)*0.1%)]"
+              // At least 44px to tap, even where the avatar is drawn smaller (`after:`).
+              className="group absolute block w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 sm:w-[calc(var(--s)*0.1%)]"
               style={{ left: pct(p.x), top: pct(p.y), '--s': p.size } as CSSProperties}
             >
               <span className="block aspect-square rounded-full" style={ring(p.color, 1)}>
                 <TalentAvatar picture={p.picture} color={p.color} size="fill" />
               </span>
+              {/* Below the avatar in the lower half, above it in the upper half:
+                  never towards the middle, so near-equal partners can't cover it. */}
               <span
                 aria-hidden="true"
-                className="absolute top-full left-1/2 mt-0.5 flex -translate-x-1/2 flex-col items-center sm:mt-1.5"
+                className={cn(
+                  'absolute left-1/2 flex -translate-x-1/2 flex-col items-center',
+                  LABEL_PLACE[labelSide(p)],
+                )}
+                data-label-side={labelSide(p)}
               >
                 <span
                   className="max-w-[6em] truncate text-[10px] sm:max-w-[8em] leading-[1.3] group-hover:underline sm:text-[13px]"
@@ -236,14 +259,26 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
             <span
               className="block aspect-square rounded-full"
               style={{
-                // Their colour on the ring only; the glow is the site's (UI_SPEC §1.1).
-                boxShadow: `0 0 0 3px var(--color-page), 0 0 0 5px ${centre.color}, 0 0 60px color-mix(in srgb, var(--color-accent) 30%, transparent)`,
+                // The ring and the glow in their colour (UI_SPEC §1.2, approved 2026-12-04).
+                boxShadow: `0 0 0 3px var(--color-page), 0 0 0 5px ${centre.color}, 0 0 60px color-mix(in srgb, ${centre.color} 35%, transparent)`,
               }}
             >
               <TalentAvatar picture={centre.picture} color={centre.color} size="fill" />
             </span>
           </span>
         </div>
+        {map.rings.length > 0 ? (
+          <p
+            className="mt-7 text-center text-[11px] text-muted tabular-nums sm:hidden"
+            data-testid="collab-ego-rings-caption"
+          >
+            {fillTemplate(labels.ringsCaption, {
+              counts: map.rings
+                .map((r) => fillTemplate(labels.ringLabel, { count: number.format(r.count) }))
+                .join(labels.ringsJoin),
+            })}
+          </p>
+        ) : null}
       </div>
 
       {/* Who they stream with most, and where to go next. */}
@@ -299,7 +334,8 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
           </Link>
         </p>
         <p className="mt-4 text-[13px] text-muted lg:mt-7">
-          {labels.note}
+          {/* How to read the map, only when there is one to read. */}
+          {partners.length > 0 ? labels.note : null}
           <Link
             href={talentViewHref(locale, 'collab')}
             className={cn(LINK, 'text-ink')}

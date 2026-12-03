@@ -7,12 +7,11 @@ import { Icon } from '@/components/ui/Icon';
 import {
   type CollaborationGraph as CollaborationGraphModel,
   filterGraph,
-  type GraphNode,
   neighborsOf,
 } from '@/domain/graph';
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
 import { talentPath } from '@/domain/talent/talent-url';
-import { BRANCH_LABELS, BRANCHES, type BranchId, GENERATION_BRANCH } from '@/domain/types';
+import { type BranchId, GENERATION_BRANCH } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import { localizedGenerationLabel } from '@/i18n/generation-label';
 
@@ -33,14 +32,9 @@ const svgCoord = (n: number): string => n.toFixed(2);
  * below keep the component self-contained for Storybook and tests.
  */
 export interface CollaborationGraphLabels {
-  show: string;
-  branchFilterAria: string;
-  all: string;
-  none: string;
   empty: string;
-  legendRing: string;
-  legendDotSize: string;
-  legendLineThickness: string;
+  /** One sentence under the graph: what the rings, dots and lines mean. */
+  legend: string;
   generation: string;
   collaborators: string;
   collabStreams: string;
@@ -51,14 +45,9 @@ export interface CollaborationGraphLabels {
 }
 
 const DEFAULT_LABELS: CollaborationGraphLabels = {
-  show: 'Show',
-  branchFilterAria: 'Filter talents by branch',
-  all: 'All',
-  none: 'None',
-  empty: 'No talents selected — pick a branch or talent to show the network.',
-  legendRing: 'Ring — debut generation',
-  legendDotSize: 'Dot size — collab streams',
-  legendLineThickness: 'Line thickness — streams shared',
+  empty: 'No talents to show for this branch.',
+  legend:
+    'Each ring is a debut generation; a dot is larger for more collab streams, and a line is thicker for more streams together.',
   generation: 'Generation',
   collaborators: 'Collaborators',
   collabStreams: 'Collab streams',
@@ -91,6 +80,12 @@ export interface CollaborationGraphProps {
    * function prop cannot cross the server/client boundary.
    */
   lang?: Locale;
+  /**
+   * Show only this branch's talents (and the lines between them); null or absent
+   * for everyone. The collab view's picker sets it with its branch tabs (#418), so
+   * the graph has no filter of its own.
+   */
+  branch?: BranchId | null;
   /** Localized chrome strings; falls back to English when omitted. */
   labels?: CollaborationGraphLabels;
   className?: string;
@@ -107,35 +102,21 @@ export function CollaborationGraph({
   layout,
   onSelect,
   lang,
+  branch = null,
   labels = DEFAULT_LABELS,
   className,
 }: CollaborationGraphProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  // Talent ids the user has hidden via the filters. Empty = everyone visible.
-  // Tracking *hidden* (not visible) ids means talents added to the graph later
-  // default to visible without this state going stale.
-  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set());
-
-  // Branches present in this graph, in canonical order, each with its nodes, for
-  // the branch chips.
-  const branches = useMemo(() => {
-    const byBranch = new Map<BranchId, GraphNode[]>();
-    for (const node of graph.nodes) {
-      const branch = GENERATION_BRANCH[node.generation];
-      const list = byBranch.get(branch) ?? [];
-      list.push(node);
-      byBranch.set(branch, list);
-    }
-    return BRANCHES.filter((id) => byBranch.has(id)).map((id) => ({
-      id,
-      nodes: byBranch.get(id)!,
-    }));
-  }, [graph]);
 
   const visibleIds = useMemo(
-    () => new Set(graph.nodes.filter((node) => !hiddenIds.has(node.id)).map((node) => node.id)),
-    [graph, hiddenIds],
+    () =>
+      new Set(
+        graph.nodes
+          .filter((node) => branch === null || GENERATION_BRANCH[node.generation] === branch)
+          .map((node) => node.id),
+      ),
+    [graph, branch],
   );
   const filteredGraph = useMemo(() => filterGraph(graph, visibleIds), [graph, visibleIds]);
 
@@ -168,22 +149,6 @@ export function CollaborationGraph({
     onSelect?.(next);
   };
 
-  // Branch chips do a bulk toggle: if every talent in the branch is currently
-  // visible, hide them all; otherwise reveal them all.
-  const toggleBranch = (nodes: readonly GraphNode[]) => {
-    setHiddenIds((prev) => {
-      const next = new Set(prev);
-      const allVisible = nodes.every((node) => !next.has(node.id));
-      for (const node of nodes) {
-        if (allVisible) next.add(node.id);
-        else next.delete(node.id);
-      }
-      return next;
-    });
-  };
-  const showAll = () => setHiddenIds(new Set());
-  const hideAll = () => setHiddenIds(new Set(graph.nodes.map((node) => node.id)));
-
   const activeNode = activeId ? (graph.nodes.find((node) => node.id === activeId) ?? null) : null;
   // The drill-in is driven by *selection*, never hover: the info card above is
   // decorative (aria-hidden, pointer-events-none) so it cannot hold a link, and
@@ -197,61 +162,7 @@ export function CollaborationGraph({
 
   return (
     <div className={className}>
-      {/* Filters: branch chips. The per-talent checkboxes (78 of them) went in #418:
-          choosing one talent is what the collab view's picker is for now. */}
-      <div className="mb-5">
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label={labels.branchFilterAria}
-        >
-          <span className="mr-1 text-xs text-muted">{labels.show}</span>
-          {branches.map(({ id, nodes }) => {
-            const visible = nodes.filter((node) => !hiddenIds.has(node.id)).length;
-            const state = visible === 0 ? 'none' : visible === nodes.length ? 'all' : 'some';
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => toggleBranch(nodes)}
-                aria-pressed={state !== 'none'}
-                data-testid={`branch-filter-${id}`}
-                className={`rounded-control px-3 py-1 text-xs font-medium transition ${
-                  state === 'all'
-                    ? 'bg-accent text-on-accent'
-                    : state === 'some'
-                      ? 'bg-accent/30 text-white ring-1 ring-inset ring-accent/50'
-                      : 'bg-white/10 text-muted hover:bg-white/20'
-                }`}
-              >
-                {BRANCH_LABELS[id]}
-                <span className="ml-1.5 tabular-nums opacity-70">
-                  {visible}/{nodes.length}
-                </span>
-              </button>
-            );
-          })}
-          <span className="ml-auto flex items-center gap-1">
-            <button
-              type="button"
-              onClick={showAll}
-              className="rounded px-2 py-1 text-xs text-muted transition hover:bg-white/10 hover:text-white/80"
-            >
-              {labels.all}
-            </button>
-            <button
-              type="button"
-              onClick={hideAll}
-              className="rounded px-2 py-1 text-xs text-muted transition hover:bg-white/10 hover:text-white/80"
-            >
-              {labels.none}
-            </button>
-          </span>
-        </div>
-      </div>
-
-      {/* Graph area — its own relative anchor so the details card overlays the
-          graph, not the filters above. */}
+      {/* Graph area — its own relative anchor so the details card overlays it. */}
       <div className="relative">
         {positioned.nodes.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted" data-testid="graph-empty">
@@ -290,7 +201,8 @@ export function CollaborationGraph({
                     d={`M ${svgCoord(edge.x1)} ${svgCoord(edge.y1)} Q ${svgCoord(edge.cx)} ${svgCoord(edge.cy)} ${svgCoord(edge.x2)} ${svgCoord(edge.y2)}`}
                     stroke="currentColor"
                     strokeWidth={Math.min(1 + edge.weight, 6)}
-                    strokeOpacity={dimmed ? 0.05 : 0.25}
+                    // Faint, so the dots read first and a crowd of lines stays a haze.
+                    strokeOpacity={dimmed ? 0.03 : 0.12}
                   />
                 );
               })}
@@ -405,17 +317,10 @@ export function CollaborationGraph({
         </p>
       )}
 
-      {/* Static legend in normal flow — always visible, never overlaps the graph.
-          Hover/select a talent for its details in the card above. */}
-      <ul
-        aria-hidden="true"
-        data-testid="graph-legend"
-        className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"
-      >
-        <li>{labels.legendRing}</li>
-        <li>{labels.legendDotSize}</li>
-        <li>{labels.legendLineThickness}</li>
-      </ul>
+      {/* One sentence under the graph says what the rings, dots and lines mean. */}
+      <p data-testid="graph-legend" className="mt-3 text-xs leading-relaxed text-muted">
+        {labels.legend}
+      </p>
     </div>
   );
 }

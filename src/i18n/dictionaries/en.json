@@ -59,7 +59,8 @@
       "showAll": "Show all {count}",
       "showFewer": "Show fewer",
       "scrollHint": "Scroll sideways for all {count}. Type a name to narrow them down.",
-      "noMatch": "No talent has that name."
+      "noMatch": "No talent has that name.",
+      "resultCount": "{count} shown"
     },
     "ego": {
       "profile": "{branch}, {generation}",
@@ -72,6 +73,8 @@
       "partnersHeading": "Streams most with",
       "countUnit": "",
       "ringLabel": "{count}",
+      "ringsCaption": "Rings, from the inside: {counts} streams together",
+      "ringsJoin": ", ",
       "mapAria": "{name} in the middle, with the {count} people they stream with most",
       "partnerLink": "{name}, {count} streams together. Put {name} in the middle",
       "partnerLinkOne": "{name}, 1 stream together. Put {name} in the middle",
@@ -81,6 +84,7 @@
       "wholeMap": "See everyone",
       "noPartners": "No streams with {name} and someone else have been found yet."
     },
+    "wholeMapHeading": "Everyone’s collab map",
     "wholeMapPrompt": "Choose someone to see the map around them.",
     "estimateNote": "Who was on a stream is read from its title and description, so it can be wrong.",
     "importedVideos": "Videos imported up to {date}.",
@@ -619,14 +623,8 @@
     "countOther": "{count} celebrations"
   },
   "collaborationGraph": {
-    "show": "Show",
-    "branchFilterAria": "Filter talents by branch",
-    "all": "All",
-    "none": "None",
-    "empty": "No talents selected — pick a branch or talent to show the network.",
-    "legendRing": "Ring — debut generation",
-    "legendDotSize": "Dot size — collab streams",
-    "legendLineThickness": "Line thickness — streams shared",
+    "empty": "No talents to show for this branch.",
+    "legend": "Each ring is a debut generation; a dot is larger for more collab streams, and a line is thicker for more streams together.",
     "generation": "Generation",
     "collaborators": "Collaborators",
     "collabStreams": "Collab streams",

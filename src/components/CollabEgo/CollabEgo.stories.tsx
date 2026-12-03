@@ -29,6 +29,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/** No partner's name covers the one in the middle or the rings' counts. */
+const labelsClear = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const middle = canvas.getByTestId('collab-ego-centre').getBoundingClientRect();
+  for (const label of canvasElement.querySelectorAll('[data-label-side]')) {
+    const box = label.getBoundingClientRect();
+    await expect(overlaps(box, middle)).toBe(false);
+    // Nor the rings' counts.
+    for (const ring of canvas.getAllByTestId('collab-ego-ring')) {
+      await expect(overlaps(box, ring.getBoundingClientRect())).toBe(false);
+    }
+  }
+};
+
 /** No part of the page is wider than the screen. */
 const fitsTheScreen = async () => {
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
@@ -49,6 +66,7 @@ export const Populated: Story = {
       );
     };
     await expect(distance('miko')).toBeLessThan(distance('nekomata-okayu'));
+    await labelsClear(canvasElement);
     // A partner on the map puts them in the middle; a row goes to their page.
     await expect(canvas.getByTestId('collab-ego-partner-miko')).toHaveAttribute(
       'href',
@@ -70,6 +88,7 @@ export const Phone: Story = {
     const rows = within(canvas.getByTestId('collab-ego-partners'));
     await expect(rows.getByTestId('collab-ego-row-noel')).toBeVisible();
     await expect(rows.getByTestId('collab-ego-row-watame')).not.toBeVisible();
+    await labelsClear(canvasElement);
     await userEvent.click(canvas.getByText('8人すべて'));
     const more = within(canvas.getByTestId('collab-ego-more'));
     await expect(more.getByTestId('collab-ego-more-row-watame')).toBeVisible();
@@ -121,6 +140,80 @@ export const LongNames: Story = {
 export const LongNamesPhone: Story = {
   ...LongNames,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Ten at most: rings at 10 and 5, never four or five crowded rings. */
+export const MaxTen: Story = {
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [
+    ['miko', 10],
+    ['fubuki', 8],
+    ['towa', 7],
+    ['noel', 5],
+    ['oozora-subaru', 4],
+    ['omaru-polka', 3],
+    ['watame', 2],
+    ['nekomata-okayu', 1],
+  ]),
+  play: async ({ canvasElement }) => {
+    // The rings' counts, written straight up.
+    const rings = [...canvasElement.querySelectorAll('[data-testid="collab-ego-ring"]')].map(
+      (ring) => ring.textContent,
+    );
+    await expect(rings).toEqual(['10回', '5回']);
+  },
+};
+
+/** A hundred at most: rings at 100 and 50. */
+export const MaxHundred: Story = {
+  play: async ({ canvasElement }) => {
+    const rings = [...canvasElement.querySelectorAll('[data-testid="collab-ego-ring"]')].map(
+      (ring) => ring.textContent,
+    );
+    await expect(rings).toEqual(['100回', '50回']);
+  },
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [
+    ['miko', 100],
+    ['fubuki', 82],
+    ['towa', 64],
+    ['noel', 51],
+    ['oozora-subaru', 40],
+    ['omaru-polka', 22],
+    ['watame', 13],
+    ['nekomata-okayu', 6],
+  ]),
+};
+
+/**
+ * Eight near-equal counts on the narrowest phone: all eight sit on one ring, so the
+ * names in the upper half go above their avatars, clear of the one in the middle.
+ */
+export const NearlyEqualPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: egoFixture(TALENTS, 'hoshimachi-suisei', [
+    ['miko', 300],
+    ['fubuki', 299],
+    ['towa', 298],
+    ['noel', 297],
+    ['oozora-subaru', 296],
+    ['omaru-polka', 295],
+    ['watame', 294],
+    ['nekomata-okayu', 293],
+  ]),
+  play: async ({ canvasElement }) => {
+    await labelsClear(canvasElement);
+    await fitsTheScreen();
+  },
+};
+
+/** Partner avatars are small on a phone, but each is at least 44px to tap. */
+export const PhoneTapTargets: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByTestId('collab-ego-partner-nekomata-okayu');
+    const after = getComputedStyle(link, '::after');
+    await expect(Number.parseFloat(after.width)).toBeGreaterThanOrEqual(44);
+    await expect(Number.parseFloat(after.height)).toBeGreaterThanOrEqual(44);
+  },
 };
 
 /** In English. */

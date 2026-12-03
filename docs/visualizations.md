@@ -79,6 +79,11 @@ coordinates. **Pure, no randomness, no time** — same input ⇒ same picture:
 - Tracks `hoveredId ?? selectedId` as the **active** talent. While active, the
   talent and its neighbours stay lit; everyone else dims to `opacity: 0.25`.
 - Clicking a node toggles selection and calls `onSelect?.(id | null)`.
+- Has no filter of its own (#418): an optional `branch` prop shows only that
+  branch. In the collab view, the picker's branch tabs set it through
+  `CollabBranchProvider` (`src/components/CollabBranch/`). Lines are faint
+  (`strokeOpacity` 0.12), and one sentence under the graph says what the rings,
+  dots and lines mean.
 - Shows an **explainer / details card** (`data-testid="graph-info-card"`):
   - **No active talent** → a "what is this" blurb + legend (ring = generation,
     dot size = collab streams, line thickness = shared streams).
@@ -109,8 +114,14 @@ keyboard (Enter/Space toggles selection).
 - **`buildEgoMap(collaborators)`** places them in a 1000-unit square: nearer, larger
   and with a thicker line the more streams the two shared. The slots are evenly
   spaced, consecutive ranks skip about three-eighths of the way round, and straight
-  up is left free for the rings' counts. Rings sit at round counts (`ringStep`:
-  641 → 600, 400, 200).
+  up is left free for the rings' counts. Rings sit at round counts, never more
+  than three (`ringStep`: 641 → 600, 400, 200; 10 → 10, 5). On a phone the
+  counts are written under the map instead, because the names above the avatars
+  in the upper half would cover them.
+- Each line is in the partner's colour at `talentNameColor`'s lightness, and the
+  glow round the middle in the chosen talent's colour (UI_SPEC §1.2, approved
+  2026-12-04). Names go above the avatar in the upper half and below it in the
+  lower half, never towards the middle.
 - The component places everything in percentages, so the map scales with its
   column, and renders on the server: each partner is a link to `?talent=<id>`.
   An unknown `?talent=` shows the view as if nobody were chosen.

@@ -1,7 +1,7 @@
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
 import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
+import { CollabBranchGraph, CollabBranchProvider } from '@/components/CollabBranch/CollabBranch';
 import { CollabEgo, type CollabEgoProps } from '@/components/CollabEgo/CollabEgo';
-import { CollaborationGraph } from '@/components/CollaborationGraph/CollaborationGraph';
 import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
 import { CollabShare } from '@/components/CollabShare/CollabShare';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -90,33 +90,43 @@ export async function CollabView({ locale, talent: talentParam, query }: CollabV
       <GradientBackdrop />
       <h1 className="sr-only">{t.heading}</h1>
 
-      <CollabPicker
-        talents={pickerTalents}
-        selectedId={selectedId}
-        initialQuery={typeof query === 'string' ? query : ''}
-        intro={t.intro}
-        labels={t.picker}
-        locale={locale}
-      />
-
-      {selected ? (
-        <CollabEgo
-          className="mt-9 lg:mt-16"
+      {/* The picker's branch tabs also filter the whole-roster graph. */}
+      <CollabBranchProvider>
+        <CollabPicker
+          talents={pickerTalents}
+          selectedId={selectedId}
+          initialQuery={typeof query === 'string' ? query : ''}
+          intro={t.intro}
+          labels={t.picker}
           locale={locale}
-          labels={t.ego}
-          {...egoProps(selected, talents, streams, locale)}
         />
-      ) : (
-        <section className="mt-9 lg:mt-16" data-testid="collab-whole-map">
-          <p className="text-[17px] md:text-xl">{t.wholeMapPrompt}</p>
-          <CollaborationGraph
-            graph={buildCollaborationGraph(talents, streams)}
-            labels={dict.collaborationGraph}
-            lang={locale}
-            className="mx-auto mt-6 w-full max-w-3xl text-white"
+
+        {selected ? (
+          <CollabEgo
+            className="mt-9 lg:mt-16"
+            locale={locale}
+            labels={t.ego}
+            {...egoProps(selected, talents, streams, locale)}
           />
-        </section>
-      )}
+        ) : (
+          <section
+            className="mt-9 lg:mt-16"
+            aria-labelledby="collab-whole-map"
+            data-testid="collab-whole-map"
+          >
+            <h2 id="collab-whole-map" className="sr-only">
+              {t.wholeMapHeading}
+            </h2>
+            <p className="text-[17px] md:text-xl">{t.wholeMapPrompt}</p>
+            <CollabBranchGraph
+              graph={buildCollaborationGraph(talents, streams)}
+              labels={dict.collaborationGraph}
+              lang={locale}
+              className="mx-auto mt-6 w-full max-w-3xl text-white"
+            />
+          </section>
+        )}
+      </CollabBranchProvider>
 
       {/* Who was on a stream is read from its text, so say so wherever the counts are. */}
       <p className="mt-5 text-muted text-xs md:text-[13px]" data-testid="collab-note">

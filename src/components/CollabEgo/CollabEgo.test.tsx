@@ -71,6 +71,45 @@ describe('<CollabEgo />', () => {
     expect(screen.queryByTestId('collab-ego-more')).not.toBeInTheDocument();
   });
 
+  it('with nobody, neither explains the map nor names it as a group of 0', () => {
+    renderEgo(egoFixture(TALENTS, 'hoshimachi-suisei', []));
+    expect(screen.queryByText(ja.collabView.ego.note, { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByTestId('collab-ego-map')).not.toHaveAttribute('aria-label');
+    expect(screen.getByTestId('collab-ego-map')).not.toHaveAttribute('role');
+    expect(screen.getByTestId('collab-ego-whole-map')).toBeInTheDocument();
+  });
+
+  it('draws each line in the partner’s colour and the glow in the centre’s', () => {
+    const { container } = renderEgo();
+    const lines = container.querySelectorAll('line');
+    expect(lines).toHaveLength(SUISEI_PARTNERS.length);
+    for (const line of lines) expect(line.style.stroke).not.toBe('');
+    // Two partners with different colours get different lines.
+    expect(new Set([...lines].map((line) => line.style.stroke)).size).toBeGreaterThan(1);
+    const centre = screen.getByTestId('collab-ego-centre').firstElementChild as HTMLElement;
+    // The glow mixes her colour, not the site's accent.
+    expect(centre.style.boxShadow).toContain('color-mix');
+    expect(centre.style.boxShadow).not.toContain('--color-accent');
+  });
+
+  it('puts the names in the upper half above the avatar, the rest below', () => {
+    const { container } = renderEgo();
+    const side = (id: string) =>
+      container
+        .querySelector(`[data-testid="collab-ego-partner-${id}"] [data-label-side]`)
+        ?.getAttribute('data-label-side');
+    expect(side('miko')).toBe('above');
+    expect(side('towa')).toBe('above');
+    expect(side('fubuki')).toBe('below');
+  });
+
+  it('writes the rings’ counts under the map for a phone', () => {
+    renderEgo();
+    expect(screen.getByTestId('collab-ego-rings-caption')).toHaveTextContent(
+      '輪は内側から 600回・400回・200回',
+    );
+  });
+
   it('says one stream in the singular in English', () => {
     render(
       <CollabEgo

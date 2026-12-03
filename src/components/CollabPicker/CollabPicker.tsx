@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import { useCollabBranch } from '@/components/CollabBranch/CollabBranch';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { Icon } from '@/components/ui/Icon';
@@ -50,7 +52,8 @@ const TWO_ROWS_LG = 32;
 const FOCUS =
   'hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
-const TAB = `inline-flex min-h-11 items-center ${FOCUS}`;
+/** At least 44px each way, so 「ID 9」 is as easy to tap as the rest. */
+const TAB = `inline-flex min-h-11 min-w-11 items-center justify-center ${FOCUS}`;
 
 /** A PC only: a phone scrolls through everyone. (`cn` can't override a display.) */
 const MORE = `mt-2 hidden min-h-11 items-center text-sm underline decoration-1 underline-offset-4 md:inline-flex ${FOCUS}`;
@@ -64,6 +67,9 @@ const MORE = `mt-2 hidden min-h-11 items-center text-sm underline decoration-1 u
  *
  * Without JavaScript the search is a `GET` form: the page reads `?q=` back as
  * `initialQuery`, so it narrows the list all the same.
+ *
+ * Inside a `CollabBranchProvider` the branch tabs are shared, so they also filter
+ * the whole-roster graph below; outside one they keep their own state.
  */
 export function CollabPicker({
   talents,
@@ -75,17 +81,37 @@ export function CollabPicker({
   className,
 }: CollabPickerProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [branch, setBranch] = useState<BranchId | null>(null);
+  const shared = useCollabBranch();
+  const [ownBranch, setOwnBranch] = useState<BranchId | null>(null);
+  const branch = shared ? shared.branch : ownBranch;
+  const setBranch = shared ? shared.setBranch : setOwnBranch;
   const [expanded, setExpanded] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   const number = new Intl.NumberFormat(locale);
 
   const named = talents.filter((talent) => matchesTalentQuery(talent, query));
   const shown = branch ? named.filter((talent) => talent.branch === branch) : named;
-  // A search shows every match: there are only a few. So does a list where the chosen
-  // talent would be past the first two rows — derived, not state, because choosing
-  // someone on the map keeps this component and only changes `selectedId`.
-  const selectedFar = shown.findIndex((talent) => talent.id === selectedId) >= TWO_ROWS_MD;
+  // A search shows every match: there are only a few. A chosen talent past the first
+  // two rows is shown too — derived, not state, because choosing someone on the map
+  // keeps this component and only changes `selectedId`. Two rows are 20 on `md` and
+  // 32 on `lg`: the 21st–32nd only add a row on `md`; from the 33rd, everyone shows.
+  const selectedIndex = shown.findIndex((talent) => talent.id === selectedId);
+  const selectedFar = selectedIndex >= TWO_ROWS_LG;
+  const mdRows = selectedIndex >= TWO_ROWS_MD && !selectedFar ? TWO_ROWS_LG : TWO_ROWS_MD;
   const collapsed = !expanded && !query.trim() && !selectedFar;
+
+  // On a phone the avatars scroll sideways: bring the chosen one to the middle, so
+  // the person in the middle of the map is also in view here. Only sideways — the
+  // page itself stays where it is.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !selectedId || list.scrollWidth <= list.clientWidth) return;
+    const item = list.querySelector<HTMLElement>(`[data-talent-id="${CSS.escape(selectedId)}"]`);
+    if (!item) return;
+    const listBox = list.getBoundingClientRect();
+    const itemBox = item.getBoundingClientRect();
+    list.scrollLeft += itemBox.left - listBox.left - (list.clientWidth - itemBox.width) / 2;
+  }, [selectedId]);
   const withCount = (label: string, count: number) =>
     fillTemplate(labels.withCount, { label, count: number.format(count) });
   const inputId = 'collab-picker-q';
@@ -157,6 +183,7 @@ export function CollabPicker({
       ) : (
         <ul
           id="collab-picker-list"
+          ref={listRef}
           aria-label={labels.listAria}
           className="-mr-5 mt-4 flex gap-3 overflow-x-auto pr-5 pb-1 md:mr-0 md:grid md:grid-cols-10 md:gap-x-2 md:gap-y-[18px] md:overflow-visible md:pr-0 md:pb-0 lg:grid-cols-16"
           data-testid="collab-picker-list"
@@ -166,10 +193,11 @@ export function CollabPicker({
             return (
               <li
                 key={talent.id}
+                data-talent-id={talent.id}
                 className={cn(
                   'flex w-14 shrink-0 md:w-auto',
                   collapsed && index >= TWO_ROWS_LG && 'md:hidden',
-                  collapsed && index >= TWO_ROWS_MD && index < TWO_ROWS_LG && 'md:hidden lg:flex',
+                  collapsed && index >= mdRows && index < TWO_ROWS_LG && 'md:hidden lg:flex',
                 )}
               >
                 <Link
@@ -204,12 +232,16 @@ export function CollabPicker({
         </ul>
       )}
 
+      {/* The count after a search or a branch tab, for screen readers. */}
+      <p className="sr-only" aria-live="polite" data-testid="collab-picker-count">
+        {fillTemplate(labels.resultCount, { count: number.format(shown.length) })}
+      </p>
       {shown.length > 0 ? (
         <p className="mt-1.5 text-muted text-xs md:hidden">
           {fillTemplate(labels.scrollHint, { count: number.format(shown.length) })}
         </p>
       ) : null}
-      {collapsed && shown.length > TWO_ROWS_MD ? (
+      {collapsed && shown.length > mdRows ? (
         <button
           type="button"
           onClick={() => setExpanded(true)}
@@ -220,7 +252,7 @@ export function CollabPicker({
           {fillTemplate(labels.showAll, { count: number.format(shown.length) })}
         </button>
       ) : null}
-      {expanded && !query.trim() && !selectedFar && shown.length > TWO_ROWS_MD ? (
+      {expanded && !query.trim() && !selectedFar && shown.length > mdRows ? (
         <button
           type="button"
           onClick={() => setExpanded(false)}

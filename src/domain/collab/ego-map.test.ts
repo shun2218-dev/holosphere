@@ -95,11 +95,19 @@ describe('ringStep', () => {
     [1, 1],
     [2, 1],
     [5, 2],
+    [10, 5],
     [30, 10],
+    [100, 50],
     [641, 200],
     [1500, 500],
   ])('max %i → step %i', (max, step) => {
     expect(ringStep(max)).toBe(step);
+  });
+
+  it('never makes more than three rings', () => {
+    for (let max = 1; max <= 5000; max += 1) {
+      expect(Math.floor(max / ringStep(max))).toBeLessThanOrEqual(3);
+    }
   });
 });
 

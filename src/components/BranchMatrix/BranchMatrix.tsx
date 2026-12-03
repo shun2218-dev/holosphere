@@ -31,8 +31,9 @@ export interface BranchMatrixProps {
  */
 const labelOf = (branch: BranchId): string => BRANCH_LABELS[branch] ?? branch;
 
+/** At least 44px each way, so a four-character year is as easy to tap as the rest. */
 const TAB =
-  'inline-flex min-h-11 shrink-0 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+  'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
 /** Every pair of different branches, in axis order: JP–EN, JP–ID, EN–ID. */
 function bridges(matrix: BranchCollabMatrix) {
@@ -166,7 +167,9 @@ export function BranchMatrix({ matrixByYear, labels, locale, className }: Branch
                   data-testid={`matrix-label-${rowBranch}-${columnBranch}`}
                   data-diagonal={i === j ? 'true' : undefined}
                   className={cn(
-                    'py-2.5 font-light text-[22px] tabular-nums md:py-3.5 md:text-[32px]',
+                    // Below 360px a five-digit count needs smaller type and a gap
+                    // on its right, or it touches the next column's.
+                    'py-2.5 pr-2 font-light text-[18px] tabular-nums min-[360px]:text-[22px] md:py-3.5 md:pr-0 md:text-[32px]',
                     i === j && 'text-muted opacity-70',
                   )}
                 >

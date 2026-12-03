@@ -80,6 +80,22 @@ export const LargeNumbers: Story = {
 export const LargeNumbersPhone: Story = {
   ...LargeNumbers,
   globals: { viewport: { value: 'mobile1' } },
+  play: async (context) => {
+    await LargeNumbers.play?.(context);
+    const canvas = within(context.canvasElement);
+    // Each number fits its cell with a gap before the next column's.
+    for (const branch of ['JP', 'EN', 'ID']) {
+      const cell = canvas.getByTestId(`matrix-label-JP-${branch}`);
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const text = range.getBoundingClientRect();
+      await expect(cell.getBoundingClientRect().right - text.right).toBeGreaterThanOrEqual(4);
+    }
+    // Each year is at least 44px to tap.
+    const year = canvas.getByTestId('matrix-year-2017');
+    await expect(year.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    await expect(year.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  },
 };
 
 /** In English. */

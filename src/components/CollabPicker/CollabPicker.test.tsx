@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-
+import { CollabBranchProvider, useCollabBranch } from '@/components/CollabBranch/CollabBranch';
 import { TALENTS } from '@/data/hololive';
 import { GENERATION_BRANCH } from '@/domain/types';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -125,6 +125,50 @@ describe('<CollabPicker />', () => {
     // Following a link keeps the component and changes only the chosen talent.
     rerender(<CollabPicker {...props} selectedId={talents[40].id} />);
     expect(screen.getAllByRole('listitem')[40].className).not.toMatch(/md:hidden/);
+  });
+
+  it('adds a third row on md only, when the chosen talent is the 21st–32nd', () => {
+    renderPicker({ selectedId: talents[25].id });
+    const items = screen.getAllByRole('listitem');
+    // Shown on md (where two rows are 20) as well as lg (where they are 32).
+    expect(items[25].className).not.toMatch(/md:hidden/);
+    // Not everyone: the 33rd on is still behind 「すべてを出す」.
+    expect(items[32].className).toMatch(/md:hidden/);
+    expect(screen.getByTestId('collab-picker-show-all')).toBeInTheDocument();
+  });
+
+  it('shares the branch with the graph inside a CollabBranchProvider', async () => {
+    const user = userEvent.setup();
+    let seen: string | null = 'unset';
+    function Probe() {
+      seen = useCollabBranch()?.branch ?? null;
+      return null;
+    }
+    render(
+      <CollabBranchProvider>
+        <CollabPicker
+          talents={talents}
+          selectedId={null}
+          intro={ja.collabView.intro}
+          labels={labels}
+          locale="ja"
+        />
+        <Probe />
+      </CollabBranchProvider>,
+    );
+    expect(seen).toBeNull();
+    await user.click(screen.getByTestId('collab-picker-branch-EN'));
+    expect(seen).toBe('EN');
+    expect(screen.getByTestId('collab-picker-branch-EN')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('announces how many are shown after a search', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    const count = screen.getByTestId('collab-picker-count');
+    expect(count).toHaveAttribute('aria-live', 'polite');
+    await user.type(screen.getByRole('searchbox'), 'ぺこ');
+    expect(count).toHaveTextContent('1人を表示中');
   });
 
   it('keeps the chosen talent when the search is sent without JavaScript', () => {
