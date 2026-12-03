@@ -28,7 +28,6 @@ import type {
 import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildGrowthSeries, type GrowthSample, type GrowthSeries } from '@/domain/talent/growth';
 import type { AirtimeTotals } from '@/domain/talent/leaderboard';
-import type { TermFrequency, TermLang } from '@/domain/talent/word-cloud';
 import {
   GENERATIONS,
   type GenerationId,
@@ -38,8 +37,6 @@ import {
   type Talent,
 } from '@/domain/types';
 import type { MusicDisplayKind, MusicVideo } from '@/domain/video/music';
-
-const TERM_LANGS: ReadonlySet<string> = new Set<TermLang>(['ja', 'en', 'id', 'other']);
 
 const GENERATION_SET: ReadonlySet<string> = new Set(GENERATIONS);
 const STREAM_KINDS: ReadonlySet<string> = new Set<StreamKind>(['solo', 'collab']);
@@ -136,7 +133,7 @@ export interface MilestoneRow {
 
 /**
  * Serializable milestone view — what the cached read layer returns and the
- * Trophy Case consumes. `Date`s become ISO strings so the value crosses the
+ * 盛り上がった動画 list reads. `Date`s become ISO strings so the value crosses the
  * `use cache` / RSC boundary cleanly; `value`/`achievedAt` stay nullable so a
  * hidden view count renders as "—", never a fabricated 0 (UI_SPEC principle 3).
  */
@@ -158,22 +155,6 @@ export function toTalentMilestone(row: MilestoneRow): TalentMilestone {
     achievedAt: row.achievedAt ? row.achievedAt.toISOString() : null,
     computedAt: row.computedAt.toISOString(),
   };
-}
-
-/** Structural shape of a `talent_terms` row (decoupled from Drizzle). */
-export interface TermRow {
-  term: string;
-  lang: string;
-  count: number;
-}
-
-/** Narrow the free-text `lang` column to the rendering bucket; unknown → 'other'. */
-function asTermLang(value: string): TermLang {
-  return TERM_LANGS.has(value) ? (value as TermLang) : 'other';
-}
-
-export function toTermFrequency(row: TermRow): TermFrequency {
-  return { term: row.term, lang: asTermLang(row.lang), count: row.count };
 }
 
 /** Structural shape of a `video_stats_history` row (decoupled from Drizzle). */
@@ -497,7 +478,7 @@ export interface DevotionTopVideo {
 
 /**
  * Serializable Devotion Index view (#112) — what `getDevotionIndex` returns and the
- * `DevotionMeter` consumes. `warmth` / `conversation` stay **nullable** so a hidden count
+ * 盛り上がった動画 list reads (its `topVideo`). `warmth` / `conversation` stay **nullable** so a hidden count
  * renders as an omitted texture, never a fabricated `0%` (NULL-safe, spec §3.1). `computedAt`
  * is the "data as of …" provenance. An absent row maps to an all-null view so the component
  * shows its encouraging empty state rather than crashing.

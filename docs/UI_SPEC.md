@@ -117,9 +117,13 @@ the official list on 2026-12-02, wherever they could be compared. Some can't be,
 as people who have graduated, because the list shows them separately at the end. So
 don't say that the whole order is official.
 
-**Generation names.** Show them with `localizedGenerationLabel`. They're the same in
-both languages, except for アソビ★まわり隊！ (ASOBI★MAWARI-TAI! in English), as on the
-official sites. On a card, the name can break after 「★」. In a branch's list, it goes
+**Generation names.** Show them with `localizedGenerationLabel`, never
+`GENERATION_LABELS` directly. In Japanese, the numbered generations are 「0期生」 to
+「5期生」, Gamers is 「ゲーマーズ」, hololive Indonesia's are 「ID 1期生」 to 「ID 3期生」
+(with `ID`, so they can't be taken for the JP ones), and ASOBI★MAWARI-TAI! is
+「アソビ★まわり隊！」 (#399). holoX, ReGLOSS, FLOW GLOW and the EN units stay in Latin
+letters, as on the official Japanese site. English is unchanged: `Gen 0`, `Gamers`,
+`ID Gen 1`. On a card, the name can break after 「★」. In a branch's list, it goes
 on its own line if it doesn't fit.
 
 **Graduated or ended activities.** These people are in one section after the

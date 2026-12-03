@@ -13,7 +13,13 @@
  */
 import { primaryCategory } from '../tag/category-trends';
 import { isStreamCategory, type StreamCategory } from '../tag/tags';
-import { type BranchId, GENERATION_BRANCH, type StreamFacts, type Talent } from '../types';
+import {
+  type BranchId,
+  GENERATION_BRANCH,
+  type GenerationId,
+  type StreamFacts,
+  type Talent,
+} from '../types';
 
 export interface CategoryCount {
   category: StreamCategory;
@@ -31,6 +37,8 @@ export interface Collaborator {
   talentId: string;
   name: string;
   color: string;
+  /** Null when they aren't in the roster that was read. */
+  generation: GenerationId | null;
   /** Number of streams the two shared. */
   sharedStreams: number;
 }
@@ -48,6 +56,11 @@ export interface TalentProfile {
   collabCount: number;
   /** Streams this talent took part in (host or guest). */
   appearanceCount: number;
+  /**
+   * Streams on someone else's channel that this talent was on: a participant, not the
+   * host. 「ほかの人の配信への出演」 on their page.
+   */
+  guestAppearanceCount: number;
   /** ISO datetime of the earliest / latest hosted stream (null when none). */
   firstStreamAt: string | null;
   lastStreamAt: string | null;
@@ -85,6 +98,7 @@ export function buildTalentProfile(
   let soloCount = 0;
   let collabCount = 0;
   let appearanceCount = 0;
+  let guestAppearanceCount = 0;
   let firstStreamAt: string | null = null;
   let lastStreamAt: string | null = null;
 
@@ -98,6 +112,7 @@ export function buildTalentProfile(
     if (!isHost && !isParticipant) continue;
 
     appearanceCount += 1;
+    if (!isHost) guestAppearanceCount += 1;
 
     // Collaborators: anyone else who shared this stream with the talent.
     if (isParticipant) {
@@ -151,6 +166,7 @@ export function buildTalentProfile(
         talentId: id,
         name: other?.name ?? id,
         color: other?.color ?? '#94a3b8',
+        generation: other?.generation ?? null,
         sharedStreams,
       };
     })
@@ -166,6 +182,7 @@ export function buildTalentProfile(
     soloCount,
     collabCount,
     appearanceCount,
+    guestAppearanceCount,
     firstStreamAt,
     lastStreamAt,
     categories,

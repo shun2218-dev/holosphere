@@ -8,7 +8,6 @@ import {
   type StreamRow,
   type TalentReplayRow,
   type TalentRow,
-  type TermRow,
   toComebacks,
   toFandomPulse,
   toMusicRankings,
@@ -20,7 +19,6 @@ import {
   toTalent,
   toTalentMilestone,
   toTalentReplay,
-  toTermFrequency,
 } from './mappers';
 
 const talentRow: TalentRow = {
@@ -117,17 +115,6 @@ describe('toTalentMilestone', () => {
     expect(result.value).toBeNull();
     expect(result.achievedAt).toBeNull();
     expect(result.streamId).toBeNull();
-  });
-});
-
-describe('toTermFrequency', () => {
-  it('maps a row and keeps a known language bucket', () => {
-    const row: TermRow = { term: 'minecraft', lang: 'en', count: 42 };
-    expect(toTermFrequency(row)).toEqual({ term: 'minecraft', lang: 'en', count: 42 });
-  });
-
-  it('falls back to "other" for an unrecognised language bucket', () => {
-    expect(toTermFrequency({ term: '안녕', lang: 'ko', count: 3 }).lang).toBe('other');
   });
 });
 

@@ -98,7 +98,7 @@ export const SomeoneWithoutPicture: Story = {
     cards: [
       ...cards.slice(0, 2),
       {
-        talent: { id: 'invented', name: '架空タレント', generation: 'Gen 0', color: '#4FB286' },
+        talent: { id: 'invented', name: '架空タレント', generation: '0期生', color: '#4FB286' },
         href: '/ja/talents/invented',
       },
     ],

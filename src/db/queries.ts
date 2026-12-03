@@ -1,16 +1,16 @@
 import 'server-only';
 
-import { and, arrayOverlaps, asc, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, inArray, isNotNull, max, or } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
-import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
+import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
+import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
-import type { TermFrequency } from '@/domain/talent/word-cloud';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 import { MUSIC_SLICE_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
@@ -49,7 +49,6 @@ import {
   toTalentGrowth,
   toTalentMilestone,
   toTalentReplay,
-  toTermFrequency,
 } from './mappers';
 import {
   analyticsSnapshots,
@@ -61,7 +60,6 @@ import {
   talentMilestones,
   talentReplay,
   talents,
-  talentTerms,
   videoStats,
 } from './schema';
 import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from './tags';
@@ -128,17 +126,9 @@ export async function getDataset(): Promise<FandomDataset> {
   return { talents: talentList, streams: streamList };
 }
 
-/** Trend buckets prebuilt per granularity for the Talent Detail activity chart. */
-export interface TalentHostedTrends {
-  week: CategoryTrends;
-  month: CategoryTrends;
-  year: CategoryTrends;
-}
-
 /** Everything the `/talents/[talentId]` page needs, already derived and small. */
 export interface TalentPageData {
   profile: TalentProfile;
-  hostedTrends: TalentHostedTrends;
   /** Built from hosted videos only. Null when no year has enough of them. */
   direction: TalentDirection | null;
 }
@@ -254,22 +244,17 @@ export async function getTalentPageData(
 
   const profile = buildTalentProfile(self, roster, relevantStreams);
   const hostedStreams = relevantStreams.filter((stream) => stream.hostId === talentId);
-  const hostedTrends: TalentHostedTrends = {
-    week: buildCategoryTrends(hostedStreams, 'week'),
-    month: buildCategoryTrends(hostedStreams, 'month'),
-    year: buildCategoryTrends(hostedStreams, 'year'),
-  };
-
+  // Only the years: the direction is all the page shows of the trends (#388).
   const direction = buildDirection(
-    hostedTrends.year.buckets,
+    buildCategoryTrends(hostedStreams, 'year').buckets,
     hostedStreams.map((stream) => stream.startedAt),
   );
 
-  return { profile, hostedTrends, direction };
+  return { profile, direction };
 }
 
 /**
- * One talent's celebratory milestones for the Trophy Case (UI_SPEC §3.1).
+ * One talent's milestone records, for the 盛り上がった動画 list (#387) and the share card.
  *
  * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
  * per kind), tagged with the precise `talentTag(id)` so the nightly analytics job's
@@ -282,7 +267,9 @@ export async function getTalentPageData(
 export async function getTalentMilestones(talentId: string): Promise<TalentMilestone[]> {
   'use cache';
   cacheLife('hours');
-  cacheTag(TALENTS_TAG, talentTag(talentId));
+  // `ANALYTICS_TAG` too: the nightly job rewrites milestones, and the page sets them
+  // beside `getTalentTopVideos`, which refreshes on that tag.
+  cacheTag(ANALYTICS_TAG, TALENTS_TAG, talentTag(talentId));
 
   const rows = await db.query.talentMilestones.findMany({
     where: eq(talentMilestones.talentId, talentId),
@@ -293,30 +280,8 @@ export async function getTalentMilestones(talentId: string): Promise<TalentMiles
 }
 
 /**
- * One talent's most-frequent title terms for the Word Cloud (UI_SPEC §3.2).
- *
- * Per-talent scoped read of the top terms by `count` (the table already stores the
- * top ~50 per talent; the limit + tie-break keep the payload bounded and the order
- * deterministic). Tagged with `talentTag(id)` + `TALENTS_TAG` for the same
- * invalidation story as the milestones read. Returns `[]` when no terms exist yet.
- */
-export async function getTalentTerms(talentId: string): Promise<TermFrequency[]> {
-  'use cache';
-  cacheLife('hours');
-  cacheTag(TALENTS_TAG, talentTag(talentId));
-
-  const rows = await db.query.talentTerms.findMany({
-    where: eq(talentTerms.talentId, talentId),
-    orderBy: [desc(talentTerms.count), asc(talentTerms.term)],
-    limit: 50,
-  });
-
-  return rows.map(toTermFrequency);
-}
-
-/**
- * One talent's growth-trend series for the desktop chart and the mobile sparkline
- * (UI_SPEC §3.3 / §3.6) — read from the single `talent_growth` row the nightly job UPSERTs.
+ * One talent's growth-trend series — the daily view totals the talent page turns into
+ * weekly gains (#386) — read from the single `talent_growth` row the nightly job UPSERTs.
  *
  * This used to derive the series per request from `video_stats_history`, which could not stay
  * bounded (#190): `video_id IN (…every hosted video…) ORDER BY captured_at DESC LIMIT 5000`
@@ -531,8 +496,8 @@ export async function getPredictions(): Promise<PredictionsView> {
  * UPSERT invalidates exactly this entry, and the coarse `STREAMS_TAG` so ingestion/admin
  * invalidation still busts it (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
  * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
- * historical **trend** is derived separately on the page from `getTalentGrowth`'s already-cached
- * series (`buildDevotionTrend`), so this read stays a pure table lookup. Returns the empty view
+ * like-rate record (`topVideo`) feeds the 盛り上がった動画 list (#387); this read is a
+ * pure table lookup. Returns the empty view
  * — ratios `null` — when the rollup is absent (the reality until the metrics sweep populates
  * `video_stats`), so the component renders its encouraging empty state.
  */
@@ -788,6 +753,96 @@ export async function getTalentRecentStreams(
     durationMin: row.durationMin,
     tags: row.tags,
   }));
+}
+
+/**
+ * The few videos the talent page's 盛り上がった動画 list names (#387) — the comment-spike
+ * chapters, the milestone records and the highest-like-rate upload, at most ~11 ids. Five lean
+ * columns by primary key, so `buildTalentMoments` can class each as MV・歌 or 配信 and date the
+ * records. Keyed by the talent too, so the entry is busted with the rest of their page.
+ */
+export async function getTalentMomentVideos(
+  talentId: string,
+  videoIds: string[],
+): Promise<MomentVideo[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(talentId));
+
+  if (videoIds.length === 0) return [];
+  const rows = await db
+    .select({
+      id: streams.id,
+      title: streams.title,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+      tags: streams.tags,
+    })
+    .from(streams)
+    .where(inArray(streams.id, videoIds));
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    startedAt: row.startedAt.toISOString(),
+    durationMin: row.durationMin,
+    tags: row.tags,
+  }));
+}
+
+/** One of a talent's most-viewed videos. */
+export interface TopVideo {
+  /** YouTube video id. */
+  id: string;
+  title: string;
+  /** Views at the latest metrics sweep. */
+  viewCount: number;
+}
+
+/**
+ * A talent's most-viewed videos on their own channel (#386): hosted videos only,
+ * by their latest `video_stats` view count, most first. A video whose count was
+ * never read (or is hidden) is left out rather than ranked as 0. `id` breaks ties,
+ * so the order is stable.
+ *
+ * Bounded per talent: the host filter is served by `streams_host_id_idx` and the
+ * join by the `video_stats` primary key. Tagged like the other per-talent reads, plus
+ * `ANALYTICS_TAG` so it refreshes with the growth numbers after the nightly job.
+ */
+export async function getTalentTopVideos(talentId: string, limit: number): Promise<TopVideo[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG, talentTag(talentId));
+
+  const rows = await db
+    .select({ id: streams.id, title: streams.title, viewCount: videoStats.viewCount })
+    .from(streams)
+    .innerJoin(videoStats, eq(videoStats.videoId, streams.id))
+    .where(and(eq(streams.hostId, talentId), isNotNull(videoStats.viewCount)))
+    .orderBy(desc(videoStats.viewCount), asc(streams.id))
+    .limit(limit);
+
+  return rows.flatMap((row) =>
+    row.viewCount === null ? [] : [{ id: row.id, title: row.title, viewCount: row.viewCount }],
+  );
+}
+
+/**
+ * How far the import has reached: the newest `started_at` of any video, as ISO-8601,
+ * or null with no videos. The talent page says 「動画は{date}まで取り込み済み」 with it
+ * (#385), so a reader can tell "no videos yet" from "the import is behind".
+ *
+ * Site-wide on purpose: a talent who hasn't posted lately isn't behind. One
+ * aggregate row, so it costs one scan per cache window, and every talent page shares
+ * the entry. Tagged `STREAMS_TAG`, so an ingest refreshes it.
+ */
+export async function getLatestStreamDate(): Promise<string | null> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG);
+
+  const [row] = await db.select({ latest: max(streams.startedAt) }).from(streams);
+  return row?.latest ? row.latest.toISOString() : null;
 }
 
 /** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */

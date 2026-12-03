@@ -1,0 +1,90 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+
+import { TalentAvatar } from './TalentAvatar';
+
+const pictureOf = (id: string) => {
+  const found = TALENT_PICTURES.find((picture) => picture.talentId === id);
+  return found ? { videoId: found.videoId, crop: found.crop } : undefined;
+};
+
+const meta = {
+  title: 'Talent/TalentAvatar',
+  component: TalentAvatar,
+  args: { picture: pictureOf('hoshimachi-suisei'), color: '#50E5F9', size: 'md' },
+} satisfies Meta<typeof TalentAvatar>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The square part of their `/talents` picture, in a 48px circle. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar).toHaveAttribute('aria-hidden', 'true');
+    await expect(avatar.getBoundingClientRect().width).toBe(48);
+    await expect(avatar.getBoundingClientRect().height).toBe(48);
+  },
+};
+
+/** 32px, for a row in a list. */
+export const Small: Story = {
+  args: { picture: pictureOf('miko'), color: '#FF9CB4', size: 'sm' },
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar.getBoundingClientRect().width).toBe(32);
+  },
+};
+
+/** 48 × 64, all of the 3:4 picture: a row of the collaborators on a phone. */
+export const Row: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { picture: pictureOf('miko'), color: '#FF9CB4', size: 'row' },
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(48);
+    await expect(box.height).toBe(64);
+  },
+};
+
+/** 3:4 and as wide as its column: a tile of the collaborators. */
+export const Tile: Story = {
+  args: { size: 'tile' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 240 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(240);
+    await expect(box.height).toBe(320);
+  },
+};
+
+/** A tile with no picture yet: their colour, never a letter. */
+export const TileEmpty: Story = {
+  args: { size: 'tile', picture: undefined, color: '#53B0FF' },
+  decorators: Tile.decorators,
+};
+
+/** No picture yet: a circle in their colour, never a letter. */
+export const Empty: Story = {
+  args: { picture: undefined, color: '#53B0FF' },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement).getByTestId('talent-avatar-colour');
+    await expect(panel).toHaveStyle({ backgroundColor: 'rgb(83, 176, 255)' });
+  },
+};
+
+/** A video that has no artwork: the colour takes its place. */
+export const MissingArtwork: Story = {
+  args: {
+    picture: { videoId: 'missing-artwork', crop: { x: 0, y: 0, width: 405, squareY: 0 } },
+    color: '#FF862E',
+  },
+};

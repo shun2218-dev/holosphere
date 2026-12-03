@@ -1,0 +1,63 @@
+import { VideoArt } from '@/components/VideoArt/VideoArt';
+import type { ArtworkCrop } from '@/domain/video/artwork';
+import { cn } from '@/utils/cn';
+
+const SIZES = {
+  /** A row in a list: a 32px circle. */
+  sm: 'size-8 rounded-full',
+  /** Beside a name: a 48px circle. */
+  md: 'size-12 rounded-full',
+  /** A 48 × 64 picture, for a row on a phone. */
+  row: 'w-12 aspect-[3/4] rounded',
+  /** A 3:4 picture as wide as its column, for a tile. */
+  tile: 'w-full aspect-[3/4]',
+} as const;
+
+export interface TalentAvatarProps {
+  /** From `src/data/talent-pictures.ts`, the same picture as on `/talents`. */
+  picture?: { videoId: string; crop: ArtworkCrop };
+  /** Their colour (hex): fills the shape when there is no picture. */
+  color: string;
+  size?: keyof typeof SIZES;
+}
+
+/**
+ * A talent's picture. The circles show the square part of their `/talents` picture,
+ * and the 3:4 sizes all of it, so the face is where someone has checked it is.
+ * Decorative: the name is always next to it.
+ */
+export function TalentAvatar({ picture, color, size = 'md' }: TalentAvatarProps) {
+  const isCircle = size === 'sm' || size === 'md';
+  const panel = (
+    <span
+      data-testid="talent-avatar-colour"
+      className="absolute inset-0"
+      style={{ backgroundColor: color }}
+    />
+  );
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="talent-avatar"
+      className={cn('relative block shrink-0 overflow-hidden', SIZES[size])}
+    >
+      {picture ? (
+        <VideoArt
+          videoId={picture.videoId}
+          shape="fill"
+          // `fill` crops to the square below `sm` and to 3:4 from it. A circle is the
+          // square at every width, and the other sizes are 3:4 at every width.
+          crop={
+            isCircle
+              ? { ...picture.crop, y: picture.crop.squareY }
+              : { ...picture.crop, squareY: picture.crop.y }
+          }
+          size={size === 'tile' ? 'lg' : 'md'}
+          fallback={panel}
+        />
+      ) : (
+        panel
+      )}
+    </span>
+  );
+}

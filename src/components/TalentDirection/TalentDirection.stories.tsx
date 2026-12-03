@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { talentViewHref } from '@/domain/talent/talent-view';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -22,6 +23,7 @@ const meta = {
   args: {
     locale: 'ja',
     labels: ja.talent.direction,
+    activityHref: talentViewHref('ja', 'activity'),
     direction: {
       latestAt: '2026-10-25T12:00:00.000Z',
       years: [2023, 2024, 2025, 2026],
@@ -60,9 +62,25 @@ export const Populated: Story = {
     await expect(canvas.getByRole('heading').nextElementSibling).toBe(until);
     await expect(canvas.getAllByText(/10月25日/)).toHaveLength(1);
     await expect(canvas.getByTestId('direction-note')).toHaveTextContent('項目ごとに違います');
+    // Every talent, month by month, is on the activity view of /talents.
+    await expect(canvas.getByRole('link', { name: '全員の配信の推移を見る' })).toHaveAttribute(
+      'href',
+      '/ja/talents?view=activity',
+    );
+    await expect(
+      canvas.getByTestId('direction-activity').getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
     await expect(canvas.getByRole('img', { name: /^歌と踊り: .*2025年 3\.5%/ })).toBeVisible();
     // A measured 0% is shown as 0%.
     await expect(canvas.getByTestId('direction-shorts')).toHaveTextContent('0.0%');
+  },
+};
+
+/** Without the link, the note ends after its sentences. */
+export const WithoutActivityLink: Story = {
+  args: { activityHref: undefined },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('direction-activity')).toBeNull();
   },
 };
 

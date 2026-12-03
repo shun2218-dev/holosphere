@@ -279,15 +279,84 @@
   },
   "talent": {
     "backToTalents": "タレント一覧に戻る",
+    "frame": {
+      "toc": {
+        "aria": "このページの目次",
+        "songs": "歌",
+        "views": "再生数",
+        "moments": "盛り上がった動画",
+        "recent": "最近の動画",
+        "direction": "配信の傾向",
+        "games": "ゲーム",
+        "collab": "コラボ"
+      },
+      "summaryAria": "まとめ",
+      "stats": {
+        "viewsGained": "{days}日間の再生",
+        "viewsGainedShort": "{days}日の再生",
+        "hosted": "自分のチャンネルの配信",
+        "hostedShort": "自分の配信",
+        "appearances": "ほかの人の配信への出演",
+        "appearancesShort": "ほかへの出演",
+        "airtime": "配信時間の合計",
+        "unitViews": "回",
+        "unitStreams": "本",
+        "unitAppearances": "回",
+        "unitHours": "時間"
+      },
+      "collaboratorsTop": "よく一緒に配信する",
+      "collaboratorCount": "{count}回",
+      "importedVideos": "動画は{date}まで取り込み済み",
+      "updatedViews": "再生数は{date}に更新",
+      "noteJoin": "・",
+      "channel": "YouTubeチャンネル",
+      "channelShort": "YouTube",
+      "newTab": "（新しいタブで開きます）",
+      "celebration": {
+        "line": "次のお祝い　{what}、{date}（{when}）",
+        "birthday": "誕生日",
+        "anniversary": "デビュー{n}周年",
+        "both": "{a}と{b}",
+        "today": "今日",
+        "tomorrow": "明日",
+        "inDays": "あと{n}日",
+        "ordinal": {
+          "zero": "",
+          "one": "",
+          "two": "",
+          "few": "",
+          "many": "",
+          "other": ""
+        }
+      },
+      "empty": {
+        "heading": "動画はまだ集計していません",
+        "body": "このサイトは今、{date}までの動画を取り込んでいます。{name}の歌や配信は、次の取り込みから出ます。",
+        "bodyNoDate": "{name}の歌や配信は、次の取り込みから出ます。",
+        "mates": "{group}のメンバー"
+      }
+    },
     "recentVideos": {
       "heading": "最近の動画",
-      "sub": "{name}の新着アップロード。",
       "empty": "まだアップロードが記録されていません。",
-      "watchAria": "「{title}」をYouTubeで見る"
+      "separator": "・"
+    },
+    "games": {
+      "heading": "よく遊ぶゲームとトピック",
+      "countOne": "{count}本",
+      "countOther": "{count}本"
+    },
+    "collabs": {
+      "heading": "よく一緒に配信するタレント",
+      "headingShort": "よく一緒に配信する",
+      "sub": "同じ配信に出ていた回数です。",
+      "countOne": "{count}回",
+      "countOther": "{count}回",
+      "separator": "・"
     },
     "debuted": "{date}デビュー",
     "penlight": {
-      "line": "公式ペンライト: {color}（hololive\u00a0{fes}\u00a0fes.）",
+      "line": "公式ペンライト: {color}（hololive {fes} fes.）",
       "colors": {
         "RED": "レッド",
         "BLUE": "ブルー",
@@ -303,37 +372,19 @@
         "VIOLET": "バイオレット"
       }
     },
-    "statHostedStreams": "ホスト配信数",
-    "statTotalAirtime": "総配信時間",
-    "statAvgPerStream": "1配信あたり平均",
-    "statAppearances": "出演回数",
-    "noHostedStreams": "{name}のホスト配信はまだ記録されていません。",
-    "contentMixHeading": "コンテンツの内訳",
-    "contentMixSub": "{name}のホスト配信がカテゴリごとにどう分かれるか。",
-    "topGamesHeading": "よく遊ぶゲーム＆トピック",
-    "topGamesSub": "最も配信された具体的なタイトル。",
-    "topGamesEmpty": "まだ具体的なタイトルがタグ付けされていません。",
-    "activityHeading": "時系列のアクティビティ",
-    "activitySub": "{name}のホスト配信を、カテゴリ別に積み上げています。",
-    "collaboratorsHeading": "頻繁なコラボ相手",
-    "collaboratorsSub": "{name}が最もよく一緒に配信するタレント。",
-    "collaboratorsEmpty": "コラボの記録はありません。",
-    "streamOne": "配信",
-    "streamOther": "配信",
-    "celebrationsHeading": "お祝い",
-    "celebrationsSub": "近日中の誕生日とデビュー記念日。",
-    "trophyCaseHeading": "トロフィーケース",
-    "trophyCaseSub": "{name}個人のマイルストーン — 過去の自分との比較です。",
-    "wordCloudHeading": "好きなテーマ",
-    "wordCloudSub": "{name}が配信タイトルでよく使う言葉。",
-    "growthHeading": "成長とトレンド",
-    "growthSub": "{name}の記録された再生数・いいね・コメントが時間とともにどう伸びるか — 過去の自分との比較です。",
-    "devotionHeading": "愛され度",
-    "devotionSub": "{name}の再生がどれだけいいねやコメントに変わるか — 過去の作品と比べた「愛され密度」です。",
-    "mostLovedHeading": "いちばん愛された配信",
-    "mostLovedSub": "{name}のいいね・コメント密度がもっとも高かった配信。",
-    "replayHeading": "タイムマシン",
-    "replaySub": "{name}の歩みをリプレイ — 動画たちが再生数を競い合い、ファンが沸いた瞬間がチャプターとして刻まれます。",
+    "views": {
+      "heading": "再生数",
+      "unit": "回",
+      "count": "{count}回",
+      "sentence": "{from}〜{to}（{days}日間）に増えた再生数。自分のチャンネルの{count}本の合計です。",
+      "barsAria": "週ごとに増えた再生数の棒グラフ。{weeks}",
+      "barsAriaWeek": "{date}までの週 {views}",
+      "barsAriaShortWeek": "{from}〜{to} {views}",
+      "noRecord": "記録なし",
+      "noRecordNote": "点線の週は、記録が欠けていて増え方が分からない週です（合計には含みます）。",
+      "empty": "再生数の記録がまだ足りないので、増え方はまだ出せません。",
+      "topHeading": "いちばん見られている動画"
+    },
     "songsLink": "歌った曲を見る",
     "topSongs": "よく見られている歌",
     "recentOriginals": "最近のオリジナル曲",
@@ -357,7 +408,8 @@
         "chatting": "雑談",
         "shorts": "Shorts",
         "other": "その他"
-      }
+      },
+      "activityLink": "全員の配信の推移を見る"
     }
   },
   "talents": {
@@ -384,30 +436,35 @@
       "activity": "アクティビティ"
     }
   },
-  "trophyCase": {
-    "dataAsOf": "{date}時点のデータ",
-    "empty": "マイルストーンはこれから — 配信が積み重なるとこのトロフィーケースが埋まっていきます。",
-    "views": "回視聴",
-    "achieved": "{date}に達成",
-    "watchStream": "配信を見る",
-    "ariaGroup": "マイルストーン",
-    "share": "シェア",
-    "shareAria": "「{label}」をシェア",
-    "shareText": "{name} — {label}"
-  },
-  "wordCloud": {
-    "empty": "まだ繰り返し使われるテーマはありません — 配信にタグが付くと表示されます。",
-    "ariaLabel": "よく使われるタイトル語のワードクラウド。大きい語ほど使用頻度が高いことを表します。",
-    "listLabel": "よく使われるタイトル語",
-    "tableCaption": "よく使われるタイトル語と、その使用回数",
-    "colTerm": "語",
-    "colCount": "使用回数",
-    "colLang": "言語",
-    "timesUsed": "{count}回",
-    "langJa": "日本語",
-    "langEn": "英語",
-    "langId": "インドネシア語",
-    "langOther": "その他"
+  "talentMoments": {
+    "heading": "盛り上がった動画",
+    "note": "動画のコメントが、ふだんより大きく増えた日と、記録。ライブチャットは数えていません。",
+    "filterAria": "種類で絞る",
+    "filters": {
+      "all": "すべて",
+      "music": "MV・歌",
+      "stream": "配信",
+      "record": "記録"
+    },
+    "dateKind": "{date}・{kind}",
+    "noDate": "—",
+    "noValue": "—",
+    "showAll": "すべて見る（{count}件）",
+    "empty": "コメントが大きく増えた日や記録は、まだありません。",
+    "emptyFilter": "「{kind}」は、まだありません。",
+    "commentsPerDay": "1日{count}コメント",
+    "usual": "（ふだんは{count}以下）",
+    "views": "{count}回",
+    "mostViewedNote": "（いちばん見られた）",
+    "mostViewedTitle": "いちばん見られた動画",
+    "nthGame": "{game}の{n}回目の配信",
+    "engagementRate": "いいねとコメントの率{rate}",
+    "engagementNote": "（いちばん高い）",
+    "shareAria": "「{title}」の記録を共有",
+    "shareText": "{name}の記録：{title}（{value}）",
+    "copied": "リンクをコピーしました。",
+    "copyFailed": "リンクをコピーできませんでした。",
+    "ogViews": "回視聴"
   },
   "engagementByTag": {
     "headingNone": "タグごとの反応の割合",
@@ -465,62 +522,6 @@
     "ringAria": "{title}：{target} 再生まで {percent}",
     "footnote": "各配信の最近の再生トレンドからの推定で、正確な日付ではなく幅で表示しています — 頭打ちや遠い配信は推測せず除外しています。",
     "dataAsOf": "{date}時点の推定"
-  },
-  "devotion": {
-    "empty": "次回以降の取得でいいね・コメント数が集まると、ここに愛され度が表示されます — 再生数だけでなく、いいねやコメントこそが愛情です。",
-    "warmthLabel": "ぬくもり",
-    "warmthCaption": "再生あたりのいいね",
-    "warmthHidden": "これらの配信はいいね非表示です",
-    "conversationLabel": "ざわめき",
-    "conversationCaption": "再生あたりのコメント",
-    "conversationHidden": "これらの配信はコメント無効です",
-    "across": "{count}本の配信から",
-    "trendLabel": "最近の推移",
-    "trendUp": "高まり中",
-    "trendDown": "落ち着き中",
-    "trendFlat": "安定",
-    "trendAria": "直近の取得における愛され度の推移: {direction}",
-    "dataAsOf": "{date}時点のデータ",
-    "footnote": "エンゲージメント密度 — 再生あたりの自分自身のいいね・コメントで、誰かと順位を競うものではありません。"
-  },
-  "growthChart": {
-    "emptyTitle": "まだデータが足りません",
-    "empty": "再生数・いいね・コメントが時間とともに記録されると、成長トレンドがここに表示されます — もう少しお待ちください。",
-    "modeGroup": "チャートの指標",
-    "modeCumulative": "累計",
-    "modeVelocity": "再生数の伸び",
-    "seriesGroup": "表示する系列",
-    "seriesViews": "再生数",
-    "seriesLikes": "いいね",
-    "seriesComments": "コメント",
-    "velocityUnit": "再生/日",
-    "velocityNote": "{days}日間の平均で、1日あたりに増えた再生数。",
-    "noneSelected": "表示する系列を1つ以上選んでください。",
-    "tableCaption": "日付ごとの累計と再生数の伸び",
-    "colDate": "日付",
-    "summary": "{days}日間で{videos}配信・再生数+{gained}",
-    "dataAsOf": "{date}時点のデータ",
-    "sparklineAria": "最近の再生数トレンド"
-  },
-  "resonanceReplay": {
-    "emptyTitle": "この物語はまだ綴られている途中です",
-    "empty": "再生数とコメントの履歴が数回分たまると、ここで{name}の歩み — 動画同士のレースと、ファンが沸いた瞬間 — をリプレイします。もう少しお待ちください。",
-    "intro": "{name}の歩みをリプレイ：追跡期間全体にわたって動画たちが再生数を競い、会話が急増した瞬間がチャプターとして表示されます。",
-    "play": "再生",
-    "pause": "一時停止",
-    "restart": "最初から",
-    "scrubberLabel": "歩みをスクラブする",
-    "raceAria": "{name}の動画を再生数で競わせる時系列バーチャートレース",
-    "standingsCaption": "リプレイ終了時点の各動画の再生数",
-    "chaptersHeading": "ファンイベント",
-    "chaptersSub": "会話が普段を大きく上回って急増した瞬間 — データから見つけたもので、手作業のラベル付けではありません。",
-    "chaptersEmpty": "目立った会話の急増はまだ検出されていません — 静かな時期にも意味があります。",
-    "chapterSpike": "通常の{ratio}倍の会話",
-    "chapterCommentsPerDay": "ピーク時で1日あたり{count}コメント",
-    "chapterPinAria": "チャプター：{title}、{date}に通常の{ratio}倍の会話",
-    "detectionNote": "チャプターは、コメントのペースが自身の通常の{multiplier}倍以上に急増した（かつ1日{floor}コメントを超えた）動画を示します — 理由を述べるものではなく、データ上のシグナルです。",
-    "dataAsOf": "{date}時点のデータ",
-    "cadence": "1日2回更新。"
   },
   "celebrationCalendar": {
     "loading": "お祝いを読み込み中…",

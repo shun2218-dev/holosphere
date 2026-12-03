@@ -67,10 +67,12 @@ views. It only reads cached queries, so it still prerenders.
   weekly rhythm, celebrations). The celebrations come from the roster; every
   other board reads a **precomputed nightly rollup**. Since v1.19.0 this view
   never reads the raw `streams` table.
-- `/talents/[talentId]` — one talent's page, in their own colours: their artwork,
-  how their mix of videos has changed over their own years, their most viewed
-  songs and recent originals, then recent videos, Resonance Replay,
-  Trophy Case, growth, devotion and collaborators.
+- `/talents/[talentId]` — one talent's page, in their own colours: their artwork
+  and next celebration, a sticky table of contents and (on wide screens) a summary
+  column, then their most viewed songs and recent originals, views gained week by
+  week, the videos that took off, recent videos, how their mix of videos has changed
+  over their own years, games and topics, and the talents they stream with. A
+  talent with no videos yet gets a short page that says so.
 - `/talents/[talentId]/music` — that talent's discography with an own-history
   top 5 (the sole ranked section; a talent is only ever measured against their
   own catalog — the no-shaming rule).

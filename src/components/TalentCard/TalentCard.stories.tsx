@@ -14,7 +14,7 @@ const pictureOf = (talentId: string) =>
 
 /** Not a real talent: everyone in the roster has a picture and a colour. */
 const INVENTED: TalentCardProps = {
-  talent: { id: 'invented', name: '架空タレント', generation: 'Gen 0', color: '#4FB286' },
+  talent: { id: 'invented', name: '架空タレント', generation: '0期生', color: '#4FB286' },
   href: '/ja/talents/invented',
 };
 
@@ -52,7 +52,7 @@ const meta = {
     talent: {
       id: 'miko',
       name: 'さくらみこ',
-      generation: 'Gen 0',
+      generation: '0期生',
       color: '#FF9CB4',
     },
     href: '/ja/talents/miko',
@@ -67,7 +67,7 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('link', { name: 'さくらみこ Gen 0' })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: 'さくらみこ 0期生' })).toHaveAttribute(
       'href',
       '/ja/talents/miko',
     );

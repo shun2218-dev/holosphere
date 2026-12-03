@@ -56,6 +56,21 @@ html {
   background: var(--hs-page);
 }
 
+/*
+ * A talent's page has a table of contents stuck to the top (`TalentToc`). Keep what
+ * a link or the keyboard's focus scrolls to clear of it (WCAG 2.4.11). Up to three
+ * lines of 44px on a phone (English at 320px), one from `lg`, plus some air.
+ */
+html:has([data-talent-toc]) {
+  scroll-padding-top: 9.5rem;
+}
+
+@media (min-width: 64rem) {
+  html:has([data-talent-toc]) {
+    scroll-padding-top: 4.5rem;
+  }
+}
+
 body {
   color: var(--hs-ink);
   font-family: var(--font-plex, "Hiragino Sans"), "Hiragino Sans", "Noto Sans JP", sans-serif;
