@@ -72,7 +72,7 @@ export const Phone: Story = {
     await expect(rows.getByTestId('collab-ego-row-watame')).not.toBeVisible();
     await userEvent.click(canvas.getByText('8人すべて'));
     const more = within(canvas.getByTestId('collab-ego-more'));
-    await expect(more.getByTestId('collab-ego-row-watame')).toBeVisible();
+    await expect(more.getByTestId('collab-ego-more-row-watame')).toBeVisible();
     await fitsTheScreen();
   },
 };

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { CollabEgo } from './CollabEgo';
@@ -68,6 +69,25 @@ describe('<CollabEgo />', () => {
     );
     expect(screen.queryByTestId('collab-ego-partners')).not.toBeInTheDocument();
     expect(screen.queryByTestId('collab-ego-more')).not.toBeInTheDocument();
+  });
+
+  it('says one stream in the singular in English', () => {
+    render(
+      <CollabEgo
+        {...egoFixture(TALENTS, 'hoshimachi-suisei', [['miko', 1]], 'en')}
+        labels={en.collabView.ego}
+        locale="en"
+      />,
+    );
+    expect(screen.getByTestId('collab-ego-partner-miko')).toHaveAccessibleName(
+      'Sakura Miko, 1 stream together. Put Sakura Miko in the middle',
+    );
+  });
+
+  it('gives the phone’s extra rows their own test ids', () => {
+    renderEgo();
+    expect(screen.getAllByTestId('collab-ego-row-watame')).toHaveLength(1);
+    expect(screen.getAllByTestId('collab-ego-more-row-watame')).toHaveLength(1);
   });
 
   it('offers 「8人すべて」 only when there are more than five', () => {

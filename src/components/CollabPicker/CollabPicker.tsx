@@ -76,16 +76,16 @@ export function CollabPicker({
 }: CollabPickerProps) {
   const [query, setQuery] = useState(initialQuery);
   const [branch, setBranch] = useState<BranchId | null>(null);
-  // Open from the start when the chosen talent would be past the first two rows.
-  const [expanded, setExpanded] = useState(
-    () => talents.findIndex((talent) => talent.id === selectedId) >= TWO_ROWS_MD,
-  );
+  const [expanded, setExpanded] = useState(false);
   const number = new Intl.NumberFormat(locale);
 
   const named = talents.filter((talent) => matchesTalentQuery(talent, query));
   const shown = branch ? named.filter((talent) => talent.branch === branch) : named;
-  // A search shows every match: there are only a few.
-  const collapsed = !expanded && !query.trim();
+  // A search shows every match: there are only a few. So does a list where the chosen
+  // talent would be past the first two rows — derived, not state, because choosing
+  // someone on the map keeps this component and only changes `selectedId`.
+  const selectedFar = shown.findIndex((talent) => talent.id === selectedId) >= TWO_ROWS_MD;
+  const collapsed = !expanded && !query.trim() && !selectedFar;
   const withCount = (label: string, count: number) =>
     fillTemplate(labels.withCount, { label, count: number.format(count) });
   const inputId = 'collab-picker-q';
@@ -101,6 +101,7 @@ export function CollabPicker({
         className="flex w-full items-center gap-3 border-accent border-b-2 md:gap-6"
       >
         <input type="hidden" name="view" value="collab" />
+        {selectedId ? <input type="hidden" name="talent" value={selectedId} /> : null}
         <label htmlFor={inputId} className="sr-only">
           {labels.searchLabel}
         </label>
@@ -203,9 +204,11 @@ export function CollabPicker({
         </ul>
       )}
 
-      <p className="mt-1.5 text-muted text-xs md:hidden">
-        {fillTemplate(labels.scrollHint, { count: number.format(talents.length) })}
-      </p>
+      {shown.length > 0 ? (
+        <p className="mt-1.5 text-muted text-xs md:hidden">
+          {fillTemplate(labels.scrollHint, { count: number.format(shown.length) })}
+        </p>
+      ) : null}
       {collapsed && shown.length > TWO_ROWS_MD ? (
         <button
           type="button"
@@ -217,7 +220,7 @@ export function CollabPicker({
           {fillTemplate(labels.showAll, { count: number.format(shown.length) })}
         </button>
       ) : null}
-      {expanded && !query.trim() && shown.length > TWO_ROWS_MD ? (
+      {expanded && !query.trim() && !selectedFar && shown.length > TWO_ROWS_MD ? (
         <button
           type="button"
           onClick={() => setExpanded(false)}

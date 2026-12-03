@@ -74,6 +74,7 @@
       "ringLabel": "{count}回",
       "mapAria": "{name}を真ん中に、よく一緒に配信する{count}人を並べた図",
       "partnerLink": "{name}、一緒の配信{count}回。{name}を真ん中にする",
+      "partnerLinkOne": "{name}、一緒の配信1回。{name}を真ん中にする",
       "partnersAll": "{count}人すべて",
       "talentPage": "{name}のページへ",
       "note": "近い人ほど、同じ配信に出ていた回数が多い人です。相手を選ぶと、その人が真ん中に移ります。",

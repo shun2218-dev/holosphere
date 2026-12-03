@@ -112,4 +112,32 @@ describe('<CollabPicker />', () => {
     renderPicker({ selectedId: talents[40].id });
     expect(screen.getAllByRole('listitem')[40].className).not.toMatch(/md:hidden/);
   });
+
+  it('shows everyone when a partner past the first rows is chosen on the map', () => {
+    const props = {
+      talents,
+      intro: ja.collabView.intro,
+      labels,
+      locale: 'ja' as const,
+    };
+    const { rerender } = render(<CollabPicker {...props} selectedId={talents[0].id} />);
+    expect(screen.getAllByRole('listitem')[40].className).toMatch(/md:hidden/);
+    // Following a link keeps the component and changes only the chosen talent.
+    rerender(<CollabPicker {...props} selectedId={talents[40].id} />);
+    expect(screen.getAllByRole('listitem')[40].className).not.toMatch(/md:hidden/);
+  });
+
+  it('keeps the chosen talent when the search is sent without JavaScript', () => {
+    renderPicker({ selectedId: 'miko' });
+    const form = screen.getByRole('search');
+    expect(within(form).getByDisplayValue('miko')).toHaveAttribute('name', 'talent');
+  });
+
+  it('counts the talents left to scroll through on a phone', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    await user.click(screen.getByTestId('collab-picker-branch-ID'));
+    const id = talents.filter((t) => t.branch === 'ID').length;
+    expect(screen.getByText(`横にスクロールで${id}人。名前を打つと絞り込み。`)).toBeInTheDocument();
+  });
 });

@@ -198,10 +198,13 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
             <Link
               key={p.talentId}
               href={talentCollabHref(locale, p.id)}
-              aria-label={fillTemplate(labels.partnerLink, {
-                name: p.name,
-                count: number.format(p.sharedStreams),
-              })}
+              aria-label={fillTemplate(
+                p.sharedStreams === 1 ? labels.partnerLinkOne : labels.partnerLink,
+                {
+                  name: p.name,
+                  count: number.format(p.sharedStreams),
+                },
+              )}
               data-testid={`collab-ego-partner-${p.id}`}
               className="group absolute block w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 sm:w-[calc(var(--s)*0.1%)]"
               style={{ left: pct(p.x), top: pct(p.y), '--s': p.size } as CSSProperties}
@@ -214,7 +217,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
                 className="absolute top-full left-1/2 mt-0.5 flex -translate-x-1/2 flex-col items-center sm:mt-1.5"
               >
                 <span
-                  className="max-w-[8em] truncate text-[10px] leading-[1.3] group-hover:underline sm:text-[13px]"
+                  className="max-w-[6em] truncate text-[10px] sm:max-w-[8em] leading-[1.3] group-hover:underline sm:text-[13px]"
                   style={nameStyle(p.color)}
                 >
                   {p.name}
@@ -233,7 +236,8 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
             <span
               className="block aspect-square rounded-full"
               style={{
-                boxShadow: `0 0 0 3px var(--color-page), 0 0 0 5px ${centre.color}, 0 0 60px color-mix(in srgb, ${centre.color} 35%, transparent)`,
+                // Their colour on the ring only; the glow is the site's (UI_SPEC §1.1).
+                boxShadow: `0 0 0 3px var(--color-page), 0 0 0 5px ${centre.color}, 0 0 60px color-mix(in srgb, var(--color-accent) 30%, transparent)`,
               }}
             >
               <TalentAvatar picture={centre.picture} color={centre.color} size="fill" />
@@ -260,6 +264,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
               unit={labels.countUnit}
               rowClass={(index) => (index >= PHONE_ROWS ? 'hidden lg:grid' : 'grid')}
               testId="collab-ego-partners"
+              rowTestId="collab-ego-row"
             />
             {partners.length > PHONE_ROWS ? (
               <details className="group lg:hidden" data-testid="collab-ego-more">
@@ -277,6 +282,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
                   number={number}
                   unit={labels.countUnit}
                   rowClass={() => 'grid'}
+                  rowTestId="collab-ego-more-row"
                 />
               </details>
             ) : null}
@@ -314,6 +320,7 @@ function PartnerRows({
   unit,
   rowClass,
   testId,
+  rowTestId,
 }: {
   partners: CollabEgoProps['map']['partners'];
   locale: Locale;
@@ -322,6 +329,8 @@ function PartnerRows({
   unit: string;
   rowClass: (index: number) => string;
   testId?: string;
+  /** Each row's `data-testid`, before `-{id}`. The two lists can show the same person. */
+  rowTestId: string;
 }) {
   return (
     <ol data-testid={testId}>
@@ -329,7 +338,7 @@ function PartnerRows({
         <li key={p.talentId} className={cn('border-line border-t', rowClass(index))}>
           <Link
             href={talentPath(locale, p.id)}
-            data-testid={`collab-ego-row-${p.id}`}
+            data-testid={`${rowTestId}-${p.id}`}
             className="group grid min-h-[52px] grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus lg:grid-cols-[40px_minmax(0,1fr)_auto] lg:gap-3.5 lg:py-2.5"
           >
             <span className="block size-9 lg:size-10">

@@ -74,6 +74,7 @@
       "ringLabel": "{count}",
       "mapAria": "{name} in the middle, with the {count} people they stream with most",
       "partnerLink": "{name}, {count} streams together. Put {name} in the middle",
+      "partnerLinkOne": "{name}, 1 stream together. Put {name} in the middle",
       "partnersAll": "All {count}",
       "talentPage": "{name}'s page",
       "note": "The closer someone is, the more streams the two were both on. Choose someone to put them in the middle.",
