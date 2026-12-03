@@ -10,12 +10,11 @@ import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategory
 import { GrowthSparkline } from '@/components/GrowthSparkline/GrowthSparkline';
 import { GrowthTrendChart } from '@/components/GrowthTrendChart/GrowthTrendChart';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
-import { ResonanceReplay } from '@/components/ResonanceReplay/ResonanceReplay';
 import { TalentDirection } from '@/components/TalentDirection/TalentDirection';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
+import { TalentMoments } from '@/components/TalentMoments/TalentMoments';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
-import { TrophyCase } from '@/components/TrophyCase/TrophyCase';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { DashboardCard } from '@/components/ui/DashboardCard';
@@ -27,6 +26,7 @@ import {
   getDevotionIndex,
   getTalentGrowth,
   getTalentMilestones,
+  getTalentMomentVideos,
   getTalentMusic,
   getTalentPageData,
   getTalentRecentStreams,
@@ -39,6 +39,7 @@ import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/domain/tag/category-trends';
 import { tagPath } from '@/domain/tag/tag-url';
 import { buildContentMix } from '@/domain/talent/content-mix';
 import { buildDevotionTrend } from '@/domain/talent/devotion';
+import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { buildWordCloudLayout } from '@/domain/talent/word-cloud';
@@ -61,7 +62,7 @@ interface PageParams {
 
 /**
  * The milestone's formatted datum for the share card — only the most-viewed kind
- * carries a numeric value (mirrors `TrophyCase`); `null` otherwise or when hidden.
+ * carries a numeric value; `null` otherwise or when hidden.
  */
 function milestoneValueText(m: TalentMilestone, locale: Locale, viewsLabel: string): string | null {
   if (m.kind !== 'most_viewed_stream' || m.value == null) return null;
@@ -105,13 +106,13 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
   const { talent } = data.profile;
 
   // Pick the milestone to feature in the share card: the one `?m=<kind>` names (set
-  // by the Trophy Case Share button), else the first (most-viewed comes first). The
+  // by a shared link), else the first (most-viewed comes first). The
   // milestones read is cached + talent-tagged, so this adds no extra DB cost.
   const milestones = await getTalentMilestones(talentId);
   const featured =
     (requestedKind && milestones.find((m) => m.kind === requestedKind)) || milestones[0] || null;
   const ogImage = featured
-    ? milestoneOgPath(talent.name, featured, locale, dict.trophyCase.views)
+    ? milestoneOgPath(talent.name, featured, locale, dict.talentMoments.ogViews)
     : undefined;
 
   // Page <title> is the bare talent name; the layout template brands it
@@ -165,48 +166,29 @@ function CardSkeleton() {
  * them from two components resolves one query.
  */
 
-async function ReplayContent({
+/**
+ * 盛り上がった動画 (#387): comment spikes, records and the highest like rate in one list.
+ * Three cached per-talent rollups, then one small read of the videos they name (to class
+ * each as MV・歌 or 配信 and date the records).
+ */
+async function MomentsContent({
   talentId,
-  talentName,
   dict,
   locale,
 }: {
   talentId: string;
-  talentName: string;
   dict: Dictionary;
   locale: Locale;
 }) {
-  const replay = await getTalentReplay(talentId);
-  return (
-    <ResonanceReplay
-      replay={replay}
-      talentName={talentName}
-      labels={dict.resonanceReplay}
-      locale={locale}
-    />
-  );
-}
-
-async function TrophyContent({
-  talentId,
-  talentName,
-  dict,
-  locale,
-}: {
-  talentId: string;
-  talentName: string;
-  dict: Dictionary;
-  locale: Locale;
-}) {
-  const milestones = await getTalentMilestones(talentId);
-  return (
-    <TrophyCase
-      milestones={milestones}
-      labels={dict.trophyCase}
-      locale={locale}
-      talentName={talentName}
-    />
-  );
+  const [replay, milestones, devotion] = await Promise.all([
+    getTalentReplay(talentId),
+    getTalentMilestones(talentId),
+    getDevotionIndex(talentId),
+  ]);
+  const sources = { chapters: replay.chapters, milestones, topVideo: devotion.topVideo };
+  const videos = await getTalentMomentVideos(talentId, momentVideoIds(sources));
+  const moments = buildTalentMoments({ ...sources, videos }, dict.talentMoments, locale);
+  return <TalentMoments moments={moments} labels={dict.talentMoments} locale={locale} />;
 }
 
 async function WordCloudContent({ talentId, dict }: { talentId: string; dict: Dictionary }) {
@@ -266,48 +248,6 @@ async function DevotionMeterContent({
       labels={dict.devotion}
       locale={locale}
     />
-  );
-}
-
-async function MostLovedContent({
-  talentId,
-  talentName,
-  dict,
-  locale,
-}: {
-  talentId: string;
-  talentName: string;
-  dict: Dictionary;
-  locale: Locale;
-}) {
-  const devotion = await getDevotionIndex(talentId);
-  if (!devotion.topVideo) return null;
-  const t = dict.talent;
-  return (
-    <DashboardCard
-      padding="sm"
-      className="lg:col-span-2"
-      heading={t.mostLovedHeading}
-      sub={fillTemplate(t.mostLovedSub, { name: talentName })}
-    >
-      <DevotionMeter
-        variant="compact"
-        warmth={devotion.topVideo.warmth}
-        conversation={devotion.topVideo.conversation}
-        labels={dict.devotion}
-        locale={locale}
-        caption={
-          <a
-            href={`https://www.youtube.com/watch?v=${devotion.topVideo.videoId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-semibold text-white/90 hover:text-white hover:underline"
-          >
-            {devotion.topVideo.title}
-          </a>
-        }
-      />
-    </DashboardCard>
   );
 }
 
@@ -504,41 +444,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           </Card>
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-            {/* Resonance Replay (#134, epic #131 "The Time Machine") — the flagship, scrubbable,
-              chapter-annotated replay of the talent's journey. Reads the cached, per-talent
-              `talent_replay` rollup (no request-path computation); shows an encouraging empty
-              state until the metrics sweep has populated enough history. Lead the page with it. */}
-            <DashboardCard
-              padding="sm"
-              className="lg:col-span-2"
-              heading={t.replayHeading}
-              sub={fillTemplate(t.replaySub, { name: talent.name })}
-            >
+            {/* 盛り上がった動画 (#387): comment spikes and records in one list, streamed. */}
+            <div className="lg:col-span-2">
               <Suspense fallback={<CardSkeleton />}>
-                <ReplayContent
-                  talentId={talentId}
-                  talentName={talent.name}
-                  dict={dict}
-                  locale={locale}
-                />
+                <MomentsContent talentId={talentId} dict={dict} locale={locale} />
               </Suspense>
-            </DashboardCard>
-
-            <DashboardCard
-              padding="sm"
-              className="lg:col-span-2"
-              heading={t.trophyCaseHeading}
-              sub={fillTemplate(t.trophyCaseSub, { name: talent.name })}
-            >
-              <Suspense fallback={<CardSkeleton />}>
-                <TrophyContent
-                  talentId={talentId}
-                  talentName={talent.name}
-                  dict={dict}
-                  locale={locale}
-                />
-              </Suspense>
-            </DashboardCard>
+            </div>
 
             <DashboardCard
               padding="sm"
@@ -658,18 +569,6 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 <DevotionMeterContent talentId={talentId} dict={dict} locale={locale} />
               </Suspense>
             </DashboardCard>
-
-            {/* Most-loved single upload — conditional on a qualifying video; streams independently
-              (fallback `null` so nothing renders until it resolves, matching the prior conditional).
-              Reads the same `use cache` devotion slice as the meter above, so no extra query. */}
-            <Suspense fallback={null}>
-              <MostLovedContent
-                talentId={talentId}
-                talentName={talent.name}
-                dict={dict}
-                locale={locale}
-              />
-            </Suspense>
 
             <DashboardCard
               padding="sm"

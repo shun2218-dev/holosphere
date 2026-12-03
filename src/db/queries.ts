@@ -7,6 +7,7 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { buildCategoryTrends, type CategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
+import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
@@ -269,7 +270,7 @@ export async function getTalentPageData(
 }
 
 /**
- * One talent's celebratory milestones for the Trophy Case (UI_SPEC §3.1).
+ * One talent's milestone records, for the 盛り上がった動画 list (#387) and the share card.
  *
  * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
  * per kind), tagged with the precise `talentTag(id)` so the nightly analytics job's
@@ -780,6 +781,41 @@ export async function getTalentRecentStreams(
     // `id` breaks ties deterministically when two uploads share a timestamp.
     .orderBy(desc(streams.startedAt), asc(streams.id))
     .limit(limit);
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    startedAt: row.startedAt.toISOString(),
+    durationMin: row.durationMin,
+    tags: row.tags,
+  }));
+}
+
+/**
+ * The few videos the talent page's 盛り上がった動画 list names (#387) — the comment-spike
+ * chapters, the milestone records and the highest-like-rate upload, at most ~11 ids. Five lean
+ * columns by primary key, so `buildTalentMoments` can class each as MV・歌 or 配信 and date the
+ * records. Keyed by the talent too, so the entry is busted with the rest of their page.
+ */
+export async function getTalentMomentVideos(
+  talentId: string,
+  videoIds: string[],
+): Promise<MomentVideo[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, talentTag(talentId));
+
+  if (videoIds.length === 0) return [];
+  const rows = await db
+    .select({
+      id: streams.id,
+      title: streams.title,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+      tags: streams.tags,
+    })
+    .from(streams)
+    .where(inArray(streams.id, videoIds));
 
   return rows.map((row) => ({
     id: row.id,

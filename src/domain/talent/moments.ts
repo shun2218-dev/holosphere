@@ -1,0 +1,208 @@
+/**
+ * 盛り上がった動画 (#387) — one list of a talent's standout moments, newest first.
+ *
+ * Three precomputed sources feed it, all read from the database (no YouTube calls):
+ *
+ *   - **Comment spikes** — `getTalentReplay(id).chapters`: days a video's comments rose far
+ *     above its usual pace. Several spikes of one video collapse to its strongest.
+ *   - **Records** — `getTalentMilestones(id)`: the most-viewed video, the Nth stream of a game.
+ *   - **Highest like rate** — `getDevotionIndex(id).topVideo`, shown as a record too.
+ *
+ * A spike is classed as MV・歌 or 配信 from the video's own category tags (the same
+ * vocabulary the music pages use); records are always 記録. Pure and deterministic: the
+ * caller passes the dictionary strings and locale, and gets display-ready rows back.
+ */
+
+import type { DevotionTopVideo, ReplayChapterView, TalentMilestone } from '@/db/mappers';
+import type { Locale } from '@/i18n/config';
+import type { Dictionary } from '@/i18n/types';
+import { fillTemplate } from '@/utils/template';
+
+import { isKaraoke, MUSIC_SLICE_CATEGORIES } from '../video/music';
+
+export type MomentKind = 'music' | 'stream' | 'record';
+
+/** The filter order the chips show; `all` is added by the component. */
+export const MOMENT_KINDS: readonly MomentKind[] = ['music', 'stream', 'record'];
+
+/** The few columns of a `streams` row the builder needs to class and date a video. */
+export interface MomentVideo {
+  id: string;
+  title: string;
+  /** ISO-8601. */
+  startedAt: string;
+  durationMin: number;
+  tags: string[];
+}
+
+export interface TalentMoment {
+  /** Stable, unique key: `spike:<videoId>` or `record:<kind>`. */
+  key: string;
+  kind: MomentKind;
+  /** ISO-8601, or `null` when the date is unknown (sorted last). */
+  date: string | null;
+  title: string;
+  /** For the thumbnail and the YouTube link; `null` when the record names no video. */
+  videoId: string | null;
+  /** The number, e.g. 「1日4,034コメント」. */
+  value: string;
+  /** What the number means, e.g. 「（ふだんは2以下）」; empty when the value says it all. */
+  note: string;
+}
+
+export type TalentMomentsLabels = Dictionary['talentMoments'];
+
+export interface MomentSources {
+  chapters: readonly ReplayChapterView[];
+  milestones: readonly TalentMilestone[];
+  topVideo: DevotionTopVideo | null;
+  /** The rows of the videos named by the sources above (any order; missing ones are fine). */
+  videos: readonly MomentVideo[];
+}
+
+const MOST_VIEWED = 'most_viewed_stream';
+const NTH_GAME = 'nth_game_stream';
+/** The analytics job's English label for the Nth-game record: "100th Minecraft stream". */
+const NTH_GAME_LABEL = /^\d+(?:st|nd|rd|th) (.+) stream$/;
+
+/** Every video id the sources name — what the caller reads from `streams`. */
+export function momentVideoIds(
+  sources: Pick<MomentSources, 'chapters' | 'milestones' | 'topVideo'>,
+): string[] {
+  const ids = new Set<string>();
+  for (const c of sources.chapters) ids.add(c.videoId);
+  for (const m of sources.milestones) if (m.streamId) ids.add(m.streamId);
+  if (sources.topVideo) ids.add(sources.topVideo.videoId);
+  return [...ids].sort();
+}
+
+/**
+ * MV・歌 when the video carries a music category (cover / original / dance) and is not a
+ * karaoke live; everything else, including a video we have no row for, is 配信.
+ */
+export function momentKindOf(video: MomentVideo | undefined): 'music' | 'stream' {
+  if (!video) return 'stream';
+  const isMusic = video.tags.some((tag) =>
+    (MUSIC_SLICE_CATEGORIES as readonly string[]).includes(tag),
+  );
+  return isMusic && !isKaraoke(video) ? 'music' : 'stream';
+}
+
+function formatCount(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale).format(Math.round(value));
+}
+
+function formatCompact(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
+    value,
+  );
+}
+
+function formatPercent(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
+    value,
+  );
+}
+
+/** Newest first; undated last; the key breaks ties so the order never depends on input order. */
+function compareMoments(a: TalentMoment, b: TalentMoment): number {
+  if (a.date !== b.date) {
+    if (a.date === null) return 1;
+    if (b.date === null) return -1;
+    const diff = Date.parse(b.date) - Date.parse(a.date);
+    if (diff !== 0) return diff;
+  }
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+function recordFromMilestone(
+  m: TalentMilestone,
+  video: MomentVideo | undefined,
+  labels: TalentMomentsLabels,
+  locale: Locale,
+): TalentMoment {
+  let value = m.label;
+  let note = '';
+  let fallbackTitle = m.label;
+  if (m.kind === MOST_VIEWED) {
+    value =
+      m.value == null ? '—' : fillTemplate(labels.views, { count: formatCompact(m.value, locale) });
+    note = labels.mostViewedNote;
+    fallbackTitle = labels.mostViewedTitle;
+  } else if (m.kind === NTH_GAME && m.value != null) {
+    const game = NTH_GAME_LABEL.exec(m.label)?.[1];
+    if (game) {
+      value = fillTemplate(labels.nthGame, { game, n: formatCount(m.value, locale) });
+      fallbackTitle = value;
+    }
+  }
+  return {
+    key: `record:${m.kind}`,
+    kind: 'record',
+    date: m.achievedAt ?? video?.startedAt ?? null,
+    title: video?.title ?? fallbackTitle,
+    videoId: m.streamId,
+    value,
+    note,
+  };
+}
+
+export function buildTalentMoments(
+  sources: MomentSources,
+  labels: TalentMomentsLabels,
+  locale: Locale,
+): TalentMoment[] {
+  const videos = new Map(sources.videos.map((v) => [v.id, v]));
+
+  // One spike per video: the strongest (highest comments a day; the earlier one on a tie).
+  const strongest = new Map<string, ReplayChapterView>();
+  for (const c of sources.chapters) {
+    const cur = strongest.get(c.videoId);
+    if (
+      !cur ||
+      c.commentsPerDay > cur.commentsPerDay ||
+      (c.commentsPerDay === cur.commentsPerDay && c.startedAt < cur.startedAt)
+    ) {
+      strongest.set(c.videoId, c);
+    }
+  }
+
+  const moments: TalentMoment[] = [];
+  for (const c of strongest.values()) {
+    const video = videos.get(c.videoId);
+    moments.push({
+      key: `spike:${c.videoId}`,
+      kind: momentKindOf(video),
+      date: c.startedAt,
+      title: video?.title ?? c.title,
+      videoId: c.videoId,
+      value: fillTemplate(labels.commentsPerDay, { count: formatCount(c.commentsPerDay, locale) }),
+      // "Usually N or fewer": the baseline rounded up, and at least 1 so it never reads "0 or fewer".
+      note: fillTemplate(labels.usual, {
+        count: formatCount(Math.max(1, Math.ceil(c.baselineCommentsPerDay)), locale),
+      }),
+    });
+  }
+
+  for (const m of sources.milestones) {
+    moments.push(
+      recordFromMilestone(m, m.streamId ? videos.get(m.streamId) : undefined, labels, locale),
+    );
+  }
+
+  const top = sources.topVideo;
+  if (top) {
+    const video = videos.get(top.videoId);
+    moments.push({
+      key: 'record:like_rate',
+      kind: 'record',
+      date: video?.startedAt ?? null,
+      title: video?.title ?? top.title,
+      videoId: top.videoId,
+      value: fillTemplate(labels.likeRate, { rate: formatPercent(top.warmth, locale) }),
+      note: labels.likeRateNote,
+    });
+  }
+
+  return moments.sort(compareMoments);
+}

@@ -1,0 +1,70 @@
+import type { TalentMoment, TalentMomentsLabels } from '@/domain/talent/moments';
+import type { Locale } from '@/i18n/config';
+import { fillTemplate } from '@/utils/template';
+
+import { type MomentFilter, type MomentRow, MomentsList } from './MomentsList';
+
+/**
+ * 盛り上がった動画 (#387) — the talent page's one list of standout moments: days a video's
+ * comments rose far above usual, and records (most viewed, highest like rate, Nth stream of a
+ * game), newest first, each with its thumbnail. Replaces the Time Machine, the Trophy Case
+ * and the most-loved upload.
+ *
+ * The rows come from `buildTalentMoments`; this formats the dates on the server and hands
+ * the filter chips and the 「すべて見る」 expansion to the {@link MomentsList} client island.
+ * Thumbnails come from the video id (no YouTube API).
+ */
+export interface TalentMomentsProps {
+  moments: TalentMoment[];
+  labels: TalentMomentsLabels;
+  locale: Locale;
+  /** Start on another filter — for stories. */
+  initialFilter?: MomentFilter;
+}
+
+function formatDate(iso: string, locale: Locale): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric' }).format(
+    date,
+  );
+}
+
+function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale): MomentRow {
+  const date = (moment.date && formatDate(moment.date, locale)) || labels.noDate;
+  // The template ends in {kind}, which is drawn in the talent's colour, so only the part
+  // before it is filled here.
+  const [lead] = labels.dateKind.split('{kind}');
+  return {
+    key: moment.key,
+    kind: moment.kind,
+    dateLead: fillTemplate(lead, { date }),
+    kindText: labels.filters[moment.kind],
+    title: moment.title,
+    videoId: moment.videoId,
+    value: moment.value,
+    note: moment.note,
+  };
+}
+
+export function TalentMoments({ moments, labels, locale, initialFilter }: TalentMomentsProps) {
+  return (
+    <section id="moments" aria-labelledby="moments-heading" data-testid="talent-moments">
+      <h2 id="moments-heading" className="text-[28px] font-light">
+        {labels.heading}
+      </h2>
+      <p className="mt-1.5 text-[13px] text-muted sm:mt-2 sm:text-sm">{labels.note}</p>
+      {moments.length === 0 ? (
+        <p className="mt-4 text-sm text-muted" data-testid="talent-moments-empty">
+          {labels.empty}
+        </p>
+      ) : (
+        <MomentsList
+          rows={moments.map((m) => toRow(m, labels, locale))}
+          labels={labels}
+          initialFilter={initialFilter}
+        />
+      )}
+    </section>
+  );
+}

@@ -136,7 +136,7 @@ export interface MilestoneRow {
 
 /**
  * Serializable milestone view — what the cached read layer returns and the
- * Trophy Case consumes. `Date`s become ISO strings so the value crosses the
+ * 盛り上がった動画 list reads. `Date`s become ISO strings so the value crosses the
  * `use cache` / RSC boundary cleanly; `value`/`achievedAt` stay nullable so a
  * hidden view count renders as "—", never a fabricated 0 (UI_SPEC principle 3).
  */

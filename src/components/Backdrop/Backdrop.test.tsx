@@ -124,12 +124,12 @@ describe('Backdrop', () => {
       // `bg-inset` chips, and `bg-line` when pointed at.
       ['white on a hovered chip', white, mix(white, page, 0.16)],
       ['muted on an inset in a card', muted, mix(white, card, 0.12)],
-      // The chosen chapter in `ReplayStatic`, and a badge in `SongHistoryTimeline`.
+      // A badge in `SongHistoryTimeline`.
       ['muted on the chosen chapter', muted, mix(accent, card, 0.1)],
       ['white on an accent badge', white, mix(accent, page, 0.15)],
       ['text on the accent', rgb(theme.onAccent), accent],
-      // Fixed colours: `WordCloud`, the canvas labels in `ResonanceReplayPlayer`,
-      // and `Badge`, whose story checks that these are what it really paints.
+      // Fixed colours: `WordCloud` and `Badge`, whose story checks that these are
+      // what it really paints.
       ['fuchsia word', rgb('#f0abfc'), card],
       ['sky word', rgb('#38bdf8'), card],
       ['amber word', rgb('#fbbf24'), card],
