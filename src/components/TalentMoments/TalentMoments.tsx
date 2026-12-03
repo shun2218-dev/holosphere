@@ -47,8 +47,9 @@ function toRow(moment: TalentMoment, labels: TalentMomentsLabels, locale: Locale
   return {
     key: moment.key,
     kind: moment.kind,
-    dateLead: fillTemplate(lead, { date }),
-    kindText: labels.filters[moment.kind],
+    // No kind (#395): the date alone, without the separator.
+    dateLead: moment.kind ? fillTemplate(lead, { date }) : date,
+    kindText: moment.kind ? labels.filters[moment.kind] : '',
     title: moment.title,
     videoId: moment.videoId,
     value: moment.value,

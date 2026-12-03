@@ -10,7 +10,8 @@
  *     nightly job on (likes + comments) ÷ views, so the number shown is warmth + conversation.
  *
  * A spike is classed as MV・歌 or 配信 from the video's own category tags (the same
- * vocabulary the music pages use); records are always 記録. Pure and deterministic: the
+ * vocabulary the music pages use); records are always 記録. A spike whose video has no
+ * row has no kind (#395): it shows its date only, and only under すべて. Pure and deterministic: the
  * caller passes the dictionary strings and locale, and gets display-ready rows back.
  */
 
@@ -40,7 +41,8 @@ export interface MomentVideo {
 export interface TalentMoment {
   /** Stable, unique key: `spike:<videoId>` or `record:<kind>`. */
   key: string;
-  kind: MomentKind;
+  /** `null` when we can't tell: a spike on a video we have no row for. */
+  kind: MomentKind | null;
   /** ISO-8601, or `null` when the date is unknown (sorted last). */
   date: string | null;
   title: string;
@@ -85,10 +87,11 @@ export function momentVideoIds(
 
 /**
  * MV・歌 when the video carries a music category (cover / original / dance) and is not a
- * karaoke live; everything else, including a video we have no row for, is 配信.
+ * karaoke live; any other video we have a row for is 配信. A video we have no row for gets
+ * no kind (`null`) rather than a guess (#395): its tags are unknown, so it may well be a song.
  */
-export function momentKindOf(video: MomentVideo | undefined): 'music' | 'stream' {
-  if (!video) return 'stream';
+export function momentKindOf(video: MomentVideo | undefined): 'music' | 'stream' | null {
+  if (!video) return null;
   const isMusic = video.tags.some((tag) =>
     (MUSIC_SLICE_CATEGORIES as readonly string[]).includes(tag),
   );

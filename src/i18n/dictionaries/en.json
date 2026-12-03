@@ -380,6 +380,8 @@
       "barsAria": "Bar chart of views gained each week. {weeks}",
       "barsAriaWeek": "week to {date}: {views}",
       "barsAriaShortWeek": "{from} to {to}: {views}",
+      "noRecord": "no record",
+      "noRecordNote": "Dotted weeks are periods with no view readings (they still count toward the total).",
       "empty": "There isn't enough view history yet to show how views grew.",
       "topHeading": "Most-viewed videos"
     },

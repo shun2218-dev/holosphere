@@ -132,6 +132,50 @@ export const OneWeekOnly: Story = {
 };
 
 /** Views counted, but none gained: `0`, without a plus, like the summary. */
+/** {@link ninetyDays} with no reading on days 56–82 (10月29日〜11月24日). */
+const gapped = ninetyDays.filter((_, day) => day < 56 || day > 82);
+
+/**
+ * No readings for four weeks in November (#395): those weeks, and the week the gap ends
+ * in, are dotted 記録なし outlines instead of one tall bar; the total still counts it all.
+ */
+export const WeeksWithNoRecord: Story = {
+  args: { gains: buildViewGains(gapped) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The total is the same as with no gap: the first and last readings are the same.
+    await expect(buildViewGains(gapped)?.total).toBe(buildViewGains(ninetyDays)?.total);
+    await expect(canvas.getByTestId('talent-views-total')).toHaveTextContent(/^\+[\d,]+万回$/);
+    const bars = [...canvas.getByRole('img').children] as HTMLElement[];
+    await expect(bars).toHaveLength(12);
+    const unrecorded = bars.map((bar) => bar.hasAttribute('data-unrecorded'));
+    await expect(unrecorded).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // The last week is a normal bar, about as tall as the weeks before the gap, not the
+    // gap's catch-up.
+    const height = (bar: HTMLElement) => Number.parseFloat(bar.style.height);
+    await expect(height(bars[11])).toBeLessThan(height(bars[0]) * 1.5);
+    await expect(canvas.getByRole('img')).toHaveAccessibleName(
+      /10月28日までの週 \d[^、]*、11月4日までの週 記録なし、.*、11月25日までの週 記録なし、12月2日までの週 \d/,
+    );
+    await expect(canvas.getByTestId('talent-views-unrecorded-note')).toHaveTextContent(
+      ja.talent.views.noRecordNote,
+    );
+  },
+};
+
 export const NoGain: Story = {
   args: { gains: buildViewGains(series('2026-09-03', 90, () => 0)) },
   play: async ({ canvasElement }) => {
