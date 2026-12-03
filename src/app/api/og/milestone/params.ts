@@ -33,7 +33,7 @@ const NAME_MAX = 60;
 const LABEL_MAX = 90;
 const VALUE_MAX = 24;
 
-/** Per-kind presentation, aligned with the Trophy Case (`TrophyCase.tsx`). */
+/** Per-kind presentation of the share card for a milestone record. */
 const KIND_STYLE: Record<string, { accent: string; tag: string }> = {
   most_viewed_stream: { accent: '#fbbf24', tag: 'TOP STREAM' }, // gold
   nth_game_stream: { accent: '#38bdf8', tag: 'MILESTONE' }, // sky

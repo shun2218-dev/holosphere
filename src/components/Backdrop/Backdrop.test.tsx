@@ -124,12 +124,12 @@ describe('Backdrop', () => {
       // `bg-inset` chips, and `bg-line` when pointed at.
       ['white on a hovered chip', white, mix(white, page, 0.16)],
       ['muted on an inset in a card', muted, mix(white, card, 0.12)],
-      // The chosen chapter in `ReplayStatic`, and a badge in `SongHistoryTimeline`.
+      // A badge in `SongHistoryTimeline`.
       ['muted on the chosen chapter', muted, mix(accent, card, 0.1)],
       ['white on an accent badge', white, mix(accent, page, 0.15)],
       ['text on the accent', rgb(theme.onAccent), accent],
-      // Fixed colours: `WordCloud`, the canvas labels in `ResonanceReplayPlayer`,
-      // and `Badge`, whose story checks that these are what it really paints.
+      // Fixed colours: `WordCloud` and `Badge`, whose story checks that these are
+      // what it really paints.
       ['fuchsia word', rgb('#f0abfc'), card],
       ['sky word', rgb('#38bdf8'), card],
       ['amber word', rgb('#fbbf24'), card],
@@ -139,11 +139,6 @@ describe('Backdrop', () => {
       ['emerald badge', rgb('#a4f4cf'), mix(rgb('#5ee9b5'), page, 0.15)],
       ['rose badge', rgb('#ffccd3'), mix(rgb('#ffa1ad'), page, 0.15)],
       ['ink badge', white, mix(white, page, 0.12)],
-      // `DevotionMeter`: the glow at its strongest, and a lit dot behind the text.
-      ['muted on the glow', muted, mix([251, 113, 133], mix(white, card, 0.02), 0.4)],
-      ['rose on the glow', rgb('#ffe4e6'), mix([251, 113, 133], mix(white, card, 0.02), 0.4)],
-      ['muted on a dot', muted, mix(rgb('#22d3ee'), mix(white, card, 0.02), 0.3)],
-      ['cyan on a dot', rgb('#cefafe'), mix(rgb('#22d3ee'), mix(white, card, 0.02), 0.3)],
     ];
     for (const [name, text, behind] of pairs) {
       expect(contrast(text, behind), name).toBeGreaterThanOrEqual(4.5);

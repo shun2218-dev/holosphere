@@ -40,10 +40,9 @@ test.describe('Talent Detail — the frame (#385)', () => {
     const views = page.locator('section#views');
     await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
     await expect(views.getByTestId('talent-views-empty')).toBeVisible();
-    // The seeded DB carries no milestones or replay: empty states, but they render.
+    // The seeded DB carries no milestones or replay: the moments list (#387) says so in one line.
     const moments = page.locator('section#moments');
-    await expect(moments.getByTestId('trophy-case')).toBeVisible();
-    await expect(moments.getByTestId('resonance-replay-empty')).toBeVisible();
+    await expect(moments.getByTestId('talent-moments-empty')).toBeVisible();
     await expect(page.locator('section#games').getByTestId('top-game-minecraft')).toBeVisible();
 
     // Scrolled down, the table of contents stays at the top of the window.

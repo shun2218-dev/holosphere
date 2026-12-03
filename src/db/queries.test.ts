@@ -53,6 +53,7 @@ import {
   getLatestStreamDate,
   getStreams,
   getTalentGrowth,
+  getTalentMomentVideos,
   getTalentPageData,
   getTalentReplay,
   getTalents,
@@ -554,6 +555,47 @@ describe('getTalentTopVideos', () => {
   it('returns an empty list for a talent with no counted videos', async () => {
     serveSelect([]);
     expect(await getTalentTopVideos('newcomer', 5)).toEqual([]);
+  });
+});
+
+describe('getTalentMomentVideos', () => {
+  const toSql = (part: unknown) => new PgDialect().sqlToQuery(part as SQL);
+
+  it('reads only the named videos, five columns, as ISO dates', async () => {
+    const where = vi.fn().mockResolvedValue([
+      {
+        id: 'bibi',
+        title: 'ビビデバ',
+        startedAt: new Date('2024-03-22T09:00:00Z'),
+        durationMin: 3,
+        tags: ['original'],
+      },
+    ]);
+    dbMock.selectFrom.mockReturnValue({ where });
+
+    const videos = await getTalentMomentVideos('suisei', ['bibi', 'ghost']);
+
+    expect(videos).toEqual([
+      {
+        id: 'bibi',
+        title: 'ビビデバ',
+        startedAt: '2024-03-22T09:00:00.000Z',
+        durationMin: 3,
+        tags: ['original'],
+      },
+    ]);
+    const [fields] = dbMock.select.mock.calls[0] as [object];
+    expect(Object.keys(fields).sort()).toEqual(['durationMin', 'id', 'startedAt', 'tags', 'title']);
+    const clause = toSql(where.mock.calls[0][0]);
+    expect(clause.sql).toBe('"streams"."id" in ($1, $2)');
+    expect(clause.params).toEqual(['bibi', 'ghost']);
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'talent:suisei');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('asks the database nothing when no video is named', async () => {
+    await expect(getTalentMomentVideos('newcomer', [])).resolves.toEqual([]);
+    expect(dbMock.select).not.toHaveBeenCalled();
   });
 });
 
