@@ -11,12 +11,26 @@ test.describe('Talents — activity view', () => {
     await page.goto('/en/talents?view=activity');
   });
 
-  test('renders the roster-activity panels', async ({ page }) => {
-    await expect(page.getByTestId('activity-heatmap')).toBeVisible();
-    // The branch matrix moved to the collab view (#418).
+  test('renders the activity sections, one column, in order', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Activity');
+    for (const id of [
+      'celebration-calendar',
+      'rising-videos',
+      'crystal-ball',
+      'fandom-pulse',
+      'activity-heatmap',
+      'airtime-leaderboard',
+    ]) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    // The cross-branch matrix moved to the collab view (#419).
     await expect(page.getByTestId('branch-matrix')).toHaveCount(0);
-    await expect(page.getByTestId('airtime-leaderboard')).toBeVisible();
-    await expect(page.getByTestId('celebration-calendar')).toBeVisible();
+  });
+
+  test('keeps the airtime list closed until it is opened', async ({ page }) => {
+    const airtime = page.getByTestId('airtime-leaderboard');
+    await expect(airtime).not.toHaveAttribute('open');
+    await expect(page.getByTestId(/^leaderboard-link-/).first()).toBeHidden();
   });
 
   test('does NOT carry the tag-axis boards — those live on /tags now', async ({ page }) => {
@@ -32,6 +46,7 @@ test.describe('Talents — activity view', () => {
   test('drills down from the leaderboard to a talent page and back to the directory', async ({
     page,
   }) => {
+    await page.getByTestId('airtime-leaderboard').locator('summary').click();
     const link = page.getByTestId(/^leaderboard-link-/).first();
     await expect(link).toBeVisible();
     await link.click();
@@ -45,13 +60,9 @@ test.describe('Talents — activity view', () => {
     await expect(page.getByTestId('talent-view-switch')).toBeVisible();
   });
 
-  // Every board here is snapshot-backed (#190): the heatmap, the branch matrix and the
-  // leaderboard all read precomputed rows, and none of them derives from `streams` at
-  // request time any more — so this page never shows the heatmap's live-minutes toggle,
-  // which only exists for a stream-derived grid. That toggle stays covered by the
-  // component unit test + its Storybook story, which are deterministic regardless of what
-  // the environment's database contains. CI runs `refresh-analytics.ts` after seeding, so
-  // the boards below are populated rather than showing their empty states.
+  // Every section here is snapshot-backed (#190) and none of them derives from `streams`
+  // at request time. CI runs `refresh-analytics.ts` after seeding, so the sections are
+  // populated rather than showing their empty states.
 
   test('the view switch moves between presentations without leaving the collection', async ({
     page,
@@ -64,4 +75,23 @@ test.describe('Talents — activity view', () => {
     await page.getByTestId('talent-view-roster').click();
     await expect(page).toHaveURL(/\/en\/talents$/);
   });
+});
+
+test.describe('Talents — activity view in Japanese (#419)', () => {
+  for (const width of [320, 390, 1280]) {
+    test(`fits the screen at ${width}px, with no English left`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/ja/talents?view=activity');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('アクティビティ');
+      await expect(page.getByTestId('celebration-calendar')).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      const text = await page.getByTestId('activity-view').innerText();
+      expect(text).not.toMatch(
+        /Road to|T‑minus|Live-Clock|Fandom Pulse|Now Rising|Airtime|views\/day/,
+      );
+    });
+  }
 });

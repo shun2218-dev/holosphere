@@ -34,7 +34,7 @@ describe('buildFandomPulse (roster-wide summed velocity by sweep)', () => {
       metric: 'fandom_pulse',
       basis: 'sum_views_per_day_across_roster_by_sweep',
       sweepGapHours: 6,
-      windowSize: 14,
+      windowSize: 15,
     });
   });
 

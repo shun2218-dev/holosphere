@@ -1,63 +1,140 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import type { CSSProperties } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import type { Talent } from '@/domain/types';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { CelebrationCalendar } from './CelebrationCalendar';
 
+const PICTURES = Object.fromEntries(
+  TALENT_PICTURES.map((picture) => [
+    picture.talentId,
+    { videoId: picture.videoId, crop: picture.crop },
+  ]),
+);
+const ROSTER = localizeTalentNames(HOLOLIVE_DATASET.talents, 'ja');
+const byId = (id: string): Talent => {
+  const found = ROSTER.find((t) => t.id === id);
+  if (!found) throw new Error(`no talent ${id}`);
+  return found;
+};
+
 const meta = {
-  title: 'Visualizations/CelebrationCalendar',
+  title: 'Activity/CelebrationCalendar',
   component: CelebrationCalendar,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ padding: 24, maxWidth: 480 }}>
+      <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10">
         <Story />
       </div>
     ),
   ],
-  // Fixed reference date so the story (and its play test) are deterministic;
-  // early March catches several debut anniversaries and birthdays in the fixture.
-  args: { talents: HOLOLIVE_DATASET.talents, referenceDate: '2024-03-01', horizonDays: 30 },
+  // 4 December 2026: Kureiji Ollie's 6th debut anniversary is today.
+  args: {
+    talents: ROSTER,
+    pictures: PICTURES,
+    referenceDate: '2026-12-04',
+    labels: ja.activity.celebrations,
+    locale: 'ja',
+  },
 } satisfies Meta<typeof CelebrationCalendar>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
+/** Today's person large, the next seven days as rows, the rest behind a button. */
+export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const items = canvas.getAllByTestId(/^celebration-/);
-    await expect(items.length).toBeGreaterThan(0);
+    await expect(canvas.getByTestId('celebration-lead-kureiji-ollie')).toHaveTextContent(
+      '今日・12月4日',
+    );
+    await expect(canvas.getByTestId('celebration-row-anya-melfissa')).toHaveTextContent(
+      '12月5日・明日',
+    );
+    const more = canvas.getByTestId('celebration-show-later');
+    await userEvent.click(more);
+    await expect(more).not.toBeInTheDocument();
   },
 };
 
-/** Nobody to celebrate: a sentence, not an empty strip. */
+/** On a phone: the date moves under the name. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Two people on the same day: both large. */
+export const TwoToday: Story = {
+  args: {
+    talents: [
+      byId('kureiji-ollie'),
+      { ...byId('kobo-kanaeru'), birthday: '12-04' },
+      byId('anya-melfissa'),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('celebration-lead-kureiji-ollie')).toBeVisible();
+    await expect(canvas.getByTestId('celebration-lead-kobo-kanaeru')).toBeVisible();
+  },
+};
+
+/** Nobody today: the next one leads, with when it is. */
+export const NobodyToday: Story = {
+  args: {
+    talents: [byId('anya-melfissa'), byId('pavolia-reine'), byId('murasaki-shion')],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId('celebration-lead-anya-melfissa'),
+    ).toHaveTextContent('次は・12月5日・明日');
+  },
+};
+
+/** A long name, no picture, and a birthday on the same day as an anniversary. */
+export const EdgeCases: Story = {
+  args: {
+    talents: [
+      {
+        id: 'long-name',
+        name: 'とてもとても長い名前のタレントがここにいますとてもとても長い名前',
+        debutDate: '2019-12-04',
+        birthday: '12-04',
+        color: '#53B0FF',
+      },
+    ],
+    pictures: {},
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('celebration-lead-long-name')).toHaveTextContent(
+      '誕生日・デビュー7周年',
+    );
+  },
+};
+
+/** Nothing in the next 30 days: a sentence. */
 export const Empty: Story = {
   args: { talents: [] },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByTestId('calendar-empty')).toBeVisible();
+    await expect(within(canvasElement).getByTestId('celebration-empty')).toBeVisible();
   },
 };
 
-/** As on a talent's page: one person, over a whole year, in another accent. */
-export const OneTalentThemed: Story = {
+/** English. */
+export const English: Story = {
   args: {
-    talents: HOLOLIVE_DATASET.talents.filter((talent) => talent.id === 'nerissa-ravencroft'),
-    horizonDays: 366,
-    markerColor: 'var(--hs-accent)',
+    talents: HOLOLIVE_DATASET.talents,
+    labels: en.activity.celebrations,
+    locale: 'en',
   },
-  decorators: [
-    (Story) => (
-      <div style={{ '--hs-accent': '#80a3fc', '--hs-page': '#122157' } as CSSProperties}>
-        <Story />
-      </div>
-    ),
-  ],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const row = await canvas.findByTestId('celebration-nerissa-ravencroft-birthday');
-    await expect(getComputedStyle(row.children[0]).backgroundColor).toBe('rgb(128, 163, 252)');
+    await expect(
+      within(canvasElement).getByTestId('celebration-lead-kureiji-ollie'),
+    ).toHaveTextContent('Today · Dec 4');
   },
 };

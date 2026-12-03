@@ -2,52 +2,80 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { FandomPulsePoint } from '@/domain/analytics';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { FandomPulse } from './FandomPulse';
 
-function point(capturedAt: string, viewsPerDay: number, contributors = 5): FandomPulsePoint {
-  return { capturedAt, viewsPerDay, likesPerDay: null, commentsPerDay: null, contributors };
-}
+const point = (capturedAt: string, viewsPerDay: number): FandomPulsePoint => ({
+  capturedAt,
+  viewsPerDay,
+  likesPerDay: null,
+  commentsPerDay: null,
+  contributors: 1,
+});
 
-const points: FandomPulsePoint[] = [
-  point('2026-06-14T00:00:00Z', 120_000),
-  point('2026-06-14T12:00:00Z', 138_000),
-  point('2026-06-15T00:00:00Z', 151_000),
-  point('2026-06-15T12:00:00Z', 144_000),
-];
+const renderIt = (points: FandomPulsePoint[]) =>
+  render(<FandomPulse points={points} labels={ja.activity.pulse} locale="ja" />);
 
 describe('<FandomPulse />', () => {
-  it('renders the empty state when there are no points', () => {
-    render(<FandomPulse points={[]} />);
-    expect(screen.getByTestId('fandom-pulse-empty')).toBeInTheDocument();
-    expect(screen.queryByTestId('fandom-pulse-svg')).not.toBeInTheDocument();
+  it('compares with a reading about a week before', () => {
+    renderIt([
+      point('2026-11-26T21:00:00Z', 20_000_000),
+      point('2026-12-03T21:00:00Z', 21_000_000),
+    ]);
+    expect(screen.getByTestId('fandom-pulse-headline')).toHaveTextContent(
+      'ホロライブ全体で1日あたり 2,100万回。1週間前より 5% 多い',
+    );
   });
 
-  it('renders the empty state when there is only a single point (no drawable line)', () => {
-    render(<FandomPulse points={[point('2026-06-15T00:00:00Z', 100_000)]} />);
-    expect(screen.getByTestId('fandom-pulse-empty')).toBeInTheDocument();
+  it('says about the same when the change rounds to 0%', () => {
+    renderIt([point('2026-11-26T21:00:00Z', 1_000_000), point('2026-12-03T21:00:00Z', 1_001_000)]);
+    expect(screen.getByTestId('fandom-pulse-headline')).toHaveTextContent('1週間前とほぼ同じ');
   });
 
-  it('renders the heartbeat line from two or more points', () => {
-    render(<FandomPulse points={points} />);
-    expect(screen.getByTestId('fandom-pulse-svg')).toBeInTheDocument();
-    expect(screen.queryByTestId('fandom-pulse-empty')).not.toBeInTheDocument();
+  it('makes no comparison without a reading about a week before', () => {
+    renderIt([point('2026-12-01T21:00:00Z', 1_000_000), point('2026-12-03T21:00:00Z', 2_000_000)]);
+    expect(screen.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
   });
 
-  it('uses honest "updated twice daily" copy and never a realtime framing', () => {
-    render(<FandomPulse points={points} />);
+  it('draws one bar per reading on a time axis, with the readings’ own span and count', () => {
+    renderIt([
+      point('2026-11-20T09:00:00Z', 1),
+      point('2026-11-20T21:00:00Z', 2),
+      point('2026-11-21T09:00:00Z', 1),
+      point('2026-12-03T21:00:00Z', 4),
+    ]);
+    const bars = screen.getAllByTestId('fandom-pulse-bar');
+    expect(bars).toHaveLength(4);
+    expect(bars[3].style.height).toBe('100%');
+    expect(bars[0].style.height).toBe('25%');
+    expect(bars[0].style.left).toBe('0%');
+    // Placed by time: the last is far from the third, not one step along.
+    expect(Number.parseFloat(bars[3].style.left)).toBeGreaterThan(90);
+    expect(screen.getByTestId('fandom-pulse-gap')).toBeInTheDocument();
+    // In Japan time: 11/20 18:00 and 12/4 06:00.
+    expect(screen.getByTestId('fandom-pulse-bars')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('11月20日から12月4日まで'),
+    );
     const caption = screen.getByTestId('fandom-pulse-caption');
-    expect(caption).toHaveTextContent(/updated twice daily/i);
-    expect(caption).not.toHaveTextContent(/real[- ]?time|right now|live/i);
+    expect(caption).toHaveTextContent('11月20日から12月4日までの4回の記録。');
+    expect(caption).toHaveTextContent('点線のところは記録がない期間。');
   });
 
-  it('surfaces the snapshot compute time as provenance when provided', () => {
-    render(<FandomPulse points={points} computedAt="2026-06-15T12:30:00Z" />);
-    expect(screen.getByTestId('fandom-pulse-as-of')).toBeInTheDocument();
+  it('never calls the other half of the day a week before', () => {
+    const halves = Array.from({ length: 14 }, (_, i) =>
+      point(
+        new Date(Date.UTC(2026, 11, 3, 12) - (13 - i) * 12 * 3_600_000).toISOString(),
+        i % 2 ? 30e6 : 20e6,
+      ),
+    );
+    renderIt(halves);
+    expect(screen.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
   });
 
-  it('omits the provenance line when no compute time is given', () => {
-    render(<FandomPulse points={points} />);
-    expect(screen.queryByTestId('fandom-pulse-as-of')).not.toBeInTheDocument();
+  it('says so when there are no readings', () => {
+    renderIt([]);
+    expect(screen.getByTestId('fandom-pulse-empty')).toBeInTheDocument();
   });
 });

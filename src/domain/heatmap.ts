@@ -94,3 +94,61 @@ export function buildActivityHeatmap(
 
   return { cells, maxStreamCount, maxLiveMinutes, utcOffsetMinutes };
 }
+
+export interface HeatmapSummary {
+  /** Streams per weekday, Monday first. */
+  weekdayTotals: number[];
+  /**
+   * The weekdays with the most streams, Monday first: one, or several when they tie.
+   * Empty when there are none.
+   */
+  busiestWeekdays: number[];
+  /**
+   * The hour that is the busiest on every weekday, when it is the same one. Null when
+   * it differs, when some weekday has no streams, or when some weekday's busiest hour is
+   * tied with another hour (then no single hour is its busiest).
+   */
+  sameBusiestHour: number | null;
+  /** The cell with the most streams. Null when there are none. Ties: the earlier cell. */
+  busiestCell: HeatmapCell | null;
+}
+
+/**
+ * What the heatmap's headline says (#419): the busiest weekday (or weekdays, when they
+ * tie), and either the hour
+ * that is busiest on every day or, when the days differ, the busiest cell. Read from
+ * the grid, never written by hand.
+ */
+export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
+  const weekdayTotals = Array.from({ length: WEEKDAYS }, () => 0);
+  const busiestHours: (number | null)[] = Array.from({ length: WEEKDAYS }, () => null);
+  const busiestCounts = Array.from({ length: WEEKDAYS }, () => 0);
+  const tied = Array.from({ length: WEEKDAYS }, () => false);
+  let busiestCell: HeatmapCell | null = null;
+
+  for (const cell of heatmap.cells) {
+    weekdayTotals[cell.weekday] += cell.streamCount;
+    if (cell.streamCount > busiestCounts[cell.weekday]) {
+      busiestCounts[cell.weekday] = cell.streamCount;
+      busiestHours[cell.weekday] = cell.hour;
+      tied[cell.weekday] = false;
+    } else if (cell.streamCount > 0 && cell.streamCount === busiestCounts[cell.weekday]) {
+      tied[cell.weekday] = true;
+    }
+    if (cell.streamCount > 0 && (!busiestCell || cell.streamCount > busiestCell.streamCount)) {
+      busiestCell = cell;
+    }
+  }
+
+  const most = Math.max(...weekdayTotals);
+  const busiestWeekdays =
+    most > 0 ? weekdayTotals.flatMap((total, weekday) => (total === most ? [weekday] : [])) : [];
+
+  const [first] = busiestHours;
+  const sameBusiestHour =
+    first !== null && busiestHours.every((hour, weekday) => hour === first && !tied[weekday])
+      ? first
+      : null;
+
+  return { weekdayTotals, busiestWeekdays, sameBusiestHour, busiestCell };
+}
