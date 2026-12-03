@@ -38,6 +38,25 @@ export const Small: Story = {
   },
 };
 
+/** 112px from `md`: someone celebrated today on the activity view. */
+export const Large: Story = {
+  args: { picture: pictureOf('kureiji-ollie'), color: '#FD9BA8', size: 'lg' },
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar.getBoundingClientRect().width).toBe(112);
+  },
+};
+
+/** 88px on a phone. */
+export const LargePhone: Story = {
+  ...Large,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar.getBoundingClientRect().width).toBe(88);
+  },
+};
+
 /** 48 × 64, all of the 3:4 picture: a row of the collaborators on a phone. */
 export const Row: Story = {
   globals: { viewport: { value: 'mobile1' } },

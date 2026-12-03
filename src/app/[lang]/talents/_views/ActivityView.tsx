@@ -1,17 +1,20 @@
+import { connection } from 'next/server';
+
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
-import { BranchMatrix } from '@/components/BranchMatrix/BranchMatrix';
+import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
-import { Comeback, type ComebackRow } from '@/components/Comeback/Comeback';
 import { CrystalBall, type CrystalBallRow } from '@/components/CrystalBall/CrystalBall';
 import { FandomPulse } from '@/components/FandomPulse/FandomPulse';
-import { NowRising, type NowRisingRow } from '@/components/NowRising/NowRising';
-import { DashboardCard } from '@/components/ui/DashboardCard';
-import { PageHeader } from '@/components/ui/PageHeader';
+import {
+  type ComebackVideoRow,
+  type RisingVideoRow,
+  RisingVideos,
+} from '@/components/RisingVideos/RisingVideos';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
 import {
   getAirtimeTotals,
   getAnalyticsSnapshots,
-  getBranchMatrix,
   getComebacks,
   getFandomPulse,
   getNowRising,
@@ -19,9 +22,10 @@ import {
   getTalents,
 } from '@/db/queries';
 import { activityHeatmapFromSnapshot } from '@/domain/analytics';
-import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildActivityHeatmap } from '@/domain/heatmap';
+import { etaFromNow } from '@/domain/milestone-eta';
 import { airtimeLeaderboardFromTotals } from '@/domain/talent/leaderboard';
+import { japanToday } from '@/domain/talent/next-celebration';
 import { talentPath } from '@/domain/talent/talent-url';
 import { withObjectRefs } from '@/domain/view/board-rows';
 import type { Locale } from '@/i18n/config';
@@ -29,35 +33,37 @@ import { getDictionary } from '@/i18n/get-dictionary';
 import { localizeTalentNames } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
+const PICTURES = Object.fromEntries(
+  TALENT_PICTURES.map((picture) => [
+    picture.talentId,
+    { videoId: picture.videoId, crop: picture.crop },
+  ]),
+);
+
+/** The space between sections: 72px on phones, 120px from `md`. */
+const SECTION = 'mt-[72px] md:mt-[120px]';
+
 /**
- * The **activity** presentation of the talent collection: how the roster is
- * moving right now — airtime, cross-branch collaboration, rising and
- * resurfacing streams, milestone countdowns, the fandom pulse, the weekly
- * rhythm, and what is being celebrated.
+ * The **activity** presentation of the talent collection (#419): what is happening
+ * across hololive right now, as one column to read down. This week's celebrations,
+ * the videos picking up (recent ones, and older ones climbing again), videos close to
+ * a milestone, how fast views are growing overall, when streams start, and, closed
+ * until asked for, everyone's airtime.
  *
- * Lived at `/analytics` until the OOUI restructure — a route named after a
- * purpose rather than an object, which is why six views of the roster, two
- * views of tags and a calendar all ended up on one page. The tag-axis boards
- * moved to `/tags` (#260); what remains here is about the talents, so it is a
- * view of the talent collection (`docs/OOUI_MODEL.md` §3.1). `/analytics` now
- * 308s to `/talents?view=activity`.
+ * Every read is light: the roster plus one precomputed snapshot row per board, which
+ * the nightly job writes (#190). Client components receive only these small, bounded
+ * lists, never raw stream rows. The cross-branch matrix moved to the collab view.
+ *
+ * Lived at `/analytics` until the OOUI restructure; `/analytics` now 308s to
+ * `/talents?view=activity` (`docs/OOUI_MODEL.md` §3.1).
  */
 export async function ActivityView({ locale }: { locale: Locale }) {
   const dict = await getDictionary(locale);
-  const t = dict.analytics;
+  const t = dict.activity;
 
-  // Every read on this page is now LIGHT: the talent roster (a small table) plus one
-  // precomputed JSONB row per board. The cross-branch matrix and the airtime leaderboard
-  // used to derive themselves from the whole ~83k-row `streams` table on every request —
-  // streamed behind `<Suspense>` so they did not block, but still paid in full on each
-  // cold serverless instance, since `use cache` does not survive between invocations
-  // (ARCHITECTURE §3.2). The nightly job precomputes them now (#190). Client components
-  // still receive only small prebuilt aggregates, never raw stream rows (at ~70k streams
-  // the raw rows once bloated this page's prerendered HTML to ~23MB).
-  const [snapshots, branchMatrix, airtime, nowRising, fandomPulse, comebacks, predictions, roster] =
+  const [snapshots, airtime, nowRising, fandomPulse, comebacks, predictions, roster] =
     await Promise.all([
       getAnalyticsSnapshots(),
-      getBranchMatrix(),
       getAirtimeTotals(),
       getNowRising(),
       getFandomPulse(),
@@ -65,266 +71,125 @@ export async function ActivityView({ locale }: { locale: Locale }) {
       getPredictions(),
       getTalents(),
     ]);
-  // Resolve display names for the active locale here, per request and outside the
-  // cached read, so the localized name flows through the leaderboard and the
-  // celebration calendar without touching the pure builders or client components.
+  // Names in the page's language, resolved here, outside the cached reads.
   const talents = localizeTalentNames(roster, locale);
-  // Enrich the curated Now Rising entries with each talent's localized name + brand
-  // color (the snapshot stores only the talent id, never stale display fields). The
-  // rank is the entry's position in the z-ranked top-N; a missing talent is dropped
-  // (flatMap) without shifting the remaining ranks. Only this curated, bounded list —
-  // never raw history — reaches the client.
-  // Resolve the curated snapshot entries — which store only object *ids*, never stale display
-  // fields — into the refs the boards render through. `withObjectRefs` drops an entry whose talent
-  // is missing from the roster without shifting the ranks below it, and derives the watch URL, so
-  // all three boards share one enrichment instead of three hand-written copies. Only these
-  // curated, bounded lists — never raw history — reach the client.
   const talentsById = new Map(talents.map((talent) => [talent.id, talent]));
-  // Every talent named on this dashboard links to their own page — the drill-in
-  // UI_SPEC principle 4 asks for, and what these boards were missing entirely.
+  // Only what the celebrations need goes to the browser.
+  const celebrationTalents = talents.map(({ id, name, color, birthday, debutDate }) => ({
+    id,
+    name,
+    color,
+    birthday,
+    debutDate,
+  }));
+  // "Today" differs per request, so it waits for one (the view already streams under
+  // `<Suspense>`). Counted in Japan, and on the server, so the celebrations are in the
+  // first HTML rather than filling in after load.
+  await connection();
+  const now = new Date();
+  const today = japanToday(now);
+  // Every talent named here links to their own page (UI_SPEC principle 4).
   const talentLink = { talentHref: (talentId: string) => talentPath(locale, talentId) };
-  const nowRisingRows: NowRisingRow[] = withObjectRefs(
+
+  const risingRows: RisingVideoRow[] = withObjectRefs(
     nowRising.entries,
     talentsById,
     talentLink,
-  ).map(({ entry, index, talent, video }) => ({
-    rank: index + 1,
-    video,
-    talent,
-    viewsPerDay: entry.viewsPerDay,
-    spark: entry.spark,
-  }));
-  const comebackRows: ComebackRow[] = withObjectRefs(
+  ).map(({ entry, talent, video }) => ({ video, talent, viewsPerDay: entry.viewsPerDay }));
+  const comebackRows: ComebackVideoRow[] = withObjectRefs(
     comebacks.entries,
-    talentsById,
-    talentLink,
-  ).map(({ entry, index, talent, video }) => ({
-    rank: index + 1,
-    video,
-    talent,
-    viewsPerDay: entry.viewsPerDay,
-    surgeRatio: entry.surgeRatio,
-    ageDays: entry.ageDays,
-    spark: entry.spark,
-  }));
-  // The ETA stays the honest range the nightly job computed (never an exact date).
-  const crystalBallRows: CrystalBallRow[] = withObjectRefs(
-    predictions.entries,
     talentsById,
     talentLink,
   ).map(({ entry, talent, video }) => ({
     video,
     talent,
-    targetMilestone: entry.targetMilestone,
-    progress: entry.progress,
     viewsPerDay: entry.viewsPerDay,
-    etaDaysSoonest: entry.etaDaysSoonest,
-    etaDaysLatest: entry.etaDaysLatest,
+    surgeRatio: entry.surgeRatio,
+    ageDays: entry.ageDays,
   }));
-  const heatmapAsOf =
-    snapshots.activityHeatmap && snapshots.computedAt
-      ? fillTemplate(t.liveClock.dataAsOf, {
-          date: new Intl.DateTimeFormat(locale, {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          }).format(new Date(snapshots.computedAt)),
-        })
-      : null;
+  // The estimate stays the honest range the nightly job computed, never an exact date,
+  // but counted from now rather than from the video's reading, which can be days old.
+  // A video whose whole range has passed has probably got there, so it isn't shown.
+  const milestoneRows: CrystalBallRow[] = withObjectRefs(
+    predictions.entries,
+    talentsById,
+    talentLink,
+  )
+    .flatMap(({ entry, talent, video }) => {
+      const eta = etaFromNow(
+        entry.etaDaysSoonest,
+        entry.etaDaysLatest,
+        entry.latestCapturedAt,
+        now,
+      );
+      return eta ? [{ video, talent, targetMilestone: entry.targetMilestone, ...eta }] : [];
+    })
+    .sort((a, b) => a.etaDaysSoonest - b.etaDaysSoonest || a.etaDaysLatest - b.etaDaysLatest);
+
+  // The view counts on this page come from the twice-daily metrics sweep: the date is
+  // that of its newest reading, not of when the nightly job summed it. No reading, no date.
+  const viewsAsOf = fandomPulse.points.at(-1)?.capturedAt ?? null;
+  const intro = viewsAsOf
+    ? fillTemplate(t.introAsOf, {
+        date: new Intl.DateTimeFormat(locale, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'Asia/Tokyo',
+        }).format(new Date(viewsAsOf)),
+      })
+    : t.intro;
 
   return (
-    <>
-      <PageHeader title={t.title} intro={t.intro} />
+    <div className="w-full max-w-[1080px] text-ink" data-testid="activity-view">
+      <GradientBackdrop />
+      <h1 className="font-light text-[44px] leading-[1.1] tracking-[-0.04em] md:text-[72px]">
+        {t.title}
+      </h1>
+      <p className="mt-3 text-muted md:mt-4">{intro}</p>
 
-      <section
-        className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2"
-        aria-label="Analytics dashboards"
-      >
-        <DashboardCard
-          className="lg:col-span-2"
-          heading={t.fandomPulse.heading}
-          sub={t.fandomPulse.sub}
-          tooltip={{
-            label: t.fandomPulse.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">
-                  {t.fandomPulse.tooltipTitle}
-                </p>
-                <ul className="space-y-1.5">
-                  <li>{t.fandomPulse.bullet1}</li>
-                  <li>{t.fandomPulse.bullet2}</li>
-                  <li>{t.fandomPulse.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <FandomPulse
-            points={fandomPulse.points}
-            computedAt={fandomPulse.computedAt}
-            labels={dict.fandomPulse}
-            locale={locale}
-          />
-        </DashboardCard>
-
-        <DashboardCard
-          className="lg:col-span-2"
-          heading={t.nowRising.heading}
-          sub={t.nowRising.sub}
-          tooltip={{
-            label: t.nowRising.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">{t.nowRising.tooltipTitle}</p>
-                <ul className="space-y-1.5">
-                  <li>{t.nowRising.bullet1}</li>
-                  <li>{t.nowRising.bullet2}</li>
-                  <li>{t.nowRising.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <NowRising
-            rows={nowRisingRows}
-            computedAt={nowRising.computedAt}
-            labels={dict.nowRising}
-            locale={locale}
-          />
-        </DashboardCard>
-
-        <DashboardCard
-          className="lg:col-span-2"
-          heading={t.comeback.heading}
-          sub={t.comeback.sub}
-          tooltip={{
-            label: t.comeback.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">{t.comeback.tooltipTitle}</p>
-                <ul className="space-y-1.5">
-                  <li>{t.comeback.bullet1}</li>
-                  <li>{t.comeback.bullet2}</li>
-                  <li>{t.comeback.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <Comeback
-            rows={comebackRows}
-            computedAt={comebacks.computedAt}
-            labels={dict.comeback}
-            locale={locale}
-          />
-        </DashboardCard>
-
-        <DashboardCard
-          className="lg:col-span-2"
-          heading={t.crystalBall.heading}
-          sub={t.crystalBall.sub}
-          tooltip={{
-            label: t.crystalBall.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">
-                  {t.crystalBall.tooltipTitle}
-                </p>
-                <ul className="space-y-1.5">
-                  <li>{t.crystalBall.bullet1}</li>
-                  <li>{t.crystalBall.bullet2}</li>
-                  <li>{t.crystalBall.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <CrystalBall
-            rows={crystalBallRows}
-            computedAt={predictions.computedAt}
-            labels={dict.crystalBall}
-            locale={locale}
-          />
-        </DashboardCard>
-
-        <DashboardCard
-          className="lg:col-span-2"
-          heading={t.liveClock.heading}
-          sub={t.liveClock.sub}
-          tooltip={{
-            label: t.liveClock.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">{t.liveClock.tooltipTitle}</p>
-                <ul className="space-y-1.5">
-                  <li>{t.liveClock.bullet1}</li>
-                  <li>{t.liveClock.bullet2}</li>
-                  <li>{t.liveClock.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          {/* The precomputed `activity_heatmap` snapshot (UI_SPEC §3.4) — a single JSONB
-              row, no whole-dataset derivation. An absent snapshot renders the heatmap's own
-              empty grid rather than re-deriving from `streams`: this page no longer reads
-              the raw table at all (#190). */}
-          <ActivityHeatmap
-            heatmap={
-              snapshots.activityHeatmap
-                ? activityHeatmapFromSnapshot(snapshots.activityHeatmap)
-                : buildActivityHeatmap([])
-            }
-          />
-          {heatmapAsOf && (
-            <p className="mt-3 text-xs text-muted" data-testid="heatmap-as-of">
-              {heatmapAsOf}
-            </p>
-          )}
-        </DashboardCard>
-
-        <DashboardCard
-          heading={t.crossBranch.heading}
-          sub={t.crossBranch.sub}
-          tooltip={{
-            label: t.crossBranch.tooltipLabel,
-            children: (
-              <>
-                <p className="mb-2 text-sm font-semibold text-white">
-                  {t.crossBranch.tooltipTitle}
-                </p>
-                <ul className="space-y-1.5">
-                  <li>{t.crossBranch.bullet1}</li>
-                  <li>{t.crossBranch.bullet2}</li>
-                  <li>{t.crossBranch.bullet3}</li>
-                </ul>
-              </>
-            ),
-          }}
-        >
-          <BranchMatrix matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()} />
-        </DashboardCard>
-
-        <DashboardCard heading={t.celebrations.heading} sub={t.celebrations.sub}>
-          <CelebrationCalendar
-            talents={talents}
-            labels={dict.celebrationCalendar}
-            locale={locale}
-          />
-        </DashboardCard>
-
-        <DashboardCard
-          className="lg:col-span-2"
-          heading={t.leaderboard.heading}
-          sub={t.leaderboard.sub}
-        >
-          <AirtimeLeaderboard
-            entries={airtimeLeaderboardFromTotals(talents, airtime.entries)}
-            lang={locale}
-          />
-        </DashboardCard>
-      </section>
-    </>
+      <CelebrationCalendar
+        className="mt-14 md:mt-20"
+        talents={celebrationTalents}
+        referenceDate={today}
+        pictures={PICTURES}
+        labels={t.celebrations}
+        locale={locale}
+      />
+      <RisingVideos
+        className={SECTION}
+        recent={risingRows}
+        comebacks={comebackRows}
+        labels={t.rising}
+        locale={locale}
+      />
+      <CrystalBall className={SECTION} rows={milestoneRows} labels={t.milestones} locale={locale} />
+      <FandomPulse
+        className={SECTION}
+        points={fandomPulse.points}
+        labels={t.pulse}
+        locale={locale}
+      />
+      {/* The precomputed `activity_heatmap` snapshot (UI_SPEC §3.4). Without one, the
+          heatmap's empty state, never a derivation from `streams` (#190). */}
+      <ActivityHeatmap
+        className={SECTION}
+        heatmap={
+          snapshots.activityHeatmap
+            ? activityHeatmapFromSnapshot(snapshots.activityHeatmap)
+            : buildActivityHeatmap([])
+        }
+        computedAt={snapshots.activityHeatmap ? snapshots.computedAt : null}
+        labels={t.heatmap}
+        locale={locale}
+      />
+      <AirtimeLeaderboard
+        className={SECTION}
+        entries={airtimeLeaderboardFromTotals(talents, airtime.entries)}
+        sortNames={new Map(roster.map((talent) => [talent.id, talent.name]))}
+        labels={t.airtime}
+        locale={locale}
+      />
+    </div>
   );
 }

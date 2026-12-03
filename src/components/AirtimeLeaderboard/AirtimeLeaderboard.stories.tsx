@@ -1,35 +1,102 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';
 
+const ENTRIES = buildAirtimeLeaderboard(
+  localizeTalentNames(HOLOLIVE_DATASET.talents, 'ja'),
+  HOLOLIVE_DATASET.streams,
+);
+
 const meta = {
-  title: 'Visualizations/AirtimeLeaderboard',
+  title: 'Activity/AirtimeLeaderboard',
   component: AirtimeLeaderboard,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ padding: 24, maxWidth: 640 }}>
+      <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10">
         <Story />
       </div>
     ),
   ],
-  // The component takes the prebuilt ranking (as the pages compute it server-side).
   args: {
-    entries: buildAirtimeLeaderboard(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+    entries: ENTRIES,
+    sortNames: new Map(HOLOLIVE_DATASET.talents.map((talent) => [talent.id, talent.name])),
+    labels: ja.activity.airtime,
+    locale: 'ja',
   },
 } satisfies Meta<typeof AirtimeLeaderboard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
+/** Closed until asked for, with the note saying what opening it shows. */
+export const Closed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const rows = canvas.getAllByTestId(/^leaderboard-row-/);
-    await expect(rows.length).toBeGreaterThan(0);
+    await expect(canvas.getByTestId('airtime-leaderboard')).not.toHaveAttribute('open');
+    await expect(canvas.getByTestId('airtime-note')).toBeVisible();
   },
+};
+
+/** Opened: by branch, in name order, with no rank. */
+export const Opened: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const details = canvas.getByTestId('airtime-leaderboard');
+    const summary = details.querySelector('summary');
+    if (!summary) throw new Error('no summary');
+    await userEvent.click(summary);
+    await expect(details).toHaveAttribute('open');
+    await expect(canvas.getByRole('heading', { name: 'JP' })).toBeVisible();
+  },
+};
+
+/** Opened on a phone: one column. */
+export const OpenedPhone: Story = {
+  ...Opened,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** One talent with a single short stream. */
+export const Single: Story = {
+  args: {
+    entries: [
+      {
+        talentId: 'sakura-miko',
+        name: 'さくらみこ',
+        color: '#FF9CB4',
+        generation: 'gen0',
+        streamCount: 1,
+        liveMinutes: 45,
+      },
+    ],
+  },
+  play: Opened.play,
+};
+
+/** No airtime yet. */
+export const Empty: Story = {
+  args: { entries: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText(ja.activity.airtime.summary));
+    await expect(canvas.getByTestId('leaderboard-empty')).toBeVisible();
+  },
+};
+
+/** English. */
+export const English: Story = {
+  args: {
+    entries: buildAirtimeLeaderboard(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+    labels: en.activity.airtime,
+    locale: 'en',
+  },
+  play: Opened.play,
 };

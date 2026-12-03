@@ -48,10 +48,11 @@ export const SWEEP_GAP_HOURS = 6;
 
 /**
  * How many of the most-recent sweeps the heartbeat keeps — the bounded window. At the
- * twice-daily metrics cadence this is roughly a week of points: enough to read a rhythm,
- * never the unbounded history.
+ * twice-daily metrics cadence, 15 points reach back exactly a week, so the activity view
+ * can compare the latest sweep with the same sweep a week earlier (#419). Never the
+ * unbounded history.
  */
-export const MAX_PULSE_POINTS = 14;
+export const MAX_PULSE_POINTS = 15;
 
 /** One candidate video: its recent history readings (any order); consecutive pairs form the deltas. */
 export interface FandomPulseVideo {

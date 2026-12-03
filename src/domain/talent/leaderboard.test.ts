@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stream, Talent } from '../types';
-import { buildAirtimeLeaderboard } from './leaderboard';
+import { type AirtimeEntry, airtimeByBranch, buildAirtimeLeaderboard } from './leaderboard';
 
 const talent = (id: string): Talent => ({
   id,
@@ -73,5 +73,53 @@ describe('buildAirtimeLeaderboard', () => {
     ]);
     // Equal minutes (60) → more streams first (a: 2 vs b: 1).
     expect(board.map((e) => e.talentId)).toEqual(['a', 'b']);
+  });
+});
+
+describe('airtimeByBranch', () => {
+  const entry = (
+    talentId: string,
+    name: string,
+    generation: AirtimeEntry['generation'],
+    liveMinutes: number,
+  ): AirtimeEntry => ({
+    talentId,
+    name,
+    color: '#ffffff',
+    generation,
+    streamCount: 1,
+    liveMinutes,
+  });
+
+  it('groups by branch, JP first, with names in order and not by airtime', () => {
+    const groups = airtimeByBranch(
+      [
+        entry('kobo', 'こぼ・かなえる', 'id_gen3', 900),
+        entry('suisei', '星街すいせい', 'gen0', 100),
+        entry('miko', 'さくらみこ', 'gen0', 5_000),
+        entry('ame', 'ワトソン・アメリア', 'en_myth', 50),
+      ],
+      'ja',
+    );
+    expect(groups.map((group) => group.branch)).toEqual(['JP', 'EN', 'ID']);
+    expect(groups[0].entries.map((e) => e.talentId)).toEqual(['miko', 'suisei']);
+  });
+
+  it('orders by the romanized names when given, so kanji follow their reading', () => {
+    const groups = airtimeByBranch(
+      [entry('watame', '角巻わため', 'gen4', 1), entry('mio', '大神ミオ', 'gamers', 1)],
+      'ja',
+      new Map([
+        ['watame', 'Tsunomaki Watame'],
+        ['mio', 'Ookami Mio'],
+      ]),
+    );
+    expect(groups[0].entries.map((e) => e.talentId)).toEqual(['mio', 'watame']);
+  });
+
+  it('leaves out a branch with nobody in it', () => {
+    const groups = airtimeByBranch([entry('miko', 'さくらみこ', 'gen0', 1)], 'ja');
+    expect(groups.map((group) => group.branch)).toEqual(['JP']);
+    expect(airtimeByBranch([], 'ja')).toEqual([]);
   });
 });

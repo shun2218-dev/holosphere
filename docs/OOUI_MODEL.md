@@ -38,7 +38,8 @@ acts on it. The opposite — a screen per task or per visualization — makes th
 appear in many bespoke shapes and leaves it unreachable from most of them.
 
 HoloSphere drifted into the second shape as boards accumulated. Symptoms, all verifiable in
-the tree before Phase 1:
+the tree before Phase 1 (several of these components have since been replaced; #419
+removed `NowRising`, `Comeback` and the cross-branch matrix from the activity view):
 
 - The same talent is represented by three near-identical row types
   (`NowRisingRow`, `ComebackRow`, `CrystalBallRow`), each re-declaring
@@ -316,7 +317,9 @@ framework-free, and serializable exactly like the rest of `src/domain`, and keep
 inside it means the Phase 3 reorganization moves one tree rather than reconciling two.
 
 - **A component is named after the object it presents**, not the board it appears on. Boards
-  are compositions: `RankingBoard` + `TalentRef[]` rather than a bespoke `NowRising`.
+  are compositions of refs: `RisingVideos` and `CrystalBall` take rows of `VideoRef` +
+  `TalentRef` rather than re-declaring a talent's fields (since #419 they replace
+  `NowRising`, `Comeback` and the old ranked `RankingBoard`, which are gone).
 - **A view model is the only shape that crosses into a client component.** Raw stream rows
   never do (see `ARCHITECTURE.md` §4 — they once bloated a prerender to ~26MB).
 - **A component never imports `src/ingestion`.** (Existing rule from #154; unchanged.)

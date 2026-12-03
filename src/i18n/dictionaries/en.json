@@ -4,8 +4,8 @@
     "rootDescription": "Explore Hololive fandom data: every talent, their songs and covers, streaming-behaviour analytics, and the collaboration network as an orbital map.",
     "orbitTitle": "Collaboration Orbit",
     "orbitDescription": "The Hololive collaboration network as an orbital map, plus the stream-activity timeline — who streams with whom, and when.",
-    "analyticsTitle": "Analytics",
-    "analyticsDescription": "Streaming-behaviour analytics for Hololive: the activity heatmap, cross-branch collaboration matrix, airtime leaderboard, and upcoming celebrations.",
+    "analyticsTitle": "Activity",
+    "analyticsDescription": "What's happening across hololive: this week's celebrations, videos picking up, milestones, how fast views are growing, and when streams start.",
     "talentTitleSuffix": "HoloSphere Analytics",
     "talentDescription": "Streaming analytics for {name}: airtime, content mix, top games, and frequent collaborators.",
     "talentNotFound": "Talent not found",
@@ -213,54 +213,6 @@
     }
   },
   "analytics": {
-    "title": "Analytics",
-    "intro": "A window into Hololive's streaming behaviour and social structure — when talents go live, who collaborates across branches, who logs the most airtime, and what to celebrate next. (These views describe activity, not audience size.)",
-    "fandomPulse": {
-      "heading": "Fandom Pulse",
-      "tooltipLabel": "How to read the Fandom Pulse",
-      "tooltipTitle": "What is the roster doing as a whole?",
-      "bullet1": "One ambient line: the whole roster's collective viewing momentum, summed across every channel.",
-      "bullet2": "Each point is one twice-daily metrics sweep — the line is updated twice a day, never live.",
-      "bullet3": "The shape (rising or easing) is the signal; there's no per-talent ranking here.",
-      "sub": "Total fandom activity across the roster — updated twice daily."
-    },
-    "nowRising": {
-      "heading": "Now Rising",
-      "tooltipLabel": "How to read Now Rising",
-      "tooltipTitle": "What's picking up speed?",
-      "bullet1": "Each stream is scored against its own talent's recent view pace — not against the whole roster — so a smaller oshi can top the board.",
-      "bullet2": "“Rising over the last 24h” reflects the latest twice-daily metrics sweep, not a live counter.",
-      "bullet3": "Tap a title to watch the stream on YouTube.",
-      "sub": "Streams gaining views fastest relative to each talent's own recent pace."
-    },
-    "comeback": {
-      "heading": "The Comeback",
-      "tooltipLabel": "How to read The Comeback",
-      "tooltipTitle": "Why is this old stream back?",
-      "bullet1": "These are older streams whose view rate has jumped well past their own long-dormant pace — a buried gem resurfacing, not a new upload.",
-      "bullet2": "A spike only counts when it clears a real size threshold and fresh comments confirm it, so tiny day-to-day wobble never lands here.",
-      "bullet3": "“↻ trending again over the last 24h” reflects the twice-daily sweep, not a live counter.",
-      "sub": "Older streams that are suddenly climbing again."
-    },
-    "crystalBall": {
-      "heading": "Crystal Ball",
-      "tooltipLabel": "How to read the Crystal Ball",
-      "tooltipTitle": "When will this stream hit its milestone?",
-      "bullet1": "Each ring shows how far a climbing stream is along its “Road to …” its next round-number view milestone (1M, 5M, 10M …).",
-      "bullet2": "The “T‑minus” time is an estimate from the recent view trend, always shown as a range (“≈ 7–10 days”) — never an exact date.",
-      "bullet3": "Streams that have plateaued, are slowing, or are still far off are left out rather than guessed at, so you never see a misleading countdown.",
-      "sub": "Streams on a confident path to their next view milestone."
-    },
-    "liveClock": {
-      "heading": "Live-Clock",
-      "tooltipLabel": "How to read the Live-Clock",
-      "tooltipTitle": "When does Hololive go live?",
-      "bullet1": "Each cell is a weekday × hour-of-day slot, in JST.",
-      "bullet2": "Darker = more streams started in that slot. (Airtime totals are in the leaderboard below.)",
-      "bullet3": "Hover a cell for its exact counts.",
-      "sub": "Weekday × hour-of-day stream activity, in Japan Standard Time.",
-      "dataAsOf": "Data as of {date}"
-    },
     "crossBranch": {
       "heading": "Cross-Branch Collabs",
       "tooltipLabel": "How to read the collaboration matrix",
@@ -269,14 +221,6 @@
       "bullet2": "The dashed diagonal counts intra-branch collabs.",
       "bullet3": "Filter by year to see how mixing changes over time.",
       "sub": "Collab streams bridging each pair of hololive branches."
-    },
-    "celebrations": {
-      "heading": "Upcoming Celebrations",
-      "sub": "Birthdays and debut anniversaries in the next 30 days."
-    },
-    "leaderboard": {
-      "heading": "Airtime Leaderboard",
-      "sub": "Talents ranked by total hosted live-minutes — the honest stand-in for popularity when the dataset carries no audience metrics."
     }
   },
   "talent": {
@@ -509,74 +453,6 @@
     "dataAsOf": "As of {date}",
     "separator": ", "
   },
-  "fandomPulse": {
-    "empty": "The heartbeat appears here as fresh view counts roll in across the roster over the next sweeps.",
-    "caption": "Fandom activity — updated twice daily",
-    "seriesAria": "Roster-wide fandom activity over recent metrics sweeps",
-    "dataAsOf": "Data as of {date}"
-  },
-  "nowRising": {
-    "empty": "Nothing's taking off just yet — momentum appears here as fresh view counts roll in over the next sweeps.",
-    "listAria": "Streams rising fastest relative to each talent's own recent pace",
-    "rising": "rising over the last 24h",
-    "viewsPerDay": "{count} views/day",
-    "rank": "#{rank}",
-    "sparklineAria": "Recent view trend for {title}",
-    "footnote": "Ranked by how much each stream is accelerating versus its own talent's recent pace — so any oshi can rise, not just the biggest.",
-    "dataAsOf": "Data as of {date}"
-  },
-  "comeback": {
-    "empty": "No comebacks just yet — when an older stream starts climbing again, it resurfaces here over the next sweeps.",
-    "listAria": "Older streams climbing again, the most dramatic resurgence first",
-    "trendingAgain": "↻ trending again over the last 24h",
-    "viewsPerDay": "{count} views/day",
-    "surge": "{multiple}× its usual pace",
-    "firstAired": "first aired {ago}",
-    "rank": "#{rank}",
-    "sparklineAria": "Recent view trend for {title} — long flat, then climbing again",
-    "footnote": "Older streams whose view rate has jumped well past their own dormant pace, confirmed by fresh comments — a genuine resurgence, not a momentary blip.",
-    "dataAsOf": "Data as of {date}"
-  },
-  "crystalBall": {
-    "empty": "No countdowns just yet — once a climbing stream is on a confident path to its next milestone, its “Road to …” appears here.",
-    "listAria": "Streams approaching a view milestone, the soonest expected first",
-    "roadTo": "Road to {target}",
-    "tMinus": "T‑minus ≈ {eta}",
-    "etaRange": "{low}–{high} {unit}",
-    "etaSingle": "{value} {unit}",
-    "unitDays": "days",
-    "unitWeeks": "weeks",
-    "unitMonths": "months",
-    "perDayNow": "{count} views/day now",
-    "ringAria": "{title}: {percent} of the way to {target} views",
-    "footnote": "Estimated from each stream’s recent view trend and shown as a range, never an exact date — plateaued or far-off streams are left out rather than guessed at.",
-    "dataAsOf": "Estimated as of {date}"
-  },
-  "celebrationCalendar": {
-    "loading": "Loading celebrations…",
-    "empty": "No celebrations in the next {days} days.",
-    "today": "Today",
-    "tomorrow": "Tomorrow",
-    "inDays": "in {days} days",
-    "birthday": "birthday",
-    "anniversary": "{n} debut anniversary",
-    "legendBirthday": "Birthday",
-    "legendAnniversary": "Debut anniversary",
-    "bandToday": "Today",
-    "bandWeek": "Next 7 days",
-    "bandLater": "Later",
-    "axisToday": "Today",
-    "tickDays": "+{n}d",
-    "tickMonths": "+{n}mo",
-    "viewDetails": "View details",
-    "modalTitle": "Upcoming celebrations",
-    "modalSub": "Birthdays and debut anniversaries, soonest first.",
-    "close": "Close",
-    "timelineAria": "Timeline of upcoming celebrations",
-    "listAria": "Celebrations — {band}",
-    "countOne": "{count} celebration",
-    "countOther": "{count} celebrations"
-  },
   "collaborationGraph": {
     "show": "Show",
     "all": "All",
@@ -704,6 +580,110 @@
         "other": "Other",
         "rest": "Everything else"
       }
+    }
+  },
+  "activity": {
+    "title": "Activity",
+    "intro": "What's happening across hololive right now. View counts are updated twice a day.",
+    "introAsOf": "What's happening across hololive right now. View counts are updated twice a day (data from {date}).",
+    "celebrations": {
+      "heading": "Celebrations this week",
+      "today": "Today · {date}",
+      "next": "Next · {date} · {when}",
+      "tomorrow": "Tomorrow",
+      "inDays": "in {days} days",
+      "dateWithDay": "{date} · {day}",
+      "birthday": "birthday",
+      "anniversary": "{n} debut anniversary",
+      "join": " & ",
+      "listAria": "Celebrations in the next 30 days",
+      "showMore": "Show up to 30 days ahead ({count} more)",
+      "empty": "No birthdays or debut anniversaries in the next 30 days."
+    },
+    "rising": {
+      "heading": "Videos picking up now",
+      "tablistAria": "Which videos",
+      "tabRecent": "Faster than usual",
+      "tabComeback": "Older videos climbing again",
+      "recentNote": "Videos growing faster right now than each talent's usual pace, fastest first. Not ranked by channel size.",
+      "comebackNote": "Older videos growing far faster than they usually do, with new comments too. The biggest jump over their usual pace first.",
+      "viewsUnit": " views",
+      "perDay": "a day",
+      "surge": "{multiple}× its usual pace",
+      "age": "from {ago}",
+      "rank": "{rank}",
+      "rankSeparator": " · ",
+      "showMore": "Show up to {count}",
+      "emptyRecent": "Nothing is growing faster than usual yet. Videos appear here as new view counts come in.",
+      "emptyComeback": "No older video is climbing again right now."
+    },
+    "milestones": {
+      "heading": "Close to a milestone",
+      "lead": "Videos on course to reach their next round number soon, at their current pace",
+      "target": "{target}",
+      "until": " views {eta}",
+      "etaSingle": "in about {value} {unit}",
+      "etaRange": "in {low}–{high} {unit}",
+      "unitDay": "day",
+      "unitDays": "days",
+      "unitWeek": "week",
+      "unitWeeks": "weeks",
+      "unitMonth": "month",
+      "unitMonths": "months",
+      "listAria": "Videos close to their next milestone, soonest first",
+      "showAll": "Show all {count}",
+      "scrollHint": "Scroll sideways.",
+      "note": "An estimate from the current pace, so the date can't be promised.",
+      "empty": "No video is on course for a milestone right now.",
+      "etaWithin": "within {high} {unit}"
+    },
+    "pulse": {
+      "heading": "How fast views are growing",
+      "headline": "Across hololive, {value} views a day.",
+      "more": " {percent} more than a week earlier",
+      "fewer": " {percent} fewer than a week earlier",
+      "same": " About the same as a week earlier",
+      "chartAria": "Daily view gain at each of {count} readings, {start} to {end}",
+      "caption": "{count} readings from {start} to {end}. Each bar is the total daily gain in views of the videos we track.",
+      "empty": "Not enough readings yet. The bars appear after the next updates.",
+      "captionOne": "One reading, on {start}: the total daily gain in views of the videos we track.",
+      "gapNote": " A dashed line is a stretch with no readings."
+    },
+    "heatmap": {
+      "heading": "When streams start",
+      "headlineSameHour": "On every day, the busiest hour is {hour}",
+      "headlineCell": "The busiest hour is {cell}",
+      "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      "weekdaysLong": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ],
+      "hour": "{hour}:00",
+      "hourTick": "{hour}:00",
+      "cell": "{day} {hour}",
+      "countUnit": " streams",
+      "readout": "{day} {hour} · {count} streams",
+      "caption": "Japan time. Darker means more streams. Select a square, or move with the arrow keys, for its count.",
+      "captionPhone": "Japan time. On phones, hours go down and days go across.",
+      "asOf": " Data as of {date}.",
+      "empty": "No streams to show yet.",
+      "headlineDay": "{day} has the most stream starts. ",
+      "headlineDays": "{day} have the most stream starts. ",
+      "gridAria": "Streams by weekday and hour, Japan time. Move between squares with the arrow keys.",
+      "totalPrefix": "Total "
+    },
+    "airtime": {
+      "summary": "See everyone's airtime",
+      "note": "Opens a list of each talent's total airtime, by branch and in name order.",
+      "streamsOne": "1 stream",
+      "streamsOther": "{count} streams",
+      "separator": " · ",
+      "empty": "No airtime to show yet."
     }
   }
 }
