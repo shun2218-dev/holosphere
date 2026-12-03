@@ -89,7 +89,7 @@ import {
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
-import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
+import { buildGrowthSeries, type GrowthSample, shouldStoreGrowth } from '@/domain/talent/growth';
 import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
 import { buildSongTagStoplist, MUSIC_SLICE_CATEGORIES } from '@/domain/video/music';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
@@ -230,6 +230,12 @@ const PREDICTION_HISTORY_ROWS = 16;
  * what is active now.
  */
 const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
+/**
+ * How far back (days) the growth series reads every reading and every day the metrics sweep ran
+ * (#393). Covers the series' 90-day window, the 7-day velocity look-back before it and slack.
+ * Further back, the per-video row cap applies and a day only keeps the points it already has.
+ */
+const GROWTH_LOOKBACK_DAYS = 120;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
 /**
@@ -592,76 +598,131 @@ type RawReplayRow = {
   like_count: string | null;
   comment_count: string | null;
   title: string;
+  started_at: Date | string;
 };
 
 /**
- * Fetch one talent's hosted videos' recent history (≤ {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows per
- * video), grouped into {@link ReplayVideo}s.
- *
- * **Two rollups share this one read**: the Resonance Replay engine ({@link buildReplay}) and the
- * growth series ({@link buildGrowthSeries}, #190) want the same rows — one talent's whole hosted
- * catalogue, newest-capped per video — so fetching twice would double the job's heaviest query for
- * nothing.
- *
- * Same bounded shape as the windowed boards — a per-video `row_number` cap on the
- * `(video_id, captured_at)` PK index — but scoped to a single talent (`host_id`) and with **no
- * recency filter**, because both rollups tell the *whole* journey rather than what is active now.
- * Counts arrive as int8 text and are coerced; a hidden like/comment stays `null` (both consumers
- * are NULL-safe). Rows arrive grouped by `video_id` (ORDER BY `video_id, captured_at`), so
- * consecutive rows fold into one video's ascending sample list.
+ * One talent's history, as the two per-talent rollups read it. Replay gets each video's newest
+ * {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows, as before. Growth also gets every reading in the last
+ * {@link GROWTH_LOOKBACK_DAYS} days and the last one before them (#393), and each publish time.
  */
-async function fetchTalentHistory(db: Db, talentId: string): Promise<ReplayVideo[]> {
-  const result = await db.execute<RawReplayRow>(sql`
+interface TalentHistory {
+  replay: ReplayVideo[];
+  growth: GrowthSample[];
+  publishedAt: Map<string, string>;
+}
+
+/**
+ * Fetch one talent's hosted videos' history for the Resonance Replay ({@link buildReplay}) and the
+ * growth series ({@link buildGrowthSeries}, #190) in one read, so the job's heaviest query is not
+ * run twice.
+ *
+ * A row is kept when any of these hold:
+ * - it is among the video's newest {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows — the whole-journey
+ *   cap the replay has always used, so one prolific catalogue can't blow up memory;
+ * - it is inside the last {@link GROWTH_LOOKBACK_DAYS} days (#393). The cap alone could drop
+ *   in-window readings of a busy video, and the growth series would then carry the oldest kept
+ *   reading back over them and lose real gains. The days bound it: at two sweeps a day, at most
+ *   ~240 rows a video, and only for videos that changed on every sweep;
+ * - it is the video's last reading before those days, so the window starts from a real total.
+ *
+ * Only the capped rows go to the replay, so its frames are unchanged. Counts arrive as int8 text
+ * and are coerced; a hidden like/comment stays `null`. Rows arrive grouped by `video_id`
+ * (ORDER BY `video_id, captured_at`), so consecutive rows fold into one video's ascending list.
+ */
+async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHistory> {
+  const result = await db.execute<RawReplayRow & { in_cap: boolean }>(sql`
     WITH videos AS (
-      SELECT id, title FROM streams WHERE host_id = ${talentId}
+      SELECT id, title, started_at FROM streams WHERE host_id = ${talentId}
+    ),
+    bound AS (
+      SELECT now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day') AS since
     ),
     ranked AS (
       SELECT
         h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+        h.captured_at >= b.since AS recent,
+        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn,
+        row_number() OVER (
+          PARTITION BY h.video_id, h.captured_at >= b.since ORDER BY h.captured_at DESC
+        ) AS rn_side
       FROM video_stats_history h
       JOIN videos v ON v.id = h.video_id
+      CROSS JOIN bound b
     )
-    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title
+    SELECT
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
+      v.started_at, r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO} AS in_cap
     FROM ranked r
     JOIN videos v ON v.id = r.video_id
-    WHERE r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO}
+    WHERE r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO} OR r.recent OR r.rn_side = 1
     ORDER BY r.video_id, r.captured_at ASC
   `);
 
-  const byVideo = new Map<string, ReplayVideo & { samples: VelocitySample[] }>();
+  const replay = new Map<string, ReplayVideo & { samples: VelocitySample[] }>();
+  const growth: GrowthSample[] = [];
+  const publishedAt = new Map<string, string>();
   for (const row of result.rows) {
-    let video = byVideo.get(row.video_id);
-    if (!video) {
-      video = { videoId: row.video_id, title: row.title, samples: [] };
-      byVideo.set(row.video_id, video);
-    }
-    video.samples.push({
+    const sample: VelocitySample = {
       capturedAt: new Date(row.captured_at).toISOString(),
       viewCount: toNumber(row.view_count),
       likeCount: toNumber(row.like_count),
       commentCount: toNumber(row.comment_count),
-    });
+    };
+    growth.push({ videoId: row.video_id, ...sample });
+    if (!publishedAt.has(row.video_id)) {
+      publishedAt.set(row.video_id, new Date(row.started_at).toISOString());
+    }
+    if (!row.in_cap) continue;
+    let video = replay.get(row.video_id);
+    if (!video) {
+      video = { videoId: row.video_id, title: row.title, samples: [] };
+      replay.set(row.video_id, video);
+    }
+    video.samples.push(sample);
   }
-  return [...byVideo.values()];
+  return { replay: [...replay.values()], growth, publishedAt };
 }
 
 /**
- * Flatten the per-video history read into the flat sample list `buildGrowthSeries` consumes
- * (#190). The two shapes differ only in nesting — the growth builder groups by `videoId` itself —
- * so this is a projection, not a second derivation: every null count is passed through untouched,
- * because a hidden like/comment must stay `null` rather than become a fabricated 0.
+ * The UTC days (`YYYY-MM-DD`) in the last {@link GROWTH_LOOKBACK_DAYS} days on which the metrics
+ * sweep ran (#393): days with at least one `video_stats_history` row for any video. The sweep
+ * writes a row only when a count changed, so one talent's rows cannot say whether a quiet day was
+ * measured; but a sweep reads the whole catalogue (~90k videos), and some of them change every
+ * time it runs, so a day without a single row is a day it did not run (e.g. 2026-10-25 → 11-29,
+ * when the scheduled sweep had no runs). It cannot tell a sweep stopped partway from a full one.
+ *
+ * Read once per run. `captured_at` is not indexed on its own, so this scans the table, like the
+ * boards' `active` CTEs; the result is at most {@link GROWTH_LOOKBACK_DAYS} short strings.
  */
-function growthSamplesOf(videos: readonly ReplayVideo[]): GrowthSample[] {
-  return videos.flatMap((video) =>
-    video.samples.map((sample) => ({
-      videoId: video.videoId,
-      capturedAt: sample.capturedAt,
-      viewCount: sample.viewCount,
-      likeCount: sample.likeCount,
-      commentCount: sample.commentCount,
-    })),
-  );
+async function fetchSweepDays(db: Db): Promise<string[]> {
+  const result = await db.execute<{ day: string }>(sql`
+    SELECT DISTINCT to_char(captured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+    FROM video_stats_history
+    WHERE captured_at >= now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day')
+  `);
+  return result.rows.map((row) => row.day);
+}
+
+/**
+ * When each talent's hosted videos were last measured: `max(video_stats.fetched_at)` per host
+ * (#393). Every sweep stamps `fetched_at` on the videos it read, changed or not, so this is the
+ * talent page's "views updated" date — the latest history row is only the latest *change*.
+ */
+async function fetchMeasuredAtByTalent(db: Db): Promise<Map<string, string>> {
+  const result = await db.execute<{ host_id: string; measured_at: Date | string | null }>(sql`
+    SELECT s.host_id, max(vs.fetched_at) AS measured_at
+    FROM video_stats vs
+    JOIN streams s ON s.id = vs.video_id
+    GROUP BY s.host_id
+  `);
+  const byTalent = new Map<string, string>();
+  for (const row of result.rows) {
+    if (row.measured_at !== null) {
+      byTalent.set(row.host_id, new Date(row.measured_at).toISOString());
+    }
+  }
+  return byTalent;
 }
 
 /**
@@ -1145,16 +1206,24 @@ async function main(): Promise<void> {
     //      list over a talent's videos cannot yield `captured_at` order from the
     //      `(video_id, captured_at)` PK, so Postgres sorted every matching row and the 5,000-row
     //      cap then truncated a prolific talent's 90-day window down to a few days. A series
-    //      without enough points to draw (`hasData: false`) leaves no row, exactly like the replay.
+    //      without enough points to draw (`hasData: false`) is still written when the talent's
+    //      videos were measured (#393), so the page can say when; with neither, no row.
     //
     // Both UPSERT on the `talent_id` PK, per talent (not one statement) so one rejected rollup never
     // abandons the rest, and idempotent on re-run. The per-video row cap is the job's DB concern;
     // the engines stay pure (`_replay.ts`, `src/domain/talent/growth.ts`).
+    //
+    // The growth series also gets (#393): each video's publish time, so a video read for the first
+    // time partway through (late ingest, catch-up, the per-video row cap) adds no jump while a new
+    // video still counts from zero; the days the sweep ran, so a quiet but measured day is a
+    // reading rather than a gap; and when the talent's videos were last measured.
+    const sweepDays = await fetchSweepDays(db);
+    const measuredAtByTalent = await fetchMeasuredAtByTalent(db);
     for (const talentId of latinLangById.keys()) {
       try {
         const history = await fetchTalentHistory(db, talentId);
 
-        const replay = buildReplay(talentId, history);
+        const replay = buildReplay(talentId, history.replay);
         if (replay !== null) {
           await db
             .insert(talentReplay)
@@ -1166,8 +1235,14 @@ async function main(): Promise<void> {
           counts.replayWritten += 1;
         }
 
-        const series = buildGrowthSeries(growthSamplesOf(history));
-        if (series.hasData) {
+        const series = buildGrowthSeries(history.growth, {
+          publishedAt: history.publishedAt,
+          sweepDays,
+          measuredAt: measuredAtByTalent.get(talentId) ?? null,
+        });
+        // Written with fewer than two points too, when their videos were measured: the page
+        // shows the "updated" date, and the gain stays empty (#393).
+        if (shouldStoreGrowth(series)) {
           await db
             .insert(talentGrowth)
             .values({ talentId, payload: { metric: 'talent_growth', series } })

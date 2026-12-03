@@ -371,11 +371,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       timeZone: 'Asia/Tokyo',
     }).format(new Date(iso));
   const importedDate = importedThrough ? dateOf(importedThrough) : null;
+  // When their videos were last measured, changed or not (#393). Rows written before
+  // #393 only have the latest change.
+  const measuredAt = growth.measuredAt ?? growth.latestCapturedAt;
   const note = [
     importedDate ? fillTemplate(f.importedVideos, { date: importedDate }) : null,
-    growth.latestCapturedAt
-      ? fillTemplate(f.updatedViews, { date: dateOf(growth.latestCapturedAt) })
-      : null,
+    measuredAt ? fillTemplate(f.updatedViews, { date: dateOf(measuredAt) }) : null,
   ].filter((line) => line !== null);
 
   const picture = PICTURES.get(talentId);
@@ -642,6 +643,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             {shows.has('collab') ? (
               <PageSection id="collab" labelledBy="collab-heading">
                 <TalentCollabs
+                  talentId={talentId}
                   collabs={profile.collaborators.map((c) => ({
                     id: c.talentId,
                     name: c.name,

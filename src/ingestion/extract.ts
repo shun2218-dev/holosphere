@@ -166,6 +166,14 @@ const RESPONSE_SCHEMA = {
   required: ['participantIds', 'tags'],
 };
 
+/**
+ * The longest answer Gemini may write, thinking included. It caps what one answer
+ * can cost (about $0.0026 at the paid price). In the #349 check, the longest answer
+ * was 64 tokens; this leaves room for a stream with many guests. A longer answer
+ * stops with `MAX_TOKENS` and is rejected like any unfinished answer.
+ */
+export const MAX_OUTPUT_TOKENS = 1024;
+
 /** Strip an API key from a URL before it ever reaches a log line. */
 const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
 
@@ -336,6 +344,7 @@ async function requestExtraction(
     generationConfig: {
       responseMimeType: 'application/json',
       responseSchema: RESPONSE_SCHEMA,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
     },
   });
 

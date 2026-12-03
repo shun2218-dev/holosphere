@@ -132,3 +132,71 @@ export function talentTheme(color: string): TalentTheme | null {
   const accent = lightenUntil(color, base, ACCENT_CONTRAST);
   return { base, accent, onAccent: NAVY, muted: MUTED };
 }
+
+/**
+ * The colours of a page about two talents (#400): the background runs from the first
+ * one's page colour to the second's, and each has their own accent for their name.
+ */
+export interface PairTheme {
+  /** The page's colours: the first one's, with `base` the start of the gradient. */
+  page: TalentTheme;
+  /** Where the background starts (top left) and ends (bottom right). */
+  from: string;
+  to: string;
+  /** Their names. Each can be read anywhere on the gradient. */
+  firstAccent: string;
+  secondAccent: string;
+}
+
+/** The gradient's colours, mixed in OKLab as the page draws it, at `steps + 1` points. */
+export function pairGradientStops(from: string, to: string, steps = 10): string[] {
+  const a = labOf(from);
+  const b = labOf(to);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    return hexOf([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+  });
+}
+
+/** The colour, made lighter only until it has this contrast with every background. */
+function lightenUntilAll(color: string, backgrounds: readonly string[], contrast: number): string {
+  const [start, a, b] = labOf(color);
+  let lightness = start;
+  let result = color.toLowerCase();
+  const lowest = () => Math.min(...backgrounds.map((bg) => contrastRatio(result, bg)));
+  while (lowest() < contrast && lightness < MAX_LIGHTNESS) {
+    lightness += 0.01;
+    result = hexOf([lightness, a, b]);
+  }
+  return result;
+}
+
+/**
+ * Each name's colour on a page about two talents: from `pairTheme` when both colours
+ * work, else each one on its own (`talentNameColor`). Null is the site's text colour.
+ */
+export function pairNameColors(
+  theme: PairTheme | null,
+  firstColor: string,
+  secondColor: string,
+): { first: string | null; second: string | null } {
+  if (theme) return { first: theme.firstAccent, second: theme.secondAccent };
+  return { first: talentNameColor(firstColor), second: talentNameColor(secondColor) };
+}
+
+/** Null when either colour isn't `#rrggbb`, so the page keeps the site's colours. */
+export function pairTheme(firstColor: string, secondColor: string): PairTheme | null {
+  const first = talentTheme(firstColor);
+  const second = talentTheme(secondColor);
+  if (!first || !second) return null;
+  const stops = pairGradientStops(first.base, second.base);
+  const firstAccent = lightenUntilAll(firstColor, stops, ACCENT_CONTRAST);
+  const secondAccent = lightenUntilAll(secondColor, stops, ACCENT_CONTRAST);
+  return {
+    page: { ...first, accent: firstAccent },
+    from: first.base,
+    to: second.base,
+    firstAccent,
+    secondAccent,
+  };
+}
