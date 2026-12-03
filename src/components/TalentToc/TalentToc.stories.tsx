@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
@@ -201,6 +201,41 @@ export const FocusedFirstLink: Story = {
     await expect(
       first.getBoundingClientRect().top - nav.getBoundingClientRect().top,
     ).toBeGreaterThanOrEqual(ring);
+  },
+};
+
+/**
+ * After going from one talent to another, Next keeps the page you left, hidden, with
+ * the same section ids. Enter on a link still reaches this page's section, and the
+ * keyboard goes on from there.
+ */
+export const AfterAnotherTalent: Story = {
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={talentTheme('#50E5F9')}>
+        <div hidden>
+          <PageContainer gap="md">
+            <section id="moments" data-testid="hidden-moments" />
+          </PageContainer>
+        </div>
+        <PageContainer gap="md">
+          <Story />
+          <div className="h-[120vh]" />
+          <section id="moments" data-testid="own-moments" className="h-[60vh]">
+            <h2>大きな出来事</h2>
+          </section>
+        </PageContainer>
+      </TalentTheme>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = canvas.getByTestId('talent-toc-moments');
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    const own = canvas.getByTestId('own-moments');
+    await expect(own).toHaveFocus();
+    await waitFor(() => expect(own.getBoundingClientRect().top).toBeLessThan(window.innerHeight));
   },
 };
 
