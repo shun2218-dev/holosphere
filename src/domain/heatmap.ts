@@ -94,3 +94,54 @@ export function buildActivityHeatmap(
 
   return { cells, maxStreamCount, maxLiveMinutes, utcOffsetMinutes };
 }
+
+export interface HeatmapSummary {
+  /** Streams per weekday, Monday first. */
+  weekdayTotals: number[];
+  /** The weekday with the most streams. Null when there are none. Ties: the earlier day. */
+  busiestWeekday: number | null;
+  /**
+   * The hour that is the busiest on every weekday, when it is the same one. Null when
+   * it differs, or when some weekday has no streams.
+   */
+  sameBusiestHour: number | null;
+  /** The cell with the most streams. Null when there are none. Ties: the earlier cell. */
+  busiestCell: HeatmapCell | null;
+}
+
+/**
+ * What the heatmap's headline says (#419): the busiest weekday, and either the hour
+ * that is busiest on every day or, when the days differ, the busiest cell. Read from
+ * the grid, never written by hand.
+ */
+export function summarizeHeatmap(heatmap: ActivityHeatmap): HeatmapSummary {
+  const weekdayTotals = Array.from({ length: WEEKDAYS }, () => 0);
+  const busiestHours: (number | null)[] = Array.from({ length: WEEKDAYS }, () => null);
+  const busiestCounts = Array.from({ length: WEEKDAYS }, () => 0);
+  let busiestCell: HeatmapCell | null = null;
+
+  for (const cell of heatmap.cells) {
+    weekdayTotals[cell.weekday] += cell.streamCount;
+    if (cell.streamCount > busiestCounts[cell.weekday]) {
+      busiestCounts[cell.weekday] = cell.streamCount;
+      busiestHours[cell.weekday] = cell.hour;
+    }
+    if (cell.streamCount > 0 && (!busiestCell || cell.streamCount > busiestCell.streamCount)) {
+      busiestCell = cell;
+    }
+  }
+
+  let busiestWeekday: number | null = null;
+  for (let weekday = 0; weekday < WEEKDAYS; weekday += 1) {
+    const total = weekdayTotals[weekday];
+    if (total > 0 && (busiestWeekday === null || total > weekdayTotals[busiestWeekday])) {
+      busiestWeekday = weekday;
+    }
+  }
+
+  const [first] = busiestHours;
+  const sameBusiestHour =
+    first !== null && busiestHours.every((hour) => hour === first) ? first : null;
+
+  return { weekdayTotals, busiestWeekday, sameBusiestHour, busiestCell };
+}

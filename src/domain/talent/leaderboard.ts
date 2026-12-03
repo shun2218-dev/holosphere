@@ -10,7 +10,14 @@
  * Pure and deterministic; results are sorted by live-minutes, then stream count,
  * then name, so ties are stable.
  */
-import type { GenerationId, Stream, Talent } from '../types';
+import {
+  BRANCHES,
+  type BranchId,
+  GENERATION_BRANCH,
+  type GenerationId,
+  type Stream,
+  type Talent,
+} from '../types';
 
 export interface AirtimeEntry {
   talentId: string;
@@ -104,4 +111,26 @@ export function buildAirtimeLeaderboard(
   }
 
   return airtimeLeaderboardFromTotals(talents, [...totals.values()], options);
+}
+
+/** One branch's airtime, for the collapsed 「全員の配信時間を見る」 (#419). */
+export interface AirtimeBranch {
+  branch: BranchId;
+  /** By name, never by airtime (UI_SPEC principle 1). */
+  entries: AirtimeEntry[];
+}
+
+/**
+ * Group airtime by branch, in the order of `BRANCHES`, with each branch's talents in
+ * name order for `locale`. A branch with nobody in it is left out. Nothing here is a
+ * ranking: the numbers are only shown next to each name.
+ */
+export function airtimeByBranch(entries: readonly AirtimeEntry[], locale: string): AirtimeBranch[] {
+  const collator = new Intl.Collator(locale);
+  return BRANCHES.flatMap((branch) => {
+    const members = entries
+      .filter((entry) => GENERATION_BRANCH[entry.generation] === branch)
+      .sort((a, b) => collator.compare(a.name, b.name) || a.talentId.localeCompare(b.talentId));
+    return members.length > 0 ? [{ branch, entries: members }] : [];
+  });
 }
