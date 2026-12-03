@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The page of two talents' streams (#400), against the seeded demo dataset: Marine
+ * and Pekora are both in `s-001` (Pekora's), `s-002` (Marine's) and `s-013` (Flare's).
+ * Sora and Korone are never in one together.
+ *
+ * Either order is a page: the first id is whose page you came from. Both name the
+ * code-unit order (`marine/with/pekora`) as the canonical URL.
+ */
+test.describe('Two talents’ streams (#400)', () => {
+  test("lists as many streams as the talent page's count, the talent first", async ({ page }) => {
+    await page.goto('/en/talents/pekora');
+    const tile = page.locator('section#collab').getByTestId('collaborator-marine');
+    await expect(tile).toContainText('3 streams');
+    await tile.click();
+
+    await expect(page).toHaveURL(/\/en\/talents\/pekora\/with\/marine$/);
+    // Pekora first, and the way back is to her.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      /^Usada Pekora.*Houshou Marine$/,
+    );
+    await expect(page.getByTestId('pair-back')).toHaveAttribute('href', '/en/talents/pekora');
+    await expect(page.getByTestId('pair-count')).toContainText('3');
+    const rows = page.getByTestId('pair-rows').getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toHaveAttribute('data-testid', 'pair-row-s-013');
+    await expect(rows.nth(0)).toContainText("Someone else's stream");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      /\/en\/talents\/marine\/with\/pekora$/,
+    );
+
+    // Her own streams are the first filter after "All".
+    await page.getByTestId('pair-filter-first').click();
+    await expect(page).toHaveURL(/\/en\/talents\/pekora\/with\/marine\?host=pekora$/);
+    await expect(page.getByTestId('pair-rows').getByRole('listitem')).toHaveCount(1);
+    await expect(page.getByTestId('pair-row-s-001')).toBeVisible();
+  });
+
+  test('the other order is a page of its own, not a redirect, mirrored', async ({
+    page,
+    request,
+  }) => {
+    const res = await request.get('/en/talents/marine/with/pekora', { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+
+    await page.goto('/en/talents/marine/with/pekora');
+    await expect(page).toHaveURL(/\/en\/talents\/marine\/with\/pekora$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      /^Houshou Marine.*Usada Pekora$/,
+    );
+    await expect(page.getByTestId('pair-back')).toHaveAttribute('href', '/en/talents/marine');
+    await expect(page.getByTestId('pair-rows').getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByTestId('pair-filter-first')).toHaveAttribute(
+      'href',
+      '/en/talents/marine/with/pekora?host=marine',
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      /\/en\/talents\/marine\/with\/pekora$/,
+    );
+  });
+
+  test('two who were never in a stream together get both their pages', async ({ page }) => {
+    await page.goto('/ja/talents/sora/with/korone');
+    await expect(page.getByTestId('pair-empty')).toContainText(
+      '取り込んだ動画には、2人が一緒に出た配信はありません',
+    );
+    await expect(page.getByTestId('pair-empty-imported')).toContainText('取り込み済みです');
+    await expect(page.getByTestId('pair-empty-link-sora')).toHaveAttribute(
+      'href',
+      '/ja/talents/sora',
+    );
+    await expect(page.getByTestId('pair-count')).toHaveCount(0);
+  });
+
+  // Like the talent page, `notFound()` resolves inside the Suspense boundary: the
+  // not-found page and a noindex, not the status line (see music-song-hub.spec.ts).
+  for (const path of ['/en/talents/marine/with/nobody', '/en/talents/marine/with/marine']) {
+    test(`${path} is not found`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByText('This page could not be found')).toBeVisible();
+      await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+    });
+  }
+
+  // Next keeps a page you leave in the document, hidden: the gradient must go with it,
+  // and come back with it (talent-theme.spec.ts does the same for one talent's colours).
+  test('the gradient goes away on other pages, and comes back with the page', async ({ page }) => {
+    const gradient = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement, '::before').backgroundImage);
+
+    await page.goto('/en/talents/pekora/with/marine');
+    await expect.poll(gradient).toContain('linear-gradient');
+
+    await page.getByTestId('nav-talents').click();
+    await expect(page).toHaveURL(/\/en\/talents$/);
+    await expect.poll(gradient).not.toContain('linear-gradient');
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(11, 18, 38)');
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/en\/talents\/pekora\/with\/marine$/);
+    await expect(page.getByTestId('talent-pair')).toBeVisible();
+    await expect.poll(gradient).toContain('linear-gradient');
+  });
+});

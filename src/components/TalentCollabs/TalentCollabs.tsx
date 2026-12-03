@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { talentNameColor } from '@/domain/talent/talent-theme';
-import { talentPath } from '@/domain/talent/talent-url';
+import { talentPairPath } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -24,6 +24,8 @@ export interface TalentCollab {
 }
 
 export interface TalentCollabsProps {
+  /** Whose page this is: each partner links to the two's streams (#400). */
+  talentId: string;
   /** Most first. */
   collabs: readonly TalentCollab[];
   /** The id of the `h2`, for the section's `aria-labelledby`. */
@@ -40,10 +42,11 @@ const ROWS = 5;
 /**
  * The talents someone streams with most (#388): their picture, their name in their
  * own colour, their generation and how many streams the two were both in. Each one
- * links to that talent's page. Tiles on wider screens, a list on phones. Renders
+ * links to the streams the two were both in (#400); that page links to theirs. Tiles on wider screens, a list on phones. Renders
  * nothing when there are none, so the page can leave the section out.
  */
 export function TalentCollabs({
+  talentId,
   collabs,
   headingId,
   labels,
@@ -72,13 +75,16 @@ export function TalentCollabs({
         <span className="sm:hidden">{labels.headingShort}</span>
         <span className="hidden sm:inline">{labels.heading}</span>
       </h2>
-      <p className="mt-1 text-muted text-xs sm:mt-1.5 sm:text-[13px]">{labels.sub}</p>
+      <p className="mt-1 text-muted text-xs sm:mt-1.5 sm:text-[13px]">
+        <span className="sm:hidden">{labels.subPhone}</span>
+        <span className="hidden sm:inline">{labels.sub}</span>
+      </p>
 
       <ul className="mt-5 hidden grid-cols-4 gap-x-5 gap-y-7 sm:grid" data-testid="collab-tiles">
         {collabs.slice(0, TILES).map((collab) => (
           <li key={collab.id} className="min-w-0">
             <Link
-              href={talentPath(locale, collab.id)}
+              href={talentPairPath(locale, talentId, collab.id)}
               data-testid={`collaborator-${collab.id}`}
               className={cn(linkClass, 'block')}
             >
@@ -92,6 +98,9 @@ export function TalentCollabs({
               <span className="block text-[13px] text-muted tabular-nums">
                 {[collab.generation, countOf(collab)].filter(Boolean).join(labels.separator)}
               </span>
+              <span className="mt-0.5 block text-[13px] underline decoration-white/60 underline-offset-4 group-hover:text-accent">
+                {labels.pairLink}
+              </span>
             </Link>
           </li>
         ))}
@@ -101,7 +110,7 @@ export function TalentCollabs({
         {collabs.slice(0, ROWS).map((collab) => (
           <li key={collab.id} className="border-white/14 border-t">
             <Link
-              href={talentPath(locale, collab.id)}
+              href={talentPairPath(locale, talentId, collab.id)}
               data-testid={`collaborator-row-${collab.id}`}
               className={cn(linkClass, 'flex items-center gap-3.5 py-2')}
             >

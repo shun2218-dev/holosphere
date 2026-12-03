@@ -116,3 +116,12 @@ describe('retired /{lang}/music/talents/{id}', () => {
     expect(proxy(request('/en/music/talents/sora/extra'))).toBeUndefined();
   });
 });
+
+describe('two talents’ page, /{lang}/talents/{a}/with/{b} (#400)', () => {
+  // Either order is a page of its own: the first is whose page you came from.
+  it('passes both orders through, with no redirect', () => {
+    expect(proxy(request('/ja/talents/miko/with/hoshimachi-suisei'))).toBeUndefined();
+    expect(proxy(request('/ja/talents/hoshimachi-suisei/with/miko'))).toBeUndefined();
+    expect(proxy(request('/en/talents/pekora/with/marine?host=pekora&page=2'))).toBeUndefined();
+  });
+});

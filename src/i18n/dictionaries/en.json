@@ -15,7 +15,9 @@
     "talentMusicTitle": "{name} — Music",
     "talentMusicDescription": "{name}'s covers and original songs on HoloSphere: {count} music videos, their own top plays, and links into each song's cover lineage.",
     "talentsTitle": "Talents",
-    "talentsDescription": "Browse every Hololive talent HoloSphere tracks — filter by branch or search by name, then jump into their analytics or their music."
+    "talentsDescription": "Browse every Hololive talent HoloSphere tracks — filter by branch or search by name, then jump into their analytics or their music.",
+    "talentPairTitle": "{first} and {second}",
+    "talentPairDescription": "Every stream {first} and {second} were both in, newest first, by whose channel it was on."
   },
   "nav": {
     "home": "HoloSphere home",
@@ -352,7 +354,9 @@
       "sub": "How many streams they were both in.",
       "countOne": "1 stream",
       "countOther": "{count} streams",
-      "separator": " · "
+      "separator": " · ",
+      "subPhone": "How many streams they were both in. Tap to see them.",
+      "pairLink": "See their streams"
     },
     "debuted": "Debuted {date}",
     "penlight": {
@@ -410,6 +414,31 @@
         "other": "Other"
       },
       "activityLink": "Activity across all talents"
+    },
+    "pair": {
+      "and": "and",
+      "countLabel": "Streams they were both in",
+      "countUnit": "",
+      "period": "From {from} to {to}.",
+      "periodOne": "{month}.",
+      "imported": "Videos imported up to {date}.",
+      "noteJoin": " ",
+      "yearsHeading": "By year",
+      "yearCount": "{year}: {count}",
+      "listHeading": "Their streams together",
+      "filterAria": "Filter by whose stream it was",
+      "filterAll": "All",
+      "filterHost": "{name}'s",
+      "filterOthers": "Someone else's",
+      "hostOf": "{name}'s stream",
+      "hostOthers": "Someone else's stream",
+      "separator": " · ",
+      "more": "Show more ({count})",
+      "previous": "Previous {count}",
+      "range": "{from}–{to} of {total}",
+      "newTab": "(opens in a new tab)",
+      "emptyHeading": "No stream with both of them among the imported videos",
+      "emptyLink": "{name}'s page"
     }
   },
   "talents": {
