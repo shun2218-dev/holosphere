@@ -1,23 +1,24 @@
 {
   "meta": {
     "rootTitle": "HoloSphere — ホロライブのファンダムデータを可視化",
-    "rootDescription": "ホロライブのファンダムデータを探索:全タレント、歌ってみた・オリジナル曲、配信行動アナリティクス、そして軌道マップで見るコラボネットワーク。",
+    "rootDescription": "ホロライブの歌ってみた・オリジナル曲を、曲名やタレント名から探せる非公式ファンサイト。いま再生数が伸びている曲や、タレントごとの配信とコラボのデータも見られます。",
+    "siteDisclaimer": "HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字は YouTube の公開データを定期的に集計したものです。",
     "orbitTitle": "コラボレーションオービット",
     "orbitDescription": "ホロライブのタレントが、誰とよく一緒に配信しているか。1人を真ん中にした図と、ブランチを越えたコラボ、年ごとのコラボの割合。",
     "analyticsTitle": "アクティビティ",
     "analyticsDescription": "ホロライブ全体でいま何が起きているか：今週のお祝い、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
-    "talentTitleSuffix": "HoloSphere アナリティクス",
-    "talentDescription": "{name}の配信アナリティクス：配信時間、コンテンツの内訳、よく遊ぶゲーム、頻繁なコラボ相手。",
+    "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく遊ぶゲーム、よく一緒に配信する相手。",
     "talentNotFound": "タレントが見つかりません",
     "musicTitle": "楽曲",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
     "talentMusicTitle": "{name} — 楽曲",
-    "talentMusicDescription": "HoloSphere の {name} の歌ってみた・オリジナル曲: 音楽動画{count}本、本人内の再生数トップ、同曲カバー系譜への導線。",
+    "talentMusicDescription": "{name}の歌ってみた{covers}本とオリジナル曲{originals}本。本人の曲の中での再生数 TOP、歌の歩み、すべての楽曲の一覧。",
     "talentsTitle": "タレント",
     "talentsDescription": "HoloSphereが追跡しているホロライブの全タレントを一覧。支部で絞り込み、名前で検索して、アナリティクスや楽曲のページへ。",
     "talentPairTitle": "{first}と{second}",
-    "talentPairDescription": "{first}と{second}が一緒に出た配信の一覧。新しい順に、どちらの配信かで絞り込めます。"
+    "talentPairDescription": "{first}と{second}が一緒に出た配信の一覧。新しい順に、どちらの配信かで絞り込めます。",
+    "tagDescription": "ホロライブで「{tag}」タグが付いた配信と、その配信をしたタレント。"
   },
   "nav": {
     "home": "HoloSphere ホーム",

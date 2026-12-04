@@ -11,6 +11,32 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **Structured data on every page** (#440, #441). Every page has the site as an
+  unofficial publisher and its song search. Talent pages describe the person (their
+  branch and channel), song pages the song and each video listed (with the views its
+  card shows), branch pages their members, and the song list the songs on that page.
+  Every page has its breadcrumb trail. All of it is built from what the page shows.
+- **`/llms.txt`** (#441): what the site is, that it is unofficial, where the data
+  comes from, what the numbers mean (a collab is an event, not a video) and how
+  fresh they are, with links to the main sections.
+- **Full-name talent addresses redirect** (#425). `/talents/usada-pekora` (and its
+  `/music` and `/with/…` pages) answers with a 308 to `/talents/pekora`, for the 16
+  talents whose id is short, from a hand-checked map in `next.config.ts`.
+
+### Changed
+
+- **The sitemap lists the music pages** (#440): `/music`, `/music/songs`, every
+  song, and the music page of every talent on a music video. Each entry is dated
+  by the data it shows: the newest imported video, or the nightly song rollup.
+- **Every page has its own `og:url`, and the default share card has alt text in the
+  page's language** (#440). The default card is named in one place,
+  `src/seo/share-image.ts`, for the new card (#439).
+- **Descriptions match the pages** (#440). The home page's no longer mentions the
+  orbit map, a talent's lists what the page shows, a talent's music page gives the
+  same cover and original counts as its header, and a tag's names the talents.
+
 ### Fixed
 
 - **An unknown id on a dynamic page returned 200, not 404** (#284). Song hubs,

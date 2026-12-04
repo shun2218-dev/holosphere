@@ -1,23 +1,24 @@
 {
   "meta": {
     "rootTitle": "HoloSphere — Hololive fandom data, visualized",
-    "rootDescription": "Explore Hololive fandom data: every talent, their songs and covers, streaming-behaviour analytics, and the collaboration network as an orbital map.",
+    "rootDescription": "An unofficial fan site for finding hololive covers and original songs by song or by talent, with the songs gaining views now and each talent's streams and collabs.",
+    "siteDisclaimer": "HoloSphere is an unofficial fan site, not affiliated with COVER Corporation or hololive production. Its numbers are collected regularly from public YouTube data.",
     "orbitTitle": "Collaboration Orbit",
     "orbitDescription": "Who each hololive talent streams with most: a map around one talent, collabs across branches, and the share of collabs each year.",
     "analyticsTitle": "Activity",
     "analyticsDescription": "What's happening across hololive: this week's celebrations, videos picking up, milestones, how fast views are growing, and when streams start.",
-    "talentTitleSuffix": "HoloSphere Analytics",
-    "talentDescription": "Streaming analytics for {name}: airtime, content mix, top games, and frequent collaborators.",
+    "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, top games, and who they stream with most.",
     "talentNotFound": "Talent not found",
     "musicTitle": "Music",
     "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
     "songHubDescription": "“{name}” on HoloSphere: {videos} from {talents}, in posting order.",
     "talentMusicTitle": "{name} — Music",
-    "talentMusicDescription": "{name}'s covers and original songs on HoloSphere: {count} music videos, their own top plays, and links into each song's cover lineage.",
+    "talentMusicDescription": "{name}'s {covers} covers and {originals} original songs: their most-played songs, their history in song, and every music video.",
     "talentsTitle": "Talents",
     "talentsDescription": "Browse every Hololive talent HoloSphere tracks — filter by branch or search by name, then jump into their analytics or their music.",
     "talentPairTitle": "{first} and {second}",
-    "talentPairDescription": "Every stream {first} and {second} were both in, newest first, by whose channel it was on."
+    "talentPairDescription": "Every stream {first} and {second} were both in, newest first, by whose channel it was on.",
+    "tagDescription": "hololive streams tagged {tag}, and the talents who streamed them."
   },
   "nav": {
     "home": "HoloSphere home",

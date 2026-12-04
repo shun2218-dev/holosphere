@@ -26,7 +26,7 @@ import { groupSongs } from '@/domain/song/song-tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildMusicHighlights } from '@/domain/talent/music-highlights';
 import { talentTheme } from '@/domain/talent/talent-theme';
-import { musicTalentPath, talentPath } from '@/domain/talent/talent-url';
+import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import {
   buildFacetCounts,
@@ -39,11 +39,15 @@ import {
   songDisplayKindOf,
 } from '@/domain/video/music';
 import { musicCatalogHref, musicHrefAt, parseMusicSearchParams } from '@/domain/video/video-url';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 import { SAMPLE_TALENT_ID } from '../../sample-params';
@@ -60,6 +64,17 @@ const UNKNOWN_TALENT_COLOR = '#a1a1aa';
  * unions the host into `participantIds`, so one membership test covers both. */
 const talentMusicOf = (videos: readonly MusicVideo[], talentId: string): MusicVideo[] =>
   videos.filter((video) => video.participantIds.includes(talentId));
+
+/**
+ * Their covers and originals, counted per kind: the slice also holds 踊ってみた,
+ * which is neither (#189). The header and the description show these numbers.
+ */
+function kindCounts(videos: readonly MusicVideo[]) {
+  return {
+    covers: videos.filter((video) => musicKindOf(video.tags) === 'cover').length,
+    originals: videos.filter((video) => musicKindOf(video.tags) === 'original').length,
+  };
+}
 
 // One talent per locale at build, like the talent page (see `sample-params.ts`):
 // every other talent is rendered on its first request, and the `use cache`
@@ -79,14 +94,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!talent) return { title: dict.meta.talentNotFound };
 
   const name = localizedTalentName(talent, locale);
-  return {
+  const number = new Intl.NumberFormat(locale);
+  const { covers, originals } = kindCounts(talentMusicOf(catalog.videos, talentId));
+  return pageMetadata({
+    locale,
+    path: `/talents/${encodeURIComponent(talentId)}/music`,
     title: fillTemplate(dict.meta.talentMusicTitle, { name }),
     description: fillTemplate(dict.meta.talentMusicDescription, {
       name,
-      count: talentMusicOf(catalog.videos, talentId).length,
+      covers: number.format(covers),
+      originals: number.format(originals),
     }),
-    alternates: localeAlternates(locale, `/talents/${encodeURIComponent(talentId)}/music`),
-  };
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -167,13 +187,8 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   const name = localizedTalentName(talent, locale);
   const talentVideos = talentMusicOf(catalog.videos, talentId);
 
-  // Discography facts (all attributed videos, before any view filtering). Counted explicitly
-  // per kind rather than as "everything else is an original": since #189 the slice also holds
-  // 踊ってみた, which is neither, and subtracting would have silently inflated the originals.
-  const coverCount = talentVideos.filter((video) => musicKindOf(video.tags) === 'cover').length;
-  const originalCount = talentVideos.filter(
-    (video) => musicKindOf(video.tags) === 'original',
-  ).length;
+  // Discography facts (all attributed videos, before any view filtering).
+  const { covers: coverCount, originals: originalCount } = kindCounts(talentVideos);
 
   // Only songs (no Shorts, karaoke or dance covers without singing) drive the TOP 5
   // and the song-history milestone arc: none of those should be #1 or the "debut".
@@ -207,6 +222,14 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
+        <JsonLd
+          data={buildBreadcrumbJsonLd(getSiteUrl(), [
+            { name: SITE_NAME, path: `/${locale}` },
+            { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+            { name, path: talentPath(locale, talentId) },
+            { name: dict.meta.musicTitle, path: basePath },
+          ])}
+        />
         {art ? <Backdrop art={[art]} tone="faint" /> : null}
         <header className="flex flex-col gap-2">
           <Breadcrumb

@@ -6,36 +6,50 @@ import { DEFAULT_LOCALE, LOCALES } from '@/i18n/config';
 
 /**
  * Pure builder for the sitemap entries — kept out of `src/app/sitemap.ts` (which
- * only reads the roster from the DB) so the URL/hreflang logic is unit-testable
- * without spinning up the cached query layer, mirroring how the OG route splits
- * `params.ts` from `route.tsx`.
+ * only reads the data) so the URL/hreflang logic is unit-testable without spinning
+ * up the cached query layer, mirroring how the OG route splits `params.ts` from
+ * `route.tsx`.
  *
  * Every page is locale-prefixed (`/` redirects to `/en` or `/ja` in the proxy),
  * so each locale variant gets its own `<url>` entry, and every entry carries the
  * full hreflang map (all locales + `x-default`, which points at the default
  * locale) — the form Google expects for hreflang-via-sitemap.
+ *
+ * Only pages that exist are listed, at their canonical URL: no `?view=` or other
+ * query, no retired route, no alias (each of those redirects or points its
+ * canonical elsewhere).
  */
 
 type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>;
 
+/** Which data a page shows, so which date says when it last changed. */
+type Freshness = 'streams' | 'music';
+
 interface PageDef {
-  /** Path *after* the locale segment: `''` for home, `'/analytics'`, etc. */
+  /** Path *after* the locale segment: `''` for home, `'/music'`, etc. Encoded. */
   path: string;
   changeFrequency: ChangeFrequency;
   priority: number;
+  freshness: Freshness;
 }
+
+/** One sitemap file may hold at most this many URLs (sitemaps.org, Google). */
+export const MAX_SITEMAP_URLS = 50_000;
 
 /** Static, always-present pages. */
 const STATIC_PAGES: readonly PageDef[] = [
-  { path: '', changeFrequency: 'weekly', priority: 1 },
+  // Home leads with the songs and the songs gaining views.
+  { path: '', changeFrequency: 'daily', priority: 1, freshness: 'music' },
   // The roster directory. Its `?view=collab` / `?view=activity` presentations
   // are deliberately absent: a presentation is not a separate page, and listing
   // it would compete with the collection's own canonical URL. `/analytics` and
   // `/orbit` used to be listed here and now 308 to those presentations.
-  { path: '/talents', changeFrequency: 'daily', priority: 0.8 },
+  { path: '/talents', changeFrequency: 'daily', priority: 0.8, freshness: 'streams' },
+  { path: '/music', changeFrequency: 'daily', priority: 0.8, freshness: 'music' },
+  { path: '/music/songs', changeFrequency: 'daily', priority: 0.7, freshness: 'music' },
   // The tag overview. Individual tag views are NOT enumerated — that vocabulary
   // is unbounded and grows with every ingest.
-  { path: '/tags', changeFrequency: 'daily', priority: 0.7 },
+  { path: '/tags', changeFrequency: 'daily', priority: 0.6, freshness: 'streams' },
   // One page per branch. A closed vocabulary of three, so these are enumerable
   // here rather than derived — unlike tags, whose vocabulary is unbounded and
   // therefore deliberately absent from the sitemap.
@@ -43,12 +57,9 @@ const STATIC_PAGES: readonly PageDef[] = [
     path: `/branches/${BRANCH_PARAM[branch]}`,
     changeFrequency: 'weekly' as ChangeFrequency,
     priority: 0.5,
+    freshness: 'streams' as Freshness,
   })),
 ];
-
-/** Per-talent detail page defaults. */
-const TALENT_CHANGE_FREQUENCY: ChangeFrequency = 'weekly';
-const TALENT_PRIORITY = 0.6;
 
 /** The hreflang map for one path: every locale plus an `x-default`. */
 function languagesFor(base: string, path: string): Record<string, string> {
@@ -63,28 +74,62 @@ export interface SitemapInput {
   siteUrl: string;
   /** Talent ids (kebab-case handles) → `/talents/<id>` pages. */
   talentIds: readonly string[];
-  /** Optional `lastModified` applied to every entry. */
-  lastModified?: string | Date;
+  /** Talents on at least one music video → their `/talents/<id>/music` page. */
+  talentMusicIds?: readonly string[];
+  /** Every song with a page, most covered first → `/music/songs/<key>`. */
+  songKeys?: readonly string[];
+  /** When the talent and tag pages last changed: the newest imported video. */
+  streamsUpdatedAt?: string | null;
+  /** When the music pages last changed: the nightly song rollup. */
+  musicUpdatedAt?: string | null;
 }
 
 export function buildSitemapEntries({
   siteUrl,
   talentIds,
-  lastModified,
+  talentMusicIds = [],
+  songKeys = [],
+  streamsUpdatedAt = null,
+  musicUpdatedAt = null,
 }: SitemapInput): MetadataRoute.Sitemap {
   const base = siteUrl.replace(/\/+$/, '');
+  const encode = encodeURIComponent;
   const pages: PageDef[] = [
     ...STATIC_PAGES,
     ...talentIds.map((id) => ({
-      path: `/talents/${id}`,
-      changeFrequency: TALENT_CHANGE_FREQUENCY,
-      priority: TALENT_PRIORITY,
+      path: `/talents/${encode(id)}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+      freshness: 'streams' as const,
+    })),
+    ...talentMusicIds.map((id) => ({
+      path: `/talents/${encode(id)}/music`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.5,
+      freshness: 'music' as const,
     })),
   ];
+  // Songs go last and are the ones cut if the file would be too long: the most
+  // covered come first, so the cut drops the songs one talent has sung. With about
+  // 3,000 songs today, that is far away.
+  const room = Math.max(0, Math.floor(MAX_SITEMAP_URLS / LOCALES.length) - pages.length);
+  for (const key of songKeys.slice(0, room)) {
+    pages.push({
+      path: `/music/songs/${encode(key)}`,
+      changeFrequency: 'weekly',
+      priority: 0.5,
+      freshness: 'music',
+    });
+  }
 
+  const updatedAt: Record<Freshness, string | null> = {
+    streams: streamsUpdatedAt,
+    music: musicUpdatedAt,
+  };
   const entries: MetadataRoute.Sitemap = [];
   for (const page of pages) {
     const languages = languagesFor(base, page.path);
+    const lastModified = updatedAt[page.freshness];
     for (const locale of LOCALES) {
       entries.push({
         url: `${base}/${locale}${page.path}`,
