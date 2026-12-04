@@ -155,3 +155,31 @@ export function monthTicks(weeks: readonly WeeklyViewGain[]): MonthTick[] {
   if (ticks.length > 1 && ticks[1].index - ticks[0].index < 2) ticks.shift();
   return ticks;
 }
+
+/**
+ * The first UTC day in the chart with a known total (`YYYY-MM-DD`), or `null` with
+ * none (#427). Only the chart's window: an earlier reading may be outside it, so this
+ * is never "when recording began".
+ */
+export function firstReadingDay(points: readonly GrowthPoint[]): string | null {
+  let first: string | null = null;
+  for (const point of points) {
+    if (point.views === null) continue;
+    if (first === null || point.date < first) first = point.date;
+  }
+  return first;
+}
+
+/**
+ * The moment to date a chart day by, in Japan time (#427). A day is a UTC bucket;
+ * when `capturedAt` (the latest reading, full precision) falls on that UTC day, it is
+ * the reading itself, so its Japan date is the one to show — the same as the page's
+ * 「再生数は…に更新」. Otherwise the start of the UTC day.
+ */
+export function readingInstant(day: string, capturedAt: string | null | undefined): string {
+  if (capturedAt && Number.isFinite(Date.parse(capturedAt))) {
+    const iso = new Date(capturedAt).toISOString();
+    if (iso.slice(0, 10) === day) return iso;
+  }
+  return `${day}T00:00:00.000Z`;
+}

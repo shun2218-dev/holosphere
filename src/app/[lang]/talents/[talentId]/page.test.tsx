@@ -4,9 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import type { TalentMilestone } from '@/db/mappers';
+import type { GrowthPoint } from '@/domain/talent/growth';
 import type { MomentVideo } from '@/domain/talent/moments';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import type { Stream } from '@/domain/types';
+import type { MusicVideo } from '@/domain/video/music';
 
 import TalentPage from './page';
 
@@ -20,6 +22,14 @@ const data = vi.hoisted(() => ({
   momentVideos: [] as MomentVideo[],
   /** When the sweep last measured their videos; null for a rollup written before #393. */
   measuredAt: null as string | null,
+  /** Their karaoke streams outside the music slice (#427). */
+  karaoke: [] as MusicVideo[],
+  /** Their videos in the music slice (`getTalentMusic` picks from these). */
+  music: [] as MusicVideo[],
+  /** The growth rollup's points. */
+  points: [] as GrowthPoint[],
+  /** The rollup's latest reading. */
+  latestCapturedAt: '2026-12-02T03:00:00Z',
 }));
 
 // No videos unless a test adds some: only the top of the page and the empty state.
@@ -33,13 +43,19 @@ vi.mock('@/db/queries', async () => {
         ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: null }
         : null;
     },
-    getTalentMusic: async () => ({ art: [], top: [], originals: [], songsFilter: null }),
+    // The real picking, over the videos a test gives.
+    getTalentMusic: async (talentId: string) => {
+      const { buildMusicHighlights } = await import('@/domain/talent/music-highlights');
+      return { ...buildMusicHighlights(data.music, talentId), art: [], statsSince: null };
+    },
+    getTalentKaraokeVideos: async () => data.karaoke,
     getTalentRecentStreams: async () => [],
     // No growth points yet, but a metrics sweep has run.
     getTalentGrowth: async () => ({
       ...mappers.toTalentGrowth(null),
-      latestCapturedAt: '2026-12-02T03:00:00Z',
+      latestCapturedAt: data.latestCapturedAt,
       measuredAt: data.measuredAt,
+      points: data.points,
     }),
     getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
     getTalentReplay: async () => mappers.toTalentReplay(null),
@@ -62,6 +78,10 @@ afterEach(() => {
   data.milestones = [];
   data.momentVideos = [];
   data.measuredAt = null;
+  data.karaoke = [];
+  data.music = [];
+  data.points = [];
+  data.latestCapturedAt = '2026-12-02T03:00:00Z';
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -103,8 +123,8 @@ it.each([
 });
 
 it.each([
-  ['ja', 'achichi-mela', 'アソビ★まわり隊！<br/>2026年9月24日デビュー'],
-  ['en', 'hyakuto-kyoko', 'ASOBI★MAWARI-TAI!<br/>Debuted September 25, 2026'],
+  ['ja', 'achichi-mela', 'アソビ★まわり隊！</a><br/>2026年9月24日デビュー'],
+  ['en', 'hyakuto-kyoko', 'ASOBI★MAWARI-TAI!</a><br/>Debuted September 25, 2026'],
 ])("/%s/talents/%s works without videos, with the unit's name in that language", async (lang, id, facts) => {
   expect(await htmlOf(lang, id)).toContain(facts);
 });
@@ -355,4 +375,181 @@ it.each([
 
 it('checks a known id without waiting for the rest of the page', async () => {
   await expect(pageFor('pekora')).resolves.toBeTruthy();
+});
+
+/** A stream of her own, so she gets the normal page. */
+const melaStream: Stream = {
+  id: 'm1',
+  title: 'PEAK',
+  hostId: 'achichi-mela',
+  participantIds: ['achichi-mela'],
+  startedAt: '2026-11-30T12:00:00Z',
+  durationMin: 150,
+  kind: 'solo',
+  tags: ['PEAK'],
+};
+
+const karaokeStream = (id: string, durationMin = 121): MusicVideo => ({
+  id,
+  title: '楽曲オタクのボカロ＆アニソン歌枠なのじゃ！【ホロライブ/熱千めら】',
+  hostId: 'achichi-mela',
+  participantIds: ['achichi-mela'],
+  startedAt: '2026-11-30T11:00:00Z',
+  durationMin,
+  kind: 'solo',
+  tags: ['singing_stream'],
+  viewCount: 338_000,
+  likeCount: null,
+  commentCount: null,
+});
+
+it('takes someone who only sings in karaoke streams to them, on the page (#427)', async () => {
+  data.streams = [melaStream];
+  // A karaoke Short isn't counted: it is on the music page's Shorts.
+  data.karaoke = [karaokeStream('k1'), karaokeStream('k2'), karaokeStream('short', 1)];
+  const html = await htmlOf('ja', 'achichi-mela');
+
+  expect(html).toMatch(/data-testid="talent-songs-link"[^>]*href="#songs">歌枠を見る（2本）</);
+  expect(html).toContain('<section id="songs" aria-labelledby="karaoke-heading"');
+  expect(html).toContain('>歌ってみた・オリジナル曲はまだありません。いまは歌枠で歌っています。<');
+  expect(html).toContain('data-testid="talent-karaoke-k1"');
+  expect(html).toContain('>歌枠・11月30日・2時間1分・33.8万回<');
+  // A new tab, said like the hero's YouTube link.
+  expect(html).toContain('<span class="sr-only">（新しいタブで開きます）</span></a>');
+  expect(html).not.toContain('data-testid="talent-karaoke-short"');
+});
+
+it('shows 4 karaoke streams and links all of them on the music page (#427)', async () => {
+  data.streams = [melaStream];
+  data.karaoke = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'].map((id) => karaokeStream(id));
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('>歌枠を見る（6本）<');
+  expect(html).not.toContain('data-testid="talent-karaoke-k5"');
+  expect(html).toMatch(
+    /data-testid="talent-karaoke-all"[^>]*href="\/ja\/talents\/achichi-mela\/music\?tab=karaoke">歌枠をすべて見る（6本）</,
+  );
+});
+
+it('keeps the dash, with no promise, for someone with no videos of their own (#427)', async () => {
+  data.streams = [
+    {
+      id: 'v2',
+      title: 'Collab',
+      hostId: 'hyakuto-kyoko',
+      participantIds: ['hyakuto-kyoko', 'achichi-mela'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 60,
+      kind: 'collab',
+      tags: [],
+    },
+  ];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).not.toContain('>集計中<');
+  expect(html).not.toContain('data-testid="talent-stats-note"');
+});
+
+it('says when the songs are only Shorts, opening their Shorts tab (#427)', async () => {
+  data.streams = [melaStream];
+  data.music = [{ ...karaokeStream('cover-short', 1), tags: ['cover'] }];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toMatch(
+    /data-testid="talent-songs-link"[^>]*href="\/ja\/talents\/achichi-mela\/music\?tab=shorts">歌った曲を見る（Shorts）</,
+  );
+  // No song to list: no 歌 section.
+  expect(html).not.toContain('id="songs"');
+});
+
+it('counts a karaoke Short as a sung Short, so it still gets a way in (#427)', async () => {
+  data.streams = [melaStream];
+  data.karaoke = [karaokeStream('karaoke-short', 1)];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toMatch(
+    /data-testid="talent-songs-link"[^>]*href="\/ja\/talents\/achichi-mela\/music\?tab=shorts">歌った曲を見る（Shorts）</,
+  );
+});
+
+it('treats a long cover as karaoke, as the music page does (#427)', async () => {
+  data.streams = [melaStream];
+  // 90 minutes, tagged a cover: on the music page's 歌枠 tab, not its songs.
+  data.music = [{ ...karaokeStream('long-cover', 90), tags: ['cover'] }];
+  data.karaoke = [karaokeStream('k1')];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toMatch(/data-testid="talent-songs-link"[^>]*href="#songs">歌枠を見る（2本）</);
+  expect(html).toContain('data-testid="talent-karaoke-long-cover"');
+  expect(html).toContain('data-testid="talent-karaoke-k1"');
+  expect(html).toMatch(/data-testid="talent-karaoke-all"[^>]*>歌枠をすべて見る（2本）</);
+});
+
+it('says 集計中 and which day the chart has, in Japan time, instead of a dash (#427)', async () => {
+  data.streams = [melaStream];
+  // The only reading, 03:00 UTC on 2 December: 12:00 on 2 December in Japan.
+  data.points = [
+    { date: '2026-12-02', views: 3_000_000, likes: null, comments: null, viewVelocity: null },
+  ];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('>集計中<');
+  expect(html).not.toMatch(/<dd[^>]*>—</);
+  // Under the numbers, on a PC and on a phone.
+  expect(html).toContain(
+    'data-testid="talent-stats-note" class="-mt-3 text-muted text-xs leading-[1.8]">いま見られる再生数は2026年12月2日の分だけです。2日分の再生数がそろうと、増えた数を出します。<',
+  );
+  expect(html).toContain('data-testid="talent-stat-row-note"');
+  const views = streamedInto(html, 'views');
+  expect(views).toContain('>まだ増え方を出せません<');
+  expect(views).toContain(
+    '>増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は2026年12月2日の分だけなので、2日分そろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。<',
+  );
+});
+
+it('dates the chart day by the reading in Japan time, like the update date (#427)', async () => {
+  data.streams = [melaStream];
+  // Read at 16:00 UTC on 4 December: already 5 December in Japan.
+  data.points = [
+    { date: '2026-12-04', views: 3_000_000, likes: null, comments: null, viewVelocity: null },
+  ];
+  data.latestCapturedAt = '2026-12-04T16:00:00Z';
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('いま見られる再生数は2026年12月5日の分だけです。');
+  expect(html).toContain('再生数は2026年12月5日に更新');
+});
+
+it('says only what is needed, not that nothing is recorded, when the chart is empty (#427)', async () => {
+  data.streams = [melaStream];
+  const html = await htmlOf('ja', 'achichi-mela');
+  // The sweep has measured them (the update date shows), but the chart has no day yet.
+  expect(html).toContain('再生数は2026年12月2日に更新');
+  expect(html).toContain('>2日分の再生数がそろうと、増えた数を出します。<');
+  expect(streamedInto(html, 'views')).toContain(
+    '>増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。<',
+  );
+  expect(html).not.toContain('記録していません');
+});
+
+it("lists a new talent's unit, and links the unit to all of it (#427)", async () => {
+  data.streams = [melaStream];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toMatch(
+    /data-testid="talent-unit-link"[^>]*href="\/ja\/talents\?group=asobimawaritai">アソビ★まわり隊！</,
+  );
+  for (const layout of ['list', 'grid']) {
+    expect(html).toContain(`data-testid="talent-unit-mates-${layout}"`);
+    expect(html).toMatch(
+      new RegExp(
+        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai">JP アソビ★まわり隊！の4人を一覧で<`,
+      ),
+    );
+  }
+  expect(html).toContain('>JP アソビ★まわり隊！のほかの3人<');
+  for (const mate of ['sorashina-sopia', 'suzuna-tsuzuri', 'hyakuto-kyoko']) {
+    expect(html).toContain(`data-testid="talent-unit-mate-${mate}"`);
+  }
+  expect(html).not.toContain('data-testid="talent-unit-mate-achichi-mela"');
+  expect(html).toContain('>2026年9月25日デビュー<');
+});
+
+it('links the generation, but lists nobody, for someone who debuted years ago (#427)', async () => {
+  data.streams = [suiseiStream];
+  const html = await htmlOf('ja', 'hoshimachi-suisei');
+  expect(html).toMatch(/data-testid="talent-unit-link"[^>]*href="\/ja\/talents\?group=gen0"/);
+  expect(html).not.toContain('data-testid="talent-unit-mates-');
 });

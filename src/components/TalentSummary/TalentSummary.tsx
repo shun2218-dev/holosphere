@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { talentNameColor } from '@/domain/talent/talent-theme';
@@ -32,6 +32,11 @@ export interface TalentSummaryProps {
   stats: readonly TalentStat[];
   /** Names the list of numbers for screen readers. */
   statsLabel: string;
+  /**
+   * Under the numbers, why one shows 「集計中」 (#427): since when their views have
+   * been recorded. Null otherwise.
+   */
+  statsNote?: string | null;
   /** At most five, most shared first. */
   collaborators: readonly SummaryCollaborator[];
   collaboratorsHeading: string;
@@ -39,6 +44,8 @@ export interface TalentSummaryProps {
   note: readonly string[];
   /** 「まとめ」 */
   label: string;
+  /** After who they stream with: the rest of a new talent's unit (#427). */
+  children?: ReactNode;
 }
 
 /**
@@ -52,10 +59,12 @@ export function TalentSummary({
   picture,
   stats,
   statsLabel,
+  statsNote = null,
   collaborators,
   collaboratorsHeading,
   note,
   label,
+  children,
 }: TalentSummaryProps) {
   return (
     <aside aria-label={label} data-testid="talent-summary" className="flex flex-col gap-7">
@@ -76,6 +85,11 @@ export function TalentSummary({
           </div>
         ))}
       </dl>
+      {statsNote ? (
+        <p data-testid="talent-stats-note" className="-mt-3 text-muted text-xs leading-[1.8]">
+          {statsNote}
+        </p>
+      ) : null}
       {collaborators.length > 0 ? (
         <div>
           <p className="mb-2.5 text-[13px] text-muted">{collaboratorsHeading}</p>
@@ -101,6 +115,7 @@ export function TalentSummary({
           </ul>
         </div>
       ) : null}
+      {children}
       {note.length > 0 ? (
         <p data-testid="talent-data-note" className="text-muted text-xs leading-[1.8]">
           {note.map((line, index) => (
@@ -119,11 +134,13 @@ export interface TalentStatRowProps {
   /** Three short ones. */
   stats: readonly TalentStat[];
   label: string;
+  /** Under the row: why a number shows 「集計中」 (#427). */
+  note?: string | null;
 }
 
 /** The numbers in a row of three, under the hero on a phone. */
-export function TalentStatRow({ stats, label }: TalentStatRowProps) {
-  return (
+export function TalentStatRow({ stats, label, note = null }: TalentStatRowProps) {
+  const row = (
     <dl aria-label={label} data-testid="talent-stat-row" className="grid grid-cols-3 gap-2">
       {stats.map((stat) => (
         <div key={stat.label} className="flex min-w-0 flex-col-reverse justify-end">
@@ -135,5 +152,14 @@ export function TalentStatRow({ stats, label }: TalentStatRowProps) {
         </div>
       ))}
     </dl>
+  );
+  if (!note) return row;
+  return (
+    <div>
+      {row}
+      <p data-testid="talent-stat-row-note" className="mt-2 text-muted text-xs leading-[1.8]">
+        {note}
+      </p>
+    </div>
   );
 }

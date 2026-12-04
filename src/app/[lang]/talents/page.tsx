@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
-import type { TalentCardProps } from '@/components/TalentCard/TalentCard';
+import { TalentCard, type TalentCardProps } from '@/components/TalentCard/TalentCard';
 import { TalentDirectoryFilters } from '@/components/TalentDirectoryFilters/TalentDirectoryFilters';
+import { TalentGroupHeader } from '@/components/TalentGroupHeader/TalentGroupHeader';
 import {
   TALENT_GRID,
   TALENT_GUTTER,
@@ -18,6 +19,7 @@ import { getTalents } from '@/db/queries';
 import {
   branchCounts,
   filterTalents,
+  groupDebutSpan,
   groupTalentsIntoSections,
 } from '@/domain/talent/talent-directory';
 import { parseTalentSearchParams, talentPath, talentsHref } from '@/domain/talent/talent-url';
@@ -27,7 +29,7 @@ import {
   type TalentView,
   talentViewHref,
 } from '@/domain/talent/talent-view';
-import { BRANCH_LABELS, type Talent } from '@/domain/types';
+import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -296,18 +298,61 @@ async function TalentDirectory({
     eager: eagerIds.has(talent.id),
   });
 
+  // `?group=` (#427): the unit's own heading instead of the search and the tabs.
+  const group = filter.group;
+  const members = sections.branches.flatMap((section) => section.talents);
+  // Everyone the group's page shows, graduated or not: what its counts say (#427).
+  const groupAll = [...members, ...sections.ended];
+  const groupHeader = group ? (
+    <TalentGroupHeader
+      // With the branch, so 「JP 3期生」 and 「ID 3期生」 can't be confused (#431).
+      heading={affiliationLabel(group, locale)}
+      // Nobody in it: no line to say.
+      summary={
+        groupAll.length === 0
+          ? ''
+          : fillTemplate(t.group.summary, {
+              branch: BRANCH_LABELS[GENERATION_BRANCH[group]],
+              debut: groupDebutLabel(groupAll, locale, t.group.range),
+              count: countLabel(groupAll.length),
+            })
+      }
+      clear={{
+        label:
+          groupAll.length === 0
+            ? affiliationLabel(group, locale)
+            : fillTemplate(t.group.chip, {
+                label: affiliationLabel(group, locale),
+                count: countLabel(groupAll.length),
+              }),
+        hint: t.group.clear,
+        href: talentsHref(locale),
+      }}
+      branch={{
+        label: fillTemplate(t.group.branchAll, {
+          branch: BRANCH_LABELS[GENERATION_BRANCH[group]],
+          count: countLabel(counts[GENERATION_BRANCH[group]]),
+        }),
+        href: talentsHref(locale, { branch: GENERATION_BRANCH[group] }),
+      }}
+      className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}
+    />
+  ) : null;
+
   return (
     <div className="mx-auto w-full max-w-[1280px]">
-      <TalentDirectoryFilters
-        lang={locale}
-        filter={filter}
-        counts={counts}
-        // Every tab says 0 when only the last section has results: say where they are.
-        onlyEnded={sections.branches.length === 0 ? sections.ended.length : 0}
-        labels={t.filters}
-        locale={locale}
-        className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}
-      />
+      {groupHeader ?? (
+        <TalentDirectoryFilters
+          lang={locale}
+          filter={filter}
+          counts={counts}
+          // Every tab says 0 when only the last section has results: say where they are.
+          onlyEnded={sections.branches.length === 0 ? sections.ended.length : 0}
+          labels={t.filters}
+          locale={locale}
+          className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}
+        />
+      )}
 
       {matches.length === 0 ? (
         <p className={cn(TALENT_GUTTER, 'pb-16 text-muted')} data-testid="talent-directory-empty">
@@ -316,15 +361,26 @@ async function TalentDirectory({
       ) : (
         <>
           <div className="flex flex-col gap-9 md:gap-14">
-            {sections.branches.map((group) => (
-              <TalentSection
-                key={group.branch}
-                id={`branch-${group.branch}`}
-                heading={BRANCH_LABELS[group.branch]}
-                count={countLabel(group.talents.length)}
-                cards={group.talents.map(toCard)}
-              />
-            ))}
+            {group ? (
+              // The heading above names them already.
+              <ul className={TALENT_GRID} data-testid="talent-group-members">
+                {members.map((talent) => (
+                  <li key={talent.id} className="min-w-0">
+                    <TalentCard {...toCard(talent)} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              sections.branches.map((section) => (
+                <TalentSection
+                  key={section.branch}
+                  id={`branch-${section.branch}`}
+                  heading={BRANCH_LABELS[section.branch]}
+                  count={countLabel(section.talents.length)}
+                  cards={section.talents.map(toCard)}
+                />
+              ))
+            )}
             <TalentSection
               id="ended-activities"
               heading={t.endedHeading}
@@ -345,4 +401,20 @@ async function TalentDirectory({
       )}
     </div>
   );
+}
+
+/**
+ * The month the unit's active members debuted, or the first and last month: 「2026年9月」,
+ * 「2019年12月〜2020年1月」.
+ */
+function groupDebutLabel(members: readonly Talent[], locale: Locale, range: string): string {
+  const span = groupDebutSpan(members);
+  if (!span) return '';
+  const month = (day: string) =>
+    new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+      new Date(`${day}T00:00:00Z`),
+    );
+  const from = month(span.from);
+  const to = month(span.to);
+  return from === to ? from : fillTemplate(range, { from, to });
 }

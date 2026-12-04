@@ -348,7 +348,14 @@
         "unitViews": " views",
         "unitStreams": "",
         "unitAppearances": "",
-        "unitHours": " hours"
+        "unitHours": " hours",
+        "collecting": "Collecting"
+      },
+      "viewsPending": "Only {date}'s view totals so far. Gains show once there are view totals for two days.",
+      "viewsPendingNone": "Gains show once there are view totals for two days.",
+      "mates": {
+        "heading": "The other {count} in {group}",
+        "all": "All {count} in {group}"
       },
       "collaboratorsTop": "Streams most often with",
       "collaboratorCount": "{count}×",
@@ -431,10 +438,21 @@
       "barsAriaShortWeek": "{from} to {to}: {views}",
       "noRecord": "no record",
       "noRecordNote": "Dotted weeks are weeks with readings missing, so how much they grew is unknown (they still count toward the total).",
-      "empty": "There isn't enough view history yet to show how views grew.",
+      "pendingHeading": "Not enough readings yet",
+      "pendingBody": "A gain is the difference between the view totals of two days. This chart only has {date}'s so far, so weekly bars appear here once there are two days (debuted {debut}).",
+      "pendingBodyNone": "A gain is the difference between the view totals of two days. Weekly bars appear here once there are two days (debuted {debut}).",
       "topHeading": "Most-viewed videos"
     },
     "songsLink": "See their songs",
+    "songsLinkShorts": "See their songs (Shorts)",
+    "karaokeLink": "See karaoke streams ({count})",
+    "karaoke": {
+      "heading": "Songs",
+      "lead": "No covers or original songs yet. For now, they sing in karaoke streams.",
+      "kind": "Karaoke",
+      "note": "When their first cover or original song comes out, it will show here instead.",
+      "all": "See all karaoke streams ({count})"
+    },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
     "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. View counts were fetched on or after {date}.",
@@ -546,6 +564,13 @@
       "clearAll": "Clear all filters",
       "onlyEndedOne": "No active talents match. 1 in Graduated or no longer active",
       "onlyEndedOther": "No active talents match. {count} in Graduated or no longer active"
+    },
+    "group": {
+      "summary": "hololive {branch} · debuted {debut} · {count}",
+      "range": "{from} – {to}",
+      "chip": "{label} {count}",
+      "clear": "Remove filter",
+      "branchAll": "All {count} in {branch}"
     },
     "viewSwitchAria": "Choose how to view the roster",
     "views": {

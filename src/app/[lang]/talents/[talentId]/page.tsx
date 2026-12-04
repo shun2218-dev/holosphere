@@ -12,6 +12,7 @@ import { TalentEmptyState } from '@/components/TalentEmptyState/TalentEmptyState
 import { TalentGames } from '@/components/TalentGames/TalentGames';
 import { CelebrationLocalTime } from '@/components/TalentHero/CelebrationLocalTime';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
+import { TalentKaraoke } from '@/components/TalentKaraoke/TalentKaraoke';
 import { TalentMoments } from '@/components/TalentMoments/TalentMoments';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TalentToc } from '@/components/TalentToc/TalentToc';
+import { TalentUnitMates } from '@/components/TalentUnitMates/TalentUnitMates';
 import { TalentViews } from '@/components/TalentViews/TalentViews';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
@@ -31,6 +33,7 @@ import {
   getDevotionIndex,
   getLatestStreamDate,
   getTalentGrowth,
+  getTalentKaraokeVideos,
   getTalentMilestones,
   getTalentMomentVideos,
   getTalentMusic,
@@ -50,16 +53,24 @@ import {
 import {
   formatHours,
   formatWholeCount,
+  isNewcomer,
+  songsEntry,
   type TalentSectionId,
   talentTocItems,
   viewGainStat,
+  withOutsideKaraoke,
 } from '@/domain/talent/talent-frame';
+import { talentMusicHref } from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { talentViewHref } from '@/domain/talent/talent-view';
-import { buildViewGains, type ViewGains } from '@/domain/talent/weekly-views';
+import {
+  buildViewGains,
+  firstReadingDay,
+  readingInstant,
+  type ViewGains,
+} from '@/domain/talent/weekly-views';
 import { isShorts } from '@/domain/video/music';
-import { musicHrefAt } from '@/domain/video/video-url';
 import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -226,12 +237,14 @@ async function ViewsContent({
   talentId,
   gains,
   videoCount,
+  pendingReason,
   dict,
   locale,
 }: {
   talentId: string;
   gains: ViewGains | null;
   videoCount: number;
+  pendingReason: string;
   dict: Dictionary;
   locale: Locale;
 }) {
@@ -241,6 +254,7 @@ async function ViewsContent({
       gains={gains}
       videoCount={videoCount}
       topVideos={topVideos}
+      pendingReason={pendingReason}
       locale={locale}
       labels={dict.talent.views}
     />
@@ -315,15 +329,17 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // The top of the page waits for these scoped `use cache` reads, started together:
   // the derived profile (with the yearly trends), their songs and pictures, their
   // recent videos (a picture for someone without music), the growth rollup (one
-  // small row, for the summary's numbers) and how far the import has reached.
+  // small row, for the summary's numbers), how far the import has reached and their
+  // karaoke streams (outside the music slice: someone who only sings there, #427).
   // Streaming the pictures or the numbers in later would move the page. Every other
   // board streams below. Components only get pre-aggregated props, never raw rows.
-  const [data, music, recent, growth, importedThrough] = await Promise.all([
+  const [data, music, recent, growth, importedThrough, karaokeStreams] = await Promise.all([
     getTalentPageData(talentId, locale),
     getTalentMusic(talentId),
     getTalentRecentStreams(talentId),
     getTalentGrowth(talentId),
     getLatestStreamDate(),
+    getTalentKaraokeVideos(talentId),
   ]);
   if (!data) notFound();
   const { profile, direction } = data;
@@ -334,6 +350,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       ? music.art
       : recent.slice(0, 1).map((video) => ({ videoId: video.id, vertical: isShorts(video) }));
   const hasSongLists = music.top.length > 0 || music.originals.length > 0;
+  // What they sing, counted with their music page's own tabs, karaoke streams
+  // outside the music slice included (#427).
+  const singing = withOutsideKaraoke(music, karaokeStreams);
+  const karaoke = singing.karaoke;
+  // The hero's way into their songs, worded by what there is.
+  const entry = songsEntry(singing.singing);
+  // No song yet, but karaoke streams: the 歌 section shows those.
+  const showsKaraoke = !hasSongLists && entry?.kind === 'karaoke';
   const songsNote = music.statsSince
     ? fillTemplate(t.songsNote, {
         date: new Intl.DateTimeFormat(locale, {
@@ -388,6 +412,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       href: branchPath(locale, profile.branch),
     },
     unit: affiliation.unit,
+    // The rest of their unit or generation (#427).
+    unitHref: talentsHref(locale, { group: talent.generation }),
     debut: fillTemplate(t.debuted, { date: debutDate }),
     penlight: penlight
       ? fillTemplate(t.penlight.line, {
@@ -401,12 +427,21 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     ) : null,
     // "Back" returns to the Talents directory, the parent of every talent (epic #222).
     back: { label: t.backToTalents, href: talentsHref(locale) },
-    songs: music.songsFilter
-      ? {
-          label: t.songsLink,
-          href: musicHrefAt(musicTalentPath(locale, talentId), music.songsFilter),
-        }
-      : null,
+    songs:
+      entry === null
+        ? null
+        : entry.kind === 'karaoke'
+          ? {
+              label: fillTemplate(t.karaokeLink, { count: formatWholeCount(entry.count, locale) }),
+              href: '#songs',
+            }
+          : {
+              label: entry.kind === 'shorts' ? t.songsLinkShorts : t.songsLink,
+              href: talentMusicHref(
+                musicTalentPath(locale, talentId),
+                entry.kind === 'shorts' ? { tab: 'shorts' } : {},
+              ),
+            },
     channel: talent.youtubeChannelId
       ? {
           label: f.channel,
@@ -448,7 +483,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // and no songs: what is going on and who they debuted with, instead of a page of
   // zeros (D-empty-sp). Someone who has only appeared in others' streams gets the
   // normal page, with their numbers and collaborators.
-  if (profile.hostedStreamCount === 0 && profile.guestAppearanceCount === 0 && !hasSongLists) {
+  if (
+    profile.hostedStreamCount === 0 &&
+    profile.guestAppearanceCount === 0 &&
+    !hasSongLists &&
+    entry === null
+  ) {
     const mates = roster
       .filter(
         (other) =>
@@ -487,10 +527,29 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // One source for the summary's number and the views section's headline (#386).
   const viewGains = buildViewGains(growth.points);
   const views = viewGainStat(viewGains, locale);
+  // Until there are readings on two days, 「集計中」 and why (#427): since when their
+  // views have been recorded. A talent is read only from the day the site starts
+  // tracking them, so a new one has no gain for their first day here.
+  // The chart's only day, dated in Japan time like 「再生数は…に更新」.
+  const firstReading = viewGains === null ? firstReadingDay(growth.points) : null;
+  const firstReadingDate = firstReading
+    ? dateOf(readingInstant(firstReading, growth.latestCapturedAt))
+    : null;
+  // Only their own videos are measured: someone with none has nothing to wait for.
+  const collecting = viewGains === null && profile.hostedStreamCount > 0;
+  const statsNote = !collecting
+    ? null
+    : firstReadingDate
+      ? fillTemplate(f.viewsPending, { date: firstReadingDate })
+      : f.viewsPendingNone;
+  const pendingReason = firstReadingDate
+    ? fillTemplate(t.views.pendingBody, { date: firstReadingDate, debut: debutDate })
+    : fillTemplate(t.views.pendingBodyNone, { debut: debutDate });
+  const viewsValue = collecting ? f.stats.collecting : views.value;
   const stats: TalentStat[] = [
     {
       label: fillTemplate(f.stats.viewsGained, { days: views.days }),
-      value: views.value,
+      value: viewsValue,
       unit: viewGains === null ? '' : `${views.unit}${f.stats.unitViews}`,
     },
     {
@@ -512,7 +571,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const phoneStats: TalentStat[] = [
     {
       label: fillTemplate(f.stats.viewsGainedShort, { days: views.days }),
-      value: views.value,
+      value: viewsValue,
       unit: views.unit,
     },
     { ...stats[1], label: f.stats.hostedShort },
@@ -521,7 +580,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   const toc = talentTocItems(
     {
-      songs: hasSongLists,
+      songs: hasSongLists || showsKaraoke,
       // The views section has its own empty state until the rollup has points.
       views: profile.hostedStreamCount > 0,
       moments: profile.hostedStreamCount > 0,
@@ -534,13 +593,59 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   );
   const shows = new Set(toc.map((item) => item.id));
 
+  // Someone who debuted within the year: the others in their unit or generation, and
+  // the way to all of them on `/talents` (#427). Roster order; nobody who has left.
+  const unitMembers = isNewcomer(talent.debutDate, today)
+    ? roster.filter((other) => other.generation === talent.generation && !ENDED_IDS.has(other.id))
+    : [];
+  // A date without a time: read it as UTC, so it never moves by a day.
+  const debutDay = (date: string, withYear: boolean) =>
+    new Intl.DateTimeFormat(locale, {
+      ...(withYear ? { year: 'numeric' } : {}),
+      month: withYear ? 'long' : 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(date));
+  const unitMates = unitMembers
+    .filter((other) => other.id !== talentId)
+    .map((other) => ({
+      id: other.id,
+      name: localizedTalentName(other, locale),
+      color: other.color,
+      href: talentPath(locale, other.id),
+      picture: PICTURES.get(other.id),
+      debut: fillTemplate(t.debuted, { date: debutDay(other.debutDate, true) }),
+      debutShort: fillTemplate(t.debuted, { date: debutDay(other.debutDate, false) }),
+    }));
+  const countPeople = (count: number) =>
+    count === 1
+      ? dict.talents.countOne
+      : fillTemplate(dict.talents.countOther, { count: formatWholeCount(count, locale) });
+  const matesProps = {
+    heading: fillTemplate(f.mates.heading, {
+      group: generation,
+      count: countPeople(unitMates.length),
+    }),
+    mates: unitMates,
+    all: {
+      label: fillTemplate(f.mates.all, {
+        group: generation,
+        count: countPeople(unitMembers.length),
+      }),
+      href: talentsHref(locale, { group: talent.generation }),
+    },
+  };
+
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
         {structuredData}
         {art[0] ? <Backdrop art={[art[0]]} tone="faint" /> : null}
 
-        <TalentHero {...hero} stats={<TalentStatRow stats={phoneStats} label={t.statsAria} />} />
+        <TalentHero
+          {...hero}
+          stats={<TalentStatRow stats={phoneStats} label={t.statsAria} note={statsNote} />}
+        />
 
         <TalentToc items={toc} label={f.toc.aria} />
         {/* A shared `…#moments` link: the sections stream in after the browser has
@@ -555,6 +660,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               picture={picture}
               stats={stats}
               statsLabel={t.statsAria}
+              statsNote={statsNote}
               collaborators={profile.collaborators.slice(0, 5).map((c) => ({
                 id: c.talentId,
                 name: c.name,
@@ -568,11 +674,32 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               collaboratorsHeading={f.collaboratorsTop}
               note={note}
               label={f.summaryAria}
-            />
+            >
+              <TalentUnitMates {...matesProps} layout="list" headingId="unit-mates-list" />
+            </TalentSummary>
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-16 lg:gap-20">
-            {shows.has('songs') ? (
+            {shows.has('songs') && showsKaraoke ? (
+              // No song yet: the karaoke streams they sing in (#427).
+              <PageSection id="songs" labelledBy="karaoke-heading">
+                <TalentKaraoke
+                  videos={karaoke}
+                  newTab={f.newTab}
+                  all={{
+                    label: fillTemplate(t.karaoke.all, {
+                      count: formatWholeCount(singing.singing.karaoke, locale),
+                    }),
+                    href: talentMusicHref(musicTalentPath(locale, talentId), { tab: 'karaoke' }),
+                  }}
+                  headingId="karaoke-heading"
+                  locale={locale}
+                  labels={t.karaoke}
+                  viewsLabel={t.views.count}
+                />
+              </PageSection>
+            ) : null}
+            {shows.has('songs') && !showsKaraoke ? (
               // Both lists are headed; the first one shown names the section.
               <PageSection
                 id="songs"
@@ -612,11 +739,20 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                     talentId={talentId}
                     gains={viewGains}
                     videoCount={growth.videoCount}
+                    pendingReason={pendingReason}
                     dict={dict}
                     locale={locale}
                   />
                 </Suspense>
               </PageSection>
+            ) : null}
+
+            {/* On a phone, the rest of a new talent's unit comes after the views (#427);
+              on a PC it is in the summary. */}
+            {unitMates.length > 0 ? (
+              <div className="lg:hidden">
+                <TalentUnitMates {...matesProps} layout="grid" headingId="unit-mates-grid" />
+              </div>
             ) : null}
 
             {/* 盛り上がった動画 (#387): comment spikes and records in one list, streamed. */}
