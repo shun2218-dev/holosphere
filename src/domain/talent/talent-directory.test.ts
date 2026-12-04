@@ -191,10 +191,11 @@ describe('groupTalentsIntoSections', () => {
       { q: 'a' },
       { q: 'クロヱ' },
     ])('shows as many people as each filter and the last section count, for %o', (filter) => {
-      const counts = branchCounts(TALENTS, filter);
+      const counts = branchCounts(TALENTS, endedIds, filter);
       for (const branch of BRANCHES) {
         const people = shown(filterTalents(TALENTS, { ...filter, branch }));
-        expect(people).toHaveLength(counts[branch]);
+        // The chip counts the people in the branch's own section, not the last one (#429).
+        expect(people.filter((t) => !endedIds.has(t.id))).toHaveLength(counts[branch]);
         expect(people.filter((t) => branchOf(t) !== branch)).toEqual([]);
         // The last section's own number, which would be 0 with everyone in a branch.
         const { ended } = groupTalentsIntoSections(
@@ -210,15 +211,29 @@ describe('groupTalentsIntoSections', () => {
 
 describe('branchCounts', () => {
   it('counts every branch when unfiltered', () => {
-    expect(branchCounts(ROSTER)).toEqual({ JP: 4, EN: 1, ID: 1 });
+    expect(branchCounts(ROSTER, new Set())).toEqual({ JP: 4, EN: 1, ID: 1 });
   });
 
   it('applies the query but ignores the branch, so each chip shows its own yield', () => {
-    expect(branchCounts(ROSTER, { q: 'peko', branch: 'EN' })).toEqual({
+    expect(branchCounts(ROSTER, new Set(), { q: 'peko', branch: 'EN' })).toEqual({
       JP: 1,
       EN: 0,
       ID: 0,
     });
+  });
+});
+
+describe('branchCounts: active people only (#429)', () => {
+  it('leaves out people who graduated or ended their activities', () => {
+    expect(branchCounts(ROSTER, new Set(['sora', 'kronii']))).toEqual({ JP: 3, EN: 0, ID: 1 });
+  });
+
+  it('with the real roster, says the number in each section heading', () => {
+    const endedIds = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
+    const counts = branchCounts(TALENTS, endedIds);
+    const { branches } = groupTalentsIntoSections(TALENTS, endedIds, ROSTER_ORDER);
+    for (const group of branches) expect(counts[group.branch]).toBe(group.talents.length);
+    expect(counts).toEqual({ JP: 43, EN: 15, ID: 9 });
   });
 });
 

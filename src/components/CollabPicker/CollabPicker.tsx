@@ -189,6 +189,10 @@ export function CollabPicker({
       >
         {([null, ...BRANCHES] as const).map((option) => {
           const active = option === branch;
+          // Everyone in the list, unlike `/talents`, whose tabs count only active
+          // people (#429). Here the list itself includes people who graduated:
+          // their past collabs are on the map. So each tab says how many avatars
+          // choosing it shows, and leaving them out would make the two disagree.
           const count = option ? named.filter((t) => t.branch === option).length : named.length;
           return (
             <button

@@ -6,7 +6,6 @@ import { expect, type Page, test } from '@playwright/test';
 import { ENDED_ACTIVITIES } from '../src/data/ended-activities';
 import { HOLOLIVE_DATASET } from '../src/data/hololive';
 import { TALENT_PICTURES } from '../src/data/talent-pictures';
-import { GENERATION_BRANCH } from '../src/domain/types';
 import { normalizeForSearch } from '../src/domain/video/music';
 
 /**
@@ -80,8 +79,10 @@ test.describe('Talents directory', () => {
     await expect(page.getByTestId('talent-branch-all')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('talent-directory-note')).toBeVisible();
 
-    // One card each: "All" counts the same people as the list.
-    const cards = page.getByTestId(/^talent-card-/);
+    // "All" counts the active people: everyone outside the last section (#429).
+    const cards = page
+      .locator('main section:not(:has(#ended-activities))')
+      .getByTestId(/^talent-card-/);
     await expect(page.getByTestId('talent-branch-all')).toHaveText(`All ${await cards.count()}`);
 
     // Only the first two rows load early, straight from YouTube.
@@ -205,16 +206,12 @@ test.describe('Talents directory', () => {
  * Only with `CI` set, someone on the list must be there. CI seeds everyone, so
  * otherwise the page has lost them. Elsewhere, the database may have none of them.
  */
-test.describe('Talents directory: graduated or ended activities', () => {
+test.describe('Talents directory: graduated or no longer active', () => {
   // Each test opens three or four whole lists, which is slow on a busy computer.
   test.describe.configure({ timeout: 60_000 });
 
   const ENDED = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
   const BRANCHES = ['JP', 'EN', 'ID'];
-  /** Everyone on the list is in this roster (unit-tested). */
-  const BRANCH_OF = new Map<string, string>(
-    HOLOLIVE_DATASET.talents.map(({ id, generation }) => [id, GENERATION_BRANCH[generation]]),
-  );
   const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or no longer active' };
   type Lang = keyof typeof HEADINGS;
 
@@ -265,7 +262,9 @@ test.describe('Talents directory: graduated or ended activities', () => {
     }
     const shown = sections.flatMap(({ ids }) => ids);
     expect(new Set(shown).size).toBe(shown.length);
-    expect(await filterCount(page, filter)).toBe(shown.length);
+    // The filter counts the active people, as the branch headings do (#429).
+    const active = sections.filter(({ heading }) => heading !== HEADINGS[lang]);
+    expect(await filterCount(page, filter)).toBe(active.flatMap(({ ids }) => ids).length);
 
     // Every heading, its number and every card.
     const parts = page
@@ -320,7 +319,7 @@ test.describe('Talents directory: graduated or ended activities', () => {
       for (const branch of BRANCHES) {
         await open(page, `/${lang}/talents?branch=${branch.toLowerCase()}`);
         const filtered = await checkedSections(page, lang, branch);
-        expect(filtered.flatMap(({ ids }) => ids)).toHaveLength(counts.get(branch) ?? -1);
+        expect(idsIn(filtered, branch)).toHaveLength(counts.get(branch) ?? -1);
         expect(filtered.map(({ heading }) => heading)).toEqual(
           [branch, HEADINGS[lang]].filter((heading) => idsIn(filtered, heading).length > 0),
         );
@@ -363,11 +362,18 @@ test.describe('Talents directory: graduated or ended activities', () => {
       const sections = await checkedSections(page, lang, 'all');
       expect(sections.map(({ heading }) => heading)).toEqual([HEADINGS[lang]]);
       expect([...sections[0].ids].sort()).toEqual([...expected].sort());
+      // The tabs count active talents only, so all say 0, and a note says where the
+      // results are (#429).
       for (const branch of BRANCHES) {
-        expect(await filterCount(page, branch), branch).toBe(
-          expected.filter((match) => BRANCH_OF.get(match) === branch).length,
-        );
+        expect(await filterCount(page, branch), branch).toBe(0);
       }
+      await expect(page.getByTestId('talent-only-ended')).toContainText(
+        expected.length === 1
+          ? { ja: '卒業・活動終了に1人', en: '1 in Graduated or no longer active' }[lang]
+          : { ja: `卒業・活動終了に${expected.length}人`, en: `${expected.length} in Graduated` }[
+              lang
+            ],
+      );
       await expect(page.getByTestId('talent-directory-empty')).toHaveCount(0);
       // The first rows load early, even in the last section.
       if (TALENT_PICTURES.some((picture) => picture.talentId === id)) {
