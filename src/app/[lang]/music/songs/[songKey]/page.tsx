@@ -157,7 +157,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: hub.displayName,
     description: songDescription(dict, hub, locale),
     image: { url: ogImage, alt: fullTitle(hub.displayName) },
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

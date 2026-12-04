@@ -58,7 +58,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: `/branches/${BRANCH_PARAM[branch]}`,
     title: `hololive ${label}`,
     description: fillTemplate(dict.branch.intro, { branch: label }),
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

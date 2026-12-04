@@ -9,6 +9,7 @@ import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildSiteJsonLd } from '@/seo/json-ld';
+import { defaultOgImage, defaultTwitterImage } from '@/seo/share-image';
 import { getSiteUrl, SITE_NAME, TITLE_TEMPLATE } from '@/site';
 
 import '../globals.css';
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   const ogLocale = lang === 'ja' ? 'ja_JP' : 'en_US';
   const alternateLocale = lang === 'ja' ? 'en_US' : 'ja_JP';
   return {
-    // Resolve relative metadata URLs (the file-based OG/Twitter cards, the
+    // Resolve relative metadata URLs (the default OG/Twitter cards, the
     // per-talent milestone image) against the absolute site origin so crawlers
     // fetch them correctly.
     metadataBase: new URL(getSiteUrl()),
@@ -83,16 +84,18 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
     appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: 'black-translucent' },
     // Brand-level OG/Twitter fields only, with no `og:url`: every page sets its own
     // cards through `pageMetadata` (`src/seo/page-metadata.ts`). This block, with the
-    // file-based `opengraph-image`/`twitter-image` cards, is left for pages that set
-    // none, such as the not-found page.
+    // site's default card, is left for pages that set none, such as the not-found
+    // page. The card's `alt` is in the page's language, like every other page's (#439).
     openGraph: {
       type: 'website',
       siteName: SITE_NAME,
       locale: ogLocale,
       alternateLocale,
+      images: [defaultOgImage(lang)],
     },
     twitter: {
       card: 'summary_large_image',
+      images: [defaultTwitterImage(lang)],
     },
   };
 }

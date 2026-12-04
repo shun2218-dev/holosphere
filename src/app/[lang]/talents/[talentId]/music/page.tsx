@@ -105,7 +105,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       kindCounts(talentMusicOf(catalog.videos, talentId)),
       locale,
     ),
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

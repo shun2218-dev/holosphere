@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
       beforeFiles: [],
       // Runs after real files and static routes (including the API), but before
       // `[lang]` can match. A first segment that is not a locale (`/apix`,
-      // `/api/tags`, `/favicon.ico`) goes to the default locale's 404 page. If it reached
+      // `/api/tags`, `/favicon.ico/foo`) goes to the default locale's 404 page. If it reached
       // `[lang]/layout.tsx`, the layout's `notFound()` would be a 500: with
       // Cache Components, Next renders `[lang]/not-found.tsx` inside that same
       // layout, which throws again (#316).

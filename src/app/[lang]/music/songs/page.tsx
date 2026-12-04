@@ -33,7 +33,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: '/music/songs',
     title: dict.songs.title,
     description: dict.songs.intro,
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

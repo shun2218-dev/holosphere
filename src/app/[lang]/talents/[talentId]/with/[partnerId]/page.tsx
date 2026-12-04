@@ -85,7 +85,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ),
     title: fillTemplate(dict.meta.talentPairTitle, names),
     description: fillTemplate(dict.meta.talentPairDescription, names),
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

@@ -78,7 +78,6 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     locale,
     path: '/talents',
     ...byView[view],
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 
