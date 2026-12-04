@@ -123,10 +123,10 @@ async function BranchContent({ params }: PageProps) {
       ? dict.talents.countOne
       : fillTemplate(dict.talents.countOther, { count: number.format(view.ended.length) });
 
-  const stats: { label: string; value: string }[] = [
-    { label: t.statMembers, value: number.format(view.members.length) },
-    { label: t.statStreams, value: number.format(view.streamCount) },
-    { label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
+  const stats: { id: string; label: string; value: string }[] = [
+    { id: 'members', label: t.statMembers, value: number.format(view.members.length) },
+    { id: 'streams', label: t.statStreams, value: number.format(view.streamCount) },
+    { id: 'airtime', label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
   ];
 
   return (
@@ -149,7 +149,12 @@ async function BranchContent({ params }: PageProps) {
             {stats.map((stat) => (
               <Card key={stat.label} padding="sm">
                 <p className="text-xs uppercase tracking-wide text-muted">{stat.label}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
+                <p
+                  className="mt-1 text-2xl font-semibold tabular-nums"
+                  data-testid={`branch-stat-${stat.id}`}
+                >
+                  {stat.value}
+                </p>
               </Card>
             ))}
           </section>

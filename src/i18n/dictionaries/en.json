@@ -448,7 +448,9 @@
       "allBranches": "All",
       "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
-      "clearAll": "Clear all filters"
+      "clearAll": "Clear all filters",
+      "onlyEndedOne": "No active talents match. 1 in Graduated or ended activities",
+      "onlyEndedOther": "No active talents match. {count} in Graduated or ended activities"
     },
     "viewSwitchAria": "Choose how to view the roster",
     "views": {
@@ -541,7 +543,7 @@
   },
   "branch": {
     "intro": "Everyone in {branch}, in roster order, and how much the branch has streamed.",
-    "membersHeading": "Members",
+    "membersHeading": "Active talents",
     "membersSub": "In roster order — this is not a ranking.",
     "membersAria": "Talents in {branch}",
     "endedSub": "People who graduated or ended their streaming activities. They aren't in the member count.",

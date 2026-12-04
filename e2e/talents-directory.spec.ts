@@ -6,7 +6,6 @@ import { expect, type Page, test } from '@playwright/test';
 import { ENDED_ACTIVITIES } from '../src/data/ended-activities';
 import { HOLOLIVE_DATASET } from '../src/data/hololive';
 import { TALENT_PICTURES } from '../src/data/talent-pictures';
-import { GENERATION_BRANCH } from '../src/domain/types';
 import { normalizeForSearch } from '../src/domain/video/music';
 
 /**
@@ -213,10 +212,6 @@ test.describe('Talents directory: graduated or ended activities', () => {
 
   const ENDED = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
   const BRANCHES = ['JP', 'EN', 'ID'];
-  /** Everyone on the list is in this roster (unit-tested). */
-  const BRANCH_OF = new Map<string, string>(
-    HOLOLIVE_DATASET.talents.map(({ id, generation }) => [id, GENERATION_BRANCH[generation]]),
-  );
   const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or ended activities' };
   type Lang = keyof typeof HEADINGS;
 
@@ -367,11 +362,18 @@ test.describe('Talents directory: graduated or ended activities', () => {
       const sections = await checkedSections(page, lang, 'all');
       expect(sections.map(({ heading }) => heading)).toEqual([HEADINGS[lang]]);
       expect([...sections[0].ids].sort()).toEqual([...expected].sort());
+      // The tabs count active talents only, so all say 0, and a note says where the
+      // results are (#429).
       for (const branch of BRANCHES) {
-        expect(await filterCount(page, branch), branch).toBe(
-          expected.filter((match) => BRANCH_OF.get(match) === branch).length,
-        );
+        expect(await filterCount(page, branch), branch).toBe(0);
       }
+      await expect(page.getByTestId('talent-only-ended')).toContainText(
+        expected.length === 1
+          ? { ja: '卒業・活動終了に1人', en: '1 in Graduated or ended activities' }[lang]
+          : { ja: `卒業・活動終了に${expected.length}人`, en: `${expected.length} in Graduated` }[
+              lang
+            ],
+      );
       await expect(page.getByTestId('talent-directory-empty')).toHaveCount(0);
       // The first rows load early, even in the last section.
       if (TALENT_PICTURES.some((picture) => picture.talentId === id)) {

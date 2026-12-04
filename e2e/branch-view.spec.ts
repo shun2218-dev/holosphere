@@ -63,9 +63,11 @@ test.describe('Branch view', () => {
 
     for (const branch of ['JP', 'EN', 'ID']) {
       await page.goto(`/ja/talents?branch=${branch.toLowerCase()}`);
-      const tab = Number(
-        (await page.getByTestId(`talent-branch-${branch}`).innerText()).match(/\d+/)?.[0],
-      );
+      // As the tab shows it, formatted for ja: compared as text with the stat.
+      const tabText =
+        (await page.getByTestId(`talent-branch-${branch}`).innerText()).match(/\d[\d,]*/)?.[0] ??
+        '';
+      const tab = Number(tabText.replaceAll(',', ''));
 
       // Elsewhere than CI, the database may have nobody in this branch.
       if (!process.env.CI && tab === 0) continue;
@@ -77,8 +79,7 @@ test.describe('Branch view', () => {
         'graduated, but a member',
       ).toEqual([]);
       expect(members, `${branch}: the members and the tab on /talents`).toHaveLength(tab);
-      const stat = page.getByTestId('branch-stats').locator('p').nth(1);
-      await expect(stat).toHaveText(String(tab));
+      await expect(page.getByTestId('branch-stat-members')).toHaveText(tabText);
 
       const rest = page.getByTestId('branch-ended');
       if ((await rest.count()) === 0) continue;

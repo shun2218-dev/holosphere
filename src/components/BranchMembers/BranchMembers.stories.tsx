@@ -114,7 +114,7 @@ export const BranchPageJp: Story = {
   play: async ({ canvasElement }) => {
     const headings = within(canvasElement).getAllByRole('heading', { level: 2 });
     await expect(headings.map((heading) => heading.textContent)).toEqual([
-      '所属タレント',
+      '活動中のタレント',
       '卒業・活動終了 6人',
     ]);
   },
@@ -157,6 +157,29 @@ export const NoEnded: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(1);
     await expect(canvas.queryByTestId('branch-ended')).toBeNull();
+  },
+};
+
+/**
+ * Edge: a branch with no active member and only graduates (none today; a branch
+ * page built from JP's graduates alone). The members card disappears and the
+ * graduates' card stands on its own, still headed and counted.
+ */
+export const OnlyEnded: Story = {
+  render: () => (
+    <>
+      <BranchMembers {...JP.members} members={[]} />
+      <BranchMembers {...JP.ended} />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('branch-members')).toBeNull();
+    const headings = canvas.getAllByRole('heading', { level: 2 });
+    await expect(headings.map((heading) => heading.textContent)).toEqual(['卒業・活動終了 6人']);
+    await expect(within(canvas.getByTestId('branch-ended')).getAllByRole('listitem')).toHaveLength(
+      6,
+    );
   },
 };
 

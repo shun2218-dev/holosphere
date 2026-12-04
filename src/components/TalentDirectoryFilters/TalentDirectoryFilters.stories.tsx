@@ -62,16 +62,50 @@ export const SearchAndBranch: Story = {
   },
 };
 
-/** Empty: a query nothing matches — every branch shows zero, and the counts stay honest. */
+/** Empty: a query nothing matches — every branch shows zero, and there is no note. */
 export const NoMatches: Story = {
   args: { filter: { q: 'zzzz' }, counts: { JP: 0, EN: 0, ID: 0 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-branch-all')).toHaveTextContent('All 0');
+    await expect(canvas.queryByTestId('talent-only-ended')).toBeNull();
   },
 };
 
 /** Japanese locale: JA labels and JA-grouped counts. */
 export const Japanese: Story = {
   args: { lang: 'ja', locale: 'ja' as const, labels: ja.talents.filters, filter: { branch: 'JP' } },
+};
+
+/**
+ * Edge (#429): a search that matches only people who graduated or ended their
+ * activities, such as 「あくあ」. Every tab counts active talents, so all say 0, and
+ * a note says where the result is.
+ */
+export const OnlyEndedMatch: Story = {
+  args: {
+    lang: 'ja',
+    locale: 'ja' as const,
+    labels: ja.talents.filters,
+    filter: { q: 'あくあ' },
+    counts: { JP: 0, EN: 0, ID: 0 },
+    onlyEnded: 1,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-branch-all')).toHaveTextContent('すべて 0');
+    await expect(canvas.getByTestId('talent-only-ended')).toHaveTextContent(
+      '活動中の人には見つかりません。卒業・活動終了に1人',
+    );
+  },
+};
+
+/** The same in English, with more than one person: the plural form. */
+export const OnlyEndedMatchMany: Story = {
+  args: { filter: { q: 'shion' }, counts: { JP: 0, EN: 0, ID: 0 }, onlyEnded: 12 },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-only-ended')).toHaveTextContent(
+      'No active talents match. 12 in Graduated or ended activities',
+    );
+  },
 };
