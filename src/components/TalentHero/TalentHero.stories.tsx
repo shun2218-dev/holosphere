@@ -239,7 +239,7 @@ export const NewTalentSingingInKaraoke: Story = {
           { label: '自分の配信', value: '15', unit: '本' },
           { label: 'ほかへの出演', value: '9', unit: '本' },
         ]}
-        note="再生数の記録は2026年12月4日から。2日分そろうと、増えた数を出します。"
+        note="いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。"
       />
     ),
   },

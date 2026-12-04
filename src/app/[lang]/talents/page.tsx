@@ -301,27 +301,29 @@ async function TalentDirectory({
   // `?group=` (#427): the unit's own heading instead of the search and the tabs.
   const group = filter.group;
   const members = sections.branches.flatMap((section) => section.talents);
+  // Everyone the group's page shows, graduated or not: what its counts say (#427).
+  const groupAll = [...members, ...sections.ended];
   const groupHeader = group ? (
     <TalentGroupHeader
       // With the branch, so 「JP 3期生」 and 「ID 3期生」 can't be confused (#431).
       heading={affiliationLabel(group, locale)}
-      // Nobody active left in it: no line to say.
+      // Nobody in it: no line to say.
       summary={
-        members.length === 0
+        groupAll.length === 0
           ? ''
           : fillTemplate(t.group.summary, {
               branch: BRANCH_LABELS[GENERATION_BRANCH[group]],
-              debut: groupDebutLabel(members, locale, t.group.range),
-              count: countLabel(members.length),
+              debut: groupDebutLabel(groupAll, locale, t.group.range),
+              count: countLabel(groupAll.length),
             })
       }
       clear={{
         label:
-          members.length === 0
+          groupAll.length === 0
             ? affiliationLabel(group, locale)
             : fillTemplate(t.group.chip, {
                 label: affiliationLabel(group, locale),
-                count: countLabel(members.length),
+                count: countLabel(groupAll.length),
               }),
         hint: t.group.clear,
         href: talentsHref(locale),

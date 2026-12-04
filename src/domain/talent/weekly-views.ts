@@ -157,10 +157,9 @@ export function monthTicks(weeks: readonly WeeklyViewGain[]): MonthTick[] {
 }
 
 /**
- * The first UTC day with a known total (`YYYY-MM-DD`), or `null` with none (#427).
- * When {@link buildViewGains} returns `null`, this says since when their views have
- * been recorded: a talent is only read from the day the site starts tracking them
- * (a new talent from when they are added), and a gain needs a second day.
+ * The first UTC day in the chart with a known total (`YYYY-MM-DD`), or `null` with
+ * none (#427). Only the chart's window: an earlier reading may be outside it, so this
+ * is never "when recording began".
  */
 export function firstReadingDay(points: readonly GrowthPoint[]): string | null {
   let first: string | null = null;
@@ -169,4 +168,18 @@ export function firstReadingDay(points: readonly GrowthPoint[]): string | null {
     if (first === null || point.date < first) first = point.date;
   }
   return first;
+}
+
+/**
+ * The moment to date a chart day by, in Japan time (#427). A day is a UTC bucket;
+ * when `capturedAt` (the latest reading, full precision) falls on that UTC day, it is
+ * the reading itself, so its Japan date is the one to show — the same as the page's
+ * 「再生数は…に更新」. Otherwise the start of the UTC day.
+ */
+export function readingInstant(day: string, capturedAt: string | null | undefined): string {
+  if (capturedAt && Number.isFinite(Date.parse(capturedAt))) {
+    const iso = new Date(capturedAt).toISOString();
+    if (iso.slice(0, 10) === day) return iso;
+  }
+  return `${day}T00:00:00.000Z`;
 }

@@ -175,7 +175,8 @@ export const NewTalent: Story = {
       { label: 'ほかの人の配信への出演', value: '9', unit: '本' },
       { label: '配信時間の合計', value: '21', unit: '時間' },
     ],
-    statsNote: '再生数の記録は2026年12月4日から。2日分そろうと、増えた数を出します。',
+    statsNote:
+      'いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。',
     collaborators: [collaborator('hyakuto-kyoko', '11回'), collaborator('suzuna-tsuzuri', '6回')],
     note: ['動画は2026年12月4日まで取り込み済み', '再生数は2026年12月4日に更新'],
     children: (
@@ -195,7 +196,7 @@ export const NewTalent: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('definition')[0]).toHaveTextContent(/^集計中$/);
     await expect(canvas.getByTestId('talent-stats-note')).toHaveTextContent(
-      '再生数の記録は2026年12月4日から。',
+      'いま見られる再生数は2026年12月4日の分だけです。',
     );
     const aside = canvas.getByTestId('talent-summary');
     await expect(within(aside).getByTestId('talent-unit-mates-list')).toBeVisible();
@@ -241,7 +242,7 @@ export const RowWithNoteOnAPhone: Story = {
         { label: '自分の配信', value: '15', unit: '本' },
         { label: 'ほかへの出演', value: '9', unit: '本' },
       ]}
-      note="再生数の記録は2026年12月4日から。2日分そろうと、増えた数を出します。"
+      note="いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。"
     />
   ),
   play: async ({ canvasElement }) => {

@@ -26,6 +26,8 @@ export interface TalentKaraokeProps {
   labels: Dictionary['talent']['karaoke'];
   /** 「{count}回」 */
   viewsLabel: string;
+  /** Read after each card: 「（新しいタブで開きます）」. */
+  newTab: string;
   /**
    * Every karaoke stream of theirs, on their music page's 歌枠 tab: 「歌枠をすべて見る（6本）」.
    * Null to leave it out.
@@ -53,6 +55,7 @@ export function TalentKaraoke({
   locale,
   labels,
   viewsLabel,
+  newTab,
   all = null,
 }: TalentKaraokeProps) {
   if (videos.length === 0) return null;
@@ -91,6 +94,7 @@ export function TalentKaraoke({
                   .filter((part) => part !== null)
                   .join(locale === 'ja' ? '・' : ' · ')}
               </span>
+              <span className="sr-only">{newTab}</span>
             </a>
           </li>
         ))}

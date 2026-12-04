@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GrowthPoint } from './growth';
-import { buildViewGains, firstReadingDay, monthTicks, type WeeklyViewGain } from './weekly-views';
+import {
+  buildViewGains,
+  firstReadingDay,
+  monthTicks,
+  readingInstant,
+  type WeeklyViewGain,
+} from './weekly-views';
 
 const p = (date: string, views: number | null): GrowthPoint => ({
   date,
@@ -221,5 +227,17 @@ describe('firstReadingDay', () => {
   it('is null with no known total', () => {
     expect(firstReadingDay([])).toBeNull();
     expect(firstReadingDay([p('2026-12-04', null)])).toBeNull();
+  });
+});
+
+describe('readingInstant (#427)', () => {
+  it('is the reading itself when it falls on that UTC day', () => {
+    expect(readingInstant('2026-12-04', '2026-12-04T16:00:00Z')).toBe('2026-12-04T16:00:00.000Z');
+  });
+
+  it('is the start of the UTC day otherwise', () => {
+    expect(readingInstant('2026-12-02', '2026-12-04T16:00:00Z')).toBe('2026-12-02T00:00:00.000Z');
+    expect(readingInstant('2026-12-02', null)).toBe('2026-12-02T00:00:00.000Z');
+    expect(readingInstant('2026-12-02', 'not a time')).toBe('2026-12-02T00:00:00.000Z');
   });
 });

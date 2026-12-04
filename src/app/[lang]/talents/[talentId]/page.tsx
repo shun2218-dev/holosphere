@@ -57,14 +57,19 @@ import {
   type TalentSectionId,
   talentTocItems,
   viewGainStat,
+  withOutsideKaraoke,
 } from '@/domain/talent/talent-frame';
 import { talentMusicHref } from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { talentViewHref } from '@/domain/talent/talent-view';
-import { buildViewGains, firstReadingDay, type ViewGains } from '@/domain/talent/weekly-views';
+import {
+  buildViewGains,
+  firstReadingDay,
+  readingInstant,
+  type ViewGains,
+} from '@/domain/talent/weekly-views';
 import { isShorts } from '@/domain/video/music';
-import { musicHrefAt } from '@/domain/video/video-url';
 import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -222,9 +227,6 @@ async function MomentsContent({
 /** How many of their top videos the 再生数 section lists. */
 const TOP_VIDEOS = 5;
 
-/** How many karaoke streams the 歌 section shows for someone with no song yet (#427). */
-const KARAOKE_CARDS = 4;
-
 /**
  * The 再生数 section (#386). The weekly gains come from the growth rollup the page
  * already read for the summary, so the summary and the headline are one number;
@@ -347,10 +349,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       ? music.art
       : recent.slice(0, 1).map((video) => ({ videoId: video.id, vertical: isShorts(video) }));
   const hasSongLists = music.top.length > 0 || music.originals.length > 0;
-  // A karaoke Short is on their music page's Shorts, not here.
-  const karaoke = karaokeStreams.filter((video) => !isShorts(video));
-  // The hero's way into their songs, worded by what there is (#427).
-  const entry = songsEntry(music.songsFilter, karaoke.length);
+  // What they sing, counted with their music page's own tabs, karaoke streams
+  // outside the music slice included (#427).
+  const singing = withOutsideKaraoke(music, karaokeStreams);
+  const karaoke = singing.karaoke;
+  // The hero's way into their songs, worded by what there is.
+  const entry = songsEntry(singing.singing);
   // No song yet, but karaoke streams: the 歌 section shows those.
   const showsKaraoke = !hasSongLists && entry?.kind === 'karaoke';
   const songsNote = music.statsSince
@@ -429,7 +433,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             }
           : {
               label: entry.kind === 'shorts' ? t.songsLinkShorts : t.songsLink,
-              href: musicHrefAt(musicTalentPath(locale, talentId), entry.filter),
+              href: talentMusicHref(
+                musicTalentPath(locale, talentId),
+                entry.kind === 'shorts' ? { tab: 'shorts' } : {},
+              ),
             },
     channel: talent.youtubeChannelId
       ? {
@@ -476,7 +483,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     profile.hostedStreamCount === 0 &&
     profile.guestAppearanceCount === 0 &&
     !hasSongLists &&
-    karaoke.length === 0
+    entry === null
   ) {
     const mates = roster
       .filter(
@@ -519,14 +526,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // Until there are readings on two days, 「集計中」 and why (#427): since when their
   // views have been recorded. A talent is read only from the day the site starts
   // tracking them, so a new one has no gain for their first day here.
+  // The chart's only day, dated in Japan time like 「再生数は…に更新」.
   const firstReading = viewGains === null ? firstReadingDay(growth.points) : null;
   const firstReadingDate = firstReading
-    ? new Intl.DateTimeFormat(locale, {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        timeZone: 'UTC',
-      }).format(new Date(`${firstReading}T00:00:00Z`))
+    ? dateOf(readingInstant(firstReading, growth.latestCapturedAt))
     : null;
   // Only their own videos are measured: someone with none has nothing to wait for.
   const collecting = viewGains === null && profile.hostedStreamCount > 0;
@@ -536,12 +539,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       ? fillTemplate(f.viewsPending, { date: firstReadingDate })
       : f.viewsPendingNone;
   const pendingReason = firstReadingDate
-    ? fillTemplate(t.views.pendingBody, {
-        name: talent.name,
-        date: firstReadingDate,
-        debut: debutDate,
-      })
-    : fillTemplate(t.views.pendingBodyNone, { name: talent.name, debut: debutDate });
+    ? fillTemplate(t.views.pendingBody, { date: firstReadingDate, debut: debutDate })
+    : fillTemplate(t.views.pendingBodyNone, { debut: debutDate });
   const viewsValue = collecting ? f.stats.collecting : views.value;
   const stats: TalentStat[] = [
     {
@@ -681,10 +680,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               // No song yet: the karaoke streams they sing in (#427).
               <PageSection id="songs" labelledBy="karaoke-heading">
                 <TalentKaraoke
-                  videos={karaoke.slice(0, KARAOKE_CARDS)}
+                  videos={karaoke}
+                  newTab={f.newTab}
                   all={{
                     label: fillTemplate(t.karaoke.all, {
-                      count: formatWholeCount(karaoke.length, locale),
+                      count: formatWholeCount(singing.singing.karaoke, locale),
                     }),
                     href: talentMusicHref(musicTalentPath(locale, talentId), { tab: 'karaoke' }),
                   }}

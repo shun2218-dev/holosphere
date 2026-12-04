@@ -38,6 +38,7 @@ const meta = {
     locale: 'ja',
     labels: ja.talent.karaoke,
     viewsLabel: ja.talent.views.count,
+    newTab: ja.talent.frame.newTab,
     all: { label: '歌枠をすべて見る（2本）', href: KARAOKE_TAB },
   },
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
@@ -73,6 +74,10 @@ export const Populated: Story = {
       'href',
       'https://www.youtube.com/watch?v=mela-karaoke-1',
     );
+    // A new tab, said like the hero's YouTube link.
+    await expect(canvas.getByTestId('talent-karaoke-mela-karaoke-1')).toHaveAccessibleName(
+      /（新しいタブで開きます）$/,
+    );
   },
 };
 
@@ -107,7 +112,7 @@ export const OneWithUnknownViewsAndLongTitle: Story = {
   },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByTestId('talent-karaoke-long');
-    await expect(card).toHaveTextContent(/歌枠・11月30日・2時間1分$/);
+    await expect(card).toHaveTextContent(/歌枠・11月30日・2時間1分（新しいタブで開きます）$/);
     await expect(card).not.toHaveTextContent('回');
   },
 };
@@ -131,6 +136,7 @@ export const English: Story = {
     locale: 'en',
     labels: en.talent.karaoke,
     viewsLabel: en.talent.views.count,
+    newTab: en.talent.frame.newTab,
     all: {
       label: 'See all karaoke streams (2)',
       href: '/en/talents/achichi-mela/music?tab=karaoke',

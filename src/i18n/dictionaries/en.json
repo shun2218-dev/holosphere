@@ -351,8 +351,8 @@
         "unitHours": " hours",
         "collecting": "Collecting"
       },
-      "viewsPending": "View readings began on {date}. Gains show once there are two days of readings.",
-      "viewsPendingNone": "No view readings yet. Gains show once there are two days of readings.",
+      "viewsPending": "Only {date}'s view totals so far. Gains show once there are view totals for two days.",
+      "viewsPendingNone": "Gains show once there are view totals for two days.",
       "mates": {
         "heading": "The other {count} in {group}",
         "all": "All {count} in {group}"
@@ -438,8 +438,8 @@
       "noRecord": "no record",
       "noRecordNote": "Dotted weeks are weeks with readings missing, so how much they grew is unknown (they still count toward the total).",
       "pendingHeading": "Not enough readings yet",
-      "pendingBody": "This site began recording {name}'s views on {date} (debuted {debut}). A gain is the difference between two days' readings, so weekly bars appear here once there are two days. Views gained before recording began aren't counted.",
-      "pendingBodyNone": "This site hasn't recorded {name}'s views yet (debuted {debut}). Weekly bars appear here once there are two days of readings.",
+      "pendingBody": "A gain is the difference between the view totals of two days. This chart only has {date}'s so far, so weekly bars appear here once there are two days (debuted {debut}).",
+      "pendingBodyNone": "A gain is the difference between the view totals of two days. Weekly bars appear here once there are two days (debuted {debut}).",
       "topHeading": "Most-viewed videos"
     },
     "songsLink": "See their songs",

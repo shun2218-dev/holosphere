@@ -92,11 +92,11 @@ export const English: Story = {
   },
 };
 
-/** Why the page says 「デビューは…」 and since when: the new talent's real reason (#427). */
+/** Why there are no bars yet (#427): what a gain needs, and the one day the chart has. */
 const NO_READINGS =
-  'このサイトはまだ熱千めらの再生数を記録していません（デビューは2026年9月24日）。記録が2日分そろうと、ここに週ごとの棒が出ます。';
+  '増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。';
 const ONE_READING =
-  'このサイトが熱千めらの再生数を記録しはじめたのは2026年12月4日です（デビューは2026年9月24日）。増えた数は2つの日の記録の差なので、記録が2日分そろうと、ここに週ごとの棒が出ます。記録を始める前に増えた分は数えません。';
+  '増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は2026年12月4日の分だけなので、2日分そろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。';
 
 /** No view history and no counted videos yet: the reason, no number, no bars, no list. */
 export const Empty: Story = {

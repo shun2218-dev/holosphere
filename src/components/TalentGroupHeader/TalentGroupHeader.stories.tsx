@@ -60,8 +60,26 @@ export const RangeOnTheNarrowestPhone: Story = {
   },
 };
 
-/** Nobody active is left in the unit: no count and no summary, the way out is still there. */
-export const NobodyActive: Story = {
+/**
+ * A unit with people who graduated: the counts are every card the page shows (#427),
+ * graduates included, so the chip and the list agree.
+ */
+export const WithGraduates: Story = {
+  args: {
+    heading: 'EN Myth',
+    summary: 'ホロライブ EN・2020年9月デビューの5人',
+    clear: { label: 'EN Myth 5人', hint: '絞り込みを外す', href: '/ja/talents' },
+    branch: { label: 'EN 20人をすべて', href: '/ja/talents?branch=en' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-group-clear')).toHaveTextContent(
+      'EN Myth 5人',
+    );
+  },
+};
+
+/** No line to say (nobody in it): the heading and the way out only. */
+export const NoSummary: Story = {
   args: {
     heading: 'EN Myth',
     summary: '',
