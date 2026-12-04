@@ -434,7 +434,7 @@
     "endedHeading": "Graduated or no longer active",
     "countOne": "1 talent",
     "countOther": "{count} talents",
-    "note": "Listed by branch, then by generation and debut, including in the last section. This isn't a ranking. The numbers on the tabs count active talents only. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",
+    "note": "Grouped by branch, then ordered by generation and debut. The graduated section uses the same order. This isn't a ranking. Tab counts include active talents only. Each avatar is an image from a video on the talent's own channel. ReGLOSS and FLOW GLOW are counted as JP.",
     "empty": "No talents match that search yet — try a different name or clear the filters.",
     "filters": {
       "searchLabel": "Search talents",
