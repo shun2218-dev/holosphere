@@ -209,6 +209,54 @@ export const NewTalent: Story = {
   },
 };
 
+/**
+ * A new talent who so far only sings in karaoke streams (#427), on a phone: the unit
+ * links to the rest of it, 集計中 says why, and the songs button names the karaoke
+ * streams and goes to the 歌 section on the page.
+ */
+export const NewTalentSingingInKaraoke: Story = {
+  globals: { viewport: { value: 'mobile2' } },
+  args: {
+    name: '熱千めら',
+    unit: affiliationParts('asobimawaritai', 'ja').unit,
+    unitHref: '/ja/talents?group=asobimawaritai',
+    debut: '2026年9月24日デビュー',
+    penlight: null,
+    celebration: '次のお祝い　誕生日、4月16日（あと133日）',
+    songs: { label: '歌枠を見る（2本）', href: '#songs' },
+    channel: {
+      label: 'YouTubeチャンネル',
+      shortLabel: 'YouTube',
+      href: 'https://www.youtube.com/channel/UC8eitCE9Z6EwUCs-VUi1blg',
+      newTab: '（新しいタブで開きます）',
+    },
+    art: [{ videoId: 'mela-karaoke', vertical: false }],
+    stats: (
+      <TalentStatRow
+        label="主な数字"
+        stats={[
+          { label: '90日の再生', value: '集計中', unit: '' },
+          { label: '自分の配信', value: '15', unit: '本' },
+          { label: 'ほかへの出演', value: '9', unit: '本' },
+        ]}
+        note="再生数の記録は2026年12月4日から。2日分そろうと、増えた数を出します。"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-unit-link')).toHaveAttribute(
+      'href',
+      '/ja/talents?group=asobimawaritai',
+    );
+    await expect(canvas.getByTestId('talent-songs-link')).toHaveAttribute('href', '#songs');
+    await expect(canvas.getByTestId('talent-songs-link')).toHaveTextContent('歌枠を見る（2本）');
+    await expect(canvas.getByTestId('talent-stat-row-note')).toBeVisible();
+    const hero = canvas.getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
 /** The longest generation name in Japanese, on the narrowest phone. */
 export const LongGenerationOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },

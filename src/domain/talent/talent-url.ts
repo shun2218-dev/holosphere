@@ -14,6 +14,7 @@
  */
 
 import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
+import { GENERATIONS, type GenerationId } from '../types';
 import type { TalentDirectoryFilter } from './talent-directory';
 import {
   ALL_SHORTS,
@@ -90,7 +91,15 @@ export function talentPathBare(talentId: string): string {
   return `/talents/${encodeURIComponent(talentId)}`;
 }
 
-/** Parse the directory's `?q=` / `?branch=` state. Unknown values are dropped. */
+const GROUP_IDS: ReadonlySet<string> = new Set(GENERATIONS);
+
+/** Parse a raw `?group=` value (a generation id, any case); `undefined` when unknown. */
+export function parseGroupParam(value: string | undefined): GenerationId | undefined {
+  const id = value?.toLowerCase();
+  return id && GROUP_IDS.has(id) ? (id as GenerationId) : undefined;
+}
+
+/** Parse the directory's `?q=` / `?branch=` / `?group=` state. Unknown values are dropped. */
 export function parseTalentSearchParams(
   searchParams: RawTalentSearchParams,
 ): TalentDirectoryFilter {
@@ -101,6 +110,9 @@ export function parseTalentSearchParams(
 
   const branch = parseBranchParam(first(searchParams.branch));
   if (branch) filter.branch = branch;
+
+  const group = parseGroupParam(first(searchParams.group));
+  if (group) filter.group = group;
 
   return filter;
 }
@@ -114,6 +126,7 @@ export function talentFilterParams(filter: TalentDirectoryFilter): [string, stri
   const q = filter.q?.trim();
   if (q) params.push(['q', q]);
   if (filter.branch) params.push(['branch', BRANCH_PARAM[filter.branch]]);
+  if (filter.group) params.push(['group', filter.group]);
   return params;
 }
 

@@ -299,7 +299,14 @@
         "unitViews": "回",
         "unitStreams": "本",
         "unitAppearances": "本",
-        "unitHours": "時間"
+        "unitHours": "時間",
+        "collecting": "集計中"
+      },
+      "viewsPending": "再生数の記録は{date}から。2日分そろうと、増えた数を出します。",
+      "viewsPendingNone": "再生数の記録はまだありません。2日分そろうと、増えた数を出します。",
+      "mates": {
+        "heading": "{group}のほかの{count}",
+        "all": "{group}の{count}を一覧で"
       },
       "collaboratorsTop": "よく一緒に配信する",
       "collaboratorCount": "{count}回",
@@ -381,10 +388,20 @@
       "barsAriaShortWeek": "{from}〜{to} {views}",
       "noRecord": "記録なし",
       "noRecordNote": "点線の週は、記録が欠けていて増え方が分からない週です（合計には含みます）。",
-      "empty": "再生数の記録がまだ足りないので、増え方はまだ出せません。",
+      "pendingHeading": "まだ増え方を出せません",
+      "pendingBody": "このサイトが{name}の再生数を記録しはじめたのは{date}です（デビューは{debut}）。増えた数は2つの日の記録の差なので、記録が2日分そろうと、ここに週ごとの棒が出ます。記録を始める前に増えた分は数えません。",
+      "pendingBodyNone": "このサイトはまだ{name}の再生数を記録していません（デビューは{debut}）。記録が2日分そろうと、ここに週ごとの棒が出ます。",
       "topHeading": "いちばん見られている動画"
     },
     "songsLink": "歌った曲を見る",
+    "songsLinkShorts": "歌った曲を見る（Shorts）",
+    "karaokeLink": "歌枠を見る（{count}本）",
+    "karaoke": {
+      "heading": "歌",
+      "lead": "歌ってみた・オリジナル曲はまだありません。いまは歌枠で歌っています。",
+      "kind": "歌枠",
+      "note": "はじめての歌ってみた・オリジナル曲が出ると、ここがその曲に変わります。"
+    },
     "topSongs": "よく見られている歌",
     "recentOriginals": "最近のオリジナル曲",
     "songsNote": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。再生数は{date}以降に取得したものです。",
@@ -496,6 +513,13 @@
       "clearAll": "絞り込みを解除",
       "onlyEndedOne": "活動中の人には見つかりません。卒業・活動終了に1人",
       "onlyEndedOther": "活動中の人には見つかりません。卒業・活動終了に{count}人"
+    },
+    "group": {
+      "summary": "ホロライブ {branch}・{debut}デビューの{count}",
+      "range": "{from}〜{to}",
+      "chip": "{label} {count}",
+      "clear": "絞り込みを外す",
+      "branchAll": "{branch} {count}をすべて"
     },
     "viewSwitchAria": "ロスターの表示を選ぶ",
     "views": {

@@ -155,3 +155,18 @@ export function monthTicks(weeks: readonly WeeklyViewGain[]): MonthTick[] {
   if (ticks.length > 1 && ticks[1].index - ticks[0].index < 2) ticks.shift();
   return ticks;
 }
+
+/**
+ * The first UTC day with a known total (`YYYY-MM-DD`), or `null` with none (#427).
+ * When {@link buildViewGains} returns `null`, this says since when their views have
+ * been recorded: a talent is only read from the day the site starts tracking them
+ * (a new talent from when they are added), and a gain needs a second day.
+ */
+export function firstReadingDay(points: readonly GrowthPoint[]): string | null {
+  let first: string | null = null;
+  for (const point of points) {
+    if (point.views === null) continue;
+    if (first === null || point.date < first) first = point.date;
+  }
+  return first;
+}

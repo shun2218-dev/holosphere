@@ -6,6 +6,7 @@
 import type { Locale } from '@/i18n/config';
 import { splitCount } from '@/utils/format';
 
+import type { MusicFilter } from '../video/music';
 import type { ViewGains } from './weekly-views';
 
 /** The sections of the main column, in page order. Each is also the section's `id`. */
@@ -69,4 +70,46 @@ export function formatWholeCount(count: number, locale: string): string {
 /** Minutes as whole hours: `1,324`. */
 export function formatHours(minutes: number, locale: string): string {
   return formatWholeCount(Math.round(minutes / 60), locale);
+}
+
+/**
+ * The hero's way into their songs (#427). Always shown when they sing anywhere, and
+ * worded by what there is:
+ *
+ * - `songs`: songs in the default view of their music page (「歌った曲を見る」), or
+ *   only songs sung in karaoke streams, which that page lists with `?karaoke=1`.
+ * - `shorts`: only Shorts songs (「歌った曲を見る（Shorts）」).
+ * - `karaoke`: no song at all, but karaoke streams (「歌枠を見る（2本）」). Those are
+ *   outside the music slice, so the button goes to the 歌 section on the page,
+ *   which shows them.
+ *
+ * Null when there is nothing to go to.
+ */
+export type SongsEntry =
+  | { kind: 'songs' | 'shorts'; filter: MusicFilter }
+  | { kind: 'karaoke'; count: number };
+
+export function songsEntry(
+  songsFilter: MusicFilter | null,
+  karaokeCount: number,
+): SongsEntry | null {
+  if (songsFilter) {
+    const shortsOnly = songsFilter.shorts === 'include' && !songsFilter.karaoke;
+    return { kind: shortsOnly ? 'shorts' : 'songs', filter: songsFilter };
+  }
+  return karaokeCount > 0 ? { kind: 'karaoke', count: karaokeCount } : null;
+}
+
+/** How long after their debut someone's page lists the others in their unit (#427). */
+export const NEWCOMER_DAYS = 365;
+
+/**
+ * Whether they debuted within {@link NEWCOMER_DAYS} of `today` (both `YYYY-MM-DD`,
+ * Japan time): their page then lists the people they debuted with. Not before the
+ * debut either, for a talent announced ahead of it.
+ */
+export function isNewcomer(debutDate: string, today: string): boolean {
+  const days =
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${debutDate}T00:00:00Z`)) / 86_400_000;
+  return Number.isFinite(days) && days >= 0 && days <= NEWCOMER_DAYS;
 }

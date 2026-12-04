@@ -1,0 +1,87 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { TALENT_GUTTER } from '@/components/TalentSection/TalentSection';
+
+import { TalentGroupHeader } from './TalentGroupHeader';
+
+const meta = {
+  title: 'Talents/TalentGroupHeader',
+  component: TalentGroupHeader,
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
+  args: {
+    heading: 'アソビ★まわり隊！',
+    summary: 'ホロライブ JP・2026年9月デビューの4人',
+    clear: { label: 'アソビ★まわり隊！ 4人', hint: '絞り込みを外す', href: '/ja/talents' },
+    branch: { label: 'JP 49人をすべて', href: '/ja/talents?branch=jp' },
+    className: `${TALENT_GUTTER} pt-2.5 pb-6 md:pt-3 md:pb-11`,
+  },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto w-full max-w-[1280px]">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof TalentGroupHeader>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Where the unit name on 熱千めら's page leads: the unit, a way out, and the whole branch. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('アソビ★まわり隊！');
+    await expect(canvas.getByTestId('talent-group-clear')).toHaveAccessibleName(
+      'アソビ★まわり隊！ 4人 — 絞り込みを外す',
+    );
+    await expect(canvas.getByTestId('talent-group-clear')).toHaveAttribute('href', '/ja/talents');
+    await expect(canvas.getByTestId('talent-group-branch')).toHaveAttribute(
+      'href',
+      '/ja/talents?branch=jp',
+    );
+  },
+};
+
+/** A generation whose members debuted over two months, on the narrowest phone. */
+export const RangeOnTheNarrowestPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    heading: '0期生',
+    summary: 'ホロライブ JP・2017年9月〜2018年3月デビューの4人',
+    clear: { label: '0期生 4人', hint: '絞り込みを外す', href: '/ja/talents' },
+  },
+  play: async ({ canvasElement }) => {
+    const header = within(canvasElement).getByTestId('talent-group-header');
+    await expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  },
+};
+
+/** Nobody active is left in the unit: the count says 0, the way out is still there. */
+export const NobodyActive: Story = {
+  args: {
+    heading: 'Myth',
+    summary: '',
+    clear: { label: 'Myth 0人', hint: '絞り込みを外す', href: '/ja/talents' },
+    branch: { label: 'EN 20人をすべて', href: '/ja/talents?branch=en' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-group-clear')).toBeVisible();
+  },
+};
+
+/** The longest unit name in English, on a phone: it wraps, never overflows. */
+export const LongNameInEnglish: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    heading: 'ASOBI★MAWARI-TAI!',
+    summary: 'hololive JP · debuted September 2026 · 4 talents',
+    clear: { label: 'ASOBI★MAWARI-TAI! 4 talents', hint: 'Remove filter', href: '/en/talents' },
+    branch: { label: 'All 49 talents in JP', href: '/en/talents?branch=jp' },
+  },
+  play: async ({ canvasElement }) => {
+    const header = within(canvasElement).getByTestId('talent-group-header');
+    await expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  },
+};

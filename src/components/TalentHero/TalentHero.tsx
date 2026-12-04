@@ -18,6 +18,11 @@ export interface TalentHeroProps {
    * `affiliationLabel` elsewhere (#431).
    */
   unit: string;
+  /**
+   * The rest of their unit or generation on `/talents` (#427). With it, the unit is a
+   * link, like the branch.
+   */
+  unitHref?: string | null;
   /** Already formatted: "Debuted August 1, 2018". */
   debut: string;
   /**
@@ -31,7 +36,10 @@ export interface TalentHeroProps {
    */
   celebration?: string | null;
   back: { label: string; href: string };
-  /** Null when they have no songs. */
+  /**
+   * Their songs: the music page, or `#songs` on this page for someone who so far only
+   * sings in karaoke streams (#427). Null when they sing nowhere.
+   */
   songs: { label: string; href: string } | null;
   /**
    * Their YouTube channel, opened in a new tab. An outline button beside the songs
@@ -67,6 +75,7 @@ export function TalentHero({
   name,
   branch,
   unit,
+  unitHref = null,
   debut,
   penlight,
   celebration = null,
@@ -110,7 +119,17 @@ export function TalentHero({
             >
               {branch.label}
             </Link>{' '}
-            {unit}
+            {unitHref ? (
+              <Link
+                href={unitHref}
+                data-testid="talent-unit-link"
+                className="underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                {unit}
+              </Link>
+            ) : (
+              unit
+            )}
             <br />
             {debut}
           </p>

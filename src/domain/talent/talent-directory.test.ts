@@ -11,6 +11,7 @@ import {
   compareByDebut,
   compareTalents,
   filterTalents,
+  groupDebutSpan,
   groupTalentsByBranch,
   groupTalentsIntoSections,
   matchesTalentQuery,
@@ -82,6 +83,11 @@ describe('filterTalents', () => {
       'pekora',
       'ao',
     ]);
+  });
+
+  it('filters by generation or unit (#427)', () => {
+    expect(filterTalents(ROSTER, { group: 'gen3' }).map((t) => t.id)).toEqual(['pekora']);
+    expect(filterTalents(ROSTER, { group: 'asobimawaritai' })).toEqual([]);
   });
 
   it('combines branch and query as AND', () => {
@@ -264,5 +270,21 @@ describe('compareByDebut', () => {
     const sorted = people.toSorted(sign);
     expect(sorted.map(({ id }) => id)).toEqual([...sameDay, ...sameDay]);
     expect(sorted[0].debutDate).toBe('2020-01-01');
+  });
+});
+
+describe('groupDebutSpan (#427)', () => {
+  it('is the first and last debut, whatever the order', () => {
+    expect(
+      groupDebutSpan([
+        { debutDate: '2026-09-25' },
+        { debutDate: '2026-09-24' },
+        { debutDate: '2026-09-25' },
+      ]),
+    ).toEqual({ from: '2026-09-24', to: '2026-09-25' });
+  });
+
+  it('is null for nobody', () => {
+    expect(groupDebutSpan([])).toBeNull();
   });
 });

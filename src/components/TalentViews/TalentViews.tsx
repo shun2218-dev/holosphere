@@ -13,6 +13,11 @@ export interface TalentViewsProps {
   videoCount: number;
   /** Their most-viewed videos, most first. */
   topVideos: readonly TopVideo[];
+  /**
+   * Why there are no bars yet, already formatted (#427): since when their views have
+   * been recorded, and that a gain needs readings on two days. Shown when `gains` is null.
+   */
+  pendingReason: string;
   locale: Locale;
   labels: Dictionary['talent']['views'];
 }
@@ -45,7 +50,14 @@ const MIN_BAR = 2;
  * The page wraps it in `<section id="views" aria-labelledby="views-heading">`, so
  * the table of contents can link to it while it streams in.
  */
-export function TalentViews({ gains, videoCount, topVideos, locale, labels }: TalentViewsProps) {
+export function TalentViews({
+  gains,
+  videoCount,
+  topVideos,
+  pendingReason,
+  locale,
+  labels,
+}: TalentViewsProps) {
   const weeks = gains?.weeks ?? [];
   const max = Math.max(0, ...weeks.map((week) => week.views ?? 0));
   const hasUnrecorded = weeks.some((week) => week.views === null);
@@ -155,9 +167,14 @@ export function TalentViews({ gains, videoCount, topVideos, locale, labels }: Ta
           ) : null}
         </>
       ) : (
-        <p className="mt-3 text-[13px] text-muted" data-testid="talent-views-empty">
-          {labels.empty}
-        </p>
+        <div data-testid="talent-views-empty">
+          <p className="mt-3 font-light text-[20px] leading-[1.5] md:text-[22px]">
+            {labels.pendingHeading}
+          </p>
+          <p className="mt-1.5 max-w-[44em] text-[13px] text-muted leading-[1.8]">
+            {pendingReason}
+          </p>
+        </div>
       )}
 
       {topVideos.length > 0 ? (

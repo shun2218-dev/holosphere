@@ -43,6 +43,7 @@ const meta = {
     gains: buildViewGains(ninetyDays),
     videoCount: 1_144,
     topVideos,
+    pendingReason: '',
     locale: 'ja',
     labels: ja.talent.views,
   },
@@ -91,24 +92,46 @@ export const English: Story = {
   },
 };
 
-/** No view history and no counted videos yet: one line, no number, no bars, no list. */
+/** Why the page says 「デビューは…」 and since when: the new talent's real reason (#427). */
+const NO_READINGS =
+  'このサイトはまだ熱千めらの再生数を記録していません（デビューは2026年9月24日）。記録が2日分そろうと、ここに週ごとの棒が出ます。';
+const ONE_READING =
+  'このサイトが熱千めらの再生数を記録しはじめたのは2026年12月4日です（デビューは2026年9月24日）。増えた数は2つの日の記録の差なので、記録が2日分そろうと、ここに週ごとの棒が出ます。記録を始める前に増えた分は数えません。';
+
+/** No view history and no counted videos yet: the reason, no number, no bars, no list. */
 export const Empty: Story = {
-  args: { gains: null, videoCount: 0, topVideos: [] },
+  args: { gains: null, videoCount: 0, topVideos: [], pendingReason: NO_READINGS },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('talent-views-empty')).toHaveTextContent(ja.talent.views.empty);
+    const empty = canvas.getByTestId('talent-views-empty');
+    await expect(empty).toHaveTextContent(ja.talent.views.pendingHeading);
+    await expect(empty).toHaveTextContent(NO_READINGS);
     await expect(canvas.queryByTestId('talent-views-total')).toBeNull();
     await expect(canvas.queryByRole('img')).toBeNull();
     await expect(canvas.queryByTestId('talent-top-videos')).toBeNull();
   },
 };
 
-/** Counts are known, but there is only one day of history: no number, still the list. */
+/**
+ * A new talent (#427): counts are known, but there is only one day of history. No
+ * number; why, and since when; still the list.
+ */
 export const NoHistoryWithVideos: Story = {
-  args: { gains: buildViewGains(series('2026-12-02', 0, () => 0)) },
+  args: {
+    gains: buildViewGains(series('2026-12-04', 0, () => 0)),
+    pendingReason: ONE_READING,
+    topVideos: [
+      {
+        id: 'a1',
+        title: '【アソビ大全】「ドパマンダー」の熱千めら VS「PONヤギ」の鈴鳴つづり【ホロライブ】',
+        viewCount: 377_000,
+      },
+      { id: 'a2', title: '楽曲オタクの歌枠なのじゃ！【ホロライブ/熱千めら】', viewCount: 340_000 },
+    ],
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('talent-views-empty')).toBeVisible();
+    await expect(canvas.getByTestId('talent-views-empty')).toHaveTextContent(ONE_READING);
     await expect(canvas.getByTestId('talent-top-videos')).toBeVisible();
   },
 };
