@@ -2,7 +2,9 @@
 //
 //   node scripts/brand/build-icons.mjs
 //
-// Writes, for Next's metadata file conventions:
+// src/brand/icons/ is the only source. Next serves icons from src/app/, so this
+// writes the files there; never edit those copies by hand (src/brand/icons.test.ts
+// checks the SVG copy). Writes, for Next's metadata file conventions:
 //   src/app/favicon.ico            16px and 32px PNGs in one .ico (for /favicon.ico)
 //   src/app/icon.svg               both drawings in one SVG: a media query in it picks
 //                                  the 16px one when shown at 24px or smaller (a tab)

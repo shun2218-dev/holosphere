@@ -10,31 +10,27 @@ import {
 } from '@/brand/mark';
 import type { Locale } from '@/i18n/config';
 
-import { loadGoogleFont } from './fonts';
+import { CARD_FONT_FAMILY, loadCardFonts } from './card-fonts';
 
 /**
  * The site's default share card (1200×630), drawn by `next/og` (Satori → PNG) for
- * every page that has no card of its own (#439). Shared by
- * `src/app/[lang]/opengraph-image.tsx` and `twitter-image.tsx`, so the two stay the
- * same; each locale gets its own words.
+ * every page that has no card of its own (#439). Served at `/{lang}/opengraph-image`
+ * and `/{lang}/twitter-image` (`./root-card-route.ts`), so the two stay the same;
+ * each locale gets its own words.
  *
  * Layout from the approved board (LG-2): the lockup top left, a two-line headline,
  * what the site has, the unofficial-fan-site line at the bottom, and the mark at
  * 620px bleeding off the right edge. Set in IBM Plex Sans JP, the site's face,
  * Light for the headline and "Holo", Medium for "Sphere".
  *
- * No `runtime` segment config (banned under Cache Components; `next/og` runs fine
- * on Node). If the font can't be fetched, Satori falls back to its built-in Latin
- * face rather than failing. Satori supports only flexbox and a CSS subset, so every
+ * The font is bundled (`./card-fonts.ts`), subset to the card's words, so drawing
+ * the card fetches nothing. No `runtime` segment config (banned under Cache
+ * Components; `next/og` runs fine on Node). Satori supports only flexbox and a CSS subset, so every
  * container with several children sets `display: 'flex'`.
  */
 
 export const ROOT_OG_SIZE = { width: 1200, height: 630 } as const;
-export const ROOT_OG_ALT =
-  'HoloSphere — an unofficial fan site for Hololive talents’ songs and stats';
-export const ROOT_OG_CONTENT_TYPE = 'image/png';
 
-const CARD_FONT = 'IBM Plex Sans JP';
 const INK = '#e8eefc';
 const SUB = '#c3cfe8';
 const FOOT = '#9fb0d0';
@@ -116,7 +112,7 @@ function RootCard({ locale }: { locale: Locale }) {
         overflow: 'hidden',
         backgroundColor: BRAND_NAVY,
         color: INK,
-        fontFamily: `"${CARD_FONT}"`,
+        fontFamily: `"${CARD_FONT_FAMILY}"`,
       }}
     >
       <div style={{ position: 'absolute', right: -90, top: 30, display: 'flex' }}>
@@ -173,22 +169,21 @@ function RootCard({ locale }: { locale: Locale }) {
   );
 }
 
-/** Every character the card draws in `locale`, for subsetting the font. */
+/** Every character the card draws in `locale`. */
 export function rootCardText(locale: Locale): string {
   const copy = ROOT_CARD_COPY[locale];
   return ['HoloSphere', ...copy.headline, copy.sub, copy.foot, HOST].join(' ');
 }
 
+/** Every character the card draws in any locale: what the bundled font must hold. */
+export function allRootCardText(): string {
+  return (Object.keys(ROOT_CARD_COPY) as Locale[]).map(rootCardText).join(' ');
+}
+
 /** Render the default share card for `locale`; used by the OG and Twitter image routes. */
 export async function renderRootOgImage(locale: Locale): Promise<ImageResponse> {
-  const text = rootCardText(locale);
-  const loaded = await Promise.all(
-    ([300, 400, 500] as const).map((weight) => loadGoogleFont(weight, text, CARD_FONT)),
-  );
-  const fonts = loaded.filter((font) => font !== null);
-
   return new ImageResponse(<RootCard locale={locale} />, {
     ...ROOT_OG_SIZE,
-    fonts: fonts.length > 0 ? fonts : undefined,
+    fonts: await loadCardFonts(),
   });
 }

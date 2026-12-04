@@ -5,8 +5,8 @@ import { expect, test } from '@playwright/test';
  * (`maxRedirects: 0`), because a browser hides redirects and can render a 500.
  */
 const UNSUPPORTED_LANG = [
-  // Not routed by the proxy, so they could match `[lang]`.
-  '/favicon.ico',
+  // Not routed by the proxy, so they could match `[lang]`. `/favicon.ico` itself is
+  // a real file now (#439), checked below.
   '/favicon.ico/foo',
   '/sitemap.xmlx',
   '/apix',
@@ -30,6 +30,42 @@ const UNSUPPORTED_LANG = [
   '/api/orbit',
   '/api/tags?q=1',
 ];
+
+/**
+ * The brand files (#439). The icons are static files at the root, which the proxy
+ * skips; the share cards are drawn per locale. The old generated icons under
+ * `[lang]` are gone and must be 404s, not a page.
+ */
+const BRAND_FILES: [path: string, contentType: string][] = [
+  ['/favicon.ico', 'image/x-icon'],
+  ['/icon.svg', 'image/svg+xml'],
+  ['/apple-icon.png', 'image/png'],
+  ['/ja/opengraph-image', 'image/png'],
+  ['/en/twitter-image', 'image/png'],
+];
+
+test.describe('Brand files', () => {
+  for (const [path, contentType] of BRAND_FILES) {
+    test(`${path} is served as ${contentType}`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(200);
+      expect(get.headers()['content-type']).toContain(contentType);
+    });
+  }
+
+  // A page without metadata of its own still names the card, in its language.
+  test('the not-found page names the default card with a Japanese alt', async ({ request }) => {
+    const html = await (await request.get('/ja/missing', { maxRedirects: 0 })).text();
+    expect(html).toMatch(/<meta property="og:image" content="[^"]*\/ja\/opengraph-image"/);
+    expect(html).toMatch(/<meta property="og:image:alt" content="[^"]*ホロライブ/);
+  });
+
+  for (const path of ['/ja/icon', '/ja/apple-icon']) {
+    test(`the old generated ${path} is a 404`, async ({ request }) => {
+      expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
+    });
+  }
+});
 
 test.describe('Unknown URLs', () => {
   for (const path of UNSUPPORTED_LANG) {

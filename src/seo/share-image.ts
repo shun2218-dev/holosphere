@@ -4,14 +4,14 @@ import type { Locale } from '@/i18n/config';
  * The site's default share card, in one place. Pages that have no card of their own
  * (everything but a talent and a song) point here.
  *
- * It is the file-convention card (`src/app/[lang]/opengraph-image.tsx` and
- * `twitter-image.tsx`, drawn by `src/og/root-card.tsx`). Next adds those to a page's
- * metadata only while the page sets no `openGraph` of its own, and every page now
- * sets one (for `og:url`), so the URLs are named here.
+ * The card is drawn by `src/og/root-card.tsx` and served by two Route Handlers,
+ * `src/app/[lang]/opengraph-image/route.ts` and `twitter-image/route.ts` (#439).
+ * They are not Next's file convention, so Next adds them to no page: every page
+ * names them here, with an `alt` in its own language, and the `[lang]` layout does
+ * the same for pages without their own metadata (not-found).
  *
- * For #439 (the new logo and card): draw the new card in `root-card.tsx`. If social
- * sites must fetch it again, add a version query to the two URLs below. Nothing
- * else names them.
+ * If social sites must fetch a changed card again, add a version query to the two
+ * URLs below. Nothing else names them.
  */
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 } as const;
 

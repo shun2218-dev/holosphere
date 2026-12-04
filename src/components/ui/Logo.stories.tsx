@@ -5,7 +5,7 @@ import { MARK_COLOR } from '@/brand/mark';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { talentTheme } from '@/domain/talent/talent-theme';
 
-import { Logo, LogoMark } from './Logo';
+import { Logo } from './Logo';
 
 /*
  * The logo takes no data, so it has no empty state. Its edge cases are size (the
@@ -42,39 +42,57 @@ export const Large: Story = {
   args: { className: 'text-5xl' },
 };
 
-const MARK_SIZES = [
-  { px: 16, className: 'size-4' },
-  { px: 24, className: 'size-6' },
-  { px: 32, className: 'size-8' },
-  { px: 64, className: 'size-16' },
-  { px: 160, className: 'size-40' },
+const SIZES = [
+  { label: '12px', className: 'text-xs' },
+  { label: '16px', className: 'text-base' },
+  { label: '18px (header)', className: 'text-[18px]' },
+  { label: '30px', className: 'text-3xl' },
 ];
 
-/** The mark alone, from favicon size up. Thin bars must not blur together at 16px. */
-export const MarkSizes: Story = {
+/** The lockup from small to large. The bars must stay apart at the smallest size. */
+export const Sizes: Story = {
   render: () => (
-    <div className="flex flex-wrap items-end gap-6 text-ink">
-      {MARK_SIZES.map(({ px, className }) => (
-        <div key={px} className="flex flex-col items-center gap-2">
-          <LogoMark sizeClassName={className} />
-          <span className="text-muted text-xs">{px}px</span>
+    <div className="flex flex-col items-start gap-6">
+      {SIZES.map(({ label, className }) => (
+        <div key={label} className="flex items-center gap-4">
+          <Logo className={className} />
+          <span className="text-muted text-xs">{label}</span>
         </div>
       ))}
     </div>
   ),
 };
 
+/** The wordmark's box, which `sr-only` shrinks to 1px while keeping it readable. */
+const wordmarkOf = (canvasElement: HTMLElement) => {
+  const wordmark = canvasElement.querySelector<HTMLElement>('[data-wordmark]');
+  if (!wordmark) throw new Error('wordmark not found');
+  return wordmark;
+};
+
 /**
- * The header's logo. Under 360px wide it shows the mark only (the name stays for
- * screen readers), so the nav links fit beside it on a 320px phone. Look at it at
- * 320 and at 390 to see both.
+ * The header's logo on a 320px phone: narrower than 360px, so the mark only. The
+ * name stays for screen readers, and the nav links fit beside it.
  */
 export const HeaderNarrowScreens: Story = {
-  args: { className: 'text-[18px]', markOnlyWhenNarrow: true, 'data-testid': 'logo' },
+  args: { className: 'text-[18px]', markOnlyWhenNarrow: true },
+  globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
-    const wordmark = canvasElement.querySelector('[data-wordmark]');
+    const wordmark = wordmarkOf(canvasElement);
     await expect(wordmark).toHaveTextContent('HoloSphere');
-    await expect(wordmark).toHaveClass('max-[359px]:sr-only');
+    const style = getComputedStyle(wordmark);
+    await expect(style.position).toBe('absolute');
+    await expect(wordmark.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  },
+};
+
+/** The same logo from 360px up: the whole lockup. */
+export const HeaderWideScreens: Story = {
+  args: { className: 'text-[18px]', markOnlyWhenNarrow: true },
+  play: async ({ canvasElement }) => {
+    const wordmark = wordmarkOf(canvasElement);
+    await expect(getComputedStyle(wordmark).position).not.toBe('absolute');
+    await expect(wordmark.getBoundingClientRect().width).toBeGreaterThan(50);
   },
 };
 

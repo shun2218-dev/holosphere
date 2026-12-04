@@ -13,12 +13,10 @@
 /** The family every OG card renders in. Noto Sans JP also covers Latin glyphs. */
 export const OG_FONT_FAMILY = 'Noto Sans JP';
 
-export type OgFontWeight = 300 | 400 | 500 | 700;
-
 export interface LoadedFont {
   name: string;
   data: ArrayBuffer;
-  weight: OgFontWeight;
+  weight: 400 | 700;
   style: 'normal';
 }
 
@@ -27,17 +25,11 @@ export interface LoadedFont {
  * CSS API returns a `truetype` URL when the request carries no modern browser
  * User-Agent (Node `fetch` sends none), which is exactly the format Satori wants.
  * Returns `null` on any failure so callers can fall back to the built-in font.
- * `family` defaults to {@link OG_FONT_FAMILY}; the site's share card asks for the
- * site's own face instead (#439).
  */
-export async function loadGoogleFont(
-  weight: OgFontWeight,
-  text: string,
-  family: string = OG_FONT_FAMILY,
-): Promise<LoadedFont | null> {
+export async function loadGoogleFont(weight: 400 | 700, text: string): Promise<LoadedFont | null> {
   try {
     const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(
-      family,
+      OG_FONT_FAMILY,
     )}:wght@${weight}&text=${encodeURIComponent(text)}`;
     const cssRes = await fetch(cssUrl);
     if (!cssRes.ok) return null;
@@ -47,7 +39,7 @@ export async function loadGoogleFont(
     if (!fontUrl) return null;
     const fontRes = await fetch(fontUrl);
     if (!fontRes.ok) return null;
-    return { name: family, data: await fontRes.arrayBuffer(), weight, style: 'normal' };
+    return { name: OG_FONT_FAMILY, data: await fontRes.arrayBuffer(), weight, style: 'normal' };
   } catch {
     return null;
   }

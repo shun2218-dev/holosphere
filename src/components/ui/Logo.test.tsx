@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MARK_BARS, MARK_COLOR } from '@/brand/mark';
 
-import { Logo, LogoMark } from './Logo';
+import { Logo } from './Logo';
 
 describe('Logo', () => {
   it('reads as one word, HoloSphere', () => {
@@ -24,11 +24,11 @@ describe('Logo', () => {
     expect(svg?.querySelectorAll('rect')).toHaveLength(MARK_BARS.length);
   });
 
-  it('hides the wordmark visually under 360px only when asked, keeping it for screen readers', () => {
+  it('hides the wordmark visually below 360px only when asked, keeping it for screen readers', () => {
     const { container, rerender } = render(<Logo />);
-    expect(container.querySelector('[data-wordmark]')).not.toHaveClass('max-[359px]:sr-only');
+    expect(container.querySelector('[data-wordmark]')).not.toHaveClass('max-[360px]:sr-only');
     rerender(<Logo markOnlyWhenNarrow />);
-    expect(container.querySelector('[data-wordmark]')).toHaveClass('max-[359px]:sr-only');
+    expect(container.querySelector('[data-wordmark]')).toHaveClass('max-[360px]:sr-only');
   });
 
   it('merges classes and forwards data attributes', () => {
@@ -37,9 +37,9 @@ describe('Logo', () => {
   });
 });
 
-describe('LogoMark', () => {
+describe('the mark', () => {
   it('keeps the brand colour, not the talent accent', () => {
-    const { container } = render(<LogoMark />);
+    const { container } = render(<Logo />);
     for (const rect of container.querySelectorAll('rect')) {
       expect(rect).toHaveAttribute('fill', MARK_COLOR);
     }

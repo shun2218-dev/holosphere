@@ -5,7 +5,8 @@
  * draw the same geometry.
  *
  * The favicons are not drawn from this: at 16px and 32px the bars are redrawn on
- * the pixel grid (5 and 7 bars). Their sources are in `src/brand/icons/`.
+ * the pixel grid (5 and 7 bars). Their only sources are in `src/brand/icons/`;
+ * `scripts/brand/build-icons.mjs` writes the files Next serves into `src/app/`.
  */
 
 /** The mark is drawn on a 64 × 64 grid. */
