@@ -104,7 +104,8 @@
       "corner": "Branch",
       "note": "Collabs inside one branch are dimmed. The numbers count collabs: one event streamed from several channels counts once, and Shorts don't count.",
       "computedAt": "Counted on {date}.",
-      "empty": "No collabs to count yet."
+      "empty": "No collabs to count yet.",
+      "waiting": "We changed how collabs are counted. The numbers will be back after tonight's recount."
     },
     "share": {
       "heading": "Share of collabs",
@@ -261,17 +262,6 @@
       "talents": "Talents"
     }
   },
-  "analytics": {
-    "crossBranch": {
-      "heading": "Cross-Branch Collabs",
-      "tooltipLabel": "How to read the collaboration matrix",
-      "tooltipTitle": "Who collabs across branches?",
-      "bullet1": "Off-diagonal cells count collab streams bridging two branches.",
-      "bullet2": "The dashed diagonal counts intra-branch collabs.",
-      "bullet3": "Filter by year to see how mixing changes over time.",
-      "sub": "Collab streams bridging each pair of hololive branches."
-    }
-  },
   "talent": {
     "backToTalents": "Back to talents",
     "frame": {
@@ -414,8 +404,12 @@
       "countUnit": "",
       "period": "From {from} to {to}.",
       "periodOne": "{month}.",
-      "countNote": "One event streamed from several channels counts once. {videos} videos, of which {shorts} Shorts aren't counted.",
-      "countNoteNoShorts": "One event streamed from several channels counts once. {videos} videos.",
+      "countNote": "One event streamed from several channels counts once. {videos} in all; {shorts} not counted.",
+      "countNoteNoShorts": "One event streamed from several channels counts once. {videos} in all.",
+      "videos": "{count} videos",
+      "videosOne": "1 video",
+      "shorts": "{count} Shorts",
+      "shortsOne": "1 Short",
       "imported": "Videos imported up to {date}.",
       "noteJoin": " ",
       "yearsHeading": "By year",

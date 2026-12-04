@@ -537,18 +537,38 @@ both branches (two or more from the branch, on the diagonal). Only those are gro
 
 - they are on **different channels** (one channel's two videos are two sessions, even
   back to back);
-- both are **10 minutes or longer** and neither is a Short (a premiere of a 3-minute
-  MV or manga episode during a stream is not a view of it);
-- the later one **starts before the earlier one ends**;
+- neither is a Short, and each is **10 minutes or longer**, or of unknown length (a
+  premiere of a 3-minute MV or manga episode during a stream is not a view of it);
+- the later one **starts before the earlier one ends** (an earlier one of unknown length
+  counts as still on);
 - **two or more people** are in both (always true for one pair's videos);
 - they start **within 15 minutes** of each other, or **within 120 minutes** when their
-  titles share an event hashtag (`#マイクラ肝試し2026`; NFKC, case-insensitive; generic
-  tags such as `#ホロライブ`, `#hololive`, `#VTuber`, `#shorts` don't count). A hashtag
-  only widens the window, it never joins videos on its own.
+  titles share an event hashtag (`#マイクラ肝試し2026`; NFKC, case-insensitive). A
+  hashtag only widens the window, it never joins videos on its own. A video of unknown
+  length only gets the 15 minutes.
 
-Videos joined directly or through another view are one session. A video whose start
-can't be read, or whose length is 0 (not known), is never joined: it is a session of its
-own. A session's year is its first video's, in Japan.
+**Event hashtags.** A `#` tag counts only if it can name an event. Left out: a tag that
+is only digits (`#5`, a part or episode number: 【ARK】#5 and 【マリカ】#5 are not one
+event); generic tags (`#ホロライブ`, `#hololive`, `#VTuber`, `#shorts`); the stream
+categories (`#game`, `#ASMR`); the bracket boilerplate the tag pipeline already ignores
+(`#雑談`, `#歌枠`, `#コラボ`); and games and other known titles, from the milestone game
+list (`src/domain/tag/game-tags.ts`) and every spelling in the tag synonym seed
+(`#Minecraft`, `#マイクラ`, `#マリカ`, `#ARK`). A number inside an event's name stays
+(`#ホロライブ運動会2022`).
+
+**One session's span.** A video joins a session through any of its views, but only if
+it also starts within the same window of the session's **first** video: 15 minutes, or
+120 when it shares an event hashtag with one of the session's videos. So no session
+spans more than 120 minutes of starts, and a relay of slots (eight channels, each 100
+minutes after the last) is not chained into one session. Videos are taken oldest first;
+a video that two sessions could take goes to the older one, and sessions are never
+merged. A video whose start can't be read is a session of its own. A session's year is
+its first video's, in Japan.
+
+**Length 0.** Ingestion stores only finished videos: the poll, the historical seed and
+the override all skip a video whose length is 0 (live, upcoming, or unreadable), and a
+stored row's length is never updated afterwards. So 0 only appears in old or hand-made
+rows. Such a video can still join a session on the 15-minute start rule.
 
 **Shorts** are counted apart, as videos: tagged `shorts`, or 1 minute or shorter, or
 titled `#shorts` and 3 minutes or shorter. A length of 0 is not a Short.
@@ -558,23 +578,39 @@ with a note of the videos and Shorts behind it; its list still has a row per vid
 filtered and paged by video. Guest appearances (ほかの人の配信への出演) are videos: 本.
 The collab view's note and the branch matrix's note say what a count is.
 
-**Evidence** (public pair pages, 2026-12-04): すいせい×みこ 641 videos → about 359
-sessions and 52 Shorts; フブキ×みこ 822 → about 371 and 26; カリオペ×キアラ 443 → about
-311 and 20; ぺこら×マリン 603 → about 399 and 47. A two-hour window without the hashtag
+**What is still videos.** Two numbers near the counts are not sessions, on purpose:
+
+- a talent's node in the whole-roster graph shows its **sessions** (`sessionCount`, all of
+  its collab videos grouped by the same rule, so a three-channel event is one), but its
+  edges' sum can be larger than it: one session with three partners is one edge each;
+- the collab share (`collab/collab-share.ts`, 「コラボの割合」) is a share of **videos**:
+  of all the videos in a year, how many had two or more people on them. It compares
+  videos with videos (a three-channel event is three collab videos out of three), so
+  grouping only the collabs would make it wrong; its copy says 配信, not 回.
+
+**Evidence** (public pair pages, 2026-12-04, counted with this module): すいせい×みこ 641
+videos → 361 sessions and 52 Shorts; フブキ×みこ 822 → 375 and 26; カリオペ×キアラ 443 →
+311 and 20; ぺこら×マリン 603 → 402 and 47. No session spans more than 120 minutes of
+starts. A two-hour window without the hashtag
 condition joined manga premieres and unrelated streams; 15 minutes alone missed
 #マイクラ肝試し2026 (one view an hour early), #ホロ7DTD and #ホロライブ運動会2022.
 
 **Known limits.** Views that start more than 15 minutes apart without a shared hashtag
-stay separate (over-counting, as before, never a false join). Participants read wrongly
-from descriptions (#336) still count. Short non-Short videos (2–9 minutes) count as a
-session each.
+stay separate (over-counting, as before, never a false join), and so do views more than
+120 minutes after the session's first. Relay slots that overlap their neighbour by a few
+minutes and share the relay's hashtag can still join, up to 120 minutes from the first
+slot. Participants read wrongly from descriptions (#336) still count. Short non-Short
+videos (2–9 minutes) count as a session each.
 
 **Not done yet.** The pair page's list still has one row per video; showing one row per
 session with its other views goes through a wireframe first.
 
 **The stored matrix.** The nightly `branch_matrix` snapshot carries `countedBy: 'session'`.
-One stored before #426 counted videos and is not shown (the matrix shows its empty state)
-until the nightly job, or a manual run of `refresh-analytics.ts`, rewrites it.
+One stored before #426 counted videos and is not shown until the nightly job, or a
+manual run of `refresh-analytics.ts`, rewrites it; meanwhile the matrix says it is
+waiting for the recount (`waitingForRecount`), not that there are no collabs. Rolling
+back past #426 also needs a rerun: the cells' field was renamed (`collabStreams` →
+`sessions`), so the old code can't read a new snapshot.
 
 ---
 

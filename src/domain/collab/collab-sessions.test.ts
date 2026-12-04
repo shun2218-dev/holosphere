@@ -26,6 +26,7 @@ const video = (
   durationMin: 120,
   participantIds: ['suisei', 'miko'],
   tags: [],
+  title: '',
   ...options,
 });
 
@@ -61,8 +62,21 @@ describe('the same event from several channels', () => {
     expect(countCollab(views).sessions).toBe(1);
   });
 
-  it('is joined through another view even when two views are far apart', () => {
-    // a–b and b–c are near; a–c are not, but all three are one session.
+  it('is joined through another view', () => {
+    // c shares only Miko with a, so they aren't linked; c joins through b.
+    const views = [
+      video('a', 'suisei', 0),
+      video('b', 'miko', 5, { participantIds: ['suisei', 'miko', 'fubuki'] }),
+      video('c', 'fubuki', 14, { participantIds: ['miko', 'fubuki'] }),
+    ];
+    expect(sameSession(views[0], views[2])).toBe(false);
+    expect(ids(groupSessions(views))).toEqual([['a', 'b', 'c']]);
+  });
+});
+
+describe("one session's span", () => {
+  it(`keeps a view more than ${SESSION_NEAR_MINUTES} minutes after the first apart, even through another view`, () => {
+    // a–b and b–c are near; c starts 30 minutes after a, so it starts a session.
     const views = [
       video('a', 'suisei', 0),
       video('b', 'miko', SESSION_NEAR_MINUTES),
@@ -70,8 +84,56 @@ describe('the same event from several channels', () => {
         participantIds: ['suisei', 'miko', 'fubuki'],
       }),
     ];
-    expect(sameSession(views[0], views[2])).toBe(false);
-    expect(ids(groupSessions(views))).toEqual([['a', 'b', 'c']]);
+    expect(sameSession(views[1], views[2])).toBe(true);
+    expect(ids(groupSessions(views))).toEqual([['a', 'b'], ['c']]);
+  });
+
+  it('keeps a relay of tagged slots as one session per slot, not one long chain', () => {
+    // Eight channels, each 100 minutes after the last, each 180 minutes long, one tag:
+    // each slot is linked to the next, but no slot is within 120 minutes of two before.
+    const relay = Array.from({ length: 8 }, (_, slot) =>
+      video(`r${slot}`, `host-${slot}`, slot * 100, {
+        durationMin: 180,
+        title: '【#ホロ歌枠リレー】',
+      }),
+    );
+    expect(sameSession(relay[0], relay[1])).toBe(true);
+    const sessions = groupSessions(relay);
+    // The second slot joins the first (100 ≤ 120); the third is 200 after it.
+    expect(ids(sessions)).toEqual([
+      ['r0', 'r1'],
+      ['r2', 'r3'],
+      ['r4', 'r5'],
+      ['r6', 'r7'],
+    ]);
+    for (const session of sessions) {
+      const starts = session.map((v) => Date.parse(v.startedAt));
+      expect((Math.max(...starts) - Math.min(...starts)) / 60_000).toBeLessThanOrEqual(
+        SESSION_TAG_WINDOW_MINUTES,
+      );
+    }
+  });
+
+  it('widens to the hashtag window only for a view that shares a tag with the session', () => {
+    const tag = { title: '【#マイクラ肝試し2026】', durationMin: 180 };
+    const views = [
+      video('f', 'fubuki', 0, tag),
+      video('m', 'miko', 60, tag),
+      // Near m, but an hour after f and with no tag: not in f's session.
+      video('s', 'suisei', 70, { durationMin: 180 }),
+    ];
+    expect(sameSession(views[1], views[2])).toBe(true);
+    expect(ids(groupSessions(views))).toEqual([['f', 'm'], ['s']]);
+  });
+
+  it('gives a view the older of two sessions it could join', () => {
+    const views = [
+      video('a', 'suisei', 0),
+      video('b', 'miko', 10, { participantIds: ['noel', 'flare'] }),
+      // Linked to a (Suisei and Miko) and to b (Noel and Flare): it goes with a.
+      video('c', 'fubuki', 12, { participantIds: ['suisei', 'miko', 'noel', 'flare'] }),
+    ];
+    expect(ids(groupSessions(views))).toEqual([['a', 'c'], ['b']]);
   });
 });
 
@@ -166,16 +228,16 @@ describe('different events', () => {
 
 describe('Shorts', () => {
   it('are told by the tag, by a length of a minute, or by #shorts within three minutes', () => {
-    expect(isCollabShort({ tags: ['shorts'], durationMin: 30 })).toBe(true);
-    expect(isCollabShort({ tags: [], durationMin: 1 })).toBe(true);
+    expect(isCollabShort({ tags: ['shorts'], durationMin: 30, title: '' })).toBe(true);
+    expect(isCollabShort({ tags: [], durationMin: 1, title: '' })).toBe(true);
     expect(isCollabShort({ tags: [], durationMin: 3, title: 'ダンス #Shorts' })).toBe(true);
     expect(isCollabShort({ tags: [], durationMin: 4, title: 'ダンス #shorts' })).toBe(false);
     expect(isCollabShort({ tags: [], durationMin: 3, title: '漫画動画' })).toBe(false);
-    expect(isCollabShort({ tags: [], durationMin: 2 })).toBe(false);
+    expect(isCollabShort({ tags: [], durationMin: 2, title: '' })).toBe(false);
   });
 
   it('are not a length that is not known', () => {
-    expect(isCollabShort({ tags: [], durationMin: 0 })).toBe(false);
+    expect(isCollabShort({ tags: [], durationMin: 0, title: '' })).toBe(false);
   });
 
   it('are counted on their own, never in a session', () => {
@@ -212,8 +274,26 @@ describe('videos without a start', () => {
 });
 
 describe('a length that is not known', () => {
-  it('never joins another view', () => {
-    expect(sameSession(video('a', 'suisei', 0, { durationMin: 0 }), video('b', 'miko', 0))).toBe(
+  it(`joins a view that starts within ${SESSION_NEAR_MINUTES} minutes`, () => {
+    const live = video('a', 'suisei', 0, { durationMin: 0 });
+    expect(sameSession(live, video('b', 'miko', 0))).toBe(true);
+    expect(sameSession(live, video('b', 'miko', SESSION_NEAR_MINUTES))).toBe(true);
+    expect(sameSession(video('b', 'miko', 0), live)).toBe(true);
+    expect(ids(groupSessions([live, video('b', 'miko', 5)]))).toEqual([['a', 'b']]);
+  });
+
+  it('gets no hashtag window', () => {
+    const tag = { title: '【#マイクラ肝試し2026】' };
+    const live = video('a', 'suisei', 0, { ...tag, durationMin: 0 });
+    expect(sameSession(live, video('b', 'miko', SESSION_NEAR_MINUTES + 1, tag))).toBe(false);
+    const laterLive = video('c', 'suisei', SESSION_NEAR_MINUTES + 1, { ...tag, durationMin: 0 });
+    expect(sameSession(video('b', 'miko', 0, tag), laterLive)).toBe(false);
+  });
+
+  it('still needs another channel and two people', () => {
+    const live = video('a', 'suisei', 0, { durationMin: 0 });
+    expect(sameSession(live, video('b', 'suisei', 0))).toBe(false);
+    expect(sameSession(live, video('b', 'miko', 0, { participantIds: ['miko', 'noel'] }))).toBe(
       false,
     );
   });
@@ -251,6 +331,30 @@ describe('title hashtags', () => {
 
   it('leaves out the generic ones and reads none from no title', () => {
     expect([...titleHashtags('#hololive #ホロライブ #VTuber #shorts')]).toEqual([]);
-    expect([...titleHashtags(undefined)]).toEqual([]);
+    expect([...titleHashtags('')]).toEqual([]);
+  });
+
+  it('leaves out a tag that is only a number, a part or episode count', () => {
+    expect([...titleHashtags('【ARK】#5 みんなで')]).toEqual([]);
+    expect([...titleHashtags('マリカ ＃１２')]).toEqual([]);
+    // A number in an event's name is still the event.
+    expect([...titleHashtags('#ホロライブ運動会2022')]).toEqual(['ホロライブ運動会2022']);
+  });
+
+  it('leaves out a game or a stream category', () => {
+    expect([...titleHashtags('#Minecraft #マイクラ #マリカ #ARK #APEX')]).toEqual([]);
+    expect([...titleHashtags('#雑談 #歌枠 #game #コラボ #ASMR')]).toEqual([]);
+    expect([...titleHashtags('【#マイクラ肝試し2026】#Minecraft')]).toEqual(['マイクラ肝試し2026']);
+  });
+
+  it('never join two games that share a part number', () => {
+    const ark = video('ark', 'suisei', 0, { title: '【ARK】#5 恐竜', durationMin: 240 });
+    const kart = video('kart', 'miko', 90, { title: '【マリカ】#5 大会', durationMin: 60 });
+    expect(sameSession(ark, kart)).toBe(false);
+    expect(ids(groupSessions([ark, kart]))).toEqual([['ark'], ['kart']]);
+    const minecraft = { title: '#Minecraft 建築', durationMin: 240 };
+    expect(sameSession(video('a', 'suisei', 0, minecraft), video('b', 'miko', 60, minecraft))).toBe(
+      false,
+    );
   });
 });

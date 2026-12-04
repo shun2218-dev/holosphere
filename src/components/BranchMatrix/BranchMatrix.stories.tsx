@@ -142,8 +142,40 @@ export const Empty: Story = {
   args: { matrixByYear: emptyBranchMatrixByYear() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('matrix-empty')).toBeInTheDocument();
+    await expect(canvas.getByTestId('matrix-empty')).toHaveTextContent(
+      'まだ数えられるコラボがありません。',
+    );
     await expect(canvas.queryByRole('table')).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * Stored before #426, when it counted videos: hidden until the nightly job counts it
+ * again, and the page says that is what it is waiting for.
+ */
+export const WaitingForRecount: Story = {
+  args: { matrixByYear: emptyBranchMatrixByYear(), computedAt: null, waitingForRecount: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('matrix-empty')).toHaveTextContent(
+      '数え方を変えたので、毎晩の集計で数え直すのを待っています。',
+    );
+    await expect(canvas.queryByRole('table')).not.toBeInTheDocument();
+  },
+};
+
+/** The same on a phone, in English. */
+export const WaitingForRecountInEnglish: Story = {
+  args: {
+    ...WaitingForRecount.args,
+    labels: en.collabView.crossBranch,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('matrix-empty')).toHaveTextContent(
+      "We changed how collabs are counted. The numbers will be back after tonight's recount.",
+    );
   },
 };
 

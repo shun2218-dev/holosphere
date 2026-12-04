@@ -104,7 +104,8 @@
       "corner": "ブランチ",
       "note": "同じブランチの中のコラボは薄い字。数字は企画の回数で、同じ企画の別のチャンネルの配信は1回、ショートは数えていません。",
       "computedAt": "集計日: {date}",
-      "empty": "まだ数えられるコラボがありません。"
+      "empty": "まだ数えられるコラボがありません。",
+      "waiting": "数え方を変えたので、毎晩の集計で数え直すのを待っています。"
     },
     "share": {
       "heading": "コラボの割合",
@@ -261,17 +262,6 @@
       "talents": "タレント"
     }
   },
-  "analytics": {
-    "crossBranch": {
-      "heading": "ブランチ間コラボ",
-      "tooltipLabel": "コラボマトリクスの見方",
-      "tooltipTitle": "誰がブランチを越えてコラボする？",
-      "bullet1": "対角線以外のセルは、2つのブランチをつなぐコラボ配信を数えます。",
-      "bullet2": "破線の対角線はブランチ内のコラボを数えます。",
-      "bullet3": "年で絞り込むと、混ざり方の変化が見られます。",
-      "sub": "ホロライブの各ブランチの組み合わせをつなぐコラボ配信。"
-    }
-  },
   "talent": {
     "backToTalents": "タレント一覧に戻る",
     "frame": {
@@ -414,8 +404,12 @@
       "countUnit": "回",
       "period": "{from}から{to}まで。",
       "periodOne": "{month}。",
-      "countNote": "同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は{videos}本で、そのうちショート{shorts}本は回数に入れていません。",
-      "countNoteNoShorts": "同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は{videos}本です。",
+      "countNote": "同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は{videos}で、そのうちショート{shorts}は回数に入れていません。",
+      "countNoteNoShorts": "同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は{videos}です。",
+      "videos": "{count}本",
+      "videosOne": "1本",
+      "shorts": "{count}本",
+      "shortsOne": "1本",
       "imported": "動画は{date}まで取り込み済みです。",
       "noteJoin": "",
       "yearsHeading": "年ごとの回数",

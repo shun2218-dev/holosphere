@@ -476,3 +476,38 @@ export const English: Story = {
     ).toBeVisible();
   },
 };
+
+/** In English, one video, a Short: the note uses the singular, "1 video" and "1 Short". */
+export const OnlyShortsInEnglish: Story = {
+  args: {
+    ...view([SAME_EVENT[0]], SUISEI_MIKO_PAIR),
+    first: ENGLISH.first,
+    second: ENGLISH.second,
+    labels: en.talent.pair,
+    locale: 'en',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together0');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      'One event streamed from several channels counts once. 1 video in all; 1 Short not counted.',
+    );
+  },
+};
+
+/** In English on a phone, one event from three channels and a Short: "4 videos". */
+export const SameEventInEnglishOnAPhone: Story = {
+  args: {
+    ...view(SAME_EVENT, SUISEI_MIKO_PAIR),
+    first: ENGLISH.first,
+    second: ENGLISH.second,
+    labels: en.talent.pair,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('pair-count-note')).toHaveTextContent(
+      '4 videos in all; 1 Short not counted.',
+    );
+  },
+};

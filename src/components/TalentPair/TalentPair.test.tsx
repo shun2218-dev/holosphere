@@ -42,6 +42,7 @@ function renderRows(first: TalentPairPerson, second: TalentPairPerson) {
             startedAt: '2026-10-20T11:00:00Z',
             durationMin: 60,
             tags: [],
+            title: '',
           },
           {
             id: 'v2',
@@ -49,6 +50,7 @@ function renderRows(first: TalentPairPerson, second: TalentPairPerson) {
             startedAt: '2026-09-02T12:00:00Z',
             durationMin: 60,
             tags: [],
+            title: '',
           },
           {
             id: 'v3',
@@ -56,6 +58,7 @@ function renderRows(first: TalentPairPerson, second: TalentPairPerson) {
             startedAt: '2026-07-12T05:00:00Z',
             durationMin: 60,
             tags: [],
+            title: '',
           },
         ],
         pair,

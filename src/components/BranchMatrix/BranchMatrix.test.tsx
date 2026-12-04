@@ -147,6 +147,19 @@ describe('<BranchMatrix />', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
+  it('says it waits for the recount when the stored matrix was counted the old way', () => {
+    render(
+      <BranchMatrix
+        matrixByYear={emptyBranchMatrixByYear()}
+        labels={labels}
+        locale="ja"
+        waitingForRecount
+      />,
+    );
+    expect(screen.getByTestId('matrix-empty')).toHaveTextContent(labels.waiting);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
   it('still shows a matrix that was stored while DEV_IS was a branch', () => {
     render(<BranchMatrix matrixByYear={STORED_BEFORE_MERGE} labels={labels} locale="ja" />);
     const [head, ...rows] = screen.getAllByRole('row');

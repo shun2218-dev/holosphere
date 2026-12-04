@@ -221,16 +221,29 @@ describe('toBranchMatrix', () => {
     expect(toBranchMatrix(row)).toEqual({
       matrixByYear,
       computedAt: '2026-12-04T05:30:00.000Z',
+      waitingForRecount: false,
     });
   });
 
-  it('shows none from a payload stored before, which counted videos', () => {
+  it('shows none from a payload stored before, which counted videos, and says it waits', () => {
     const row: AnalyticsSnapshotRow = {
       key: 'branch_matrix',
       payload: { metric: 'branch_matrix', matrixByYear },
       computedAt,
     };
-    expect(toBranchMatrix(row)).toEqual({ matrixByYear: null, computedAt: null });
+    expect(toBranchMatrix(row)).toEqual({
+      matrixByYear: null,
+      computedAt: null,
+      waitingForRecount: true,
+    });
+  });
+
+  it('waits for nothing when there is no snapshot at all', () => {
+    const none = { matrixByYear: null, computedAt: null, waitingForRecount: false };
+    expect(toBranchMatrix(null)).toEqual(none);
+    expect(
+      toBranchMatrix({ key: 'branch_matrix', payload: { metric: 'other' }, computedAt }),
+    ).toEqual(none);
   });
 });
 

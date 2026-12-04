@@ -90,8 +90,22 @@ const htmlOf = async (
 
 it('shows both names, the count and the streams', async () => {
   data.facts = [
-    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z', durationMin: 60, tags: [] },
-    { id: 'v2', hostId: 'fubuki', startedAt: '2025-01-03T12:00:00Z', durationMin: 60, tags: [] },
+    {
+      id: 'v1',
+      hostId: 'miko',
+      startedAt: '2026-09-02T12:00:00Z',
+      durationMin: 60,
+      tags: [],
+      title: '',
+    },
+    {
+      id: 'v2',
+      hostId: 'fubuki',
+      startedAt: '2025-01-03T12:00:00Z',
+      durationMin: 60,
+      tags: [],
+      title: '',
+    },
   ];
   const { html, errors } = await htmlOf('ja', 'hoshimachi-suisei', 'miko');
   expect(errors).toEqual([]);
@@ -107,13 +121,21 @@ it('shows both names, the count and the streams', async () => {
 
 it('shows the other order as it is: the first id first, with the same streams', async () => {
   data.facts = [
-    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z', durationMin: 60, tags: [] },
+    {
+      id: 'v1',
+      hostId: 'miko',
+      startedAt: '2026-09-02T12:00:00Z',
+      durationMin: 60,
+      tags: [],
+      title: '',
+    },
     {
       id: 'v2',
       hostId: 'hoshimachi-suisei',
       startedAt: '2025-01-03T12:00:00Z',
       durationMin: 60,
       tags: [],
+      title: '',
     },
   ];
   const { html, errors } = await htmlOf('ja', 'miko', 'hoshimachi-suisei', { host: 'miko' });
@@ -187,7 +209,14 @@ it("colours each name on its own when one colour can't be used, never with the r
 
 it('shows every stream when the filter asked for has none', async () => {
   data.facts = [
-    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z', durationMin: 60, tags: [] },
+    {
+      id: 'v1',
+      hostId: 'miko',
+      startedAt: '2026-09-02T12:00:00Z',
+      durationMin: 60,
+      tags: [],
+      title: '',
+    },
   ];
   const { html } = await htmlOf('en', 'hoshimachi-suisei', 'miko', { host: 'others' });
   expect(reads).toEqual([

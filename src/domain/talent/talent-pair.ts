@@ -49,7 +49,8 @@ export interface PairStreamFact {
   /** Minutes; 0 is not known. */
   durationMin: number;
   tags: readonly string[];
-  title?: string;
+  /** Its event hashtags widen the window that joins views of one session. */
+  title: string;
 }
 
 export interface PairYear {

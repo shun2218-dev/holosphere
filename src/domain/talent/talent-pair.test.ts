@@ -114,7 +114,7 @@ describe('buildPairSummary', () => {
     hostId: string,
     startedAt: string,
     extra: Partial<PairStreamFact> = {},
-  ): PairStreamFact => ({ id, hostId, startedAt, durationMin: 60, tags: [], ...extra });
+  ): PairStreamFact => ({ id, hostId, startedAt, durationMin: 60, tags: [], title: '', ...extra });
 
   const facts: PairStreamFact[] = [
     fact('v1', 'miko', '2019-03-10T12:00:00Z'),
@@ -219,9 +219,30 @@ describe('the list', () => {
 
   it('gives the same numbers the other way round, with first and second swapped', () => {
     const facts: PairStreamFact[] = [
-      { id: 'v1', hostId: 'miko', startedAt: '2024-01-01T00:00:00Z', durationMin: 60, tags: [] },
-      { id: 'v2', hostId: 'suisei', startedAt: '2024-01-01T00:05:00Z', durationMin: 60, tags: [] },
-      { id: 'v3', hostId: 'suisei', startedAt: '2025-01-01T00:00:00Z', durationMin: 1, tags: [] },
+      {
+        id: 'v1',
+        hostId: 'miko',
+        startedAt: '2024-01-01T00:00:00Z',
+        durationMin: 60,
+        tags: [],
+        title: '',
+      },
+      {
+        id: 'v2',
+        hostId: 'suisei',
+        startedAt: '2024-01-01T00:05:00Z',
+        durationMin: 60,
+        tags: [],
+        title: '',
+      },
+      {
+        id: 'v3',
+        hostId: 'suisei',
+        startedAt: '2025-01-01T00:00:00Z',
+        durationMin: 1,
+        tags: [],
+        title: '',
+      },
     ];
     const swapped = { first: pair.second, second: pair.first };
     expect(buildPairSummary(facts, swapped)).toEqual(

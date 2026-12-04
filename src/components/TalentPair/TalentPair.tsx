@@ -114,9 +114,11 @@ export function TalentPair(props: TalentPairProps) {
   const imported = props.importedThrough
     ? fillTemplate(labels.imported, { date: day.format(new Date(props.importedThrough)) })
     : null;
+  const amount = (count: number, one: string, other: string) =>
+    count === 1 ? one : fillTemplate(other, { count: number.format(count) });
   const counted = fillTemplate(summary.shorts > 0 ? labels.countNote : labels.countNoteNoShorts, {
-    videos: number.format(summary.videos),
-    shorts: number.format(summary.shorts),
+    videos: amount(summary.videos, labels.videosOne, labels.videos),
+    shorts: amount(summary.shorts, labels.shortsOne, labels.shorts),
   });
   const note = [counted, period, imported].filter((line) => line !== null);
 

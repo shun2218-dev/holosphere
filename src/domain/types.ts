@@ -184,10 +184,10 @@ export interface Stream {
 
 /**
  * A stream without its description, which can be most of its size. Enough for a
- * talent's profile. The title is optional: grouping collab videos into sessions reads
- * its hashtags when it is there (`collab/collab-sessions.ts`).
+ * talent's profile. The title stays: grouping collab videos into sessions reads its
+ * hashtags (`collab/collab-sessions.ts`).
  */
-export type StreamFacts = Omit<Stream, 'title' | 'description'> & { title?: string };
+export type StreamFacts = Omit<Stream, 'description'>;
 
 /** A self-contained dataset: the talents and their streams. */
 export interface FandomDataset {

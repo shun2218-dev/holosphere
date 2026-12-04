@@ -146,6 +146,7 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
         <BranchMatrix
           className="mt-2 md:mt-3.5"
           matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()}
+          waitingForRecount={branchMatrix.waitingForRecount}
           labels={t.crossBranch}
           locale={locale}
           computedAt={branchMatrix.computedAt}
