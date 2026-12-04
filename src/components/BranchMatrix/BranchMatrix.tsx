@@ -49,7 +49,7 @@ function bridges(matrix: BranchCollabMatrix) {
       pairs.push({
         first: matrix.branches[i],
         second: matrix.branches[j],
-        count: matrix.cells[i * n + j].collabStreams,
+        count: matrix.cells[i * n + j].sessions,
       });
     }
   }
@@ -194,7 +194,7 @@ export function BranchMatrix({
                     i === j && 'text-muted opacity-70',
                   )}
                 >
-                  {number.format(matrix.cells[i * n + j].collabStreams)}
+                  {number.format(matrix.cells[i * n + j].sessions)}
                 </td>
               ))}
             </tr>

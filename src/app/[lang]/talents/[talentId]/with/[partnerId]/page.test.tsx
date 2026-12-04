@@ -90,14 +90,14 @@ const htmlOf = async (
 
 it('shows both names, the count and the streams', async () => {
   data.facts = [
-    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z' },
-    { id: 'v2', hostId: 'fubuki', startedAt: '2025-01-03T12:00:00Z' },
+    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z', durationMin: 60, tags: [] },
+    { id: 'v2', hostId: 'fubuki', startedAt: '2025-01-03T12:00:00Z', durationMin: 60, tags: [] },
   ];
   const { html, errors } = await htmlOf('ja', 'hoshimachi-suisei', 'miko');
   expect(errors).toEqual([]);
   expect(html).toContain('星街すいせい');
   expect(html).toContain('さくらみこ');
-  expect(html).toMatch(/同じ配信に出ていた回数<span[^>]*>2<\/span>回/);
+  expect(html).toMatch(/一緒に出た企画<span[^>]*>2<\/span>回/);
   expect(html).toContain('data-testid="pair-row-v1"');
   expect(html).toContain('さくらみこの配信');
   // Both talents' page colours make the background.
@@ -107,8 +107,14 @@ it('shows both names, the count and the streams', async () => {
 
 it('shows the other order as it is: the first id first, with the same streams', async () => {
   data.facts = [
-    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z' },
-    { id: 'v2', hostId: 'hoshimachi-suisei', startedAt: '2025-01-03T12:00:00Z' },
+    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z', durationMin: 60, tags: [] },
+    {
+      id: 'v2',
+      hostId: 'hoshimachi-suisei',
+      startedAt: '2025-01-03T12:00:00Z',
+      durationMin: 60,
+      tags: [],
+    },
   ];
   const { html, errors } = await htmlOf('ja', 'miko', 'hoshimachi-suisei', { host: 'miko' });
   expect(errors).toEqual([]);
@@ -154,7 +160,7 @@ it.each([
 
 it('says so, with both pages, when the two were never in a stream together', async () => {
   const { html } = await htmlOf('ja', 'hoshimachi-suisei', 'miko');
-  expect(html).toContain('取り込んだ動画には、2人が一緒に出た配信はありません');
+  expect(html).toContain('取り込んだ動画には、2人が一緒に出た動画はありません');
   // Only as far as the import goes, and it says how far that is.
   expect(html).toMatch(
     /data-testid="pair-empty-imported"[^>]*>動画は2026年10月25日まで取り込み済みです。/,
@@ -180,7 +186,9 @@ it("colours each name on its own when one colour can't be used, never with the r
 });
 
 it('shows every stream when the filter asked for has none', async () => {
-  data.facts = [{ id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z' }];
+  data.facts = [
+    { id: 'v1', hostId: 'miko', startedAt: '2026-09-02T12:00:00Z', durationMin: 60, tags: [] },
+  ];
   const { html } = await htmlOf('en', 'hoshimachi-suisei', 'miko', { host: 'others' });
   expect(reads).toEqual([
     ['hoshimachi-suisei', 'miko', 'others', 1],

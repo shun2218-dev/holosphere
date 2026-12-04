@@ -13,7 +13,7 @@ import { localizedTalentName } from '@/i18n/talent-name';
 import { type TalentCollab, TalentCollabs } from './TalentCollabs';
 
 /** Someone in the roster, as the page builds them. */
-const collab = (talentId: string, sharedStreams: number, locale: Locale = 'ja'): TalentCollab => {
+const collab = (talentId: string, sessions: number, locale: Locale = 'ja'): TalentCollab => {
   const talent = TALENTS.find(({ id }) => id === talentId);
   if (!talent) throw new Error(`${talentId} isn't in the roster`);
   return {
@@ -21,7 +21,7 @@ const collab = (talentId: string, sharedStreams: number, locale: Locale = 'ja'):
     name: localizedTalentName(talent, locale),
     generation: localizedGenerationLabel(talent.generation, locale),
     color: talent.color,
-    sharedStreams,
+    sessions,
     picture: TALENT_PICTURES.find((picture) => picture.talentId === talentId),
   };
 };
@@ -71,7 +71,7 @@ export const Populated: Story = {
       'href',
       talentPairPath('ja', 'hoshimachi-suisei', 'miko'),
     );
-    await expect(tiles[0]).toHaveTextContent('さくらみこ0期生・640回2人の配信を見る');
+    await expect(tiles[0]).toHaveTextContent('さくらみこ0期生・640回2人の動画を見る');
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
       'よく一緒に配信するタレント',
     );
@@ -88,7 +88,7 @@ export const PopulatedOnAPhone: Story = {
     await expect(rows).toHaveLength(5);
     await expect(rows[0]).toHaveTextContent('640回');
     await expect(rows[0]).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
-    await expect(canvas.getByText('同じ配信に出ていた回数。押すと2人の配信の一覧へ')).toBeVisible();
+    await expect(canvas.getByText('一緒に出た企画の回数。押すと2人の動画の一覧へ')).toBeVisible();
     // 44px or more to touch.
     await expect(rows[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     // Only the shorter heading is read out.
@@ -124,7 +124,7 @@ export const LongNamesOnAPhone: Story = {
         name: 'とてもながいなまえのタレント・ブラッドフレイム・ローゼンタール',
         generation: null,
         color: '#4FB286',
-        sharedStreams: 3,
+        sessions: 3,
       },
     ],
   },
@@ -141,7 +141,7 @@ export const LongNames: Story = {
   play: async ({ canvasElement }) => {
     const tiles = within(canvasElement).getByTestId('collab-tiles');
     await expect(tiles.scrollWidth).toBeLessThanOrEqual(tiles.clientWidth);
-    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(/3回2人の配信を見る$/);
+    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(/3回2人の動画を見る$/);
   },
 };
 
@@ -161,7 +161,7 @@ export const English: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
-      'Sakura MikoGen 0 · 640 streamsSee their streams',
+      'Sakura MikoGen 0 · 640 collabsSee their videos',
     );
   },
 };

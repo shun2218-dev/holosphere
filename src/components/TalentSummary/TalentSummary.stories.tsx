@@ -32,7 +32,7 @@ const suisei = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei');
 const STATS = [
   { label: '90日間の再生', value: '+4,977', unit: '万回' },
   { label: '自分のチャンネルの配信', value: '1,144', unit: '本' },
-  { label: 'ほかの人の配信への出演', value: '2,244', unit: '回' },
+  { label: 'ほかの人の配信への出演', value: '2,244', unit: '本' },
   { label: '配信時間の合計', value: '1,324', unit: '時間' },
 ];
 
@@ -133,7 +133,7 @@ export const Empty: Story = {
     stats: [
       { label: '90日間の再生', value: '—', unit: '' },
       { label: '自分のチャンネルの配信', value: '0', unit: '本' },
-      { label: 'ほかの人の配信への出演', value: '0', unit: '回' },
+      { label: 'ほかの人の配信への出演', value: '0', unit: '本' },
       { label: '配信時間の合計', value: '0', unit: '時間' },
     ],
     collaborators: [],
@@ -154,7 +154,7 @@ export const RowOnAPhone: Story = {
       stats={[
         { label: '90日の再生', value: '+4,977', unit: '万' },
         { label: '自分の配信', value: '1,144', unit: '本' },
-        { label: 'ほかへの出演', value: '2,244', unit: '回' },
+        { label: 'ほかへの出演', value: '2,244', unit: '本' },
       ]}
     />
   ),

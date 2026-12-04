@@ -9,10 +9,8 @@ import {
   inArray,
   isNotNull,
   max,
-  min,
   notInArray,
   or,
-  sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
@@ -25,6 +23,7 @@ import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import {
+  buildPairSummary,
   canonicalPair,
   mirrorPairHost,
   mirrorPairSummary,
@@ -33,7 +32,6 @@ import {
   type PairSummary,
   pairHostOf,
   pairPageCount,
-  pairSummaryFromBuckets,
   type TalentPair,
 } from '@/domain/talent/talent-pair';
 import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
@@ -70,7 +68,6 @@ import {
   toNowRising,
   toPredictions,
   toStream,
-  toStreamFacts,
   toTalent,
   toTalentGrowth,
   toTalentMilestone,
@@ -162,6 +159,8 @@ export interface TalentPageData {
 /** Only what the derivations on a talent's page use: a {@link StreamFacts} without its participants. */
 const STREAM_FACT_COLUMNS = {
   id: true,
+  // Its hashtags join one event's views from several channels into one collab (#426).
+  title: true,
   hostId: true,
   startedAt: true,
   durationMin: true,
@@ -185,7 +184,8 @@ const STREAM_FACT_COLUMNS = {
  * which are fetched here. Hosted streams are read by host, so they're present even if
  * a row ever omits its host from the participant edges. The second read covers only
  * the other streams they took part in, so no stream is read twice (#289). Neither
- * reads the title or description, which no derivation uses.
+ * reads the description, which no derivation uses; the title is read for its hashtags,
+ * which join one event's views into one collab (#426).
  *
  * Returns `null` when the talent does not exist, so the caller renders `notFound()`.
  */
@@ -239,7 +239,7 @@ export async function getTalentPageData(
   // shared `getStreams()` read (started_at, id) so derivations stay deterministic.
   const relevantStreams = [...hostedRows, ...guestRows]
     .map((row) =>
-      toStreamFacts(
+      toStream(
         row,
         row.participants.map((participant) => participant.talentId),
       ),
@@ -797,7 +797,7 @@ export interface PairStreamRow {
 /** One page of the streams two talents were both in, with the numbers above the list. */
 export interface TalentPairStreams {
   summary: PairSummary;
-  /** How many the filter keeps: `summary.total`, or one of `summary.byHost`. */
+  /** How many videos the filter keeps: `summary.videos`, or one of `summary.byHost`. */
   filteredCount: number;
   /** The page shown: the one asked for, clamped to the last. */
   page: number;
@@ -812,8 +812,7 @@ const partnerParticipants = alias(streamParticipants, 'partner_participants');
 /**
  * Both talents in the stream, by the talent page's rule: both are in its
  * `stream_participants`, whoever hosted it (`sharesStream`, `buildTalentProfile`'s
- * collaborator count). So the list's total is the 「640回」 the talent page shows for
- * the partner. The join is in the database: the first talent's rows (by
+ * collaborator count). The join is in the database: the first talent's rows (by
  * `stream_participants_talent_id_idx`), the second's by the primary key, then the stream.
  */
 const partnerJoin = (pair: TalentPair) =>
@@ -822,14 +821,13 @@ const partnerJoin = (pair: TalentPair) =>
     eq(partnerParticipants.talentId, pair.second),
   );
 
-/** A stream's year in Japan, where hololive streams. Inline SQL: no parameter. */
-const japanYear = sql<number>`extract(year from ${streams.startedAt} at time zone 'Asia/Tokyo')::int`;
-
 /**
- * The numbers above the list for a pair in code-unit order: the streams both were in,
- * counted by year (in Japan) and by whose channel, with the oldest and newest of each.
- * The database groups them, so a few rows come back however many streams there are,
- * and nothing is read when there are none. One entry per pair, whatever the URL asks.
+ * The numbers above the list for a pair in code-unit order: the sessions both were in
+ * (#426), the videos and Shorts, by whose channel and by year. Grouping videos into
+ * sessions compares their times and titles, so the pair's videos are read (six lean
+ * columns; a few hundred rows for the busiest pairs) and `buildPairSummary` counts
+ * them, the same function the talent page's count comes from. Only the numbers are
+ * cached: one entry per pair, whatever the URL asks.
  *
  * Tagged like the other per-talent reads: `STREAMS_TAG`, so ingestion's invalidation
  * refreshes it, and both talents' own tags.
@@ -839,37 +837,23 @@ async function getTalentPairSummary(pair: TalentPair): Promise<PairSummary> {
   cacheLife('hours');
   cacheTag(STREAMS_TAG, talentTag(pair.first), talentTag(pair.second));
 
-  const host = sql<PairHost>`case when ${streams.hostId} = ${pair.first} then 'first' when ${streams.hostId} = ${pair.second} then 'second' else 'others' end`;
   const rows = await db
     .select({
-      year: japanYear,
-      host,
-      count: sql<number>`count(*)::int`,
-      firstAt: min(streams.startedAt),
-      lastAt: max(streams.startedAt),
+      id: streams.id,
+      title: streams.title,
+      hostId: streams.hostId,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+      tags: streams.tags,
     })
     .from(streamParticipants)
     .innerJoin(partnerParticipants, partnerJoin(pair))
     .innerJoin(streams, eq(streams.id, streamParticipants.streamId))
-    .where(eq(streamParticipants.talentId, pair.first))
-    // By position: the CASE's parameters would differ from the select's, and Postgres
-    // would then not see them as the same expression.
-    .groupBy(sql`1`, sql`2`);
+    .where(eq(streamParticipants.talentId, pair.first));
 
-  return pairSummaryFromBuckets(
-    rows.flatMap((row) =>
-      row.firstAt && row.lastAt
-        ? [
-            {
-              year: Number(row.year),
-              host: row.host,
-              count: Number(row.count),
-              firstAt: row.firstAt.toISOString(),
-              lastAt: row.lastAt.toISOString(),
-            },
-          ]
-        : [],
-    ),
+  return buildPairSummary(
+    rows.map((row) => ({ ...row, startedAt: row.startedAt.toISOString() })),
+    pair,
   );
 }
 
@@ -940,7 +924,8 @@ export async function getTalentPairStreams(
   const swapped = sorted.first !== pair.first;
   const sortedSummary = await getTalentPairSummary(sorted);
   const summary = swapped ? mirrorPairSummary(sortedSummary) : sortedSummary;
-  const filteredCount = host === null ? summary.total : summary.byHost[host];
+  // The list has a row per video (本), so it pages by videos, not sessions.
+  const filteredCount = host === null ? summary.videos : summary.byHost[host];
   const totalPages = pairPageCount(filteredCount);
   const current = Math.min(Math.max(1, Math.trunc(page) || 1), totalPages);
   const sortedHost = host !== null && swapped ? mirrorPairHost(host) : host;

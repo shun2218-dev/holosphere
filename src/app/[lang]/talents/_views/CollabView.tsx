@@ -131,8 +131,10 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
         )}
       </CollabBranchProvider>
 
-      {/* Who was on a stream is read from its text, so say so wherever the counts are. */}
+      {/* What a count is (#426), and that who was on a stream is read from its text:
+        said wherever the counts are. */}
       <p className="mt-5 text-muted text-xs md:text-[13px]" data-testid="collab-note">
+        {t.countNote}
         {t.estimateNote}
         {importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null}
       </p>

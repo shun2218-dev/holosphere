@@ -19,7 +19,7 @@ const pictureOf = (id: string) => {
 export function egoFixture(
   roster: readonly Talent[],
   centreId: string,
-  partners: readonly (readonly [id: string, sharedStreams: number])[],
+  partners: readonly (readonly [id: string, sessions: number])[],
   locale: Locale = 'ja',
   counts: { guestAppearances: number; hostedStreams: number } = {
     guestAppearances: 1101,
@@ -39,9 +39,7 @@ export function egoFixture(
   };
   const centre = byId.get(centreId);
   if (!centre) throw new Error(`No talent ${centreId}`);
-  const map = buildEgoMap(
-    partners.map(([talentId, sharedStreams]) => ({ talentId, sharedStreams })),
-  );
+  const map = buildEgoMap(partners.map(([talentId, sessions]) => ({ talentId, sessions })));
   return {
     centre: {
       ...person(centreId),

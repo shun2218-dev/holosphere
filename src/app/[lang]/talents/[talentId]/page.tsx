@@ -533,7 +533,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 href: talentPath(locale, c.talentId),
                 picture: PICTURES.get(c.talentId),
                 count: fillTemplate(f.collaboratorCount, {
-                  count: formatWholeCount(c.sharedStreams, locale),
+                  count: formatWholeCount(c.sessions, locale),
                 }),
               }))}
               collaboratorsHeading={f.collaboratorsTop}
@@ -649,7 +649,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                     name: c.name,
                     generation: c.generation && localizedGenerationLabel(c.generation, locale),
                     color: c.color,
-                    sharedStreams: c.sharedStreams,
+                    sessions: c.sessions,
                     picture: PICTURES.get(c.talentId),
                   }))}
                   headingId="collab-heading"

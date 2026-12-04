@@ -18,7 +18,7 @@ const branches = OLD_BRANCHES as readonly string[] as readonly BranchId[];
 const all: BranchCollabMatrix = {
   branches,
   cells: branches.flatMap((source, row) =>
-    branches.map((target, column) => ({ source, target, collabStreams: OLD_COUNTS[row][column] })),
+    branches.map((target, column) => ({ source, target, sessions: OLD_COUNTS[row][column] })),
   ),
   max: 44,
 };

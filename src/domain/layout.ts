@@ -58,7 +58,7 @@ const generationRank = (g: GenerationId): number => GENERATIONS.indexOf(g);
  * Deterministic "orbital" layout: talents sit on concentric rings grouped by
  * generation (inner ring = earliest gen), evenly distributed by angle and
  * ordered by id so the result is stable for a given input. Node marker size
- * scales with collaboration volume (`streamCount`); edges become bezier arcs
+ * scales with collaboration volume (`sessionCount`); edges become bezier arcs
  * bowed toward the center.
  *
  * Pure and side-effect free — no randomness, no time — which makes the geometry
@@ -94,10 +94,10 @@ export function computeOrbitalLayout(
     ringCount === 1 ? maxRadius * 0.6 : maxRadius * ((index + 1) / ringCount),
   );
 
-  const maxStreamCount = graph.nodes.reduce((max, n) => Math.max(max, n.streamCount), 0);
-  const scaleRadius = (streamCount: number): number => {
-    if (maxStreamCount === 0) return minNodeRadius;
-    const t = streamCount / maxStreamCount;
+  const maxSessionCount = graph.nodes.reduce((max, n) => Math.max(max, n.sessionCount), 0);
+  const scaleRadius = (sessionCount: number): number => {
+    if (maxSessionCount === 0) return minNodeRadius;
+    const t = sessionCount / maxSessionCount;
     return minNodeRadius + t * (maxNodeRadius - minNodeRadius);
   };
 
@@ -124,7 +124,7 @@ export function computeOrbitalLayout(
         x,
         y,
         orbit: orbitIndex,
-        radius: scaleRadius(node.streamCount),
+        radius: scaleRadius(node.sessionCount),
       };
       positioned.set(node.id, placed);
       nodes.push(placed);

@@ -520,6 +520,62 @@ week / what changed".
 | Category trends | B | `/tags`, Talent Detail | `analytics_snapshots['category_trends']`; on Talent Detail, the talent's own streams | Custom SVG stacked areas |
 | Growth/trend (rich) | B | Talent Detail (1024px and wider) | `talent_growth` | **Recharts** (dynamic) |
 
+### 3.8 Collab counts (#426)
+
+Every number of collabs on the site counts **sessions** (回), not videos (本). One rule,
+in [`src/domain/collab/collab-sessions.ts`](../src/domain/collab/collab-sessions.ts), and
+every surface uses it: the talent page's collaborators, the collab view's map
+(`ego-map.ts`) and whole-roster graph (`graph.ts`), the pair page
+(`/talents/[a]/with/[b]`, `talent-pair.ts`), and the branch matrix (`branch-matrix.ts`,
+and the nightly fold in `src/scripts/_dashboard.ts`, which calls the same function).
+
+**Which videos.** First the videos that count are chosen: for two people, the videos
+both are participants of; for a branch matrix cell, the collab videos with people from
+both branches (two or more from the branch, on the diagonal). Only those are grouped.
+
+**Same session.** Two of those videos are views of one session when:
+
+- they are on **different channels** (one channel's two videos are two sessions, even
+  back to back);
+- both are **10 minutes or longer** and neither is a Short (a premiere of a 3-minute
+  MV or manga episode during a stream is not a view of it);
+- the later one **starts before the earlier one ends**;
+- **two or more people** are in both (always true for one pair's videos);
+- they start **within 15 minutes** of each other, or **within 120 minutes** when their
+  titles share an event hashtag (`#マイクラ肝試し2026`; NFKC, case-insensitive; generic
+  tags such as `#ホロライブ`, `#hololive`, `#VTuber`, `#shorts` don't count). A hashtag
+  only widens the window, it never joins videos on its own.
+
+Videos joined directly or through another view are one session. A video whose start
+can't be read, or whose length is 0 (not known), is never joined: it is a session of its
+own. A session's year is its first video's, in Japan.
+
+**Shorts** are counted apart, as videos: tagged `shorts`, or 1 minute or shorter, or
+titled `#shorts` and 3 minutes or shorter. A length of 0 is not a Short.
+
+**Wording.** 回 is sessions, 本 is videos. The pair page shows 「一緒に出た企画 N回」
+with a note of the videos and Shorts behind it; its list still has a row per video (本),
+filtered and paged by video. Guest appearances (ほかの人の配信への出演) are videos: 本.
+The collab view's note and the branch matrix's note say what a count is.
+
+**Evidence** (public pair pages, 2026-12-04): すいせい×みこ 641 videos → about 359
+sessions and 52 Shorts; フブキ×みこ 822 → about 371 and 26; カリオペ×キアラ 443 → about
+311 and 20; ぺこら×マリン 603 → about 399 and 47. A two-hour window without the hashtag
+condition joined manga premieres and unrelated streams; 15 minutes alone missed
+#マイクラ肝試し2026 (one view an hour early), #ホロ7DTD and #ホロライブ運動会2022.
+
+**Known limits.** Views that start more than 15 minutes apart without a shared hashtag
+stay separate (over-counting, as before, never a false join). Participants read wrongly
+from descriptions (#336) still count. Short non-Short videos (2–9 minutes) count as a
+session each.
+
+**Not done yet.** The pair page's list still has one row per video; showing one row per
+session with its other views goes through a wireframe first.
+
+**The stored matrix.** The nightly `branch_matrix` snapshot carries `countedBy: 'session'`.
+One stored before #426 counted videos and is not shown (the matrix shows its empty state)
+until the nightly job, or a manual run of `refresh-analytics.ts`, rewrites it.
+
 ---
 
 ## 4. Technical stack

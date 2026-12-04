@@ -10,7 +10,6 @@ import {
   type PairStreamFact,
   pairHostOf,
   pairPageCount,
-  pairSummaryFromBuckets,
   parsePairSearchParams,
   sharesStream,
 } from './talent-pair';
@@ -71,29 +70,35 @@ describe('the counting rule', () => {
     expect(sharesStream(['miko'], 'miko', 'miko')).toBe(false);
   });
 
-  // The talent page's 「640回」 and the length of this page's list are one number.
+  // The talent page's count and this page's are one number (#426: sessions).
   it("gives the talent page's collaborator count for every partner", () => {
     const talents = ['a', 'b', 'c', 'd'].map(talent);
     const streams = [
-      stream('s1', 'a', ['a', 'b']),
-      stream('s2', 'b', ['a', 'b', 'c']),
-      stream('s3', 'c', ['a', 'b', 'c']), // someone else's channel
-      stream('s4', 'c', ['c', 'b']), // a isn't in it
+      // One event from three channels: one session for each pair in it.
+      stream('s1', 'a', ['a', 'b'], '2024-01-01T12:00:00Z'),
+      stream('s2', 'b', ['a', 'b', 'c'], '2024-01-01T12:05:00Z'),
+      stream('s3', 'c', ['a', 'b', 'c'], '2024-01-01T12:10:00Z'), // someone else's channel
+      stream('s4', 'c', ['c', 'b'], '2024-02-01T12:00:00Z'), // a isn't in it
       // a hosted, but isn't among the participants: the profile doesn't count it.
-      stream('s5', 'a', ['b']),
-      stream('s6', 'd', ['a', 'd']),
-      stream('s7', 'a', ['a']),
+      stream('s5', 'a', ['b'], '2024-03-01T12:00:00Z'),
+      stream('s6', 'd', ['a', 'd'], '2024-04-01T12:00:00Z'),
+      stream('s7', 'a', ['a'], '2024-05-01T12:00:00Z'),
+      // A Short together: in the videos, not in the count.
+      { ...stream('s8', 'd', ['a', 'd'], '2024-06-01T12:00:00Z'), durationMin: 1 },
+      // The same two the next day, on a's channel: another session.
+      stream('s9', 'a', ['a', 'b'], '2024-01-02T12:00:00Z'),
     ];
+    const expected: Record<string, number> = { 'a:b': 2, 'a:c': 1, 'b:c': 2, 'a:d': 1 };
     for (const subject of talents) {
       const profile = buildTalentProfile(subject, talents, streams, { collaboratorsLimit: 99 });
       for (const partner of talents) {
         if (partner.id === subject.id) continue;
-        const shown =
-          profile.collaborators.find((c) => c.talentId === partner.id)?.sharedStreams ?? 0;
+        const key = [subject.id, partner.id].sort().join(':');
+        const shown = profile.collaborators.find((c) => c.talentId === partner.id)?.sessions ?? 0;
         const listed = streams.filter((s) =>
           sharesStream(s.participantIds, subject.id, partner.id),
         );
-        expect(listed.length, `${subject.id} with ${partner.id}`).toBe(shown);
+        expect(shown, `${subject.id} with ${partner.id}`).toBe(expected[key] ?? 0);
         expect(
           buildPairSummary(listed, canonicalPair(subject.id, partner.id)).total,
           `${subject.id} with ${partner.id}`,
@@ -103,57 +108,25 @@ describe('the counting rule', () => {
   });
 });
 
-describe('pairSummaryFromBuckets', () => {
-  it('adds up the database’s buckets, with the empty years between', () => {
-    expect(
-      pairSummaryFromBuckets([
-        {
-          year: 2021,
-          host: 'first',
-          count: 2,
-          firstAt: '2021-03-01T00:00:00Z',
-          lastAt: '2021-05-01T00:00:00Z',
-        },
-        {
-          year: 2019,
-          host: 'others',
-          count: 1,
-          firstAt: '2019-07-01T00:00:00Z',
-          lastAt: '2019-07-01T00:00:00Z',
-        },
-        {
-          year: 2021,
-          host: 'second',
-          count: 3,
-          firstAt: '2021-01-01T00:00:00Z',
-          lastAt: '2021-12-01T00:00:00Z',
-        },
-      ]),
-    ).toEqual({
-      total: 6,
-      byHost: { first: 2, second: 3, others: 1 },
-      years: [
-        { year: 2019, count: 1 },
-        { year: 2020, count: 0 },
-        { year: 2021, count: 5 },
-      ],
-      firstAt: '2019-07-01T00:00:00Z',
-      lastAt: '2021-12-01T00:00:00Z',
-    });
-  });
-});
-
 describe('buildPairSummary', () => {
+  const fact = (
+    id: string,
+    hostId: string,
+    startedAt: string,
+    extra: Partial<PairStreamFact> = {},
+  ): PairStreamFact => ({ id, hostId, startedAt, durationMin: 60, tags: [], ...extra });
+
   const facts: PairStreamFact[] = [
-    { id: 'v1', hostId: 'miko', startedAt: '2019-03-10T12:00:00Z' },
-    { id: 'v2', hostId: 'suisei', startedAt: '2021-06-01T12:00:00Z' },
-    { id: 'v3', hostId: 'fubuki', startedAt: '2021-12-31T15:30:00Z' }, // 2022 in Japan
-    { id: 'v4', hostId: 'suisei', startedAt: '2022-02-01T12:00:00Z' },
+    fact('v1', 'miko', '2019-03-10T12:00:00Z'),
+    fact('v2', 'suisei', '2021-06-01T12:00:00Z'),
+    fact('v3', 'fubuki', '2021-12-31T15:30:00Z'), // 2022 in Japan
+    fact('v4', 'suisei', '2022-02-01T12:00:00Z'),
   ];
 
-  it('counts them by whose channel, adding up to the total', () => {
+  it('counts the videos by whose channel, adding up to the videos', () => {
     const summary = buildPairSummary(facts, pair);
     expect(summary.total).toBe(4);
+    expect(summary.videos).toBe(4);
     expect(summary.byHost).toEqual({ first: 1, second: 2, others: 1 });
   });
 
@@ -175,11 +148,62 @@ describe('buildPairSummary', () => {
   it('is all zeros and no years without streams', () => {
     expect(buildPairSummary([], pair)).toEqual({
       total: 0,
+      videos: 0,
+      shorts: 0,
       byHost: { first: 0, second: 0, others: 0 },
       years: [],
       firstAt: null,
       lastAt: null,
     });
+  });
+
+  // #426: 2026-10-01 【#マイクラ肝試し2026】, three channels, one session.
+  it('counts one event from several channels once, and the videos as they are', () => {
+    const event = [
+      fact('f', 'fubuki', '2026-10-01T11:59:00Z', {
+        durationMin: 204,
+        title: '【＃マイクラ肝試し2026】今年のふぶみこめっとさんは大冒険',
+      }),
+      fact('m', 'miko', '2026-10-01T12:59:00Z', {
+        durationMin: 146,
+        title: '【#マイクラ肝試し2026】今年も３人で肝試しにいくにぇ',
+      }),
+      fact('s', 'suisei', '2026-10-01T12:59:00Z', {
+        durationMin: 145,
+        title: '【#マイクラ肝試し2026】みんなで怯えにいく',
+      }),
+    ];
+    const summary = buildPairSummary(event, pair);
+    expect(summary.total).toBe(1);
+    expect(summary.videos).toBe(3);
+    expect(summary.byHost).toEqual({ first: 1, second: 1, others: 1 });
+    expect(summary.years).toEqual([{ year: 2026, count: 1 }]);
+  });
+
+  it('counts Shorts apart: in the videos, not in the sessions or the years', () => {
+    const summary = buildPairSummary(
+      [
+        fact('live', 'miko', '2024-01-01T12:00:00Z'),
+        fact('short', 'miko', '2025-01-01T12:00:00Z', { durationMin: 1 }),
+      ],
+      pair,
+    );
+    expect(summary).toMatchObject({ total: 1, videos: 2, shorts: 1 });
+    expect(summary.years).toEqual([{ year: 2024, count: 1 }]);
+    expect(summary.lastAt).toBe('2025-01-01T12:00:00Z');
+  });
+
+  it('has no sessions when every video is a Short', () => {
+    const summary = buildPairSummary(
+      [fact('short', 'miko', '2025-01-01T12:00:00Z', { tags: ['shorts'] })],
+      pair,
+    );
+    expect(summary).toMatchObject({ total: 0, videos: 1, shorts: 1, years: [] });
+  });
+
+  it('counts an undated video as a session, in no year', () => {
+    const summary = buildPairSummary([fact('x', 'miko', '')], pair);
+    expect(summary).toMatchObject({ total: 1, videos: 1, years: [], firstAt: null });
   });
 });
 
@@ -195,9 +219,9 @@ describe('the list', () => {
 
   it('gives the same numbers the other way round, with first and second swapped', () => {
     const facts: PairStreamFact[] = [
-      { id: 'v1', hostId: 'miko', startedAt: '2024-01-01T00:00:00Z' },
-      { id: 'v2', hostId: 'suisei', startedAt: '2024-02-01T00:00:00Z' },
-      { id: 'v3', hostId: 'suisei', startedAt: '2025-01-01T00:00:00Z' },
+      { id: 'v1', hostId: 'miko', startedAt: '2024-01-01T00:00:00Z', durationMin: 60, tags: [] },
+      { id: 'v2', hostId: 'suisei', startedAt: '2024-01-01T00:05:00Z', durationMin: 60, tags: [] },
+      { id: 'v3', hostId: 'suisei', startedAt: '2025-01-01T00:00:00Z', durationMin: 1, tags: [] },
     ];
     const swapped = { first: pair.second, second: pair.first };
     expect(buildPairSummary(facts, swapped)).toEqual(

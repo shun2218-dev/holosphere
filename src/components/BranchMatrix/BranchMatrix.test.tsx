@@ -60,7 +60,7 @@ describe('<BranchMatrix />', () => {
   it('says the JP–EN count in a sentence, then the other pairs', () => {
     render(<BranchMatrix matrixByYear={matrixOf(STREAMS)} labels={labels} locale="ja" />);
     expect(screen.getByTestId('matrix-headline')).toHaveTextContent(
-      'JPとENが同じ配信に出たのは 2本。JPとIDは0本、ENとIDは1本。',
+      'JPとENが一緒に出た企画は 2回。JPとIDは0回、ENとIDは1回。',
     );
   });
 
@@ -99,9 +99,7 @@ describe('<BranchMatrix />', () => {
     await user.click(screen.getByTestId('matrix-year-2025'));
     expect(screen.getByTestId('matrix-year-2025')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('matrix-year-all')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByTestId('matrix-headline')).toHaveTextContent(
-      'JPとENが同じ配信に出たのは 1本',
-    );
+    expect(screen.getByTestId('matrix-headline')).toHaveTextContent('JPとENが一緒に出た企画は 1回');
     expect(screen.getByRole('table')).toHaveAccessibleName(/2025年/);
   });
 
@@ -111,7 +109,7 @@ describe('<BranchMatrix />', () => {
       <BranchMatrix matrixByYear={matrixOf(many)} labels={en.collabView.crossBranch} locale="en" />,
     );
     expect(screen.getByTestId('matrix-headline')).toHaveTextContent(
-      'JP and EN were on the same stream 1,200 times.',
+      'JP and EN were in 1,200 collabs together.',
     );
   });
 

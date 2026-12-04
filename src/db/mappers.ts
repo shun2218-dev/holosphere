@@ -267,7 +267,13 @@ export function toBranchMatrix(row: AnalyticsSnapshotRow | null | undefined): Br
     return { matrixByYear: null, computedAt: null };
   }
   const payload = row.payload as Partial<BranchMatrixPayload>;
-  if (payload.metric !== 'branch_matrix' || !payload.matrixByYear) {
+  // A payload from before #426 counted videos, not sessions: show none rather than
+  // numbers the page's words don't describe, until the nightly job rewrites it.
+  if (
+    payload.metric !== 'branch_matrix' ||
+    payload.countedBy !== 'session' ||
+    !payload.matrixByYear
+  ) {
     return { matrixByYear: null, computedAt: null };
   }
   return { matrixByYear: payload.matrixByYear, computedAt: row.computedAt.toISOString() };
