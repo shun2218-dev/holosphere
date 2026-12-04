@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -119,6 +119,7 @@ const meta = {
     search: { action: BASE, q: '', hidden: [], label: l.search, submit: l.searchSubmit },
     columns: l.columns,
     groups: many(),
+    total: 30,
     moreLabel: l.more,
     empty: { text: l.empty, clear: null },
   },
@@ -151,6 +152,89 @@ export const Populated: Story = {
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(24);
     await userEvent.click(canvas.getByTestId('talent-songs-more'));
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
+    // Focus goes on to the first new row.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        canvasElement.querySelector('[data-song-row="24"] [data-song-title]'),
+      ),
+    );
+    // Gone on a PC; a phone, 12 rows at a time, still has some to show.
+    await expect(canvas.getByTestId('talent-songs-more')).not.toBeVisible();
+    await expect(canvas.queryByTestId('talent-songs-more-batch')).toBeNull();
+  },
+};
+
+const SHORTS_TABS = [
+  { id: 'songs', label: '歌', count: '30', href: BASE, active: false },
+  { id: 'shorts', label: 'Shorts', count: '141', href: `${BASE}?tab=shorts`, active: true },
+  { id: 'karaoke', label: '歌枠', count: '24', href: `${BASE}?tab=karaoke`, active: false },
+];
+// Shorts have a badge of their own, so there are no kind chips here.
+const SHORTS_CHIPS = [
+  { id: 'all', label: 'すべて', count: '141', href: `${BASE}?tab=shorts`, active: true },
+  {
+    id: 'solo',
+    label: 'ソロ',
+    count: '120',
+    href: `${BASE}?tab=shorts&mode=solo`,
+    active: false,
+    gapBefore: true,
+  },
+  {
+    id: 'collab',
+    label: 'コラボ',
+    count: '21',
+    href: `${BASE}?tab=shorts&mode=collab`,
+    active: false,
+  },
+];
+
+/**
+ * A long Shorts tab. The server sends the first rows only (30 here, 96 on the
+ * site); past them, 「もっと見る」 is a link that asks for the next batch.
+ */
+export const MoreFromServer: Story = {
+  args: {
+    tabs: SHORTS_TABS,
+    chips: SHORTS_CHIPS,
+    total: 141,
+    moreHref: `${BASE}?tab=shorts&n=192`,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('link', { name: /オリジナル曲/ })).toBeNull();
+    await expect(canvas.queryByTestId('talent-songs-more-batch')).toBeNull();
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
+    await expect(canvas.getByTestId('talent-songs-more')).not.toBeVisible();
+    const next = canvas.getByTestId('talent-songs-more-batch');
+    await expect(next).toHaveAttribute('href', `${BASE}?tab=shorts&n=192`);
+    await expect(next).toHaveTextContent('111');
+  },
+};
+
+/**
+ * The next batch has come: the list opens past the rows already seen, and focus is
+ * on the first new one.
+ */
+export const NextBatch: Story = {
+  args: {
+    tabs: SHORTS_TABS,
+    chips: SHORTS_CHIPS,
+    total: 141,
+    initialShown: 24,
+    moreHref: `${BASE}?tab=shorts&n=288`,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        canvasElement.querySelector('[data-song-row="24"] [data-song-title]'),
+      ),
+    );
+    await expect(within(canvasElement).getByTestId('talent-songs-more-batch')).toHaveTextContent(
+      '111',
+    );
   },
 };
 
@@ -172,6 +256,7 @@ export const Few: Story = {
         ],
       },
     ],
+    total: 2,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -221,6 +306,7 @@ export const EdgeCases: Story = {
         ],
       },
     ],
+    total: 2,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -237,6 +323,7 @@ export const NothingMatches: Story = {
     search: { action: BASE, q: 'ないきょく', hidden: [], label: l.search, submit: l.searchSubmit },
     chips: [{ id: 'all', label: 'すべて', count: '0', href: BASE, active: true }],
     groups: [],
+    total: 0,
     empty: { text: l.empty, clear: { label: l.clear, href: BASE } },
   },
   play: async ({ canvasElement }) => {
@@ -265,6 +352,7 @@ export const DanceTab: Story = {
         ],
       },
     ],
+    total: 1,
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('talent-songs-tab-dance')).toHaveAttribute(

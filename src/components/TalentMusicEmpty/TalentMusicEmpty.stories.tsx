@@ -75,13 +75,22 @@ export const Populated: Story = {
   },
 };
 
-/** Nothing anywhere yet (as on the CI seed): the new songs are left out too. */
+/**
+ * Nothing anywhere yet: the new songs are left out too, and with no recent videos
+ * the link goes to their page, not to a #recent section it doesn't have.
+ */
 export const NothingAnywhere: Story = {
   args: {
     body: '2026年9月24日にデビュー。最初の歌の動画が出ると、ここに並びます。',
+    recent: { label: '宙科そぴあのページを見る', href: '/ja/talents/sorashina-sopia' },
     newSongs: { heading: e.newSongs, sub: e.newSongsSub, songs: [] },
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('talent-music-new-songs')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('talent-music-new-songs')).toBeNull();
+    await expect(canvas.getByTestId('talent-music-recent-link')).toHaveAttribute(
+      'href',
+      '/ja/talents/sorashina-sopia',
+    );
   },
 };

@@ -7,10 +7,14 @@ import {
   buildSongList,
   buildSongSteps,
   groupByYear,
+  hasKindChips,
   headerArtOf,
   MUSIC_TABS,
   musicTabOf,
   parseTalentMusicParams,
+  ROWS_PER_LOAD,
+  resolveState,
+  rowsToSend,
   songCounts,
   splitMusicTabs,
   talentMusicHref,
@@ -151,6 +155,25 @@ describe('one set of counts', () => {
 });
 
 describe('buildSongList', () => {
+  it('equal views go oldest first, as on the talent page', () => {
+    const tied = [
+      video('mid', '2025-01-01', { viewCount: 500 }),
+      video('new', '2026-01-01', { viewCount: 500 }),
+      video('old', '2024-01-01', { viewCount: 500 }),
+      video('top', '2023-01-01', { viewCount: 900 }),
+      video('hidden-new', '2026-06-01', { viewCount: null }),
+      video('hidden-old', '2020-06-01', { viewCount: null }),
+    ];
+    expect(ids(buildSongList(tied, { sort: 'views' }, [], NONE).items)).toEqual([
+      'top',
+      'old',
+      'mid',
+      'new',
+      'hidden-old',
+      'hidden-new',
+    ]);
+  });
+
   it('a search narrows the list and its counts together', () => {
     const tabs = splitMusicTabs(CATALOG);
     const list = buildSongList(tabs.songs, { q: 'collab', type: 'cover' }, [], NONE);
@@ -184,6 +207,59 @@ describe('tabs', () => {
     expect(activeTab(tabs, 'karaoke')).toBe('songs');
     expect(visibleTabs(tabs, activeTab(tabs, 'dance'))).toEqual(['songs']);
     expect(activeTab(splitMusicTabs([]), 'shorts')).toBe('songs');
+  });
+});
+
+describe('kind chips', () => {
+  it('only the 歌 tab has them', () => {
+    expect(MUSIC_TABS.filter(hasKindChips)).toEqual(['songs']);
+  });
+
+  it('a Short, a dance cover or a 歌枠 keeps its own badge, so its tags are no kind', () => {
+    const tabs = splitMusicTabs(CATALOG);
+    // The Shorts tab's videos carry cover tags, but each shows as a Short: a 歌って
+    // みた chip there would count videos whose badge says otherwise.
+    expect(buildSongList(tabs.shorts, {}, [], NONE).chips.type.cover).toBe(4);
+    for (const tab of ['shorts', 'dance', 'karaoke'] as const) {
+      expect(resolveState(tabs, { tab, type: 'cover' })).toEqual({ tab });
+      expect(resolveState(tabs, { tab, type: 'original', mode: 'solo' })).toEqual({
+        tab,
+        mode: 'solo',
+      });
+    }
+    expect(resolveState(tabs, { tab: 'songs', type: 'cover' })).toEqual({
+      tab: 'songs',
+      type: 'cover',
+    });
+  });
+
+  it('a link to an empty tab with a kind keeps the kind only if it lands on 歌', () => {
+    const onlyShorts = splitMusicTabs([video('s', '2026-01-01', { durationMin: 1 })]);
+    expect(resolveState(onlyShorts, { tab: 'songs', type: 'cover' })).toEqual({ tab: 'shorts' });
+  });
+});
+
+describe('batches', () => {
+  it('sends whole batches, at least one', () => {
+    expect(rowsToSend({})).toBe(ROWS_PER_LOAD);
+    expect(rowsToSend({ n: 1 })).toBe(ROWS_PER_LOAD);
+    expect(rowsToSend({ n: ROWS_PER_LOAD + 1 })).toBe(ROWS_PER_LOAD * 2);
+    expect(rowsToSend({ n: ROWS_PER_LOAD * 3 })).toBe(ROWS_PER_LOAD * 3);
+  });
+
+  it('?n= round-trips, rounded up to a batch, and the first batch is left out', () => {
+    const base = '/ja/talents/suisei/music';
+    const href = talentMusicHref(base, { tab: 'shorts', n: ROWS_PER_LOAD * 2 });
+    expect(href).toBe(`${base}?tab=shorts&n=${ROWS_PER_LOAD * 2}`);
+    expect(parseTalentMusicParams({ tab: 'shorts', n: String(ROWS_PER_LOAD * 2) })).toEqual({
+      tab: 'shorts',
+      n: ROWS_PER_LOAD * 2,
+    });
+    expect(parseTalentMusicParams({ n: String(ROWS_PER_LOAD + 5) }).n).toBe(ROWS_PER_LOAD * 2);
+    expect(talentMusicHref(base, { n: ROWS_PER_LOAD })).toBe(base);
+    for (const n of ['0', '-5', 'x', '1.5', String(ROWS_PER_LOAD)]) {
+      expect(parseTalentMusicParams({ n }).n).toBeUndefined();
+    }
   });
 });
 

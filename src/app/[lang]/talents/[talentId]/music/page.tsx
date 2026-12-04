@@ -16,7 +16,12 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { getLatestStreamDate, getMusicCatalog, getTalents } from '@/db/queries';
+import {
+  getLatestStreamDate,
+  getMusicCatalog,
+  getTalentRecentStreams,
+  getTalents,
+} from '@/db/queries';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { groupSongs, type SongGroup } from '@/domain/song/song-tags';
@@ -24,13 +29,16 @@ import { songHubHref } from '@/domain/song/song-url';
 import { nextViewMilestone, VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
-  activeTab,
   buildSongList,
   buildSongSteps,
   groupByYear,
+  hasKindChips,
   headerArtOf,
   newestSongs,
   parseTalentMusicParams,
+  ROWS_PER_LOAD,
+  resolveState,
+  rowsToSend,
   songCounts,
   splitMusicTabs,
   type TalentMusicState,
@@ -228,7 +236,10 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
 
   // No music videos at all (HM-empty-sp): no zeros and no tabs.
   if (talentVideos.length === 0) {
-    const importedThrough = await getLatestStreamDate();
+    const [importedThrough, recentVideos] = await Promise.all([
+      getLatestStreamDate(),
+      getTalentRecentStreams(talentId),
+    ]);
     const picture = PICTURES.get(talentId) ?? null;
     // A date without a time: read it as UTC, so it never moves by a day.
     const debut = new Intl.DateTimeFormat(locale, {
@@ -253,10 +264,18 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
                 ? fillTemplate(t.empty.body, { debut, imported: format.day(importedThrough) })
                 : fillTemplate(t.empty.bodyNoDate, { debut })
             }
-            recent={{
-              label: fillTemplate(t.empty.recent, { name }),
-              href: `${talentPath(locale, talentId)}#recent`,
-            }}
+            // Their page has a #recent section only when they have recent videos.
+            recent={
+              recentVideos.length > 0
+                ? {
+                    label: fillTemplate(t.empty.recent, { name }),
+                    href: `${talentPath(locale, talentId)}#recent`,
+                  }
+                : {
+                    label: fillTemplate(t.empty.profile, { name }),
+                    href: talentPath(locale, talentId),
+                  }
+            }
             newSongs={{
               heading: t.empty.newSongs,
               sub: t.empty.newSongsSub,
@@ -392,8 +411,8 @@ async function TalentSongListSection({
   const format = formatters(locale);
   const basePath = musicTalentPath(locale, talent.id);
   const requested = parseTalentMusicParams(await searchParams);
-  const tab = activeTab(tabs, requested.tab);
-  const state: TalentMusicState = { ...requested, tab };
+  const state = resolveState(tabs, requested);
+  const tab = state.tab ?? 'songs';
   const sort = state.sort ?? 'new';
 
   const stoplist = buildSongTagStoplist({
@@ -441,15 +460,34 @@ async function TalentSongListSection({
     };
   };
 
+  // Only the first batches go to the client (a Shorts tab can have hundreds of
+  // rows); a year keeps its full count even when only part of it is sent.
+  const sent = rowsToSend(state);
+  let budget = sent;
+  const take = <T,>(items: readonly T[]): T[] => {
+    const taken = items.slice(0, Math.max(0, budget));
+    budget -= taken.length;
+    return taken;
+  };
   const groups: SongGroupView[] =
     sort === 'new'
-      ? groupByYear(list.items).map(({ year, items }) => ({
-          key: String(year),
-          heading: format.year(year),
-          count: fillTemplate(l.yearCount, { count: format.number(items.length) }),
-          rows: items.map((video) => rowOf(video, true)),
-        }))
-      : [{ key: 'all', heading: null, count: null, rows: list.items.map((v) => rowOf(v, false)) }];
+      ? groupByYear(list.items)
+          .map(({ year, items }) => ({
+            key: String(year),
+            heading: format.year(year),
+            count: fillTemplate(l.yearCount, { count: format.number(items.length) }),
+            rows: take(items).map((video) => rowOf(video, true)),
+          }))
+          .filter((group) => group.rows.length > 0)
+      : [
+          {
+            key: 'all',
+            heading: null,
+            count: null,
+            rows: take(list.items).map((v) => rowOf(v, false)),
+          },
+        ];
+  const total = list.items.length;
 
   const href = (next: TalentMusicState) => talentMusicHref(basePath, next);
   const keep = { tab, sort: state.sort, q: state.q };
@@ -477,12 +515,13 @@ async function TalentSongListSection({
       }),
       gapBefore: index === 0,
     })),
-    // A choice with nothing to show is left out, unless it is chosen. Dance covers
-    // have no kind to choose: their badges say 踊ってみた whatever their tags say.
+    // A choice with nothing to show is left out, unless it is chosen. Only the 歌
+    // tab has kinds to choose: a dance cover's badge says 踊ってみた, and a Short or
+    // a 歌枠 has a badge of its own, whatever their tags say.
   ].filter(
     (entry) =>
       entry.id === 'all' ||
-      ((tab !== 'dance' || entry.id === 'solo' || entry.id === 'collab') &&
+      ((hasKindChips(tab) || entry.id === 'solo' || entry.id === 'collab') &&
         (entry.active || entry.count !== '0')),
   );
 
@@ -508,19 +547,22 @@ async function TalentSongListSection({
         options: (['new', 'views'] as const).map((id) => ({
           id,
           label: l.sorts[id],
-          href: href({ ...state, sort: id }),
+          href: href({ ...state, n: undefined, sort: id }),
           active: sort === id,
         })),
       }}
       search={{
         action: basePath,
         q: state.q ?? '',
-        hidden: talentMusicParams({ ...state, q: undefined }),
+        hidden: talentMusicParams({ ...state, n: undefined, q: undefined }),
         label: l.search,
         submit: l.searchSubmit,
       }}
       columns={l.columns}
       groups={groups}
+      total={total}
+      initialShown={sent - ROWS_PER_LOAD}
+      moreHref={total > sent ? href({ ...state, n: sent + ROWS_PER_LOAD }) : null}
       moreLabel={l.more}
       empty={{
         text: l.empty,

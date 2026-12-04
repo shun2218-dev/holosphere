@@ -44,6 +44,8 @@ export interface TalentMusicState {
   /** Absent: newest first. */
   sort?: SongSort;
   q?: string;
+  /** Rows sent to the browser (`?n=`). Absent: one batch, {@link ROWS_PER_LOAD}. */
+  n?: number;
 }
 
 /** The one tab a video is listed under. */
@@ -95,6 +97,33 @@ export function activeTab(tabs: MusicTabs, requested: MusicTab | undefined): Mus
   return MUSIC_TABS.find((tab) => tabs[tab].length > 0) ?? 'songs';
 }
 
+/**
+ * Only the 歌 tab can be narrowed by kind. Elsewhere the badges can disagree with
+ * the tags (a dance Short is tagged a cover but reads 踊ってみた), so a kind chip's
+ * count wouldn't match what it shows.
+ */
+export function hasKindChips(tab: MusicTab): boolean {
+  return tab === 'songs';
+}
+
+/**
+ * The state the page shows: the tab {@link activeTab} opens, and no kind outside the
+ * tab that has kind chips (an old `?tab=dance&type=cover` would filter with no chip
+ * to clear it).
+ */
+export function resolveState(tabs: MusicTabs, requested: TalentMusicState): TalentMusicState {
+  const tab = activeTab(tabs, requested.tab);
+  return { ...requested, tab, type: hasKindChips(tab) ? requested.type : undefined };
+}
+
+/** Rows sent to the browser at once. 「もっと見る」 past them loads the next batch. */
+export const ROWS_PER_LOAD = 96;
+
+/** How many rows to send: `?n=`, a whole number of batches, at least one. */
+export function rowsToSend(state: Pick<TalentMusicState, 'n'>): number {
+  return Math.max(1, Math.ceil((state.n ?? ROWS_PER_LOAD) / ROWS_PER_LOAD)) * ROWS_PER_LOAD;
+}
+
 const isTab = (value: string | undefined): value is MusicTab =>
   (MUSIC_TABS as readonly string[]).includes(value ?? '');
 
@@ -119,6 +148,8 @@ export function parseTalentMusicParams(params: RawSearchParams): TalentMusicStat
   if (first(params.sort) === 'views') state.sort = 'views';
   const q = first(params.q)?.trim();
   if (q) state.q = q;
+  const n = Number(first(params.n));
+  if (Number.isInteger(n) && n > ROWS_PER_LOAD) state.n = rowsToSend({ n });
   return state;
 }
 
@@ -131,6 +162,7 @@ export function talentMusicParams(state: TalentMusicState): [string, string][] {
   if (state.sort === 'views') params.push(['sort', 'views']);
   const q = state.q?.trim();
   if (q) params.push(['q', q]);
+  if (state.n && state.n > ROWS_PER_LOAD) params.push(['n', String(state.n)]);
   return params;
 }
 
@@ -165,13 +197,19 @@ const inTab = (state: TalentMusicState): MusicFilter => ({
 const byNewest = (a: MusicVideo, b: MusicVideo): number =>
   b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id);
 
-/** Most viewed first; hidden counts last, newest first among them. */
+const byOldest = (a: MusicVideo, b: MusicVideo): number =>
+  a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id);
+
+/**
+ * Most viewed first; a tie, and the hidden counts at the end, go oldest first. The
+ * same order as the talent page's most viewed songs (`buildOshiTop`).
+ */
 const byViews = (a: MusicVideo, b: MusicVideo): number => {
   if (a.viewCount === null || b.viewCount === null) {
     if (a.viewCount !== b.viewCount) return a.viewCount === null ? 1 : -1;
-    return byNewest(a, b);
+    return byOldest(a, b);
   }
-  return b.viewCount - a.viewCount || byNewest(a, b);
+  return b.viewCount - a.viewCount || byOldest(a, b);
 };
 
 /**
@@ -245,7 +283,7 @@ const STEP_ORDER: readonly SongStepKind[] = [
  */
 export function buildSongSteps(songs: readonly MusicVideo[]): SongStep[] {
   if (songs.length === 0) return [];
-  const oldest = [...songs].sort((a, b) => byNewest(b, a));
+  const oldest = [...songs].sort(byOldest);
   const originals = oldest.filter((video) => musicKindOf(video.tags) === 'original');
   const mostViewed = [...songs].filter((video) => video.viewCount !== null).sort(byViews)[0];
 

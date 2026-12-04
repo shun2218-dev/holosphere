@@ -18,7 +18,7 @@ export interface TalentMusicEmptyProps {
   heading: string;
   /** When they debuted, and how far the import has reached. */
   body: string;
-  /** Their talent page's recent videos. */
+  /** Their talent page's recent videos, or the page itself when it has none. */
   recent: { label: string; href: string };
   /** The newest songs across hololive, so the page isn't a dead end. */
   newSongs: { heading: string; sub: string; songs: readonly NewSongView[] };

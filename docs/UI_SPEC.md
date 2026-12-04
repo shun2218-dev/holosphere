@@ -668,6 +668,13 @@ each music video they hosted or took part in into exactly one tab:
   The chips count inside the chosen tab, with the search and the other chip group
   applied, so すべて is the tab's number and each pair of chips adds up to it.
   `talent-music.test.ts` pins all of this.
+- Only the 歌 tab has the オリジナル曲 / 歌ってみた chips. A Short, a dance cover and a
+  歌枠 each have a badge of their own, so a `?type=` on those tabs is dropped. Equal
+  view counts go oldest first, as on the talent page.
+- The list shows 12 rows on a phone and 24 on a PC, and 「もっと見る」 adds as many
+  again, moving focus to the first new row. The server sends 96 rows at a time
+  (about 42 KB); past them, 「もっと見る」 links to `?n=192`, and so on, so a tab with
+  hundreds of Shorts is never sent whole.
 - A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
   on anything else, never "other covers" on an original. Its count is every video of
   the song in the catalog, and it is left out below 2.
@@ -676,7 +683,8 @@ each music video they hosted or took part in into exactly one tab:
   90% of the way. A hidden count has none, and shows 「—」.
 - Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.
 - Someone with no music videos gets no zeros and no tabs: when they debuted, a way to
-  their recent videos, and hololive's three newest songs.
+  their recent videos (or their page, when it has no recent videos to jump to), and
+  hololive's three newest songs.
 - The board also has 「この7日」 and an estimated date per song. They need the nightly
   per-song rollup from #432, and are left out until it lands.
 

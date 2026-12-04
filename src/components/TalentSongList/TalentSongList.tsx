@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
@@ -74,7 +74,17 @@ export interface TalentSongListProps {
     submit: string;
   };
   columns: { song: string; views: string; milestone: string };
+  /** The rows sent so far, by group. The server sends them in batches. */
   groups: readonly SongGroupView[];
+  /** All the rows in the list, sent or not. */
+  total: number;
+  /**
+   * Rows the reader had already seen before this batch was asked for: the list
+   * opens just past them, and the first new row takes focus. 0 on a fresh view.
+   */
+  initialShown?: number;
+  /** The same view with the next batch sent. Null when every row is here. */
+  moreHref?: string | null;
   /** 「もっと見る（あと{count}本）」 */
   moreLabel: string;
   /** When nothing matches: what to say, and how to clear the filters. */
@@ -109,7 +119,9 @@ function SearchGlyph() {
  * A talent's songs (#428), one tab at a time. The tabs, chips, sort and search are
  * links and a GET form, so the URL holds the view; they stick to the top while the
  * list scrolls. Newest first, the list is cut by year. It shows 12 rows on a phone
- * and 24 on a PC, and 「もっと見る」 adds as many again.
+ * and 24 on a PC, and 「もっと見る」 adds as many again and moves focus to the first
+ * new row. Past the rows sent so far, 「もっと見る」 is a link that asks the server
+ * for the next batch (`moreHref`), so a long Shorts tab isn't sent whole.
  *
  * Remount it (a `key`) when the view changes, so it starts from the first rows.
  */
@@ -124,6 +136,9 @@ export function TalentSongList({
   search,
   columns,
   groups,
+  total,
+  initialShown = 0,
+  moreHref = null,
   moreLabel,
   empty,
 }: TalentSongListProps) {
@@ -131,10 +146,36 @@ export function TalentSongList({
   const [pages, setPages] = useState(1);
   const [searching, setSearching] = useState(search.q !== '');
   const phoneInput = useRef<HTMLInputElement>(null);
-  const wide = PER_PAGE_WIDE * pages;
-  const phone = PER_PAGE_PHONE * pages;
-  const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
+  const list = useRef<HTMLDivElement>(null);
+  const sent = groups.reduce((sum, group) => sum + group.rows.length, 0);
+  const wide = Math.min(sent, initialShown + PER_PAGE_WIDE * pages);
+  const phone = Math.min(sent, initialShown + PER_PAGE_PHONE * pages);
   const number = new Intl.NumberFormat(locale);
+
+  /** Focus the title of the row at `index`, once it is on the page. */
+  const focusRow = (index: number) =>
+    requestAnimationFrame(() =>
+      list.current
+        ?.querySelector<HTMLElement>(`[data-song-row="${index}"] [data-song-title]`)
+        ?.focus(),
+    );
+  // After a new batch, the reader carries on from its first row.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on mount.
+  useEffect(() => {
+    if (initialShown > 0) focusRow(initialShown);
+  }, []);
+
+  /** At this many rows shown: more of the sent rows, the next batch, or nothing. */
+  const moreKind = (shown: number): MoreKind => {
+    if (shown < sent) return 'button';
+    return moreHref && total > sent ? 'link' : null;
+  };
+
+  const showMore = () => {
+    const isWide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
+    setPages((count) => count + 1);
+    focusRow(isWide ? wide : phone);
+  };
 
   let start = 0;
   const shownGroups = groups.map((group) => {
@@ -214,7 +255,8 @@ export function TalentSongList({
               if (!searching) requestAnimationFrame(() => phoneInput.current?.focus());
             }}
             aria-expanded={searching}
-            aria-controls="talent-songs-search-phone"
+            // The box exists only while open, so only then does this point at it.
+            aria-controls={searching ? 'talent-songs-search-phone' : undefined}
             aria-label={search.label}
             className={cn(
               'mb-1 flex min-h-11 min-w-11 items-center justify-center lg:hidden',
@@ -293,7 +335,7 @@ export function TalentSongList({
         </div>
       </div>
 
-      {total === 0 ? (
+      {sent === 0 ? (
         <div data-testid="talent-songs-empty" className="mt-8 flex flex-col items-start gap-3">
           <p className="text-muted">{empty.text}</p>
           {empty.clear ? (
@@ -316,7 +358,7 @@ export function TalentSongList({
             <span className="text-right">{columns.views}</span>
             <span>{columns.milestone}</span>
           </div>
-          <div className="flex flex-col">
+          <div ref={list} className="flex flex-col">
             {shownGroups.map(({ group, first }) =>
               first >= wide ? null : (
                 <Fragment key={group.key}>
@@ -339,6 +381,7 @@ export function TalentSongList({
                         <SongRow
                           key={row.id}
                           row={row}
+                          index={first + index}
                           className={cn(first + index >= phone && 'max-lg:hidden')}
                         />
                       ),
@@ -348,37 +391,101 @@ export function TalentSongList({
               ),
             )}
           </div>
-          {total > phone ? (
-            <button
-              type="button"
-              data-testid="talent-songs-more"
-              onClick={() => setPages((count) => count + 1)}
-              className={cn(
-                'mt-8 min-h-12 rounded-control px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full',
-                FOCUS,
-                total <= wide && 'lg:hidden',
-              )}
-            >
-              <span className="lg:hidden">
-                {fillTemplate(moreLabel, { count: number.format(total - phone) })}
-              </span>
-              <span className="max-lg:hidden">
-                {fillTemplate(moreLabel, { count: number.format(Math.max(0, total - wide)) })}
-              </span>
-            </button>
-          ) : null}
+          <MoreControls
+            phone={moreKind(phone)}
+            wide={moreKind(wide)}
+            onMore={showMore}
+            href={moreHref}
+            label={(shown) => fillTemplate(moreLabel, { count: number.format(total - shown) })}
+            phoneShown={phone}
+            wideShown={wide}
+          />
         </>
       )}
     </section>
   );
 }
 
-function SongRow({ row, className }: { row: SongRowView; className?: string }) {
+type MoreKind = 'button' | 'link' | null;
+
+/**
+ * Row links stop below the sticky tabs and chips when focus scrolls to them, so
+ * the focused link is never hidden under the bar (WCAG 2.4.11).
+ */
+const BELOW_BAR = 'scroll-mt-56';
+
+const MORE =
+  'mt-8 inline-flex min-h-12 items-center justify-center rounded-control px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
+
+/**
+ * 「もっと見る」 on each size: a button while sent rows are left, then a link to the
+ * next batch. Each is shown only on the sizes where it applies.
+ */
+function MoreControls({
+  phone,
+  wide,
+  onMore,
+  href,
+  label,
+  phoneShown,
+  wideShown,
+}: {
+  phone: MoreKind;
+  wide: MoreKind;
+  onMore: () => void;
+  href: string | null;
+  label: (shown: number) => string;
+  phoneShown: number;
+  wideShown: number;
+}) {
+  const text = (
+    <>
+      <span className="lg:hidden">{label(phoneShown)}</span>
+      <span className="max-lg:hidden">{label(wideShown)}</span>
+    </>
+  );
+  const only = (kind: MoreKind) =>
+    cn(phone !== kind && 'max-lg:hidden', wide !== kind && 'lg:hidden');
+  return (
+    <>
+      {phone === 'button' || wide === 'button' ? (
+        <button
+          type="button"
+          data-testid="talent-songs-more"
+          onClick={onMore}
+          className={cn(MORE, FOCUS, only('button'))}
+        >
+          {text}
+        </button>
+      ) : null}
+      {href && (phone === 'link' || wide === 'link') ? (
+        <Link
+          href={href}
+          scroll={false}
+          data-testid="talent-songs-more-batch"
+          className={cn(MORE, FOCUS, only('link'))}
+        >
+          {text}
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
+function SongRow({
+  row,
+  index,
+  className,
+}: {
+  row: SongRowView;
+  index: number;
+  className?: string;
+}) {
   const youtube = `https://www.youtube.com/watch?v=${row.id}`;
   return (
     <li
       data-testid={`talent-song-${row.id}`}
-      data-song-row=""
+      data-song-row={index}
       className={cn(
         'grid grid-cols-[120px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-white/12 border-t py-4 sm:grid-cols-[160px_minmax(0,1fr)] lg:grid-cols-[160px_minmax(0,1fr)_150px_210px] lg:items-center lg:gap-x-6',
         className,
@@ -391,7 +498,7 @@ function SongRow({ row, className }: { row: SongRowView; className?: string }) {
         // The title beside it is the same link, for the keyboard.
         tabIndex={-1}
         aria-label={row.title}
-        className="row-span-3 self-start lg:row-span-1 lg:self-center"
+        className={cn('row-span-3 self-start lg:row-span-1 lg:self-center', BELOW_BAR)}
       >
         <VideoArt videoId={row.id} shape="wide" size="sm" />
       </a>
@@ -400,9 +507,11 @@ function SongRow({ row, className }: { row: SongRowView; className?: string }) {
           href={youtube}
           target="_blank"
           rel="noopener noreferrer"
+          data-song-title=""
           className={cn(
             'line-clamp-2 font-medium leading-normal transition-colors hover:text-accent motion-reduce:transition-none',
             FOCUS,
+            BELOW_BAR,
           )}
         >
           {row.title}
@@ -413,7 +522,10 @@ function SongRow({ row, className }: { row: SongRowView; className?: string }) {
           {row.host ? (
             <>
               ・
-              <Link href={row.host.href} className={cn('hover:text-ink hover:underline', FOCUS)}>
+              <Link
+                href={row.host.href}
+                className={cn('hover:text-ink hover:underline', FOCUS, BELOW_BAR)}
+              >
                 {row.host.label}
               </Link>
             </>
@@ -462,6 +574,7 @@ function HubLink({ hub, className }: { hub: { label: string; href: string }; cla
       className={cn(
         'inline-flex min-h-6 items-center text-[13px] text-accent underline-offset-4 hover:underline',
         FOCUS,
+        BELOW_BAR,
         className,
       )}
     >

@@ -16,9 +16,21 @@ export function talentMusicDescription(
   const number = new Intl.NumberFormat(locale);
   const count = (value: number, one: string, other: string) =>
     value === 1 ? one : fillTemplate(other, { count: number.format(value) });
-  return fillTemplate(meta.talentMusicDescription, {
-    name,
-    covers: count(covers, meta.talentMusicCoversOne, meta.talentMusicCoversOther),
-    originals: count(originals, meta.talentMusicOriginalsOne, meta.talentMusicOriginalsOther),
-  });
+  const coversText = count(covers, meta.talentMusicCoversOne, meta.talentMusicCoversOther);
+  const originalsText = count(
+    originals,
+    meta.talentMusicOriginalsOne,
+    meta.talentMusicOriginalsOther,
+  );
+  // A kind they have none of is left out, never counted as 0.
+  const counts =
+    covers === 0
+      ? originalsText
+      : originals === 0
+        ? coversText
+        : fillTemplate(meta.talentMusicCountsBoth, {
+            covers: coversText,
+            originals: originalsText,
+          });
+  return fillTemplate(meta.talentMusicDescription, { name, counts });
 }

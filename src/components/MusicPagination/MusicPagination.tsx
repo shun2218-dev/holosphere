@@ -27,8 +27,7 @@ export interface MusicPaginationProps {
   /** Current URL state, preserved verbatim on every page link. */
   filter: MusicFilter;
   /**
-   * Root the page hrefs point at. Defaults to the catalog (`/{lang}/music`);
-   * the talent-music page (#157) passes its own path.
+   * Root the page hrefs point at. Defaults to the catalog (`/{lang}/music`).
    */
   basePath?: string;
   /** Current (already clamped) 1-based page. */

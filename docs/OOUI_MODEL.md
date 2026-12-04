@@ -39,7 +39,8 @@ appear in many bespoke shapes and leaves it unreachable from most of them.
 
 HoloSphere drifted into the second shape as boards accumulated. Symptoms, all verifiable in
 the tree before Phase 1 (several of these components have since been replaced; #419
-removed `NowRising`, `Comeback` and the cross-branch matrix from the activity view):
+removed `NowRising`, `Comeback` and the cross-branch matrix from the activity view, and
+#428 removed `OshiSongTop` and `SongHistoryTimeline`):
 
 - The same talent is represented by three near-identical row types
   (`NowRisingRow`, `ComebackRow`, `CrystalBallRow`), each re-declaring

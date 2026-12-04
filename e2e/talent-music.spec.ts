@@ -30,9 +30,10 @@ test.describe('Talent music sub-view', () => {
     // The parent of a sub-view is its object, not the section it used to live in.
     await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/talents/sora');
     await expect(page.getByTestId('talent-music-empty')).toBeVisible();
+    // To their recent videos, or to their page when it has none to jump to.
     await expect(page.getByTestId('talent-music-recent-link')).toHaveAttribute(
       'href',
-      '/en/talents/sora#recent',
+      /^\/en\/talents\/sora(#recent)?$/,
     );
     await expect(page.getByTestId('talent-music-catalog-link')).toHaveAttribute(
       'href',

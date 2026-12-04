@@ -21,11 +21,27 @@ describe('talentMusicDescription', () => {
   });
 
   it('counts the rest, with the locale’s digit grouping', () => {
-    expect(talentMusicDescription(en.meta, 'Pekora', { covers: 1234, originals: 0 }, 'en')).toMatch(
-      /^Pekora's 1,234 covers and 0 original songs: /,
+    expect(talentMusicDescription(en.meta, 'Pekora', { covers: 1234, originals: 2 }, 'en')).toMatch(
+      /^Pekora's 1,234 covers and 2 original songs: /,
     );
     expect(talentMusicDescription(ja.meta, 'ぺこら', { covers: 12, originals: 3 }, 'ja')).toMatch(
       /^ぺこらの歌ってみた12本とオリジナル曲3本。/,
     );
+  });
+
+  it('leaves out a kind they have none of, and never mentions the removed top songs', () => {
+    expect(talentMusicDescription(en.meta, 'Pekora', { covers: 3, originals: 0 }, 'en')).toMatch(
+      /^Pekora's 3 covers: /,
+    );
+    expect(talentMusicDescription(ja.meta, 'ぺこら', { covers: 0, originals: 1 }, 'ja')).toMatch(
+      /^ぺこらのオリジナル曲1本。/,
+    );
+    for (const [dict, locale] of [
+      [ja, 'ja'],
+      [en, 'en'],
+    ] as const) {
+      const text = talentMusicDescription(dict.meta, 'x', { covers: 2, originals: 2 }, locale);
+      expect(text).not.toMatch(/TOP|most-played/);
+    }
   });
 });
