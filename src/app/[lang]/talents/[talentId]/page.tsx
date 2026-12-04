@@ -57,11 +57,10 @@ import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { talentViewHref } from '@/domain/talent/talent-view';
 import { buildViewGains, type ViewGains } from '@/domain/talent/weekly-views';
-import { BRANCH_LABELS } from '@/domain/types';
 import { isShorts } from '@/domain/video/music';
 import { musicHrefAt } from '@/domain/video/video-url';
+import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
@@ -380,16 +379,16 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   ].filter((line) => line !== null);
 
   const picture = PICTURES.get(talentId);
-  const generation = localizedGenerationLabel(talent.generation, locale);
+  const generation = affiliationLabel(talent.generation, locale);
+  const affiliation = affiliationParts(talent.generation, locale);
 
   const hero = {
     name: talent.name,
     branch: {
-      label: BRANCH_LABELS[profile.branch],
+      label: affiliation.branch,
       href: branchPath(locale, profile.branch),
     },
-    generation,
-    separator: t.direction.separator,
+    unit: affiliation.unit,
     debut: fillTemplate(t.debuted, { date: debutDate }),
     penlight: penlight
       ? fillTemplate(t.penlight.line, {
@@ -647,7 +646,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                   collabs={profile.collaborators.map((c) => ({
                     id: c.talentId,
                     name: c.name,
-                    generation: c.generation && localizedGenerationLabel(c.generation, locale),
+                    generation: c.generation && affiliationLabel(c.generation, locale),
                     color: c.color,
                     sharedStreams: c.sharedStreams,
                     picture: PICTURES.get(c.talentId),

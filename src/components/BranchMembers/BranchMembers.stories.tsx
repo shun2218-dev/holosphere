@@ -7,10 +7,10 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { type BranchMember, buildBranchView } from '@/domain/branch/branch-view';
 import { BRANCH_LABELS, type BranchId } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { localizedTalentName } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
@@ -31,7 +31,7 @@ const toItems = (members: readonly BranchMember[], locale: Locale): BranchMember
         talent ? { name: localizedTalentName(talent, locale), color: talent.color } : null,
         `/${locale}/talents/${member.talentId}`,
       ),
-      generation: localizedGenerationLabel(member.generation, locale),
+      generation: affiliationLabel(member.generation, locale),
     };
   });
 
@@ -137,8 +137,8 @@ export const BranchPageEn: Story = {
       within(canvas.getByTestId('branch-members')).getAllByRole('listitem'),
     ).toHaveLength(15);
     await expect(
-      canvas.getByRole('heading', { name: /Graduated or ended activities/ }),
-    ).toHaveTextContent('Graduated or ended activities 5 talents');
+      canvas.getByRole('heading', { name: /Graduated or no longer active/ }),
+    ).toHaveTextContent('Graduated or no longer active 5 talents');
   },
 };
 
@@ -206,7 +206,7 @@ export const OneLongRow: Story = {
           null,
           '/ja/talents/a-very-long-talent-id-without-a-roster-row',
         ),
-        generation: localizedGenerationLabel('asobimawaritai', 'ja'),
+        generation: affiliationLabel('asobimawaritai', 'ja'),
       },
     ],
   },

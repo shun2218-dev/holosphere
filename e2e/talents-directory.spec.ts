@@ -206,13 +206,13 @@ test.describe('Talents directory', () => {
  * Only with `CI` set, someone on the list must be there. CI seeds everyone, so
  * otherwise the page has lost them. Elsewhere, the database may have none of them.
  */
-test.describe('Talents directory: graduated or ended activities', () => {
+test.describe('Talents directory: graduated or no longer active', () => {
   // Each test opens three or four whole lists, which is slow on a busy computer.
   test.describe.configure({ timeout: 60_000 });
 
   const ENDED = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
   const BRANCHES = ['JP', 'EN', 'ID'];
-  const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or ended activities' };
+  const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or no longer active' };
   type Lang = keyof typeof HEADINGS;
 
   /** Opens the list and waits for it, or for the message that nobody matches. */
@@ -369,7 +369,7 @@ test.describe('Talents directory: graduated or ended activities', () => {
       }
       await expect(page.getByTestId('talent-only-ended')).toContainText(
         expected.length === 1
-          ? { ja: '卒業・活動終了に1人', en: '1 in Graduated or ended activities' }[lang]
+          ? { ja: '卒業・活動終了に1人', en: '1 in Graduated or no longer active' }[lang]
           : { ja: `卒業・活動終了に${expected.length}人`, en: `${expected.length} in Graduated` }[
               lang
             ],

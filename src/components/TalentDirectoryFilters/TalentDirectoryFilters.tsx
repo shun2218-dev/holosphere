@@ -53,8 +53,8 @@ export const DEFAULT_LABELS: TalentDirectoryFiltersLabels = {
   withCount: '{label} {count}',
   selectedHint: 'Selected — select again to remove',
   clearAll: 'Clear all filters',
-  onlyEndedOne: 'No active talents match. 1 in Graduated or ended activities',
-  onlyEndedOther: 'No active talents match. {count} in Graduated or ended activities',
+  onlyEndedOne: 'No active talents match. 1 in Graduated or no longer active',
+  onlyEndedOther: 'No active talents match. {count} in Graduated or no longer active',
 };
 
 const LINK =

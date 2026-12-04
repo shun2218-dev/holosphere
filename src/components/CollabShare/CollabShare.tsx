@@ -1,5 +1,6 @@
 import type { CollabShare as CollabShareData } from '@/domain/collab/collab-share';
 import type { Locale } from '@/i18n/config';
+import { joinSentences } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillAround, fillTemplate } from '@/utils/template';
@@ -102,8 +103,11 @@ export function CollabShare({ share, labels, locale, className }: CollabSharePro
         })}
       </ol>
       <p className="mt-3.5 text-muted text-xs md:text-[13px]">
-        {labels.note}
-        {latestDay ? fillTemplate(labels.partialYear, { year: last.year, date: latestDay }) : null}
+        {joinSentences(
+          locale,
+          labels.note,
+          latestDay ? fillTemplate(labels.partialYear, { year: last.year, date: latestDay }) : null,
+        )}
       </p>
     </div>
   );

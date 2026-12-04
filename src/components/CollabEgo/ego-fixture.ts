@@ -1,8 +1,8 @@
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { buildEgoMap } from '@/domain/collab/ego-map';
-import { GENERATION_BRANCH, type Talent } from '@/domain/types';
+import type { Talent } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { localizedTalentName } from '@/i18n/talent-name';
 
 import type { CollabEgoProps } from './CollabEgo';
@@ -45,8 +45,7 @@ export function egoFixture(
   return {
     centre: {
       ...person(centreId),
-      branch: GENERATION_BRANCH[centre.generation],
-      generation: localizedGenerationLabel(centre.generation, locale),
+      affiliation: affiliationLabel(centre.generation, locale),
       ...counts,
     },
     map: { ...map, partners: map.partners.map((p) => ({ ...p, ...person(p.talentId) })) },

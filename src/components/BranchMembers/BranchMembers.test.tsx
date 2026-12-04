@@ -11,11 +11,11 @@ const aqua = {
     { name: '湊あくあ', color: '#ff66cc' },
     '/ja/talents/minato-aqua',
   ),
-  generation: '2期生',
+  generation: 'JP 2期生',
 };
 const sora = {
   talent: talentRef('sora', { name: 'ときのそら', color: '#3366ff' }, '/ja/talents/sora'),
-  generation: '0期生',
+  generation: 'JP 0期生',
 };
 
 describe('<BranchMembers />', () => {
@@ -31,7 +31,7 @@ describe('<BranchMembers />', () => {
     const list = screen.getByRole('list', { name: 'JP 所属のタレント' });
     expect(list).toHaveAttribute('data-testid', 'branch-members');
     const rows = within(list).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['ときのそら0期生', '湊あくあ2期生']);
+    expect(rows.map((row) => row.textContent)).toEqual(['ときのそらJP 0期生', '湊あくあJP 2期生']);
     expect(within(list).getByRole('link', { name: '湊あくあ' })).toHaveAttribute(
       'href',
       '/ja/talents/minato-aqua',

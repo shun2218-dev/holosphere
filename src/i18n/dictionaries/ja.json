@@ -64,8 +64,8 @@
       "resultCountPartial": "{count}人のうち{visible}人を表示中"
     },
     "ego": {
-      "profile": "{branch}、{generation}",
-      "profilePhone": "{branch}、{generation}・ほかの人の配信への出演 {count}回",
+      "profile": "{affiliation}",
+      "profilePhone": "{affiliation}・ほかの人の配信への出演 {count}回",
       "statsLabel": "{name}の配信の数",
       "guestAppearances": "ほかの人の配信への出演",
       "guestUnit": "回",

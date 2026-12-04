@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import type { TalentDirection as Direction } from '@/domain/talent/direction';
 import type { Locale } from '@/i18n/config';
+import { joinSentences, sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -143,10 +144,10 @@ export function TalentDirection({ direction, locale, labels, activityHref }: Tal
         })}
       </div>
       <p className="mt-5 text-pretty text-[13px] text-muted" data-testid="direction-note">
-        {[labels.note, hasZero && labels.zero, hasGap && labels.gap].filter(Boolean).join(' ')}
+        {joinSentences(locale, labels.note, hasZero && labels.zero, hasGap && labels.gap)}
         {activityHref ? (
           <>
-            {' '}
+            {sentenceGap(locale)}
             <Link
               href={activityHref}
               data-testid="direction-activity"

@@ -7,8 +7,8 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { groupTalentsIntoSections } from '@/domain/talent/talent-directory';
 import type { Talent } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { localizedTalentName } from '@/i18n/talent-name';
 
 import { TalentSection } from './TalentSection';
@@ -24,7 +24,7 @@ const toCards = (talents: readonly Talent[], locale: Locale) =>
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: localizedGenerationLabel(talent.generation, locale),
+      generation: affiliationLabel(talent.generation, locale),
       color: talent.color,
     },
     href: `/${locale}/talents/${talent.id}`,
@@ -98,7 +98,7 @@ export const SomeoneWithoutPicture: Story = {
     cards: [
       ...cards.slice(0, 2),
       {
-        talent: { id: 'invented', name: '架空タレント', generation: '0期生', color: '#4FB286' },
+        talent: { id: 'invented', name: '架空タレント', generation: 'JP 0期生', color: '#4FB286' },
         href: '/ja/talents/invented',
       },
     ],
@@ -120,7 +120,7 @@ export const NewUnit: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByText('アソビ★まわり隊！')).toHaveLength(4);
+    await expect(canvas.getAllByText('JP アソビ★まわり隊！')).toHaveLength(4);
     const last = canvas.getAllByRole('link').slice(-4);
     for (const link of last) {
       await expect(within(link).getByTestId(/^video-art-/)).toBeVisible();
@@ -149,7 +149,7 @@ export const NewUnitOnAPhone: Story = {
 /** The longest heading, on the narrowest phone: it wraps. */
 export const LongHeadingOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
-  args: { heading: 'Graduated or ended activities', count: `${cards.length} talents` },
+  args: { heading: 'Graduated or no longer active', count: `${cards.length} talents` },
   play: async ({ canvasElement }) => {
     const heading = within(canvasElement).getByRole('heading');
     await expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);

@@ -105,7 +105,7 @@ export const OnlyEndedMatchMany: Story = {
   args: { filter: { q: 'shion' }, counts: { JP: 0, EN: 0, ID: 0 }, onlyEnded: 12 },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('talent-only-ended')).toHaveTextContent(
-      'No active talents match. 12 in Graduated or ended activities',
+      'No active talents match. 12 in Graduated or no longer active',
     );
   },
 };

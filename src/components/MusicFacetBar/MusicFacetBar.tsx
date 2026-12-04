@@ -66,7 +66,7 @@ export const DEFAULT_LABELS: MusicFacetBarLabels = {
   modeCollab: 'Collab',
   shortsOnly: 'Shorts only',
   shortsInclude: 'Include Shorts +{count}',
-  karaokeInclude: 'Include karaoke lives +{count}',
+  karaokeInclude: 'Include karaoke streams +{count}',
   withCount: '{label} {count}',
   bothInclude: 'Include karaoke Shorts +{count}',
   selectedHint: 'Selected — select again to remove',

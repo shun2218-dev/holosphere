@@ -7,7 +7,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentTheme } from '@/domain/talent/talent-theme';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
+import { affiliationParts } from '@/i18n/affiliation-label';
 
 import { TalentHero } from './TalentHero';
 
@@ -22,8 +22,7 @@ const meta = {
   args: {
     name: 'さくらみこ',
     branch: { label: 'JP', href: '/ja/branches/jp' },
-    generation: '0期生',
-    separator: '、',
+    unit: '0期生',
     debut: '2018年8月1日デビュー',
     penlight: '公式ペンライト: ライトピンク（hololive\u00a07th\u00a0fes.）',
     back: { label: 'タレント一覧に戻る', href: '/ja/talents' },
@@ -98,7 +97,7 @@ export const NoPenlight: Story = {
   args: {
     name: '九十九佐命',
     branch: { label: 'EN', href: '/ja/branches/en' },
-    generation: 'EN Promise',
+    unit: 'Promise',
     debut: '2021年8月23日デビュー',
     penlight: null,
     songs: { label: '歌った曲を見る', href: '/ja/talents/tsukumo-sana/music' },
@@ -117,7 +116,7 @@ export const NoPenlight: Story = {
 export const OlderFes: Story = {
   args: {
     name: '湊あくあ',
-    generation: '2期生',
+    unit: '2期生',
     debut: '2018年8月8日デビュー',
     penlight: '公式ペンライト: ライトピンク（hololive\u00a05th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
@@ -149,7 +148,7 @@ export const LongPenlightOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: {
     name: '風真いろは',
-    generation: 'holoX',
+    unit: 'holoX',
     debut: '2021年11月30日デビュー',
     penlight: '公式ペンライト: ライトグリーン（hololive\u00a07th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/kazama-iroha/music' },
@@ -176,8 +175,7 @@ export const LongPenlightInEnglish: Story = {
   args: {
     name: 'Aki Rosenthal',
     branch: { label: 'JP', href: '/en/branches/jp' },
-    generation: 'Gen 1',
-    separator: ', ',
+    unit: 'Gen 1',
     debut: 'Debuted June 1, 2018',
     penlight: 'Official penlight: Light green (hololive\u00a07th\u00a0fes.)',
     back: { label: 'Back to talents', href: '/en/talents' },
@@ -190,7 +188,7 @@ export const LongPenlightInEnglish: Story = {
 export const NewTalent: Story = {
   args: {
     name: '熱千めら',
-    generation: localizedGenerationLabel('asobimawaritai', 'ja'),
+    unit: affiliationParts('asobimawaritai', 'ja').unit,
     debut: '2026年9月24日デビュー',
     penlight: null,
     songs: null,
@@ -199,7 +197,7 @@ export const NewTalent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-branch-link').parentElement).toHaveTextContent(
-      'JP、アソビ★まわり隊！2026年9月24日デビュー',
+      'JP アソビ★まわり隊！2026年9月24日デビュー',
     );
     // Her roster colour.
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveStyle({
@@ -229,8 +227,7 @@ export const LongGenerationInEnglish: Story = {
     ...NewTalent.args,
     name: 'Suzuna Tsuzuri',
     branch: { label: 'JP', href: '/en/branches/jp' },
-    generation: localizedGenerationLabel('asobimawaritai', 'en'),
-    separator: ', ',
+    unit: affiliationParts('asobimawaritai', 'en').unit,
     debut: 'Debuted September 25, 2026',
     back: { label: 'Back to talents', href: '/en/talents' },
   },
@@ -238,6 +235,30 @@ export const LongGenerationInEnglish: Story = {
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero).toHaveTextContent('ASOBI★MAWARI-TAI!');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+/**
+ * An EN talent in English: the branch is said once, "EN Justice", not
+ * "EN, EN Justice" (#431). The branch is still the link.
+ */
+export const EnglishBranchSaidOnce: Story = {
+  args: {
+    name: 'Elizabeth Rose Bloodflame',
+    branch: { label: affiliationParts('en_justice', 'en').branch, href: '/en/branches/en' },
+    unit: affiliationParts('en_justice', 'en').unit,
+    debut: 'Debuted June 22, 2024',
+    penlight: null,
+    back: { label: 'Back to talents', href: '/en/talents' },
+    songs: { label: 'See their songs', href: '/en/talents/elizabeth-rose-bloodflame/music' },
+    art: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = canvas.getByTestId('talent-branch-link');
+    await expect(link).toHaveTextContent('EN');
+    await expect(link.parentElement).toHaveTextContent('EN JusticeDebuted June 22, 2024');
+    await expect(link.parentElement?.textContent?.match(/EN/g)).toHaveLength(1);
   },
 };
 
@@ -336,7 +357,7 @@ const SOPIA = TALENT_PICTURES.find((picture) => picture.talentId === 'sorashina-
 export const NewTalentWithPortrait: Story = {
   args: {
     name: '宙科そぴあ',
-    generation: localizedGenerationLabel('asobimawaritai', 'ja'),
+    unit: affiliationParts('asobimawaritai', 'ja').unit,
     debut: '2026年9月24日デビュー',
     penlight: null,
     celebration: '次のお祝い　誕生日、6月13日（あと192日）',

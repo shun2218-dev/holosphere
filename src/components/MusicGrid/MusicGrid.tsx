@@ -52,7 +52,7 @@ export const DEFAULT_LABELS: MusicGridLabels = {
   emptyBody: 'Try one of these:',
   resetAll: 'Show the whole catalog',
   includeShorts: 'Include Shorts',
-  includeKaraoke: 'Include karaoke lives',
+  includeKaraoke: 'Include karaoke streams',
   clearSearch: 'Clear the search',
 };
 

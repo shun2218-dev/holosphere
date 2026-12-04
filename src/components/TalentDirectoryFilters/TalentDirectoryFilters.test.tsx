@@ -80,14 +80,14 @@ describe('<TalentDirectoryFilters />', () => {
     it('says so, in the singular for one person', () => {
       renderOnlyEnded(1);
       expect(screen.getByTestId('talent-only-ended')).toHaveTextContent(
-        'No active talents match. 1 in Graduated or ended activities',
+        'No active talents match. 1 in Graduated or no longer active',
       );
     });
 
     it('in the plural, with the number formatted, for more', () => {
       renderOnlyEnded(1234);
       expect(screen.getByTestId('talent-only-ended')).toHaveTextContent(
-        'No active talents match. 1,234 in Graduated or ended activities',
+        'No active talents match. 1,234 in Graduated or no longer active',
       );
     });
 

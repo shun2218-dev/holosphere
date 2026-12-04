@@ -238,3 +238,22 @@ export const English: Story = {
     );
   },
 };
+
+/**
+ * In English on a phone: the line under the name has the affiliation and how
+ * often they were on others' streams (`profilePhone`), and the note has a space
+ * before "See everyone" (#431).
+ */
+export const EnglishPhone: Story = {
+  ...English,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("JP Gen 0 · On other people's streams: 1,101")).toBeVisible();
+    await expect(canvas.queryByText('JP Gen 0')).not.toBeVisible();
+    await expect(canvas.getByTestId('collab-ego-whole-map').parentElement?.textContent).toBe(
+      'The closer someone is, the more streams the two were both on. Choose someone to put them in the middle. See everyone',
+    );
+    await fitsTheScreen();
+  },
+};
