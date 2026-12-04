@@ -6,17 +6,17 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getMusicCatalog, getSongCatalog, getTalents } from '@/db/queries';
-import { groupSongs } from '@/domain/song/song-tags';
+import { listSongs } from '@/db/song-list';
 import { songHubHref } from '@/domain/song/song-url';
-import { hasOldSongKeys, mergeStoredSongs } from '@/domain/song/stored-songs';
-import { STREAM_CATEGORIES } from '@/domain/tag/tags';
-import { buildSongTagStoplist, paginate } from '@/domain/video/music';
+import { paginate } from '@/domain/video/music';
 import { parseMusicSearchParams } from '@/domain/video/video-url';
 import { songRef } from '@/domain/view/refs';
-import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -28,11 +28,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  return {
+  return pageMetadata({
+    locale,
+    path: '/music/songs',
     title: dict.songs.title,
     description: dict.songs.intro,
-    alternates: localeAlternates(locale, '/music/songs'),
-  };
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -49,7 +51,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  *
  * Reads the nightly-derived `music_songs` summary (no `videos` JSONB, so the
  * payload stays small) through one cached query. It reads the catalog too only
- * while some rows still have old keys ({@link listSongs}).
+ * while some rows still have old keys (`listSongs`).
  */
 export default async function SongsPage({ params, searchParams }: PageProps) {
   const { lang } = await params;
@@ -59,6 +61,13 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
 
   return (
     <PageContainer gap="md">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(getSiteUrl(), [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.meta.musicTitle, path: `/${locale}/music` },
+          { name: t.title, path: `/${locale}/music/songs` },
+        ])}
+      />
       <Breadcrumb href={`/${locale}/music`} label={t.backToMusic} testId="back-to-music" />
       <PageHeader title={t.title} intro={t.intro} />
       <Suspense
@@ -77,24 +86,6 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
       </Suspense>
     </PageContainer>
   );
-}
-
-/**
- * Every song. Rows stored before the nightly job merged spellings are replaced
- * with the song page's numbers. That needs the much larger catalog, so it is
- * only read when there are such rows.
- */
-async function listSongs() {
-  const stored = await getSongCatalog();
-  if (!hasOldSongKeys(stored, canonicalTagForSongKey)) return stored;
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
-  const stoplist = buildSongTagStoplist({
-    categories: STREAM_CATEGORIES,
-    roster,
-    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
-  });
-  const groups = groupSongs(catalog.videos, stoplist, canonicalTagForSongKey);
-  return mergeStoredSongs(stored, groups, stoplist, canonicalTagForSongKey);
 }
 
 async function SongCollection({
@@ -127,6 +118,19 @@ async function SongCollection({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The first page's songs, in its order, so positions 1… are the list's own
+        (#440, #441). The canonical URL is that page; later pages aren't described. */}
+      {page === 1 && items.length > 0 ? (
+        <JsonLd
+          data={buildItemListJsonLd(getSiteUrl(), {
+            name: t.title,
+            items: items.map((song) => ({
+              name: song.displayName,
+              path: songHubHref(locale, song.songKey),
+            })),
+          })}
+        />
+      ) : null}
       <p className="text-sm text-muted" data-testid="songs-count">
         {fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
       </p>

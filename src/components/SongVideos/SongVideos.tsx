@@ -51,6 +51,14 @@ export interface SongVideosProps {
 
 /** Two rows of seven (three of five below `lg`), and two on phones, before the rest is asked for. */
 const FIRST_WIDE = 14;
+
+/**
+ * The videos on screen before "show the rest": all of them once `allHref` is null.
+ * The song page's structured data lists the same ones.
+ */
+export function shownSongVideos<T>(videos: readonly T[], allHref: string | null): readonly T[] {
+  return allHref ? videos.slice(0, FIRST_WIDE) : videos;
+}
 const FIRST_PHONE = 6;
 
 const LINK =
@@ -79,7 +87,7 @@ export function SongVideos({
   const number = new Intl.NumberFormat(locale);
   const rest = (shown: number) =>
     fillTemplate(labels.more, { count: number.format(videos.length - shown) });
-  const shown = allHref ? videos.slice(0, FIRST_WIDE) : videos;
+  const shown = shownSongVideos(videos, allHref);
 
   return (
     <section

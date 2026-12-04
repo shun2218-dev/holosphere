@@ -118,10 +118,9 @@ test.describe('Unknown ids on dynamic routes are real 404s', () => {
     '/en/music/songs/zz-no-such-song-hub-e2e?sort=views',
     '/en/talents/zz-no-such-talent',
     '/ja/talents/zz-no-such-talent',
-    // The real id is `pekora`. Not redirected, for now.
-    '/en/talents/usada-pekora',
+    // Like an alias, but not one: only the hand-checked names redirect.
+    '/en/talents/usada-pekora-chan',
     '/en/talents/zz-no-such-talent/music',
-    '/en/talents/usada-pekora/music',
     '/en/talents/marine/with/zz-nobody',
     '/en/talents/zz-nobody/with/marine',
     '/en/talents/marine/with/marine',
@@ -199,6 +198,14 @@ test.describe('Known URLs are not caught by the 404 rewrites', () => {
     ['/ja/orbit', 308, '/ja/talents?view=collab'],
     ['/ja/music/talents/miko', 308, '/ja/talents/miko/music'],
     ['/ja/analytics/miko', 308, '/ja/talents/miko'],
+    // Full-name addresses of the talents whose id is short (#425 item 7).
+    ['/ja/talents/usada-pekora', 308, '/ja/talents/pekora'],
+    ['/en/talents/usada-pekora', 308, '/en/talents/pekora'],
+    ['/en/talents/houshou-marine/music', 308, '/en/talents/marine/music'],
+    ['/ja/talents/usada-pekora/with/marine', 308, '/ja/talents/pekora/with/marine'],
+    ['/ja/talents/marine/with/usada-pekora', 308, '/ja/talents/marine/with/pekora'],
+    ['/en/talents/roboco-san?m=most_viewed_stream', 308, '/en/talents/roboco?m=most_viewed_stream'],
+    ['/en/talents/laplus-darknesss', 308, '/en/talents/laplus'],
   ] as const) {
     test(`${path} redirects to ${location}`, async ({ request, baseURL }) => {
       const res = await request.get(path, {
