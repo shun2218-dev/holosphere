@@ -116,6 +116,7 @@ is the address before it.
 | Collection — activity & metrics | `/{lang}/analytics` | `/{lang}/talents?view=activity` | ✅ (old URL redirects) |
 | Single | `/{lang}/talents/{id}` | `/{lang}/talents/{id}` | ✅ |
 | Single — music sub-view | `/{lang}/music/talents/{id}` | `/{lang}/talents/{id}/music` | ✅ (old URL redirects) |
+| Single, by full name | `/{lang}/talents/usada-pekora` (and its sub-views) | `/{lang}/talents/pekora` | ✅ (308 from a hand-checked map, `src/data/talent-slug-aliases.ts`, #425) |
 
 The default Talent collection has one section per branch, then one last section for people who
 graduated or ended their activities. Inside each section, the order is **branch → generation →

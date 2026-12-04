@@ -60,11 +60,14 @@ import { buildViewGains, type ViewGains } from '@/domain/talent/weekly-views';
 import { isShorts } from '@/domain/video/music';
 import { musicHrefAt } from '@/domain/video/video-url';
 import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { SITE_NAME } from '@/site';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd, buildTalentJsonLd } from '@/seo/json-ld';
+import { fullTitle, pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 import { SAMPLE_TALENT_ID } from '../sample-params';
@@ -142,31 +145,18 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
     : undefined;
 
   // Page <title> is the bare talent name; the layout template brands it
-  // (`Pekora — HoloSphere`). Social cards use the richer, self-contained title.
-  const pageTitle = talent.name;
-  const brandedTitle = `${talent.name} — ${dict.meta.talentTitleSuffix}`;
-  const description = fillTemplate(dict.meta.talentDescription, { name: talent.name });
-
-  return {
-    title: pageTitle,
-    description,
-    alternates: localeAlternates(locale, `/talents/${talentId}`),
-    openGraph: {
-      title: brandedTitle,
-      description,
-      type: 'website',
-      siteName: SITE_NAME,
-      locale: locale === 'ja' ? 'ja_JP' : 'en_US',
-      url: talentPath(locale, talentId),
-      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }] : undefined,
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: brandedTitle,
-      description,
-      images: ogImage ? [ogImage] : undefined,
-    },
-  };
+  // (`Pekora — HoloSphere`), and the cards use the same title.
+  return pageMetadata({
+    locale,
+    path: `/talents/${talentId}`,
+    title: talent.name,
+    description: fillTemplate(dict.meta.talentDescription, {
+      name: talent.name,
+      affiliation: affiliationLabel(talent.generation, locale),
+    }),
+    image: ogImage ? { url: ogImage, alt: fullTitle(talent.name) } : undefined,
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /** Placeholder for a card whose data streams in behind `<Suspense>`; honors reduced motion. */
@@ -425,6 +415,32 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     art,
   };
 
+  // The person, their branch and channel as the header shows them, and where the
+  // page sits. Search and AI engines read these (#440, #441).
+  const siteUrl = getSiteUrl();
+  const path = talentPath(locale, talentId);
+  const structuredData = (
+    <>
+      <JsonLd
+        data={buildTalentJsonLd({
+          siteUrl,
+          path,
+          name: talent.name,
+          // Someone who graduated is no longer a member of the branch.
+          branch: ENDED_IDS.has(talentId) ? null : `hololive ${affiliation.branch}`,
+          channelUrl: hero.channel?.href ?? null,
+        })}
+      />
+      <JsonLd
+        data={buildBreadcrumbJsonLd(siteUrl, [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+          { name: talent.name, path },
+        ])}
+      />
+    </>
+  );
+
   // Nothing of theirs counted yet — no videos of their own, no appearances in others'
   // and no songs: what is going on and who they debuted with, instead of a page of
   // zeros (D-empty-sp). Someone who has only appeared in others' streams gets the
@@ -447,6 +463,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     return (
       <TalentTheme theme={talentTheme(talent.color)}>
         <PageContainer gap="md">
+          {structuredData}
           {art[0] ? <Backdrop art={[art[0]]} tone="faint" /> : null}
           <TalentHero {...hero} portrait={picture ?? null} />
           <TalentEmptyState
@@ -517,6 +534,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
+        {structuredData}
         {art[0] ? <Backdrop art={[art[0]]} tone="faint" /> : null}
 
         <TalentHero {...hero} stats={<TalentStatRow stats={phoneStats} label={t.statsAria} />} />

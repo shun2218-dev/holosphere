@@ -119,6 +119,6 @@ export const config = {
   // matches `/storybook/**` and the `public/storybook/**` assets it serves, so the
   // Basic Auth gate above covers them — do not add `storybook` to the exclusions.
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|sitemap.xml|robots.txt).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|sitemap.xml|robots.txt|llms.txt).*)',
   ],
 };

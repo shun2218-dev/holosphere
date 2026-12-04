@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
@@ -15,10 +16,25 @@ import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { pageMetadata } from '@/seo/page-metadata';
 import { fillTemplate } from '@/utils/template';
 
 interface PageParams {
   params: Promise<{ lang: string }>;
+}
+
+export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+  const { lang } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const dict = await getDictionary(locale);
+  return pageMetadata({
+    locale,
+    path: '',
+    title: dict.meta.rootTitle,
+    absoluteTitle: true,
+    description: dict.meta.rootDescription,
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 const STAGE_SONGS = 4;

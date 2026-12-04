@@ -20,9 +20,13 @@ import { talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
 import { affiliationLabel } from '@/i18n/affiliation-label';
-import { DEFAULT_LOCALE, isLocale, LOCALES, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, LOCALES } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatMinutes } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -49,11 +53,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!branch) return { title: dict.talents.heading };
 
   const label = BRANCH_LABELS[branch];
-  return {
+  return pageMetadata({
+    locale,
+    path: `/branches/${BRANCH_PARAM[branch]}`,
     title: `hololive ${label}`,
     description: fillTemplate(dict.branch.intro, { branch: label }),
-    alternates: localeAlternates(locale, `/branches/${BRANCH_PARAM[branch]}`),
-  };
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -135,8 +141,32 @@ async function BranchContent({ params }: PageProps) {
     { id: 'airtime', label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
   ];
 
+  // The active members, in the order and with the names the first list shows, so
+  // `numberOfItems` is the members stat (#440, #441).
+  const siteUrl = getSiteUrl();
+  const memberItems = toItems(view.members);
+  const branchPath = `/${locale}/branches/${BRANCH_PARAM[branch]}`;
+
   return (
     <PageContainer gap="md">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(siteUrl, [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+          { name: `hololive ${label}`, path: branchPath },
+        ])}
+      />
+      {memberItems.length > 0 ? (
+        <JsonLd
+          data={buildItemListJsonLd(siteUrl, {
+            name: fillTemplate(t.membersAria, { branch: label }),
+            items: memberItems.map(({ talent }) => ({
+              name: talent.name,
+              path: talentPath(locale, talent.id),
+            })),
+          })}
+        />
+      ) : null}
       <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
 
       <PageHeader title={`hololive ${label}`} intro={fillTemplate(t.intro, { branch: label })} />
@@ -169,7 +199,7 @@ async function BranchContent({ params }: PageProps) {
             heading={t.membersHeading}
             sub={t.membersSub}
             ariaLabel={fillTemplate(t.membersAria, { branch: label })}
-            members={toItems(view.members)}
+            members={memberItems}
             data-testid="branch-members"
           />
 
