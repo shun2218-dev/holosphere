@@ -15,7 +15,7 @@ describe('<CollabEgo />', () => {
   it('names the talent in the middle, with their branch, generation and numbers', () => {
     renderEgo();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('星街すいせい');
-    expect(screen.getByText('JP、0期生')).toBeInTheDocument();
+    expect(screen.getByText('JP 0期生')).toBeInTheDocument();
     const stats = screen.getByLabelText('星街すいせいの配信の数');
     expect(stats).toHaveTextContent('ほかの人の配信への出演1,101回');
     expect(stats).toHaveTextContent('自分のチャンネルの配信1,156本');

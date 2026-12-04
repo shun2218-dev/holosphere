@@ -38,7 +38,7 @@
     "songMeta": "Talents: {talents}, videos: {videos}",
     "risingHeading": "Songs gaining views",
     "gain": "+{count}",
-    "risingNote": "Views gained over up to 7 days, ending at each song’s latest reading. Calculated {date}",
+    "risingNote": "Views gained over up to 7 days, ending at each song’s latest reading. Calculated on {date}.",
     "moreAria": "More ways to explore",
     "activity": "Streaming activity",
     "collabMap": "Collab network",
@@ -64,14 +64,14 @@
       "resultCountPartial": "Showing {visible} of {count}"
     },
     "ego": {
-      "profile": "{branch}, {generation}",
-      "profilePhone": "{branch}, {generation} · on others' streams {count} times",
+      "profile": "{affiliation}",
+      "profilePhone": "{affiliation} · On other people's streams: {count}",
       "statsLabel": "{name}'s streams",
       "guestAppearances": "On other people's streams",
       "guestUnit": "",
       "hostedStreams": "Streams on their own channel",
       "hostedUnit": "",
-      "partnersHeading": "Streams most with",
+      "partnersHeading": "Most streams with",
       "countUnit": "",
       "ringLabel": "{count}",
       "ringsCaption": "Rings, from the inside: {counts} streams together",
@@ -118,7 +118,7 @@
   },
   "music": {
     "title": "Music",
-    "intro": "Covers and original songs from across the roster — search by song or talent and trace how each song is passed on. Karaoke live archives and Shorts are excluded by default; use the filters to bring them in.",
+    "intro": "Covers and original songs from across the roster — search by song or talent and trace how each song is passed on. Karaoke stream archives and Shorts are left out by default; use the filters to bring them in.",
     "search": {
       "label": "Search music",
       "placeholder": "Song or talent",
@@ -136,7 +136,7 @@
       "modeCollab": "Collab",
       "shortsOnly": "Shorts only",
       "shortsInclude": "Include Shorts +{count}",
-      "karaokeInclude": "Include karaoke lives +{count}",
+      "karaokeInclude": "Include karaoke streams +{count}",
       "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
       "clearAll": "Clear all filters",
@@ -160,7 +160,7 @@
       "emptyBody": "Try one of these:",
       "resetAll": "Show the whole catalog",
       "includeShorts": "Include Shorts",
-      "includeKaraoke": "Include karaoke lives",
+      "includeKaraoke": "Include karaoke streams",
       "clearSearch": "Clear the search"
     },
     "pagination": {
@@ -342,7 +342,7 @@
     },
     "collabs": {
       "heading": "Talents they stream with most",
-      "headingShort": "Streams most with",
+      "headingShort": "Most streams with",
       "sub": "How many streams they were both in.",
       "countOne": "1 stream",
       "countOther": "{count} streams",
@@ -435,7 +435,7 @@
   },
   "talents": {
     "heading": "Talents",
-    "endedHeading": "Graduated or ended activities",
+    "endedHeading": "Graduated or no longer active",
     "countOne": "1 talent",
     "countOther": "{count} talents",
     "note": "Listed by branch, then by generation and debut, including in the last section. This isn't a ranking. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",

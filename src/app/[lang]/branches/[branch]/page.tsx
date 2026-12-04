@@ -15,8 +15,8 @@ import { buildBranchView } from '@/domain/branch/branch-view';
 import { talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, LOCALES, localeAlternates } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import { formatMinutes } from '@/utils/format';
@@ -150,7 +150,7 @@ async function BranchContent({ params }: PageProps) {
                       )}
                     />
                     <span className="ml-auto shrink-0 text-xs text-muted">
-                      {localizedGenerationLabel(member.generation, locale)}
+                      {affiliationLabel(member.generation, locale)}
                     </span>
                   </li>
                 );

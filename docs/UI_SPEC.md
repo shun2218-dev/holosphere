@@ -118,14 +118,23 @@ the official list on 2026-12-02, wherever they could be compared. Some can't be,
 as people who have graduated, because the list shows them separately at the end. So
 don't say that the whole order is official.
 
-**Generation names.** Show them with `localizedGenerationLabel`, never
-`GENERATION_LABELS` directly. In Japanese, the numbered generations are 「0期生」 to
-「5期生」, Gamers is 「ゲーマーズ」, hololive Indonesia's are 「ID 1期生」 to 「ID 3期生」
-(with `ID`, so they can't be taken for the JP ones), and ASOBI★MAWARI-TAI! is
-「アソビ★まわり隊！」 (#399). holoX, ReGLOSS, FLOW GLOW and the EN units stay in Latin
-letters, as on the official Japanese site. English is unchanged: `Gen 0`, `Gamers`,
-`ID Gen 1`. On a card, the name can break after 「★」. In a branch's list, it goes
-on its own line if it doesn't fit.
+**Affiliations.** Show a talent's branch and generation with `affiliationLabel`, never
+`UNIT_LABELS` directly. It is the same on every page and in both languages: the
+branch, a space, then the unit (#431). In English: `JP Gen 3`, `JP Gamers`,
+`JP holoX`, `JP ReGLOSS`, `EN Justice`, `ID Gen 3`. In Japanese, the numbered
+generations are 「JP 0期生」 to 「JP 5期生」 and 「ID 1期生」 to 「ID 3期生」, Gamers is
+「JP ゲーマーズ」 and ASOBI★MAWARI-TAI! is 「JP アソビ★まわり隊！」 (#399). holoX, ReGLOSS,
+FLOW GLOW and the EN units stay in Latin letters, as on the official Japanese site.
+The branch always comes first, so the JP and ID generations can't be confused, and
+it is never said twice: the talent hero shows the branch as a link and then the
+unit (`affiliationParts`), so it reads "EN Justice", not "EN, EN Justice". On a
+card, the label can break after 「★」. In a branch's list, it goes on its own line if
+it doesn't fit.
+
+**Sentences side by side.** When two dictionary strings make one paragraph, join
+them with `joinSentences` (or put `sentenceGap` between text and a link): a space in
+English, nothing in Japanese. The story tests fail when English text runs together,
+as in "wrong.Videos" (#431).
 
 **Graduated or ended activities.** These people are in one section after the
 branches, with the same order and cards. Each branch's number counts only the people

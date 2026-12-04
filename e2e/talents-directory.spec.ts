@@ -215,7 +215,7 @@ test.describe('Talents directory: graduated or ended activities', () => {
   const BRANCH_OF = new Map<string, string>(
     HOLOLIVE_DATASET.talents.map(({ id, generation }) => [id, GENERATION_BRANCH[generation]]),
   );
-  const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or ended activities' };
+  const HEADINGS = { ja: '卒業・活動終了', en: 'Graduated or no longer active' };
   type Lang = keyof typeof HEADINGS;
 
   /** Opens the list and waits for it, or for the message that nobody matches. */

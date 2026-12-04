@@ -70,7 +70,7 @@ export const Empty: Story = {
     emptyShortcuts: [
       { label: 'Show the whole catalog', href: '/en/music' },
       { label: 'Include Shorts', href: '/en/music?shorts=include' },
-      { label: 'Include karaoke lives', href: '/en/music?karaoke=1' },
+      { label: 'Include karaoke streams', href: '/en/music?karaoke=1' },
     ],
   },
   play: async ({ canvasElement }) => {

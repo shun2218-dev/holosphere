@@ -4,10 +4,10 @@ import { expect, within } from 'storybook/test';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentPairPath } from '@/domain/talent/talent-url';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { localizedTalentName } from '@/i18n/talent-name';
 
 import { type TalentCollab, TalentCollabs } from './TalentCollabs';
@@ -19,7 +19,7 @@ const collab = (talentId: string, sharedStreams: number, locale: Locale = 'ja'):
   return {
     id: talent.id,
     name: localizedTalentName(talent, locale),
-    generation: localizedGenerationLabel(talent.generation, locale),
+    generation: affiliationLabel(talent.generation, locale),
     color: talent.color,
     sharedStreams,
     picture: TALENT_PICTURES.find((picture) => picture.talentId === talentId),
@@ -71,7 +71,7 @@ export const Populated: Story = {
       'href',
       talentPairPath('ja', 'hoshimachi-suisei', 'miko'),
     );
-    await expect(tiles[0]).toHaveTextContent('さくらみこ0期生・640回2人の配信を見る');
+    await expect(tiles[0]).toHaveTextContent('さくらみこJP 0期生・640回2人の配信を見る');
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
       'よく一緒に配信するタレント',
     );
@@ -108,7 +108,7 @@ export const OneWithoutAPicture: Story = {
       within(canvasElement).getAllByTestId('talent-avatar-colour').length,
     ).toBeGreaterThan(0);
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
-      '0期生・1回',
+      'JP 0期生・1回',
     );
   },
 };
@@ -161,7 +161,7 @@ export const English: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
-      'Sakura MikoGen 0 · 640 streamsSee their streams',
+      'Sakura MikoJP Gen 0 · 640 streamsSee their streams',
     );
   },
 };

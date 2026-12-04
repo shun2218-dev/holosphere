@@ -12,9 +12,12 @@ export interface TalentHeroProps {
   name: string;
   /** The branch is an object you can open. */
   branch: { label: string; href: string };
-  generation: string;
-  /** Between the branch and the generation. */
-  separator: string;
+  /**
+   * The unit inside the branch, without the branch: "Gen 3", "Justice". Shown after
+   * the branch link with a space, so the line reads "EN Justice", the same as
+   * `affiliationLabel` elsewhere (#431).
+   */
+  unit: string;
   /** Already formatted: "Debuted August 1, 2018". */
   debut: string;
   /**
@@ -63,8 +66,7 @@ const BUTTON =
 export function TalentHero({
   name,
   branch,
-  generation,
-  separator,
+  unit,
   debut,
   penlight,
   celebration = null,
@@ -107,9 +109,8 @@ export function TalentHero({
               className="underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {branch.label}
-            </Link>
-            {separator}
-            {generation}
+            </Link>{' '}
+            {unit}
             <br />
             {debut}
           </p>
