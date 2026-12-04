@@ -20,7 +20,8 @@ import { CARD_FONT_FAMILY, loadCardFonts } from './card-fonts';
  *
  * Layout from the approved board (LG-2): the lockup top left, a two-line headline,
  * what the site has, the unofficial-fan-site line at the bottom, and the mark at
- * 620px bleeding off the right edge. Set in IBM Plex Sans JP, the site's face,
+ * 620px bleeding off the right edge. Set in the site's face, IBM Plex Sans JP (bundled
+ * renamed as "HoloSphere Card Sans"),
  * Light for the headline and "Holo", Medium for "Sphere".
  *
  * The font is bundled (`./card-fonts.ts`), subset to the card's words, so drawing

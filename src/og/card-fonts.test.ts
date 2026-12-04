@@ -3,7 +3,14 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { CARD_FONT_DIR, CARD_FONT_FILES, CARD_FONT_WEIGHTS, loadCardFonts } from './card-fonts';
+import {
+  CARD_FONT_DIR,
+  CARD_FONT_FAMILY,
+  CARD_FONT_FILES,
+  CARD_FONT_STYLES,
+  CARD_FONT_WEIGHTS,
+  loadCardFonts,
+} from './card-fonts';
 import { allRootCardText } from './root-card';
 
 /**
@@ -61,6 +68,32 @@ function codePoints(font: Buffer): Set<number> {
   return found;
 }
 
+/** Every Windows-platform (UTF-16BE) name in a font's `name` table, by name ID. */
+function names(font: Buffer): Map<number, string[]> {
+  const tables = font.readUInt16BE(4);
+  let table = -1;
+  for (let i = 0; i < tables; i++) {
+    const record = 12 + 16 * i;
+    if (font.toString('latin1', record, record + 4) === 'name') {
+      table = font.readUInt32BE(record + 8);
+    }
+  }
+  if (table < 0) throw new Error('no name table');
+  const found = new Map<number, string[]>();
+  const count = font.readUInt16BE(table + 2);
+  const strings = table + font.readUInt16BE(table + 4);
+  for (let i = 0; i < count; i++) {
+    const at = table + 6 + 12 * i;
+    if (font.readUInt16BE(at) !== 3) continue;
+    const id = font.readUInt16BE(at + 6);
+    const start = strings + font.readUInt16BE(at + 10);
+    const bytes = Buffer.from(font.subarray(start, start + font.readUInt16BE(at + 8)));
+    bytes.swap16();
+    found.set(id, [...(found.get(id) ?? []), bytes.toString('utf16le')]);
+  }
+  return found;
+}
+
 describe('the share card font', () => {
   const needed = [...new Set(allRootCardText())].filter((char) => char.trim() !== '');
 
@@ -88,14 +121,32 @@ describe('the share card font', () => {
     }
   });
 
-  it('ships the licence beside the fonts', () => {
+  for (const weight of CARD_FONT_WEIGHTS) {
+    it(`weight ${weight} is renamed: the OFL reserves "Plex" for the original`, () => {
+      const font = readFileSync(join(process.cwd(), CARD_FONT_DIR, CARD_FONT_FILES[weight]));
+      const table = names(font);
+      expect(table.get(16)).toEqual([CARD_FONT_FAMILY]);
+      expect(table.get(17)).toEqual([CARD_FONT_STYLES[weight]]);
+      expect(table.get(4)).toEqual([`${CARD_FONT_FAMILY} ${CARD_FONT_STYLES[weight]}`]);
+      expect(table.get(6)).toEqual([`HoloSphereCardSans-${CARD_FONT_STYLES[weight]}`]);
+      for (const id of [1, 3, 4, 6, 16, 17, 21, 22, 25]) {
+        for (const value of table.get(id) ?? []) expect(value).not.toMatch(/plex/i);
+      }
+      expect(CARD_FONT_FILES[weight]).not.toMatch(/plex/i);
+    });
+  }
+
+  it('ships the licence and the note on where the font comes from', () => {
     const licence = readFileSync(join(process.cwd(), CARD_FONT_DIR, 'OFL.txt'), 'utf8');
     expect(licence).toContain('SIL Open Font License');
+    const readme = readFileSync(join(process.cwd(), CARD_FONT_DIR, 'README.md'), 'utf8');
+    expect(readme).toContain('IBM Plex Sans JP');
+    expect(readme).toContain('Reserved Font Name');
   });
 
   it('loads all three weights from disk', async () => {
     const fonts = await loadCardFonts();
     expect(fonts.map((font) => font.weight)).toEqual([300, 400, 500]);
-    expect(fonts.every((font) => font.name === 'IBM Plex Sans JP')).toBe(true);
+    expect(fonts.every((font) => font.name === CARD_FONT_FAMILY)).toBe(true);
   });
 });
