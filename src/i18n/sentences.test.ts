@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from './dictionaries/en.json';
 import ja from './dictionaries/ja.json';
-import { findJoinedSentences, joinSentences, sentenceGap } from './sentences';
+import { findJoinedSentences, joinSentences, sentenceGap, storyJoinedSentences } from './sentences';
 
 /** Every string in a dictionary. */
 const strings = (value: unknown): string[] =>
@@ -44,14 +44,64 @@ describe('joinSentences', () => {
 
 describe('findJoinedSentences', () => {
   it('finds a sentence that runs into the next', () => {
-    expect(findJoinedSentences('so it can be wrong.Videos imported')).toEqual(['ng.Vi']);
-    expect(findJoinedSentences('Counted.” Then?Next one')).toEqual(['en?Ne']);
+    expect(findJoinedSentences('so it can be wrong.Videos imported')).toEqual(['wrong.V']);
+    expect(findJoinedSentences('Counted.” Then?Next one')).toEqual(['Then?N']);
   });
 
-  it('lets correctly spaced text, numbers and names through', () => {
+  it.each([
+    ['a digit', 'Counted on December 4, 2026.See everyone', '2026.S'],
+    ['a percent sign', 'A ring marks 0%.Years with fewer', '0%.Y'],
+    ['a bracket', 'The total (estimated).Next comes', '(estimated).N'],
+    ['a capital letter', 'ReGLOSS is part of JP.Each picture', 'JP.E'],
+    ['a closing quote', 'It said “done.”Then it stopped', 'done.”T'],
+  ])('finds one after %s (#431)', (_, text, joined) => {
+    expect(findJoinedSentences(text)).toEqual([joined]);
+  });
+
+  it.each([
+    ['a one-letter word', 'so it can be wrong.A stream counts', 'wrong.A'],
+    ['"I"', 'It can be wrong.I think so', 'wrong.I'],
+    ['a number', 'so it can be wrong.12 videos are left out', 'wrong.12'],
+  ])('finds one when the next sentence starts with %s (#431)', (_, text, joined) => {
+    expect(findJoinedSentences(text)).toEqual([joined]);
+  });
+
+  it('lets correctly spaced text through', () => {
     expect(findJoinedSentences('so it can be wrong. Videos imported')).toEqual([]);
-    expect(findJoinedSentences('6.2M views, ver.2, holoX, e.g. this, U.S.A.')).toEqual([]);
+    expect(findJoinedSentences('A ring marks 0%. Years with fewer')).toEqual([]);
     expect(findJoinedSentences('推定です。12月4日までの動画です。')).toEqual([]);
+  });
+
+  it.each([
+    ['decimals', '6.2M views, 1.5 hours, 3.14 times'],
+    ['version numbers', 'ver.2, ver.2 Remix, v1.2 beta, 1.2.3, Vol.3 Out'],
+    ['"e.g." and "U.S.A."', 'e.g. this one, made in the U.S.A. last year'],
+    ['lowercase URLs', 'see https://holosphere-eta.vercel.app/en/talents.json or youtube.com'],
+    ['domain names in any case', 'on www.YouTube.com and HoloSphere.app/En'],
+    [
+      '"feat.", "ft." and "vs." before a name',
+      'Song feat.Suisei, ft.Mumei, Pekora vs.Miko, Feat.Ina',
+    ],
+    ['names with dots in them', 'holoX, La+ Darknesss'],
+  ])('lets %s through', (_, text) => {
+    expect(findJoinedSentences(text)).toEqual([]);
+  });
+});
+
+describe('storyJoinedSentences', () => {
+  const text = 'It can be wrong.Videos imported. 【歌枠】New.Song title';
+
+  it('fails on every run-together sentence by default', () => {
+    expect(storyJoinedSentences(text, undefined)).toEqual(['wrong.V', 'New.S']);
+    expect(storyJoinedSentences(text, {})).toEqual(['wrong.V', 'New.S']);
+  });
+
+  it('can be turned off for one story', () => {
+    expect(storyJoinedSentences(text, false)).toEqual([]);
+  });
+
+  it('lets a story allow the joins that are right, such as a posted title', () => {
+    expect(storyJoinedSentences(text, { allow: ['New.Song'] })).toEqual(['wrong.V']);
   });
 });
 

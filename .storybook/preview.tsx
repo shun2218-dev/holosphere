@@ -7,7 +7,7 @@ import { IBM_Plex_Sans_JP } from 'next/font/google';
 // sets the page's background and text colour, so stories don't have to.
 import '../src/app/globals.css';
 
-import { findJoinedSentences } from '../src/i18n/sentences';
+import { type JoinedSentencesParameter, storyJoinedSentences } from '../src/i18n/sentences';
 
 /*
  * The same options as `src/app/[lang]/layout.tsx`; `src/app/font.test.ts` checks
@@ -28,11 +28,24 @@ const preview: Preview = {
   /*
    * After every story: no sentence runs straight into the next, as in
    * "wrong.Videos" (#431). That happens when two dictionary strings are put side
-   * by side without `joinSentences`. `innerText` is the text as laid out, so
-   * separate blocks don't count as joined.
+   * by side without `joinSentences`.
+   *
+   * It reads only the text a person can see: `innerText`, the text as laid out.
+   * Hidden elements (`display: none`, such as the phone-only or PC-only copy at
+   * the story's width) are left out, and separate blocks don't count as joined.
+   * So a line that only shows at another width is checked only by a story at
+   * that width.
+   *
+   * A story can turn it off with `parameters: { joinedSentences: false }`, or
+   * allow joins that are right (a video title as it was posted) with
+   * `parameters: { joinedSentences: { allow: ['New.Song'] } }`. "feat.", "ft.",
+   * "vs." and domain names always pass (`findJoinedSentences`).
    */
-  afterEach: ({ canvasElement }) => {
-    const joined = findJoinedSentences(canvasElement.innerText);
+  afterEach: ({ canvasElement, parameters }) => {
+    const joined = storyJoinedSentences(
+      canvasElement.innerText,
+      parameters.joinedSentences as JoinedSentencesParameter,
+    );
     if (joined.length > 0) {
       throw new Error(`Sentences run together without a space: ${joined.join(', ')}`);
     }
