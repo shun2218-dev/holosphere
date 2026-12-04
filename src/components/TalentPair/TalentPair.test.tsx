@@ -109,4 +109,24 @@ describe('<TalentPair /> rows', () => {
     expect(screen.getByTestId('pair-sort')).toBeInTheDocument();
     expect(screen.getByTestId('pair-all-shown')).toHaveTextContent('これで全部です。');
   });
+
+  it('keeps the filter note to the phone when the chips don’t overlap (#448)', () => {
+    renderRows(person('miko', 'さくらみこ', null), person('suisei', '星街すいせい', null));
+    // No collab is on two channels here: the note is only 「横にスクロール」, a phone's.
+    const note = screen.getByTestId('pair-filter-note');
+    expect(note).toHaveTextContent('横にスクロール。');
+    expect(note.className).toContain('lg:hidden');
+  });
+
+  it('marks the current sort and filter as current, not as a page (#448)', () => {
+    renderRows(person('miko', 'さくらみこ', null), person('suisei', '星街すいせい', null));
+    expect(screen.getByTestId('pair-sort-newest')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('pair-filter-all')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('says a length or a view count is not known, in words as well as a dash', () => {
+    renderRows(person('miko', 'さくらみこ', null), person('suisei', '星街すいせい', null));
+    expect(screen.getByTestId('pair-row-views-v1')).toHaveTextContent('—再生数は不明');
+    expect(screen.getByTestId('pair-row-length-v1')).toHaveTextContent('長さ 1時間');
+  });
 });

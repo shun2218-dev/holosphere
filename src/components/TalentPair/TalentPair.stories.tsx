@@ -247,7 +247,7 @@ function view(
     totalPages: list.totalPages,
     rows: list.rows,
     firstCollab: firstSessionRow(data.sessions, pair),
-    mostWatched: small ? null : mostWatchedVideo(data.sessions),
+    mostWatched: small ? null : mostWatchedVideo(data.sessions, pair),
     shorts: query.allShorts ? data.shorts : data.shorts.slice(0, PAIR_SHORTS_PREVIEW),
     allShorts: !!query.allShorts && data.shorts.length > PAIR_SHORTS_PREVIEW,
   };
@@ -294,7 +294,7 @@ export const Populated: Story = {
     );
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画338回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。2019年7月から2026年12月まで。動画は2026年12月4日まで取り込み済み。',
+      '動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。2019年7月から2026年11月まで。動画は2026年12月4日まで取り込み済み。',
     );
     // Every year's number over its bar; the most and the latest stand out.
     await expect(canvas.getByTestId('pair-years-peak')).toHaveTextContent(
@@ -308,12 +308,12 @@ export const Populated: Story = {
       '最初のコラボ【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】（新しいタブで開きます）さくらみこの配信・ほかに2つの視点2019年7月23日',
     );
     await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent(
-      'いちばん見られた回アニマル / miComet(cover)（新しいタブで開きます）星街すいせいのチャンネル・2022年1月27日1,726万回',
+      'いちばん見られた回アニマル / miComet(cover)（新しいタブで開きます）星街すいせいのチャンネル・2022年1月27日1,726万回再生',
     );
     // Sort tabs, then filters that count collabs, which overlap.
     const sort = within(canvas.getByTestId('pair-sort')).getAllByRole('link');
     await expect(sort.map((tab) => tab.textContent)).toEqual(['新しい順', '古い順', '再生数順']);
-    await expect(sort[0]).toHaveAttribute('aria-current', 'page');
+    await expect(sort[0]).toHaveAttribute('aria-current', 'true');
     await expect(sort[2]).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?sort=views',
@@ -343,17 +343,24 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(
       '常闇トワの配信',
     );
-    await expect(canvas.getByTestId('pair-row-views-SM-kz6n2XGc')).toHaveTextContent('41.2万');
+    // Each column cell names its number for a screen reader (the header is hidden).
+    await expect(canvas.getByTestId('pair-row-views-SM-kz6n2XGc')).toHaveTextContent(
+      '再生数 41.2万',
+    );
+    await expect(canvas.getByTestId('pair-row-length-SM-kz6n2XGc')).toHaveTextContent(/^長さ /);
     await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?page=2#pair-list',
     );
-    await expect(canvas.getByTestId('pair-more').parentElement).toHaveTextContent('あと308回');
+    await expect(canvas.getByRole('navigation', { name: 'ページ送り' })).toHaveTextContent(
+      'あと308回',
+    );
     // The Shorts strip: six, and the way to all eight.
     await expect(
       within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
     ).toHaveLength(6);
     await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('8本すべて見る');
+    await expect(canvas.getByRole('heading', { level: 2, name: 'Shorts' })).toBeVisible();
   },
 };
 
@@ -386,9 +393,11 @@ export const SortedByViews: Story = {
   args: view(STREAMS, SUISEI_MIKO_PAIR, { sort: 'views' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pair-sort-views')).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByTestId('pair-sort-views')).toHaveAttribute('aria-current', 'true');
     const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
     await expect(rows[0]).toHaveAttribute('data-testid', 'pair-row-9yBLZKFKXyg');
+    // The highlight is the same video as the first row (#448).
+    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('アニマル');
     await expect(canvas.getByTestId('pair-filter-first')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?host=hoshimachi-suisei&sort=views',
@@ -419,7 +428,7 @@ export const SecondPageOfAFilter: Story = {
   args: view(STREAMS, SUISEI_MIKO_PAIR, { host: 'second', page: 2 }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'true');
     await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60回目（168回中）');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',
@@ -471,7 +480,10 @@ export const NoViewCounts: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('pair-most-watched')).toBeNull();
     await expect(canvas.getByTestId('pair-first-collab')).toBeVisible();
-    await expect(canvas.getByTestId('pair-row-views-SM-kz6n2XGc')).toHaveTextContent('—');
+    // A dash to see, words to hear.
+    await expect(canvas.getByTestId('pair-row-views-SM-kz6n2XGc')).toHaveTextContent(
+      '—再生数は不明',
+    );
   },
 };
 
@@ -661,7 +673,8 @@ const MIKO_SUISEI = people('miko', 'hoshimachi-suisei');
 
 /**
  * From さくらみこ's page: the same collabs with her first — her name, the gradient
- * from her colour, the way back to her, her filter first, her view as the row.
+ * from her colour, the way back to her, her filter first. The rows are the same as
+ * from Suisei's page.
  */
 export const FromThePartnersPage: Story = {
   args: {
@@ -677,13 +690,14 @@ export const FromThePartnersPage: Story = {
     await expect(canvas.getByTestId('pair-back')).toHaveAttribute('href', '/ja/talents/miko');
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
     await expect(filter[1]).toHaveTextContent('さくらみこの配信168回');
-    await expect(canvas.getByTestId('pair-row-kimo-miko')).toBeVisible();
+    // The same rows as from Suisei's page (#448): a collab on both channels shows the
+    // pair's video in code-unit order, Suisei's, with Miko's under it.
+    await expect(canvas.getByTestId('pair-row-e4khfv6cZvQ')).toBeVisible();
+    await expect(canvas.queryByTestId('pair-row-kimo-miko')).toBeNull();
+    await expect(canvas.getByTestId('pair-row-povs-e4khfv6cZvQ')).toHaveTextContent('さくらみこ');
     // Whose stream it is, in their own name's colour, not in the first one's.
     await expect(canvas.getByTestId('pair-row-host-SM-kz6n2XGc')).toHaveStyle({
       color: MIKO_SUISEI.second.nameColor ?? '',
-    });
-    await expect(canvas.getByTestId('pair-row-host-kimo-miko')).toHaveStyle({
-      color: MIKO_SUISEI.first.nameColor ?? '',
     });
   },
 };
@@ -730,7 +744,7 @@ export const English: Story = {
     );
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together338');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. From July 2019 to December 2026. Videos imported',
+      '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. From July 2019 to November 2026. Videos imported',
     );
     await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.3M views');
     await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(

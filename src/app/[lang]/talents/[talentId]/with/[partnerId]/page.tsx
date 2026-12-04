@@ -162,7 +162,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   const sort = small ? 'newest' : asked.sort;
   const list = selectPairPage(data.sessions, pair, { host, sort, page: asked.page });
   const firstCollab = firstSessionRow(data.sessions, pair);
-  const mostWatched = small ? null : mostWatchedVideo(data.sessions);
+  const mostWatched = small ? null : mostWatchedVideo(data.sessions, pair);
   const shorts = asked.allShorts ? data.shorts : data.shorts.slice(0, PAIR_SHORTS_PREVIEW);
 
   // Both colours make the gradient. If one can't be used, the page has the first

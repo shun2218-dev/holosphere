@@ -38,8 +38,6 @@ export const PAIR_SHORTS_PREVIEW = 6;
 /** `?sort=`: newest first (the default: no param), oldest first, or most watched. */
 export type PairSort = 'newest' | 'oldest' | 'views';
 
-export const PAIR_SORTS: readonly PairSort[] = ['newest', 'oldest', 'views'];
-
 /** `?shorts=all`: every Short, not only the strip's first few. */
 export const ALL_SHORTS = 'all';
 
@@ -98,7 +96,10 @@ export interface PairSummary {
    * without any as 0.
    */
   years: PairYear[];
-  /** ISO-8601 of the oldest and the newest video, or null when there are none. */
+  /**
+   * ISO-8601 starts of the oldest and the newest session (each from its first video;
+   * Shorts left out, like `years`), or null when there are none.
+   */
   firstAt: string | null;
   lastAt: string | null;
 }
@@ -159,22 +160,10 @@ export function canonicalPair(one: string, other: string): TalentPair {
   return one < other ? { first: one, second: other } : { first: other, second: one };
 }
 
-/** The counting rule: both are participants of the stream, whoever hosted it. */
-export function sharesStream(participantIds: readonly string[], one: string, other: string) {
-  return one !== other && participantIds.includes(one) && participantIds.includes(other);
-}
-
 /** Whose channel `hostId` is, for this pair. */
 export function pairHostOf(hostId: string, pair: TalentPair): PairHost {
   if (hostId === pair.first) return 'first';
   if (hostId === pair.second) return 'second';
-  return 'others';
-}
-
-/** The other one's host: the pair the other way round. */
-export function mirrorPairHost(host: PairHost): PairHost {
-  if (host === 'first') return 'second';
-  if (host === 'second') return 'first';
   return 'others';
 }
 
@@ -243,20 +232,24 @@ export function sessionHosts(session: readonly PairVideo[], pair: TalentPair): S
 
 /**
  * The video a session's row shows. Under a filter, that channel's video. Otherwise
- * the first one's (whose page you came from), then the second one's, then the
- * session's first (owner, 2026-12-04).
+ * the pair's in code-unit order (`canonicalPair`), not the URL's, so both orders of a
+ * pair show the same rows in the same order (#448). Then the session's first.
  */
 export function mainVideo(
   session: readonly PairVideo[],
   pair: TalentPair,
   host: PairHost | null = null,
 ): PairVideo {
-  const order: PairHost[] = host ? [host, 'first', 'second'] : ['first', 'second'];
-  for (const wanted of order) {
-    const found = session.find((video) => pairHostOf(video.hostId, pair) === wanted);
-    if (found) return found;
-  }
-  return session[0];
+  const canonical = canonicalPair(pair.first, pair.second);
+  const filtered = host
+    ? session.find((video) => pairHostOf(video.hostId, pair) === host)
+    : undefined;
+  return (
+    filtered ??
+    session.find((video) => video.hostId === canonical.first) ??
+    session.find((video) => video.hostId === canonical.second) ??
+    session[0]
+  );
 }
 
 /** A session as a row: its main video, and the rest in the session's order. */
@@ -334,21 +327,18 @@ export function firstSessionRow(
 }
 
 /**
- * The most watched video of the pair's sessions (Shorts apart), or null when no count
- * is known. A tie goes to the older one.
+ * The most watched session's row video (Shorts apart), or null when no row's count is
+ * known: the first row of `?sort=views` with no filter, so the highlight and that
+ * list agree (#448). It is the row's own video, not a third channel's view of it.
  */
-export function mostWatchedVideo(sessions: readonly (readonly PairVideo[])[]): PairVideo | null {
-  let best: PairVideo | null = null;
-  for (const video of sessions.flat()) {
-    if (video.views === null) continue;
-    if (
-      best === null ||
-      best.views === null ||
-      video.views > best.views ||
-      (video.views === best.views && startOf(video) < startOf(best))
-    ) {
-      best = video;
-    }
+export function mostWatchedVideo(
+  sessions: readonly (readonly PairVideo[])[],
+  pair: TalentPair,
+): PairVideo | null {
+  let best: PairSessionRow | null = null;
+  for (const session of sessions) {
+    const row = sessionRow(session, pair);
+    if (row.video.views !== null && (best === null || COMPARE.views(row, best) < 0)) best = row;
   }
-  return best;
+  return best?.video ?? null;
 }

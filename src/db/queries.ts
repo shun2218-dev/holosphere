@@ -770,7 +770,7 @@ const partnerParticipants = alias(streamParticipants, 'partner_participants');
 
 /**
  * Both talents in the stream, by the talent page's rule: both are in its
- * `stream_participants`, whoever hosted it (`sharesStream`, `buildTalentProfile`'s
+ * `stream_participants`, whoever hosted it (`buildTalentProfile`'s
  * collaborator count). The join is in the database: the first talent's rows (by
  * `stream_participants_talent_id_idx`), the second's by the primary key, then the stream.
  */

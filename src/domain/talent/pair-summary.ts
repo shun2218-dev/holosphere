@@ -43,40 +43,35 @@ const newestFirst = (a: PairVideo, b: PairVideo) => {
  * function the talent page's count comes from, so the two numbers agree.
  */
 export function buildPairData(facts: readonly PairStreamFact[], pair: TalentPair): PairData {
-  let shorts = 0;
-  let firstAt: string | null = null;
-  let lastAt: string | null = null;
-  let firstMs = Number.POSITIVE_INFINITY;
-  let lastMs = Number.NEGATIVE_INFINITY;
-  const shortVideos: PairVideo[] = [];
-  for (const fact of facts) {
-    if (isCollabShort(fact)) {
-      shorts += 1;
-      shortVideos.push(toVideo(fact));
-    }
-    const ms = Date.parse(fact.startedAt);
-    if (Number.isNaN(ms)) continue;
-    if (ms < firstMs) {
-      firstMs = ms;
-      firstAt = fact.startedAt;
-    }
-    if (ms > lastMs) {
-      lastMs = ms;
-      lastAt = fact.startedAt;
-    }
-  }
+  const shortVideos = facts.filter(isCollabShort).map(toVideo);
 
   // Every video has both of them, so the two are the participants grouping compares.
   const people = [pair.first, pair.second];
   const grouped = groupSessions(facts.map((fact) => ({ ...fact, participantIds: people })));
   const sessions = grouped.map((session) => session.map(toVideo));
 
+  // The period, like the years and the first collab, is the sessions': each from its
+  // first video, Shorts left out (#448).
   const byHost: Record<PairHost, number> = { first: 0, second: 0, others: 0 };
   const perYear = new Map<number, number>();
+  let firstAt: string | null = null;
+  let lastAt: string | null = null;
+  let firstMs = Number.POSITIVE_INFINITY;
+  let lastMs = Number.NEGATIVE_INFINITY;
   for (const session of sessions) {
     for (const host of sessionHosts(session, pair)) byHost[host] += 1;
-    const year = japanYearOf(Date.parse(session[0].startedAt));
-    if (!Number.isNaN(year)) perYear.set(year, (perYear.get(year) ?? 0) + 1);
+    const ms = Date.parse(session[0].startedAt);
+    if (Number.isNaN(ms)) continue;
+    const year = japanYearOf(ms);
+    perYear.set(year, (perYear.get(year) ?? 0) + 1);
+    if (ms < firstMs) {
+      firstMs = ms;
+      firstAt = session[0].startedAt;
+    }
+    if (ms > lastMs) {
+      lastMs = ms;
+      lastAt = session[0].startedAt;
+    }
   }
   const years: PairYear[] = [];
   const known = [...perYear.keys()];
@@ -89,16 +84,11 @@ export function buildPairData(facts: readonly PairStreamFact[], pair: TalentPair
   const summary: PairSummary = {
     total: sessions.length,
     videos: facts.length,
-    shorts,
+    shorts: shortVideos.length,
     byHost,
     years,
     firstAt,
     lastAt,
   };
   return { summary, sessions, shorts: shortVideos.sort(newestFirst) };
-}
-
-/** Only the numbers: see {@link buildPairData}. */
-export function buildPairSummary(facts: readonly PairStreamFact[], pair: TalentPair): PairSummary {
-  return buildPairData(facts, pair).summary;
 }

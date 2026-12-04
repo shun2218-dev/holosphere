@@ -603,7 +603,10 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
       {small ? null : <PairControls {...props} pair={pair} />}
 
       {page > 1 ? (
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 text-muted text-sm">
+        <nav
+          aria-label={labels.pagesAria}
+          className="mt-3 flex flex-wrap items-center gap-x-4 text-muted text-sm"
+        >
           <span data-testid="pair-range">
             {fillTemplate(labels.range, {
               from: number.format(shownFrom),
@@ -621,7 +624,7 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
           >
             {fillTemplate(labels.previous, { count: number.format(PAIR_PAGE_SIZE) })}
           </Link>
-        </p>
+        </nav>
       ) : null}
 
       {small ? null : (
@@ -641,7 +644,10 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
       </ol>
 
       {page < totalPages ? (
-        <div className="mt-2 lg:mt-3 lg:flex lg:items-center lg:gap-5">
+        <nav
+          aria-label={labels.pagesAria}
+          className="mt-2 lg:mt-3 lg:flex lg:items-center lg:gap-5"
+        >
           <Link
             href={at(page + 1)}
             data-testid="pair-more"
@@ -658,7 +664,7 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
           <span className="hidden text-[13px] text-muted/75 lg:inline">
             {fillTemplate(labels.moreLeft, { count: number.format(remaining) })}
           </span>
-        </div>
+        </nav>
       ) : rows.length > 0 ? (
         <p className="mt-2.5 text-muted/75 text-xs lg:text-[13px]" data-testid="pair-all-shown">
           {labels.allShown}
@@ -716,7 +722,7 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
             <Link
               key={item.sort}
               href={talentPairHref(locale, pair, { host, sort: item.sort })}
-              aria-current={current ? 'page' : undefined}
+              aria-current={current ? 'true' : undefined}
               data-testid={`pair-sort-${item.sort}`}
               className={cn(
                 linkFocus,
@@ -745,7 +751,7 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
             <Link
               key={chip.host ?? 'all'}
               href={talentPairHref(locale, pair, { host: chip.host, sort })}
-              aria-current={current ? 'page' : undefined}
+              aria-current={current ? 'true' : undefined}
               data-testid={`pair-filter-${chip.host ?? 'all'}`}
               className={cn(
                 linkFocus,
@@ -763,7 +769,11 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
       </div>
       {overlaps || shown.length > 2 ? (
         <p
-          className="mt-1.5 text-[11px] text-muted/75 lg:mt-2 lg:text-xs"
+          className={cn(
+            'mt-1.5 text-[11px] text-muted/75 lg:mt-2 lg:text-xs',
+            // Without the overlap, only the phone's 「横にスクロール」 is in it.
+            !overlaps && 'lg:hidden',
+          )}
           data-testid="pair-filter-note"
         >
           {shown.length > 2 ? (
@@ -852,6 +862,8 @@ function PairListRow({
           ))}
         </span>
       ) : null}
+      {/* PC's columns. The header row is hidden from screen readers, so each cell
+          names its number, and a missing one says so. */}
       <span
         className={cn(
           'hidden self-center text-right font-light text-lg text-muted tabular-nums lg:col-start-3 lg:row-start-1 lg:block',
@@ -859,17 +871,42 @@ function PairListRow({
         )}
         data-testid={`pair-row-views-${video.id}`}
       >
-        {video.views !== null ? formatCount(video.views, locale) : '—'}
+        {video.views !== null ? (
+          <>
+            <span className="sr-only">{labels.columnViews} </span>
+            {formatCount(video.views, locale)}
+          </>
+        ) : (
+          <Unknown label={labels.viewsUnknown} />
+        )}
       </span>
       <span
         className={cn(
           'hidden self-center text-right text-[13px] text-muted tabular-nums lg:col-start-4 lg:row-start-1 lg:block',
           povs && 'lg:row-span-2',
         )}
+        data-testid={`pair-row-length-${video.id}`}
       >
-        {length}
+        {length ? (
+          <>
+            <span className="sr-only">{labels.columnLength} </span>
+            {length}
+          </>
+        ) : (
+          <Unknown label={labels.lengthUnknown} />
+        )}
       </span>
     </li>
+  );
+}
+
+/** A number that isn't known: a dash to see, words to hear. */
+function Unknown({ label }: { label: string }) {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">{label}</span>
+    </>
   );
 }
 
@@ -929,10 +966,10 @@ function PairShorts(props: TalentPairProps & { formats: Formats }) {
     >
       <div>
         <div className="flex items-baseline justify-between lg:block">
-          <h3 id="pair-shorts-heading" className="font-light text-xl">
+          <h2 id="pair-shorts-heading" className="font-light text-xl">
             {labels.shortsHeading}
             <span className="ml-1.5 text-[13px] text-muted lg:hidden">{count}</span>
-          </h3>
+          </h2>
           {more ? (
             <Link
               href={toggle}

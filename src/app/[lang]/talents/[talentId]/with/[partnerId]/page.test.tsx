@@ -132,7 +132,7 @@ it('sorts by the URL, and keeps the sort in the filter links', async () => {
   const order = ['v2', 'v3', 'v4', 'v1'].map((id) => html.indexOf(`data-testid="pair-row-${id}"`));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(html).toContain('href="/ja/talents/hoshimachi-suisei/with/miko?host=miko&amp;sort=views"');
-  expect(html).toMatch(/aria-current="page"[^>]*data-testid="pair-sort-views"/);
+  expect(html).toMatch(/aria-current="true"[^>]*data-testid="pair-sort-views"/);
   // The most watched, and someone else's channel in their name and colour.
   expect(html).toContain('data-testid="pair-most-watched"');
   const towa = TALENTS.find((talent) => talent.id === 'towa');
@@ -221,6 +221,6 @@ it('shows every collab when the filter asked for has none', async () => {
     expect(html).toContain(`data-testid="pair-row-${id}"`);
   }
   expect(html).toMatch(
-    /data-testid="pair-filter-all"[^>]*aria-current="page"|aria-current="page"[^>]*data-testid="pair-filter-all"/,
+    /data-testid="pair-filter-all"[^>]*aria-current="true"|aria-current="true"[^>]*data-testid="pair-filter-all"/,
   );
 });
