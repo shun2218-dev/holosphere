@@ -3,47 +3,58 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
-import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
-import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
-import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
-import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
-import { OshiSongTop, type OshiSongTopRow } from '@/components/OshiSongTop/OshiSongTop';
+import { SongSteps, type SongStepView } from '@/components/SongSteps/SongSteps';
+import { TalentMusicEmpty } from '@/components/TalentMusicEmpty/TalentMusicEmpty';
+import { TalentMusicHeader } from '@/components/TalentMusicHeader/TalentMusicHeader';
 import {
-  type SongHistoryEntryView,
-  SongHistoryTimeline,
-} from '@/components/SongHistoryTimeline/SongHistoryTimeline';
+  type SongGroupView,
+  type SongRowView,
+  TalentSongList,
+  type TalentSongListProps,
+} from '@/components/TalentSongList/TalentSongList';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
-import type { VideoCardData } from '@/components/VideoCard/VideoCard';
-import { getMusicCatalog, getTalents } from '@/db/queries';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { getLatestStreamDate, getMusicCatalog, getTalents } from '@/db/queries';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
-import { buildOshiTop } from '@/domain/song/oshi-song-top';
-import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { buildSongHistory } from '@/domain/song/song-history';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
-import { groupSongs } from '@/domain/song/song-tags';
+import { groupSongs, type SongGroup } from '@/domain/song/song-tags';
+import { songHubHref } from '@/domain/song/song-url';
+import { nextViewMilestone, VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
-import { buildMusicHighlights } from '@/domain/talent/music-highlights';
+import {
+  activeTab,
+  buildSongList,
+  buildSongSteps,
+  groupByYear,
+  headerArtOf,
+  newestSongs,
+  parseTalentMusicParams,
+  songCounts,
+  splitMusicTabs,
+  type TalentMusicState,
+  talentMusicHref,
+  talentMusicParams,
+  visibleTabs,
+} from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import {
-  buildFacetCounts,
   buildSongTagStoplist,
-  filterMusicItems,
   listSongs,
   type MusicVideo,
   musicKindOf,
-  paginate,
   songDisplayKindOf,
 } from '@/domain/video/music';
-import { musicCatalogHref, musicHrefAt, parseMusicSearchParams } from '@/domain/video/video-url';
+import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { SAMPLE_TALENT_ID } from '../../sample-params';
@@ -53,13 +64,18 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** Fallback dot color for a video whose host is missing from the roster. */
-const UNKNOWN_TALENT_COLOR = '#a1a1aa';
-
 /** Every music video this talent is on — hosted ∪ participated. The mapper
  * unions the host into `participantIds`, so one membership test covers both. */
 const talentMusicOf = (videos: readonly MusicVideo[], talentId: string): MusicVideo[] =>
   videos.filter((video) => video.participantIds.includes(talentId));
+
+/** The `/talents` pictures, for the page of someone with no songs yet. */
+const PICTURES = new Map(
+  TALENT_PICTURES.map(({ talentId, videoId, crop }) => [talentId, { videoId, crop }]),
+);
+
+/** How many of hololive's newest songs an empty page offers instead. */
+const NEW_SONGS = 3;
 
 // One talent per locale at build, like the talent page (see `sample-params.ts`):
 // every other talent is rendered on its first request, and the `use cache`
@@ -90,21 +106,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * `/talents/[talentId]/music` (epic #153, issue #157) — one talent's music
- * discography: the own-history TOP 5 (the ONE ranked section, hard gate G2)
- * above the same searchable/facetable grid as the catalog, scoped to videos
- * the talent hosted or appeared on.
+ * `/talents/[talentId]/music` (#428) — one talent's songs: one count in the
+ * header, 歌のあゆみ, and the list in tabs (歌 / 踊ってみた / Shorts / 歌枠). Every
+ * number on the page comes from one split of their videos (`talent-music.ts`),
+ * the same songs the talent page picks from.
  *
  * A **sub-view of the talent**, not a page inside the music section: a talent
  * has one canonical URL and its other views hang beneath it
  * (`docs/OOUI_MODEL.md` §3.1). The old `/music/talents/[talentId]` address 308s
- * here.
- *
- * The URL grammar is identical to `/music` (shared components, `basePath`
- * scoped here; the branch facet is hidden — it is noise on a one-talent page).
- * Data: the same two `use cache` reads as the catalog; the TOP 5 is derived
- * from their songs (`listSongs`) and does NOT react to the
- * facets — it is a stable fixture of the page, not a filtered list.
+ * here, and its `?shorts=` / `?karaoke=` links open the matching tab.
  *
  * An unknown id is checked against the cached roster before anything streams,
  * so it gets a real 404 status (#284): once the response streams, the status is
@@ -131,32 +141,46 @@ function talentIdOf(rawId: string): string | null {
   }
 }
 
-/** The page's frame while it streams in (#157). */
+/** The page's frame while it streams in. */
 function TalentMusicSkeleton() {
   return (
     <PageContainer gap="md">
-      <div className="flex flex-col gap-3" aria-busy="true">
+      <div className="flex flex-col gap-4" aria-busy="true">
         <div className="h-4 w-24 animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-        <div className="h-9 w-64 animate-pulse rounded-full bg-white/10 motion-reduce:animate-none" />
-        <div className="h-4 w-80 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-        <div className="h-56 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none" />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-          {['a', 'b', 'c', 'd'].map((id) => (
-            <div
-              key={id}
-              className="aspect-[3/4] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
-            />
-          ))}
-        </div>
+        <div className="h-12 w-72 max-w-full animate-pulse rounded-full bg-white/10 motion-reduce:animate-none" />
+        <div className="h-10 w-48 animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+        {['a', 'b', 'c', 'd'].map((id) => (
+          <div
+            key={id}
+            className="h-24 animate-pulse rounded-xl bg-white/[0.03] motion-reduce:animate-none"
+          />
+        ))}
       </div>
     </PageContainer>
   );
+}
+
+/** Formatters for one locale. Dates are in Japan time, like the talent page. */
+function formatters(locale: Locale) {
+  const date = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'Asia/Tokyo' });
+  const full = date({ year: 'numeric', month: 'long', day: 'numeric' });
+  const day = date({ month: 'short', day: 'numeric' });
+  const year = new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' });
+  const number = new Intl.NumberFormat(locale);
+  return {
+    fullDate: (iso: string) => full.format(new Date(iso)),
+    day: (iso: string) => day.format(new Date(iso)),
+    year: (value: number) => year.format(Date.UTC(value, 6, 1)),
+    number: (value: number) => number.format(value),
+  };
 }
 
 async function TalentMusicContent({ params, searchParams }: PageProps) {
   const { lang, talentId: rawId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
+  const t = dict.music.talent;
   const talentId = decodeURIComponent(rawId);
 
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
@@ -165,262 +189,340 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   if (!talent) notFound();
 
   const name = localizedTalentName(talent, locale);
+  const format = formatters(locale);
   const talentVideos = talentMusicOf(catalog.videos, talentId);
+  const back = {
+    label: fillTemplate(t.backToTalent, { name }),
+    href: talentPath(locale, talentId),
+  };
+  const title = fillTemplate(t.title, { name });
+  const catalogLink = (
+    <Link
+      href={musicCatalogHref(locale)}
+      data-testid="talent-music-catalog-link"
+      className="inline-flex min-h-11 items-center gap-1.5 self-start underline underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+    >
+      {t.footer.catalog}
+      <Icon name="arrow-right" />
+    </Link>
+  );
 
-  // Discography facts (all attributed videos, before any view filtering). Counted explicitly
-  // per kind rather than as "everything else is an original": since #189 the slice also holds
-  // 踊ってみた, which is neither, and subtracting would have silently inflated the originals.
-  const coverCount = talentVideos.filter((video) => musicKindOf(video.tags) === 'cover').length;
-  const originalCount = talentVideos.filter(
-    (video) => musicKindOf(video.tags) === 'original',
-  ).length;
+  // No music videos at all (HM-empty-sp): no zeros and no tabs.
+  if (talentVideos.length === 0) {
+    const importedThrough = await getLatestStreamDate();
+    const picture = PICTURES.get(talentId) ?? null;
+    // A date without a time: read it as UTC, so it never moves by a day.
+    const debut = new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(talent.debutDate));
+    const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
+    return (
+      <TalentTheme theme={talentTheme(talent.color)}>
+        <PageContainer gap="md">
+          {picture ? (
+            <Backdrop art={[{ videoId: picture.videoId, vertical: false }]} tone="faint" />
+          ) : null}
+          <TalentMusicHeader title={title} back={back} art={[]} portrait={picture} />
+          <TalentMusicEmpty
+            heading={t.empty.heading}
+            body={
+              importedThrough
+                ? fillTemplate(t.empty.body, { debut, imported: format.day(importedThrough) })
+                : fillTemplate(t.empty.bodyNoDate, { debut })
+            }
+            recent={{
+              label: fillTemplate(t.empty.recent, { name }),
+              href: `${talentPath(locale, talentId)}#recent`,
+            }}
+            newSongs={{
+              heading: t.empty.newSongs,
+              sub: t.empty.newSongsSub,
+              songs: newestSongs(listSongs(catalog.videos), NEW_SONGS).map((video) => ({
+                id: video.id,
+                title: video.title,
+                kind: dict.music.card[songDisplayKindOf(video)],
+                original: musicKindOf(video.tags) === 'original',
+                people: fillTemplate(t.empty.people, {
+                  names: peopleOf(video, talentsById, locale, t.empty.morePeople),
+                  date: format.day(video.startedAt),
+                }),
+              })),
+            }}
+          />
+          {catalogLink}
+        </PageContainer>
+      </TalentTheme>
+    );
+  }
 
-  // Only songs (no Shorts, karaoke or dance covers without singing) drive the TOP 5
-  // and the song-history milestone arc: none of those should be #1 or the "debut".
-  // The grid below still has everything.
-  const songs = listSongs(talentVideos);
-
-  // TOP 5 of those songs — own history only.
-  const topRows: OshiSongTopRow[] = buildOshiTop(songs).map((row) => ({
-    videoId: row.video.id,
-    title: row.video.title,
-    startedAt: row.video.startedAt,
-    rank: row.rank,
-    viewCount: row.video.viewCount,
+  const tabs = splitMusicTabs(talentVideos);
+  const counts = songCounts(tabs);
+  const steps: SongStepView[] = buildSongSteps(tabs.songs).map(({ video, kinds }) => ({
+    videoId: video.id,
+    title: video.title,
+    date: format.fullDate(video.startedAt),
+    label: kinds.map((kind) => t.steps.kinds[kind]).join(t.steps.join),
+    views:
+      video.viewCount !== null &&
+      (kinds.includes('most_viewed') || kinds.includes('latest_original'))
+        ? fillTemplate(t.list.views, { count: formatCount(video.viewCount, locale) })
+        : null,
+    highlight: kinds.includes('most_viewed'),
   }));
 
-  // Song-history milestone arc (issue #177) — debut → first cover → first/latest
-  // original. A stable fixture of the page like the TOP 5 (not facet-reactive).
-  const historyEntries: SongHistoryEntryView[] = buildSongHistory(songs).map((entry) => ({
-    id: entry.video.id,
-    title: entry.video.title,
-    startedAt: entry.video.startedAt,
-    kind: entry.kind,
-    milestones: entry.milestones,
-    yearLabel: entry.yearLabel,
-  }));
-
-  const basePath = musicTalentPath(locale, talentId);
-  // The same picture as behind the talent's own page.
-  const [art] = buildMusicHighlights(talentVideos, talentId).art;
+  const milestones = VIEW_MILESTONES.map((value) => formatCount(value, locale)).join(
+    t.footer.milestoneJoin,
+  );
 
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
-        {art ? <Backdrop art={[art]} tone="faint" /> : null}
-        <header className="flex flex-col gap-2">
-          <Breadcrumb
-            href={talentPath(locale, talentId)}
-            label={fillTemplate(dict.music.talent.backToTalent, { name })}
-            testId="talent-music-back"
-          />
-          <h1 className="font-light text-4xl text-accent leading-tight tracking-[-0.03em]">
-            {name}
-          </h1>
-          <p className="text-sm text-muted" data-testid="talent-music-counts">
-            {fillTemplate(dict.music.talent.countsLine, {
-              covers: new Intl.NumberFormat(locale).format(coverCount),
-              originals: new Intl.NumberFormat(locale).format(originalCount),
-            })}
-            <span aria-hidden="true"> · </span>
-            {/* The breadcrumb above now leads back to the talent, so this slot
-              carries the link the page would otherwise have lost: the full
-              music catalog, which used to be the breadcrumb's target. */}
-            <Link
-              href={musicCatalogHref(locale)}
-              className="text-accent underline-offset-2 transition hover:text-ink hover:underline motion-reduce:transition-none"
-              data-testid="talent-music-catalog-link"
-            >
-              {dict.music.talent.catalogLink}
-            </Link>
-          </p>
-        </header>
-
-        <OshiSongTop talentName={name} rows={topRows} labels={dict.music.oshiTop} locale={locale} />
-
-        <SongHistoryTimeline
-          entries={historyEntries}
-          talentName={name}
-          labels={dict.music.talent.history}
-          cardLabels={dict.music.card}
-          locale={locale}
+        <TalentMusicHeader
+          title={title}
+          back={back}
+          count={
+            counts.songs > 0 ? { value: format.number(counts.songs), unit: t.countUnit } : null
+          }
+          kinds={
+            counts.songs > 0
+              ? fillTemplate(t.kinds, {
+                  originals: format.number(counts.originals),
+                  covers: format.number(counts.covers),
+                })
+              : null
+          }
+          note={counts.songs > 0 ? t.note : null}
+          art={headerArtOf(tabs.songs).map((video) => video.id)}
         />
 
-        <h2 className="font-semibold text-lg text-white/90">{dict.music.talent.allSongsHeading}</h2>
-        <Suspense
-          fallback={
-            <div className="flex flex-col gap-6" aria-busy="true">
-              <div className="h-10 w-full max-w-xl animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-                {['a', 'b', 'c', 'd'].map((id) => (
-                  <div
-                    key={id}
-                    className="aspect-[3/4] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
-                  />
-                ))}
-              </div>
+        <div className="mt-6 flex flex-col gap-14 lg:mt-10">
+          <SongSteps heading={t.steps.heading} steps={steps} />
+          <Suspense fallback={<div className="h-96" aria-busy="true" />}>
+            <TalentSongListSection
+              locale={locale}
+              dict={dict}
+              searchParams={searchParams}
+              talent={talent}
+              tabs={tabs}
+              allVideos={catalog.videos}
+              roster={roster}
+            />
+          </Suspense>
+          <footer className="flex flex-col gap-4 text-[13px] text-muted leading-[1.8]">
+            {catalogLink}
+            <div>
+              {catalog.statsAsOf ? (
+                <p data-testid="music-as-of">
+                  {fillTemplate(t.footer.updated, { date: format.fullDate(catalog.statsAsOf) })}
+                </p>
+              ) : null}
+              <p>{fillTemplate(t.footer.milestones, { list: milestones })}</p>
             </div>
-          }
-        >
-          <TalentMusicCatalog
-            locale={locale}
-            dict={dict}
-            searchParams={searchParams}
-            talent={talent}
-            talentVideos={talentVideos}
-            allVideos={catalog.videos}
-            roster={roster}
-            basePath={basePath}
-            statsAsOf={catalog.statsAsOf}
-          />
-        </Suspense>
+          </footer>
+        </div>
       </PageContainer>
     </TalentTheme>
   );
 }
 
-async function TalentMusicCatalog({
+/** Who is on a video, by name: 「A・B・C」, or 「A・B・Cほか2人」. */
+function peopleOf(
+  video: MusicVideo,
+  talentsById: ReadonlyMap<string, Talent>,
+  locale: Locale,
+  moreTemplate: string,
+): string {
+  const ids = [video.hostId, ...video.participantIds.filter((id) => id !== video.hostId)];
+  const names = ids.flatMap((id) => {
+    const talent = talentsById.get(id);
+    return talent ? [localizedTalentName(talent, locale)] : [];
+  });
+  const join = locale === 'ja' ? '・' : ', ';
+  const shown = names.slice(0, 3).join(join);
+  return names.length > 3
+    ? fillTemplate(moreTemplate, { names: shown, count: names.length - 3 })
+    : shown;
+}
+
+/** The tabs and the list: the part of the page that reads the URL. */
+async function TalentSongListSection({
   locale,
   dict,
   searchParams,
   talent,
-  talentVideos,
+  tabs,
   allVideos,
   roster,
-  basePath,
-  statsAsOf,
 }: {
   locale: Locale;
   dict: Dictionary;
   searchParams: PageProps['searchParams'];
   talent: Talent;
-  talentVideos: MusicVideo[];
-  /** The whole catalog — used only for the catalog-wide "(N) other covers". */
+  tabs: ReturnType<typeof splitMusicTabs>;
+  /** The whole catalog: a song's page counts everyone's videos of it. */
   allVideos: MusicVideo[];
   roster: Talent[];
-  basePath: string;
-  statsAsOf: string | null;
 }) {
-  const { filter, page } = parseMusicSearchParams(await searchParams);
+  const t = dict.music.talent;
+  const l = t.list;
+  const format = formatters(locale);
+  const basePath = musicTalentPath(locale, talent.id);
+  const requested = parseTalentMusicParams(await searchParams);
+  const tab = activeTab(tabs, requested.tab);
+  const state: TalentMusicState = { ...requested, tab };
+  const sort = state.sort ?? 'new';
 
   const stoplist = buildSongTagStoplist({
     categories: STREAM_CATEGORIES,
     roster,
     seriesTags: KNOWN_SERIES.map((series) => series.canonical),
   });
-
-  // "(N) other covers" counts span the WHOLE catalog — the hub link promises
-  // the song's full story, not this talent's slice — so count on all videos.
-  const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
   const songGroups = groupSongs(allVideos, stoplist, canonicalTagForSongKey);
-
   // A search also finds this talent's videos of the songs it matches.
   const songVideoIds = videoIdsOfSongs(
     songGroups,
-    searchSongKeys(filter.q, songGroups, canonicalTagForSongKey),
+    searchSongKeys(state.q, songGroups, canonicalTagForSongKey),
   );
-  const filtered = filterMusicItems(talentVideos, filter, roster, songVideoIds);
-  const counts = buildFacetCounts(talentVideos, filter, roster, songVideoIds);
-  const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
+  const list = buildSongList(tabs[tab], state, roster, songVideoIds);
+  const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
 
-  // Request-time "today" for the anniversary badges — derived here in the
-  // dynamic (Suspense-bound) body, never inside a `use cache` read.
-  const now = new Date();
-
-  const cards: VideoCardData[] = items.map((video) => {
-    const host = talentsById.get(video.hostId);
-    const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
+  const rowOf = (video: MusicVideo, grouped: boolean): SongRowView => {
+    const host = video.hostId === talent.id ? undefined : talentsById.get(video.hostId);
+    const milestone = nextViewMilestone(video.viewCount);
+    const kind = songDisplayKindOf(video);
     return {
       id: video.id,
       title: video.title,
-      // Badge kind: 踊ってみた reads as dance, else the stored cover/original category (#187).
-      kind: songDisplayKindOf(video),
-      talentName: host ? localizedTalentName(host, locale) : video.hostId,
-      // Link the host's name only when it is NOT this page's talent (a
-      // self-link is noise); collab videos hosted elsewhere stay navigable.
-      talentId: video.hostId === talent.id ? undefined : video.hostId,
-      talentColor: host?.color ?? UNKNOWN_TALENT_COLOR,
-      startedAt: video.startedAt,
-      durationMin: video.durationMin,
-      viewCount: video.viewCount,
-      songKey,
-      coverCount: songKey ? (songGroups.get(songKey)?.videos.length ?? 0) : 0,
-      badges: anniversaryBadges(video, now),
+      kind: dict.music.card[kind],
+      original: kind === 'original',
+      date: grouped ? format.day(video.startedAt) : format.fullDate(video.startedAt),
+      host: host
+        ? {
+            label: fillTemplate(l.hostChannel, { name: localizedTalentName(host, locale) }),
+            href: talentPath(locale, host.id),
+          }
+        : null,
+      views:
+        video.viewCount === null
+          ? '—'
+          : fillTemplate(l.views, { count: formatCount(video.viewCount, locale) }),
+      viewsHidden: video.viewCount === null ? l.viewsHidden : null,
+      milestone: milestone && {
+        label: fillTemplate(l.milestone, { target: formatCount(milestone.target, locale) }),
+        remaining: fillTemplate(l.remaining, { count: formatCount(milestone.remaining, locale) }),
+        progress: milestone.progress,
+        near: milestone.near,
+      },
+      hub: hubOf(video, kind === 'original', songGroups, stoplist, locale, l),
     };
-  });
+  };
 
-  const emptyShortcuts: MusicGridShortcut[] = [];
-  if (totalCount === 0) {
-    emptyShortcuts.push({ label: dict.music.grid.resetAll, href: musicHrefAt(basePath) });
-    if ((filter.shorts ?? 'exclude') === 'exclude') {
-      emptyShortcuts.push({
-        label: dict.music.grid.includeShorts,
-        href: musicHrefAt(basePath, { ...filter, shorts: 'include' }),
-      });
-    }
-    if (!filter.karaoke) {
-      emptyShortcuts.push({
-        label: dict.music.grid.includeKaraoke,
-        href: musicHrefAt(basePath, { ...filter, karaoke: true }),
-      });
-    }
-    if (filter.q) {
-      emptyShortcuts.push({
-        label: dict.music.grid.clearSearch,
-        href: musicHrefAt(basePath, { ...filter, q: undefined }),
-      });
-    }
-  }
+  const groups: SongGroupView[] =
+    sort === 'new'
+      ? groupByYear(list.items).map(({ year, items }) => ({
+          key: String(year),
+          heading: format.year(year),
+          count: fillTemplate(l.yearCount, { count: format.number(items.length) }),
+          rows: items.map((video) => rowOf(video, true)),
+        }))
+      : [{ key: 'all', heading: null, count: null, rows: list.items.map((v) => rowOf(v, false)) }];
 
-  const statsAsOfLine = statsAsOf
-    ? fillTemplate(dict.music.footer.dataAsOf, {
-        date: new Intl.DateTimeFormat(locale, {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-        }).format(new Date(statsAsOf)),
-      })
-    : null;
+  const href = (next: TalentMusicState) => talentMusicHref(basePath, next);
+  const keep = { tab, sort: state.sort, q: state.q };
+  const chip = (
+    id: string,
+    label: string,
+    count: number,
+    active: boolean,
+    next: TalentMusicState,
+  ) => ({ id, label, count: format.number(count), active, href: href(next) });
+  const chips: TalentSongListProps['chips'] = [
+    chip('all', l.all, list.chips.all, !state.type && !state.mode, keep),
+    ...(['original', 'cover'] as const).map((type) =>
+      chip(type, dict.music.card[type], list.chips.type[type], state.type === type, {
+        ...keep,
+        mode: state.mode,
+        type: state.type === type ? undefined : type,
+      }),
+    ),
+    ...(['solo', 'collab'] as const).map((mode, index) => ({
+      ...chip(mode, l[mode], list.chips.mode[mode], state.mode === mode, {
+        ...keep,
+        type: state.type,
+        mode: state.mode === mode ? undefined : mode,
+      }),
+      gapBefore: index === 0,
+    })),
+    // A choice with nothing to show is left out, unless it is chosen.
+  ].filter((entry) => entry.id === 'all' || entry.active || entry.count !== '0');
+
+  const filtered = Boolean(state.type || state.mode || state.q);
 
   return (
-    <div className="flex flex-col gap-6">
-      <MusicSearchForm
-        lang={locale}
-        filter={filter}
-        basePath={basePath}
-        labels={dict.music.search}
-      />
-      <MusicFacetBar
-        lang={locale}
-        filter={filter}
-        counts={counts}
-        basePath={basePath}
-        showBranch={false}
-        labels={dict.music.facets}
-        locale={locale}
-      />
-      <MusicGrid
-        videos={cards}
-        locale={locale}
-        labels={dict.music.grid}
-        cardLabels={dict.music.card}
-        anniversaryLabels={dict.music.anniversary}
-        emptyShortcuts={emptyShortcuts}
-      />
-      <MusicPagination
-        lang={locale}
-        filter={filter}
-        basePath={basePath}
-        page={currentPage}
-        totalPages={totalPages}
-        totalCount={totalCount}
-        labels={dict.music.pagination}
-        locale={locale}
-      />
-      <footer className="flex flex-col gap-1 text-muted text-xs">
-        {statsAsOfLine && <p data-testid="music-as-of">{statsAsOfLine}</p>}
-        <p data-testid="music-caveat">{dict.music.footer.caveat}</p>
-      </footer>
-    </div>
+    <TalentSongList
+      key={href(state)}
+      heading={l.heading}
+      locale={locale}
+      tabs={visibleTabs(tabs, tab).map((id) => ({
+        id,
+        label: l.tabs[id],
+        count: format.number(tabs[id].length),
+        href: href({ tab: id, sort: state.sort }),
+        active: id === tab,
+      }))}
+      tabsLabel={l.tabsAria}
+      chips={chips}
+      chipsLabel={l.filtersAria}
+      sort={{
+        label: l.sort,
+        options: (['new', 'views'] as const).map((id) => ({
+          id,
+          label: l.sorts[id],
+          href: href({ ...state, sort: id }),
+          active: sort === id,
+        })),
+      }}
+      search={{
+        action: basePath,
+        q: state.q ?? '',
+        hidden: talentMusicParams({ ...state, q: undefined }),
+        label: l.search,
+        submit: l.searchSubmit,
+      }}
+      columns={l.columns}
+      groups={groups}
+      moreLabel={l.more}
+      empty={{
+        text: l.empty,
+        clear: filtered ? { label: l.clear, href: href({ tab, sort: state.sort }) } : null,
+      }}
+    />
   );
+}
+
+/**
+ * The link to the song's page, when it has other videos. An original leads to
+ * 「この曲のページ」, never to "other covers" (#428). The count is every video of
+ * the song across the catalog, this one included.
+ */
+function hubOf(
+  video: MusicVideo,
+  original: boolean,
+  songGroups: ReadonlyMap<string, SongGroup>,
+  stoplist: ReadonlySet<string>,
+  locale: Locale,
+  labels: Dictionary['music']['talent']['list'],
+): SongRowView['hub'] {
+  const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
+  const count = songKey ? (songGroups.get(songKey)?.videos.length ?? 0) : 0;
+  if (!songKey || count < 2) return null;
+  return {
+    label: fillTemplate(original ? labels.hubOriginal : labels.hubOther, {
+      count: new Intl.NumberFormat(locale).format(count),
+    }),
+    href: songHubHref(locale, songKey),
+  };
 }

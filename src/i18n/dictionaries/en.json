@@ -210,31 +210,74 @@
       }
     },
     "talent": {
-      "countsLine": "{covers} covers · {originals} original songs",
-      "backToTalent": "Back to {name}",
-      "catalogLink": "All music",
-      "allSongsHeading": "All songs",
-      "history": {
-        "heading": "Song history",
-        "sub": "Milestones in {name}'s singing journey, in order.",
-        "empty": "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included.",
-        "listAria": "{name}'s song milestones",
-        "milestones": {
+      "backToTalent": "{name}",
+      "title": "{name}'s songs",
+      "countUnit": "songs",
+      "kinds": "{originals} originals · {covers} covers",
+      "note": "Not counting Shorts, karaoke streams or dance covers without singing. Songs they sang on other channels are included.",
+      "steps": {
+        "heading": "Their songs so far",
+        "join": " · ",
+        "kinds": {
           "debut": "First song",
-          "first_cover": "First cover",
           "first_original": "First original",
+          "most_viewed": "Most viewed song",
           "latest_original": "Latest original"
         }
+      },
+      "list": {
+        "heading": "All their songs",
+        "tabsAria": "Kind of video",
+        "tabs": {
+          "songs": "Songs",
+          "dance": "Dance covers",
+          "shorts": "Shorts",
+          "karaoke": "Karaoke"
+        },
+        "filtersAria": "Filters",
+        "all": "All",
+        "solo": "Solo",
+        "collab": "Collab",
+        "sort": "Sort",
+        "sorts": {
+          "new": "Newest",
+          "views": "Most viewed"
+        },
+        "search": "Search song titles",
+        "searchSubmit": "Search",
+        "columns": {
+          "song": "Song",
+          "views": "Views",
+          "milestone": "Next milestone"
+        },
+        "yearCount": "{count} songs",
+        "hostChannel": "on {name}'s channel",
+        "hubOriginal": "This song's page ({count} videos)",
+        "hubOther": "Hear others sing it ({count} videos)",
+        "views": "{count} views",
+        "viewsHidden": "Views hidden",
+        "milestone": "To {target}",
+        "remaining": "{count} to go",
+        "more": "Show more ({count} left)",
+        "empty": "No videos match these filters.",
+        "clear": "Clear filters"
+      },
+      "footer": {
+        "catalog": "See songs from all of hololive",
+        "updated": "Views updated {date}.",
+        "milestones": "The next milestone is the next of {list} views. The line shows how far a song has come from the one before.",
+        "milestoneJoin": ", "
+      },
+      "empty": {
+        "heading": "No covers or original songs yet",
+        "body": "Debuted {debut}. Their first song video will be listed here. Videos are imported up to {imported}.",
+        "bodyNoDate": "Debuted {debut}. Their first song video will be listed here.",
+        "recent": "See {name}'s latest videos",
+        "newSongs": "New songs across hololive",
+        "newSongsSub": "Newest first.",
+        "people": "{names} · {date}",
+        "morePeople": "{names} and {count} more"
       }
-    },
-    "oshiTop": {
-      "heading": "Their most played songs",
-      "sub": "Ranked only against {name}'s own songs — nobody else's numbers appear here.",
-      "listAria": "{name}'s most viewed music videos",
-      "rank": "#{rank}",
-      "views": "{count} views",
-      "viewsHidden": "view count not published",
-      "empty": "No songs by {name} to show here yet. Shorts, karaoke and dance covers without singing aren't included."
     },
     "rising": {
       "heading": "Now Rising: Music",

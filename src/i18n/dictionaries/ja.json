@@ -210,31 +210,74 @@
       }
     },
     "talent": {
-      "countsLine": "歌ってみた {covers}本 · オリジナル曲 {originals}本",
-      "backToTalent": "{name} のページに戻る",
-      "catalogLink": "すべての楽曲へ",
-      "allSongsHeading": "すべての楽曲",
-      "history": {
+      "backToTalent": "{name}",
+      "title": "{name}の歌",
+      "countUnit": "本",
+      "kinds": "オリジナル曲 {originals}・歌ってみた {covers}",
+      "note": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。",
+      "steps": {
         "heading": "歌のあゆみ",
-        "sub": "{name} の歌の歩みの節目を、時系列で。",
-        "empty": "ここに出せる {name} の歌はまだありません。Shorts、歌枠、歌のない踊ってみたは含みません。",
-        "listAria": "{name} の歌の節目",
-        "milestones": {
+        "join": "・",
+        "kinds": {
           "debut": "はじめての歌",
-          "first_cover": "はじめてのカバー",
           "first_original": "はじめてのオリジナル曲",
+          "most_viewed": "いちばん見られている歌",
           "latest_original": "最新のオリジナル曲"
         }
+      },
+      "list": {
+        "heading": "歌の一覧",
+        "tabsAria": "動画の種類",
+        "tabs": {
+          "songs": "歌",
+          "dance": "踊ってみた",
+          "shorts": "Shorts",
+          "karaoke": "歌枠"
+        },
+        "filtersAria": "絞り込み",
+        "all": "すべて",
+        "solo": "ソロ",
+        "collab": "コラボ",
+        "sort": "並べ替え",
+        "sorts": {
+          "new": "新しい順",
+          "views": "よく見られている順"
+        },
+        "search": "曲名で探す",
+        "searchSubmit": "探す",
+        "columns": {
+          "song": "曲",
+          "views": "再生数",
+          "milestone": "次の大台"
+        },
+        "yearCount": "{count}本",
+        "hostChannel": "{name}のチャンネル",
+        "hubOriginal": "この曲のページ（動画{count}本）",
+        "hubOther": "ほかの人の歌も見る（動画{count}本）",
+        "views": "{count}回",
+        "viewsHidden": "再生数 非公開",
+        "milestone": "{target}まで",
+        "remaining": "あと{count}",
+        "more": "もっと見る（あと{count}本）",
+        "empty": "この条件に合う動画はありません。",
+        "clear": "絞り込みを外す"
+      },
+      "footer": {
+        "catalog": "ホロライブ全体の歌を見る",
+        "updated": "再生数は{date}に更新。",
+        "milestones": "「次の大台」は {list}回 のうち次のもの。線は、ひとつ前の大台からどこまで来たか。",
+        "milestoneJoin": "・"
+      },
+      "empty": {
+        "heading": "歌ってみた・オリジナル曲の動画は、まだありません",
+        "body": "{debut}にデビュー。最初の歌の動画が出ると、ここに並びます。動画は{imported}まで取り込み済みです。",
+        "bodyNoDate": "{debut}にデビュー。最初の歌の動画が出ると、ここに並びます。",
+        "recent": "{name}の最近の動画を見る",
+        "newSongs": "ホロライブの新しい歌",
+        "newSongsSub": "公開日の新しい順。",
+        "people": "{names}・{date}",
+        "morePeople": "{names}ほか{count}人"
       }
-    },
-    "oshiTop": {
-      "heading": "推しの歌 TOP",
-      "sub": "この順位は {name} 自身の楽曲の中だけの比較です。他のタレントの数字は登場しません。",
-      "listAria": "{name} の再生数上位の音楽動画",
-      "rank": "#{rank}",
-      "views": "{count} 回再生",
-      "viewsHidden": "再生数 非公開",
-      "empty": "ここに出せる {name} の歌はまだありません。Shorts、歌枠、歌のない踊ってみたは含みません。"
     },
     "rising": {
       "heading": "今伸びている歌",

@@ -119,12 +119,12 @@ describe('Backdrop', () => {
       ['muted on card', muted, card],
       ['accent on card', accent, card],
       ['70% white on card', mix(white, card, 0.7), card],
-      // A hovered row in `OshiSongTop`: 3% white, then 2%.
+      // A hovered row: 3% white, then 2%.
       ['accent on a hovered song', accent, mix(white, mix(white, page, 0.03), 0.02)],
       // `bg-inset` chips, and `bg-line` when pointed at.
       ['white on a hovered chip', white, mix(white, page, 0.16)],
       ['muted on an inset in a card', muted, mix(white, card, 0.12)],
-      // A badge in `SongHistoryTimeline`.
+      // A badge on a lightly tinted card.
       ['muted on the chosen chapter', muted, mix(accent, card, 0.1)],
       ['white on an accent badge', white, mix(accent, page, 0.15)],
       ['text on the accent', rgb(theme.onAccent), accent],

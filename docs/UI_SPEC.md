@@ -97,8 +97,8 @@ change, never the type, layout or logo.
 - Its heading never says that Shorts or "other" are at their highest: tags miss many
   Shorts, and "other" mixes unrelated kinds. It says nothing about a highest share
   while there is a later year that isn't shown.
-- On the music view, "Clear all filters" shows whenever the URL filters the videos,
-  even without a chip for it (`?branch=`). It keeps the search text.
+- On the music view, a filter or search that finds nothing offers to clear it. That
+  keeps the tab and the sort (§3.9).
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
 
@@ -651,6 +651,34 @@ manual run of `refresh-analytics.ts`, rewrites it; meanwhile the matrix says it 
 waiting for the recount (`waitingForRecount`), not that there are no collabs. Rolling
 back past #426 also needs a rerun: the cells' field was renamed (`collabStreams` →
 `sessions`), so the old code can't read a new snapshot.
+
+### 3.9 A talent's music page (#428)
+
+`/talents/[id]/music` has one set of counts. `src/domain/talent/talent-music.ts` puts
+each music video they hosted or took part in into exactly one tab:
+
+| Tab | What it lists |
+| --- | --- |
+| 歌 | Their songs: everything that isn't in another tab. The same as `listSongs`, which the talent page picks its songs from |
+| 踊ってみた | Dance covers without singing (not Shorts). The tab is only shown when there is one |
+| Shorts | Every Short, karaoke and dance Shorts included |
+| 歌枠 | Karaoke streams that aren't Shorts |
+
+- The header's number is the 歌 tab's, and its オリジナル曲 and 歌ってみた add up to it.
+  The chips count inside the chosen tab, with the search and the other chip group
+  applied, so すべて is the tab's number and each pair of chips adds up to it.
+  `talent-music.test.ts` pins all of this.
+- A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
+  on anything else, never "other covers" on an original. Its count is every video of
+  the song in the catalog, and it is left out below 2.
+- 次の大台 is the next of 10万・50万・100万・500万・1,000万・5,000万・1億・2億
+  (`view-milestones.ts`). Its line runs from the one before, and takes the accent from
+  90% of the way. A hidden count has none, and shows 「—」.
+- Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.
+- Someone with no music videos gets no zeros and no tabs: when they debuted, a way to
+  their recent videos, and hololive's three newest songs.
+- The board also has 「この7日」 and an estimated date per song. They need the nightly
+  per-song rollup from #432, and are left out until it lands.
 
 ---
 
