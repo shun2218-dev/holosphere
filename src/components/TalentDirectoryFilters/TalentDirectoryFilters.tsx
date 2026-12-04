@@ -20,8 +20,9 @@ import { cn } from '@/utils/cn';
  *   - A chip *toggles*: selecting the active branch again clears it.
  *   - Selection is never conveyed by color alone — the active link is also
  *     underlined, and gets `aria-current="true"` and an sr-only hint.
- *   - Counts are how many talents choosing that chip would show, given the
- *     current query.
+ *   - Counts are how many *active* talents choosing that chip would show, given
+ *     the current query (#429). When only people who graduated or ended their
+ *     activities match, every count is 0, so a note says how many matched there.
  */
 export type TalentDirectoryFiltersLabels = Dictionary['talents']['filters'];
 
@@ -29,8 +30,13 @@ export interface TalentDirectoryFiltersProps {
   lang: string;
   /** Current URL state. */
   filter: TalentDirectoryFilter;
-  /** Per-branch result counts for the current query (`branchCounts`). */
+  /** Per-branch counts of active people for the current query (`branchCounts`, #429). */
   counts: Record<BranchId, number>;
+  /**
+   * How many people who graduated or ended their activities are listed while no
+   * active talent is. Above 0, a note under the tabs says so. Defaults to 0.
+   */
+  onlyEnded?: number;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: TalentDirectoryFiltersLabels;
   /** Active locale — drives `Intl` number formatting of the counts. */
@@ -47,6 +53,8 @@ export const DEFAULT_LABELS: TalentDirectoryFiltersLabels = {
   withCount: '{label} {count}',
   selectedHint: 'Selected — select again to remove',
   clearAll: 'Clear all filters',
+  onlyEndedOne: 'No active talents match. 1 in Graduated or ended activities',
+  onlyEndedOther: 'No active talents match. {count} in Graduated or ended activities',
 };
 
 const LINK =
@@ -59,6 +67,7 @@ export function TalentDirectoryFilters({
   lang,
   filter,
   counts,
+  onlyEnded = 0,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
@@ -144,6 +153,14 @@ export function TalentDirectoryFilters({
           </Link>
         ) : null}
       </nav>
+
+      {onlyEnded > 0 ? (
+        <p className="mt-1 text-muted text-sm" data-testid="talent-only-ended">
+          {onlyEnded === 1
+            ? labels.onlyEndedOne
+            : labels.onlyEndedOther.replace('{count}', format(onlyEnded))}
+        </p>
+      ) : null}
     </div>
   );
 }

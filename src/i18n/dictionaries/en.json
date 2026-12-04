@@ -438,7 +438,7 @@
     "endedHeading": "Graduated or ended activities",
     "countOne": "1 talent",
     "countOther": "{count} talents",
-    "note": "Listed by branch, then by generation and debut, including in the last section. This isn't a ranking. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",
+    "note": "Listed by branch, then by generation and debut, including in the last section. This isn't a ranking. The numbers on the tabs count active talents only. Each picture comes from a video on the talent's own channel. ReGLOSS and FLOW GLOW are part of JP.",
     "empty": "No talents match that search yet — try a different name or clear the filters.",
     "filters": {
       "searchLabel": "Search talents",
@@ -448,7 +448,9 @@
       "allBranches": "All",
       "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
-      "clearAll": "Clear all filters"
+      "clearAll": "Clear all filters",
+      "onlyEndedOne": "No active talents match. 1 in Graduated or ended activities",
+      "onlyEndedOther": "No active talents match. {count} in Graduated or ended activities"
     },
     "viewSwitchAria": "Choose how to view the roster",
     "views": {
@@ -541,13 +543,15 @@
   },
   "branch": {
     "intro": "Everyone in {branch}, in roster order, and how much the branch has streamed.",
-    "membersHeading": "Members",
+    "membersHeading": "Active talents",
     "membersSub": "In roster order — this is not a ranking.",
     "membersAria": "Talents in {branch}",
+    "endedSub": "People who graduated or ended their streaming activities. They aren't in the member count.",
+    "endedAria": "People in {branch} who graduated or ended their activities",
     "activityHeading": "Branch activity",
     "statStreams": "Streams",
     "statAirtime": "Total airtime",
-    "statMembers": "Members",
+    "statMembers": "Active members",
     "empty": "No talents are listed in this branch yet.",
     "backToTalents": "Back to talents"
   },

@@ -64,4 +64,38 @@ describe('<TalentDirectoryFilters />', () => {
     expect(screen.queryByTestId('talent-clear-filters')).toBeNull();
     expect(screen.getByTestId('talent-branch-all')).toHaveAttribute('href', '/en/talents');
   });
+
+  describe('when only graduated or ended talents match (#429)', () => {
+    const ZERO = { JP: 0, EN: 0, ID: 0 };
+    const renderOnlyEnded = (onlyEnded: number) =>
+      render(
+        <TalentDirectoryFilters
+          lang="en"
+          filter={{ q: 'aqua' }}
+          counts={ZERO}
+          onlyEnded={onlyEnded}
+        />,
+      );
+
+    it('says so, in the singular for one person', () => {
+      renderOnlyEnded(1);
+      expect(screen.getByTestId('talent-only-ended')).toHaveTextContent(
+        'No active talents match. 1 in Graduated or ended activities',
+      );
+    });
+
+    it('in the plural, with the number formatted, for more', () => {
+      renderOnlyEnded(1234);
+      expect(screen.getByTestId('talent-only-ended')).toHaveTextContent(
+        'No active talents match. 1,234 in Graduated or ended activities',
+      );
+    });
+
+    it('says nothing otherwise', () => {
+      renderOnlyEnded(0);
+      expect(screen.queryByTestId('talent-only-ended')).toBeNull();
+      renderFilters();
+      expect(screen.queryByTestId('talent-only-ended')).toBeNull();
+    });
+  });
 });
