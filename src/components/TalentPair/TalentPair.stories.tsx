@@ -4,8 +4,8 @@ import { expect, within } from 'storybook/test';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { buildPairSummary } from '@/domain/talent/pair-summary';
 import {
-  buildPairSummary,
   PAIR_PAGE_SIZE,
   type PairHost,
   type TalentPair as PairOfTalents,

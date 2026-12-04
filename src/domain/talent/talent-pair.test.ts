@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Stream, Talent } from '../types';
+import { buildPairSummary } from './pair-summary';
 import {
-  buildPairSummary,
   canonicalPair,
   mirrorPairHost,
   mirrorPairSummary,

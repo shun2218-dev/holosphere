@@ -21,9 +21,9 @@ import { buildDirection, type TalentDirection } from '@/domain/talent/direction'
 import type { GrowthSeries } from '@/domain/talent/growth';
 import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
+import { buildPairSummary } from '@/domain/talent/pair-summary';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import {
-  buildPairSummary,
   canonicalPair,
   mirrorPairHost,
   mirrorPairSummary,

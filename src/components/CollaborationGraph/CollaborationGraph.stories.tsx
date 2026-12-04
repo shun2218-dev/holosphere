@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
-import { buildCollaborationGraph } from '@/domain/graph';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';

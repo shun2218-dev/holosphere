@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCollaborationGraph, neighborsOf } from './graph';
+import { neighborsOf } from './graph';
+import { buildCollaborationGraph } from './graph-build';
 import type { Stream, Talent } from './types';
 
 const talents: Talent[] = [

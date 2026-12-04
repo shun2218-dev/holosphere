@@ -51,3 +51,40 @@ export const MAJOR_GAME_TAGS: ReadonlySet<string> = new Set(
     'Super Smash Bros. Ultimate',
   ].map((tag) => tag.normalize('NFKC')),
 );
+
+/**
+ * Short spellings of games that titles use as hashtags (`#モンハン`, `#GTA`, `#スプラ`)
+ * but that aren't canonical tags. Not counted for milestones; read only so collab
+ * counting never takes a game for an event (`collab/collab-sessions.ts`). The full
+ * names and the synonym seed's spellings are covered already.
+ */
+export const GAME_HASHTAG_SPELLINGS: readonly string[] = [
+  'モンハン',
+  'モンスターハンター',
+  'mh',
+  'mhw',
+  'mhrise',
+  'gta',
+  'gta5',
+  'gtav',
+  'スプラ',
+  'スプラトゥーン',
+  'splatoon',
+  'ポケモン',
+  'pokemon',
+  'スマブラ',
+  'あつ森',
+  'ark',
+  'apex',
+  'valorant',
+  'ヴァロ',
+  'ストグラ',
+  'amongus',
+  'among us',
+  '7dtd',
+  'リーサルカンパニー',
+  'lethalcompany',
+  'エルデンリング',
+  'パルワールド',
+  'holocure',
+];

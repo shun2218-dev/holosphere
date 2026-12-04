@@ -3,8 +3,8 @@ import { renderToReadableStream } from 'react-dom/server.edge';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import { buildPairSummary } from '@/domain/talent/pair-summary';
 import {
-  buildPairSummary,
   type PairHost,
   type PairStreamFact,
   pairHostOf,

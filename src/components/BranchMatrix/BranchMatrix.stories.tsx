@@ -117,7 +117,7 @@ export const English: Story = {
     );
     // On a PC the other pairs follow, as their own sentence (#431).
     await expect(within(canvasElement).getByTestId('matrix-headline').textContent).toMatch(
-      /^JP and EN were on the same stream [\d,]+ times\. [A-Z]{2} and [A-Z]{2}: [\d,]+, [A-Z]{2} and [A-Z]{2}: [\d,]+\.$/,
+      /^JP and EN were in [\d,]+ collabs together\. [A-Z]{2} and [A-Z]{2}: [\d,]+, [A-Z]{2} and [A-Z]{2}: [\d,]+\.$/,
     );
   },
 };

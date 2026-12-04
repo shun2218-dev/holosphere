@@ -31,14 +31,21 @@
  * **One session's span.** A video joins a session through any of its views, but only
  * if it also starts within the same window of the session's **first** video: 15
  * minutes, or 120 when it shares an event hashtag with one of the session's videos.
- * So a relay (eight slots, each 100 minutes after the last) stays eight sessions
- * instead of chaining into one. When two sessions could take a video, the older one
- * does; two sessions are never merged. A video with an unreadable start can't be
- * matched, so it is a session of its own.
+ * So a relay of eight slots, each 100 minutes after the last, is four sessions of two
+ * slots, not one chain. When two sessions could take a video, the older one does; two
+ * sessions are never merged. A session has **at most one video per channel**: a
+ * channel's second video never joins through another channel's view. Videos that
+ * start together are taken with a known length first, so a video of unknown length
+ * (which only gets the near window) doesn't become the session's first and keep out
+ * a later tagged view. A video with an unreadable start can't be matched, so it is a
+ * session of its own.
  *
- * **Event hashtags.** Not every `#` names an event. A tag that is only digits (`#5`,
- * a part number), a stream category (`#雑談`, `#game`), boilerplate (`#hololive`,
- * `#コラボ`) or a game or other known title (`#Minecraft`, `#マリカ`) is left out.
+ * **Event hashtags.** Not every `#` names an event. Left out: a count (`#5`,
+ * `#2日目`, `#第5回`, `#part5`, `#day2`), a stream category (`#雑談`, `#game`),
+ * boilerplate (`#hololive`, `#コラボ`), and a game or other known title (`#Minecraft`,
+ * `#マリカ`, `#モンハン`), also when the title spells it over two words (`#Among Us`).
+ * A number in an event's name stays (`#マイクラ肝試し2026`, `#ホロ7DTD`). Emoji at a
+ * tag's end are dropped (`#マイクラ肝試し2026🔥`).
  *
  * **Shorts.** A video tagged `shorts`, or one minute long or shorter, or titled
  * `#shorts` and at most three minutes long (YouTube's limit for a Short). A length of
@@ -49,7 +56,7 @@
  */
 
 import { BRACKET_STOPWORDS, normalizeTagKey, SYNONYM_GROUPS } from '@/ingestion/tags';
-import { MAJOR_GAME_TAGS } from '../tag/game-tags';
+import { GAME_HASHTAG_SPELLINGS, MAJOR_GAME_TAGS } from '../tag/game-tags';
 import { STREAM_CATEGORIES } from '../tag/tags';
 
 /** Two views that start at most this many minutes apart are one session. */
@@ -127,30 +134,61 @@ const NOT_EVENT_KEYS: ReadonlySet<string> = new Set(
     ...STREAM_CATEGORIES,
     ...BRACKET_STOPWORDS,
     ...MAJOR_GAME_TAGS,
+    ...GAME_HASHTAG_SPELLINGS,
     ...SYNONYM_GROUPS.flatMap((group) => [group.canonical, ...group.aliases]),
   ].map(normalizeTagKey),
 );
 
-const DIGITS_ONLY = /^\d+$/;
+/**
+ * A count, not an event: a part, day, episode or round number, with or without its
+ * word (`5`, `2日目`, `第5回`, `5話`, `part5`, `day2`, `ep.3`, `3rd`). A number inside a
+ * name (`マイクラ肝試し2026`, `ホロ7dtd`) is not a count.
+ */
+const COUNT_TAG =
+  /^(?:第?\d+(?:日目|回目|周目|本目|日|回|話|章|部|弾|夜|枠|戦|期|st|nd|rd|th)?|(?:part|pt|day|ep|episode|vol|no|round|season|week|ver|v|s|w)\.?\d+)$/;
 
-/** A hashtag that can name an event: not a number, a category, boilerplate or a game. */
+/** Emoji (and their joiners and variation marks) at the end of a tag. */
+const TRAILING_EMOJI = /(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\u20e3)+$/u;
+
+/** A hashtag that can name an event: not a count, a category, boilerplate or a game. */
 function isEventHashtag(tag: string): boolean {
-  if (DIGITS_ONLY.test(tag)) return false;
+  if (tag === '' || COUNT_TAG.test(tag)) return false;
   return !NOT_EVENT_KEYS.has(normalizeTagKey(tag));
 }
 
 /** A hashtag runs to a space, another `#`, a bracket, a slash or punctuation. */
 const HASHTAG = /#([^\s#【】[\]()「」『』/|!?、。,.:・~]+)/g;
 
+/** Up to two words after a hashtag, before the next `#`, bracket or punctuation. */
+const NEXT_WORDS =
+  /^[ \t]+([^\s#【】[\]()「」『』/|!?、。,.:・~]+)(?:[ \t]+([^\s#【】[\]()「」『』/|!?、。,.:・~]+))?/;
+
 /**
- * The event hashtags in a title: NFKC (so ＃ is #, and Ａ is a), lower case, without
- * the ones that name no event. `#マイクラ肝試し2026` and `＃マイクラ肝試し2026` are
- * the same.
+ * Whether the tag, read on into the words after it, is a known name: a title's
+ * `#Among Us` is the game Among Us, not the event "among".
+ */
+function startsKnownName(tag: string, after: string): boolean {
+  const words = NEXT_WORDS.exec(after);
+  if (!words) return false;
+  const one = normalizeTagKey(`${tag}${words[1]}`);
+  if (NOT_EVENT_KEYS.has(one)) return true;
+  return words[2] !== undefined && NOT_EVENT_KEYS.has(normalizeTagKey(`${one}${words[2]}`));
+}
+
+/**
+ * The event hashtags in a title: NFKC (so ＃ is #, and Ａ is a), lower case, emoji at
+ * the end dropped, without the ones that name no event. `#マイクラ肝試し2026` and
+ * `＃マイクラ肝試し2026🔥` are the same.
  */
 export function titleHashtags(title: string): Set<string> {
   const found = new Set<string>();
-  for (const match of title.normalize('NFKC').toLowerCase().matchAll(HASHTAG)) {
-    if (isEventHashtag(match[1])) found.add(match[1]);
+  const text = title.normalize('NFKC').toLowerCase();
+  for (const match of text.matchAll(HASHTAG)) {
+    const tag = match[1].replace(TRAILING_EMOJI, '');
+    if (!isEventHashtag(tag)) continue;
+    const after = text.slice((match.index ?? 0) + match[0].length);
+    if (tag === match[1] && startsKnownName(tag, after)) continue;
+    found.add(tag);
   }
   return found;
 }
@@ -231,10 +269,11 @@ function prepare<T extends SessionVideo>(video: T): Prepared<T> {
   return { video, start: Date.parse(video.startedAt), tags: titleHashtags(video.title) };
 }
 
-/** A session being built: its first video's index, its videos', and their hashtags. */
+/** A session being built: its first video's index, its videos', their channels and hashtags. */
 interface Building {
   first: number;
   members: number[];
+  hosts: Set<string>;
   tags: Set<string>;
 }
 
@@ -244,9 +283,11 @@ interface Building {
  * videos that count for what is being counted (a pair's, a branch cell's): a session
  * is only ever made of them.
  *
- * Videos are taken oldest first. Each joins the oldest session that has a view it is
- * linked to and whose first video it starts within the window of; otherwise it
- * starts a session. Sessions are never merged, so none spans more than the window.
+ * Videos are taken oldest first (at the same start, a known length before an unknown
+ * one, then by id). Each joins the oldest session that has a view it is linked to,
+ * has no video from its channel yet, and whose first video it starts within the
+ * window of; otherwise it starts a session. Sessions are never merged, so none spans
+ * more than the window or holds two videos from one channel.
  */
 export function groupSessions<T extends SessionVideo>(videos: readonly T[]): T[][] {
   const dated: Prepared<T>[] = [];
@@ -257,7 +298,12 @@ export function groupSessions<T extends SessionVideo>(videos: readonly T[]): T[]
     if (Number.isNaN(prepared.start)) undated.push(video);
     else dated.push(prepared);
   }
-  dated.sort((a, b) => a.start - b.start || a.video.id.localeCompare(b.video.id));
+  dated.sort(
+    (a, b) =>
+      a.start - b.start ||
+      Number(unknownLength(a.video)) - Number(unknownLength(b.video)) ||
+      a.video.id.localeCompare(b.video.id),
+  );
 
   const windowMs = SESSION_TAG_WINDOW_MINUTES * MINUTE;
   const sessionOf: number[] = [];
@@ -267,16 +313,23 @@ export function groupSessions<T extends SessionVideo>(videos: readonly T[]): T[]
     for (let i = j - 1; i >= 0 && dated[j].start - dated[i].start <= windowMs; i -= 1) {
       const candidate = sessionOf[i];
       if (joined !== -1 && candidate >= joined) continue; // an older one already takes it
-      if (!linked(dated[i], dated[j])) continue;
       const session = sessions[candidate];
+      if (session.hosts.has(dated[j].video.hostId)) continue; // one video per channel
+      if (!linked(dated[i], dated[j])) continue;
       if (withinWindow(dated[session.first], session.tags, dated[j])) joined = candidate;
     }
     if (joined === -1) {
       sessionOf.push(sessions.length);
-      sessions.push({ first: j, members: [j], tags: new Set(dated[j].tags) });
+      sessions.push({
+        first: j,
+        members: [j],
+        hosts: new Set([dated[j].video.hostId]),
+        tags: new Set(dated[j].tags),
+      });
     } else {
       sessionOf.push(joined);
       sessions[joined].members.push(j);
+      sessions[joined].hosts.add(dated[j].video.hostId);
       for (const tag of dated[j].tags) sessions[joined].tags.add(tag);
     }
   }

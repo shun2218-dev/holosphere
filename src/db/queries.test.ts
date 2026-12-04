@@ -321,10 +321,11 @@ describe('getTalentPageData', () => {
         soloCount: 1,
         collabCount: 3,
       });
-      // Not `no-host-edge`: Pekora isn't in its participant list. The three at 10:00 are
-      // one event from two channels (#426); `late-guest` starts as the others end.
+      // Not `no-host-edge`: Pekora isn't in its participant list. Of the three at 10:00,
+      // two are on Pekora's channel: a session holds one video per channel (#426), so
+      // they are two sessions, one with Marine's view. `late-guest` is a third.
       expect(data?.profile.collaborators).toMatchObject([
-        { talentId: 'marine', sessions: 2, videos: 4, shorts: 0 },
+        { talentId: 'marine', sessions: 3, videos: 4, shorts: 0 },
       ]);
     });
 

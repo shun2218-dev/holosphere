@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildPairSummary } from '@/domain/talent/talent-pair';
+import { buildPairSummary } from '@/domain/talent/pair-summary';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentPair, type TalentPairPerson, type TalentPairRow } from './TalentPair';

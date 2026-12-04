@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 
-import { buildCollaborationGraph } from '../graph';
+import { buildCollaborationGraph } from '../graph-build';
 import { buildTalentProfile } from '../talent/talent-profile';
 import { buildEgoMap, EGO_BOX, EGO_PARTNER_LIMIT, parseEgoTalent, ringStep } from './ego-map';
 

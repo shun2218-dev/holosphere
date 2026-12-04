@@ -206,14 +206,15 @@ describe('different events', () => {
     expect(countCollab(views).sessions).toBe(2);
   });
 
-  it('joins one host’s two streams only through another channel’s view of both', () => {
-    // Flare's stream dropped and she started again; Miko's view covers both.
+  it('keeps one host’s two streams apart even when another channel’s view covers both', () => {
+    // Flare's stream dropped and she started again; Miko's view covers both. A session
+    // holds one video per channel, so the retake is a second session (a known limit).
     const views = [
       video('flare-1', 'flare', 3, { durationMin: 41 }),
       video('miko', 'miko', 0, { durationMin: 200 }),
       video('flare-2', 'flare', 10, { durationMin: 150 }),
     ];
-    expect(countCollab(views).sessions).toBe(1);
+    expect(ids(groupSessions(views))).toEqual([['miko', 'flare-1'], ['flare-2']]);
   });
 
   it('keeps apart videos at the same time that share fewer than two people', () => {
@@ -356,5 +357,71 @@ describe('title hashtags', () => {
     expect(sameSession(video('a', 'suisei', 0, minecraft), video('b', 'miko', 60, minecraft))).toBe(
       false,
     );
+  });
+});
+
+describe('count hashtags', () => {
+  it('leaves out a count with its word: day, part, episode, round', () => {
+    expect([...titleHashtags('#2日目 #第5回 #part5 #Day2 #5話 #ep3 #3rd')]).toEqual([]);
+  });
+
+  it('keeps a number that is part of an event name', () => {
+    expect([...titleHashtags('【#ホロ7DTD】 #マイクラ肝試し2026')]).toEqual([
+      'ホロ7dtd',
+      'マイクラ肝試し2026',
+    ]);
+  });
+
+  it('never joins two games on the same day count', () => {
+    const ark = video('ark', 'suisei', 0, { title: '【ARK】#2日目 恐竜', durationMin: 240 });
+    const kart = video('kart', 'miko', 90, { title: '【マリカ】#2日目 大会', durationMin: 60 });
+    expect(sameSession(ark, kart)).toBe(false);
+    expect(ids(groupSessions([ark, kart]))).toEqual([['ark'], ['kart']]);
+  });
+});
+
+describe('tag spelling', () => {
+  it('reads a game spelled over two words as the game, not as its first word', () => {
+    expect([...titleHashtags('【#Among Us】人狼')]).toEqual([]);
+    expect([...titleHashtags('#among us で遊ぶ')]).toEqual([]);
+    // A tag that only starts like a game is still a tag.
+    expect([...titleHashtags('#ホロAmongUs 本番')]).toEqual(['ホロamongus']);
+  });
+
+  it('drops emoji at the end of a tag, so it matches the same tag without them', () => {
+    expect([...titleHashtags('#マイクラ肝試し2026🔥 #ホロ7DTD👻✨')]).toEqual([
+      'マイクラ肝試し2026',
+      'ホロ7dtd',
+    ]);
+    const plain = video('f', 'fubuki', 0, { title: '#マイクラ肝試し2026', durationMin: 200 });
+    const emoji = video('m', 'miko', 60, { title: '#マイクラ肝試し2026🔥' });
+    expect(sameSession(plain, emoji)).toBe(true);
+  });
+
+  it('leaves out short spellings of games', () => {
+    expect([...titleHashtags('#モンハン #GTA #スプラ #スマブラ')]).toEqual([]);
+  });
+});
+
+describe('one video per channel', () => {
+  it("never puts a channel's second video in a session through another channel's view", () => {
+    const views = [video('a1', 'suisei', 0), video('b', 'miko', 10), video('a2', 'suisei', 14)];
+    // a2 is linked to b, but a1 from the same channel is in b's session already.
+    expect(sameSession(views[1], views[2])).toBe(true);
+    expect(ids(groupSessions(views))).toEqual([['a1', 'b'], ['a2']]);
+  });
+});
+
+describe('videos that start together', () => {
+  it('make a video of known length the first, so a tagged view later can join', () => {
+    const tag = { title: '【#マイクラ肝試し2026】' };
+    const views = [
+      // Same start; by id alone the live would come first and allow only 15 minutes.
+      video('a-live', 'suisei', 0, { ...tag, durationMin: 0 }),
+      video('b-known', 'fubuki', 0, { ...tag, durationMin: 200 }),
+      video('c', 'miko', 100, tag),
+    ];
+    expect(ids(groupSessions(views))).toEqual([['b-known', 'a-live', 'c']]);
+    expect(ids(groupSessions([...views].reverse()))).toEqual([['b-known', 'a-live', 'c']]);
   });
 });

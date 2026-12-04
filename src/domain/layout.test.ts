@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCollaborationGraph } from './graph';
+import { buildCollaborationGraph } from './graph-build';
 import { computeOrbitalLayout } from './layout';
 import type { Stream, Talent } from './types';
 

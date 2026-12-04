@@ -9,7 +9,7 @@ import { getBranchMatrix, getDataset } from '@/db/queries';
 import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildCollabShare } from '@/domain/collab/collab-share';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
-import { buildCollaborationGraph } from '@/domain/graph';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
