@@ -62,8 +62,12 @@ views. It only reads cached queries, so it still prerenders.
   single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
   Inside each section, ordering is editorial (branch → generation → debut → roster
   file) and carries no metric.
-- `/talents?view=collab` — the collaboration orbit + activity timeline, built
-  from the full dataset (`getDataset()`).
+- `/talents?view=collab` — collabs, centred on one person (#418). Pick a talent
+  (`?talent=`) to see the people they streamed with most, closest first, with a
+  list beside the map. With no one picked, the whole-roster graph shows, filtered
+  by branch. Below it are the cross-branch matrix by Japan-time year (a nightly
+  snapshot) and each year's share of collab streams. Ranks appear only once a
+  talent is picked; with no one picked there is no ranking across talents.
 - `/talents?view=activity` — what is happening across hololive, as one column
   to read (#419): this week's celebrations, rising and resurfacing videos, videos
   near a milestone, the overall daily growth in views, when streams start, and
