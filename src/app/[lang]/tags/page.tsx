@@ -7,8 +7,12 @@ import { TALENT_NAME_TAGS } from '@/data/talent-name-tags';
 import { getAnalyticsSnapshots, getCategoryTrends } from '@/db/queries';
 import { topEngagementTags } from '@/domain/analytics';
 import { emptyCategoryTrends, groupCategoryTrends } from '@/domain/tag/category-trends';
-import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
 import { formatPeriod } from '@/utils/format';
@@ -22,11 +26,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  return {
+  return pageMetadata({
+    locale,
+    path: '/tags',
     title: dict.tags.title,
     description: dict.tags.metaDescription,
-    alternates: localeAlternates(locale, '/tags'),
-  };
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -70,6 +76,12 @@ export default async function TagsPage({ params }: PageProps) {
 
   return (
     <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-5 pb-12 text-ink md:px-10 md:pt-9 md:pb-16">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(getSiteUrl(), [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.tags.title, path: `/${locale}/tags` },
+        ])}
+      />
       <GradientBackdrop />
       <h1 className={cn('font-light', displayTitleClass(dict.tags.title, 'tag'))}>
         {dict.tags.title}

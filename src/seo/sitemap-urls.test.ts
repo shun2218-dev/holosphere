@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildSitemapEntries } from './sitemap-urls';
+import { buildSitemapEntries, MAX_SITEMAP_URLS } from './sitemap-urls';
 
 const BASE = 'https://holosphere.app';
 
 describe('buildSitemapEntries', () => {
   it('emits every static + talent page once per locale', () => {
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora', 'fubuki'] });
-    // (3 static + 3 branches + 2 talents) × 2 locales (en, ja).
-    expect(entries).toHaveLength(16);
+    // (5 static + 3 branches + 2 talents) × 2 locales (en, ja).
+    expect(entries).toHaveLength(20);
   });
 
   it('emits one entry per branch — a closed vocabulary, so they are enumerable', () => {
@@ -38,7 +38,7 @@ describe('buildSitemapEntries', () => {
     const enHome = entries.find((e) => e.url === `${BASE}/en`);
     expect(enHome).toMatchObject({
       url: `${BASE}/en`,
-      changeFrequency: 'weekly',
+      changeFrequency: 'daily',
       priority: 1,
       alternates: {
         languages: {
@@ -66,12 +66,67 @@ describe('buildSitemapEntries', () => {
     expect(entries.some((e) => e.url === `${BASE}/en`)).toBe(true);
   });
 
-  it('applies lastModified when provided and omits it otherwise', () => {
-    const date = new Date('2026-01-01T00:00:00.000Z');
-    const withDate = buildSitemapEntries({ siteUrl: BASE, talentIds: [], lastModified: date });
-    expect(withDate[0].lastModified).toBe(date);
+  it('dates home and the music lists by the song rollup, and gives the others no date', () => {
+    const entries = buildSitemapEntries({
+      siteUrl: BASE,
+      talentIds: ['pekora'],
+      talentMusicIds: ['pekora'],
+      songKeys: ['アイドル'],
+      musicUpdatedAt: '2026-12-04T01:00:00.000Z',
+    });
+    const at = (url: string) => entries.find((e) => e.url === url);
+    for (const url of [
+      `${BASE}/ja/talents/pekora`,
+      `${BASE}/ja/tags`,
+      `${BASE}/en/branches/jp`,
+      `${BASE}/ja/talents/pekora/music`,
+      `${BASE}/ja/music/songs/${encodeURIComponent('アイドル')}`,
+    ]) {
+      expect(at(url)).toBeDefined();
+      expect(at(url)).not.toHaveProperty('lastModified');
+    }
+    for (const url of [`${BASE}/ja`, `${BASE}/ja/music`, `${BASE}/en/music/songs`]) {
+      expect(at(url)?.lastModified).toBe('2026-12-04T01:00:00.000Z');
+    }
 
     const without = buildSitemapEntries({ siteUrl: BASE, talentIds: [] });
-    expect(without[0]).not.toHaveProperty('lastModified');
+    expect(without.every((e) => !('lastModified' in e))).toBe(true);
+  });
+
+  it('lists the music collections, each talent with music, and every song, encoded', () => {
+    const urls = buildSitemapEntries({
+      siteUrl: BASE,
+      talentIds: ['pekora', 'sora'],
+      talentMusicIds: ['pekora'],
+      songKeys: ['アイドル', 'mixed-nuts'],
+    }).map((e) => e.url);
+    expect(urls).toContain(`${BASE}/en/music`);
+    expect(urls).toContain(`${BASE}/ja/music/songs`);
+    expect(urls).toContain(`${BASE}/ja/talents/pekora/music`);
+    expect(urls).not.toContain(`${BASE}/ja/talents/sora/music`);
+    expect(urls).toContain(`${BASE}/ja/music/songs/%E3%82%A2%E3%82%A4%E3%83%89%E3%83%AB`);
+    expect(urls).toContain(`${BASE}/en/music/songs/mixed-nuts`);
+    // A pair of talents is reached from the talent page, not listed.
+    expect(urls.some((url) => url.includes('/with/'))).toBe(false);
+  });
+
+  it('stays within one file, dropping the least covered songs first', () => {
+    const songKeys = Array.from({ length: 30_000 }, (_, i) => `song-${i}`);
+    const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora'], songKeys });
+    expect(entries.length).toBeLessThanOrEqual(MAX_SITEMAP_URLS);
+    const urls = entries.map((e) => e.url);
+    expect(urls).toContain(`${BASE}/en/talents/pekora`);
+    expect(urls).toContain(`${BASE}/en/music/songs/song-0`);
+    expect(urls).not.toContain(`${BASE}/en/music/songs/song-29999`);
+  });
+
+  it('lists each URL once', () => {
+    const urls = buildSitemapEntries({
+      siteUrl: BASE,
+      talentIds: ['pekora'],
+      talentMusicIds: ['pekora'],
+      songKeys: ['a', 'b'],
+    }).map((e) => e.url);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 });

@@ -39,7 +39,7 @@ import {
   visibleTabs,
 } from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
-import { musicTalentPath, talentPath } from '@/domain/talent/talent-url';
+import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import {
   buildSongTagStoplist,
@@ -49,11 +49,16 @@ import {
   songDisplayKindOf,
 } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { talentMusicDescription } from '@/seo/descriptions';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -95,14 +100,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!talent) return { title: dict.meta.talentNotFound };
 
   const name = localizedTalentName(talent, locale);
-  return {
+  return pageMetadata({
+    locale,
+    path: `/talents/${encodeURIComponent(talentId)}/music`,
     title: fillTemplate(dict.meta.talentMusicTitle, { name }),
-    description: fillTemplate(dict.meta.talentMusicDescription, {
+    description: talentMusicDescription(
+      dict.meta,
       name,
-      count: talentMusicOf(catalog.videos, talentId).length,
-    }),
-    alternates: localeAlternates(locale, `/talents/${encodeURIComponent(talentId)}/music`),
-  };
+      songCounts(splitMusicTabs(talentMusicOf(catalog.videos, talentId))),
+      locale,
+    ),
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -196,6 +205,16 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
     href: talentPath(locale, talentId),
   };
   const title = fillTemplate(t.title, { name });
+  const breadcrumb = (
+    <JsonLd
+      data={buildBreadcrumbJsonLd(getSiteUrl(), [
+        { name: SITE_NAME, path: `/${locale}` },
+        { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+        { name, path: talentPath(locale, talentId) },
+        { name: dict.meta.musicTitle, path: musicTalentPath(locale, talentId) },
+      ])}
+    />
+  );
   const catalogLink = (
     <Link
       href={musicCatalogHref(locale)}
@@ -222,6 +241,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
     return (
       <TalentTheme theme={talentTheme(talent.color)}>
         <PageContainer gap="md">
+          {breadcrumb}
           {picture ? (
             <Backdrop art={[{ videoId: picture.videoId, vertical: false }]} tone="faint" />
           ) : null}
@@ -280,6 +300,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
+        {breadcrumb}
         <TalentMusicHeader
           title={title}
           back={back}

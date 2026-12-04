@@ -8,16 +8,21 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentPairStreams, getTalents } from '@/db/queries';
 import {
+  canonicalPair,
   type TalentPair as Pair,
   parsePairSearchParams,
   type RawPairSearchParams,
 } from '@/domain/talent/talent-pair';
 import { pairNameColors, pairTheme, talentTheme } from '@/domain/talent/talent-theme';
-import { canonicalTalentPairPath } from '@/domain/talent/talent-url';
+import { canonicalTalentPairPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 import { SAMPLE_PARTNER_ID, SAMPLE_TALENT_ID } from '../../../sample-params';
@@ -71,16 +76,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     first: localizedTalentName(found.first, locale),
     second: localizedTalentName(found.second, locale),
   };
-  return {
-    title: fillTemplate(dict.meta.talentPairTitle, names),
-    description: fillTemplate(dict.meta.talentPairDescription, names),
+  return pageMetadata({
+    locale,
     // Both orders are pages, but one of them is canonical (the ids in code-unit
     // order), so search engines see one page per pair.
-    alternates: localeAlternates(
-      locale,
-      canonicalTalentPairPath(locale, found.first.id, found.second.id).slice(`/${locale}`.length),
+    path: canonicalTalentPairPath(locale, found.first.id, found.second.id).slice(
+      `/${locale}`.length,
     ),
-  };
+    title: fillTemplate(dict.meta.talentPairTitle, names),
+    description: fillTemplate(dict.meta.talentPairDescription, names),
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -146,9 +152,30 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   // one's colours (or the site's), and each name is coloured on its own.
   const theme = pairTheme(found.first.color, found.second.color);
   const names = pairNameColors(theme, found.first.color, found.second.color);
+  // The breadcrumb follows the canonical URL (ids in code-unit order), so both orders
+  // describe the same page the same way.
+  const canonical = canonicalPair(found.first.id, found.second.id);
+  const [canonicalFirst, canonicalSecond] =
+    canonical.first === found.first.id ? [found.first, found.second] : [found.second, found.first];
+  const firstName = localizedTalentName(canonicalFirst, locale);
+  const secondName = localizedTalentName(canonicalSecond, locale);
   return (
     <TalentTheme theme={theme?.page ?? talentTheme(found.first.color)} gradient={theme}>
       <PageContainer gap="md">
+        <JsonLd
+          data={buildBreadcrumbJsonLd(getSiteUrl(), [
+            { name: SITE_NAME, path: `/${locale}` },
+            { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+            { name: firstName, path: talentPath(locale, canonicalFirst.id) },
+            {
+              name: fillTemplate(dict.meta.talentPairTitle, {
+                first: firstName,
+                second: secondName,
+              }),
+              path: canonicalTalentPairPath(locale, found.first.id, found.second.id),
+            },
+          ])}
+        />
         <TalentPair
           first={person(found.first, locale, names.first)}
           second={person(found.second, locale, names.second)}

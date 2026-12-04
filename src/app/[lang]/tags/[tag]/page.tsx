@@ -10,9 +10,13 @@ import { tagFromParam, tagSegment } from '@/domain/tag/tag-url';
 import { buildTagView } from '@/domain/tag/tag-view';
 import { talentPath } from '@/domain/talent/talent-url';
 import { talentRef, videoRef } from '@/domain/view/refs';
-import { DEFAULT_LOCALE, isLocale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
 import { fillTemplate } from '@/utils/template';
@@ -28,11 +32,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const tag = tagFromParam(rawTag);
   if (!tag) return { title: dict.tags.title };
 
-  return {
+  return pageMetadata({
+    locale,
+    path: `/tags/${tagSegment(tag)}`,
     title: fillTemplate(dict.tag.heading, { tag }),
-    description: fillTemplate(dict.tag.intro, { tag }),
-    alternates: localeAlternates(locale, `/tags/${tagSegment(tag)}`),
-  };
+    description: fillTemplate(dict.meta.tagDescription, { tag }),
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 // Deliberately NO `generateStaticParams`: tags are free vocabulary, so the set
@@ -115,6 +121,13 @@ async function TagContent({ params }: PageProps) {
 
   return (
     <main className={MAIN}>
+      <JsonLd
+        data={buildBreadcrumbJsonLd(getSiteUrl(), [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.tags.title, path: `/${locale}/tags` },
+          { name: fillTemplate(t.heading, { tag }), path: `/${locale}/tags/${tagSegment(tag)}` },
+        ])}
+      />
       {newest ? <Backdrop art={[{ videoId: newest.id, vertical: newest.vertical }]} /> : null}
       <div className={HEAD}>
         <Breadcrumb href={`/${locale}/tags`} label={t.backToTags} testId="back-to-tags" />

@@ -7,7 +7,8 @@ import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { buildWebsiteJsonLd, serializeJsonLd } from '@/seo/json-ld';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildSiteJsonLd } from '@/seo/json-ld';
 import { getSiteUrl, SITE_NAME, TITLE_TEMPLATE } from '@/site';
 
 import '../globals.css';
@@ -80,11 +81,10 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
       },
     },
     appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: 'black-translucent' },
-    // Brand-level OG/Twitter fields only — `og:title`/`og:description` are left to
-    // Next's automatic fallback to each page's `title`/`description`, and the image
-    // comes from the file-based `opengraph-image`/`twitter-image` cards. A page that
-    // needs a bespoke card (the talent pages) redefines `openGraph.images`; pages
-    // that don't (home, analytics) inherit this block and the root card.
+    // Brand-level OG/Twitter fields only, with no `og:url`: every page sets its own
+    // cards through `pageMetadata` (`src/seo/page-metadata.ts`). This block, with the
+    // file-based `opengraph-image`/`twitter-image` cards, is left for pages that set
+    // none, such as the not-found page.
     openGraph: {
       type: 'website',
       siteName: SITE_NAME,
@@ -108,23 +108,19 @@ export default async function RootLayout({
   if (!isLocale(lang)) notFound();
   const dict = await getDictionary(lang);
 
-  // `WebSite` structured data for search/AI engines — emitted as a standard
-  // `application/ld+json` script (the Next-recommended way to ship JSON-LD).
-  const websiteJsonLd = buildWebsiteJsonLd({
+  // The site (an unofficial publisher) and its song search, on every page, for
+  // search and AI engines. Each page adds its own nodes (`src/seo/json-ld.ts`).
+  const siteJsonLd = buildSiteJsonLd({
     siteUrl: getSiteUrl(),
     locale: lang,
     description: dict.meta.rootDescription,
+    disclaimer: dict.meta.siteDisclaimer,
   });
 
   return (
     <html lang={lang} className={`${plex.variable} h-full antialiased`}>
       <body className="relative isolate flex min-h-full flex-col">
-        {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
-        <script
-          type="application/ld+json"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: required for inline JSON-LD; payload escaped by serializeJsonLd.
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
-        />
+        <JsonLd data={siteJsonLd} />
         {/* SiteNav reads `usePathname()` — request-time data. Routes prerendered
             with concrete params resolve it at build time, but a route whose
             params are only known at request time prerenders a fallback shell,

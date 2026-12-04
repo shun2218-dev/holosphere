@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 
+import { talentAliasRedirects } from './src/data/talent-slug-aliases';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/config';
 
 const LOCALE_PATTERN = LOCALES.join('|');
@@ -22,6 +23,10 @@ const nextConfig: NextConfig = {
         destination: '/:lang/branches/jp',
         permanent: true,
       },
+      // Full-name talent addresses (`usada-pekora` → `pekora`, #425 item 7), from a
+      // hand-checked map. Here, not in the page: these run before rendering, so the
+      // response is a real 308, not a streamed 200 (the v1.18.1 lesson).
+      ...talentAliasRedirects(LOCALE_PATTERN),
     ];
   },
   async rewrites() {
