@@ -58,6 +58,7 @@ import {
   talentTocItems,
   viewGainStat,
 } from '@/domain/talent/talent-frame';
+import { talentMusicHref } from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { talentViewHref } from '@/domain/talent/talent-view';
@@ -681,7 +682,12 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               <PageSection id="songs" labelledBy="karaoke-heading">
                 <TalentKaraoke
                   videos={karaoke.slice(0, KARAOKE_CARDS)}
-                  more={Math.max(0, karaoke.length - KARAOKE_CARDS)}
+                  all={{
+                    label: fillTemplate(t.karaoke.all, {
+                      count: formatWholeCount(karaoke.length, locale),
+                    }),
+                    href: talentMusicHref(musicTalentPath(locale, talentId), { tab: 'karaoke' }),
+                  }}
                   headingId="karaoke-heading"
                   locale={locale}
                   labels={t.karaoke}

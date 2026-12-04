@@ -450,7 +450,7 @@
       "lead": "No covers or original songs yet. For now, they sing in karaoke streams.",
       "kind": "Karaoke",
       "note": "When their first cover or original song comes out, it will show here instead.",
-      "more": "{count} more not shown here. "
+      "all": "See all karaoke streams ({count})"
     },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",

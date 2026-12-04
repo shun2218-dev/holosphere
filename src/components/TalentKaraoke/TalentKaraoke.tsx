@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -24,8 +26,11 @@ export interface TalentKaraokeProps {
   labels: Dictionary['talent']['karaoke'];
   /** 「{count}回」 */
   viewsLabel: string;
-  /** How many more there are than `videos` shows. Said under them when above 0. */
-  more?: number;
+  /**
+   * Every karaoke stream of theirs, on their music page's 歌枠 tab: 「歌枠をすべて見る（6本）」.
+   * Null to leave it out.
+   */
+  all?: { label: string; href: string } | null;
 }
 
 /** The day in Japan, without the year: 「11月30日」. */
@@ -48,7 +53,7 @@ export function TalentKaraoke({
   locale,
   labels,
   viewsLabel,
-  more = 0,
+  all = null,
 }: TalentKaraokeProps) {
   if (videos.length === 0) return null;
   return (
@@ -90,8 +95,17 @@ export function TalentKaraoke({
           </li>
         ))}
       </ul>
-      <p className="mt-5 text-[13px] text-muted">
-        {more > 0 ? `${fillTemplate(labels.more, { count: formatCount(more, locale) })}` : null}
+      {all ? (
+        <Link
+          href={all.href}
+          data-testid="talent-karaoke-all"
+          className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          {all.label}
+          <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
+      <p className={all ? 'mt-2 text-[13px] text-muted' : 'mt-5 text-[13px] text-muted'}>
         {labels.note}
       </p>
     </div>

@@ -27,17 +27,20 @@ const MELA = [
   },
 ];
 
+const KARAOKE_TAB = '/ja/talents/achichi-mela/music?tab=karaoke';
+
 const meta = {
   title: 'Talent/TalentKaraoke',
   component: TalentKaraoke,
-  parameters: { layout: 'fullscreen' },
   args: {
     videos: MELA,
     headingId: 'karaoke-heading',
     locale: 'ja',
     labels: ja.talent.karaoke,
     viewsLabel: ja.talent.views.count,
+    all: { label: '歌枠をすべて見る（2本）', href: KARAOKE_TAB },
   },
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
       <TalentTheme theme={talentTheme('#53B0FF')}>
@@ -84,7 +87,7 @@ export const OnAPhone: Story = {
 
 /** No karaoke stream: nothing at all (the page then has no 歌 section). */
 export const Empty: Story = {
-  args: { videos: [] },
+  args: { videos: [], all: null },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('talent-karaoke')).toBeNull();
   },
@@ -109,21 +112,30 @@ export const OneWithUnknownViewsAndLongTitle: Story = {
   },
 };
 
-/** More streams than the section shows (it shows 4): says how many more. */
+/** More streams than the section shows (it shows 4): the link to all of them says how many. */
 export const MoreThanShown: Story = {
   args: {
     videos: [...MELA, ...MELA.map((video) => ({ ...video, id: `${video.id}-b` }))],
-    more: 3,
+    all: { label: '歌枠をすべて見る（7本）', href: KARAOKE_TAB },
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByText(/^このほかに3本あります。はじめての歌ってみた/),
-    ).toBeVisible();
+    const link = within(canvasElement).getByTestId('talent-karaoke-all');
+    await expect(link).toHaveTextContent('歌枠をすべて見る（7本）');
+    await expect(link).toHaveAttribute('href', KARAOKE_TAB);
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   },
 };
 
 export const English: Story = {
-  args: { locale: 'en', labels: en.talent.karaoke, viewsLabel: en.talent.views.count },
+  args: {
+    locale: 'en',
+    labels: en.talent.karaoke,
+    viewsLabel: en.talent.views.count,
+    all: {
+      label: 'See all karaoke streams (2)',
+      href: '/en/talents/achichi-mela/music?tab=karaoke',
+    },
+  },
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByTestId('talent-karaoke-mela-karaoke-1'),
