@@ -90,3 +90,19 @@ export function groupSongs(
   }
   return groups;
 }
+
+/**
+ * Every song key in today's catalog, most covered first (then most talents, then
+ * key): the songs whose page exists right now. Each key is one `collectSongHub`
+ * finds, since both read a video's songs through `songOf`.
+ */
+export function songKeysByCoverage(groups: ReadonlyMap<string, SongGroup>): string[] {
+  return [...groups]
+    .sort(
+      ([keyA, a], [keyB, b]) =>
+        b.videos.length - a.videos.length ||
+        b.talents.size - a.talents.size ||
+        (keyA < keyB ? -1 : 1),
+    )
+    .map(([key]) => key);
+}

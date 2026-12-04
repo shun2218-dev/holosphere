@@ -8,7 +8,11 @@ import {
   CrossBranchCovers,
   type CrossBranchGroupView,
 } from '@/components/CrossBranchCovers/CrossBranchCovers';
-import { type SongVideoItem, SongVideos } from '@/components/SongVideos/SongVideos';
+import {
+  type SongVideoItem,
+  SongVideos,
+  shownSongVideos,
+} from '@/components/SongVideos/SongVideos';
 import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -28,12 +32,15 @@ import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { buildSongTagStoplist, isShorts, songDisplayKindOf } from '@/domain/video/music';
 import { talentRef } from '@/domain/view/refs';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
-import { SITE_NAME } from '@/site';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd, buildSongJsonLd } from '@/seo/json-ld';
+import { fullTitle, pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
 import { fillTemplate } from '@/utils/template';
@@ -136,40 +143,31 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { key, hub } = resolved;
 
   const videoCount = hub.originals.length + hub.covers.length;
-  const description = fillTemplate(dict.meta.songHubDescription, {
-    name: hub.displayName,
-    videos: videosText(dict, videoCount, locale),
-    talents: talentsText(dict, hub.talentCount, locale),
-  });
 
   // Bespoke share card (issue #178): the song title + its "N videos · M talents"
   // reach, rendered by `/api/og/song` (relative — `metadataBase` resolves it).
   const ogImage = songOgImagePath(hub.displayName, videoCount, hub.talentCount, locale);
-  const brandedTitle = `${hub.displayName} — ${SITE_NAME}`;
 
   // Bare song title — the layout template brands it (`フォニイ — HoloSphere`).
-  return {
-    title: hub.displayName,
-    description,
+  return pageMetadata({
+    locale,
     // Canonical uses the *canonical* key, so spelling/width variants of the
     // same song all point search engines at one URL.
-    alternates: localeAlternates(locale, `/music/songs/${encodeURIComponent(key)}`),
-    openGraph: {
-      title: brandedTitle,
-      description,
-      type: 'website',
-      siteName: SITE_NAME,
-      locale: locale === 'ja' ? 'ja_JP' : 'en_US',
-      url: `/${locale}/music/songs/${encodeURIComponent(key)}`,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: brandedTitle }],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: brandedTitle,
-      description,
-      images: [ogImage],
-    },
-  };
+    path: `/music/songs/${encodeURIComponent(key)}`,
+    title: hub.displayName,
+    description: songDescription(dict, hub, locale),
+    image: { url: ogImage, alt: fullTitle(hub.displayName) },
+    defaultImageAlt: dict.meta.rootTitle,
+  });
+}
+
+/** The page's description: the song, how many videos, and how many talents. */
+function songDescription(dict: Dictionary, hub: SongHub, locale: Locale): string {
+  return fillTemplate(dict.meta.songHubDescription, {
+    name: hub.displayName,
+    videos: videosText(dict, hub.originals.length + hub.covers.length, locale),
+    talents: talentsText(dict, hub.talentCount, locale),
+  });
 }
 
 /** Relative path to the song-hub OG image (`metadataBase` resolves it). */
@@ -295,6 +293,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
     })),
   ];
   const isFiltered = Boolean(view.kind || view.shorts || view.karaoke);
+  const allHref = view.all ? null : songHubHref(locale, key, { ...view, all: true });
 
   // ---- Cross-branch discovery (issue #176) --------------------------------
   // Grouped over the WHOLE song group (every version, view-filter-independent)
@@ -327,8 +326,30 @@ async function SongHubContent({ params, searchParams }: PageProps) {
       })
     : null;
 
+  // The song and the videos on screen, as their cards show them (#440, #441).
+  const siteUrl = getSiteUrl();
+  const songPath = songHubHref(locale, key);
+  const structuredData = [
+    buildSongJsonLd({
+      siteUrl,
+      path: songPath,
+      name: hub.displayName,
+      description: songDescription(dict, hub, locale),
+      recordings: shownSongVideos(items, allHref),
+    }),
+    buildBreadcrumbJsonLd(siteUrl, [
+      { name: SITE_NAME, path: `/${locale}` },
+      { name: dict.meta.musicTitle, path: `/${locale}/music` },
+      { name: dict.songs.title, path: `/${locale}/music/songs` },
+      { name: hub.displayName, path: songPath },
+    ]),
+  ];
+
   return (
     <PageContainer gap="lg">
+      {structuredData.map((data) => (
+        <JsonLd key={data['@type']} data={data} />
+      ))}
       {art[0] ? <Backdrop art={[art[0]]} /> : null}
 
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
@@ -382,7 +403,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
         clearHref={
           isFiltered ? hrefWith({ kind: undefined, shorts: undefined, karaoke: undefined }) : null
         }
-        allHref={view.all ? null : songHubHref(locale, key, { ...view, all: true })}
+        allHref={allHref}
         asOf={statsAsOfText}
         locale={locale}
         labels={sh.videos}

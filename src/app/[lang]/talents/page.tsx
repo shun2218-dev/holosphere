@@ -20,7 +20,7 @@ import {
   filterTalents,
   groupTalentsIntoSections,
 } from '@/domain/talent/talent-directory';
-import { parseTalentSearchParams, talentPath } from '@/domain/talent/talent-url';
+import { parseTalentSearchParams, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import {
   parseTalentView,
   TALENT_VIEWS,
@@ -29,10 +29,14 @@ import {
 } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 import { ActivityView } from './_views/ActivityView';
@@ -69,10 +73,13 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     activity: { title: dict.meta.analyticsTitle, description: dict.meta.analyticsDescription },
   };
 
-  return {
+  // Every view's canonical is the collection's bare URL: a view is not a page.
+  return pageMetadata({
+    locale,
+    path: '/talents',
     ...byView[view],
-    alternates: localeAlternates(locale, '/talents'),
-  };
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /**
@@ -157,6 +164,12 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
   }
   return (
     <>
+      <JsonLd
+        data={buildBreadcrumbJsonLd(getSiteUrl(), [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+        ])}
+      />
       <Backdrop art={[TALENTS_BACKDROP]} />
       <h1 className="sr-only">{dict.talents.heading}</h1>
       <Suspense fallback={<DirectoryFallback />}>

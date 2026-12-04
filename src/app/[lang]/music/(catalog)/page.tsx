@@ -37,11 +37,15 @@ import {
   songDisplayKindOf,
 } from '@/domain/video/music';
 import { musicCatalogHref, parseMusicSearchParams } from '@/domain/video/video-url';
-import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -53,13 +57,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  // Bare segment title — the layout template brands it (`Music — HoloSphere`);
-  // OG/Twitter inherit the layout's brand block + root card (see analytics/page).
-  return {
+  // Bare segment title — the layout template brands it (`Music — HoloSphere`).
+  return pageMetadata({
+    locale,
+    path: '/music',
     title: dict.meta.musicTitle,
     description: dict.meta.musicDescription,
-    alternates: localeAlternates(locale, '/music'),
-  };
+    defaultImageAlt: dict.meta.rootTitle,
+  });
 }
 
 /** Fallback dot color for a video whose host is missing from the roster. */
@@ -107,6 +112,12 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
 
   return (
     <PageContainer gap="md">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(getSiteUrl(), [
+          { name: SITE_NAME, path: `/${locale}` },
+          { name: dict.meta.musicTitle, path: `/${locale}/music` },
+        ])}
+      />
       <h1 className="sr-only">{dict.music.title}</h1>
       <Suspense
         fallback={

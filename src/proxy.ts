@@ -118,5 +118,5 @@ export const config = {
   // proxy. (See proxy.md "Negative matching".) Note this deliberately still
   // matches `/storybook/**` and the `public/storybook/**` assets it serves, so the
   // Basic Auth gate above covers them — do not add `storybook` to the exclusions.
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt).*)'],
 };

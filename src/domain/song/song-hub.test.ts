@@ -3,6 +3,7 @@ import type { Talent } from '../types';
 import { buildSongTagStoplist, type MusicVideo } from '../video/music';
 import { collectSongHub } from './song-hub';
 import { songKeyFromTag } from './song-key';
+import { groupSongs, songKeysByCoverage } from './song-tags';
 
 const makeTalent = (overrides: Partial<Talent> & Pick<Talent, 'id'>): Talent => ({
   name: overrides.id,
@@ -158,5 +159,31 @@ describe('collectSongHub', () => {
       const odd = makeVideo({ id: 'a0000001', hostId: 'pekora', participantIds: ['suisei'] });
       expect(collectSongHub([odd], STOPLIST, KEY, same)?.talentCount).toBe(2);
     });
+  });
+});
+
+describe('songKeysByCoverage', () => {
+  const videos = [
+    makeVideo({ tags: ['cover', 'フォニイ'] }),
+    makeVideo({ tags: ['cover', 'フォニイ'], hostId: 'pekora', participantIds: ['pekora'] }),
+    makeVideo({ tags: ['cover', 'アイドル'] }),
+    makeVideo({ tags: ['cover', 'ホロライブサマー'] }),
+    makeVideo({ tags: ['cover', '星街すいせい'] }),
+  ];
+  const keys = songKeysByCoverage(groupSongs(videos, STOPLIST, same));
+
+  it('lists each song once, most covered first, and no stoplisted tag', () => {
+    expect(keys).toEqual([KEY, songKeyFromTag('アイドル')]);
+  });
+
+  it('lists only keys whose song page exists', () => {
+    for (const key of keys) expect(collectSongHub(videos, STOPLIST, key, same)).not.toBeNull();
+  });
+
+  it('drops a song as soon as its last video loses the tag', () => {
+    const untagged = videos.map((video) =>
+      video.tags.includes('アイドル') ? { ...video, tags: ['cover'] } : video,
+    );
+    expect(songKeysByCoverage(groupSongs(untagged, STOPLIST, same))).toEqual([KEY]);
   });
 });

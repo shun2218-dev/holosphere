@@ -290,7 +290,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
-      '星街すいせいとさくらみこ',
+      '星街すいせい と さくらみこ',
     );
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画338回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
@@ -672,7 +672,7 @@ export const FromThePartnersPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'さくらみこと星街すいせい',
+      'さくらみこ と 星街すいせい',
     );
     await expect(canvas.getByTestId('pair-back')).toHaveAttribute('href', '/ja/talents/miko');
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
@@ -726,7 +726,7 @@ export const English: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Hoshimachi SuiseiandSakura Miko',
+      'Hoshimachi Suisei and Sakura Miko',
     );
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together338');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
