@@ -25,9 +25,6 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **Full-name talent addresses redirect** (#425). `/talents/usada-pekora` (and its
   `/music` and `/with/…` pages) answers with a 308 to `/talents/pekora`, for the 16
   talents whose id is short, from a hand-checked map in `next.config.ts`.
-- **AI crawlers get the page's tags in the first response** (#441). GPTBot,
-  ClaudeBot, PerplexityBot and the other AI crawlers are added to Next's list of bots
-  that can't read streamed metadata, next to the search engines' bots.
 
 ### Changed
 
