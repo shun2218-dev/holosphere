@@ -1,171 +1,194 @@
 import { ImageResponse } from 'next/og';
 
-import { loadOgFonts, OG_FONT_FAMILY } from './fonts';
+import {
+  BRAND_NAVY,
+  MARK_BAR_RADIUS,
+  MARK_BAR_WIDTH,
+  MARK_BARS,
+  MARK_COLOR,
+  MARK_VIEWBOX,
+} from '@/brand/mark';
+import type { Locale } from '@/i18n/config';
+
+import { loadGoogleFont } from './fonts';
 
 /**
- * The root site share card (1200×630) rendered by `next/og` (Satori → PNG) — the
- * default Open Graph / Twitter image for every route that doesn't supply its own
- * (the talent pages override it with their per-milestone card). Shared by
- * `src/app/opengraph-image.tsx` and `src/app/twitter-image.tsx` so the two stay
- * identical.
+ * The site's default share card (1200×630), drawn by `next/og` (Satori → PNG) for
+ * every page that has no card of its own (#439). Shared by
+ * `src/app/[lang]/opengraph-image.tsx` and `twitter-image.tsx`, so the two stay the
+ * same; each locale gets its own words.
  *
- * Robustness mirrors the milestone card: no `runtime` segment config (banned
- * under Cache Components — `next/og` runs fine on Node) and the font load
- * degrades to the built-in face on failure. Satori supports only flexbox + a CSS
- * subset (no `grid`), so every multi-child container sets `display: 'flex'`.
+ * Layout from the approved board (LG-2): the lockup top left, a two-line headline,
+ * what the site has, the unofficial-fan-site line at the bottom, and the mark at
+ * 620px bleeding off the right edge. Set in IBM Plex Sans JP, the site's face,
+ * Light for the headline and "Holo", Medium for "Sphere".
+ *
+ * No `runtime` segment config (banned under Cache Components; `next/og` runs fine
+ * on Node). If the font can't be fetched, Satori falls back to its built-in Latin
+ * face rather than failing. Satori supports only flexbox and a CSS subset, so every
+ * container with several children sets `display: 'flex'`.
  */
 
 export const ROOT_OG_SIZE = { width: 1200, height: 630 } as const;
-export const ROOT_OG_ALT = 'HoloSphere — Hololive fandom data, visualized';
+export const ROOT_OG_ALT =
+  'HoloSphere — an unofficial fan site for Hololive talents’ songs and stats';
 export const ROOT_OG_CONTENT_TYPE = 'image/png';
 
-const HEADLINE = 'Hololive fandom data, visualized';
-const TAGLINE = 'Collaboration network · Stream activity · Talent analytics';
-const HOST = 'holosphere';
-const ACCENT = '#8fe3ff';
+const CARD_FONT = 'IBM Plex Sans JP';
+const INK = '#e8eefc';
+const SUB = '#c3cfe8';
+const FOOT = '#9fb0d0';
 
-/** The orbit mark — the logo's sphere + tilted ring, composed from CSS boxes. */
-function OrbitMark() {
+/** The card's words. Not in the dictionaries: they are part of the picture. */
+export const ROOT_CARD_COPY: Record<
+  Locale,
+  { headline: [string, string]; sub: string; foot: string }
+> = {
+  ja: {
+    headline: ['タレントの歌と数字を、', 'ひとつの場所で。'],
+    sub: '楽曲・再生数の伸び・コラボ・記念日',
+    foot: 'ファンが作る非公式のサイト',
+  },
+  en: {
+    headline: ['Talents’ songs and stats,', 'all in one place.'],
+    sub: 'Songs · View growth · Collabs · Anniversaries',
+    foot: 'An unofficial site made by fans',
+  },
+};
+
+const HOST = 'holosphere';
+
+/** The mark as an SVG Satori can draw, `size` px square. */
+function Mark({ size }: { size: number }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        position: 'relative',
-        width: 56,
-        height: 56,
-        marginRight: 22,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${MARK_VIEWBOX} ${MARK_VIEWBOX}`}
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
     >
-      {/* Tilted orbit ring (drawn first → sits behind the sphere). */}
+      {MARK_BARS.map((bar) => (
+        <rect
+          key={bar.x}
+          x={bar.x}
+          y={bar.y}
+          width={MARK_BAR_WIDTH}
+          height={bar.height}
+          rx={MARK_BAR_RADIUS}
+          fill={MARK_COLOR}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** The lockup at 48px: on the 319 × 64 lockup grid the text starts at x = 82. */
+function Lockup() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      <Mark size={48} />
       <div
         style={{
-          position: 'absolute',
-          width: 56,
-          height: 22,
-          borderRadius: '50%',
-          border: `3px solid ${ACCENT}`,
-          transform: 'rotate(-20deg)',
           display: 'flex',
+          marginLeft: 13.5,
+          fontSize: 31.5,
+          lineHeight: 1,
+          color: INK,
         }}
-      />
-      {/* The sphere. */}
-      <div
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: '50%',
-          backgroundImage: 'linear-gradient(135deg, #f5d0fe, #c026d3)',
-          display: 'flex',
-        }}
-      />
+      >
+        <span style={{ fontWeight: 300 }}>Holo</span>
+        <span style={{ fontWeight: 500 }}>Sphere</span>
+      </div>
     </div>
   );
 }
 
-function RootCard() {
+function RootCard({ locale }: { locale: Locale }) {
+  const copy = ROOT_CARD_COPY[locale];
   return (
     <div
       style={{
         width: '100%',
         height: '100%',
         display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        padding: '70px 80px',
-        color: '#ffffff',
-        fontFamily: `"${OG_FONT_FAMILY}"`,
-        backgroundColor: '#0b1226',
-        backgroundImage: 'linear-gradient(135deg, #0b1226 0%, #102042 100%)',
         position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: BRAND_NAVY,
+        color: INK,
+        fontFamily: `"${CARD_FONT}"`,
       }}
     >
-      {/* Top accent bar — in the site accent. */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 10,
-          backgroundColor: ACCENT,
-          display: 'flex',
-        }}
-      />
+      <div style={{ position: 'absolute', right: -90, top: 30, display: 'flex' }}>
+        <Mark size={620} />
+      </div>
 
-      {/* Decorative concentric orbit rings, bleeding off the bottom-right corner. */}
-      <div
-        style={{
-          position: 'absolute',
-          right: -170,
-          bottom: -210,
-          width: 640,
-          height: 640,
-          borderRadius: '50%',
-          border: '2px solid rgba(232,121,249,0.22)',
-          display: 'flex',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          right: -70,
-          bottom: -120,
-          width: 430,
-          height: 430,
-          borderRadius: '50%',
-          border: '2px solid rgba(232,121,249,0.14)',
-          display: 'flex',
-        }}
-      />
+      <div style={{ position: 'absolute', left: 72, top: 64, display: 'flex' }}>
+        <Lockup />
+      </div>
 
-      {/* Header: mark + two-tone wordmark. */}
-      <div style={{ display: 'flex', alignItems: 'center' }}>
-        <OrbitMark />
+      <div
+        style={{
+          position: 'absolute',
+          left: 72,
+          top: 200,
+          width: 760,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
-            fontSize: 48,
-            fontWeight: 700,
-            letterSpacing: -1,
+            flexDirection: 'column',
+            fontSize: 56,
+            fontWeight: 300,
+            lineHeight: 1.3,
+            letterSpacing: -1.12,
           }}
         >
-          <span style={{ color: '#ffffff' }}>Holo</span>
-          <span style={{ color: ACCENT }}>Sphere</span>
+          <span>{copy.headline[0]}</span>
+          <span>{copy.headline[1]}</span>
+        </div>
+        <div style={{ display: 'flex', marginTop: 24, fontSize: 22, fontWeight: 400, color: SUB }}>
+          {copy.sub}
         </div>
       </div>
 
-      {/* Body: the headline. */}
-      <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 900 }}>
-        <div style={{ display: 'flex', fontSize: 74, fontWeight: 700, lineHeight: 1.08 }}>
-          {HEADLINE}
-        </div>
-      </div>
-
-      {/* Footer: tagline + host. */}
       <div
         style={{
+          position: 'absolute',
+          left: 72,
+          bottom: 48,
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: 26,
-          color: 'rgba(255,255,255,0.5)',
+          fontSize: 16,
+          fontWeight: 400,
+          color: FOOT,
         }}
       >
-        <div style={{ display: 'flex' }}>{TAGLINE}</div>
-        <div style={{ display: 'flex' }}>{HOST}</div>
+        <span>{copy.foot}</span>
+        <span style={{ marginLeft: 16 }}>{HOST}</span>
       </div>
     </div>
   );
 }
 
-/** Render the root share card; reused by both the OG and Twitter image routes. */
-export async function renderRootOgImage(): Promise<ImageResponse> {
-  // Subset the font to exactly the glyphs this card draws → a tiny payload.
-  const text = `HoloSphere ${HEADLINE} ${TAGLINE} ${HOST}`;
-  const fonts = await loadOgFonts(text);
+/** Every character the card draws in `locale`, for subsetting the font. */
+export function rootCardText(locale: Locale): string {
+  const copy = ROOT_CARD_COPY[locale];
+  return ['HoloSphere', ...copy.headline, copy.sub, copy.foot, HOST].join(' ');
+}
 
-  return new ImageResponse(<RootCard />, { ...ROOT_OG_SIZE, fonts });
+/** Render the default share card for `locale`; used by the OG and Twitter image routes. */
+export async function renderRootOgImage(locale: Locale): Promise<ImageResponse> {
+  const text = rootCardText(locale);
+  const loaded = await Promise.all(
+    ([300, 400, 500] as const).map((weight) => loadGoogleFont(weight, text, CARD_FONT)),
+  );
+  const fonts = loaded.filter((font) => font !== null);
+
+  return new ImageResponse(<RootCard locale={locale} />, {
+    ...ROOT_OG_SIZE,
+    fonts: fonts.length > 0 ? fonts : undefined,
+  });
 }
