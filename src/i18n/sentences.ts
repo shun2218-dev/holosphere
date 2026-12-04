@@ -22,10 +22,12 @@ export function joinSentences(
  *   1. What the first sentence ends with: a letter of either case, a digit, or a
  *      closing symbol ("wrong.", "2026.", "0%.", "(estimated).", "JP.").
  *   2. The full stop, question or exclamation mark, and maybe a closing quote.
- *   3. The next sentence: a capital that starts a word ("See", or "A" before a
- *      space), or a number before a word ("12 videos").
+ *   3. The next sentence: a capital that starts a word ("See", "A stream", or an
+ *      all-caps word: "JP Gen 0", "FLOW GLOW"), or a number before a word
+ *      ("12 videos", "1,101 streams"). A capital with a "." straight after it is an
+ *      initial, not a sentence ("U.S.A.").
  */
-const JOINED = /([\p{L}\d%)\]”"’])([.!?])([”"’)]?)(\p{Lu}(?=\p{Ll}|\s|$)|\d+(?=\s+\p{L}))/gu;
+const JOINED = /([\p{L}\d%)\]”"’])([.!?])([”"’)]?)(\p{Lu}(?!\.)|\d[\d,]*(?=\s+\p{L}))/gu;
 
 /** Abbreviations that a capital can follow straight away: "feat.Suisei", "vs.Pekora". */
 const BEFORE_A_NAME = new Set(['feat', 'ft', 'vs']);
@@ -44,10 +46,12 @@ const BEFORE_A_NUMBER = new Set([
 ]);
 
 /**
- * Domain names and web addresses, in any case ("www.YouTube.com",
- * "HoloSphere.app/en"). Their dots aren't sentence ends, so they are taken out first.
+ * Domain names and web addresses ("www.YouTube.com", "HoloSphere.app/En"). Their
+ * dots aren't sentence ends, so they are taken out first. The name may have
+ * capitals, but the top-level domain must be lowercase: "wrong.Me too",
+ * "wrong.Info is" and "JP.ID Gen 3" are sentences, not addresses.
  */
-const DOMAIN = /\S*\b[\p{L}\d-]+\.(?:com|net|org|jp|io|app|dev|tv|co|me|gg|ai|info|id|xyz)\b\S*/giu;
+const DOMAIN = /\S*\b[\p{L}\d-]+\.(?:com|net|org|jp|io|app|dev|tv|co|me|gg|ai|info|id|xyz)\b\S*/gu;
 
 /**
  * The places in `text` where one sentence runs straight into the next, as in
@@ -85,15 +89,15 @@ export type JoinedSentencesParameter =
 
 /**
  * The run-together sentences a story should fail on: none when the story turns the
- * check off with `joinedSentences: false`, and never the ones it allows.
+ * check off with `joinedSentences: false`, and never the ones it allows. An allowed
+ * join must be written exactly as the failure prints it ("New.S"); empty strings
+ * are ignored.
  */
 export function storyJoinedSentences(
   visibleText: string,
   parameter: JoinedSentencesParameter,
 ): string[] {
   if (parameter === false) return [];
-  const allowed = parameter?.allow ?? [];
-  return findJoinedSentences(visibleText).filter(
-    (joined) => !allowed.some((allow) => joined.includes(allow) || allow.includes(joined)),
-  );
+  const allowed = (parameter?.allow ?? []).filter((allow) => allow !== '');
+  return findJoinedSentences(visibleText).filter((joined) => !allowed.includes(joined));
 }

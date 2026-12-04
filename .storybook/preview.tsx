@@ -38,7 +38,7 @@ const preview: Preview = {
    *
    * A story can turn it off with `parameters: { joinedSentences: false }`, or
    * allow joins that are right (a video title as it was posted) with
-   * `parameters: { joinedSentences: { allow: ['New.Song'] } }`. "feat.", "ft.",
+   * `parameters: { joinedSentences: { allow: ['New.S'] } }`, written as the failure prints it. "feat.", "ft.",
    * "vs." and domain names always pass (`findJoinedSentences`).
    */
   afterEach: ({ canvasElement, parameters }) => {

@@ -62,6 +62,11 @@ describe('findJoinedSentences', () => {
     ['a one-letter word', 'so it can be wrong.A stream counts', 'wrong.A'],
     ['"I"', 'It can be wrong.I think so', 'wrong.I'],
     ['a number', 'so it can be wrong.12 videos are left out', 'wrong.12'],
+    ['a number with a thousands separator', 'so it can be wrong.1,101 streams', 'wrong.1,101'],
+    ['an all-caps branch', 'so it can be wrong.JP Gen 0 is first', 'wrong.J'],
+    ['an all-caps unit', 'so it can be wrong.EN Justice debuted', 'wrong.E'],
+    ['an all-caps name', 'so it can be wrong.FLOW GLOW is part of JP', 'wrong.F'],
+    ['a branch after a branch', 'ReGLOSS is part of JP.ID Gen 3 is not', 'JP.I'],
   ])('finds one when the next sentence starts with %s (#431)', (_, text, joined) => {
     expect(findJoinedSentences(text)).toEqual([joined]);
   });
@@ -78,6 +83,7 @@ describe('findJoinedSentences', () => {
     ['"e.g." and "U.S.A."', 'e.g. this one, made in the U.S.A. last year'],
     ['lowercase URLs', 'see https://holosphere-eta.vercel.app/en/talents.json or youtube.com'],
     ['domain names in any case', 'on www.YouTube.com and HoloSphere.app/En'],
+    ['initials before a name', 'the U.S.A. and the U.K. Next time'],
     [
       '"feat.", "ft." and "vs." before a name',
       'Song feat.Suisei, ft.Mumei, Pekora vs.Miko, Feat.Ina',
@@ -85,6 +91,16 @@ describe('findJoinedSentences', () => {
     ['names with dots in them', 'holoX, La+ Darknesss'],
   ])('lets %s through', (_, text) => {
     expect(findJoinedSentences(text)).toEqual([]);
+  });
+
+  it.each([
+    ['wrong.Me too', 'wrong.M'],
+    ['wrong.Co-streams count', 'wrong.C'],
+    ['wrong.Info is here', 'wrong.I'],
+    ['wrong.App users', 'wrong.A'],
+    ['wrong.Jp fans', 'wrong.J'],
+  ])('finds "%s": a capitalised top-level domain starts a sentence', (text, joined) => {
+    expect(findJoinedSentences(text)).toEqual([joined]);
   });
 });
 
@@ -101,7 +117,16 @@ describe('storyJoinedSentences', () => {
   });
 
   it('lets a story allow the joins that are right, such as a posted title', () => {
-    expect(storyJoinedSentences(text, { allow: ['New.Song'] })).toEqual(['wrong.V']);
+    expect(storyJoinedSentences(text, { allow: ['New.S'] })).toEqual(['wrong.V']);
+  });
+
+  it('allows whole joins only, as the failure prints them', () => {
+    expect(storyJoinedSentences(text, { allow: ['New.Song'] })).toEqual(['wrong.V', 'New.S']);
+    expect(storyJoinedSentences(text, { allow: ['New'] })).toEqual(['wrong.V', 'New.S']);
+  });
+
+  it('ignores an empty allowed join', () => {
+    expect(storyJoinedSentences(text, { allow: [''] })).toEqual(['wrong.V', 'New.S']);
   });
 });
 

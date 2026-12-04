@@ -131,7 +131,9 @@ export function BranchMatrix({
           </span>
           {after}
           {/* The other pairs are in the table right below; a phone skips them here. */}
-          <span className="hidden md:inline">{restText}</span>
+          <span className="hidden md:inline">
+            {restText ? sentenceGap(locale) + restText : null}
+          </span>
         </p>
       ) : null}
 
