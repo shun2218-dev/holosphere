@@ -3,13 +3,8 @@ import { renderToReadableStream } from 'react-dom/server.edge';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
-import { buildPairSummary } from '@/domain/talent/pair-summary';
-import {
-  type PairHost,
-  type PairStreamFact,
-  pairHostOf,
-  type TalentPair,
-} from '@/domain/talent/talent-pair';
+import { buildPairData } from '@/domain/talent/pair-summary';
+import type { PairStreamFact, TalentPair } from '@/domain/talent/talent-pair';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { Talent } from '@/domain/types';
 
@@ -31,30 +26,15 @@ const data = vi.hoisted(() => ({
   facts: [] as PairStreamFact[],
   talents: null as Talent[] | null,
 }));
-const reads = vi.hoisted(() => [] as [string, string, string | null, number][]);
+const reads = vi.hoisted(() => [] as [string, string][]);
 
-// A small stand-in for the database read, built from the same domain functions.
+// A small stand-in for the database read, built from the same domain function.
 vi.mock('@/db/queries', () => ({
   getTalents: async () => data.talents ?? TALENTS,
   getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
-  getTalentPairStreams: async (pair: TalentPair, host: PairHost | null, page: number) => {
-    reads.push([pair.first, pair.second, host, page]);
-    const filtered = data.facts.filter(
-      (fact) => host === null || pairHostOf(fact.hostId, pair) === host,
-    );
-    return {
-      summary: buildPairSummary(data.facts, pair),
-      filteredCount: filtered.length,
-      page: 1,
-      totalPages: 1,
-      rows: filtered.map((fact) => ({
-        id: fact.id,
-        title: `title ${fact.id}`,
-        startedAt: fact.startedAt,
-        durationMin: 60,
-        host: pairHostOf(fact.hostId, pair),
-      })),
-    };
+  getTalentPairData: async (pair: TalentPair) => {
+    reads.push([pair.first, pair.second]);
+    return buildPairData(data.facts, pair);
   },
 }));
 
@@ -64,6 +44,21 @@ afterEach(() => {
   reads.length = 0;
   vi.clearAllMocks();
 });
+
+const fact = (
+  id: string,
+  hostId: string,
+  startedAt: string,
+  views: number | null = null,
+): PairStreamFact => ({ id, hostId, startedAt, durationMin: 60, tags: [], title: '', views });
+
+/** Four collabs a day or more apart: not a small pair, so it sorts and filters. */
+const FOUR = [
+  fact('v1', 'miko', '2026-09-02T12:00:00Z', 10),
+  fact('v2', 'hoshimachi-suisei', '2025-01-03T12:00:00Z', 500),
+  fact('v3', 'miko', '2024-05-03T12:00:00Z', 30),
+  fact('v4', 'towa', '2023-05-03T12:00:00Z', 20),
+];
 
 const htmlOf = async (
   lang: string,
@@ -88,56 +83,33 @@ const htmlOf = async (
   return { html, errors };
 };
 
-it('shows both names, the count and the streams', async () => {
+it('shows both names, the count and the collabs, as the plain list for two', async () => {
   data.facts = [
-    {
-      id: 'v1',
-      hostId: 'miko',
-      startedAt: '2026-09-02T12:00:00Z',
-      durationMin: 60,
-      tags: [],
-      title: '',
-    },
-    {
-      id: 'v2',
-      hostId: 'fubuki',
-      startedAt: '2025-01-03T12:00:00Z',
-      durationMin: 60,
-      tags: [],
-      title: '',
-    },
+    fact('v1', 'miko', '2026-09-02T12:00:00Z'),
+    fact('v2', 'fubuki', '2025-01-03T12:00:00Z'),
   ];
-  const { html, errors } = await htmlOf('ja', 'hoshimachi-suisei', 'miko');
+  const { html, errors } = await htmlOf('ja', 'hoshimachi-suisei', 'miko', { sort: 'oldest' });
   expect(errors).toEqual([]);
   expect(html).toContain('星街すいせい');
   expect(html).toContain('さくらみこ');
   expect(html).toMatch(/一緒に出た企画<span[^>]*>2<\/span>回/);
-  expect(html).toContain('data-testid="pair-row-v1"');
   expect(html).toContain('さくらみこの配信');
+  // Someone else's channel, by name (HP-small-sp).
+  expect(html).toContain('白上フブキの配信');
+  // Small: newest first whatever the URL asks, no sort or filter.
+  expect(html.indexOf('data-testid="pair-row-v1"')).toBeLessThan(
+    html.indexOf('data-testid="pair-row-v2"'),
+  );
+  expect(html).not.toContain('data-testid="pair-sort"');
+  expect(html).not.toContain('data-testid="pair-filter"');
+  expect(html).toContain('data-testid="pair-first-day"');
   // Both talents' page colours make the background.
   expect(html).toContain('linear-gradient(135deg in oklab');
-  expect(reads).toEqual([['hoshimachi-suisei', 'miko', null, 1]]);
+  expect(reads).toEqual([['hoshimachi-suisei', 'miko']]);
 });
 
-it('shows the other order as it is: the first id first, with the same streams', async () => {
-  data.facts = [
-    {
-      id: 'v1',
-      hostId: 'miko',
-      startedAt: '2026-09-02T12:00:00Z',
-      durationMin: 60,
-      tags: [],
-      title: '',
-    },
-    {
-      id: 'v2',
-      hostId: 'hoshimachi-suisei',
-      startedAt: '2025-01-03T12:00:00Z',
-      durationMin: 60,
-      tags: [],
-      title: '',
-    },
-  ];
+it('shows the other order as it is: the first id first, with the same collabs', async () => {
+  data.facts = FOUR;
   const { html, errors } = await htmlOf('ja', 'miko', 'hoshimachi-suisei', { host: 'miko' });
   expect(errors).toEqual([]);
   expect(navigation.permanentRedirect).not.toHaveBeenCalled();
@@ -149,8 +121,24 @@ it('shows the other order as it is: the first id first, with the same streams', 
   expect(html).toContain('href="/ja/talents/miko/with/hoshimachi-suisei?host=hoshimachi-suisei"');
   // `?host=miko` is the first person's own streams.
   expect(html).toContain('data-testid="pair-row-v1"');
+  expect(html).toContain('data-testid="pair-row-v3"');
   expect(html).not.toContain('data-testid="pair-row-v2"');
-  expect(reads).toEqual([['miko', 'hoshimachi-suisei', 'first', 1]]);
+  expect(reads).toEqual([['miko', 'hoshimachi-suisei']]);
+});
+
+it('sorts by the URL, and keeps the sort in the filter links', async () => {
+  data.facts = FOUR;
+  const { html } = await htmlOf('ja', 'hoshimachi-suisei', 'miko', { sort: 'views' });
+  const order = ['v2', 'v3', 'v4', 'v1'].map((id) => html.indexOf(`data-testid="pair-row-${id}"`));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(html).toContain('href="/ja/talents/hoshimachi-suisei/with/miko?host=miko&amp;sort=views"');
+  expect(html).toMatch(/aria-current="page"[^>]*data-testid="pair-sort-views"/);
+  // The most watched, and someone else's channel in their name and colour.
+  expect(html).toContain('data-testid="pair-most-watched"');
+  const towa = TALENTS.find((talent) => talent.id === 'towa');
+  expect(html).toMatch(
+    new RegExp(`style="color:${talentNameColor(towa?.color ?? '')}"[^>]*>常闇トワの配信`),
+  );
 });
 
 it('names the code-unit order as the canonical URL, from either order', async () => {
@@ -203,7 +191,7 @@ it('says so, with both pages, when the two were never in a stream together', asy
   expect(html).toContain('取り込んだ動画には、2人が一緒に出た動画はありません');
   // Only as far as the import goes, and it says how far that is.
   expect(html).toMatch(
-    /data-testid="pair-empty-imported"[^>]*>動画は2026年10月25日まで取り込み済みです。/,
+    /data-testid="pair-empty-imported"[^>]*>動画は2026年10月25日まで取り込み済み。/,
   );
   expect(html).toContain('href="/ja/talents/miko"');
   expect(html).not.toContain('data-testid="pair-count"');
@@ -225,23 +213,13 @@ it("colours each name on its own when one colour can't be used, never with the r
   expect(html).not.toContain('pink');
 });
 
-it('shows every stream when the filter asked for has none', async () => {
-  data.facts = [
-    {
-      id: 'v1',
-      hostId: 'miko',
-      startedAt: '2026-09-02T12:00:00Z',
-      durationMin: 60,
-      tags: [],
-      title: '',
-    },
-  ];
+it('shows every collab when the filter asked for has none', async () => {
+  data.facts = FOUR.map((one) => ({ ...one, hostId: 'miko' }));
   const { html } = await htmlOf('en', 'hoshimachi-suisei', 'miko', { host: 'others' });
-  expect(reads).toEqual([
-    ['hoshimachi-suisei', 'miko', 'others', 1],
-    ['hoshimachi-suisei', 'miko', null, 1],
-  ]);
-  expect(html).toContain('data-testid="pair-row-v1"');
+  expect(reads).toEqual([['hoshimachi-suisei', 'miko']]);
+  for (const id of ['v1', 'v2', 'v3', 'v4']) {
+    expect(html).toContain(`data-testid="pair-row-${id}"`);
+  }
   expect(html).toMatch(
     /data-testid="pair-filter-all"[^>]*aria-current="page"|aria-current="page"[^>]*data-testid="pair-filter-all"/,
   );

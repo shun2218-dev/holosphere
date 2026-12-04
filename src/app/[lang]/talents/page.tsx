@@ -144,7 +144,9 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
   // Full width, like the roster: it places its own glow, which must not be inside a
   // positioned box.
   if (view === 'collab') {
-    return <CollabView locale={locale} talent={sp.talent} query={sp.q} all={sp.all} />;
+    return (
+      <CollabView locale={locale} talent={sp.talent} query={sp.q} all={sp.all} from={sp.from} />
+    );
   }
   if (view !== 'roster') {
     return (

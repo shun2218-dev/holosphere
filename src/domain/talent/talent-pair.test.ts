@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Stream, Talent } from '../types';
-import { buildPairSummary } from './pair-summary';
+import { buildPairData, buildPairSummary } from './pair-summary';
 import {
   canonicalPair,
+  firstSessionRow,
+  isSmallPair,
+  mainVideo,
   mirrorPairHost,
   mirrorPairSummary,
+  mostWatchedVideo,
   PAIR_PAGE_SIZE,
+  PAIR_SORTS,
+  type PairSort,
   type PairStreamFact,
+  type PairVideo,
   pairHostOf,
   pairPageCount,
   parsePairSearchParams,
+  selectPairPage,
+  sessionRow,
   sharesStream,
 } from './talent-pair';
 import { buildTalentProfile } from './talent-profile';
@@ -291,11 +300,124 @@ describe('the URL state', () => {
     );
   });
 
+  it('reads the sort as oldest or views, anything else newest first', () => {
+    expect(parsePairSearchParams({ sort: 'oldest' }, pair).sort).toBe('oldest');
+    expect(parsePairSearchParams({ sort: 'views' }, pair).sort).toBe('views');
+    for (const sort of ['newest', 'x', undefined]) {
+      expect(parsePairSearchParams({ sort }, pair).sort).toBe('newest');
+    }
+  });
+
+  it('reads every Short only from shorts=all', () => {
+    expect(parsePairSearchParams({ shorts: 'all' }, pair).allShorts).toBe(true);
+    expect(parsePairSearchParams({ shorts: '1' }, pair).allShorts).toBe(false);
+    expect(parsePairSearchParams({}, pair).allShorts).toBe(false);
+  });
+
+  it('leaves the default sort out of the URL', () => {
+    expect(talentPairHref('ja', pair, { sort: 'newest' })).toBe('/ja/talents/miko/with/suisei');
+    expect(talentPairHref('ja', pair, { host: 'first', sort: 'oldest' })).toBe(
+      '/ja/talents/miko/with/suisei?host=miko&sort=oldest',
+    );
+  });
+
   it('reads back what it writes', () => {
     for (const host of [null, 'first', 'second', 'others'] as const) {
-      const href = talentPairHref('ja', pair, { host, page: 4 });
-      const params = Object.fromEntries(new URL(href, 'http://x').searchParams);
-      expect(parsePairSearchParams(params, pair)).toEqual({ host, page: 4 });
+      for (const sort of PAIR_SORTS) {
+        for (const allShorts of [false, true]) {
+          const href = talentPairHref('ja', pair, { host, sort, page: 4, allShorts });
+          const params = Object.fromEntries(new URL(href, 'http://x').searchParams);
+          expect(parsePairSearchParams(params, pair)).toEqual({ host, sort, page: 4, allShorts });
+        }
+      }
     }
+  });
+});
+
+describe('the sessions (#430)', () => {
+  const video = (
+    id: string,
+    hostId: string,
+    startedAt: string,
+    views: number | null = null,
+  ): PairVideo => ({ id, hostId, startedAt, title: id, durationMin: 60, views });
+
+  // Pair: miko first, suisei second.
+  const both = [
+    video('both-f', 'fubuki', '2024-01-01T11:55:00Z', 50),
+    video('both-s', 'suisei', '2024-01-01T12:00:00Z', 900),
+    video('both-m', 'miko', '2024-01-01T12:01:00Z', 100),
+  ];
+  const suiseiOnly = [video('s-only', 'suisei', '2025-01-01T12:00:00Z', 300)];
+  const others = [video('o-only', 'fubuki', '2023-01-01T12:00:00Z')];
+  const sessions = [others, both, suiseiOnly];
+
+  it("shows the first one's video, then the second one's, then the earliest", () => {
+    expect(mainVideo(both, pair).id).toBe('both-m');
+    expect(mainVideo(both, { first: 'suisei', second: 'miko' }).id).toBe('both-s');
+    expect(mainVideo(both, { first: 'pekora', second: 'suisei' }).id).toBe('both-s');
+    expect(mainVideo(both, { first: 'pekora', second: 'korone' }).id).toBe('both-f');
+    // Under a filter, that channel's.
+    expect(mainVideo(both, pair, 'others').id).toBe('both-f');
+    expect(sessionRow(both, pair).others.map((v) => v.id)).toEqual(['both-f', 'both-s']);
+  });
+
+  it('puts a session with both channels under both filters', () => {
+    const page = (host: 'first' | 'second' | 'others' | null) =>
+      selectPairPage(sessions, pair, { host, sort: 'newest', page: 1 });
+    expect(page(null).filteredCount).toBe(3);
+    expect(page('first').rows.map((r) => r.video.id)).toEqual(['both-m']);
+    expect(page('second').rows.map((r) => r.video.id)).toEqual(['s-only', 'both-s']);
+    expect(page('others').rows.map((r) => r.video.id)).toEqual(['both-f', 'o-only']);
+    // The filters add up to more than every session.
+    const summary = buildPairData(
+      sessions.flat().map((v) => ({ ...v, tags: [] })),
+      pair,
+    ).summary;
+    expect(summary.byHost).toEqual({ first: 1, second: 2, others: 2 });
+    expect(summary.total).toBe(3);
+  });
+
+  it("sorts newest, oldest, or by the row's own video's views with unknown last", () => {
+    const order = (sort: PairSort) =>
+      selectPairPage(sessions, pair, { host: null, sort, page: 1 }).rows.map((r) => r.video.id);
+    expect(order('newest')).toEqual(['s-only', 'both-m', 'o-only']);
+    expect(order('oldest')).toEqual(['o-only', 'both-m', 's-only']);
+    // both-s has 900 views, but the row shows Miko's video, 100.
+    expect(order('views')).toEqual(['s-only', 'both-m', 'o-only']);
+  });
+
+  it('pages by 30 sessions and clamps the page', () => {
+    const many = Array.from({ length: 65 }, (_, i) => [
+      video(`v${i}`, 'miko', new Date(Date.UTC(2024, 0, 1 + i)).toISOString()),
+    ]);
+    const last = selectPairPage(many, pair, { host: null, sort: 'oldest', page: 9 });
+    expect(last).toMatchObject({ filteredCount: 65, page: 3, totalPages: 3 });
+    expect(last.rows.map((r) => r.video.id)).toEqual(['v60', 'v61', 'v62', 'v63', 'v64']);
+  });
+
+  it('finds the first session and the most watched video', () => {
+    expect(firstSessionRow(sessions, pair)?.video.id).toBe('o-only');
+    expect(firstSessionRow([], pair)).toBeNull();
+    expect(mostWatchedVideo(sessions)?.id).toBe('both-s');
+    expect(mostWatchedVideo([others])).toBeNull();
+  });
+
+  it('keeps the Shorts apart, newest first', () => {
+    const data = buildPairData(
+      [
+        { ...video('live', 'miko', '2024-01-01T12:00:00Z'), tags: [] },
+        { ...video('old-short', 'miko', '2024-02-01T12:00:00Z'), durationMin: 1, tags: [] },
+        { ...video('new-short', 'suisei', '2024-03-01T12:00:00Z'), durationMin: 1, tags: [] },
+      ],
+      pair,
+    );
+    expect(data.sessions.map((s) => s.map((v) => v.id))).toEqual([['live']]);
+    expect(data.shorts.map((v) => v.id)).toEqual(['new-short', 'old-short']);
+  });
+
+  it('is small with three sessions or fewer', () => {
+    expect(isSmallPair({ total: 3 })).toBe(true);
+    expect(isSmallPair({ total: 4 })).toBe(false);
   });
 });

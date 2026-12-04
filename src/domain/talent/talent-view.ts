@@ -34,8 +34,11 @@ export function talentViewHref(lang: string, view: TalentView): string {
 
 /**
  * The collab view with one talent in the middle of its map (#418): `?talent=` is
- * the only state, so the link can be shared.
+ * the state, so the link can be shared. `from` is who was in the middle before, when
+ * a partner on the map was chosen (#430): the view then offers the two's page and the
+ * way back to them. Left out, it is only the map.
  */
-export function talentCollabHref(lang: string, talentId: string): string {
-  return `${talentViewHref(lang, 'collab')}&talent=${encodeURIComponent(talentId)}`;
+export function talentCollabHref(lang: string, talentId: string, from?: string): string {
+  const base = `${talentViewHref(lang, 'collab')}&talent=${encodeURIComponent(talentId)}`;
+  return from && from !== talentId ? `${base}&from=${encodeURIComponent(from)}` : base;
 }

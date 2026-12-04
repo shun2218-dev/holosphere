@@ -67,15 +67,87 @@ export const Populated: Story = {
     };
     await expect(distance('miko')).toBeLessThan(distance('nekomata-okayu'));
     await labelsClear(canvasElement);
-    // A partner on the map puts them in the middle; a row goes to their page.
+    // A partner on the map puts them in the middle; a row's name goes to their page;
+    // every count goes to the two's page (HPL-pc).
     await expect(canvas.getByTestId('collab-ego-partner-miko')).toHaveAttribute(
       'href',
-      '/ja/talents?view=collab&talent=miko',
+      '/ja/talents?view=collab&talent=miko&from=hoshimachi-suisei',
     );
     await expect(canvas.getByTestId('collab-ego-row-miko')).toHaveAttribute(
       'href',
       '/ja/talents/miko',
     );
+    for (const id of ['collab-ego-pair-miko', 'collab-ego-row-pair-miko']) {
+      const count = canvas.getByTestId(id);
+      await expect(count).toBeVisible();
+      await expect(count).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
+    }
+    await expect(canvas.getByTestId('collab-ego-pair-miko')).toHaveTextContent('641回›');
+    await fitsTheScreen();
+  },
+};
+
+const suisei = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei');
+const FROM_SUISEI = {
+  ...egoFixture(TALENTS, 'miko', [
+    ['fubuki', 376],
+    ['hoshimachi-suisei', 361],
+    ['oozora-subaru', 240],
+    ['mio', 220],
+    ['towa', 200],
+    ['noel', 180],
+    ['watame', 150],
+    ['omaru-polka', 120],
+  ]),
+  from: {
+    person: {
+      id: 'hoshimachi-suisei',
+      name: '星街すいせい',
+      color: suisei?.color ?? '#50E5F9',
+      picture: egoFixture(TALENTS, 'hoshimachi-suisei', []).centre.picture,
+    },
+    sessions: 361,
+  },
+};
+
+/**
+ * After さくらみこ was chosen on 星街すいせい's map (HPL「みこを真ん中にしたあと」): the
+ * row above the map, to the two's page and back to すいせい.
+ */
+export const AfterChoosingAPartner: Story = {
+  args: FROM_SUISEI,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('collab-ego-from')).toHaveTextContent(
+      '星街すいせいとさくらみこ361回2人の配信を見る ›',
+    );
+    await expect(canvas.getByTestId('collab-ego-from-pair')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko',
+    );
+    await expect(canvas.getByTestId('collab-ego-from-back')).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab&talent=hoshimachi-suisei',
+    );
+    await fitsTheScreen();
+  },
+};
+
+/** The same on a phone (HPL-sp ②): the row above the name, links 44px to tap. */
+export const AfterChoosingAPartnerPhone: Story = {
+  args: FROM_SUISEI,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const id of ['collab-ego-from-pair', 'collab-ego-from-back']) {
+      await expect(canvas.getByTestId(id).getBoundingClientRect().height).toBeGreaterThanOrEqual(
+        44,
+      );
+    }
+    // Before the name in the middle.
+    await expect(
+      canvas.getByTestId('collab-ego-from').getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(canvas.getByTestId('collab-ego-name').getBoundingClientRect().top);
     await fitsTheScreen();
   },
 };
@@ -215,10 +287,18 @@ export const NearlyEqualPhone: Story = {
 export const PhoneTapTargets: Story = {
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
-    const link = within(canvasElement).getByTestId('collab-ego-partner-nekomata-okayu');
+    const canvas = within(canvasElement);
+    const link = canvas.getByTestId('collab-ego-partner-nekomata-okayu');
     const after = getComputedStyle(link, '::after');
     await expect(Number.parseFloat(after.width)).toBeGreaterThanOrEqual(44);
     await expect(Number.parseFloat(after.height)).toBeGreaterThanOrEqual(44);
+    // A phone's map has no counts; the list's count buttons are 44px high.
+    await expect(canvas.getByTestId('collab-ego-pair-miko')).not.toBeVisible();
+    const count = canvas.getByTestId('collab-ego-row-pair-miko');
+    await expect(count.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(canvas.getByTestId('collab-ego-note')).toHaveTextContent(
+      /^名前は相手のページへ。数を押すと、2人が出た企画の一覧へ。/,
+    );
   },
 };
 
@@ -234,7 +314,7 @@ export const English: Story = {
     await expect(canvas.getByTestId('collab-ego-name')).toHaveTextContent('Hoshimachi Suisei');
     await expect(canvas.getByTestId('collab-ego-partner-miko')).toHaveAttribute(
       'href',
-      '/en/talents?view=collab&talent=miko',
+      '/en/talents?view=collab&talent=miko&from=hoshimachi-suisei',
     );
   },
 };
@@ -251,8 +331,11 @@ export const EnglishPhone: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("JP Gen 0 · On other people's streams: 1,101")).toBeVisible();
     await expect(canvas.queryByText('JP Gen 0')).not.toBeVisible();
-    await expect(canvas.getByTestId('collab-ego-whole-map').parentElement?.textContent).toBe(
-      'The closer someone is, the more collabs the two were both in. Choose someone to put them in the middle. See everyone',
+    // The phone's note, then a space before "See everyone".
+    await expect(canvas.getByText(en.collabView.ego.notePhone)).toBeVisible();
+    await expect(canvas.getByText(en.collabView.ego.note)).not.toBeVisible();
+    await expect(canvas.getByTestId('collab-ego-note').textContent).toMatch(
+      /collabs\. See everyone$/,
     );
     await fitsTheScreen();
   },

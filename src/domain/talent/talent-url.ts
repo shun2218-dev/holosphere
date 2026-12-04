@@ -15,7 +15,13 @@
 
 import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
 import type { TalentDirectoryFilter } from './talent-directory';
-import { canonicalPair, type PairQuery, pairHostParam, type TalentPair } from './talent-pair';
+import {
+  ALL_SHORTS,
+  canonicalPair,
+  type PairQuery,
+  pairHostParam,
+  type TalentPair,
+} from './talent-pair';
 
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawTalentSearchParams = Record<string, string | string[] | undefined>;
@@ -55,9 +61,9 @@ export function canonicalTalentPairPath(lang: string, one: string, other: string
 }
 
 /**
- * The pair's list at `query`, in the pair's order. Every stream on page 1 is the bare
- * path, so the URL stays short; a filter link leaves the page out, so changing the
- * filter starts again at page 1.
+ * The pair's list at `query`, in the pair's order. Every session newest first on page 1
+ * is the bare path, so the URL stays short; a filter or sort link leaves the page out,
+ * so changing either starts again at page 1.
  */
 export function talentPairHref(
   lang: string,
@@ -66,9 +72,11 @@ export function talentPairHref(
 ): string {
   const params = new URLSearchParams();
   if (query.host) params.set('host', pairHostParam(query.host, pair));
+  if (query.sort && query.sort !== 'newest') params.set('sort', query.sort);
   if (query.page !== undefined && Number.isInteger(query.page) && query.page > 1) {
     params.set('page', String(query.page));
   }
+  if (query.allShorts) params.set('shorts', ALL_SHORTS);
   const search = params.toString();
   const path = talentPairPath(lang, pair.first, pair.second);
   return search ? `${path}?${search}` : path;
