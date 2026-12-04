@@ -78,16 +78,20 @@ export function songCounts(tabs: Pick<MusicTabs, 'songs'>): SongCounts {
 }
 
 /**
- * The tabs to show: those with videos, and the chosen one even when it has none.
- * `songs` comes first even when empty if nothing else has videos either.
+ * The tabs to show: only those with videos, so 踊ってみた is there only when they
+ * have one. The open tab is always shown.
  */
 export function visibleTabs(tabs: MusicTabs, active: MusicTab): MusicTab[] {
   return MUSIC_TABS.filter((tab) => tab === active || tabs[tab].length > 0);
 }
 
-/** The chosen tab, or the first with videos. */
+/**
+ * The chosen tab when it has videos, else the first that has. A link to an empty
+ * tab (`?tab=dance` for someone without dance covers, or an old `?karaoke=1`)
+ * opens the list they do have.
+ */
 export function activeTab(tabs: MusicTabs, requested: MusicTab | undefined): MusicTab {
-  if (requested) return requested;
+  if (requested && tabs[requested].length > 0) return requested;
   return MUSIC_TABS.find((tab) => tabs[tab].length > 0) ?? 'songs';
 }
 
@@ -194,13 +198,11 @@ export function buildSongList(
   return { items, chips: { all, type: counts.type, mode: counts.mode } };
 }
 
+const JAPAN_YEAR = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'Asia/Tokyo' });
+
 /** The year a video came out, in Japan. */
 export function japanYearOf(iso: string): number {
-  return Number(
-    new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'Asia/Tokyo' }).format(
-      new Date(iso),
-    ),
-  );
+  return Number(JAPAN_YEAR.format(new Date(iso)));
 }
 
 export interface YearGroup<T> {

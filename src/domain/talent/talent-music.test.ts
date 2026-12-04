@@ -178,9 +178,12 @@ describe('tabs', () => {
     expect(visibleTabs(full, 'songs')).toEqual(['songs', 'dance', 'shorts', 'karaoke']);
   });
 
-  it('keeps a chosen tab even when it is empty', () => {
+  it('a link to an empty tab opens one with videos instead', () => {
     const tabs = splitMusicTabs([video('a', '2026-01-01')]);
-    expect(visibleTabs(tabs, 'karaoke')).toEqual(['songs', 'karaoke']);
+    expect(activeTab(tabs, 'dance')).toBe('songs');
+    expect(activeTab(tabs, 'karaoke')).toBe('songs');
+    expect(visibleTabs(tabs, activeTab(tabs, 'dance'))).toEqual(['songs']);
+    expect(activeTab(splitMusicTabs([]), 'shorts')).toBe('songs');
   });
 });
 

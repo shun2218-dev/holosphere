@@ -456,8 +456,14 @@ async function TalentSongListSection({
       }),
       gapBefore: index === 0,
     })),
-    // A choice with nothing to show is left out, unless it is chosen.
-  ].filter((entry) => entry.id === 'all' || entry.active || entry.count !== '0');
+    // A choice with nothing to show is left out, unless it is chosen. Dance covers
+    // have no kind to choose: their badges say 踊ってみた whatever their tags say.
+  ].filter(
+    (entry) =>
+      entry.id === 'all' ||
+      ((tab !== 'dance' || entry.id === 'solo' || entry.id === 'collab') &&
+        (entry.active || entry.count !== '0')),
+  );
 
   const filtered = Boolean(state.type || state.mode || state.q);
 

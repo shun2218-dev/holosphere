@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
@@ -130,6 +130,7 @@ export function TalentSongList({
   const router = useRouter();
   const [pages, setPages] = useState(1);
   const [searching, setSearching] = useState(search.q !== '');
+  const phoneInput = useRef<HTMLInputElement>(null);
   const wide = PER_PAGE_WIDE * pages;
   const phone = PER_PAGE_PHONE * pages;
   const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
@@ -142,22 +143,23 @@ export function TalentSongList({
     return { group, first };
   });
 
-  const searchForm = (
+  // One form in the tab row on a PC, and one below it on a phone, opened by the
+  // search button. Only one of them is ever displayed.
+  const searchForm = (phone: boolean) => (
     <form
       action={search.action}
       method="get"
       role="search"
-      data-testid="talent-songs-search"
-      className={cn(
-        'flex min-h-10 items-center gap-2 rounded-control border border-white/25 px-3 focus-within:border-white/60 lg:w-[280px]',
-        !searching && 'max-lg:hidden',
-      )}
+      id={phone ? 'talent-songs-search-phone' : undefined}
+      data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
+      className="flex min-h-10 items-center gap-2 rounded-control border border-white/25 px-3 focus-within:border-white/60 lg:w-[280px]"
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <SearchGlyph />
       <input
+        ref={phone ? phoneInput : undefined}
         type="search"
         name="q"
         defaultValue={search.q}
@@ -206,8 +208,13 @@ export function TalentSongList({
           </nav>
           <button
             type="button"
-            onClick={() => setSearching((open) => !open)}
+            onClick={() => {
+              setSearching(!searching);
+              // Straight to the box, once it is there.
+              if (!searching) requestAnimationFrame(() => phoneInput.current?.focus());
+            }}
             aria-expanded={searching}
+            aria-controls="talent-songs-search-phone"
             aria-label={search.label}
             className={cn(
               'mb-1 flex min-h-11 min-w-11 items-center justify-center lg:hidden',
@@ -216,9 +223,9 @@ export function TalentSongList({
           >
             <SearchGlyph />
           </button>
-          <div className="mb-2 max-lg:hidden">{searchForm}</div>
+          <div className="mb-2 max-lg:hidden">{searchForm(false)}</div>
         </div>
-        {searching ? <div className="pt-3 lg:hidden">{searchForm}</div> : null}
+        {searching ? <div className="pt-3 lg:hidden">{searchForm(true)}</div> : null}
         <div className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
           <ul
             aria-label={chipsLabel}

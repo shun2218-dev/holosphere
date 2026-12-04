@@ -250,10 +250,10 @@
           "views": "Views",
           "milestone": "Next milestone"
         },
-        "yearCount": "{count} songs",
+        "yearCount": "{count} videos",
         "hostChannel": "on {name}'s channel",
         "hubOriginal": "This song's page ({count} videos)",
-        "hubOther": "Hear others sing it ({count} videos)",
+        "hubOther": "Other videos of this song ({count})",
         "views": "{count} views",
         "viewsHidden": "Views hidden",
         "milestone": "To {target}",
