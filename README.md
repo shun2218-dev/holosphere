@@ -84,9 +84,9 @@ views. It only reads cached queries, so it still prerenders.
   the count (the same as the talent page's collaborators), streams per year and the
   list, filterable by whose channel it was, over a gradient of both talents' colours.
   The person whose page you came from comes first; the canonical URL sorts the ids.
-- `/talents/[talentId]/music` — that talent's discography with an own-history
-  top 5 (the sole ranked section; a talent is only ever measured against their
-  own catalog — the no-shaming rule).
+- `/talents/[talentId]/music` — that talent's songs: one count, 歌のあゆみ, and
+  the list in tabs (歌 / 踊ってみた / Shorts / 歌枠). Sorting by views compares a
+  talent only with their own songs (the no-shaming rule).
 
 **Branches and tags**
 

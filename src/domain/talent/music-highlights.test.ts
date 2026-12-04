@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildOshiTop } from '../song/oshi-song-top';
-import { buildSongHistory } from '../song/song-history';
-import {
-  filterMusicItems,
-  isDance,
-  listSongs,
-  type MusicFilter,
-  type MusicVideo,
-} from '../video/music';
-import { musicHrefAt, parseMusicSearchParams } from '../video/video-url';
+import { isDance, listSongs, type MusicFilter, type MusicVideo } from '../video/music';
+import { musicHrefAt } from '../video/video-url';
 import { buildMusicHighlights } from './music-highlights';
+import { activeTab, buildSongSteps, parseTalentMusicParams, splitMusicTabs } from './talent-music';
 
 const video = (id: string, day: number, over: Partial<MusicVideo> = {}): MusicVideo => ({
   id,
@@ -107,10 +101,12 @@ describe('buildMusicHighlights', () => {
     const { songsFilter } = buildMusicHighlights(videos, 'me');
     expect(songsFilter).toEqual(expected);
     if (songsFilter) {
-      // What the music page itself does with the URL this filter becomes.
+      // What the music page itself does with the URL this filter becomes: it opens a
+      // tab that lists something other than a dance cover.
       const query = new URL(musicHrefAt('https://x.test/music', songsFilter)).searchParams;
-      const { filter } = parseMusicSearchParams(Object.fromEntries(query));
-      expect(filterMusicItems(videos, filter, [], new Set()).some((v) => !isDance(v))).toBe(true);
+      const tabs = splitMusicTabs(videos);
+      const tab = activeTab(tabs, parseTalentMusicParams(Object.fromEntries(query)).tab);
+      expect(tabs[tab].some((v) => !isDance(v))).toBe(true);
     }
   });
 
@@ -122,7 +118,7 @@ describe('buildMusicHighlights', () => {
     expect(ids(top)).toEqual(['both']);
   });
 
-  it('agrees with the TOP 5 and the song history on their music page', () => {
+  it('agrees with the song steps on their music page', () => {
     const videos = [
       video('dance', 1, { title: '踊ってみた', viewCount: 999 }),
       video('tagged', 2, { tags: ['dance'], viewCount: 998 }),
@@ -134,11 +130,11 @@ describe('buildMusicHighlights', () => {
     expect(top5).toEqual(['first', 'second']);
     expect(ids(buildMusicHighlights(videos, 'me').top)).toEqual(top5);
 
-    const [debut] = buildSongHistory(songs);
+    const [debut] = buildSongSteps(songs);
     expect(debut.video.id).toBe('second');
-    expect(debut.milestones).toContain('debut');
-    // The full grid still has the dances.
-    expect(filterMusicItems(videos, {}, [])).toHaveLength(4);
+    expect(debut.kinds).toContain('debut');
+    // The dances have their own tab.
+    expect(ids(splitMusicTabs(videos).dance)).toEqual(['dance', 'tagged']);
   });
 
   it('leaves karaoke and dance out of the originals too', () => {
