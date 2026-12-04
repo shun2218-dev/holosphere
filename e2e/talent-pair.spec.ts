@@ -25,17 +25,25 @@ test.describe('Two talents’ streams (#400)', () => {
     const rows = page.getByTestId('pair-rows').getByRole('listitem');
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toHaveAttribute('data-testid', 'pair-row-s-013');
-    await expect(rows.nth(0)).toContainText("Someone else's stream");
+    // Someone else's channel, by name (#430).
+    await expect(page.getByTestId('pair-row-host-s-013')).toHaveText("Shiranui Flare's stream");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       /\/en\/talents\/marine\/with\/pekora$/,
     );
 
-    // Her own streams are the first filter after "All".
-    await page.getByTestId('pair-filter-first').click();
-    await expect(page).toHaveURL(/\/en\/talents\/pekora\/with\/marine\?host=pekora$/);
-    await expect(page.getByTestId('pair-rows').getByRole('listitem')).toHaveCount(1);
-    await expect(page.getByTestId('pair-row-s-001')).toBeVisible();
+    // Three collabs: the plain list (#425), all of it, with the first day.
+    await expect(page.getByTestId('pair-first-day')).toBeVisible();
+    await expect(page.getByTestId('pair-all-shown')).toBeVisible();
+    await expect(page.getByTestId('pair-sort')).toHaveCount(0);
+    await expect(page.getByTestId('pair-filter')).toHaveCount(0);
+    // A filter or sort in the URL is ignored for a pair this small.
+    await page.goto('/en/talents/pekora/with/marine?host=pekora&sort=oldest');
+    await expect(page.getByTestId('pair-rows').getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByTestId('pair-rows').getByRole('listitem').nth(0)).toHaveAttribute(
+      'data-testid',
+      'pair-row-s-013',
+    );
   });
 
   test('the other order is a page of its own, not a redirect, mirrored', async ({
@@ -52,10 +60,6 @@ test.describe('Two talents’ streams (#400)', () => {
     );
     await expect(page.getByTestId('pair-back')).toHaveAttribute('href', '/en/talents/marine');
     await expect(page.getByTestId('pair-rows').getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByTestId('pair-filter-first')).toHaveAttribute(
-      'href',
-      '/en/talents/marine/with/pekora?host=marine',
-    );
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       /\/en\/talents\/marine\/with\/pekora$/,
@@ -67,7 +71,7 @@ test.describe('Two talents’ streams (#400)', () => {
     await expect(page.getByTestId('pair-empty')).toContainText(
       '取り込んだ動画には、2人が一緒に出た動画はありません',
     );
-    await expect(page.getByTestId('pair-empty-imported')).toContainText('取り込み済みです');
+    await expect(page.getByTestId('pair-empty-imported')).toContainText('取り込み済み。');
     await expect(page.getByTestId('pair-empty-link-sora')).toHaveAttribute(
       'href',
       '/ja/talents/sora',

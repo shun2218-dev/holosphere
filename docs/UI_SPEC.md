@@ -604,8 +604,9 @@ rows. Such a video can still join a session on the 15-minute start rule.
 titled `#shorts` and 3 minutes or shorter. A length of 0 is not a Short.
 
 **Wording.** 回 is sessions, 本 is videos. The pair page shows 「一緒に出た企画 N回」
-with a note of the videos and Shorts behind it; its list still has a row per video (本),
-filtered and paged by video. Guest appearances (ほかの人の配信への出演) are videos: 本.
+with a note of the videos and Shorts behind it. Its list has a row per session (回), and
+is filtered and paged by session; Shorts are a strip of their own, in 本. A view count
+reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信への出演) are videos: 本.
 The collab view's note and the branch matrix's note say what a count is.
 
 **A talent's node.** In the whole-roster graph a node's number (`sessionCount`) is
@@ -642,8 +643,15 @@ slot. A retake on the same channel is a second session even when another channel
 view covers both. Participants read wrongly from descriptions (#336) still count. Short non-Short
 videos (2–9 minutes) count as a session each.
 
-**Not done yet.** The pair page's list still has one row per video; showing one row per
-session with its other views goes through a wireframe first.
+**The pair page's list** (#430) has one row per session. A row links to one video, the
+main one: under a channel filter, that channel's video; otherwise the pair's video in
+code-unit order, then the other one's, then the session's first. That way `/a/with/b`
+and `/b/with/a` show the same rows. The session's other videos are listed under it as
+ほかの視点. The row's date, its place in 新しい順 and 古い順, and its year bar all come from
+the session's start (its earliest video), not from the main video. So a session that
+crosses midnight on New Year's Eve is in the year it started, and 最初のコラボ is the first
+row of 古い順. 再生数順 and いちばん見られた回 use the main video's count. A session with
+videos on both channels is under both filters.
 
 **The stored matrix.** The nightly `branch_matrix` snapshot carries `countedBy: 'session'`.
 One stored before #426 counted videos and is not shown until the nightly job, or a

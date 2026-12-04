@@ -31,7 +31,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: '/tags',
     title: dict.tags.title,
     description: dict.tags.metaDescription,
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

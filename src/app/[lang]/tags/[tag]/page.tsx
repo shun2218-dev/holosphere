@@ -37,7 +37,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: `/tags/${tagSegment(tag)}`,
     title: fillTemplate(dict.tag.heading, { tag }),
     description: fillTemplate(dict.meta.tagDescription, { tag }),
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

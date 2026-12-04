@@ -4,16 +4,19 @@ import { expect, within } from 'storybook/test';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { buildPairSummary } from '@/domain/talent/pair-summary';
+import { buildPairData } from '@/domain/talent/pair-summary';
 import {
-  PAIR_PAGE_SIZE,
+  firstSessionRow,
+  isSmallPair,
+  mostWatchedRow,
+  PAIR_SHORTS_PREVIEW,
   type PairHost,
   type TalentPair as PairOfTalents,
+  type PairSort,
   type PairStreamFact,
-  pairHostOf,
-  pairPageCount,
+  selectPairPage,
 } from '@/domain/talent/talent-pair';
-import { pairNameColors, pairTheme } from '@/domain/talent/talent-theme';
+import { pairNameColors, pairTheme, talentNameColor } from '@/domain/talent/talent-theme';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -21,121 +24,232 @@ import { localizedTalentName } from '@/i18n/talent-name';
 
 import { TalentPair, type TalentPairPerson, type TalentPairProps } from './TalentPair';
 
-/** Two people of the roster, in the URL's order (whose page you came from first). */
-function people(first: string, second: string, locale: Locale = 'ja') {
-  const talentOf = (id: string) => {
-    const talent = TALENTS.find((t) => t.id === id);
-    if (!talent) throw new Error(`${id} isn't in the roster`);
-    return talent;
-  };
-  const [a, b] = [talentOf(first), talentOf(second)];
-  const theme = pairTheme(a.color, b.color);
-  const names = pairNameColors(theme, a.color, b.color);
-  const person = (talent: typeof a, nameColor: string | null): TalentPairPerson => ({
+const talentOf = (id: string) => {
+  const talent = TALENTS.find((t) => t.id === id);
+  if (!talent) throw new Error(`${id} isn't in the roster`);
+  return talent;
+};
+
+const personOf = (
+  id: string,
+  locale: Locale,
+  nameColor: string | null = talentNameColor(talentOf(id).color),
+): TalentPairPerson => {
+  const talent = talentOf(id);
+  return {
     id: talent.id,
     name: localizedTalentName(talent, locale),
     color: talent.color,
     nameColor,
     picture: TALENT_PICTURES.find((p) => p.talentId === talent.id),
-  });
+  };
+};
+
+/** Two people of the roster, in the URL's order (whose page you came from first). */
+function people(first: string, second: string, locale: Locale = 'ja') {
+  const [a, b] = [talentOf(first), talentOf(second)];
+  const theme = pairTheme(a.color, b.color);
+  const names = pairNameColors(theme, a.color, b.color);
   return {
-    first: person(a, names.first),
-    second: person(b, names.second),
+    first: personOf(first, locale, names.first),
+    second: personOf(second, locale, names.second),
     theme,
   };
 }
 
 const SUISEI_MIKO = people('hoshimachi-suisei', 'miko');
-
 const SUISEI_MIKO_PAIR: PairOfTalents = { first: 'hoshimachi-suisei', second: 'miko' };
 
-/** A stream the two were both in, with what the list shows. */
-interface PairStream extends PairStreamFact {
-  title: string;
-  durationMin: number;
-}
+const fact = (
+  id: string,
+  startedAt: string,
+  hostId: string,
+  title: string,
+  durationMin: number,
+  views: number | null = null,
+): PairStreamFact => ({ id, startedAt, hostId, title, durationMin, tags: [], views });
 
-/** The design's six, with pictures that exist: the newest. */
-const DESIGNED: PairStream[] = [
-  [
-    'qz2vIm2XK5A',
-    '2026-10-20T11:00:00Z',
+/** The design's rows (HP-pc), with pictures that exist: the newest. */
+const DESIGNED: PairStreamFact[] = [
+  fact(
+    'SM-kz6n2XGc',
+    '2026-11-25T11:00:00Z',
     'hoshimachi-suisei',
-    '【#miComet】ふたりでマイクラ夏祭りの続き',
-    134,
-  ],
-  ['5A_RqpENxvg', '2026-09-02T12:00:00Z', 'miko', '【みこめっと】久しぶりのオフコラボ雑談', 98],
-  ['X9zw0QF12Kc', '2026-07-12T05:00:00Z', 'fubuki', 'ホロライブ 夏の運動会 2026', 242],
-  [
-    'row-4',
-    '2026-05-30T12:00:00Z',
+    '【3DでVRホラー】きんじょーずで挑戦‼️頑張ったら告知ができる人たち【星街すいせい / ＃ほしまちすたじお】',
+    69,
+    412_000,
+  ),
+  fact(
+    'cNL9fTlnW38',
+    '2026-10-08T12:00:00Z',
+    'towa',
+    '【 重大告知あり 】１０８の日がキタ✨️ホロライブガールズコレクション⁉️【 常闇トワ/ホロライブ 】',
+    61,
+    233_000,
+  ),
+  fact(
+    'ACvWie_jpi8',
+    '2026-10-07T12:00:00Z',
+    'miko',
+    '【みんなでティア表】みんなでティア表で理解度をあげていくにぇええええええええ！！！【#ホロでティア表】',
+    61,
+    198_000,
+  ),
+  // One event from three channels (#426): Fubuki started an hour early, and the
+  // shared hashtag joins her view.
+  fact(
+    'e4khfv6cZvQ',
+    '2026-10-01T12:59:29Z',
     'hoshimachi-suisei',
-    '【#miComet】クイズで勝負！負けたら罰ゲーム',
-    111,
-  ],
-  ['row-5', '2026-03-22T13:00:00Z', 'miko', 'すいちゃん誕生日おめでとう配信にゲスト出演', 58],
-  ['row-6', '2026-01-03T10:00:00Z', 'fubuki', '新春 ホロライブ かくし芸大会', 200],
-].map(([id, startedAt, hostId, title, durationMin]) => ({
-  id: id as string,
-  startedAt: startedAt as string,
-  hostId: hostId as string,
-  title: title as string,
-  durationMin: durationMin as number,
-  tags: [],
-}));
-
-/** How many more each year: 640 in all from 2019, as on the talent page. */
-const MORE_BY_YEAR = [
-  [2019, 30],
-  [2020, 62],
-  [2021, 100],
-  [2022, 84],
-  [2023, 90],
-  [2024, 96],
-  [2025, 88],
-  [2026, 84],
-] as const;
-const HOSTS = ['hoshimachi-suisei', 'miko', 'miko', 'hoshimachi-suisei', 'miko', 'fubuki'];
-
-/** Every stream of the stories, newest first: the numbers all come from these. */
-const STREAMS: PairStream[] = [
-  ...DESIGNED,
-  ...MORE_BY_YEAR.flatMap(([year, count]) => {
-    // Spread over the year, from March (from January in 2026, up to just before the
-    // newest designed one).
-    const now = year === 2026;
-    const last = now ? Date.UTC(year, 9, 19, 12) : Date.UTC(year, 11, 28, 12);
-    const firstOf = Date.UTC(year, now ? 0 : 2, now ? 1 : 10, 12);
-    return Array.from({ length: count }, (_, i) => ({
-      id: `${year}-${i}`,
-      startedAt: new Date(last - Math.round(((last - firstOf) * i) / count)).toISOString(),
-      hostId: HOSTS[(year + i) % HOSTS.length],
-      title: `【#miComet】${year}年の配信 その${count - i}`,
-      durationMin: 45 + ((year + i * 37) % 150),
-      tags: [],
-    }));
-  }).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    '【#マイクラ肝試し2026】みんなで怯えにいく【星街すいせい / #フブみこめっとさん】',
+    145,
+    521_000,
+  ),
+  fact(
+    'kimo-miko',
+    '2026-10-01T12:59:00Z',
+    'miko',
+    '【#マイクラ肝試し2026】今年も３人で肝試しにいくにぇ！！👻【さくらみこ】',
+    146,
+    480_000,
+  ),
+  fact(
+    'kimo-fubuki',
+    '2026-10-01T11:59:00Z',
+    'fubuki',
+    '【＃マイクラ肝試し2026】今年のふぶみこめっとさんは大冒険ー★【白上フブキ】',
+    204,
+    350_000,
+  ),
+  fact(
+    's9zHPReS72Y',
+    '2026-09-25T12:00:00Z',
+    'miko',
+    '【 凸待ちアリ同時視聴】#アソビまわり隊 初配信を見るにぇえええええええええええ！！【 #miComet /さくらみこ】',
+    150,
+    301_000,
+  ),
+  fact(
+    'YBetvNAkHuo',
+    '2026-09-24T12:00:00Z',
+    'hoshimachi-suisei',
+    '【凸待ちアリ同時視聴】#アソビまわり隊 初配信を見る‼‼🤩【星街すいせい / #miComet】',
+    159,
+    288_000,
+  ),
+  // The first collab: three channels' views of one game night.
+  fact(
+    'u-RuvdaQU-Q',
+    '2019-07-23T12:00:00Z',
+    'miko',
+    '【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】',
+    120,
+    640_000,
+  ),
+  fact(
+    'winter-fubuki',
+    '2019-07-23T12:01:00Z',
+    'fubuki',
+    '【#雪山ホロ人狼】白上視点',
+    122,
+    410_000,
+  ),
+  fact('winter-mio', '2019-07-23T12:02:00Z', 'mio', '【#雪山ホロ人狼】ミオ視点', 121, 220_000),
+  // The most watched: an MV on Suisei's channel.
+  fact(
+    '9yBLZKFKXyg',
+    '2022-01-27T10:00:00Z',
+    'hoshimachi-suisei',
+    'アニマル / miComet(cover)',
+    4,
+    17_261_000,
+  ),
 ];
 
-/** What the page gets for these streams, this pair, filter and page. */
+/** How many more each year: 330 sessions in all from 2019, each its own. */
+const MORE_BY_YEAR = [
+  [2019, 2],
+  [2020, 15],
+  [2021, 36],
+  [2022, 42],
+  [2023, 60],
+  [2024, 100],
+  [2025, 61],
+  [2026, 14],
+] as const;
+const HOSTS = ['hoshimachi-suisei', 'miko', 'miko', 'hoshimachi-suisei', 'miko', 'towa'];
+
+/** The design's Shorts (HP-pc), then two more: eight, so the strip has 「すべて見る」. */
+const SHORTS: PairStreamFact[] = [
+  ['-LYUraxuzJc', '2026-12-04T03:00:00Z', 'なんでわからないの！！！ #shorts #ホロライブ切り抜き'],
+  ['6NGG3Ka4R88', '2026-10-12T03:00:00Z', '【手書き】5分で作った曲が酷すぎる／みりきら'],
+  [
+    'Ztn0L5hqTq8',
+    '2026-09-13T03:00:00Z',
+    'みこめっと会議すいちゃんが何言ってるかわからないみこち…',
+  ],
+  ['wf0nLNq9Zt8', '2026-08-14T03:00:00Z', '【結婚⁉】推しカメラ #お子様バッテリー で未完成婚姻論'],
+  ['9caAYEEkRac', '2026-07-04T03:00:00Z', 'ワードで魔法が使える悲劇のみこめっと⁉️#手描き切り抜き'],
+  ['Phr0zbQ-6dI', '2026-06-12T03:00:00Z', '裏切りのふぶみこめっとさん… ⁉️#手描き切り抜き'],
+  ['short-7', '2026-05-02T03:00:00Z', 'みこめっと、5月の思い出 #shorts'],
+  ['short-8', '2026-04-01T03:00:00Z', 'エイプリルフールのみこめっと #shorts'],
+].map(([id, startedAt, title], i) =>
+  fact(id, startedAt, i % 2 === 0 ? 'miko' : 'hoshimachi-suisei', title, 1),
+);
+
+/** Every video of the stories: the numbers all come from these. */
+const STREAMS: PairStreamFact[] = [
+  ...DESIGNED,
+  ...SHORTS,
+  ...MORE_BY_YEAR.flatMap(([year, count]) => {
+    // Spread over the year, from March (up to early September in 2026, before the
+    // designed rows).
+    const last = year === 2026 ? Date.UTC(year, 8, 10, 12) : Date.UTC(year, 11, 28, 12);
+    const firstOf = Date.UTC(year, 2, 10, 12);
+    return Array.from({ length: count }, (_, i) =>
+      fact(
+        `${year}-${i}`,
+        new Date(last - Math.round(((last - firstOf) * i) / count)).toISOString(),
+        HOSTS[(year + i) % HOSTS.length],
+        `【#miComet】${year}年の配信 その${count - i}`,
+        45 + ((year + i * 37) % 150),
+        i % 7 === 0 ? null : 20_000 + ((year * 31 + i * 7919) % 400_000),
+      ),
+    );
+  }),
+];
+
+/** What the page gets for these videos, this pair, filter, sort and page. */
 function view(
-  streams: readonly PairStream[],
+  facts: readonly PairStreamFact[],
   pair: PairOfTalents,
-  host: PairHost | null = null,
-  page = 1,
-): Pick<TalentPairProps, 'summary' | 'host' | 'filteredCount' | 'page' | 'totalPages' | 'rows'> {
-  const filtered = streams.filter(
-    (stream) => host === null || pairHostOf(stream.hostId, pair) === host,
-  );
+  query: { host?: PairHost | null; sort?: PairSort; page?: number; allShorts?: boolean } = {},
+  locale: Locale = 'ja',
+): Omit<TalentPairProps, 'first' | 'second' | 'importedThrough' | 'labels' | 'locale'> {
+  const data = buildPairData(facts, pair);
+  const small = isSmallPair(data.summary);
+  const host = small ? null : (query.host ?? null);
+  const sort = small ? 'newest' : (query.sort ?? 'newest');
+  const list = selectPairPage(data.sessions, pair, { host, sort, page: query.page ?? 1 });
+  const peopleById: Record<string, TalentPairPerson> = {};
+  for (const video of facts) {
+    if (video.hostId !== pair.first && video.hostId !== pair.second) {
+      peopleById[video.hostId] = personOf(video.hostId, locale);
+    }
+  }
   return {
-    summary: buildPairSummary(streams, pair),
+    people: peopleById,
+    summary: data.summary,
     host,
-    filteredCount: filtered.length,
-    page,
-    totalPages: pairPageCount(filtered.length),
-    rows: filtered
-      .slice((page - 1) * PAIR_PAGE_SIZE, page * PAIR_PAGE_SIZE)
-      .map(({ hostId, ...row }) => ({ ...row, host: pairHostOf(hostId, pair) })),
+    sort,
+    filteredCount: list.filteredCount,
+    page: list.page,
+    totalPages: list.totalPages,
+    rows: list.rows,
+    firstCollab: firstSessionRow(data.sessions, pair),
+    mostWatched: small ? null : mostWatchedRow(data.sessions, pair),
+    shorts: query.allShorts ? data.shorts : data.shorts.slice(0, PAIR_SHORTS_PREVIEW),
+    allShorts: !!query.allShorts && data.shorts.length > PAIR_SHORTS_PREVIEW,
   };
 }
 
@@ -147,7 +261,7 @@ const meta = {
     first: SUISEI_MIKO.first,
     second: SUISEI_MIKO.second,
     ...view(STREAMS, SUISEI_MIKO_PAIR),
-    importedThrough: '2026-10-25T10:00:00Z',
+    importedThrough: '2026-12-04T10:00:00Z',
     labels: ja.talent.pair,
     locale: 'ja' as const,
   },
@@ -169,8 +283,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The design (P-pc): the count, the years, the filters and the first page. Every one
- * of these videos is its own collab, so the count (回) and the videos (本) agree.
+ * The design (HP-pc): the count, the years with their numbers, the first collab and
+ * the most watched, the sort and the filters, the first page of collabs, the Shorts.
  */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
@@ -178,91 +292,292 @@ export const Populated: Story = {
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
       '星街すいせい と さくらみこ',
     );
-    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画640回');
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画338回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は640本です。',
+      '動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。2019年7月から2026年11月まで。動画は2026年12月4日まで取り込み済み。',
     );
-    await expect(canvas.getByText(/2019年3月から2026年10月まで。/)).toBeVisible();
+    // Every year's number over its bar; the most and the latest stand out.
+    await expect(canvas.getByTestId('pair-years-peak')).toHaveTextContent(
+      'いちばん多いのは2024年の100回',
+    );
+    await expect(canvas.getByTestId('pair-year-count-2021')).toHaveTextContent('36');
+    await expect(canvas.getByTestId('pair-year-2026').className).toContain('bg-accent');
+    await expect(canvas.getByText('2026年は12月4日まで。Shorts は入っていません。')).toBeVisible();
+    // The highlights.
+    await expect(canvas.getByTestId('pair-first-collab')).toHaveTextContent(
+      '最初のコラボ【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】（新しいタブで開きます）さくらみこの配信・ほかに2つの視点2019年7月23日',
+    );
+    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent(
+      'いちばん見られた回アニマル / miComet(cover)（新しいタブで開きます）星街すいせいのチャンネル・2022年1月27日1,726万回再生',
+    );
+    // Sort tabs, then filters that count collabs, which overlap.
+    const sort = within(canvas.getByTestId('pair-sort')).getAllByRole('link');
+    await expect(sort.map((tab) => tab.textContent)).toEqual(['新しい順', '古い順', '再生数順']);
+    await expect(sort[0]).toHaveAttribute('aria-current', 'true');
+    await expect(sort[2]).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?sort=views',
+    );
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
     await expect(filter.map((chip) => chip.textContent)).toEqual([
-      'すべて640',
-      '星街すいせいの配信213',
-      'さくらみこの配信318',
-      'ほかの人の配信109',
+      'すべて338回',
+      '星街すいせいの配信114回',
+      'さくらみこの配信168回',
+      'ほかの人の配信59回',
     ]);
-    await expect(filter[0]).toHaveAttribute('aria-current', 'page');
     await expect(filter[2]).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?host=miko',
     );
-    await expect(canvas.getByTestId('pair-row-qz2vIm2XK5A')).toHaveTextContent(
-      '2026年10月20日・星街すいせいの配信【#miComet】ふたりでマイクラ夏祭りの続き',
+    await expect(canvas.getByTestId('pair-filter-note')).toHaveTextContent(
+      '両方の配信がある企画は、両方に入ります。',
     );
-    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('もっと見る（610本）');
+    // One row per collab: Suisei's view, the others under it.
+    await expect(canvas.getByTestId('pair-row-e4khfv6cZvQ')).toHaveTextContent(
+      '2026年10月1日・星街すいせいの配信',
+    );
+    await expect(canvas.getByTestId('pair-row-povs-e4khfv6cZvQ')).toHaveTextContent(
+      'ほかの視点白上フブキ3時間24分さくらみこ2時間26分',
+    );
+    await expect(canvas.queryByTestId('pair-row-kimo-miko')).toBeNull();
+    await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(
+      '常闇トワの配信',
+    );
+    // Each column cell names its number for a screen reader (the header is hidden).
+    await expect(canvas.getByTestId('pair-row-views-SM-kz6n2XGc')).toHaveTextContent(
+      '再生数 41.2万',
+    );
+    await expect(canvas.getByTestId('pair-row-length-SM-kz6n2XGc')).toHaveTextContent(/^長さ /);
     await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?page=2#pair-list',
     );
-    await expect(canvas.getByTestId('pair-back')).toHaveAttribute(
-      'href',
-      '/ja/talents/hoshimachi-suisei',
+    await expect(canvas.getByRole('navigation', { name: 'ページ送り' })).toHaveTextContent(
+      'あと308回',
     );
-    // The last year is in the accent colour; the years are read out as a list.
-    await expect(canvas.getByTestId('pair-year-2026').className).toContain('bg-accent');
-    await expect(canvas.getByText('2021年 100回')).toBeInTheDocument();
+    // The Shorts strip: six, and the way to all eight.
+    await expect(
+      within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
+    ).toHaveLength(6);
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('8本すべて見る');
+    await expect(canvas.getByRole('heading', { level: 2, name: 'Shorts' })).toBeVisible();
   },
 };
 
-/** On a phone (P-sp): the names on two lines, the length under the title. */
+/** On a phone (HP-sp): the chips scroll sideways, the other views go under the row. */
 export const PopulatedOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const page = canvas.getByTestId('talent-pair');
-    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
-    for (const chip of within(canvas.getByTestId('pair-filter')).getAllByRole('link')) {
-      await expect(chip.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    // The chips and the Shorts scroll out to the screen's edge, never past it.
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    await expect(canvas.getByTestId('pair-filter-note')).toHaveTextContent(
+      '横にスクロール。両方の配信がある企画は、両方に入ります。',
+    );
+    for (const link of [
+      ...within(canvas.getByTestId('pair-filter')).getAllByRole('link'),
+      ...within(canvas.getByTestId('pair-sort')).getAllByRole('link'),
+      canvas.getByTestId('pair-more'),
+    ]) {
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
     await expect(
-      canvas.getByTestId('pair-more').getBoundingClientRect().height,
-    ).toBeGreaterThanOrEqual(44);
+      canvas.getByTestId('pair-pov-kimo-fubuki').getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(36);
+    await expect(canvas.getByTestId('pair-year-count-2019')).toBeVisible();
   },
 };
 
-/** The second page of one filter: where it is, and the way back. */
-export const SecondPageOfAFilter: Story = {
-  args: view(STREAMS, SUISEI_MIKO_PAIR, 'second', 2),
+/** Most watched first: the URL keeps the sort, and the filter links keep it too. */
+export const SortedByViews: Story = {
+  args: view(STREAMS, SUISEI_MIKO_PAIR, { sort: 'views' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'page');
-    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60本目（318本中）');
+    await expect(canvas.getByTestId('pair-sort-views')).toHaveAttribute('aria-current', 'true');
+    const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
+    await expect(rows[0]).toHaveAttribute('data-testid', 'pair-row-9yBLZKFKXyg');
+    // The highlight is the same video as the first row (#448).
+    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('アニマル');
+    await expect(canvas.getByTestId('pair-filter-first')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?host=hoshimachi-suisei&sort=views',
+    );
+    await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?sort=views&page=2#pair-list',
+    );
+  },
+};
+
+/** Oldest first, on a phone: the first collab heads the list. */
+export const OldestFirstOnAPhone: Story = {
+  args: view(STREAMS, SUISEI_MIKO_PAIR, { sort: 'oldest' }),
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const rows = within(within(canvasElement).getByTestId('pair-rows')).getAllByRole('listitem');
+    // Suisei isn't in it: Miko's view leads, the others under it.
+    await expect(rows[0]).toHaveAttribute('data-testid', 'pair-row-u-RuvdaQU-Q');
+  },
+};
+
+/**
+ * The second page of Miko's filter: where it is, and the way back. A collab with her
+ * view and Suisei's is under her filter with her view as the row.
+ */
+export const SecondPageOfAFilter: Story = {
+  args: view(STREAMS, SUISEI_MIKO_PAIR, { host: 'second', page: 2 }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'true');
+    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60回目（168回中）');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?host=miko#pair-list',
     );
-    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('もっと見る（258本）');
+    await expect(canvas.getByTestId('pair-more').parentElement).toHaveTextContent('あと108回');
   },
 };
 
-/** One stream, on someone else's channel: one year, one filter, no more to show. */
-export const OneItem: Story = {
-  args: view([DESIGNED[2]], SUISEI_MIKO_PAIR),
+/** The filter's first page: the shared collab shows Miko's own view. */
+export const FilteredToThePartner: Story = {
+  args: view(STREAMS, SUISEI_MIKO_PAIR, { host: 'second' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('1回');
-    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      /動画は1本です。2026年7月。/,
-    );
-    await expect(within(canvas.getByTestId('pair-filter')).getAllByRole('link')).toHaveLength(2);
-    await expect(canvas.queryByTestId('pair-more')).toBeNull();
-    await expect(within(canvas.getByTestId('pair-rows')).getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.getByTestId('pair-row-kimo-miko')).toHaveTextContent('さくらみこの配信');
+    await expect(canvas.queryByTestId('pair-row-e4khfv6cZvQ')).toBeNull();
   },
 };
 
-/** The same on a phone: one year, so one label under its bar. */
-export const OneItemOnAPhone: Story = {
-  ...OneItem,
+/** Every Short (`?shorts=all`): they wrap, and the link shows fewer again. */
+export const AllShorts: Story = {
+  args: view(STREAMS, SUISEI_MIKO_PAIR, { allShorts: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
+    ).toHaveLength(8);
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('少なくする');
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko#pair-shorts',
+    );
+    // Sorting, filtering and paging keep the strip open (#448).
+    await expect(canvas.getByTestId('pair-sort-views')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?sort=views&shorts=all',
+    );
+    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?host=miko&shorts=all',
+    );
+    await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?page=2&shorts=all#pair-list',
+    );
+  },
+};
+
+/** The same on a phone. */
+export const AllShortsOnAPhone: Story = {
+  ...AllShorts,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+/** No view count known yet: no 「いちばん見られた回」, and a dash in the column. */
+export const NoViewCounts: Story = {
+  args: view(
+    STREAMS.map((video) => ({ ...video, views: null })),
+    SUISEI_MIKO_PAIR,
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('pair-most-watched')).toBeNull();
+    await expect(canvas.getByTestId('pair-first-collab')).toBeVisible();
+    // A dash to see, words to hear.
+    await expect(canvas.getByTestId('pair-row-views-SM-kz6n2XGc')).toHaveTextContent(
+      '—再生数は不明',
+    );
+  },
+};
+
+const MELA_MATSURI = people('achichi-mela', 'natsuiro-matsuri');
+const MELA_MATSURI_PAIR: PairOfTalents = { first: 'achichi-mela', second: 'natsuiro-matsuri' };
+const SMALL: PairStreamFact[] = [
+  fact(
+    '1uy7DghyDUo',
+    '2026-12-03T11:00:00Z',
+    'hyakuto-kyoko',
+    '【コラボ】アソビ★まわり隊！と「ホロライブわちゃわちゃ学園祭」一緒に見よーーー！！！【百灯キョーコ/ホロライブ/アソビ★まわり隊！】',
+    182,
+    51_000,
+  ),
+  fact(
+    'pg1r_50xWDs',
+    '2026-12-02T11:00:00Z',
+    'natsuiro-matsuri',
+    '【言い訳キング】この中に言い訳がうまい人はいるのか！？【ホロライブ/夏色まつり】',
+    55,
+    88_000,
+  ),
+];
+
+/**
+ * Three collabs or fewer (HP-small-sp): the plain list, no sort, filter or highlights,
+ * the first day in a sentence, and one year so no bars.
+ */
+export const SmallPair: Story = {
+  args: {
+    first: MELA_MATSURI.first,
+    second: MELA_MATSURI.second,
+    ...view(SMALL, MELA_MATSURI_PAIR, { host: 'second', sort: 'views' }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画2回');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      '動画は2本。2026年12月。動画は2026年12月4日まで取り込み済み。',
+    );
+    await expect(canvas.getByTestId('pair-first-day')).toHaveTextContent(
+      'はじめて一緒に出たのは 2026年12月2日',
+    );
+    for (const hidden of [
+      'pair-sort',
+      'pair-filter',
+      'pair-years',
+      'pair-highlights',
+      'pair-shorts',
+    ]) {
+      await expect(canvas.queryByTestId(hidden)).toBeNull();
+    }
+    const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
+    await expect(rows).toHaveLength(2);
+    await expect(rows[0]).toHaveTextContent('2026年12月3日・百灯キョーコの配信');
+    await expect(canvas.getByTestId('pair-all-shown')).toHaveTextContent('これで全部です。');
+  },
+};
+
+/** The same on a phone, as the design. */
+export const SmallPairOnAPhone: Story = {
+  ...SmallPair,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** A small pair over two years: the bars, still no highlights. */
+export const SmallPairOverYears: Story = {
+  args: {
+    first: MELA_MATSURI.first,
+    second: MELA_MATSURI.second,
+    ...view(
+      [...SMALL, fact('old-one', '2024-05-02T11:00:00Z', 'achichi-mela', '春のコラボ', 90)],
+      MELA_MATSURI_PAIR,
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-years')).toBeVisible();
+    await expect(canvas.getByTestId('pair-year-count-2025')).toHaveTextContent('0');
+    await expect(canvas.queryByTestId('pair-highlights')).toBeNull();
+  },
 };
 
 /** Never in a stream together: what the design says, and both of their pages. */
@@ -275,7 +590,7 @@ export const Empty: Story = {
       '取り込んだ動画には、2人が一緒に出た動画はありません',
     );
     await expect(canvas.getByTestId('pair-empty-imported')).toHaveTextContent(
-      '動画は2026年10月25日まで取り込み済みです。',
+      '動画は2026年12月4日まで取り込み済み。',
     );
     await expect(canvas.getByTestId('pair-empty-link-miko')).toHaveAttribute(
       'href',
@@ -287,45 +602,14 @@ export const Empty: Story = {
   },
 };
 
-/**
- * One event from three channels (2026-10-01 【#マイクラ肝試し2026】, #426), and a Short:
- * one collab (回), four videos (本). Fubuki started an hour early; the shared hashtag
- * joins her view. The list still has a row per video.
- */
-const SAME_EVENT: PairStream[] = [
-  {
-    id: 'short-1',
-    startedAt: '2026-10-03T03:00:00Z',
-    hostId: 'miko',
-    title: 'みこめっとで肝試し、ここが一番怖かった #shorts',
-    durationMin: 1,
-    tags: [],
-  },
-  {
-    id: 'e4khfv6cZvQ',
-    startedAt: '2026-10-01T12:59:29Z',
-    hostId: 'hoshimachi-suisei',
-    title: '【#マイクラ肝試し2026】みんなで怯えにいく【星街すいせい / #フブみこめっとさん】',
-    durationMin: 145,
-    tags: [],
-  },
-  {
-    id: 'kimo-miko',
-    startedAt: '2026-10-01T12:59:00Z',
-    hostId: 'miko',
-    title: '【#マイクラ肝試し2026】今年も３人で肝試しにいくにぇ！！👻【さくらみこ】',
-    durationMin: 146,
-    tags: [],
-  },
-  {
-    id: 'kimo-fubuki',
-    startedAt: '2026-10-01T11:59:00Z',
-    hostId: 'fubuki',
-    title: '【＃マイクラ肝試し2026】今年のふぶみこめっとさんは大冒険ー★【白上フブキ】',
-    durationMin: 204,
-    tags: [],
-  },
-];
+/** The same on a phone. */
+export const EmptyOnAPhone: Story = {
+  ...Empty,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** The design's 【#マイクラ肝試し2026】 from three channels, and a Short: one collab (回). */
+const SAME_EVENT: PairStreamFact[] = [SHORTS[0], DESIGNED[3], DESIGNED[4], DESIGNED[5]];
 
 export const SameEventFromSeveralChannels: Story = {
   args: view(SAME_EVENT, SUISEI_MIKO_PAIR),
@@ -333,11 +617,15 @@ export const SameEventFromSeveralChannels: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画1回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は4本で、そのうちショート1本は回数に入れていません。',
+      '動画は4本（うち Shorts 1本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。',
     );
-    await expect(canvas.getByText('2026年 1回')).toBeInTheDocument();
-    await expect(within(canvas.getByTestId('pair-rows')).getAllByRole('listitem')).toHaveLength(4);
-    await expect(canvas.getByTestId('pair-filter-all')).toHaveTextContent('すべて4');
+    const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
+    await expect(rows).toHaveLength(1);
+    await expect(canvas.getByTestId('pair-row-povs-e4khfv6cZvQ')).toBeVisible();
+    await expect(
+      within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
+    ).toHaveLength(1);
+    await expect(canvas.queryByTestId('pair-shorts-toggle')).toBeNull();
   },
 };
 
@@ -347,17 +635,18 @@ export const SameEventFromSeveralChannelsOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
 };
 
-/** Only Shorts together: no collab to count, so 0回 and no years, but the videos are listed. */
+/** Only Shorts together: no collab to count, so 0回, no years, no list; the Shorts. */
 export const OnlyShorts: Story = {
-  args: view([SAME_EVENT[0]], SUISEI_MIKO_PAIR),
+  args: view([SHORTS[0]], SUISEI_MIKO_PAIR),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画0回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '動画は1本で、そのうちショート1本は回数に入れていません。',
+      '動画は1本（うち Shorts 1本）。',
     );
     await expect(canvas.queryByTestId('pair-years')).toBeNull();
-    await expect(within(canvas.getByTestId('pair-rows')).getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.queryByTestId('pair-rows')).toBeNull();
+    await expect(canvas.getByTestId('pair-shorts')).toBeVisible();
   },
 };
 
@@ -367,26 +656,23 @@ export const OnlyShortsOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
 };
 
-/** The same on a phone. */
-export const EmptyOnAPhone: Story = {
-  ...Empty,
-  globals: { viewport: { value: 'mobile1' } },
-};
-
 const LONG_TITLE =
   '【#ホロライブ大運動会2026】全員集合！史上最長の耐久リレーで最後まで走り切るまで終われません！！！ありがとうございましたスペシャルエディション【ホロライブ/星街すいせい/さくらみこ】';
-const LONG_STREAMS: PairStream[] = [
-  { ...DESIGNED[0], title: 'x'.repeat(120), durationMin: 0 },
-  { ...DESIGNED[2], title: LONG_TITLE },
-];
 
 /** A very long title, and one that can't break, with no known length. */
 export const LongTitle: Story = {
-  args: view(LONG_STREAMS, SUISEI_MIKO_PAIR),
+  args: view(
+    [
+      { ...DESIGNED[0], title: 'x'.repeat(120), durationMin: 0 },
+      { ...DESIGNED[1], title: LONG_TITLE },
+      ...DESIGNED.slice(2),
+    ],
+    SUISEI_MIKO_PAIR,
+  ),
   play: async ({ canvasElement }) => {
     const rows = within(canvasElement).getByTestId('pair-rows');
     await expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
-    await expect(within(rows).getByTestId('pair-row-qz2vIm2XK5A')).not.toHaveTextContent('分');
+    await expect(within(rows).getByTestId('pair-row-SM-kz6n2XGc')).not.toHaveTextContent('分');
   },
 };
 
@@ -399,8 +685,9 @@ export const LongTitleOnAPhone: Story = {
 const MIKO_SUISEI = people('miko', 'hoshimachi-suisei');
 
 /**
- * From さくらみこ's page: the same streams with her first — her name, the gradient
- * from her colour, the way back to her, her filter first.
+ * From さくらみこ's page: the same collabs with her first — her name, the gradient
+ * from her colour, the way back to her, her filter first. The rows are the same as
+ * from Suisei's page.
  */
 export const FromThePartnersPage: Story = {
   args: {
@@ -415,17 +702,15 @@ export const FromThePartnersPage: Story = {
     );
     await expect(canvas.getByTestId('pair-back')).toHaveAttribute('href', '/ja/talents/miko');
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
-    await expect(filter[1]).toHaveTextContent('さくらみこの配信318');
-    await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
-      'href',
-      '/ja/talents/miko/with/hoshimachi-suisei?page=2#pair-list',
-    );
+    await expect(filter[1]).toHaveTextContent('さくらみこの配信168回');
+    // The same rows as from Suisei's page (#448): a collab on both channels shows the
+    // pair's video in code-unit order, Suisei's, with Miko's under it.
+    await expect(canvas.getByTestId('pair-row-e4khfv6cZvQ')).toBeVisible();
+    await expect(canvas.queryByTestId('pair-row-kimo-miko')).toBeNull();
+    await expect(canvas.getByTestId('pair-row-povs-e4khfv6cZvQ')).toHaveTextContent('さくらみこ');
     // Whose stream it is, in their own name's colour, not in the first one's.
-    await expect(canvas.getByTestId('pair-row-host-qz2vIm2XK5A')).toHaveStyle({
+    await expect(canvas.getByTestId('pair-row-host-SM-kz6n2XGc')).toHaveStyle({
       color: MIKO_SUISEI.second.nameColor ?? '',
-    });
-    await expect(canvas.getByTestId('pair-row-host-5A_RqpENxvg')).toHaveStyle({
-      color: MIKO_SUISEI.first.nameColor ?? '',
     });
   },
 };
@@ -456,58 +741,50 @@ export const VeryDifferentColoursOnAPhone: Story = {
 };
 
 const ENGLISH = people('hoshimachi-suisei', 'miko', 'en');
+const IN_ENGLISH = {
+  first: ENGLISH.first,
+  second: ENGLISH.second,
+  labels: en.talent.pair,
+  locale: 'en',
+} satisfies Partial<TalentPairProps>;
 
 export const English: Story = {
-  args: {
-    first: ENGLISH.first,
-    second: ENGLISH.second,
-    labels: en.talent.pair,
-    locale: 'en',
-  } satisfies Partial<TalentPairProps>,
+  args: { ...view(STREAMS, SUISEI_MIKO_PAIR, {}, 'en'), ...IN_ENGLISH },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Hoshimachi Suisei and Sakura Miko',
     );
-    await expect(canvas.getByTestId('pair-more')).toHaveTextContent('Show more (610)');
-    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together640');
-    await expect(
-      canvas.getByText(/From March 2019 to October 2026\. Videos imported/),
-    ).toBeVisible();
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together338');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. From July 2019 to November 2026. Videos imported',
+    );
+    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.3M views');
+    await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(
+      "Tokoyami Towa's stream",
+    );
   },
 };
 
 /** In English, one video, a Short: the note uses the singular, "1 video" and "1 Short". */
 export const OnlyShortsInEnglish: Story = {
-  args: {
-    ...view([SAME_EVENT[0]], SUISEI_MIKO_PAIR),
-    first: ENGLISH.first,
-    second: ENGLISH.second,
-    labels: en.talent.pair,
-    locale: 'en',
-  },
+  args: { ...view([SHORTS[0]], SUISEI_MIKO_PAIR, {}, 'en'), ...IN_ENGLISH },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together0');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      'One event streamed from several channels counts once. 1 video in all; 1 Short not counted.',
+      '1 video in all (1 Short among them).',
     );
   },
 };
 
 /** In English on a phone, one event from three channels and a Short: "4 videos". */
 export const SameEventInEnglishOnAPhone: Story = {
-  args: {
-    ...view(SAME_EVENT, SUISEI_MIKO_PAIR),
-    first: ENGLISH.first,
-    second: ENGLISH.second,
-    labels: en.talent.pair,
-    locale: 'en',
-  },
+  args: { ...view(SAME_EVENT, SUISEI_MIKO_PAIR, {}, 'en'), ...IN_ENGLISH },
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('pair-count-note')).toHaveTextContent(
-      '4 videos in all; 1 Short not counted.',
+      '4 videos in all (1 Short among them).',
     );
   },
 };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
+import { ROOT_CARD_COPY } from '@/og/root-card-copy';
 
 import { fullTitle, pageMetadata } from './page-metadata';
 
@@ -11,7 +12,6 @@ describe('pageMetadata', () => {
     path: '/talents/pekora',
     title: '兎田ぺこら',
     description: 'desc',
-    defaultImageAlt: ja.meta.rootTitle,
   });
 
   it('is canonical to itself, with ja, en and x-default (= en)', () => {
@@ -43,14 +43,14 @@ describe('pageMetadata', () => {
     });
   });
 
-  it('uses the default card, with alt text in the page language', () => {
+  it('uses the default card, with an alt that describes it in the page language', () => {
     expect(meta.openGraph?.images).toEqual([
       {
         url: '/ja/opengraph-image',
         width: 1200,
         height: 630,
         type: 'image/png',
-        alt: ja.meta.rootTitle,
+        alt: ROOT_CARD_COPY.ja.alt,
       },
     ]);
     expect(meta.twitter?.images).toEqual([
@@ -59,7 +59,7 @@ describe('pageMetadata', () => {
         width: 1200,
         height: 630,
         type: 'image/png',
-        alt: ja.meta.rootTitle,
+        alt: ROOT_CARD_COPY.ja.alt,
       },
     ]);
   });
@@ -71,7 +71,6 @@ describe('pageMetadata', () => {
       title: 'Idol',
       description: 'd',
       image: { url: '/api/og/song?title=Idol', alt: 'Idol — HoloSphere' },
-      defaultImageAlt: en.meta.rootTitle,
     });
     const card = {
       url: '/api/og/song?title=Idol',
@@ -91,7 +90,6 @@ describe('pageMetadata', () => {
       title: en.meta.rootTitle,
       absoluteTitle: true,
       description: en.meta.rootDescription,
-      defaultImageAlt: en.meta.rootTitle,
     });
     expect(home.title).toEqual({ absolute: en.meta.rootTitle });
     expect(home.openGraph).toMatchObject({ url: '/en', title: en.meta.rootTitle });

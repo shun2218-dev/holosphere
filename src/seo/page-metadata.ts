@@ -16,8 +16,6 @@ export interface PageMetadataInput {
   description: string;
   /** The page's own card. Without one, the site's default card. */
   image?: { url: string; alt: string };
-  /** `alt` for the default card: the site's title in the page's language. */
-  defaultImageAlt: string;
 }
 
 const OG_LOCALE: Record<Locale, string> = { ja: 'ja_JP', en: 'en_US' };
@@ -41,12 +39,11 @@ export function pageMetadata({
   absoluteTitle = false,
   description,
   image,
-  defaultImageAlt,
 }: PageMetadataInput): Metadata {
   const shown = fullTitle(title, absoluteTitle);
   const own = image && { url: image.url, ...SHARE_CARD_SIZE, alt: image.alt };
-  const ogImage = own ?? defaultOgImage(locale, defaultImageAlt);
-  const twitterImage = own ?? defaultTwitterImage(locale, defaultImageAlt);
+  const ogImage = own ?? defaultOgImage(locale);
+  const twitterImage = own ?? defaultTwitterImage(locale);
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,

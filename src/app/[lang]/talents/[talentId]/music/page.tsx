@@ -90,7 +90,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       { ...songCounts(data.tabs), others: data.videos.length - data.tabs.songs.length },
       locale,
     ),
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

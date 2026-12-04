@@ -6,14 +6,24 @@ import { TalentPair, type TalentPairPerson } from '@/components/TalentPair/Talen
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { getLatestStreamDate, getTalentPairStreams, getTalents } from '@/db/queries';
+import { getLatestStreamDate, getTalentPairData, getTalents } from '@/db/queries';
 import {
   canonicalPair,
+  firstSessionRow,
+  isSmallPair,
+  mostWatchedRow,
+  PAIR_SHORTS_PREVIEW,
   type TalentPair as Pair,
   parsePairSearchParams,
   type RawPairSearchParams,
+  selectPairPage,
 } from '@/domain/talent/talent-pair';
-import { pairNameColors, pairTheme, talentTheme } from '@/domain/talent/talent-theme';
+import {
+  pairNameColors,
+  pairTheme,
+  talentNameColor,
+  talentTheme,
+} from '@/domain/talent/talent-theme';
 import { canonicalTalentPairPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
@@ -85,7 +95,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ),
     title: fillTemplate(dict.meta.talentPairTitle, names),
     description: fillTemplate(dict.meta.talentPairDescription, names),
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 
@@ -138,20 +147,42 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
 
   const pair: Pair = { first: found.first.id, second: found.second.id };
   const asked = parsePairSearchParams(rawQuery, pair);
-  const [dict, importedThrough, firstRead] = await Promise.all([
+  const [dict, importedThrough, data, roster] = await Promise.all([
     getDictionary(locale),
     getLatestStreamDate(),
-    getTalentPairStreams(pair, asked.host, asked.page),
+    getTalentPairData(pair),
+    getTalents(),
   ]);
-  // A filter with nothing in it (an old or hand-made link) shows every stream.
-  const empty = asked.host !== null && firstRead.filteredCount === 0;
-  const data = empty ? await getTalentPairStreams(pair, null, 1) : firstRead;
-  const host = empty ? null : asked.host;
+  // A small pair is the plain list: newest first, every session (owner, #425).
+  const small = isSmallPair(data.summary);
+  // A filter with nothing in it (an old or hand-made link) shows every session.
+  const host =
+    small || asked.host === null || data.summary.byHost[asked.host] === 0 ? null : asked.host;
+  const sort = small ? 'newest' : asked.sort;
+  const list = selectPairPage(data.sessions, pair, { host, sort, page: asked.page });
+  const firstCollab = firstSessionRow(data.sessions, pair);
+  const mostWatched = small ? null : mostWatchedRow(data.sessions, pair);
+  const shorts = asked.allShorts ? data.shorts : data.shorts.slice(0, PAIR_SHORTS_PREVIEW);
 
   // Both colours make the gradient. If one can't be used, the page has the first
   // one's colours (or the site's), and each name is coloured on its own.
   const theme = pairTheme(found.first.color, found.second.color);
   const names = pairNameColors(theme, found.first.color, found.second.color);
+
+  // Whoever else's channel a video shown is on: their name and colour say whose it was.
+  const shown = [
+    ...list.rows.flatMap((row) => [row.video, ...row.others]),
+    ...(firstCollab ? [firstCollab.video] : []),
+    ...(mostWatched ? [mostWatched.video] : []),
+  ];
+  const hostIds = new Set(shown.map((video) => video.hostId));
+  const people: Record<string, TalentPairPerson> = {};
+  for (const talent of roster) {
+    if (hostIds.has(talent.id) && talent.id !== pair.first && talent.id !== pair.second) {
+      people[talent.id] = person(talent, locale, talentNameColor(talent.color));
+    }
+  }
+
   // The breadcrumb follows the canonical URL (ids in code-unit order), so both orders
   // describe the same page the same way.
   const canonical = canonicalPair(found.first.id, found.second.id);
@@ -159,6 +190,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
     canonical.first === found.first.id ? [found.first, found.second] : [found.second, found.first];
   const firstName = localizedTalentName(canonicalFirst, locale);
   const secondName = localizedTalentName(canonicalSecond, locale);
+
   return (
     <TalentTheme theme={theme?.page ?? talentTheme(found.first.color)} gradient={theme}>
       <PageContainer gap="md">
@@ -179,13 +211,19 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
         <TalentPair
           first={person(found.first, locale, names.first)}
           second={person(found.second, locale, names.second)}
+          people={people}
           summary={data.summary}
           importedThrough={importedThrough}
           host={host}
-          filteredCount={data.filteredCount}
-          page={data.page}
-          totalPages={data.totalPages}
-          rows={data.rows}
+          sort={sort}
+          filteredCount={list.filteredCount}
+          page={list.page}
+          totalPages={list.totalPages}
+          rows={list.rows}
+          firstCollab={firstCollab}
+          mostWatched={mostWatched}
+          shorts={shorts}
+          allShorts={asked.allShorts && data.shorts.length > PAIR_SHORTS_PREVIEW}
           labels={dict.talent.pair}
           locale={locale}
         />

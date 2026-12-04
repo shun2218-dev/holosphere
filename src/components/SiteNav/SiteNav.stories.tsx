@@ -76,6 +76,10 @@ export const MobileMenu: Story = {
       toggle.getAttribute('aria-controls') ?? '',
     );
     await expect(panel).toHaveClass('hidden');
+    // At 320px the brand is the mark only (#439); its link is still a 44px target.
+    const brand = within(canvasElement).getByTestId('nav-brand').getBoundingClientRect();
+    await expect(brand.width).toBeGreaterThanOrEqual(44);
+    await expect(brand.height).toBeGreaterThanOrEqual(44);
     // The menu's first effect closes it, so wait for that. One click must then open it.
     await within(canvasElement).findByTestId('effects-ran');
     // Dispatched directly: the toggle is display:none at desktop test widths.

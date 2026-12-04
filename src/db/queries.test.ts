@@ -56,7 +56,7 @@ import {
   getTalentKaraokeVideos,
   getTalentMomentVideos,
   getTalentPageData,
-  getTalentPairStreams,
+  getTalentPairData,
   getTalentReplay,
   getTalents,
   getTalentTopVideos,
@@ -412,16 +412,13 @@ describe('getTalentPageData', () => {
   });
 });
 
-describe('getTalentPairStreams', () => {
+describe('getTalentPairData', () => {
   const toSql = (part: unknown) => new PgDialect().sqlToQuery(part as SQL);
   const sorted = { first: 'marine', second: 'pekora' };
   const swapped = { first: 'pekora', second: 'marine' };
 
-  /**
-   * Answers the two `db.select()` chains: the pair's videos for the numbers (awaited
-   * after `where`) and one page (ending in `offset`). Records each step of each read.
-   */
-  function servePair(facts: unknown[], pageRows: unknown[]) {
+  /** Answers the pair's one `db.select()` chain, awaited after `where`; records each step. */
+  function servePair(facts: unknown[]) {
     const reads: Record<string, unknown[]>[] = [];
     dbMock.select.mockImplementation((fields: unknown) => {
       reads.push({ select: [fields] });
@@ -432,24 +429,16 @@ describe('getTalentPairStreams', () => {
       const step =
         (name: string) =>
         (...stepArgs: unknown[]) => {
-          if (name === 'innerJoin') {
-            calls.innerJoin = [...((calls.innerJoin as unknown[]) ?? []), stepArgs];
-          } else {
-            calls[name] = stepArgs;
-          }
+          calls[name] = [...((calls[name] as unknown[]) ?? []), stepArgs];
           return chain;
         };
       const chain = {
         innerJoin: step('innerJoin'),
+        leftJoin: step('leftJoin'),
         where: step('where'),
         orderBy: step('orderBy'),
         limit: step('limit'),
-        groupBy: step('groupBy'),
-        offset: async (...stepArgs: unknown[]) => {
-          calls.offset = stepArgs;
-          return pageRows;
-        },
-        // The numbers' read is awaited straight after `where`, like Drizzle's query.
+        offset: step('offset'),
         // biome-ignore lint/suspicious/noThenProperty: a stand-in for Drizzle's awaitable query
         then: (resolve: (rows: unknown[]) => void) => resolve(facts),
       };
@@ -458,52 +447,65 @@ describe('getTalentPairStreams', () => {
     return reads;
   }
 
-  const row = (id: string, hostId: string, startedAt: string, durationMin = 90) => ({
+  const row = (
+    id: string,
+    hostId: string,
+    startedAt: string,
+    durationMin = 90,
+    views: number | null = null,
+  ) => ({
     id,
     title: `title ${id}`,
     hostId,
     startedAt: new Date(startedAt),
     durationMin,
     tags: [] as string[],
+    views,
   });
 
   // s1 on Pekora's channel, s2 on Marine's, s3 on Flare's: the seeded three.
   const ROWS = [
-    row('s3', 'flare', '2025-08-01T11:00:00Z'),
+    row('s3', 'flare', '2025-08-01T11:00:00Z', 90, 1200),
     row('s2', 'marine', '2024-03-05T13:00:00Z'),
     row('s1', 'pekora', '2024-03-04T11:00:00Z'),
   ];
-  const pageRowOf = ({ tags: _tags, ...rest }: ReturnType<typeof row>) => rest;
 
-  it('joins both talents’ participations and counts their videos as sessions', async () => {
-    const reads = servePair(ROWS, ROWS.map(pageRowOf));
-    const result = await getTalentPairStreams(sorted, null, 1);
+  it('joins both talents’ participations and the view counts, once, in code-unit order', async () => {
+    const reads = servePair(ROWS);
+    const data = await getTalentPairData(sorted);
 
-    const [numbers, page] = reads;
+    expect(reads).toHaveLength(1);
+    const [read] = reads;
     // Both are participants: the first by talent id, the second joined on the stream.
-    expect(toSql(numbers.where[0])).toEqual({
+    expect(toSql((read.where[0] as unknown[])[0])).toEqual({
       sql: '"stream_participants"."talent_id" = $1',
       params: ['marine'],
       typings: expect.anything(),
     });
-    const [partner, stream] = numbers.innerJoin as unknown[][];
+    const [partner, stream] = read.innerJoin as unknown[][];
     expect(toSql(partner[1]).sql).toBe(
       '("partner_participants"."stream_id" = "stream_participants"."stream_id" and "partner_participants"."talent_id" = $1)',
     );
     expect(toSql(partner[1]).params).toEqual(['pekora']);
     expect(toSql(stream[1]).sql).toBe('"streams"."id" = "stream_participants"."stream_id"');
-    // The videos' lean columns, grouped into sessions in code (#426), not in SQL.
-    expect(Object.keys(numbers.select[0] as object).sort()).toEqual([
+    // A video with no count yet is still listed.
+    expect(toSql((read.leftJoin[0] as unknown[])[1]).sql).toBe(
+      '"video_stats"."video_id" = "streams"."id"',
+    );
+    expect(Object.keys(read.select[0] as object).sort()).toEqual([
       'durationMin',
       'hostId',
       'id',
       'startedAt',
       'tags',
       'title',
+      'views',
     ]);
-    expect(numbers.groupBy).toBeUndefined();
+    // Sorted, filtered and paged in code: nothing in SQL.
+    expect(read.orderBy).toBeUndefined();
+    expect(read.offset).toBeUndefined();
 
-    expect(result.summary).toEqual({
+    expect(data.summary).toEqual({
       total: 3,
       videos: 3,
       shorts: 0,
@@ -515,91 +517,46 @@ describe('getTalentPairStreams', () => {
       firstAt: '2024-03-04T11:00:00.000Z',
       lastAt: '2025-08-01T11:00:00.000Z',
     });
-    expect(result.rows.map((r) => [r.id, r.host])).toEqual([
-      ['s3', 'others'],
-      ['s2', 'first'],
-      ['s1', 'second'],
-    ]);
-    expect(result.rows[0]).toEqual({
+    expect(data.sessions.map((s) => s.map((v) => v.id))).toEqual([['s1'], ['s2'], ['s3']]);
+    expect(data.sessions[2][0]).toEqual({
       id: 's3',
       title: 'title s3',
+      hostId: 'flare',
       startedAt: '2025-08-01T11:00:00.000Z',
       durationMin: 90,
-      host: 'others',
+      views: 1200,
     });
-    // Only the page's rows, newest first.
-    expect(page.limit).toEqual([30]);
-    expect(page.offset).toEqual([0]);
-    expect((page.orderBy as SQL[]).map((part) => toSql(part).sql)).toEqual([
-      '"streams"."started_at" desc',
-      '"streams"."id" asc',
-    ]);
     expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'talent:marine', 'talent:pekora');
   });
 
-  it('counts one event from both channels once, and still lists and pages its videos', async () => {
-    const event = [
+  it('groups one event from both channels, and keeps a Short apart', async () => {
+    servePair([
       row('m', 'marine', '2024-03-04T11:00:00Z', 120),
       row('p', 'pekora', '2024-03-04T11:02:00Z', 120),
       row('short', 'pekora', '2024-03-06T11:00:00Z', 1),
-    ];
-    servePair(event, event.map(pageRowOf));
-    const result = await getTalentPairStreams(sorted, null, 1);
-    expect(result.summary).toMatchObject({ total: 1, videos: 3, shorts: 1 });
-    expect(result.filteredCount).toBe(3);
+    ]);
+    const data = await getTalentPairData(sorted);
+    expect(data.summary).toMatchObject({
+      total: 1,
+      videos: 3,
+      shorts: 1,
+      byHost: { first: 1, second: 1, others: 0 },
+    });
+    expect(data.sessions.map((s) => s.map((v) => v.id))).toEqual([['m', 'p']]);
+    expect(data.shorts.map((v) => v.id)).toEqual(['short']);
   });
 
-  it('reads the same entries for the other order, with first and second swapped', async () => {
-    const reads = servePair(ROWS, [pageRowOf(ROWS[2])]);
-    const result = await getTalentPairStreams(swapped, 'first', 1);
+  it('reads the same entry for the other order, with the numbers swapped', async () => {
+    const reads = servePair([...ROWS, row('s4', 'pekora', '2025-09-01T11:00:00Z')]);
+    const data = await getTalentPairData(swapped);
 
     // Keyed by the pair in code-unit order, so both orders share the cache.
-    expect(toSql(reads[0].where[0]).params).toEqual(['marine']);
+    expect(toSql((reads[0].where[0] as unknown[])[0]).params).toEqual(['marine']);
     for (const call of cache.cacheTag.mock.calls) {
       expect(call).toEqual(['streams', 'talent:marine', 'talent:pekora']);
     }
-    expect(result.summary.byHost).toEqual({ first: 1, second: 1, others: 1 });
-    // Pekora's own streams: her filter is "first" here, "second" in code-unit order.
-    expect(toSql(reads[1].where[0]).sql).toBe(
-      '("stream_participants"."talent_id" = $1 and "streams"."host_id" = $2)',
-    );
-    expect(toSql(reads[1].where[0]).params).toEqual(['marine', 'pekora']);
-    expect(result.filteredCount).toBe(1);
-    expect(result.rows.map((r) => [r.id, r.host])).toEqual([['s1', 'first']]);
-  });
-
-  it("filters someone else's streams in the database", async () => {
-    const reads = servePair(ROWS, [pageRowOf(ROWS[0])]);
-    await getTalentPairStreams(sorted, 'others', 1);
-    const where = toSql(reads[1].where[0]);
-    expect(where.sql).toBe(
-      '("stream_participants"."talent_id" = $1 and "streams"."host_id" not in ($2, $3))',
-    );
-    expect(where.params).toEqual(['marine', 'marine', 'pekora']);
-  });
-
-  it('pages by 30 videos and clamps a page past the end before reading it', async () => {
-    const many = Array.from({ length: 32 }, (_, i) =>
-      row(`v${i}`, 'flare', new Date(Date.UTC(2025, 0, 1 + i)).toISOString()),
-    );
-    const reads = servePair(many, []);
-    const second = await getTalentPairStreams(sorted, null, 2);
-    expect(second.totalPages).toBe(2);
-    expect(reads[1].offset).toEqual([30]);
-
-    const far = servePair(many, []);
-    const clamped = await getTalentPairStreams(sorted, null, 999_999);
-    expect(clamped.page).toBe(2);
-    expect(far[1].offset).toEqual([30]);
-  });
-
-  it('reads no page when the two were never in a stream together', async () => {
-    const reads = servePair([], []);
-    const result = await getTalentPairStreams(sorted, null, 1);
-    expect(result.summary.total).toBe(0);
-    expect(result.summary.videos).toBe(0);
-    expect(result.rows).toEqual([]);
-    expect(reads).toHaveLength(1);
+    // Pekora first: her two are "first" here, "second" in code-unit order.
+    expect(data.summary.byHost).toEqual({ first: 2, second: 1, others: 1 });
   });
 });
 
