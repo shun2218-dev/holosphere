@@ -3,7 +3,7 @@
  * (Phase 1–3).
  *
  * From a single keyset scan of `streams` (plus a few separate windowed `video_stats_history`
- * queries and a scoped scan of the music slice) it derives several rollups and writes them to six
+ * queries and a scoped scan of the music slice) it derives several rollups and writes them to seven
  * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2; music: epic
  * #153 / issue #158):
  *
@@ -20,6 +20,9 @@
  *   - `music_songs`         — per canonical song key, the `cover`/`original` slice grouped into the
  *                             per-song rollup the hub/rankings read (#158), from a separate scoped
  *                             scan of the music slice (streams ⋈ latest `video_stats` + participants),
+ *                             rebuilt wholesale each run.
+ *   - `music_video_gains`   — per music video, the views gained in its last 7 days (「この7日」,
+ *                             #432), from `video_stats` + one newest-history-row lookup per video,
  *                             rebuilt wholesale each run.
  *   - `analytics_snapshots` — whole-dataset curated rollups, one keyed JSONB row each:
  *                             `'tag_engagement'` (tag/game → median engagement density),
@@ -76,6 +79,7 @@ import { Pool } from 'pg';
 import {
   analyticsSnapshots,
   musicSongs,
+  musicVideoGains,
   schema,
   streamParticipants,
   streams,
@@ -133,6 +137,7 @@ import { buildMusicRankings, groupMusicSongs, type MusicSongVideo } from './_mus
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
+import { buildSongGains, GAIN_WINDOW_DAYS, type SongGainInput } from './_song-gains';
 import { accumulateTerms, type LatinLang, type TermCount, topTerms } from './_terms';
 import type { VelocitySample } from './_velocity';
 
@@ -254,6 +259,8 @@ const MUSIC_HISTORY_ACTIVE_DAYS = 35;
 const MUSIC_HISTORY_ROWS_PER_VIDEO = 150;
 /** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
 const MUSIC_SONGS_INSERT_CHUNK = 500;
+/** Rows per INSERT chunk when rebuilding `music_video_gains` (4 columns each). */
+const MUSIC_VIDEO_GAINS_INSERT_CHUNK = 1_000;
 /** Abort the best-effort cache-revalidation ping after this long (it must never hang the job). */
 const REVALIDATE_TIMEOUT_MS = 30_000;
 
@@ -315,6 +322,8 @@ interface Counts {
   predictionsRanked: number;
   /** `music_songs` rows rebuilt (one per canonical song key, #158). */
   musicSongsWritten: number;
+  /** `music_video_gains` rows rebuilt: music videos with a known 「この7日」 (#432). */
+  musicVideoGainsWritten: number;
   /** Songs on the curated 7-day music rising board (the top-N kept). */
   musicRising7d: number;
   /** Songs on the curated 30-day music rising board (the top-N kept). */
@@ -895,6 +904,59 @@ async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample
   return byVideo;
 }
 
+/** One raw `db.execute` row from {@link fetchSongGainInputs} (pg returns int8 as text). */
+type RawSongGainRow = {
+  video_id: string;
+  started_at: Date | string;
+  view_count: string | null;
+  fetched_at: Date | string;
+  base_at: Date | string | null;
+  base_views: string | null;
+};
+
+/**
+ * Each music video's latest reading and the newest history row from before its 7 days (#432):
+ * the inputs of {@link buildSongGains}. The window starts at the end of the UTC day
+ * {@link GAIN_WINDOW_DAYS} days before the reading, i.e. at the start of its day minus 6 days.
+ *
+ * One `LATERAL … ORDER BY captured_at DESC LIMIT 1` per video, a backward scan of the
+ * `(video_id, captured_at)` PK index, so the cost grows with the music videos, not with the
+ * history table. The predicate is the music slice ({@link MUSIC_SLICE_CATEGORIES}) plus
+ * `singing_stream`, so the talent music page's 歌枠 tab gets its 「この7日」 too.
+ */
+async function fetchSongGainInputs(db: Db): Promise<SongGainInput[]> {
+  const result = await db.execute<RawSongGainRow>(sql`
+    SELECT s.id AS video_id, s.started_at, vs.view_count, vs.fetched_at,
+           b.captured_at AS base_at, b.view_count AS base_views
+    FROM streams s
+    JOIN video_stats vs ON vs.video_id = s.id
+    LEFT JOIN LATERAL (
+      SELECT h.captured_at, h.view_count
+      FROM video_stats_history h
+      WHERE h.video_id = s.id
+        AND h.view_count IS NOT NULL
+        -- Day arithmetic on the UTC wall clock, then back to an instant, so the session's
+        -- time zone (and any DST change in it) never moves the cutoff.
+        AND h.captured_at < (
+          date_trunc('day', vs.fetched_at AT TIME ZONE 'UTC')
+            - (${GAIN_WINDOW_DAYS - 1}::int * interval '1 day')
+        ) AT TIME ZONE 'UTC'
+      ORDER BY h.captured_at DESC
+      LIMIT 1
+    ) b ON true
+    WHERE s.tags && ARRAY['cover','original','dance','singing_stream']::text[]
+  `);
+  const iso = (value: Date | string) => new Date(value).toISOString();
+  return result.rows.map((row) => ({
+    videoId: row.video_id,
+    startedAt: iso(row.started_at),
+    viewCount: toNumber(row.view_count),
+    fetchedAt: iso(row.fetched_at),
+    baseAt: row.base_at === null ? null : iso(row.base_at),
+    baseViews: toNumber(row.base_views),
+  }));
+}
+
 /**
  * The earliest `video_stats_history` capture across the whole music slice — the "since tracking
  * began" date the rising boards annotate themselves with. Unwindowed (unlike {@link
@@ -977,6 +1039,7 @@ async function main(): Promise<void> {
     comebacksFlagged: 0,
     predictionsRanked: 0,
     musicSongsWritten: 0,
+    musicVideoGainsWritten: 0,
     musicRising7d: 0,
     musicRising30d: 0,
     musicNewArrivals: 0,
@@ -1339,6 +1402,38 @@ async function main(): Promise<void> {
       console.warn(`! music_songs rebuild failed — ${message(error)}`);
     }
 
+    console.log('Rebuilding music_video_gains (「この7日」 per music video, #432)…');
+
+    // 「この7日」 per music video (#432): the latest reading against the newest history row from
+    // before the 7 days, kept only when that row is a real record of the day (`_song-gains.ts`,
+    // with the same sweep days as the growth rollup). A wholesale DELETE+INSERT in one transaction,
+    // like `music_songs`: a video that lost its gain must not keep last night's. Derived only from
+    // `video_stats` + `video_stats_history` — zero YouTube API.
+    try {
+      // Inside the try: a failed read counts one dbFailed and the run goes on.
+      const gainRows = buildSongGains(await fetchSongGainInputs(db), sweepDays);
+      await db.transaction(async (tx) => {
+        await tx.delete(musicVideoGains);
+        for (let i = 0; i < gainRows.length; i += MUSIC_VIDEO_GAINS_INSERT_CHUNK) {
+          const chunk = gainRows.slice(i, i + MUSIC_VIDEO_GAINS_INSERT_CHUNK);
+          if (chunk.length > 0) {
+            await tx.insert(musicVideoGains).values(
+              chunk.map((row) => ({
+                videoId: row.videoId,
+                viewsGained: row.viewsGained,
+                fromDay: row.fromDay,
+                toAt: new Date(row.toAt),
+              })),
+            );
+          }
+        }
+      });
+      counts.musicVideoGainsWritten = gainRows.length;
+    } catch (error) {
+      counts.dbFailed += 1;
+      console.warn(`! music_video_gains rebuild failed — ${message(error)}`);
+    }
+
     console.log('Building music rising boards from recent video_stats_history…');
 
     // Music rankings (#158): rank SONGS (never talents — no-shaming G3) by 7-/30-day view growth
@@ -1430,7 +1525,8 @@ async function main(): Promise<void> {
       `snapshotsWritten=${counts.snapshotsWritten} ` +
       `nowRisingRanked=${counts.nowRisingRanked} fandomPulsePoints=${counts.fandomPulsePoints} ` +
       `comebacksFlagged=${counts.comebacksFlagged} predictionsRanked=${counts.predictionsRanked} ` +
-      `musicSongsWritten=${counts.musicSongsWritten} musicRising7d=${counts.musicRising7d} ` +
+      `musicSongsWritten=${counts.musicSongsWritten} ` +
+      `musicVideoGainsWritten=${counts.musicVideoGainsWritten} musicRising7d=${counts.musicRising7d} ` +
       `musicRising30d=${counts.musicRising30d} musicNewArrivals=${counts.musicNewArrivals} ` +
       `dbFailed=${counts.dbFailed}`,
   );

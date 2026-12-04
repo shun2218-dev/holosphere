@@ -33,7 +33,9 @@ vi.mock('@/db/queries', async () => {
         ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: null }
         : null;
     },
-    getTalentMusic: async () => ({ art: [], top: [], originals: [], songsFilter: null }),
+    getTalentMusic: async () => ({ art: [], top: [], originals: [], near: [], songsFilter: null }),
+    // The rollup is empty right after the migration (#432).
+    getTalentSongGains: async () => ({}),
     getTalentRecentStreams: async () => [],
     // No growth points yet, but a metrics sweep has run.
     getTalentGrowth: async () => ({

@@ -35,7 +35,8 @@ export const MUSIC_TABS = ['songs', 'dance', 'shorts', 'karaoke'] as const;
 
 export type MusicTab = (typeof MUSIC_TABS)[number];
 
-export type SongSort = 'new' | 'views';
+/** `gain`: most views gained in the last 7 days first (#432). */
+export type SongSort = 'new' | 'views' | 'gain';
 
 /** The page's state in the URL. Absent fields are the defaults. */
 export interface TalentMusicState {
@@ -195,7 +196,8 @@ export function parseTalentMusicParams(params: RawSearchParams): TalentMusicStat
   if (type === 'cover' || type === 'original') state.type = type;
   const mode = first(params.mode);
   if (mode === 'solo' || mode === 'collab') state.mode = mode;
-  if (first(params.sort) === 'views') state.sort = 'views';
+  const sort = first(params.sort);
+  if (sort === 'views' || sort === 'gain') state.sort = sort;
   const q = first(params.q)?.trim();
   if (q) state.q = Array.from(q).slice(0, MAX_QUERY_LENGTH).join('').trim();
   return state;
@@ -207,7 +209,7 @@ export function talentMusicParams(state: TalentMusicState): [string, string][] {
   if (state.tab && state.tab !== 'songs') params.push(['tab', state.tab]);
   if (state.type) params.push(['type', state.type]);
   if (state.mode) params.push(['mode', state.mode]);
-  if (state.sort === 'views') params.push(['sort', 'views']);
+  if (state.sort === 'views' || state.sort === 'gain') params.push(['sort', state.sort]);
   const q = state.q?.trim();
   if (q) params.push(['q', q]);
   return params;
@@ -260,18 +262,36 @@ const byViews = (a: MusicVideo, b: MusicVideo): number => {
 };
 
 /**
+ * Most views gained in the last 7 days first (#432). A song with no gain (no record 7 days
+ * ago) goes after every song with one, a 0 included; ties go by {@link byViews}.
+ */
+const byGain =
+  (gains: Readonly<Record<string, number>>) =>
+  (a: MusicVideo, b: MusicVideo): number => {
+    const ga = Object.hasOwn(gains, a.id) ? gains[a.id] : null;
+    const gb = Object.hasOwn(gains, b.id) ? gains[b.id] : null;
+    if (ga === null || gb === null) {
+      if (ga !== gb) return ga === null ? 1 : -1;
+      return byViews(a, b);
+    }
+    return gb - ga || byViews(a, b);
+  };
+
+/**
  * One tab's list and chip counts. A search matches titles, tags, names and, through
- * `songVideoIds`, every video of a song it finds (the same rules as `/music`).
+ * `songVideoIds`, every video of a song it finds (the same rules as `/music`). `gains`
+ * (views in the last 7 days, by id) order the `gain` sort.
  */
 export function buildSongList(
   videos: readonly MusicVideo[],
   state: TalentMusicState,
   roster: readonly Talent[],
   songVideoIds: ReadonlySet<string>,
+  gains: Readonly<Record<string, number>> = {},
 ): SongList {
   const filter = inTab(state);
   const items = filterMusicItems(videos, filter, roster, songVideoIds).sort(
-    state.sort === 'views' ? byViews : byNewest,
+    state.sort === 'views' ? byViews : state.sort === 'gain' ? byGain(gains) : byNewest,
   );
   const counts = buildFacetCounts(videos, filter, roster, songVideoIds);
   const all = filterMusicItems(

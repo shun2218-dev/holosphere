@@ -25,6 +25,8 @@ export interface SongRowView {
   views: string;
   /** Read out instead of 「—」. Null when the count is shown. */
   viewsHidden: string | null;
+  /** 「+5.2万」 in the last 7 days (#432); null with no record 7 days ago (shown as 「—」). */
+  gain: string | null;
   /** Null for a hidden count, or past the last milestone. */
   milestone: {
     /** 「500万まで」 */
@@ -34,6 +36,8 @@ export interface SongRowView {
     /** 0–1, from the milestone before. */
     progress: number;
     near: boolean;
+    /** 「いまの伸びなら約13日」 on a song close to it with a gain; else null. */
+    eta: string | null;
   } | null;
   /** The song's page, when it has 2 videos or more. */
   hub: { label: string; href: string } | null;
@@ -78,7 +82,9 @@ export interface TalentSongListProps {
     label: string;
     submit: string;
   };
-  columns: { song: string; views: string; milestone: string };
+  columns: { song: string; views: string; gain: string; milestone: string };
+  /** 「この7日」 after a phone row's gain, and what 「—」 reads out as. */
+  gainLabels: { window: string; none: string };
   /** The first batch of rows, by group. */
   groups: readonly SongGroupView[];
   /** All the rows in the list, sent or not. */
@@ -133,6 +139,7 @@ export function TalentSongList({
   sort,
   search,
   columns,
+  gainLabels,
   groups,
   total,
   rowsHref = null,
@@ -299,6 +306,7 @@ export function TalentSongList({
         key={viewKey}
         locale={locale}
         columns={columns}
+        gainLabels={gainLabels}
         groups={groups}
         total={total}
         rowsHref={rowsHref}
@@ -345,6 +353,7 @@ function joinGroups(
 function SongRows({
   locale,
   columns,
+  gainLabels,
   groups: firstBatch,
   total,
   rowsHref,
@@ -353,7 +362,7 @@ function SongRows({
   empty,
 }: Pick<
   TalentSongListProps,
-  'locale' | 'columns' | 'groups' | 'total' | 'moreLabel' | 'moreFailed' | 'empty'
+  'locale' | 'columns' | 'gainLabels' | 'groups' | 'total' | 'moreLabel' | 'moreFailed' | 'empty'
 > & { rowsHref: string | null }) {
   const [groups, setGroups] = useState<readonly SongGroupView[]>(firstBatch);
   const [pages, setPages] = useState(1);
@@ -469,10 +478,11 @@ function SongRows({
     <>
       <div
         aria-hidden="true"
-        className="mt-4 grid grid-cols-[160px_minmax(0,1fr)_150px_210px] gap-x-6 text-muted text-xs max-lg:hidden"
+        className={cn('mt-4 grid gap-x-6 text-muted text-xs max-lg:hidden', ROW_COLUMNS)}
       >
         <span className="col-start-2">{columns.song}</span>
         <span className="text-right">{columns.views}</span>
+        <span className="text-right">{columns.gain}</span>
         <span>{columns.milestone}</span>
       </div>
       <div ref={list} className="flex flex-col">
@@ -498,6 +508,7 @@ function SongRows({
                     <SongRow
                       key={row.id}
                       row={row}
+                      gainLabels={gainLabels}
                       index={first + index}
                       className={cn(first + index >= phone && 'max-lg:hidden')}
                     />
@@ -538,22 +549,34 @@ const BELOW_BAR = 'scroll-mt-56';
 const MORE =
   'mt-8 inline-flex min-h-12 items-center justify-center rounded-control px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
 
+/** A PC row: picture, song, views, the last 7 days, the next milestone. */
+const ROW_COLUMNS = 'grid-cols-[160px_minmax(0,1fr)_128px_96px_210px]';
+
 function SongRow({
   row,
+  gainLabels,
   index,
   className,
 }: {
   row: SongRowView;
+  gainLabels: TalentSongListProps['gainLabels'];
   index: number;
   className?: string;
 }) {
+  // 「—」 with no record 7 days ago, read out as such.
+  const gain = row.gain ?? (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">{gainLabels.none}</span>
+    </>
+  );
   const youtube = `https://www.youtube.com/watch?v=${row.id}`;
   return (
     <li
       data-testid={`talent-song-${row.id}`}
       data-song-row={index}
       className={cn(
-        'grid grid-cols-[120px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-white/12 border-t py-4 sm:grid-cols-[160px_minmax(0,1fr)] lg:grid-cols-[160px_minmax(0,1fr)_150px_210px] lg:items-center lg:gap-x-6',
+        'grid grid-cols-[120px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-white/12 border-t py-4 sm:grid-cols-[160px_minmax(0,1fr)] lg:grid-cols-[160px_minmax(0,1fr)_128px_96px_210px] lg:items-center lg:gap-x-6',
         className,
       )}
     >
@@ -611,6 +634,24 @@ function SongRow({
         ) : (
           row.views
         )}
+        {/* A phone has no column for it: it follows the views. */}
+        <span className="ml-2.5 inline-block whitespace-nowrap text-[13px] text-accent tracking-normal lg:hidden">
+          {row.gain === null ? (
+            // 「この7日の記録なし」 already says which 7 days: the window is for the eye only.
+            <>
+              <span aria-hidden="true">— {gainLabels.window}</span>
+              <span className="sr-only">{gainLabels.none}</span>
+            </>
+          ) : (
+            `${row.gain} ${gainLabels.window}`
+          )}
+        </span>
+      </p>
+      <p
+        className="text-[13px] text-accent tabular-nums max-lg:hidden lg:text-right"
+        data-testid={`talent-song-gain-${row.id}`}
+      >
+        {gain}
       </p>
       <div className="col-start-2 lg:col-start-auto">
         {row.milestone ? (
@@ -625,6 +666,9 @@ function SongRow({
                 style={{ width: `${Math.round(row.milestone.progress * 100)}%` }}
               />
             </div>
+            {row.milestone.eta ? (
+              <p className="mt-1 text-[12px] text-accent">{row.milestone.eta}</p>
+            ) : null}
           </div>
         ) : null}
       </div>

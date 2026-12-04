@@ -58,6 +58,7 @@ import {
   getTalentPageData,
   getTalentPairData,
   getTalentReplay,
+  getTalentSongGains,
   getTalents,
   getTalentTopVideos,
 } from './queries';
@@ -847,5 +848,32 @@ describe('getTalentKaraokeVideos', () => {
     const calls = serve([], []);
     expect(await getTalentKaraokeVideos('newcomer')).toEqual([]);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('getTalentSongGains', () => {
+  /** The first select is the "took part" subquery; the second resolves to `rows`. */
+  function serveGains(rows: unknown[]) {
+    let call = 0;
+    dbMock.selectFrom.mockImplementation(() => {
+      call += 1;
+      if (call === 1) return { where: () => ({}) };
+      return { innerJoin: () => ({ where: async () => rows }) };
+    });
+  }
+
+  it('maps the rollup to a record by video id, refreshed with the analytics', async () => {
+    serveGains([
+      { videoId: 'bibi', viewsGained: 1_234_567 },
+      { videoId: 'zombie', viewsGained: 0 },
+    ]);
+    expect(await getTalentSongGains('suisei')).toEqual({ bibi: 1_234_567, zombie: 0 });
+    expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'music', 'talent:suisei');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('is empty while the rollup is empty (right after the migration)', async () => {
+    serveGains([]);
+    expect(await getTalentSongGains('suisei')).toEqual({});
   });
 });

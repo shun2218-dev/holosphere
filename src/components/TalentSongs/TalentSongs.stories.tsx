@@ -1,15 +1,27 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { TALENTS } from '@/data/hololive';
+import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentSongs } from './TalentSongs';
+
+const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
 
 const video = (id: string, title: string, viewCount: number | null = 12_704_000) => ({
   id,
   title,
   startedAt: '2025-03-05T12:00:00.000Z',
   viewCount,
+});
+
+const labels = (dict: typeof ja) => ({
+  growth: dict.talent.songGrowth,
+  count: dict.talent.views.count,
+  statHidden: dict.music.card.statHidden,
 });
 
 const meta = {
@@ -21,18 +33,22 @@ const meta = {
     heading: 'よく見られている歌',
     columns: 'three',
     locale: 'ja',
-    labels: ja.music.card,
+    labels: labels(ja),
     videos: [
-      video('8ZP5eqm4JqM', '強風オールバック (Cover)'),
-      video('XZvQ8YB01UM', 'アイドル (cover)'),
-      video('missing', 'ray (covered)'),
+      // 1.93億: 93% of the way from 1億 to 2億, so its line takes the accent.
+      video('lGQDHKzLznE', 'ビビデバ / 星街すいせい(official)', 193_400_000),
+      video('8ZP5eqm4JqM', 'フォニイ / 星街すいせい(Cover)', 67_308_000),
+      video('XZvQ8YB01UM', 'Stellar Stellar / 星街すいせい(official)', 57_184_000),
     ],
+    gains: { lGQDHKzLznE: 410_000, '8ZP5eqm4JqM': 52_000, XZvQ8YB01UM: 38_000 },
   },
   decorators: [
     (Story) => (
-      <div className="p-5 md:p-10">
-        <Story />
-      </div>
+      <TalentTheme theme={talentTheme(SUISEI)}>
+        <div className="p-5 md:p-10">
+          <Story />
+        </div>
+      </TalentTheme>
     ),
   ],
 } satisfies Meta<typeof TalentSongs>;
@@ -40,20 +56,87 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Populated: Story = {};
+/** The most viewed three: views, 「+41万 この7日」, the line and what is left to 2億. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('top-songs-views-lGQDHKzLznE')).toHaveTextContent('1.9億回');
+    await expect(canvas.getByTestId('top-songs-gain-lGQDHKzLznE')).toHaveTextContent(
+      '+41万 この7日',
+    );
+    // The real remaining value, never rounded to the milestone.
+    await expect(canvas.getByTestId('top-songs-milestone-lGQDHKzLznE')).toHaveTextContent(
+      '2億まで あと660万',
+    );
+  },
+};
 
-/** Four columns, a hidden view count ("—", never 0) and a very long title. */
-export const HiddenViewsAndLongTitle: Story = {
+/** The four newest originals: two per row on a phone, the gain without 「この7日」. */
+export const Originals: Story = {
+  args: {
+    id: 'recent-originals',
+    heading: '最近のオリジナル曲',
+    columns: 'four',
+    videos: [
+      video('2Z6f4XNNOls', 'ゾンビゾンビゾンビ', 1_437_000),
+      video('kPqmld3_lSs', 'GUM&DROP', 2_749_000),
+      video('M1GYqy0tHV0', '星をみる少女', 1_657_000),
+      video('di9NZ6ja_mE', 'Going My Way / AZKi × 星街すいせい', 1_002_000),
+    ],
+    gains: { '2Z6f4XNNOls': 61_000, kPqmld3_lSs: 12_000, M1GYqy0tHV0: 0, di9NZ6ja_mE: 4_100 },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('recent-originals-gain-M1GYqy0tHV0')).toHaveTextContent('+0');
+    await expect(canvas.getByTestId('recent-originals-milestone-2Z6f4XNNOls')).toHaveTextContent(
+      '500万まで あと356万',
+    );
+  },
+};
+
+/**
+ * Right after the release the nightly rollup is empty: every gain is 「—」, read out
+ * as no record, and nothing fails.
+ */
+export const NoGainsYet: Story = {
+  args: { gains: {} },
+  play: async ({ canvasElement }) => {
+    const gain = within(canvasElement).getByTestId('top-songs-gain-lGQDHKzLznE');
+    await expect(gain).toHaveTextContent('— この7日');
+    await expect(gain).toHaveTextContent(ja.talent.songGrowth.noneAria);
+  },
+};
+
+/**
+ * A hidden view count (「—」, never 0, and no milestone), a song past 2億 (no
+ * milestone), a very long title, and 0 views gained.
+ */
+export const EdgeCases: Story = {
   args: {
     columns: 'four',
     videos: [
       video('missing', 'とても長い曲名'.repeat(12), null),
-      video('8ZP5eqm4JqM', '強風オールバック (Cover)'),
+      video('past', '2億回を超えた歌', 205_000_000),
+      video('8ZP5eqm4JqM', '強風オールバック (Cover)', 99_999),
     ],
+    gains: { missing: 1_000, past: 0 },
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('top-songs-views-missing')).toHaveTextContent(
-      '—',
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('top-songs-views-missing')).toHaveTextContent('—');
+    await expect(canvas.queryByTestId('top-songs-milestone-missing')).toBeNull();
+    await expect(canvas.queryByTestId('top-songs-milestone-past')).toBeNull();
+    await expect(canvas.getByTestId('top-songs-milestone-8ZP5eqm4JqM')).toHaveTextContent(
+      '10万まで あと1',
+    );
+  },
+};
+
+export const English: Story = {
+  args: { locale: 'en', heading: 'Most-viewed songs', labels: labels(en) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('top-songs-gain-lGQDHKzLznE')).toHaveTextContent(
+      '+410K last 7 days',
     );
   },
 };

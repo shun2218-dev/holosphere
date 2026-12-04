@@ -501,6 +501,34 @@ export const musicSongs = pgTable('music_songs', {
 });
 
 /**
+ * Views each music video gained in its last 7 days (#432): 「この7日」 on the talent page and the
+ * talent's music page, and the 「いまの伸びなら約○日」 estimate. One row per video tagged
+ * `cover`, `original`, `dance` or `singing_stream` (the music page's 歌枠 tab) whose gain can be
+ * told; a video with no row shows 「—」.
+ *
+ * The nightly analytics job (`src/scripts/refresh-analytics.ts`) rebuilds it wholesale (DELETE +
+ * INSERT in one transaction) from `video_stats` (the latest reading) and, per video, the newest
+ * `video_stats_history` row from before the 7 days. The pure rules (when the reading 7 days ago is a
+ * real record, a video published inside the 7 days) live in the unit-tested `_song-gains.ts`.
+ * **Zero YouTube API cost.** Like `music_songs`, no FK: a stream removed between the job's read and
+ * its write never fails the rebuild, and the pages only ever look rows up by id.
+ *
+ * Derived, so it is **empty right after the migration** until the job runs; the pages then show
+ * 「—」 and no estimates, never an error.
+ */
+export const musicVideoGains = pgTable('music_video_gains', {
+  videoId: text('video_id').primaryKey(),
+  /** Views gained from the reading 7 days before `to_at` to `to_at`; never negative. */
+  viewsGained: bigint('views_gained', { mode: 'number' }).notNull(),
+  /** The UTC day the gain is counted from: the end of this day, 7 days before `to_at`'s day. */
+  fromDay: date('from_day', { mode: 'string' }).notNull(),
+  /** The latest reading the gain runs to (`video_stats.fetched_at`). */
+  toAt: timestamp('to_at', { withTimezone: true, mode: 'date' }).notNull(),
+  /** When the analytics job last (re)computed this row ("data as of" provenance). */
+  computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+/**
  * Deterministic tag alias map produced by `src/scripts/normalize-tags.ts`.
  *
  * One row per raw tag spelling that resolves to a *different* canonical tag —
@@ -611,6 +639,7 @@ export const schema = {
   talentReplay,
   talentGrowth,
   musicSongs,
+  musicVideoGains,
   streamParticipants,
   tagAliases,
   ingestionFailures,

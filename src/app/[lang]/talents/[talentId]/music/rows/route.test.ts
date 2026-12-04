@@ -33,6 +33,8 @@ vi.mock('@/db/queries', () => ({
     reads.karaoke.push(talentId);
     return [];
   },
+  // Empty right after the migration (#432): every gain is 「—」.
+  getTalentSongGains: async () => ({}),
 }));
 
 beforeEach(() => {

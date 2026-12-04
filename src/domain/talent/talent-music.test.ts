@@ -179,6 +179,32 @@ describe('buildSongList', () => {
     ]);
   });
 
+  it('「この7日で伸びた順」: most gained first, a song with no record last (#432)', () => {
+    const songs = [
+      video('a', '2025-01-01', { viewCount: 500 }),
+      video('b', '2025-02-01', { viewCount: 900 }),
+      video('zero', '2025-03-01', { viewCount: 100 }),
+      video('none-big', '2025-04-01', { viewCount: 9_000 }),
+      video('none', '2025-05-01', { viewCount: 10 }),
+      video('tie', '2024-01-01', { viewCount: 800 }),
+    ];
+    const gains = { a: 300, b: 300, zero: 0, tie: 50 };
+    expect(ids(buildSongList(songs, { sort: 'gain' }, [], NONE, gains).items)).toEqual([
+      // Equal gains go by views.
+      'b',
+      'a',
+      'tie',
+      'zero',
+      // No gain known: after a 0, most viewed first.
+      'none-big',
+      'none',
+    ]);
+    // Without the rollup every song has no gain: the order is by views.
+    expect(ids(buildSongList(songs, { sort: 'gain' }, [], NONE).items)).toEqual(
+      ids(buildSongList(songs, { sort: 'views' }, [], NONE).items),
+    );
+  });
+
   it('a search narrows the list and its counts together', () => {
     const tabs = splitMusicTabs(CATALOG);
     const list = buildSongList(tabs.songs, { q: 'collab', type: 'cover' }, [], NONE);
@@ -359,6 +385,14 @@ describe('tab links', () => {
 });
 
 describe('the URL', () => {
+  it('reads and writes the 7-day sort, and drops an unknown one (#432)', () => {
+    expect(parseTalentMusicParams({ sort: 'gain' }).sort).toBe('gain');
+    expect(parseTalentMusicParams({ sort: 'nope' }).sort).toBeUndefined();
+    expect(talentMusicHref('/ja/talents/suisei/music', { sort: 'gain' })).toBe(
+      '/ja/talents/suisei/music?sort=gain',
+    );
+  });
+
   it('round-trips, with the defaults left out', () => {
     const state = { tab: 'shorts', type: 'original', mode: 'collab', sort: 'views', q: 'a b' };
     const href = talentMusicHref('/ja/talents/suisei/music', state as never);

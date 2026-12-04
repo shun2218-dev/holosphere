@@ -12,6 +12,7 @@ import { TalentEmptyState } from '@/components/TalentEmptyState/TalentEmptyState
 import { TalentGames } from '@/components/TalentGames/TalentGames';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
 import { TalentMoments } from '@/components/TalentMoments/TalentMoments';
+import { TalentNearMilestones } from '@/components/TalentNearMilestones/TalentNearMilestones';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
 import {
   type TalentStat,
@@ -36,10 +37,12 @@ import {
   getTalentPageData,
   getTalentRecentStreams,
   getTalentReplay,
+  getTalentSongGains,
   getTalents,
   getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
+import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import {
   formatNextCelebration,
@@ -68,6 +71,7 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildTalentJsonLd } from '@/seo/json-ld';
 import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { SAMPLE_TALENT_ID } from '../sample-params';
@@ -213,8 +217,8 @@ async function MomentsContent({
   );
 }
 
-/** How many of their top videos the 再生数 section lists. */
-const TOP_VIDEOS = 5;
+/** How many of their top videos the 再生数 section lists: 5, and 5 more behind 「10位まで見る」. */
+const TOP_VIDEOS = 10;
 
 /**
  * The 再生数 section (#386). The weekly gains come from the growth rollup the page
@@ -225,12 +229,16 @@ async function ViewsContent({
   talentId,
   gains,
   videoCount,
+  debut,
+  statLabel,
   dict,
   locale,
 }: {
   talentId: string;
   gains: ViewGains | null;
   videoCount: number;
+  debut: string;
+  statLabel: string;
   dict: Dictionary;
   locale: Locale;
 }) {
@@ -240,6 +248,8 @@ async function ViewsContent({
       gains={gains}
       videoCount={videoCount}
       topVideos={topVideos}
+      debut={debut}
+      statLabel={statLabel}
       locale={locale}
       labels={dict.talent.views}
     />
@@ -314,15 +324,17 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // The top of the page waits for these scoped `use cache` reads, started together:
   // the derived profile (with the yearly trends), their songs and pictures, their
   // recent videos (a picture for someone without music), the growth rollup (one
-  // small row, for the summary's numbers) and how far the import has reached.
+  // small row, for the summary's numbers), how far the import has reached and each
+  // song's last 7 days (#432; empty until the nightly rollup first runs: 「—」, no estimates).
   // Streaming the pictures or the numbers in later would move the page. Every other
   // board streams below. Components only get pre-aggregated props, never raw rows.
-  const [data, music, recent, growth, importedThrough] = await Promise.all([
+  const [data, music, recent, growth, importedThrough, songGains] = await Promise.all([
     getTalentPageData(talentId, locale),
     getTalentMusic(talentId),
     getTalentRecentStreams(talentId),
     getTalentGrowth(talentId),
     getLatestStreamDate(),
+    getTalentSongGains(talentId),
   ]);
   if (!data) notFound();
   const { profile, direction } = data;
@@ -333,15 +345,16 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       ? music.art
       : recent.slice(0, 1).map((video) => ({ videoId: video.id, vertical: isShorts(video) }));
   const hasSongLists = music.top.length > 0 || music.originals.length > 0;
-  const songsNote = music.statsSince
-    ? fillTemplate(t.songsNote, {
-        date: new Intl.DateTimeFormat(locale, {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }).format(new Date(music.statsSince)),
-      })
-    : t.songsNoteNoDate;
+  const songsNote = fillTemplate(t.songsNote, {
+    list: VIEW_MILESTONES.map((value) => formatCount(value, locale)).join(
+      dict.music.talent.footer.milestoneJoin,
+    ),
+  });
+  const songLabels = {
+    growth: t.songGrowth,
+    count: t.views.count,
+    statHidden: dict.music.card.statHidden,
+  };
   // A date without a time: read it as UTC, so it never moves by a day.
   const debutDate = new Intl.DateTimeFormat(locale, {
     year: 'numeric',
@@ -580,16 +593,24 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                     heading={t.topSongs}
                     videos={music.top}
                     columns="three"
+                    gains={songGains}
                     locale={locale}
-                    labels={dict.music.card}
+                    labels={songLabels}
                   />
                   <TalentSongs
                     id="recent-originals"
                     heading={t.recentOriginals}
                     videos={music.originals}
                     columns="four"
+                    gains={songGains}
                     locale={locale}
-                    labels={dict.music.card}
+                    labels={songLabels}
+                  />
+                  <TalentNearMilestones
+                    videos={music.near}
+                    gains={songGains}
+                    locale={locale}
+                    labels={songLabels}
                   />
                 </div>
                 <p className="-mt-4 text-[13px] text-muted" data-testid="talent-songs-note">
@@ -608,6 +629,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                     talentId={talentId}
                     gains={viewGains}
                     videoCount={growth.videoCount}
+                    debut={hero.debut}
+                    statLabel={stats[0].label}
                     dict={dict}
                     locale={locale}
                   />

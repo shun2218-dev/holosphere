@@ -1,12 +1,17 @@
 import 'server-only';
 
 import type { SongGroupView, SongRowView } from '@/components/TalentSongList/TalentSongList';
-import { getMusicCatalog, getTalentKaraokeVideos, getTalents } from '@/db/queries';
+import {
+  getMusicCatalog,
+  getTalentKaraokeVideos,
+  getTalentSongGains,
+  getTalents,
+} from '@/db/queries';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
+import { songGrowth } from '@/domain/song/song-growth';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { groupSongs, type SongGroup } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
-import { nextViewMilestone } from '@/domain/song/view-milestones';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   batchByYear,
@@ -55,6 +60,8 @@ export interface TalentMusicData {
   /** Every video of theirs the page lists, newest first. */
   videos: MusicVideo[];
   tabs: MusicTabs;
+  /** Views each of their videos gained in its last 7 days, by id (#432); `{}` until the rollup runs. */
+  gains: Record<string, number>;
 }
 
 /**
@@ -66,9 +73,12 @@ export async function getTalentMusicData(talentId: string): Promise<TalentMusicD
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
   const talent = roster.find((entry) => entry.id === talentId);
   if (!talent) return null;
-  const karaoke = await getTalentKaraokeVideos(talentId);
+  const [karaoke, gains] = await Promise.all([
+    getTalentKaraokeVideos(talentId),
+    getTalentSongGains(talentId),
+  ]);
   const videos = talentMusicVideos(catalog.videos, karaoke, talentId);
-  return { catalog, roster, talent, videos, tabs: splitMusicTabs(videos) };
+  return { catalog, roster, talent, videos, tabs: splitMusicTabs(videos), gains };
 }
 
 export interface TalentSongView {
@@ -86,7 +96,7 @@ export function talentSongView(
   locale: Locale,
   dict: Dictionary,
 ): TalentSongView {
-  const { roster, talent, tabs } = data;
+  const { roster, talent, tabs, gains } = data;
   const l = dict.music.talent.list;
   const format = formatters(locale);
   const state = resolveState(tabs, requested);
@@ -103,7 +113,7 @@ export function talentSongView(
     songGroups,
     searchSongKeys(state.q, songGroups, canonicalTagForSongKey),
   );
-  const list = buildSongList(tabs[tab], state, roster, songVideoIds);
+  const list = buildSongList(tabs[tab], state, roster, songVideoIds, gains);
   const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
   const badges: Record<ReturnType<typeof rowBadgeOf>, string> = {
     original: dict.music.card.original,
@@ -115,7 +125,7 @@ export function talentSongView(
 
   const rowOf = (video: MusicVideo, grouped: boolean): SongRowView => {
     const host = video.hostId === talent.id ? undefined : talentsById.get(video.hostId);
-    const milestone = nextViewMilestone(video.viewCount);
+    const { milestone, gain, etaDays } = songGrowth(video.viewCount, gains, video.id);
     const badge = rowBadgeOf(tab, video);
     return {
       id: video.id,
@@ -134,11 +144,16 @@ export function talentSongView(
           ? '—'
           : fillTemplate(l.views, { count: formatCount(video.viewCount, locale) }),
       viewsHidden: video.viewCount === null ? l.viewsHidden : null,
+      gain: gain === null ? null : fillTemplate(l.gain, { count: formatCount(gain, locale) }),
       milestone: milestone && {
         label: fillTemplate(l.milestone, { target: formatCount(milestone.target, locale) }),
         remaining: fillTemplate(l.remaining, { count: formatCount(milestone.remaining, locale) }),
         progress: milestone.progress,
         near: milestone.near,
+        eta:
+          etaDays === null
+            ? null
+            : fillTemplate(etaDays === 1 ? l.etaOne : l.eta, { days: etaDays }),
       },
       // A Short or a 歌枠 isn't a release of the song, so it doesn't lead to its page.
       hub:
@@ -149,9 +164,9 @@ export function talentSongView(
   };
 
   // Newest first, the list is cut by year, and a year keeps its full count even
-  // when only part of it is in the batch.
+  // when only part of it is in the batch. Sorted by views or by gain, it is one list.
   const batch = (start: number): SongGroupView[] =>
-    state.sort === 'views'
+    state.sort === 'views' || state.sort === 'gain'
       ? [
           {
             key: 'all',

@@ -712,8 +712,21 @@ each music video they hosted or took part in into exactly one tab:
 - Someone with no music videos gets no zeros and no tabs: when they debuted, a way to
   their recent videos (or their page, when it has no recent videos to jump to), and
   hololive's three newest songs.
-- The board also has 「この7日」 and an estimated date per song. They need the nightly
-  per-song rollup from #432, and are left out until it lands.
+- 「この7日」 (#432) is the views a video gained from the end of the UTC day 7 days
+  before its latest reading. The nightly analytics job writes it to `music_video_gains`
+  (`src/scripts/_song-gains.ts`). It is only known when the video was read within 3 days
+  before that day (its own history row, or a day the sweep ran), the same rule as the
+  weekly bars; a video published inside the 7 days counts every view. Otherwise the row
+  shows 「—」, read out as 「この7日の記録なし」. The table is empty right after the
+  migration, so every row shows 「—」 until the job runs.
+- 「この7日で伸びた順」 is one list, most gained first. A song with no gain goes after
+  every song with one (a 0 included), and ties go most viewed first.
+- 「いまの伸びなら約○日」 is what is left to the next milestone at the last 7 days' pace,
+  rounded up. It is only shown on a song from 90% of the way, with a gain above 0, and
+  up to 365 days (`song-growth.ts`).
+- The talent page uses the same numbers: each song card has 「この7日」 and the next
+  milestone, and 「もうすぐ大台」 lists up to three of their songs from 90% of the way,
+  closest first, leaving out the cards above it.
 
 ---
 

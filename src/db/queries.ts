@@ -72,6 +72,7 @@ import {
 import {
   analyticsSnapshots,
   musicSongs,
+  musicVideoGains,
   streamParticipants,
   streams,
   talentDevotion,
@@ -655,14 +656,34 @@ export async function getSongCatalog(): Promise<SongCatalogEntry[]> {
     .orderBy(desc(musicSongs.videoCount), desc(musicSongs.talentCount), asc(musicSongs.songKey));
 }
 
-/** A talent's songs and pictures, plus when the view counts were read. */
-export interface TalentMusicView extends TalentMusicHighlights {
-  /**
-   * The listed songs' oldest fetch, so every shown count is from then or later.
-   * Null when none of them has been fetched.
-   */
-  statsSince: string | null;
+/**
+ * Views each of a talent's music videos gained in its last 7 days (「この7日」, #432), by video
+ * id: the ones they posted or took part in that the nightly `music_video_gains` rollup has a gain
+ * for. A video it has none for (no record 7 days ago) is missing, and shows 「—」. Empty until the
+ * job first runs after the migration, so the pages show 「—」 and no estimates rather than fail.
+ *
+ * A plain record, so it crosses the cache and the RSC boundary as is. Tagged
+ * {@link ANALYTICS_TAG} so the job's revalidation ping refreshes it with the other rollups.
+ */
+export async function getTalentSongGains(talentId: string): Promise<Record<string, number>> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, MUSIC_TAG, talentTag(talentId));
+
+  const tookPart = db
+    .select({ id: streamParticipants.streamId })
+    .from(streamParticipants)
+    .where(eq(streamParticipants.talentId, talentId));
+  const rows = await db
+    .select({ videoId: musicVideoGains.videoId, viewsGained: musicVideoGains.viewsGained })
+    .from(musicVideoGains)
+    .innerJoin(streams, eq(streams.id, musicVideoGains.videoId))
+    .where(or(eq(streams.hostId, talentId), inArray(streams.id, tookPart)));
+  return Object.fromEntries(rows.map((row) => [row.videoId, row.viewsGained]));
 }
+
+/** A talent's songs and pictures. When their counts were read is in the page's summary. */
+export type TalentMusicView = TalentMusicHighlights;
 
 /**
  * The songs and pictures on a talent's page. Returns only the music they posted
@@ -692,7 +713,6 @@ export async function getTalentMusic(talentId: string): Promise<TalentMusicView>
       viewCount: videoStats.viewCount,
       likeCount: videoStats.likeCount,
       commentCount: videoStats.commentCount,
-      fetchedAt: videoStats.fetchedAt,
     })
     .from(streams)
     .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
@@ -703,18 +723,10 @@ export async function getTalentMusic(talentId: string): Promise<TalentMusicView>
       ),
     );
 
-  const highlights = buildMusicHighlights(
+  return buildMusicHighlights(
     rows.map((row) => toMusicVideo(row, [row.hostId])),
     talentId,
   );
-  // Only the listed songs: another of their videos may have been read later.
-  const listed = new Set([...highlights.top, ...highlights.originals].map((video) => video.id));
-  let oldestFetch: Date | null = null;
-  for (const { id, fetchedAt } of rows) {
-    if (!listed.has(id) || !fetchedAt) continue;
-    if (oldestFetch === null || fetchedAt < oldestFetch) oldestFetch = fetchedAt;
-  }
-  return { ...highlights, statsSince: oldestFetch?.toISOString() ?? null };
 }
 
 /** One recent upload on a talent's page — everything the card needs, nothing more. */
