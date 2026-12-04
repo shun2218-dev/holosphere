@@ -74,7 +74,18 @@ describe('GET /[lang]/talents/[talentId]/music/rows', () => {
     expect(rowIds(body)).toEqual(SHORTS.slice(192).map((v) => v.id));
     expect(body.next).toBeNull();
     const past = (await (await get('pekora', 'tab=shorts&from=960')).json()) as Body;
-    expect(past).toEqual({ groups: [], next: null });
+    expect(past).toEqual({ groups: [], next: null, total: 250 });
+  });
+
+  it('reads a repeated param as the page does: the first value', async () => {
+    const byViews = (await (
+      await get('pekora', 'tab=shorts&sort=views&sort=new&from=96')
+    ).json()) as Body;
+    expect(byViews.groups.map((group) => group.key)).toEqual(['all']);
+    const newest = (await (
+      await get('pekora', 'tab=shorts&sort=new&sort=views&from=96')
+    ).json()) as Body;
+    expect(newest.groups.map((group) => group.key)).toEqual(['2026', '2025']);
   });
 
   it('follows the view: sorted by views, one group', async () => {

@@ -16,6 +16,20 @@ import type { ShortsFacet } from './video/music';
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 
+/**
+ * A `URLSearchParams` in the shape a page's `searchParams` has: a repeated param
+ * becomes a list. A route handler reads its query through this, so {@link first}
+ * picks the same value the page does (`Object.fromEntries` would keep the last).
+ */
+export function rawSearchParamsOf(params: URLSearchParams): RawSearchParams {
+  const raw: Record<string, string | string[]> = {};
+  for (const key of new Set(params.keys())) {
+    const values = params.getAll(key);
+    raw[key] = values.length === 1 ? values[0] : values;
+  }
+  return raw;
+}
+
 /** A repeated param (`?type=a&type=b`) keeps its first value, matching `URLSearchParams.get`. */
 export const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;

@@ -64,7 +64,7 @@ test.describe('Talent music sub-view', () => {
     expect(rows.status()).toBe(200);
     expect(rows.headers()['cache-control']).toContain('s-maxage=300');
     expect(rows.headers()['x-robots-tag']).toBe('noindex');
-    expect(await rows.json()).toEqual({ groups: [], next: null });
+    expect(await rows.json()).toEqual({ groups: [], next: null, total: 0 });
 
     expect((await request.get('/en/talents/sora/music/rows?from=50')).status()).toBe(400);
     expect((await request.get('/en/talents/sora/music/rows')).status()).toBe(400);

@@ -359,21 +359,34 @@ function SongRows({
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  // Set when the server says there is nothing after this: the list ends here even
-  // if it holds fewer rows than `total` said.
-  const [ended, setEnded] = useState(!rowsHref);
+  /**
+   * Where the next batch starts, as the server counts rows: the first batch's
+   * size, then each batch's `next`. Null once the server says nothing follows.
+   * Kept apart from the rows shown, which a repeated row makes fewer.
+   */
+  const [cursor, setCursor] = useState<number | null>(() =>
+    rowsHref ? firstBatch.reduce((sum, group) => sum + group.rows.length, 0) : null,
+  );
+  /** The list's length as the server last counted it; it can grow between batches. */
+  const [length, setLength] = useState(total);
   const list = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   const sent = groups.reduce((sum, group) => sum + group.rows.length, 0);
-  // All the rows there will be: the count, until the batches run out sooner.
-  const all = ended ? sent : Math.max(total, sent);
+  // All the rows there will be: the count while batches follow, at least one more
+  // than are here; once they end, the rows here.
+  const all = cursor === null ? sent : Math.max(length, sent + 1);
   const wide = Math.min(sent, PER_PAGE_WIDE * pages);
   const phone = Math.min(sent, PER_PAGE_PHONE * pages);
   const number = new Intl.NumberFormat(locale);
 
-  // A new view (this one unmounting) cancels a batch still on its way.
-  useEffect(() => () => request.current?.abort(), []);
+  // Hiding the page (a new view, or React's Activity when the reader leaves)
+  // cancels a batch still on its way. Showing it again starts from a free button:
+  // the cancelled request never cleared `loading` itself.
+  useEffect(() => {
+    setLoading(false);
+    return () => request.current?.abort();
+  }, []);
 
   // The first new row takes focus once it is on the page.
   const focusNext = useRef<number | null>(null);
@@ -390,18 +403,27 @@ function SongRows({
     const isWide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
     const shown = isWide ? wide : phone;
     // Every sent row is shown: fetch the next batch first.
-    if (shown >= sent && rowsHref && !ended) {
+    if (shown >= sent && rowsHref && cursor !== null) {
       const controller = new AbortController();
       request.current = controller;
       setLoading(true);
       setFailed(false);
       try {
-        const response = await fetch(`${rowsHref}&from=${sent}`, { signal: controller.signal });
+        const response = await fetch(`${rowsHref}&from=${cursor}`, {
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const batch = (await response.json()) as { groups: SongGroupView[]; next: number | null };
-        const added = batch.groups.reduce((sum, group) => sum + group.rows.length, 0);
-        setGroups((current) => joinGroups(current, batch.groups));
-        if (batch.next === null || added === 0) setEnded(true);
+        const batch = (await response.json()) as {
+          groups: SongGroupView[];
+          next: number | null;
+          total: number;
+        };
+        const joined = joinGroups(groups, batch.groups);
+        const added = joined.reduce((sum, group) => sum + group.rows.length, 0) - sent;
+        setGroups(joined);
+        setCursor(batch.next);
+        if (typeof batch.total === 'number') setLength(batch.total);
+        // Only rows already here: nothing new to show yet.
         if (added === 0) return;
       } catch {
         if (controller.signal.aborted) return;

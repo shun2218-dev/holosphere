@@ -1,3 +1,4 @@
+import { rawSearchParamsOf } from '@/domain/search-params';
 import {
   parseBatchStart,
   parseTalentMusicParams,
@@ -55,7 +56,7 @@ export async function GET(
   const dict = await getDictionary(lang);
   const view = talentSongView(
     data,
-    parseTalentMusicParams(Object.fromEntries(url.searchParams)),
+    parseTalentMusicParams(rawSearchParamsOf(url.searchParams)),
     lang,
     dict,
   );
@@ -64,6 +65,8 @@ export async function GET(
     {
       groups: start < total ? view.batch(start) : [],
       next: start + ROWS_PER_LOAD < total ? start + ROWS_PER_LOAD : null,
+      // The list as it is now: it can have grown since the page was sent.
+      total,
     },
     { headers: { 'Cache-Control': CACHE_CONTROL, 'X-Robots-Tag': 'noindex' } },
   );

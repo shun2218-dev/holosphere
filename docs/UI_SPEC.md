@@ -686,8 +686,11 @@ each music video they hosted or took part in into exactly one tab:
   again. Focus moves to the first new row when it was on the button. The page sends
   the first 96 rows (about 42 KB); past them, 「もっと見る」 fetches the next 96 only
   from `/{lang}/talents/[id]/music/rows?from=96`, and so on, so no response carries
-  more than 96 rows. A row already shown is never added twice, and 「もっと見る」 goes
-  away when the endpoint says there is nothing after it.
+  more than 96 rows. Each batch says where the next one starts (`next`) and how long
+  the list is now (`total`); the browser asks for exactly that `next`, so a row
+  shown twice (never added twice) can't throw the count off. 「もっと見る」 stays while
+  `next` is set, even past the count the page had, and goes away when it is null.
+  Repeated params are read as the page reads them: the first value.
 - The endpoint is under `[lang]`, not `/api/`: `next.config.ts` rewrites any path
   without a locale to the 404 page before dynamic routes match. It reads only
   `use cache` queries, answers 404 for an unknown talent and 400 for a bad `from`,
