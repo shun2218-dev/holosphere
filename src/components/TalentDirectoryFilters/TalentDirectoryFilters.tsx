@@ -29,7 +29,7 @@ export interface TalentDirectoryFiltersProps {
   lang: string;
   /** Current URL state. */
   filter: TalentDirectoryFilter;
-  /** Per-branch result counts for the current query (`branchCounts`). */
+  /** Per-branch counts of active people for the current query (`branchCounts`, #429). */
   counts: Record<BranchId, number>;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: TalentDirectoryFiltersLabels;

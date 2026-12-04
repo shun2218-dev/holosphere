@@ -11,7 +11,7 @@ import {
   TalentSection,
 } from '@/components/TalentSection/TalentSection';
 import { PageContainer } from '@/components/ui/PageContainer';
-import { ENDED_ACTIVITIES } from '@/data/ended-activities';
+import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES, TALENTS_BACKDROP } from '@/data/talent-pictures';
 import { getTalents } from '@/db/queries';
@@ -39,8 +39,6 @@ import { ActivityView } from './_views/ActivityView';
 import { CollabView } from './_views/CollabView';
 
 const PICTURES = new Map(TALENT_PICTURES.map((picture) => [picture.talentId, picture]));
-
-const ENDED_IDS = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
 
 /** Two rows on a PC, and four on a phone. */
 const EAGER_PICTURES = 12;
@@ -260,7 +258,8 @@ async function TalentDirectory({
   const roster = await getTalents();
   const matches = filterTalents(roster, filter);
   const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER);
-  const counts = branchCounts(roster, filter);
+  // Active people only, so each tab says the same number as its heading (#429).
+  const counts = branchCounts(roster, ENDED_IDS, filter);
 
   // Counted across sections, so a short first one doesn't cost the next its early rows.
   const eagerIds = new Set(

@@ -438,7 +438,7 @@
     "endedHeading": "卒業・活動終了",
     "countOne": "1人",
     "countOther": "{count}人",
-    "note": "支部ごとに、期とデビューの順に並べています。最後の欄の中も同じ順です。順位ではありません。絵は、本人のチャンネルの動画から選んでいます。ReGLOSSとFLOW GLOWはJPに含めています。",
+    "note": "支部ごとに、期とデビューの順に並べています。最後の欄の中も同じ順です。順位ではありません。タブの人数は、活動中の人だけを数えています。絵は、本人のチャンネルの動画から選んでいます。ReGLOSSとFLOW GLOWはJPに含めています。",
     "empty": "該当するタレントが見つかりませんでした。別の名前で検索するか、絞り込みを解除してください。",
     "filters": {
       "searchLabel": "タレントを検索",
@@ -544,10 +544,12 @@
     "membersHeading": "所属タレント",
     "membersSub": "ロスター順に並んでいます — 順位ではありません。",
     "membersAria": "{branch} 所属のタレント",
+    "endedSub": "卒業した人と、配信活動を終えた人。人数には含めていません。",
+    "endedAria": "{branch} を卒業した人と、配信活動を終えた人",
     "activityHeading": "支部の活動",
     "statStreams": "配信数",
     "statAirtime": "合計配信時間",
-    "statMembers": "所属人数",
+    "statMembers": "活動中の人数",
     "empty": "この支部に登録されているタレントはまだいません。",
     "backToTalents": "タレント一覧に戻る"
   },

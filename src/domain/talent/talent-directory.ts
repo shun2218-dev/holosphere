@@ -153,13 +153,19 @@ export function groupTalentsIntoSections(
  * Per-branch result counts for the filter chips — computed over the roster with
  * the *branch* constraint dropped (the query still applies), so each chip shows
  * how many results choosing it would yield, the way the music facets do.
+ *
+ * Only **active** people are counted: the talents in `endedIds` are left out, so a
+ * chip says the same number as its branch's heading and its branch page (#429).
+ * The people left out are still listed, in the last section.
  */
 export function branchCounts(
   talents: readonly Talent[],
+  endedIds: ReadonlySet<string>,
   filter: TalentDirectoryFilter = {},
 ): Record<BranchId, number> {
   const counts = { JP: 0, EN: 0, ID: 0 } satisfies Record<BranchId, number>;
   for (const talent of talents) {
+    if (endedIds.has(talent.id)) continue;
     if (!matchesTalentQuery(talent, filter.q ?? '')) continue;
     counts[branchOf(talent)] += 1;
   }

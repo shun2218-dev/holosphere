@@ -80,8 +80,10 @@ test.describe('Talents directory', () => {
     await expect(page.getByTestId('talent-branch-all')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('talent-directory-note')).toBeVisible();
 
-    // One card each: "All" counts the same people as the list.
-    const cards = page.getByTestId(/^talent-card-/);
+    // "All" counts the active people: everyone outside the last section (#429).
+    const cards = page
+      .locator('main section:not(:has(#ended-activities))')
+      .getByTestId(/^talent-card-/);
     await expect(page.getByTestId('talent-branch-all')).toHaveText(`All ${await cards.count()}`);
 
     // Only the first two rows load early, straight from YouTube.
@@ -265,7 +267,9 @@ test.describe('Talents directory: graduated or ended activities', () => {
     }
     const shown = sections.flatMap(({ ids }) => ids);
     expect(new Set(shown).size).toBe(shown.length);
-    expect(await filterCount(page, filter)).toBe(shown.length);
+    // The filter counts the active people, as the branch headings do (#429).
+    const active = sections.filter(({ heading }) => heading !== HEADINGS[lang]);
+    expect(await filterCount(page, filter)).toBe(active.flatMap(({ ids }) => ids).length);
 
     // Every heading, its number and every card.
     const parts = page
@@ -320,7 +324,7 @@ test.describe('Talents directory: graduated or ended activities', () => {
       for (const branch of BRANCHES) {
         await open(page, `/${lang}/talents?branch=${branch.toLowerCase()}`);
         const filtered = await checkedSections(page, lang, branch);
-        expect(filtered.flatMap(({ ids }) => ids)).toHaveLength(counts.get(branch) ?? -1);
+        expect(idsIn(filtered, branch)).toHaveLength(counts.get(branch) ?? -1);
         expect(filtered.map(({ heading }) => heading)).toEqual(
           [branch, HEADINGS[lang]].filter((heading) => idsIn(filtered, heading).length > 0),
         );

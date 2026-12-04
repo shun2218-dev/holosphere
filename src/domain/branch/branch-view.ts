@@ -10,11 +10,19 @@ export interface BranchMember {
 
 export interface BranchView {
   branch: BranchId;
-  /** Members in roster order (see `compareTalents`) — never by a metric. */
+  /**
+   * Active members in roster order (see `compareTalents`) — never by a metric.
+   * Their number is the branch's head count, the same as on `/talents` (#429).
+   */
   members: BranchMember[];
-  /** Streams hosted by anyone in the branch. */
+  /**
+   * People who graduated or ended their activities, in the same order. They are
+   * shown in their own section and are not in the head count.
+   */
+  ended: BranchMember[];
+  /** Streams hosted by anyone in the branch, including the people in `ended`. */
   streamCount: number;
-  /** Total hosted minutes across the branch. */
+  /** Total hosted minutes across the branch, including the people in `ended`. */
   liveMinutes: number;
 }
 
@@ -32,6 +40,11 @@ export interface BranchView {
  * exactly what the no-shaming rule forbids (`docs/OOUI_MODEL.md` §6.1), and the
  * cheapest way to guarantee it is to not compute the numbers.
  *
+ * People in `endedIds` (graduated or ended their activities) go in `ended`, split
+ * the same way `groupTalentsIntoSections` splits the directory, so the branch page
+ * and the directory agree on who is active. The stream totals still count them:
+ * those streams are part of the branch's history.
+ *
  * The branch-level totals are about the *branch*, which is not a person.
  */
 export function buildBranchView(
@@ -39,13 +52,16 @@ export function buildBranchView(
   streams: readonly Stream[],
   branch: BranchId,
   rosterOrder: RosterOrder,
+  endedIds: ReadonlySet<string>,
 ): BranchView {
-  const members = [...talents]
+  const everyone = [...talents]
     .filter((talent) => branchOf(talent) === branch)
     .sort((a, b) => compareTalents(a, b, rosterOrder))
     .map((talent) => ({ talentId: talent.id, generation: talent.generation }));
+  const members = everyone.filter((member) => !endedIds.has(member.talentId));
+  const ended = everyone.filter((member) => endedIds.has(member.talentId));
 
-  const memberIds = new Set(members.map((member) => member.talentId));
+  const memberIds = new Set(everyone.map((member) => member.talentId));
   let streamCount = 0;
   let liveMinutes = 0;
   for (const stream of streams) {
@@ -54,5 +70,5 @@ export function buildBranchView(
     liveMinutes += stream.durationMin;
   }
 
-  return { branch, members, streamCount, liveMinutes };
+  return { branch, members, ended, streamCount, liveMinutes };
 }

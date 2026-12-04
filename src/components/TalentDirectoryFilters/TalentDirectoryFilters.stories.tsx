@@ -19,7 +19,8 @@ const meta = {
   args: {
     lang: 'en',
     filter: {},
-    counts: { JP: 45, EN: 20, ID: 9 },
+    // Active people only, as the page counts them (#429).
+    counts: { JP: 43, EN: 15, ID: 9 },
     locale: 'en' as const,
   },
 } satisfies Meta<typeof TalentDirectoryFilters>;
