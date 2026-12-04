@@ -6,7 +6,7 @@ import { TalentCard, type TalentCardData, type TalentCardProps } from './TalentC
 const TALENT: TalentCardData = {
   id: 'pekora',
   name: 'Usada Pekora',
-  generation: 'Gen 3',
+  generation: 'JP Gen 3',
   color: '#88D2FF',
 };
 const PICTURE = { videoId: 'qY3i8L-YmPU', crop: { x: 206, y: 0, width: 432, squareY: 29 } };
@@ -18,7 +18,7 @@ describe('<TalentCard />', () => {
   it('is one link, read as the name and the generation', () => {
     renderCard({ picture: PICTURE });
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Usada Pekora Gen 3' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Usada Pekora JP Gen 3' })).toHaveAttribute(
       'href',
       '/en/talents/pekora',
     );
@@ -97,7 +97,7 @@ describe('<TalentCard />', () => {
   });
 
   it('shows no number: the list is not a ranking', () => {
-    const { container } = renderCard({ talent: { ...TALENT, generation: 'holoX' } });
+    const { container } = renderCard({ talent: { ...TALENT, generation: 'JP holoX' } });
     expect(container.textContent).not.toMatch(/\d/);
   });
 });

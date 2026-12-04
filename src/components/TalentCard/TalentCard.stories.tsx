@@ -3,8 +3,8 @@ import { expect, waitFor, within } from 'storybook/test';
 
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { localizedTalentName } from '@/i18n/talent-name';
 
 import { TalentCard, type TalentCardProps } from './TalentCard';
@@ -14,7 +14,7 @@ const pictureOf = (talentId: string) =>
 
 /** Not a real talent: everyone in the roster has a picture and a colour. */
 const INVENTED: TalentCardProps = {
-  talent: { id: 'invented', name: '架空タレント', generation: '0期生', color: '#4FB286' },
+  talent: { id: 'invented', name: '架空タレント', generation: 'JP 0期生', color: '#4FB286' },
   href: '/ja/talents/invented',
 };
 
@@ -26,7 +26,7 @@ const rosterArgs = (talentId: string, locale: Locale): TalentCardProps => {
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: localizedGenerationLabel(talent.generation, locale),
+      generation: affiliationLabel(talent.generation, locale),
       color: talent.color,
     },
     href: `/${locale}/talents/${talent.id}`,
@@ -52,7 +52,7 @@ const meta = {
     talent: {
       id: 'miko',
       name: 'さくらみこ',
-      generation: '0期生',
+      generation: 'JP 0期生',
       color: '#FF9CB4',
     },
     href: '/ja/talents/miko',
@@ -67,7 +67,7 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('link', { name: 'さくらみこ 0期生' })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: 'さくらみこ JP 0期生' })).toHaveAttribute(
       'href',
       '/ja/talents/miko',
     );
@@ -80,7 +80,7 @@ export const English: Story = {
     talent: {
       id: 'sora',
       name: 'Tokino Sora',
-      generation: 'Gen 0',
+      generation: 'JP Gen 0',
       color: '#245EFF',
     },
     href: '/en/talents/sora',
@@ -145,10 +145,9 @@ export const NewTalent: Story = {
   args: rosterArgs('achichi-mela', 'ja'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('link', { name: '熱千めら アソビ★まわり隊！' })).toHaveAttribute(
-      'href',
-      '/ja/talents/achichi-mela',
-    );
+    await expect(
+      canvas.getByRole('link', { name: '熱千めら JP アソビ★まわり隊！' }),
+    ).toHaveAttribute('href', '/ja/talents/achichi-mela');
     await expect(
       canvas.getByTestId(`video-art-${pictureOf('achichi-mela')?.videoId}`),
     ).toBeVisible();

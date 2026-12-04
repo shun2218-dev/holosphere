@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cacheLife, cacheTag } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -12,6 +13,7 @@ import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
+import { MUSIC_TAG, STREAMS_TAG, TALENTS_TAG } from '@/db/tags';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
@@ -97,9 +99,30 @@ function talentsText(dict: Dictionary, count: number, locale: Locale): string {
   return fillTemplate(sh.talentCountOther, { count: new Intl.NumberFormat(locale).format(count) });
 }
 
-// Deliberately NO `generateStaticParams` (same rationale as the talent pages):
-// one path per song key per locale would scale the build with the catalog.
-// Rendered on demand instead; the `use cache` catalog read makes that cheap.
+/**
+ * Whether a raw `[songKey]` segment has a hub. The page asks this before it
+ * streams anything, so an unknown key is a real 404 (#284). Cached on its own,
+ * so the check is one small entry per key rather than a pass over the catalog.
+ */
+async function songHubExists(rawSongKey: string): Promise<boolean> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, MUSIC_TAG, TALENTS_TAG);
+  return (await resolveSongHub(rawSongKey)) !== null;
+}
+
+/** Never a song: a key of hyphens only normalizes to nothing, before any read. */
+const SONG_KEY_SAMPLE = '-';
+
+/**
+ * One placeholder key, not one path per song: that would scale the build with
+ * the catalog. Every real key is rendered on its first request, like the talent
+ * pages. Cache Components needs at least one entry here before the page may read
+ * `params` outside `<Suspense>` (#284). The placeholder is a 404 at build time.
+ */
+export function generateStaticParams() {
+  return [{ songKey: SONG_KEY_SAMPLE }];
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, songKey } = await params;
@@ -167,11 +190,14 @@ function songOgImagePath(title: string, videos: number, talents: number, locale:
  * reads as the catalog, and everything else is pure `src/domain` derivation —
  * no per-request DB query, no YouTube API call, ever.
  *
- * Rendering: the dynamic params only exist at request time and there is no
- * `generateStaticParams`, so (Cache Components' blocking-route rule, like the
- * talent page) the whole request-bound body sits under `<Suspense>`.
+ * Rendering: an unknown key is checked before the `<Suspense>` boundary, so it
+ * gets a real 404 status (#284). Once the response streams, the status is
+ * fixed at 200. The rest, which reads `searchParams`, streams in under
+ * `<Suspense>`.
  */
-export default function SongHubPage({ params, searchParams }: PageProps) {
+export default async function SongHubPage({ params, searchParams }: PageProps) {
+  const { songKey } = await params;
+  if (!(await songHubExists(songKey))) notFound();
   return (
     <Suspense
       fallback={
@@ -202,6 +228,7 @@ async function SongHubContent({ params, searchParams }: PageProps) {
   const sh = dict.music.songHub;
 
   const resolved = await resolveSongHub(songKey);
+  // Checked before streaming. This only matters if the catalog changed in between.
   if (!resolved) notFound();
   const { key, requestedKey, hub, roster, statsAsOf } = resolved;
 

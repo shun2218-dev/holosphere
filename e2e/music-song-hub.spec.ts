@@ -15,15 +15,16 @@ import { expect, type Page, test } from '@playwright/test';
  * tests and verified manually against restored production data (recorded on
  * the PR).
  *
- * Status-code note (same trait as the talent page, recorded on epic #153):
- * under Cache Components the route's static shell is prerendered, so the
- * response streams with HTTP 200 and `notFound()` resolves *inside* the
- * Suspense boundary — the 404 contract is therefore the rendered not-found
- * UI plus a `noindex` robots meta, not the status line.
+ * Status code: the page checks the key before it streams, so an unknown key
+ * is a real HTTP 404 (#284). The browser can't see the status, so it is
+ * checked on the raw response here, and for every dynamic route in
+ * `unknown-paths.spec.ts`.
  */
 async function expectNotFound(page: Page, text = 'This page could not be found') {
+  const response = await page.request.get(page.url(), { maxRedirects: 0 });
+  expect(response.status()).toBe(404);
   await expect(page.getByText(text)).toBeVisible();
-  // The streamed not-found injects its own robots meta alongside the layout's
+  // The not-found page carries its own robots meta alongside the layout's
   // default "index, follow" — what matters is that a noindex is present.
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
 }

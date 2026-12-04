@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { BranchCollabMatrix, BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { BRANCH_LABELS, type BranchId } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
+import { sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillAround, fillTemplate } from '@/utils/template';
@@ -136,7 +137,9 @@ export function BranchMatrix({
           </span>
           {after}
           {/* The other pairs are in the table right below; a phone skips them here. */}
-          <span className="hidden md:inline">{restText}</span>
+          <span className="hidden md:inline">
+            {restText ? sentenceGap(locale) + restText : null}
+          </span>
         </p>
       ) : null}
 
@@ -209,8 +212,9 @@ export function BranchMatrix({
       </table>
       <p className="mt-3 text-muted text-xs md:text-[13px]">
         {labels.note}
+        {asOf ? sentenceGap(locale) : null}
         {asOf ? (
-          <span className="ml-1" data-testid="matrix-computed-at">
+          <span data-testid="matrix-computed-at">
             {fillTemplate(labels.computedAt, { date: asOf })}
           </span>
         ) : null}

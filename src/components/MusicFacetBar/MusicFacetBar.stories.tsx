@@ -51,7 +51,7 @@ export const Default: Story = {
       'Include Shorts +1,200',
     );
     await expect(canvas.getByTestId('facet-karaoke')).toHaveTextContent(
-      'Include karaoke lives +480',
+      'Include karaoke streams +480',
     );
     // Nothing is selected, so there is nothing to clear.
     await expect(canvasElement.querySelectorAll('[aria-current="true"]').length).toBe(0);

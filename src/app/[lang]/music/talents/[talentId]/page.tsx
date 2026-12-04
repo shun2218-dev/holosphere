@@ -1,4 +1,5 @@
 import { permanentRedirect } from 'next/navigation';
+import { Suspense } from 'react';
 
 import { musicTalentPath } from '@/domain/talent/talent-url';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
@@ -28,8 +29,20 @@ interface PageProps {
  * Query state travels with it. The music sub-view has the same `?q= ?type= …`
  * grammar it always had, so dropping the query here would silently reset a
  * shared, filtered view.
+ *
+ * The params only exist at request time, so the redirect sits under its own
+ * `<Suspense>`. It used to lean on `music/loading.tsx`, which now wraps `/music`
+ * only (#284).
  */
-export default async function LegacyTalentMusicPage({ params, searchParams }: PageProps) {
+export default function LegacyTalentMusicPage({ params, searchParams }: PageProps) {
+  return (
+    <Suspense fallback={null}>
+      <LegacyTalentMusicRedirect params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LegacyTalentMusicRedirect({ params, searchParams }: PageProps): Promise<never> {
   const [{ lang, talentId }, sp] = await Promise.all([params, searchParams]);
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
 

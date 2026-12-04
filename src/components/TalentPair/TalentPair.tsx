@@ -11,6 +11,7 @@ import {
 } from '@/domain/talent/talent-pair';
 import { talentPairHref, talentPath } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
+import { joinSentences } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { formatDuration } from '@/utils/format';
@@ -152,7 +153,7 @@ export function TalentPair(props: TalentPairProps) {
               className="mt-1 text-muted text-xs leading-[1.8] lg:text-[13px]"
               data-testid="pair-count-note"
             >
-              {note.join(labels.noteJoin)}
+              {joinSentences(locale, ...note)}
             </p>
           ) : null}
         </div>

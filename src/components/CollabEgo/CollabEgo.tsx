@@ -8,6 +8,7 @@ import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPath } from '@/domain/talent/talent-url';
 import { talentCollabHref, talentViewHref } from '@/domain/talent/talent-view';
 import type { Locale } from '@/i18n/config';
+import { sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -27,10 +28,8 @@ export interface EgoPerson {
 
 export interface CollabEgoProps {
   centre: EgoPerson & {
-    /** 「JP」 */
-    branch: string;
-    /** 「0期生」, in the page's language. */
-    generation: string;
+    /** 「JP 0期生」, "JP Gen 0": from `affiliationLabel`, in the page's language. */
+    affiliation: string;
     /** Streams on someone else's channel they were on (`guestAppearanceCount`). */
     guestAppearances: number;
     /** Streams on their own channel (`hostedStreamCount`). */
@@ -117,15 +116,13 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
         <p className="mt-0 text-[13px] text-muted lg:mt-1.5 lg:text-[15px]">
           <span className="lg:hidden">
             {fillTemplate(labels.profilePhone, {
-              branch: centre.branch,
-              generation: centre.generation,
+              affiliation: centre.affiliation,
               count: number.format(centre.guestAppearances),
             })}
           </span>
           <span className="hidden lg:inline">
             {fillTemplate(labels.profile, {
-              branch: centre.branch,
-              generation: centre.generation,
+              affiliation: centre.affiliation,
             })}
           </span>
         </p>
@@ -340,7 +337,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
         </p>
         <p className="mt-4 text-[13px] text-muted lg:mt-7">
           {/* How to read the map, only when there is one to read. */}
-          {partners.length > 0 ? labels.note : null}
+          {partners.length > 0 ? labels.note + sentenceGap(locale) : null}
           <Link
             href={talentViewHref(locale, 'collab')}
             className={cn(LINK, 'text-ink')}

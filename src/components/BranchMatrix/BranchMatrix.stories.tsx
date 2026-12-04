@@ -115,6 +115,10 @@ export const English: Story = {
     await expect(within(canvasElement).getByTestId('matrix-headline')).toHaveTextContent(
       /^JP and EN were in [0-9,]+ collabs together/,
     );
+    // On a PC the other pairs follow, as their own sentence (#431).
+    await expect(within(canvasElement).getByTestId('matrix-headline').textContent).toMatch(
+      /^JP and EN were on the same stream [\d,]+ times\. [A-Z]{2} and [A-Z]{2}: [\d,]+, [A-Z]{2} and [A-Z]{2}: [\d,]+\.$/,
+    );
   },
 };
 

@@ -118,19 +118,37 @@ the official list on 2026-12-02, wherever they could be compared. Some can't be,
 as people who have graduated, because the list shows them separately at the end. So
 don't say that the whole order is official.
 
-**Generation names.** Show them with `localizedGenerationLabel`, never
-`GENERATION_LABELS` directly. In Japanese, the numbered generations are 「0期生」 to
-「5期生」, Gamers is 「ゲーマーズ」, hololive Indonesia's are 「ID 1期生」 to 「ID 3期生」
-(with `ID`, so they can't be taken for the JP ones), and ASOBI★MAWARI-TAI! is
-「アソビ★まわり隊！」 (#399). holoX, ReGLOSS, FLOW GLOW and the EN units stay in Latin
-letters, as on the official Japanese site. English is unchanged: `Gen 0`, `Gamers`,
-`ID Gen 1`. On a card, the name can break after 「★」. In a branch's list, it goes
-on its own line if it doesn't fit.
+**Affiliations.** Show a talent's branch and generation with `affiliationLabel`, never
+`UNIT_LABELS` directly. It is the same on every page and in both languages: the
+branch, a space, then the unit (#431). In English: `JP Gen 3`, `JP Gamers`,
+`JP holoX`, `JP ReGLOSS`, `EN Justice`, `ID Gen 3`. In Japanese, the numbered
+generations are 「JP 0期生」 to 「JP 5期生」 and 「ID 1期生」 to 「ID 3期生」, Gamers is
+「JP ゲーマーズ」 and ASOBI★MAWARI-TAI! is 「JP アソビ★まわり隊！」 (#399). holoX, ReGLOSS,
+FLOW GLOW and the EN units stay in Latin letters, as on the official Japanese site.
+The branch always comes first, so the JP and ID generations can't be confused, and
+it is never said twice: the talent hero shows the branch as a link and then the
+unit (`affiliationParts`), so it reads "EN Justice", not "EN, EN Justice". On a
+card, the label can break after 「★」. In a branch's list, it goes on its own line if
+it doesn't fit.
 
-**Graduated or ended activities.** These people are in one section after the
-branches, with the same order and cards. Each branch's number counts only the people
-in its own section. The filters also count the last section. A section with nobody
-in it isn't shown. The list is `src/data/ended-activities.ts`. Add someone only when
+**Sentences side by side.** When two dictionary strings make one paragraph, join
+them with `joinSentences` (or put `sentenceGap` between text and a link): a space in
+English, nothing in Japanese. The story tests fail when English text runs together,
+as in "wrong.Videos" (#431).
+
+**Graduated or no longer active.** These people are in one section after the
+branches, with the same order and cards. A section with nobody in it isn't shown.
+Every branch number counts **active members only**: the people in its own section,
+never the last one. That holds for the branch's heading, its filter tab (and 「すべて」,
+their sum) and its branch page (`/branches/[branch]`), so all three say the same
+number (#429). The last section has its own heading and number. The branch page lists
+the same people in a separate card after the members, headed 「卒業・活動終了」 with
+its count, and its head count leaves them out; its stream and airtime totals still
+include them, as part of the branch's history. When a search matches only people in
+the last section, every tab says 0, so a note by the tabs says how many are in the
+last section. The collab picker (`?view=collab`) is the exception: its branch tabs
+count everyone it shows, graduates included, because graduates can be chosen there
+(their past collabs are on the map) and a tab must match the avatars under it. The list is `src/data/ended-activities.ts`. Add someone only when
 the day in an official announcement has passed, and record that day, the link and
 the review date. This includes 配信活動終了 (conclusion of streaming activities),
 even if the person stays affiliated, because COVER calls it a form of 卒業. It

@@ -97,13 +97,21 @@ twice. It leaves out titles and descriptions, which nothing it builds uses (#289
 
 Decisions the page keeps:
 
-- **No `generateStaticParams`** ([`page.tsx`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx)).
+- **One talent in `generateStaticParams`, not the roster** ([`page.tsx`](../src/app/%5Blang%5D/talents/%5BtalentId%5D/page.tsx),
+  [`sample-params.ts`](../src/app/%5Blang%5D/talents/sample-params.ts)).
   Prerendering ~150 param paths (roster × locales) re-derived aggregates over every
   stream per path and **overflowed V8's string limit** on Vercel's single-worker
   build. Dropping SSG cut per-talent build time (~100s → ~13s; see `CHANGELOG` 1.0.1).
-- **Request-bound data under `<Suspense>`.** Because `params.talentId` only exists at
-  request time, the data-bearing work lives under a Suspense boundary — the page ships
-  a static shell and streams the talent content.
+  The single entry (#284) is there so the page may read `params` outside
+  `<Suspense>`: Cache Components allows that only when `generateStaticParams`
+  returns at least one entry. Every other talent is still rendered on its first request.
+- **An unknown id is a real 404.** The page checks the id against the cached roster
+  before its `<Suspense>` boundary. A `notFound()` under `<Suspense>`, or under a
+  `loading.tsx`, comes after the response has started, so its status stays 200 (#284).
+  The music sub-view, the pair page, the branch page and the song hub do the same.
+- **Request-bound data under `<Suspense>`.** The data-bearing work lives under a
+  Suspense boundary, because it waits for the request (`connection()`, for "today"):
+  the page ships its frame and streams the talent content.
 - **No N+1 queries.** Each read runs a small, fixed number of queries. Participants are
   loaded with their streams.
 - **Lean client payload.** Client components receive small
@@ -336,8 +344,8 @@ built or refreshed. Those are their own problem, not this one.
 
 ### 4.6 Build-time guarantee
 
-None of the levers add prerendered paths or call `generateStaticParams`, so **Vercel
-build time is unaffected** — the expensive thing (fanning out ~150 param prerenders) is
+None of the levers add prerendered paths, so **Vercel build time is unaffected**
+(since #284 the talent routes prerender one sample talent per locale, not the roster) — the expensive thing (fanning out ~150 param prerenders) is
 still avoided. We move cost from build → first request, and make that first request small
 and cached.
 
@@ -574,7 +582,8 @@ Design properties (mirroring the ingestion workflows):
 
 ## Appendix — quick reference for AI agents
 
-- **Do not** add `generateStaticParams` to the talent route — it reintroduces the build blow-up.
+- **Do not** list the roster in the talent routes' `generateStaticParams` — it reintroduces the build blow-up. They return one sample (`sample-params.ts`), which they need to give an unknown id a real 404 (#284).
+- **Do not** call `notFound()` only under `<Suspense>` or a `loading.tsx` — the status is already 200 by then. Check the id before the boundary (#284).
 - **Do not** reintroduce `unstable_cache` — use `use cache` + `cacheLife` (Cache Components is on).
 - **Do not** create a second middleware/proxy file — compose into `src/proxy.ts` (single-file rule).
 - **Do not** fetch YouTube data on page render — see [`docs/YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md).

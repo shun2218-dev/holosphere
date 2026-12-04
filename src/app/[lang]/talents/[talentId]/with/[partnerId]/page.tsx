@@ -20,6 +20,8 @@ import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
+import { SAMPLE_PARTNER_ID, SAMPLE_TALENT_ID } from '../../../sample-params';
+
 interface PageProps {
   params: Promise<{ lang: string; talentId: string; partnerId: string }>;
   searchParams: Promise<RawPairSearchParams>;
@@ -53,7 +55,11 @@ async function findPair(
   return first && second ? { first, second } : null;
 }
 
-// No `generateStaticParams`, like the talent page: there are thousands of pairs.
+// One pair per locale at build, not every pair: there are thousands. Every other
+// pair is rendered on its first request (see `sample-params.ts`).
+export function generateStaticParams() {
+  return [{ talentId: SAMPLE_TALENT_ID, partnerId: SAMPLE_PARTNER_ID }];
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, talentId, partnerId } = await params;
@@ -85,9 +91,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * first, the gradient from their colour, the way back to them, their filter first.
  * Either order is a page, with the same streams and numbers from the same cache
  * entries; the code-unit order is the canonical URL. An unknown id, or the same id
- * twice, is not found.
+ * twice, is not found. That is checked against the cached roster before anything
+ * streams, so it gets a real 404 status (#284): once the response streams, the
+ * status is fixed at 200.
  */
-export default function TalentPairPage({ params, searchParams }: PageProps) {
+export default async function TalentPairPage({ params, searchParams }: PageProps) {
+  const { talentId, partnerId } = await params;
+  if (!(await findPair(talentId, partnerId))) notFound();
   return (
     <Suspense
       fallback={
@@ -117,6 +127,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
 
   const found = await findPair(talentId, partnerId);
+  // Checked before streaming. This only matters if the roster changed in between.
   if (!found) notFound();
 
   const pair: Pair = { first: found.first.id, second: found.second.id };

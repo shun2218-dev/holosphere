@@ -63,7 +63,7 @@ describe('<CollaborationGraph />', () => {
     fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
     const card = screen.getByTestId('graph-info-card');
     expect(within(card).getByText('Usada Pekora')).toBeInTheDocument();
-    expect(within(card).getByText('Gen 3')).toBeInTheDocument();
+    expect(within(card).getByText('JP Gen 3')).toBeInTheDocument();
     expect(within(card).getByText('Collaborators')).toBeInTheDocument();
 
     // Leaving hides the details card again (graph unobstructed at rest).

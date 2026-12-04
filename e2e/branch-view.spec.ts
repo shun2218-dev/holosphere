@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { ENDED_ACTIVITIES } from '../src/data/ended-activities';
+
 /**
  * Smoke journeys for the branch view `/branches/[branch]` (issue #255).
  *
@@ -46,6 +48,54 @@ test.describe('Branch view', () => {
     // CI seeds everyone. Elsewhere, they may not be in the database.
     if (process.env.CI || (await pair.count()) === 2) {
       await expect(pair).toContainText(['鈴鳴つづり', '百灯キョーコ']);
+    }
+  });
+
+  test('counts the active members, as /talents does, and lists the rest apart (#429)', async ({
+    page,
+  }) => {
+    const ended = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
+    const idsIn = (testId: string) =>
+      page
+        .getByTestId(testId)
+        .locator('a')
+        .evaluateAll((all) => all.map((a) => a.getAttribute('href')?.split('/').pop() ?? ''));
+
+    for (const branch of ['JP', 'EN', 'ID']) {
+      await page.goto(`/ja/talents?branch=${branch.toLowerCase()}`);
+      // As the tab shows it, formatted for ja: compared as text with the stat.
+      const tabText =
+        (await page.getByTestId(`talent-branch-${branch}`).innerText()).match(/\d[\d,]*/)?.[0] ??
+        '';
+      const tab = Number(tabText.replaceAll(',', ''));
+
+      // Elsewhere than CI, the database may have nobody in this branch.
+      if (!process.env.CI && tab === 0) continue;
+
+      await page.goto(`/ja/branches/${branch.toLowerCase()}`);
+      const members = await idsIn('branch-members');
+      expect(
+        members.filter((id) => ended.has(id)),
+        'graduated, but a member',
+      ).toEqual([]);
+      expect(members, `${branch}: the members and the tab on /talents`).toHaveLength(tab);
+      await expect(page.getByTestId('branch-stat-members')).toHaveText(tabText);
+
+      const rest = page.getByTestId('branch-ended');
+      if ((await rest.count()) === 0) continue;
+      const others = await idsIn('branch-ended');
+      expect(
+        others.filter((id) => !ended.has(id)),
+        'active, but in the last list',
+      ).toEqual([]);
+      await expect(page.getByRole('heading', { name: /卒業・活動終了/ })).toContainText(
+        `${others.length}人`,
+      );
+    }
+    // CI seeds everyone, and JP has people who graduated.
+    if (process.env.CI) {
+      await page.goto('/ja/branches/jp');
+      await expect(page.getByTestId('branch-ended')).toBeVisible();
     }
   });
 

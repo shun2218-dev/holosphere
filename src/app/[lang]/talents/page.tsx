@@ -11,7 +11,7 @@ import {
   TalentSection,
 } from '@/components/TalentSection/TalentSection';
 import { PageContainer } from '@/components/ui/PageContainer';
-import { ENDED_ACTIVITIES } from '@/data/ended-activities';
+import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES, TALENTS_BACKDROP } from '@/data/talent-pictures';
 import { getTalents } from '@/db/queries';
@@ -28,8 +28,8 @@ import {
   talentViewHref,
 } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, type Talent } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale, localeAlternates } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
@@ -39,8 +39,6 @@ import { ActivityView } from './_views/ActivityView';
 import { CollabView } from './_views/CollabView';
 
 const PICTURES = new Map(TALENT_PICTURES.map((picture) => [picture.talentId, picture]));
-
-const ENDED_IDS = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
 
 /** Two rows on a PC, and four on a phone. */
 const EAGER_PICTURES = 12;
@@ -260,7 +258,8 @@ async function TalentDirectory({
   const roster = await getTalents();
   const matches = filterTalents(roster, filter);
   const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER);
-  const counts = branchCounts(roster, filter);
+  // Active people only, so each tab says the same number as its heading (#429).
+  const counts = branchCounts(roster, ENDED_IDS, filter);
 
   // Counted across sections, so a short first one doesn't cost the next its early rows.
   const eagerIds = new Set(
@@ -275,7 +274,7 @@ async function TalentDirectory({
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: localizedGenerationLabel(talent.generation, locale),
+      generation: affiliationLabel(talent.generation, locale),
       color: talent.color,
     },
     href: talentPath(locale, talent.id),
@@ -289,6 +288,8 @@ async function TalentDirectory({
         lang={locale}
         filter={filter}
         counts={counts}
+        // Every tab says 0 when only the last section has results: say where they are.
+        onlyEnded={sections.branches.length === 0 ? sections.ended.length : 0}
         labels={t.filters}
         locale={locale}
         className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}

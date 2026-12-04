@@ -12,8 +12,8 @@ import {
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
 import { talentPath } from '@/domain/talent/talent-url';
 import { type BranchId, GENERATION_BRANCH } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 
 /**
  * Round a layout coordinate to 2 dp for SVG output. Node/edge positions come
@@ -288,7 +288,7 @@ export function CollaborationGraph({
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                 <dt className="text-muted">{labels.generation}</dt>
                 <dd className="text-right text-white/90">
-                  {localizedGenerationLabel(activeNode.generation, lang ?? 'en')}
+                  {affiliationLabel(activeNode.generation, lang ?? 'en')}
                 </dd>
                 <dt className="text-muted">{labels.collaborators}</dt>
                 <dd className="text-right text-white/90">{activeNode.degree}</dd>

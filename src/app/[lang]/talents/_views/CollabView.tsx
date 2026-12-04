@@ -11,10 +11,11 @@ import { buildCollabShare } from '@/domain/collab/collab-share';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
 import { buildCollaborationGraph } from '@/domain/graph';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
-import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
+import { GENERATION_BRANCH, type Talent } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { joinSentences } from '@/i18n/sentences';
 import { localizeTalentNames } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
@@ -134,9 +135,12 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
       {/* What a count is (#426), and that who was on a stream is read from its text:
         said wherever the counts are. */}
       <p className="mt-5 text-muted text-xs md:text-[13px]" data-testid="collab-note">
-        {t.countNote}
-        {t.estimateNote}
-        {importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null}
+        {joinSentences(
+          locale,
+          t.countNote,
+          t.estimateNote,
+          importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null,
+        )}
       </p>
 
       <section className="mt-16 md:mt-[120px]" aria-labelledby="collab-cross-branch">
@@ -185,8 +189,7 @@ function egoProps(
       name: talent.name,
       color: talent.color,
       picture: PICTURES.get(talent.id),
-      branch: BRANCH_LABELS[profile.branch],
-      generation: localizedGenerationLabel(talent.generation, locale),
+      affiliation: affiliationLabel(talent.generation, locale),
       guestAppearances: profile.guestAppearanceCount,
       hostedStreams: profile.hostedStreamCount,
     },

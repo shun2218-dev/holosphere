@@ -2,21 +2,25 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { TalentChip } from '@/components/TalentChip/TalentChip';
+import {
+  type BranchMemberItem,
+  BranchMembers,
+  headingWithCount,
+} from '@/components/BranchMembers/BranchMembers';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
-import { DashboardCard } from '@/components/ui/DashboardCard';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { getStreams, getTalents } from '@/db/queries';
 import { BRANCH_PARAM, parseBranchParam } from '@/domain/branch/branch-param';
-import { buildBranchView } from '@/domain/branch/branch-view';
+import { type BranchMember, buildBranchView } from '@/domain/branch/branch-view';
 import { talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, LOCALES, localeAlternates } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import { formatMinutes } from '@/utils/format';
@@ -64,10 +68,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * An unknown segment is a 404, unlike the tag view's empty state: branches are
  * a closed vocabulary, so an id outside it is a wrong URL, not an unused value.
  *
+ * **Who counts:** the head count and the first list are the active members, the
+ * same number as the branch's tab and heading on `/talents`. People who graduated
+ * or ended their activities are in a second list under their own heading, as in
+ * the last section of `/talents` (#429).
+ *
  * **No-shaming:** members are listed in roster order and carry no per-talent
  * metric at all. See `buildBranchView`'s ordering note.
+ *
+ * The id is checked before the `<Suspense>` boundary, so an unknown one gets a
+ * real 404 status (#284): once the response streams, the status is fixed at 200.
  */
-export default function BranchPage({ params }: PageProps) {
+export default async function BranchPage({ params }: PageProps) {
+  const { branch } = await params;
+  if (!parseBranchParam(branch)) notFound();
   return (
     <Suspense
       fallback={
@@ -90,17 +104,35 @@ async function BranchContent({ params }: PageProps) {
   const t = dict.branch;
 
   const branch = parseBranchParam(rawBranch);
+  // Already checked by the page; this narrows the type.
   if (!branch) notFound();
 
   const [roster, streams] = await Promise.all([getTalents(), getStreams()]);
-  const view = buildBranchView(roster, streams, branch, ROSTER_ORDER);
+  const view = buildBranchView(roster, streams, branch, ROSTER_ORDER, ENDED_IDS);
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
   const label = BRANCH_LABELS[branch];
+  const number = new Intl.NumberFormat(locale);
+  const toItems = (members: readonly BranchMember[]): BranchMemberItem[] =>
+    members.map((member) => {
+      const talent = talentsById.get(member.talentId);
+      return {
+        talent: talentRef(
+          member.talentId,
+          talent ? { name: localizedTalentName(talent, locale), color: talent.color } : null,
+          talentPath(locale, member.talentId),
+        ),
+        generation: affiliationLabel(member.generation, locale),
+      };
+    });
+  const endedCount =
+    view.ended.length === 1
+      ? dict.talents.countOne
+      : fillTemplate(dict.talents.countOther, { count: number.format(view.ended.length) });
 
-  const stats: { label: string; value: string }[] = [
-    { label: t.statMembers, value: new Intl.NumberFormat(locale).format(view.members.length) },
-    { label: t.statStreams, value: new Intl.NumberFormat(locale).format(view.streamCount) },
-    { label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
+  const stats: { id: string; label: string; value: string }[] = [
+    { id: 'members', label: t.statMembers, value: number.format(view.members.length) },
+    { id: 'streams', label: t.statStreams, value: number.format(view.streamCount) },
+    { id: 'airtime', label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
   ];
 
   return (
@@ -109,7 +141,7 @@ async function BranchContent({ params }: PageProps) {
 
       <PageHeader title={`hololive ${label}`} intro={fillTemplate(t.intro, { branch: label })} />
 
-      {view.members.length === 0 ? (
+      {view.members.length + view.ended.length === 0 ? (
         <Card as="p" padding="sm" className="text-sm text-muted" data-testid="branch-empty">
           {t.empty}
         </Card>
@@ -123,40 +155,31 @@ async function BranchContent({ params }: PageProps) {
             {stats.map((stat) => (
               <Card key={stat.label} padding="sm">
                 <p className="text-xs uppercase tracking-wide text-muted">{stat.label}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{stat.value}</p>
+                <p
+                  className="mt-1 text-2xl font-semibold tabular-nums"
+                  data-testid={`branch-stat-${stat.id}`}
+                >
+                  {stat.value}
+                </p>
               </Card>
             ))}
           </section>
 
-          <DashboardCard padding="sm" heading={t.membersHeading} sub={t.membersSub}>
-            <ul
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
-              aria-label={fillTemplate(t.membersAria, { branch: label })}
-              data-testid="branch-members"
-            >
-              {view.members.map((member) => {
-                const talent = talentsById.get(member.talentId);
-                return (
-                  <li key={member.talentId} className="flex flex-wrap items-center gap-x-2">
-                    <TalentChip
-                      size="sm"
-                      className="flex-1"
-                      talent={talentRef(
-                        member.talentId,
-                        talent
-                          ? { name: localizedTalentName(talent, locale), color: talent.color }
-                          : null,
-                        talentPath(locale, member.talentId),
-                      )}
-                    />
-                    <span className="ml-auto shrink-0 text-xs text-muted">
-                      {localizedGenerationLabel(member.generation, locale)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </DashboardCard>
+          <BranchMembers
+            heading={t.membersHeading}
+            sub={t.membersSub}
+            ariaLabel={fillTemplate(t.membersAria, { branch: label })}
+            members={toItems(view.members)}
+            data-testid="branch-members"
+          />
+
+          <BranchMembers
+            heading={headingWithCount(dict.talents.endedHeading, endedCount)}
+            sub={t.endedSub}
+            ariaLabel={fillTemplate(t.endedAria, { branch: label })}
+            members={toItems(view.ended)}
+            data-testid="branch-ended"
+          />
         </>
       )}
     </PageContainer>

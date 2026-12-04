@@ -11,6 +11,18 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **An unknown id on a dynamic page returned 200, not 404** (#284). Song hubs,
+  talent pages, a talent's music, a pair of talents and branches showed the
+  not-found page, but with a 200, because `notFound()` ran under `<Suspense>`
+  (or a `loading.tsx`) after the response had started. Each page now checks the
+  id on a cached read before it streams. To be allowed to, each returns one
+  sample from `generateStaticParams` (one talent, not the roster; a placeholder
+  key for songs). `/music`'s `loading.tsx` moved into a `(catalog)` route group
+  so it no longer wraps the song hubs. Unused tags still show their empty view
+  with a 200, by design.
+
 ## [1.25.0] - 2026-12-04
 
 **The talent page's コラボ and アクティビティ views move to the new design (#417).** Both
