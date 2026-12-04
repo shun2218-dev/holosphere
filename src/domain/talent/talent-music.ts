@@ -22,10 +22,12 @@ import {
   isDance,
   isKaraoke,
   isShorts,
+  type MusicDisplayKind,
   type MusicFilter,
   type MusicKind,
   type MusicVideo,
   musicKindOf,
+  songDisplayKindOf,
 } from '../video/music';
 
 /** The tabs, in the order the page shows them. */
@@ -44,8 +46,6 @@ export interface TalentMusicState {
   /** Absent: newest first. */
   sort?: SongSort;
   q?: string;
-  /** Rows sent to the browser (`?n=`). Absent: one batch, {@link ROWS_PER_LOAD}. */
-  n?: number;
 }
 
 /** The one tab a video is listed under. */
@@ -57,6 +57,23 @@ export function musicTabOf(video: MusicVideo): MusicTab {
 }
 
 export type MusicTabs = Record<MusicTab, MusicVideo[]>;
+
+/**
+ * Every video of theirs the page lists: their videos in the music catalog, plus
+ * their karaoke streams outside it (tagged `singing_stream` only, #428), newest
+ * first. The extras are all karaoke, so they land in 歌枠 or Shorts, never in 歌:
+ * the song counts are the catalog's.
+ */
+export function talentMusicVideos(
+  catalog: readonly MusicVideo[],
+  karaoke: readonly MusicVideo[],
+  talentId: string,
+): MusicVideo[] {
+  const own = catalog.filter((video) => video.participantIds.includes(talentId));
+  const ids = new Set(own.map((video) => video.id));
+  const extra = karaoke.filter((video) => !ids.has(video.id) && isKaraoke(video));
+  return [...own, ...extra].sort(byNewest);
+}
 
 /** Their videos, split into the tabs. Each list keeps the input's order. */
 export function splitMusicTabs(videos: readonly MusicVideo[]): MusicTabs {
@@ -116,12 +133,42 @@ export function resolveState(tabs: MusicTabs, requested: TalentMusicState): Tale
   return { ...requested, tab, type: hasKindChips(tab) ? requested.type : undefined };
 }
 
-/** Rows sent to the browser at once. 「もっと見る」 past them loads the next batch. */
+/**
+ * Where a tab's link goes. The open tab keeps the whole view, so choosing it again
+ * changes nothing. Another tab keeps the search, solo/collab and the sort, and the
+ * kind only if it has kind chips.
+ */
+export function tabLinkState(state: TalentMusicState, tab: MusicTab): TalentMusicState {
+  if (tab === state.tab) return state;
+  return {
+    tab,
+    type: hasKindChips(tab) ? state.type : undefined,
+    mode: state.mode,
+    sort: state.sort,
+    q: state.q,
+  };
+}
+
+/** A row's badge: its kind on the 歌 tab, and the tab's own name on the others. */
+export type RowBadge = MusicDisplayKind | 'shorts' | 'karaoke';
+
+export function rowBadgeOf(tab: MusicTab, video: MusicVideo): RowBadge {
+  if (tab === 'shorts' || tab === 'karaoke') return tab;
+  if (tab === 'dance') return 'dance';
+  return songDisplayKindOf(video);
+}
+
+/**
+ * Rows sent to the browser at once: the page sends the first batch, and
+ * 「もっと見る」 past it asks for the next one only (`/api/talents/[id]/music-rows`).
+ */
 export const ROWS_PER_LOAD = 96;
 
-/** How many rows to send: `?n=`, a whole number of batches, at least one. */
-export function rowsToSend(state: Pick<TalentMusicState, 'n'>): number {
-  return Math.max(1, Math.ceil((state.n ?? ROWS_PER_LOAD) / ROWS_PER_LOAD)) * ROWS_PER_LOAD;
+/** A batch's first row, from the URL: a whole, positive number of batches, or null. */
+export function parseBatchStart(value: string | null | undefined): number | null {
+  if (!value || !/^[1-9][0-9]{0,6}$/.test(value)) return null;
+  const start = Number(value);
+  return start % ROWS_PER_LOAD === 0 ? start : null;
 }
 
 const isTab = (value: string | undefined): value is MusicTab =>
@@ -148,8 +195,6 @@ export function parseTalentMusicParams(params: RawSearchParams): TalentMusicStat
   if (first(params.sort) === 'views') state.sort = 'views';
   const q = first(params.q)?.trim();
   if (q) state.q = q;
-  const n = Number(first(params.n));
-  if (Number.isInteger(n) && n > ROWS_PER_LOAD) state.n = rowsToSend({ n });
   return state;
 }
 
@@ -162,7 +207,6 @@ export function talentMusicParams(state: TalentMusicState): [string, string][] {
   if (state.sort === 'views') params.push(['sort', 'views']);
   const q = state.q?.trim();
   if (q) params.push(['q', q]);
-  if (state.n && state.n > ROWS_PER_LOAD) params.push(['n', String(state.n)]);
   return params;
 }
 
@@ -247,6 +291,41 @@ export interface YearGroup<T> {
   year: number;
   /** All of that year's videos in the list, shown or not. */
   items: T[];
+}
+
+export interface YearBatch<T> {
+  year: number;
+  /** The year's videos in this batch. */
+  items: T[];
+  /** All of that year's videos in the list, in this batch or not. */
+  total: number;
+}
+
+/**
+ * Rows `[start, start + size)` of a newest-first list, cut by year, each year with
+ * its full count. A year split across batches is in both, and the browser joins
+ * them.
+ */
+export function batchByYear<T extends { startedAt: string }>(
+  items: readonly T[],
+  start: number,
+  size: number,
+): YearBatch<T>[] {
+  const batch: YearBatch<T>[] = [];
+  let index = 0;
+  for (const group of groupByYear(items)) {
+    const from = Math.max(start, index);
+    const to = Math.min(start + size, index + group.items.length);
+    if (from < to) {
+      batch.push({
+        year: group.year,
+        items: group.items.slice(from - index, to - index),
+        total: group.items.length,
+      });
+    }
+    index += group.items.length;
+  }
+  return batch;
 }
 
 /** A newest-first list, cut by year (in Japan). */

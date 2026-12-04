@@ -53,6 +53,7 @@ import {
   getLatestStreamDate,
   getStreams,
   getTalentGrowth,
+  getTalentKaraokeVideos,
   getTalentMomentVideos,
   getTalentPageData,
   getTalentPairStreams,
@@ -809,5 +810,85 @@ describe('getLatestStreamDate', () => {
   it('is null with no videos', async () => {
     dbMock.selectFrom.mockResolvedValue([{ latest: null }]);
     await expect(getLatestStreamDate()).resolves.toBeNull();
+  });
+});
+
+describe('getTalentKaraokeVideos', () => {
+  const toSql = (part: unknown) => new PgDialect().sqlToQuery(part as SQL);
+  const row = (id: string, startedAt: string) => ({
+    id,
+    title: `歌枠 ${id}`,
+    hostId: 'suisei',
+    startedAt: new Date(startedAt),
+    durationMin: 40,
+    kind: 'solo',
+    tags: ['singing_stream'],
+    viewCount: 1000,
+    likeCount: null,
+    commentCount: null,
+  });
+
+  /** The streams read, then the participants read. Records each chain's calls. */
+  function serve(streamRows: unknown[], participantRows: unknown[]) {
+    const calls: Record<string, unknown[]>[] = [];
+    const results = [streamRows, participantRows];
+    dbMock.selectFrom.mockImplementation((...fromArgs: unknown[]) => {
+      const record: Record<string, unknown[]> = { from: fromArgs, leftJoin: [] };
+      const result = results[calls.length];
+      calls.push(record);
+      const chain = {
+        leftJoin: (...args: unknown[]) => {
+          record.leftJoin.push(args);
+          return chain;
+        },
+        where: (...args: unknown[]) => {
+          record.where = args;
+          // The participants read ends at `where`; the streams read goes on to `orderBy`.
+          return Object.assign(Promise.resolve(result), chain);
+        },
+        orderBy: async (...args: unknown[]) => {
+          record.orderBy = args;
+          return result;
+        },
+      };
+      return chain;
+    });
+    return calls;
+  }
+
+  it("reads one talent's karaoke streams outside the music slice, with their people", async () => {
+    const calls = serve(
+      [row('UpEPkPg8YP4', '2026-11-10T12:00:00Z'), row('guest', '2026-10-01T12:00:00Z')],
+      [
+        { streamId: 'UpEPkPg8YP4', talentId: 'suisei' },
+        { streamId: 'guest', talentId: 'suisei' },
+        { streamId: 'guest', talentId: 'miko' },
+      ],
+    );
+
+    const videos = await getTalentKaraokeVideos('suisei');
+
+    expect(videos.map((v) => [v.id, v.participantIds])).toEqual([
+      ['UpEPkPg8YP4', ['suisei']],
+      ['guest', ['miko', 'suisei']],
+    ]);
+    expect(videos[0]).toMatchObject({ startedAt: '2026-11-10T12:00:00.000Z', viewCount: 1000 });
+    const where = toSql(calls[0].where[0]);
+    // Tagged a karaoke stream, not in the music slice (so `/music` never sees it),
+    // and hosted or taken part in by this talent.
+    expect(where.sql).toBe(
+      '("streams"."tags" @> $1 and not "streams"."tags" && $2 and ("streams"."host_id" = $3 or "stream_participants"."talent_id" is not null))',
+    );
+    expect(where.params).toEqual(['{"singing_stream"}', '{"cover","original","dance"}', 'suisei']);
+    expect(toSql((calls[0].leftJoin[1] as unknown[])[1]).params).toEqual(['suisei']);
+    expect(toSql(calls[1].where[0]).params).toEqual(['UpEPkPg8YP4', 'guest']);
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams', 'music', 'talent:suisei');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('reads no participants when there are no such streams', async () => {
+    const calls = serve([], []);
+    expect(await getTalentKaraokeVideos('newcomer')).toEqual([]);
+    expect(calls).toHaveLength(1);
   });
 });

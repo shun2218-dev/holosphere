@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { useState } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -80,6 +81,7 @@ const meta = {
   component: TalentSongList,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
+    viewKey: BASE,
     heading: l.heading,
     locale: 'ja',
     tabs: [
@@ -121,6 +123,7 @@ const meta = {
     groups: many(),
     total: 30,
     moreLabel: l.more,
+    moreFailed: l.moreFailed,
     empty: { text: l.empty, clear: null },
   },
   decorators: [
@@ -189,52 +192,164 @@ const SHORTS_CHIPS = [
   },
 ];
 
+const ROWS_HREF = '/api/talents/hoshimachi-suisei/music-rows?lang=ja&tab=shorts';
+
+/** The next batch the rows endpoint sends: 2023's Shorts, 24 of them. */
+const nextBatch = (): SongGroupView[] => [
+  {
+    key: '2023',
+    heading: '2023年',
+    count: '24本',
+    rows: Array.from({ length: 24 }, (_, i) =>
+      row(`next-${i}`, `Short ${31 + i}`, { kind: 'Shorts', original: false, hub: null }),
+    ),
+  },
+];
+
+/** Stands in for `fetch` while the story runs, and puts it back after. */
+const mockFetch = (respond: () => Promise<Response>) => {
+  const spy = fn(respond);
+  const real = globalThis.fetch;
+  globalThis.fetch = spy as unknown as typeof fetch;
+  return { spy, restore: () => (globalThis.fetch = real) };
+};
+
 /**
- * A long Shorts tab. The server sends the first rows only (30 here, 96 on the
- * site); past them, 「もっと見る」 is a link that asks for the next batch.
+ * A long Shorts tab: every row says Shorts, and there are no kind chips. The page
+ * sends the first batch (30 rows here, 96 on the site); past it, 「もっと見る」
+ * fetches the next batch only, adds it, and moves focus to its first row.
  */
 export const MoreFromServer: Story = {
   args: {
     tabs: SHORTS_TABS,
     chips: SHORTS_CHIPS,
-    total: 141,
-    moreHref: `${BASE}?tab=shorts&n=192`,
+    groups: many().map((group) => ({
+      ...group,
+      rows: group.rows.map((r) => ({ ...r, kind: 'Shorts', original: false })),
+    })),
+    total: 54,
+    rowsHref: ROWS_HREF,
+  },
+  beforeEach: () => {
+    const { restore } = mockFetch(async () => Response.json({ groups: nextBatch(), next: null }));
+    return restore;
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const spy = globalThis.fetch as unknown as ReturnType<typeof fn>;
     await expect(canvas.queryByRole('link', { name: /オリジナル曲/ })).toBeNull();
-    await expect(canvas.queryByTestId('talent-songs-more-batch')).toBeNull();
+    await expect(canvas.getAllByText('Shorts').length).toBeGreaterThan(24);
+    // The first press shows the rest of the first batch; nothing is fetched.
     await userEvent.click(canvas.getByTestId('talent-songs-more'));
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
+    await expect(spy).not.toHaveBeenCalled();
+    // The next one fetches the next batch, from where the first one ended.
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(54));
+    await expect(spy).toHaveBeenCalledWith(`${ROWS_HREF}&from=30`);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        canvasElement.querySelector('[data-song-row="30"] [data-song-title]'),
+      ),
+    );
+    await expect(canvas.getByRole('heading', { level: 3, name: /2023年/ })).toBeVisible();
     await expect(canvas.getByTestId('talent-songs-more')).not.toBeVisible();
-    const next = canvas.getByTestId('talent-songs-more-batch');
-    await expect(next).toHaveAttribute('href', `${BASE}?tab=shorts&n=192`);
-    await expect(next).toHaveTextContent('111');
+  },
+};
+
+/** The next batch can't be loaded: say so, keep the rows, and let them try again. */
+export const MoreFailed: Story = {
+  args: MoreFromServer.args,
+  beforeEach: () => {
+    const { restore } = mockFetch(async () => new Response('', { status: 503 }));
+    return restore;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(l.moreFailed));
+    await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
+    await expect(canvas.getByTestId('talent-songs-more')).toBeVisible();
+  },
+};
+
+/** 歌枠: its rows say 歌枠, whatever their tags say. */
+export const KaraokeTab: Story = {
+  args: {
+    tabs: [
+      { id: 'songs', label: '歌', count: '30', href: BASE, active: false },
+      { id: 'karaoke', label: '歌枠', count: '2', href: `${BASE}?tab=karaoke`, active: true },
+    ],
+    chips: [{ id: 'all', label: 'すべて', count: '2', href: `${BASE}?tab=karaoke`, active: true }],
+    groups: [
+      {
+        key: '2026',
+        heading: '2026年',
+        count: '2本',
+        rows: [
+          row('UpEPkPg8YP4', '【歌枠】冬のうた / 星街すいせい', {
+            kind: '歌枠',
+            original: false,
+            hub: null,
+            views: '38.2万回',
+          }),
+          row('U7jrogmL3Ko', '【#歌枠】リクエスト', { kind: '歌枠', original: false, hub: null }),
+        ],
+      },
+    ],
+    total: 2,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText('歌枠').length).toBeGreaterThanOrEqual(3);
+    await expect(canvas.queryByText('歌ってみた')).toBeNull();
   },
 };
 
 /**
- * The next batch has come: the list opens past the rows already seen, and focus is
- * on the first new one.
+ * A new view (another chip here): the rows start over, and the controls stay, so
+ * the chip the reader chose keeps focus.
  */
-export const NextBatch: Story = {
-  args: {
-    tabs: SHORTS_TABS,
-    chips: SHORTS_CHIPS,
-    total: 141,
-    initialShown: 24,
-    moreHref: `${BASE}?tab=shorts&n=288`,
+export const ViewChangeKeepsFocus: Story = {
+  args: { total: 30 },
+  render: function Render(args) {
+    const [view, setView] = useState<'all' | 'cover'>('all');
+    const chips = args.chips.map((chip) => ({
+      ...chip,
+      href: '#',
+      active: chip.id === view,
+    }));
+    return (
+      <div
+        onClickCapture={(event) => {
+          const chip = (event.target as HTMLElement).closest('[data-testid^="talent-songs-chip-"]');
+          if (!chip) return;
+          event.preventDefault();
+          setView(chip.getAttribute('data-testid')?.endsWith('cover') ? 'cover' : 'all');
+        }}
+      >
+        <TalentSongList
+          {...args}
+          viewKey={`${BASE}?view=${view}`}
+          chips={chips}
+          groups={view === 'all' ? args.groups : args.groups.slice(0, 1)}
+          total={view === 'all' ? 30 : 8}
+        />
+      </div>
+    );
   },
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        canvasElement.querySelector('[data-song-row="24"] [data-song-title]'),
-      ),
-    );
-    await expect(within(canvasElement).getByTestId('talent-songs-more-batch')).toHaveTextContent(
-      '111',
-    );
+    const cover = canvas.getByTestId('talent-songs-chip-cover');
+    cover.focus();
+    await userEvent.keyboard('{Enter}');
+    // The rows started over (8 now), and focus is still on the chip.
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(8));
+    await expect(canvas.getByTestId('talent-songs-chip-cover')).toBe(cover);
+    await expect(document.activeElement).toBe(cover);
   },
 };
 

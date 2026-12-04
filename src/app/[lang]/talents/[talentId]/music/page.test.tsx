@@ -11,6 +11,7 @@ const reads = vi.hoisted(() => ({ catalog: 0 }));
 
 vi.mock('@/db/queries', () => ({
   getTalents: async () => TALENTS,
+  getTalentKaraokeVideos: async () => [],
   getMusicCatalog: async () => {
     reads.catalog += 1;
     return { videos: [], statsAsOf: null };

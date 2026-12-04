@@ -53,4 +53,17 @@ test.describe('Talent music sub-view', () => {
     await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?type=cover$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
   });
+
+  test('the rows endpoint sends one batch at most, and refuses what it cannot serve', async ({
+    request,
+  }) => {
+    // On the CI seed Sora has no music, so a batch past the first is empty.
+    const rows = await request.get('/api/talents/sora/music-rows?lang=en&tab=shorts&from=96');
+    expect(rows.status()).toBe(200);
+    expect(await rows.json()).toEqual({ groups: [], next: null });
+    expect((await request.get('/api/talents/sora/music-rows?from=50')).status()).toBe(400);
+    expect((await request.get('/api/talents/no-such-talent/music-rows?from=96')).status()).toBe(
+      404,
+    );
+  });
 });

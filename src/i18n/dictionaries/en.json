@@ -16,6 +16,9 @@
     "talentMusicDescription": "{name}'s {counts}: their history in song, and every music video, by songs, dance covers, Shorts and karaoke streams.",
     "talentMusicCountsBoth": "{covers} and {originals}",
     "talentMusicDescriptionNone": "{name}'s music page. No covers or original songs yet.",
+    "talentMusicDescriptionOthers": "{name}'s music page. No covers or original songs yet, but {others} among their Shorts, karaoke streams and dance covers.",
+    "talentMusicOthersOne": "1 video",
+    "talentMusicOthersOther": "{count} videos",
     "talentMusicCoversOne": "1 cover",
     "talentMusicCoversOther": "{count} covers",
     "talentMusicOriginalsOne": "1 original song",
@@ -266,6 +269,7 @@
         "milestone": "To {target}",
         "remaining": "{count} to go",
         "more": "Show more ({count} left)",
+        "moreFailed": "Couldn't load the rest. Please try again.",
         "empty": "No videos match these filters.",
         "clear": "Clear filters"
       },

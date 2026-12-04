@@ -7,8 +7,6 @@ import { SongSteps, type SongStepView } from '@/components/SongSteps/SongSteps';
 import { TalentMusicEmpty } from '@/components/TalentMusicEmpty/TalentMusicEmpty';
 import { TalentMusicHeader } from '@/components/TalentMusicHeader/TalentMusicHeader';
 import {
-  type SongGroupView,
-  type SongRowView,
   TalentSongList,
   type TalentSongListProps,
 } from '@/components/TalentSongList/TalentSongList';
@@ -16,32 +14,18 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { getLatestStreamDate, getTalentRecentStreams, getTalents } from '@/db/queries';
+import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import {
-  getLatestStreamDate,
-  getMusicCatalog,
-  getTalentRecentStreams,
-  getTalents,
-} from '@/db/queries';
-import { primarySongKeyOf } from '@/domain/song/cover-counts';
-import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
-import { groupSongs, type SongGroup } from '@/domain/song/song-tags';
-import { songHubHref } from '@/domain/song/song-url';
-import { nextViewMilestone, VIEW_MILESTONES } from '@/domain/song/view-milestones';
-import { STREAM_CATEGORIES } from '@/domain/tag/tags';
-import {
-  buildSongList,
   buildSongSteps,
-  groupByYear,
   hasKindChips,
   headerArtOf,
   newestSongs,
   parseTalentMusicParams,
   ROWS_PER_LOAD,
-  resolveState,
-  rowsToSend,
   songCounts,
-  splitMusicTabs,
   type TalentMusicState,
+  tabLinkState,
   talentMusicHref,
   talentMusicParams,
   visibleTabs,
@@ -49,19 +33,12 @@ import {
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
-import {
-  buildSongTagStoplist,
-  listSongs,
-  type MusicVideo,
-  musicKindOf,
-  songDisplayKindOf,
-} from '@/domain/video/music';
+import { listSongs, type MusicVideo, musicKindOf, songDisplayKindOf } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { talentMusicDescription } from '@/seo/descriptions';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
@@ -71,16 +48,12 @@ import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { SAMPLE_TALENT_ID } from '../../sample-params';
+import { formatters, getTalentMusicData, type TalentMusicData, talentSongView } from './song-rows';
 
 interface PageProps {
   params: Promise<{ lang: string; talentId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
-
-/** Every music video this talent is on — hosted ∪ participated. The mapper
- * unions the host into `participantIds`, so one membership test covers both. */
-const talentMusicOf = (videos: readonly MusicVideo[], talentId: string): MusicVideo[] =>
-  videos.filter((video) => video.participantIds.includes(talentId));
 
 /** The `/talents` pictures, for the page of someone with no songs yet. */
 const PICTURES = new Map(
@@ -103,11 +76,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const dict = await getDictionary(locale);
   const talentId = decodeURIComponent(rawId);
 
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
-  const talent = roster.find((entry) => entry.id === talentId);
-  if (!talent) return { title: dict.meta.talentNotFound };
+  const data = await getTalentMusicData(talentId);
+  if (!data) return { title: dict.meta.talentNotFound };
 
-  const name = localizedTalentName(talent, locale);
+  const name = localizedTalentName(data.talent, locale);
   return pageMetadata({
     locale,
     path: `/talents/${encodeURIComponent(talentId)}/music`,
@@ -115,7 +87,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: talentMusicDescription(
       dict.meta,
       name,
-      songCounts(splitMusicTabs(talentMusicOf(catalog.videos, talentId))),
+      { ...songCounts(data.tabs), others: data.videos.length - data.tabs.songs.length },
       locale,
     ),
     defaultImageAlt: dict.meta.rootTitle,
@@ -177,22 +149,6 @@ function TalentMusicSkeleton() {
   );
 }
 
-/** Formatters for one locale. Dates are in Japan time, like the talent page. */
-function formatters(locale: Locale) {
-  const date = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'Asia/Tokyo' });
-  const full = date({ year: 'numeric', month: 'long', day: 'numeric' });
-  const day = date({ month: 'short', day: 'numeric' });
-  const year = new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' });
-  const number = new Intl.NumberFormat(locale);
-  return {
-    fullDate: (iso: string) => full.format(new Date(iso)),
-    day: (iso: string) => day.format(new Date(iso)),
-    year: (value: number) => year.format(Date.UTC(value, 6, 1)),
-    number: (value: number) => number.format(value),
-  };
-}
-
 async function TalentMusicContent({ params, searchParams }: PageProps) {
   const { lang, talentId: rawId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
@@ -200,14 +156,13 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   const t = dict.music.talent;
   const talentId = decodeURIComponent(rawId);
 
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
-  const talent = roster.find((entry) => entry.id === talentId);
+  const data = await getTalentMusicData(talentId);
   // Checked before streaming. This only matters if the roster changed in between.
-  if (!talent) notFound();
+  if (!data) notFound();
+  const { catalog, roster, talent, tabs } = data;
 
   const name = localizedTalentName(talent, locale);
   const format = formatters(locale);
-  const talentVideos = talentMusicOf(catalog.videos, talentId);
   const back = {
     label: fillTemplate(t.backToTalent, { name }),
     href: talentPath(locale, talentId),
@@ -235,7 +190,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   );
 
   // No music videos at all (HM-empty-sp): no zeros and no tabs.
-  if (talentVideos.length === 0) {
+  if (data.videos.length === 0) {
     const [importedThrough, recentVideos] = await Promise.all([
       getLatestStreamDate(),
       getTalentRecentStreams(talentId),
@@ -297,7 +252,6 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
     );
   }
 
-  const tabs = splitMusicTabs(talentVideos);
   const counts = songCounts(tabs);
   const steps: SongStepView[] = buildSongSteps(tabs.songs).map(({ video, kinds }) => ({
     videoId: video.id,
@@ -345,10 +299,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
               locale={locale}
               dict={dict}
               searchParams={searchParams}
-              talent={talent}
-              tabs={tabs}
-              allVideos={catalog.videos}
-              roster={roster}
+              data={data}
             />
           </Suspense>
           <footer className="flex flex-col gap-4 text-[13px] text-muted leading-[1.8]">
@@ -392,101 +343,20 @@ async function TalentSongListSection({
   locale,
   dict,
   searchParams,
-  talent,
-  tabs,
-  allVideos,
-  roster,
+  data,
 }: {
   locale: Locale;
   dict: Dictionary;
   searchParams: PageProps['searchParams'];
-  talent: Talent;
-  tabs: ReturnType<typeof splitMusicTabs>;
-  /** The whole catalog: a song's page counts everyone's videos of it. */
-  allVideos: MusicVideo[];
-  roster: Talent[];
+  data: TalentMusicData;
 }) {
-  const t = dict.music.talent;
-  const l = t.list;
+  const l = dict.music.talent.list;
   const format = formatters(locale);
+  const { talent, tabs } = data;
   const basePath = musicTalentPath(locale, talent.id);
-  const requested = parseTalentMusicParams(await searchParams);
-  const state = resolveState(tabs, requested);
-  const tab = state.tab ?? 'songs';
+  const view = talentSongView(data, parseTalentMusicParams(await searchParams), locale, dict);
+  const { state, tab, list } = view;
   const sort = state.sort ?? 'new';
-
-  const stoplist = buildSongTagStoplist({
-    categories: STREAM_CATEGORIES,
-    roster,
-    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
-  });
-  const songGroups = groupSongs(allVideos, stoplist, canonicalTagForSongKey);
-  // A search also finds this talent's videos of the songs it matches.
-  const songVideoIds = videoIdsOfSongs(
-    songGroups,
-    searchSongKeys(state.q, songGroups, canonicalTagForSongKey),
-  );
-  const list = buildSongList(tabs[tab], state, roster, songVideoIds);
-  const talentsById = new Map(roster.map((entry) => [entry.id, entry]));
-
-  const rowOf = (video: MusicVideo, grouped: boolean): SongRowView => {
-    const host = video.hostId === talent.id ? undefined : talentsById.get(video.hostId);
-    const milestone = nextViewMilestone(video.viewCount);
-    const kind = songDisplayKindOf(video);
-    return {
-      id: video.id,
-      title: video.title,
-      kind: dict.music.card[kind],
-      original: kind === 'original',
-      date: grouped ? format.day(video.startedAt) : format.fullDate(video.startedAt),
-      host: host
-        ? {
-            label: fillTemplate(l.hostChannel, { name: localizedTalentName(host, locale) }),
-            href: talentPath(locale, host.id),
-          }
-        : null,
-      views:
-        video.viewCount === null
-          ? '—'
-          : fillTemplate(l.views, { count: formatCount(video.viewCount, locale) }),
-      viewsHidden: video.viewCount === null ? l.viewsHidden : null,
-      milestone: milestone && {
-        label: fillTemplate(l.milestone, { target: formatCount(milestone.target, locale) }),
-        remaining: fillTemplate(l.remaining, { count: formatCount(milestone.remaining, locale) }),
-        progress: milestone.progress,
-        near: milestone.near,
-      },
-      hub: hubOf(video, kind === 'original', songGroups, stoplist, locale, l),
-    };
-  };
-
-  // Only the first batches go to the client (a Shorts tab can have hundreds of
-  // rows); a year keeps its full count even when only part of it is sent.
-  const sent = rowsToSend(state);
-  let budget = sent;
-  const take = <T,>(items: readonly T[]): T[] => {
-    const taken = items.slice(0, Math.max(0, budget));
-    budget -= taken.length;
-    return taken;
-  };
-  const groups: SongGroupView[] =
-    sort === 'new'
-      ? groupByYear(list.items)
-          .map(({ year, items }) => ({
-            key: String(year),
-            heading: format.year(year),
-            count: fillTemplate(l.yearCount, { count: format.number(items.length) }),
-            rows: take(items).map((video) => rowOf(video, true)),
-          }))
-          .filter((group) => group.rows.length > 0)
-      : [
-          {
-            key: 'all',
-            heading: null,
-            count: null,
-            rows: take(list.items).map((v) => rowOf(v, false)),
-          },
-        ];
   const total = list.items.length;
 
   const href = (next: TalentMusicState) => talentMusicHref(basePath, next);
@@ -526,17 +396,18 @@ async function TalentSongListSection({
   );
 
   const filtered = Boolean(state.type || state.mode || state.q);
+  const query = new URLSearchParams([['lang', locale], ...talentMusicParams(state)]);
 
   return (
     <TalentSongList
-      key={href(state)}
+      viewKey={href(state)}
       heading={l.heading}
       locale={locale}
       tabs={visibleTabs(tabs, tab).map((id) => ({
         id,
         label: l.tabs[id],
         count: format.number(tabs[id].length),
-        href: href({ tab: id, sort: state.sort }),
+        href: href(tabLinkState(state, id)),
         active: id === tab,
       }))}
       tabsLabel={l.tabsAria}
@@ -547,51 +418,31 @@ async function TalentSongListSection({
         options: (['new', 'views'] as const).map((id) => ({
           id,
           label: l.sorts[id],
-          href: href({ ...state, n: undefined, sort: id }),
+          href: href({ ...state, sort: id }),
           active: sort === id,
         })),
       }}
       search={{
         action: basePath,
         q: state.q ?? '',
-        hidden: talentMusicParams({ ...state, n: undefined, q: undefined }),
+        hidden: talentMusicParams({ ...state, q: undefined }),
         label: l.search,
         submit: l.searchSubmit,
       }}
       columns={l.columns}
-      groups={groups}
+      groups={view.batch(0)}
       total={total}
-      initialShown={sent - ROWS_PER_LOAD}
-      moreHref={total > sent ? href({ ...state, n: sent + ROWS_PER_LOAD }) : null}
+      rowsHref={
+        total > ROWS_PER_LOAD
+          ? `/api/talents/${encodeURIComponent(talent.id)}/music-rows?${query}`
+          : null
+      }
       moreLabel={l.more}
+      moreFailed={l.moreFailed}
       empty={{
         text: l.empty,
         clear: filtered ? { label: l.clear, href: href({ tab, sort: state.sort }) } : null,
       }}
     />
   );
-}
-
-/**
- * The link to the song's page, when it has other videos. An original leads to
- * 「この曲のページ」, never to "other covers" (#428). The count is every video of
- * the song across the catalog, this one included.
- */
-function hubOf(
-  video: MusicVideo,
-  original: boolean,
-  songGroups: ReadonlyMap<string, SongGroup>,
-  stoplist: ReadonlySet<string>,
-  locale: Locale,
-  labels: Dictionary['music']['talent']['list'],
-): SongRowView['hub'] {
-  const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
-  const count = songKey ? (songGroups.get(songKey)?.videos.length ?? 0) : 0;
-  if (!songKey || count < 2) return null;
-  return {
-    label: fillTemplate(original ? labels.hubOriginal : labels.hubOther, {
-      count: new Intl.NumberFormat(locale).format(count),
-    }),
-    href: songHubHref(locale, songKey),
-  };
 }

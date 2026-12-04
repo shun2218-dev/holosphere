@@ -2,6 +2,7 @@ import 'server-only';
 
 import {
   and,
+  arrayContains,
   arrayOverlaps,
   asc,
   desc,
@@ -9,6 +10,7 @@ import {
   inArray,
   isNotNull,
   max,
+  not,
   notInArray,
   or,
 } from 'drizzle-orm';
@@ -1027,6 +1029,74 @@ export async function getLatestStreamDate(): Promise<string | null> {
 
   const [row] = await db.select({ latest: max(streams.startedAt) }).from(streams);
   return row?.latest ? row.latest.toISOString() : null;
+}
+
+/**
+ * One talent's karaoke streams that are outside the music slice: tagged
+ * `singing_stream` but not `cover`, `original` or `dance` (#428). Their music page's
+ * 歌枠 tab (and Shorts tab, for a karaoke Short) needs them; `getMusicCatalog` leaves
+ * them out, so `/music` and its counts stay as they are. Hosted or taken part in,
+ * newest first, as {@link MusicVideo}s with the catalog's columns.
+ *
+ * Per talent, so it reads one talent's rows, and tagged with `talentTag(id)` as well
+ * as `STREAMS_TAG` and `MUSIC_TAG`, so an ingest refreshes it with the catalog.
+ */
+export async function getTalentKaraokeVideos(talentId: string): Promise<MusicVideo[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG, MUSIC_TAG, talentTag(talentId));
+
+  const rows = await db
+    .select({
+      id: streams.id,
+      title: streams.title,
+      hostId: streams.hostId,
+      startedAt: streams.startedAt,
+      durationMin: streams.durationMin,
+      kind: streams.kind,
+      tags: streams.tags,
+      viewCount: videoStats.viewCount,
+      likeCount: videoStats.likeCount,
+      commentCount: videoStats.commentCount,
+    })
+    .from(streams)
+    .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
+    .leftJoin(
+      streamParticipants,
+      and(eq(streamParticipants.streamId, streams.id), eq(streamParticipants.talentId, talentId)),
+    )
+    .where(
+      and(
+        arrayContains(streams.tags, ['singing_stream']),
+        not(arrayOverlaps(streams.tags, [...MUSIC_SLICE_CATEGORIES])),
+        or(eq(streams.hostId, talentId), isNotNull(streamParticipants.talentId)),
+      ),
+    )
+    .orderBy(desc(streams.startedAt), asc(streams.id));
+  if (rows.length === 0) return [];
+
+  const participantRows = await db
+    .select({ streamId: streamParticipants.streamId, talentId: streamParticipants.talentId })
+    .from(streamParticipants)
+    .where(
+      inArray(
+        streamParticipants.streamId,
+        rows.map((row) => row.id),
+      ),
+    );
+  const participantsByStream = new Map<string, string[]>();
+  for (const row of participantRows) {
+    const list = participantsByStream.get(row.streamId);
+    if (list) list.push(row.talentId);
+    else participantsByStream.set(row.streamId, [row.talentId]);
+  }
+  // A row appears once per matching edge; one edge is for this talent at most.
+  const seen = new Set<string>();
+  return rows.flatMap((row) => {
+    if (seen.has(row.id)) return [];
+    seen.add(row.id);
+    return [toMusicVideo(row, participantsByStream.get(row.id) ?? [row.hostId])];
+  });
 }
 
 /** The whole music slice plus its stats freshness — see {@link getMusicCatalog}. */

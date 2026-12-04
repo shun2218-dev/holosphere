@@ -15,6 +15,23 @@ describe('talentMusicDescription', () => {
     );
   });
 
+  it('counts their other music videos when they have no songs, never "nothing yet" alone', () => {
+    expect(
+      talentMusicDescription(en.meta, 'Pekora', { covers: 0, originals: 0, others: 1 }, 'en'),
+    ).toBe(
+      "Pekora's music page. No covers or original songs yet, but 1 video among their Shorts, karaoke streams and dance covers.",
+    );
+    expect(
+      talentMusicDescription(ja.meta, 'ぺこら', { covers: 0, originals: 0, others: 12 }, 'ja'),
+    ).toBe(
+      'ぺこらの楽曲のページ。歌ってみたとオリジナル曲はまだありませんが、Shorts・歌枠・踊ってみたの動画12本があります。',
+    );
+    // With songs, the others don't change the sentence.
+    expect(
+      talentMusicDescription(en.meta, 'Pekora', { covers: 2, originals: 0, others: 9 }, 'en'),
+    ).toMatch(/^Pekora's 2 covers: /);
+  });
+
   it('uses the singular for one', () => {
     const text = talentMusicDescription(en.meta, 'Pekora', { covers: 1, originals: 1 }, 'en');
     expect(text).toMatch(/^Pekora's 1 cover and 1 original song: /);

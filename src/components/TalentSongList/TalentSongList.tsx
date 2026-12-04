@@ -56,6 +56,11 @@ export interface LinkChoice {
 }
 
 export interface TalentSongListProps {
+  /**
+   * The view (its URL). The rows start over when it changes; the controls stay, so
+   * a focused tab, chip or sort keeps focus.
+   */
+  viewKey: string;
   /** Read out: 「歌の一覧」. */
   heading: string;
   locale: Locale;
@@ -74,26 +79,22 @@ export interface TalentSongListProps {
     submit: string;
   };
   columns: { song: string; views: string; milestone: string };
-  /** The rows sent so far, by group. The server sends them in batches. */
+  /** The first batch of rows, by group. */
   groups: readonly SongGroupView[];
   /** All the rows in the list, sent or not. */
   total: number;
   /**
-   * Rows the reader had already seen before this batch was asked for: the list
-   * opens just past them, and the first new row takes focus. 0 on a fresh view.
+   * Where the next batches come from: the rows endpoint for this view, without
+   * `from`. Null when the first batch is every row.
    */
-  initialShown?: number;
-  /** The same view with the next batch sent. Null when every row is here. */
-  moreHref?: string | null;
+  rowsHref?: string | null;
   /** 「もっと見る（あと{count}本）」 */
   moreLabel: string;
+  /** Said when the next batch couldn't be loaded. */
+  moreFailed: string;
   /** When nothing matches: what to say, and how to clear the filters. */
   empty: { text: string; clear: { label: string; href: string } | null };
 }
-
-/** Rows shown at first, and added by each 「もっと見る」. */
-const PER_PAGE_PHONE = 12;
-const PER_PAGE_WIDE = 24;
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2';
@@ -118,14 +119,11 @@ function SearchGlyph() {
 /**
  * A talent's songs (#428), one tab at a time. The tabs, chips, sort and search are
  * links and a GET form, so the URL holds the view; they stick to the top while the
- * list scrolls. Newest first, the list is cut by year. It shows 12 rows on a phone
- * and 24 on a PC, and 「もっと見る」 adds as many again and moves focus to the first
- * new row. Past the rows sent so far, 「もっと見る」 is a link that asks the server
- * for the next batch (`moreHref`), so a long Shorts tab isn't sent whole.
- *
- * Remount it (a `key`) when the view changes, so it starts from the first rows.
+ * list scrolls, and stay mounted when the view changes, so focus stays on them.
+ * The rows below start over with each view (see {@link SongRows}).
  */
 export function TalentSongList({
+  viewKey,
   heading,
   locale,
   tabs,
@@ -137,52 +135,14 @@ export function TalentSongList({
   columns,
   groups,
   total,
-  initialShown = 0,
-  moreHref = null,
+  rowsHref = null,
   moreLabel,
+  moreFailed,
   empty,
 }: TalentSongListProps) {
   const router = useRouter();
-  const [pages, setPages] = useState(1);
   const [searching, setSearching] = useState(search.q !== '');
   const phoneInput = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const sent = groups.reduce((sum, group) => sum + group.rows.length, 0);
-  const wide = Math.min(sent, initialShown + PER_PAGE_WIDE * pages);
-  const phone = Math.min(sent, initialShown + PER_PAGE_PHONE * pages);
-  const number = new Intl.NumberFormat(locale);
-
-  /** Focus the title of the row at `index`, once it is on the page. */
-  const focusRow = (index: number) =>
-    requestAnimationFrame(() =>
-      list.current
-        ?.querySelector<HTMLElement>(`[data-song-row="${index}"] [data-song-title]`)
-        ?.focus(),
-    );
-  // After a new batch, the reader carries on from its first row.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only on mount.
-  useEffect(() => {
-    if (initialShown > 0) focusRow(initialShown);
-  }, []);
-
-  /** At this many rows shown: more of the sent rows, the next batch, or nothing. */
-  const moreKind = (shown: number): MoreKind => {
-    if (shown < sent) return 'button';
-    return moreHref && total > sent ? 'link' : null;
-  };
-
-  const showMore = () => {
-    const isWide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
-    setPages((count) => count + 1);
-    focusRow(isWide ? wide : phone);
-  };
-
-  let start = 0;
-  const shownGroups = groups.map((group) => {
-    const first = start;
-    start += group.rows.length;
-    return { group, first };
-  });
 
   // One form in the tab row on a PC, and one below it on a phone, opened by the
   // search button. Only one of them is ever displayed.
@@ -335,78 +295,196 @@ export function TalentSongList({
         </div>
       </div>
 
-      {sent === 0 ? (
-        <div data-testid="talent-songs-empty" className="mt-8 flex flex-col items-start gap-3">
-          <p className="text-muted">{empty.text}</p>
-          {empty.clear ? (
-            <Link
-              href={empty.clear.href}
-              scroll={false}
-              className={cn('text-accent underline underline-offset-4', FOCUS)}
-            >
-              {empty.clear.label}
-            </Link>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <div
-            aria-hidden="true"
-            className="mt-4 grid grid-cols-[160px_minmax(0,1fr)_150px_210px] gap-x-6 text-muted text-xs max-lg:hidden"
-          >
-            <span className="col-start-2">{columns.song}</span>
-            <span className="text-right">{columns.views}</span>
-            <span>{columns.milestone}</span>
-          </div>
-          <div ref={list} className="flex flex-col">
-            {shownGroups.map(({ group, first }) =>
-              first >= wide ? null : (
-                <Fragment key={group.key}>
-                  {group.heading ? (
-                    <h3
-                      className={cn(
-                        'mt-10 mb-3 flex items-baseline gap-2.5 font-light text-[28px] tracking-[-0.02em] lg:text-4xl',
-                        first >= phone && 'max-lg:hidden',
-                      )}
-                    >
-                      {group.heading}
-                      {group.count ? (
-                        <span className="text-muted text-sm tracking-normal">{group.count}</span>
-                      ) : null}
-                    </h3>
-                  ) : null}
-                  <ul className={cn(!group.heading && 'mt-3')}>
-                    {group.rows.map((row, index) =>
-                      first + index >= wide ? null : (
-                        <SongRow
-                          key={row.id}
-                          row={row}
-                          index={first + index}
-                          className={cn(first + index >= phone && 'max-lg:hidden')}
-                        />
-                      ),
-                    )}
-                  </ul>
-                </Fragment>
-              ),
-            )}
-          </div>
-          <MoreControls
-            phone={moreKind(phone)}
-            wide={moreKind(wide)}
-            onMore={showMore}
-            href={moreHref}
-            label={(shown) => fillTemplate(moreLabel, { count: number.format(total - shown) })}
-            phoneShown={phone}
-            wideShown={wide}
-          />
-        </>
-      )}
+      <SongRows
+        key={viewKey}
+        locale={locale}
+        columns={columns}
+        groups={groups}
+        total={total}
+        rowsHref={rowsHref}
+        moreLabel={moreLabel}
+        moreFailed={moreFailed}
+        empty={empty}
+      />
     </section>
   );
 }
 
-type MoreKind = 'button' | 'link' | null;
+/** Rows shown at first, and added by each 「もっと見る」. */
+const PER_PAGE_PHONE = 12;
+const PER_PAGE_WIDE = 24;
+
+/** Add a batch's groups; a year split across batches becomes one group again. */
+function joinGroups(
+  groups: readonly SongGroupView[],
+  more: readonly SongGroupView[],
+): SongGroupView[] {
+  const joined = [...groups];
+  for (const group of more) {
+    const last = joined.at(-1);
+    if (last && last.key === group.key) {
+      joined[joined.length - 1] = { ...last, rows: [...last.rows, ...group.rows] };
+    } else joined.push(group);
+  }
+  return joined;
+}
+
+/**
+ * The rows of one view. Newest first, they are cut by year. It shows 12 rows on a
+ * phone and 24 on a PC, and 「もっと見る」 adds as many again and moves focus to the
+ * first new row. The page sends the first 96 rows; past them, 「もっと見る」 fetches
+ * the next 96 from `rowsHref` and adds them, so no request carries the whole tab.
+ */
+function SongRows({
+  locale,
+  columns,
+  groups: firstBatch,
+  total,
+  rowsHref,
+  moreLabel,
+  moreFailed,
+  empty,
+}: Pick<
+  TalentSongListProps,
+  'locale' | 'columns' | 'groups' | 'total' | 'moreLabel' | 'moreFailed' | 'empty'
+> & { rowsHref: string | null }) {
+  const [groups, setGroups] = useState<readonly SongGroupView[]>(firstBatch);
+  const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const sent = groups.reduce((sum, group) => sum + group.rows.length, 0);
+  const wide = Math.min(sent, PER_PAGE_WIDE * pages);
+  const phone = Math.min(sent, PER_PAGE_PHONE * pages);
+  const number = new Intl.NumberFormat(locale);
+
+  // The first new row takes focus once it is on the page.
+  const focusNext = useRef<number | null>(null);
+  useEffect(() => {
+    if (pages === 1 || focusNext.current === null) return;
+    list.current
+      ?.querySelector<HTMLElement>(`[data-song-row="${focusNext.current}"] [data-song-title]`)
+      ?.focus();
+    focusNext.current = null;
+  }, [pages]);
+
+  const showMore = async () => {
+    if (loading) return;
+    const isWide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
+    const shown = isWide ? wide : phone;
+    // Every sent row is shown: fetch the next batch first.
+    if (shown >= sent && rowsHref && sent < total) {
+      setLoading(true);
+      setFailed(false);
+      try {
+        const response = await fetch(`${rowsHref}&from=${sent}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const batch = (await response.json()) as { groups: SongGroupView[] };
+        setGroups((current) => joinGroups(current, batch.groups));
+      } catch {
+        setFailed(true);
+        return;
+      } finally {
+        setLoading(false);
+      }
+    }
+    focusNext.current = shown;
+    setPages((count) => count + 1);
+  };
+
+  if (total === 0 || sent === 0) {
+    return (
+      <div data-testid="talent-songs-empty" className="mt-8 flex flex-col items-start gap-3">
+        <p className="text-muted">{empty.text}</p>
+        {empty.clear ? (
+          <Link
+            href={empty.clear.href}
+            scroll={false}
+            className={cn('text-accent underline underline-offset-4', FOCUS)}
+          >
+            {empty.clear.label}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
+
+  let start = 0;
+  const shownGroups = groups.map((group) => {
+    const first = start;
+    start += group.rows.length;
+    return { group, first };
+  });
+  const label = (shown: number) =>
+    fillTemplate(moreLabel, { count: number.format(Math.max(0, total - shown)) });
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="mt-4 grid grid-cols-[160px_minmax(0,1fr)_150px_210px] gap-x-6 text-muted text-xs max-lg:hidden"
+      >
+        <span className="col-start-2">{columns.song}</span>
+        <span className="text-right">{columns.views}</span>
+        <span>{columns.milestone}</span>
+      </div>
+      <div ref={list} className="flex flex-col">
+        {shownGroups.map(({ group, first }) =>
+          first >= wide ? null : (
+            <Fragment key={group.key}>
+              {group.heading ? (
+                <h3
+                  className={cn(
+                    'mt-10 mb-3 flex items-baseline gap-2.5 font-light text-[28px] tracking-[-0.02em] lg:text-4xl',
+                    first >= phone && 'max-lg:hidden',
+                  )}
+                >
+                  {group.heading}
+                  {group.count ? (
+                    <span className="text-muted text-sm tracking-normal">{group.count}</span>
+                  ) : null}
+                </h3>
+              ) : null}
+              <ul className={cn(!group.heading && 'mt-3')}>
+                {group.rows.map((row, index) =>
+                  first + index >= wide ? null : (
+                    <SongRow
+                      key={row.id}
+                      row={row}
+                      index={first + index}
+                      className={cn(first + index >= phone && 'max-lg:hidden')}
+                    />
+                  ),
+                )}
+              </ul>
+            </Fragment>
+          ),
+        )}
+      </div>
+      {/* On each size, the button is there while that size has rows to show. */}
+      {phone < total || wide < total ? (
+        <button
+          type="button"
+          data-testid="talent-songs-more"
+          onClick={showMore}
+          aria-busy={loading || undefined}
+          className={cn(
+            MORE,
+            FOCUS,
+            phone >= total && 'max-lg:hidden',
+            wide >= total && 'lg:hidden',
+          )}
+        >
+          <span className="lg:hidden">{label(phone)}</span>
+          <span className="max-lg:hidden">{label(wide)}</span>
+        </button>
+      ) : null}
+      <p role="status" className="mt-3 text-muted text-sm empty:hidden">
+        {failed ? moreFailed : ''}
+      </p>
+    </>
+  );
+}
 
 /**
  * Row links stop below the sticky tabs and chips when focus scrolls to them, so
@@ -416,61 +494,6 @@ const BELOW_BAR = 'scroll-mt-56';
 
 const MORE =
   'mt-8 inline-flex min-h-12 items-center justify-center rounded-control px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
-
-/**
- * 「もっと見る」 on each size: a button while sent rows are left, then a link to the
- * next batch. Each is shown only on the sizes where it applies.
- */
-function MoreControls({
-  phone,
-  wide,
-  onMore,
-  href,
-  label,
-  phoneShown,
-  wideShown,
-}: {
-  phone: MoreKind;
-  wide: MoreKind;
-  onMore: () => void;
-  href: string | null;
-  label: (shown: number) => string;
-  phoneShown: number;
-  wideShown: number;
-}) {
-  const text = (
-    <>
-      <span className="lg:hidden">{label(phoneShown)}</span>
-      <span className="max-lg:hidden">{label(wideShown)}</span>
-    </>
-  );
-  const only = (kind: MoreKind) =>
-    cn(phone !== kind && 'max-lg:hidden', wide !== kind && 'lg:hidden');
-  return (
-    <>
-      {phone === 'button' || wide === 'button' ? (
-        <button
-          type="button"
-          data-testid="talent-songs-more"
-          onClick={onMore}
-          className={cn(MORE, FOCUS, only('button'))}
-        >
-          {text}
-        </button>
-      ) : null}
-      {href && (phone === 'link' || wide === 'link') ? (
-        <Link
-          href={href}
-          scroll={false}
-          data-testid="talent-songs-more-batch"
-          className={cn(MORE, FOCUS, only('link'))}
-        >
-          {text}
-        </Link>
-      ) : null}
-    </>
-  );
-}
 
 function SongRow({
   row,

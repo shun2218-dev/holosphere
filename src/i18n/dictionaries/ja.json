@@ -16,6 +16,9 @@
     "talentMusicDescription": "{name}の{counts}。歌のあゆみと、歌・踊ってみた・Shorts・歌枠に分けたすべての動画の一覧。",
     "talentMusicCountsBoth": "{covers}と{originals}",
     "talentMusicDescriptionNone": "{name}の楽曲のページ。歌ってみたとオリジナル曲は、まだありません。",
+    "talentMusicDescriptionOthers": "{name}の楽曲のページ。歌ってみたとオリジナル曲はまだありませんが、Shorts・歌枠・踊ってみたの{others}があります。",
+    "talentMusicOthersOne": "動画1本",
+    "talentMusicOthersOther": "動画{count}本",
     "talentMusicCoversOne": "歌ってみた1本",
     "talentMusicCoversOther": "歌ってみた{count}本",
     "talentMusicOriginalsOne": "オリジナル曲1本",
@@ -266,6 +269,7 @@
         "milestone": "{target}まで",
         "remaining": "あと{count}",
         "more": "もっと見る（あと{count}本）",
+        "moreFailed": "続きを読み込めませんでした。もう一度押してください。",
         "empty": "この条件に合う動画はありません。",
         "clear": "絞り込みを外す"
       },

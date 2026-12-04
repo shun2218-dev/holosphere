@@ -4,6 +4,7 @@ import { listSongs, type MusicVideo } from '../video/music';
 import { buildMusicHighlights } from './music-highlights';
 import {
   activeTab,
+  batchByYear,
   buildSongList,
   buildSongSteps,
   groupByYear,
@@ -11,13 +12,16 @@ import {
   headerArtOf,
   MUSIC_TABS,
   musicTabOf,
+  parseBatchStart,
   parseTalentMusicParams,
   ROWS_PER_LOAD,
   resolveState,
-  rowsToSend,
+  rowBadgeOf,
   songCounts,
   splitMusicTabs,
+  tabLinkState,
   talentMusicHref,
+  talentMusicVideos,
   visibleTabs,
 } from './talent-music';
 
@@ -240,26 +244,116 @@ describe('kind chips', () => {
 });
 
 describe('batches', () => {
-  it('sends whole batches, at least one', () => {
-    expect(rowsToSend({})).toBe(ROWS_PER_LOAD);
-    expect(rowsToSend({ n: 1 })).toBe(ROWS_PER_LOAD);
-    expect(rowsToSend({ n: ROWS_PER_LOAD + 1 })).toBe(ROWS_PER_LOAD * 2);
-    expect(rowsToSend({ n: ROWS_PER_LOAD * 3 })).toBe(ROWS_PER_LOAD * 3);
+  it('a batch starts at a whole, positive number of batches', () => {
+    expect(parseBatchStart(String(ROWS_PER_LOAD))).toBe(ROWS_PER_LOAD);
+    expect(parseBatchStart(String(ROWS_PER_LOAD * 3))).toBe(ROWS_PER_LOAD * 3);
+    for (const value of [null, '', '0', '-96', '95', '97', '1e3', ' 96', '96.0', '99999999']) {
+      expect(parseBatchStart(value)).toBeNull();
+    }
   });
 
-  it('?n= round-trips, rounded up to a batch, and the first batch is left out', () => {
-    const base = '/ja/talents/suisei/music';
-    const href = talentMusicHref(base, { tab: 'shorts', n: ROWS_PER_LOAD * 2 });
-    expect(href).toBe(`${base}?tab=shorts&n=${ROWS_PER_LOAD * 2}`);
-    expect(parseTalentMusicParams({ tab: 'shorts', n: String(ROWS_PER_LOAD * 2) })).toEqual({
+  it('cuts a batch by year, each year with its full count, and the batches add up', () => {
+    const items = [
+      ...Array.from({ length: 3 }, (_, i) => video(`a${i}`, `2026-0${i + 1}-01`)),
+      ...Array.from({ length: 4 }, (_, i) => video(`b${i}`, `2025-0${i + 1}-01`)),
+    ].sort((x, y) => y.startedAt.localeCompare(x.startedAt));
+    const first = batchByYear(items, 0, 5);
+    const second = batchByYear(items, 5, 5);
+    expect(first.map((g) => [g.year, g.items.length, g.total])).toEqual([
+      [2026, 3, 3],
+      [2025, 2, 4],
+    ]);
+    expect(second.map((g) => [g.year, g.items.length, g.total])).toEqual([[2025, 2, 4]]);
+    expect([...first, ...second].flatMap((g) => ids(g.items))).toEqual(ids(items));
+    expect(batchByYear(items, 10, 5)).toEqual([]);
+  });
+});
+
+describe('karaoke streams outside the music catalog (#428)', () => {
+  // Tagged `singing_stream` only, so `getMusicCatalog` (and `/music`) never has it.
+  const singingOnly = video('UpEPkPg8YP4', '2026-11-10', {
+    durationMin: 40,
+    tags: ['singing_stream'],
+  });
+  const singingShort = video('sing-short', '2026-11-11', {
+    durationMin: 1,
+    tags: ['singing_stream'],
+  });
+
+  it('lists them in 歌枠 (or Shorts) and leaves the song counts as they were', () => {
+    const before = splitMusicTabs(talentMusicVideos(CATALOG, [], 'me'));
+    const videos = talentMusicVideos(CATALOG, [singingOnly, singingShort], 'me');
+    const after = splitMusicTabs(videos);
+    expect(ids(after.karaoke)).toContain('UpEPkPg8YP4');
+    expect(ids(after.shorts)).toContain('sing-short');
+    expect(songCounts(after)).toEqual(songCounts(before));
+    expect(ids(after.songs)).toEqual(ids(before.songs));
+    expect(ids(videos)).toEqual(
+      [...ids(CATALOG), 'UpEPkPg8YP4', 'sing-short'].sort((a, b) => {
+        const date = (id: string) =>
+          [...CATALOG, singingOnly, singingShort].find((v) => v.id === id)?.startedAt ?? '';
+        return date(b).localeCompare(date(a)) || a.localeCompare(b);
+      }),
+    );
+  });
+
+  it('a talent with only a karaoke stream gets the 歌枠 tab, not the empty page', () => {
+    const videos = talentMusicVideos([], [singingOnly], 'me');
+    const tabs = splitMusicTabs(videos);
+    expect(videos).toHaveLength(1);
+    expect(activeTab(tabs, undefined)).toBe('karaoke');
+    expect(activeTab(tabs, parseTalentMusicParams({ karaoke: '1' }).tab)).toBe('karaoke');
+  });
+
+  it("keeps only this talent's catalog videos, and never lists a video twice", () => {
+    const someoneElse = video('theirs', '2026-01-01', { hostId: 'x', participantIds: ['x'] });
+    const videos = talentMusicVideos([...CATALOG, someoneElse], [CATALOG[9]], 'me');
+    // CATALOG[9] is `karaoke-short`: in the catalog and karaoke both.
+    expect(ids(videos)).not.toContain('theirs');
+    expect(new Set(ids(videos)).size).toBe(videos.length);
+  });
+});
+
+describe('row badges', () => {
+  const tabs = splitMusicTabs(CATALOG);
+
+  it('a row on Shorts or 歌枠 says so, whatever its tags', () => {
+    for (const v of tabs.shorts) expect(rowBadgeOf('shorts', v)).toBe('shorts');
+    for (const v of tabs.karaoke) expect(rowBadgeOf('karaoke', v)).toBe('karaoke');
+    for (const v of tabs.dance) expect(rowBadgeOf('dance', v)).toBe('dance');
+  });
+
+  it('a row on 歌 shows its kind', () => {
+    expect(rowBadgeOf('songs', CATALOG[0])).toBe('original');
+    expect(rowBadgeOf('songs', CATALOG[2])).toBe('cover');
+  });
+});
+
+describe('tab links', () => {
+  const state = { tab: 'songs', type: 'cover', mode: 'collab', sort: 'views', q: 'a' } as const;
+
+  it('the open tab keeps the whole view', () => {
+    expect(tabLinkState(state, 'songs')).toEqual(state);
+  });
+
+  it('another tab keeps the search, solo/collab and sort, and drops a kind it has no chip for', () => {
+    expect(tabLinkState(state, 'shorts')).toEqual({
       tab: 'shorts',
-      n: ROWS_PER_LOAD * 2,
+      mode: 'collab',
+      sort: 'views',
+      q: 'a',
     });
-    expect(parseTalentMusicParams({ n: String(ROWS_PER_LOAD + 5) }).n).toBe(ROWS_PER_LOAD * 2);
-    expect(talentMusicHref(base, { n: ROWS_PER_LOAD })).toBe(base);
-    for (const n of ['0', '-5', 'x', '1.5', String(ROWS_PER_LOAD)]) {
-      expect(parseTalentMusicParams({ n }).n).toBeUndefined();
-    }
+    expect(tabLinkState({ tab: 'shorts', q: 'a' }, 'songs')).toEqual({ tab: 'songs', q: 'a' });
+  });
+
+  it('the open tab link finds what the current view finds', () => {
+    const tabs = splitMusicTabs(CATALOG);
+    const view = { tab: 'songs', q: 'collab', type: 'cover', sort: 'views' } as const;
+    const query = Object.fromEntries(
+      new URL(talentMusicHref('/m', tabLinkState(view, 'songs')), 'https://x.test').searchParams,
+    );
+    const again = resolveState(tabs, parseTalentMusicParams(query));
+    expect(ids(buildSongList(tabs.songs, again, [], NONE).items)).toEqual(['cover-collab']);
   });
 });
 
@@ -288,9 +382,9 @@ describe('the URL', () => {
   });
 
   it('ignores what it does not know', () => {
-    expect(parseTalentMusicParams({ type: 'x', mode: 'y', sort: 'z', q: '  ', page: '3' })).toEqual(
-      {},
-    );
+    expect(
+      parseTalentMusicParams({ type: 'x', mode: 'y', sort: 'z', q: '  ', page: '3', n: '192' }),
+    ).toEqual({});
   });
 });
 
