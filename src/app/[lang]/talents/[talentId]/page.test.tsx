@@ -112,9 +112,19 @@ it.each([
 it.each([
   ['ja', 'hoshimachi-suisei', '>次のお祝い　誕生日とデビュー9周年、3月22日（あと109日）<'],
   ['ja', 'achichi-mela', '>次のお祝い　誕生日、4月16日（あと134日）<'],
-  ['en', 'hyakuto-kyoko', '>Next celebration: birthday, May 8 (in 156 days)<'],
+  ['en', 'hyakuto-kyoko', '>Next celebration: birthday, May 8 in Japan (in 156 days)<'],
 ])('/%s/talents/%s counts the days to the next celebration from today in Japan', async (lang, id, line) => {
   expect(await htmlOf(lang, id)).toContain(line);
+});
+
+it('keeps the first HTML in Japan time: the viewer’s time is only room on /en, none on /ja (#431)', async () => {
+  const en = await htmlOf('en', 'hyakuto-kyoko');
+  // Empty, with room only under the head script's attribute (a viewer with another clock).
+  expect(en).toContain(
+    '<span class="text-accent hidden viewer-other:block viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]" data-testid="talent-celebration-local"></span>',
+  );
+  expect(en).not.toContain('your time');
+  expect(await htmlOf('ja', 'achichi-mela')).not.toContain('talent-celebration-local');
 });
 
 it('has no next celebration for someone who ended their activities', async () => {
