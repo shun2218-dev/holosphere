@@ -140,7 +140,11 @@ export function talentSongView(
         progress: milestone.progress,
         near: milestone.near,
       },
-      hub: hubOf(video, badge === 'original', songGroups, stoplist, locale, l),
+      // A Short or a 歌枠 isn't a release of the song, so it doesn't lead to its page.
+      hub:
+        badge === 'shorts' || badge === 'karaoke'
+          ? null
+          : hubOf(video, badge === 'original', songGroups, stoplist, locale, l),
     };
   };
 

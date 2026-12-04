@@ -74,15 +74,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { lang, talentId: rawId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
-  const talentId = decodeURIComponent(rawId);
+  const talentId = talentIdOf(rawId);
 
-  const data = await getTalentMusicData(talentId);
+  const data = talentId === null ? null : await getTalentMusicData(talentId);
   if (!data) return { title: dict.meta.talentNotFound };
 
   const name = localizedTalentName(data.talent, locale);
   return pageMetadata({
     locale,
-    path: `/talents/${encodeURIComponent(talentId)}/music`,
+    path: `/talents/${encodeURIComponent(data.talent.id)}/music`,
     title: fillTemplate(dict.meta.talentMusicTitle, { name }),
     description: talentMusicDescription(
       dict.meta,
@@ -153,7 +153,8 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const t = dict.music.talent;
-  const talentId = decodeURIComponent(rawId);
+  // The page checked it decodes before streaming.
+  const talentId = talentIdOf(rawId) ?? '';
 
   const data = await getTalentMusicData(talentId);
   // Checked before streaming. This only matters if the roster changed in between.
@@ -395,7 +396,7 @@ async function TalentSongListSection({
   );
 
   const filtered = Boolean(state.type || state.mode || state.q);
-  const query = new URLSearchParams([['lang', locale], ...talentMusicParams(state)]);
+  const query = new URLSearchParams(talentMusicParams(state));
 
   return (
     <TalentSongList
@@ -431,11 +432,7 @@ async function TalentSongListSection({
       columns={l.columns}
       groups={view.batch(0)}
       total={total}
-      rowsHref={
-        total > ROWS_PER_LOAD
-          ? `/api/talents/${encodeURIComponent(talent.id)}/music-rows?${query}`
-          : null
-      }
+      rowsHref={total > ROWS_PER_LOAD ? `${basePath}/rows?${query}` : null}
       moreLabel={l.more}
       moreFailed={l.moreFailed}
       empty={{

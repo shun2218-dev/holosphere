@@ -160,7 +160,7 @@ export function rowBadgeOf(tab: MusicTab, video: MusicVideo): RowBadge {
 
 /**
  * Rows sent to the browser at once: the page sends the first batch, and
- * 「もっと見る」 past it asks for the next one only (`/api/talents/[id]/music-rows`).
+ * 「もっと見る」 past it asks for the next one only (`/{lang}/talents/[id]/music/rows`).
  */
 export const ROWS_PER_LOAD = 96;
 
@@ -170,6 +170,9 @@ export function parseBatchStart(value: string | null | undefined): number | null
   const start = Number(value);
   return start % ROWS_PER_LOAD === 0 ? start : null;
 }
+
+/** A search is cut to this many characters: no song title is longer. */
+export const MAX_QUERY_LENGTH = 100;
 
 const isTab = (value: string | undefined): value is MusicTab =>
   (MUSIC_TABS as readonly string[]).includes(value ?? '');
@@ -194,7 +197,7 @@ export function parseTalentMusicParams(params: RawSearchParams): TalentMusicStat
   if (mode === 'solo' || mode === 'collab') state.mode = mode;
   if (first(params.sort) === 'views') state.sort = 'views';
   const q = first(params.q)?.trim();
-  if (q) state.q = q;
+  if (q) state.q = Array.from(q).slice(0, MAX_QUERY_LENGTH).join('').trim();
   return state;
 }
 

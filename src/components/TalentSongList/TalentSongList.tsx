@@ -319,21 +319,28 @@ function joinGroups(
   groups: readonly SongGroupView[],
   more: readonly SongGroupView[],
 ): SongGroupView[] {
+  // Batches are cut by position, so a list that changed between two requests can
+  // send a row again: keep its first place.
+  const seen = new Set(groups.flatMap((group) => group.rows.map((row) => row.id)));
   const joined = [...groups];
   for (const group of more) {
+    const rows = group.rows.filter((row) => !seen.has(row.id));
+    for (const row of rows) seen.add(row.id);
+    if (rows.length === 0) continue;
     const last = joined.at(-1);
     if (last && last.key === group.key) {
-      joined[joined.length - 1] = { ...last, rows: [...last.rows, ...group.rows] };
-    } else joined.push(group);
+      joined[joined.length - 1] = { ...last, rows: [...last.rows, ...rows] };
+    } else joined.push({ ...group, rows });
   }
   return joined;
 }
 
 /**
  * The rows of one view. Newest first, they are cut by year. It shows 12 rows on a
- * phone and 24 on a PC, and 「もっと見る」 adds as many again and moves focus to the
- * first new row. The page sends the first 96 rows; past them, 「もっと見る」 fetches
- * the next 96 from `rowsHref` and adds them, so no request carries the whole tab.
+ * phone and 24 on a PC, and 「もっと見る」 adds as many again. The page sends the
+ * first 96 rows; past them, 「もっと見る」 fetches the next 96 from `rowsHref` and
+ * adds them, so no request carries the whole tab. When the button had focus, focus
+ * moves on to the first new row.
  */
 function SongRows({
   locale,
@@ -352,11 +359,21 @@ function SongRows({
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Set when the server says there is nothing after this: the list ends here even
+  // if it holds fewer rows than `total` said.
+  const [ended, setEnded] = useState(!rowsHref);
   const list = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const request = useRef<AbortController | null>(null);
   const sent = groups.reduce((sum, group) => sum + group.rows.length, 0);
+  // All the rows there will be: the count, until the batches run out sooner.
+  const all = ended ? sent : Math.max(total, sent);
   const wide = Math.min(sent, PER_PAGE_WIDE * pages);
   const phone = Math.min(sent, PER_PAGE_PHONE * pages);
   const number = new Intl.NumberFormat(locale);
+
+  // A new view (this one unmounting) cancels a batch still on its way.
+  useEffect(() => () => request.current?.abort(), []);
 
   // The first new row takes focus once it is on the page.
   const focusNext = useRef<number | null>(null);
@@ -373,22 +390,30 @@ function SongRows({
     const isWide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
     const shown = isWide ? wide : phone;
     // Every sent row is shown: fetch the next batch first.
-    if (shown >= sent && rowsHref && sent < total) {
+    if (shown >= sent && rowsHref && !ended) {
+      const controller = new AbortController();
+      request.current = controller;
       setLoading(true);
       setFailed(false);
       try {
-        const response = await fetch(`${rowsHref}&from=${sent}`);
+        const response = await fetch(`${rowsHref}&from=${sent}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const batch = (await response.json()) as { groups: SongGroupView[] };
+        const batch = (await response.json()) as { groups: SongGroupView[]; next: number | null };
+        const added = batch.groups.reduce((sum, group) => sum + group.rows.length, 0);
         setGroups((current) => joinGroups(current, batch.groups));
+        if (batch.next === null || added === 0) setEnded(true);
+        if (added === 0) return;
       } catch {
+        if (controller.signal.aborted) return;
         setFailed(true);
         return;
       } finally {
-        setLoading(false);
+        if (request.current === controller) request.current = null;
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-    focusNext.current = shown;
+    // Only a reader still on the button is moved: one who went elsewhere stays.
+    focusNext.current = document.activeElement === button.current ? shown : null;
     setPages((count) => count + 1);
   };
 
@@ -416,7 +441,7 @@ function SongRows({
     return { group, first };
   });
   const label = (shown: number) =>
-    fillTemplate(moreLabel, { count: number.format(Math.max(0, total - shown)) });
+    fillTemplate(moreLabel, { count: number.format(Math.max(0, all - shown)) });
 
   return (
     <>
@@ -462,18 +487,14 @@ function SongRows({
         )}
       </div>
       {/* On each size, the button is there while that size has rows to show. */}
-      {phone < total || wide < total ? (
+      {phone < all || wide < all ? (
         <button
+          ref={button}
           type="button"
           data-testid="talent-songs-more"
           onClick={showMore}
           aria-busy={loading || undefined}
-          className={cn(
-            MORE,
-            FOCUS,
-            phone >= total && 'max-lg:hidden',
-            wide >= total && 'lg:hidden',
-          )}
+          className={cn(MORE, FOCUS, phone >= all && 'max-lg:hidden', wide >= all && 'lg:hidden')}
         >
           <span className="lg:hidden">{label(phone)}</span>
           <span className="max-lg:hidden">{label(wide)}</span>

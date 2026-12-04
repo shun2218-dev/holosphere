@@ -683,12 +683,20 @@ each music video they hosted or took part in into exactly one tab:
 - The open tab's link keeps the whole view. Another tab's link keeps the search,
   solo/collab and the sort, and the kind only on 歌.
 - The list shows 12 rows on a phone and 24 on a PC, and 「もっと見る」 adds as many
-  again, moving focus to the first new row. The page sends the first 96 rows (about
-  42 KB); past them, 「もっと見る」 fetches the next 96 only from
-  `/api/talents/[id]/music-rows?from=96`, and so on, so no response carries more
-  than 96 rows. The endpoint reads only `use cache` queries.
-- When the view changes (a tab, chip, sort or search), the rows start over and the
-  controls stay mounted, so a focused control keeps focus.
+  again. Focus moves to the first new row when it was on the button. The page sends
+  the first 96 rows (about 42 KB); past them, 「もっと見る」 fetches the next 96 only
+  from `/{lang}/talents/[id]/music/rows?from=96`, and so on, so no response carries
+  more than 96 rows. A row already shown is never added twice, and 「もっと見る」 goes
+  away when the endpoint says there is nothing after it.
+- The endpoint is under `[lang]`, not `/api/`: `next.config.ts` rewrites any path
+  without a locale to the 404 page before dynamic routes match. It reads only
+  `use cache` queries, answers 404 for an unknown talent and 400 for a bad `from`,
+  and shared caches keep a batch for 5 minutes (`s-maxage=300,
+  stale-while-revalidate=3600`). A search is cut to 100 characters.
+- When the view changes (a tab, chip, sort or search), the rows start over, a
+  batch on its way is cancelled, and the controls stay mounted, so a focused
+  control keeps focus.
+- A Short or a 歌枠 row has no song page link: it isn't a release of the song.
 - A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
   on anything else, never "other covers" on an original. Its count is every video of
   the song in the catalog, and it is left out below 2.

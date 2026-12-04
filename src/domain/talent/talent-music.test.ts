@@ -10,6 +10,7 @@ import {
   groupByYear,
   hasKindChips,
   headerArtOf,
+  MAX_QUERY_LENGTH,
   MUSIC_TABS,
   musicTabOf,
   parseBatchStart,
@@ -379,6 +380,16 @@ describe('the URL', () => {
     [{ tab: 'nope' }, undefined],
   ])('reads older links: %o', (params, tab) => {
     expect(parseTalentMusicParams(params).tab).toBe(tab);
+  });
+
+  it('cuts a search to 100 characters', () => {
+    expect(MAX_QUERY_LENGTH).toBe(100);
+    expect(parseTalentMusicParams({ q: 'あ'.repeat(500) }).q).toBe('あ'.repeat(100));
+    // By character, not UTF-16 unit: an emoji is never cut in half.
+    expect(parseTalentMusicParams({ q: '🎤'.repeat(150) }).q).toBe('🎤'.repeat(100));
+    expect(talentMusicHref('/m', parseTalentMusicParams({ q: 'x'.repeat(300) }))).toBe(
+      `/m?q=${'x'.repeat(100)}`,
+    );
   });
 
   it('ignores what it does not know', () => {

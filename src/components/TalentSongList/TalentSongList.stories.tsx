@@ -192,7 +192,7 @@ const SHORTS_CHIPS = [
   },
 ];
 
-const ROWS_HREF = '/api/talents/hoshimachi-suisei/music-rows?lang=ja&tab=shorts';
+const ROWS_HREF = '/ja/talents/hoshimachi-suisei/music/rows?tab=shorts';
 
 /** The next batch the rows endpoint sends: 2023's Shorts, 24 of them. */
 const nextBatch = (): SongGroupView[] => [
@@ -225,7 +225,8 @@ export const MoreFromServer: Story = {
     chips: SHORTS_CHIPS,
     groups: many().map((group) => ({
       ...group,
-      rows: group.rows.map((r) => ({ ...r, kind: 'Shorts', original: false })),
+      // A Short has no song page link.
+      rows: group.rows.map((r) => ({ ...r, kind: 'Shorts', original: false, hub: null })),
     })),
     total: 54,
     rowsHref: ROWS_HREF,
@@ -246,7 +247,7 @@ export const MoreFromServer: Story = {
     // The next one fetches the next batch, from where the first one ended.
     await userEvent.click(canvas.getByTestId('talent-songs-more'));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(54));
-    await expect(spy).toHaveBeenCalledWith(`${ROWS_HREF}&from=30`);
+    await expect(spy.mock.calls[0][0]).toBe(`${ROWS_HREF}&from=30`);
     await waitFor(() =>
       expect(document.activeElement).toBe(
         canvasElement.querySelector('[data-song-row="30"] [data-song-title]'),
@@ -271,6 +272,72 @@ export const MoreFailed: Story = {
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(l.moreFailed));
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
     await expect(canvas.getByTestId('talent-songs-more')).toBeVisible();
+  },
+};
+
+/**
+ * The list changed between two requests, so the batch repeats rows already shown
+ * and ends sooner than the count said: each row is shown once, and 「もっと見る」
+ * goes away when the server says there is nothing after it.
+ */
+export const MoreEndsEarly: Story = {
+  args: { ...MoreFromServer.args, total: 141 },
+  beforeEach: () => {
+    const { restore } = mockFetch(async () =>
+      Response.json({
+        groups: [
+          // The last two rows of the first batch again, then two new ones.
+          { ...many()[2], rows: many()[2].rows.slice(-2) },
+          { ...nextBatch()[0], rows: nextBatch()[0].rows.slice(0, 2) },
+        ],
+        next: null,
+      }),
+    );
+    return restore;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(32));
+    const ids = [...canvasElement.querySelectorAll('[data-song-row]')].map((row) =>
+      row.getAttribute('data-testid'),
+    );
+    await expect(new Set(ids).size).toBe(ids.length);
+    await expect(canvas.queryByTestId('talent-songs-more')).toBeNull();
+  },
+};
+
+/** Resolves the batch the story is waiting on. */
+let releaseBatch: () => void = () => {};
+
+/**
+ * The reader moved on while the batch was loading: the rows come in, and focus
+ * stays where they went.
+ */
+export const FocusStaysWhenReaderMovedOn: Story = {
+  args: MoreFromServer.args,
+  beforeEach: () => {
+    const { restore } = mockFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          releaseBatch = () => resolve(Response.json({ groups: nextBatch(), next: null }));
+        }),
+    );
+    return restore;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await userEvent.click(canvas.getByTestId('talent-songs-more'));
+    await waitFor(() =>
+      expect(canvas.getByTestId('talent-songs-more')).toHaveAttribute('aria-busy', 'true'),
+    );
+    const chip = canvas.getByTestId('talent-songs-chip-solo');
+    chip.focus();
+    releaseBatch();
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(54));
+    await expect(document.activeElement).toBe(chip);
   },
 };
 

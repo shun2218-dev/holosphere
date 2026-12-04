@@ -54,16 +54,26 @@ test.describe('Talent music sub-view', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
   });
 
-  test('the rows endpoint sends one batch at most, and refuses what it cannot serve', async ({
+  // Through the real route: the proxy, the rewrites and the handler (#428). The CI
+  // seed has no music videos, so it can't show a second batch following the first;
+  // `music/rows/route.test.ts` checks that against 250 Shorts.
+  test('the rows endpoint answers on the music page path, and refuses what it cannot serve', async ({
     request,
   }) => {
-    // On the CI seed Sora has no music, so a batch past the first is empty.
-    const rows = await request.get('/api/talents/sora/music-rows?lang=en&tab=shorts&from=96');
+    const rows = await request.get('/en/talents/sora/music/rows?tab=shorts&from=96');
     expect(rows.status()).toBe(200);
+    expect(rows.headers()['cache-control']).toContain('s-maxage=300');
+    expect(rows.headers()['x-robots-tag']).toBe('noindex');
     expect(await rows.json()).toEqual({ groups: [], next: null });
-    expect((await request.get('/api/talents/sora/music-rows?from=50')).status()).toBe(400);
-    expect((await request.get('/api/talents/no-such-talent/music-rows?from=96')).status()).toBe(
-      404,
-    );
+
+    expect((await request.get('/en/talents/sora/music/rows?from=50')).status()).toBe(400);
+    expect((await request.get('/en/talents/sora/music/rows')).status()).toBe(400);
+    const unknown = await request.get('/en/talents/no-such-talent/music/rows?from=96');
+    expect(unknown.status()).toBe(404);
+    expect(await unknown.json()).toEqual({ error: 'Not found' });
+    // Without a locale, the proxy sends it on to the reader's locale, like a page.
+    expect(
+      (await request.get('/talents/sora/music/rows?from=96', { maxRedirects: 0 })).status(),
+    ).toBe(307);
   });
 });
