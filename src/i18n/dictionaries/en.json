@@ -298,7 +298,8 @@
       "channelShort": "YouTube",
       "newTab": " (opens in a new tab)",
       "celebration": {
-        "line": "Next celebration: {what}, {date} ({when})",
+        "line": "Next celebration: {what}, {date} in Japan ({when})",
+        "local": "That day starts {date}, {time} your time ({city}).",
         "birthday": "birthday",
         "anniversary": "{n} debut anniversary",
         "both": "{a} and {b}",
@@ -630,17 +631,25 @@
     "introAsOf": "What's happening across hololive right now. View counts are updated twice a day (data from {date}).",
     "celebrations": {
       "heading": "Celebrations this week",
-      "today": "Today · {date}",
-      "next": "Next · {date} · {when}",
+      "today": "Today in Japan · {weekday}, {date}",
+      "next": "Next in Japan · {weekday}, {date} · {when}",
       "tomorrow": "Tomorrow",
       "inDays": "in {days} days",
-      "dateWithDay": "{date} · {day}",
+      "dateWithDay": "{weekday}, {date}",
+      "dateTomorrow": "{weekday}, {date} · Tomorrow",
       "birthday": "birthday",
       "anniversary": "{n} debut anniversary",
       "join": " & ",
       "listAria": "Celebrations in the next 30 days",
       "showMore": "Show up to 30 days ahead ({count} more)",
-      "empty": "No birthdays or debut anniversaries in the next 30 days."
+      "empty": "No birthdays or debut anniversaries in the next 30 days.",
+      "zoneNote": "Dates are in Japan (JST).",
+      "zoneBehind": "Your time: {zone}, {hours} behind Japan.",
+      "zoneAhead": "Your time: {zone}, {hours} ahead of Japan.",
+      "hourOne": "{n} hour",
+      "hourMany": "{n} hours",
+      "leadLocal": "Your time: {start} – {end}",
+      "rowLocal": "starts {start} your time"
     },
     "rising": {
       "heading": "Videos picking up now",
@@ -696,6 +705,7 @@
       "headlineSameHour": "On every day, the busiest hour is {hour}",
       "headlineCell": "The busiest hour is {cell}",
       "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      "weekdaysNarrow": ["M", "T", "W", "T", "F", "S", "S"],
       "weekdaysLong": [
         "Monday",
         "Tuesday",
@@ -707,6 +717,7 @@
       ],
       "hour": "{hour}:00",
       "hourTick": "{hour}:00",
+      "hourTickPc": "{hour}",
       "cell": "{day} {hour}",
       "countUnit": " streams",
       "readout": "{day} {hour} · {count} streams",
@@ -717,7 +728,14 @@
       "headlineDay": "{day} has the most stream starts. ",
       "headlineDays": "{day} have the most stream starts. ",
       "gridAria": "Streams by weekday and hour, Japan time. Move between squares with the arrow keys.",
-      "totalPrefix": "Total "
+      "totalPrefix": "Total ",
+      "axisJapan": "JST",
+      "axisLocal": "You",
+      "headlineLocal": " in Japan, {local} for you.",
+      "captionLocal": " Second row: the same hour in {city} at today's offset ({offset}).",
+      "captionLocalPhone": " Right: the same hour in {city} at today's offset.",
+      "dayBefore": " ‹ is the day before: {japan} in Japan is {local} for you.",
+      "dayAfter": " › is the day after: {japan} in Japan is {local} for you."
     },
     "airtime": {
       "summary": "See everyone's airtime",

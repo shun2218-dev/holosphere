@@ -8,7 +8,9 @@ import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { affiliationParts } from '@/i18n/affiliation-label';
+import en from '@/i18n/dictionaries/en.json';
 
+import { CelebrationLocalTime } from './CelebrationLocalTime';
 import { TalentHero } from './TalentHero';
 
 /** As on the talent page: the colours of the talent with this name. */
@@ -385,6 +387,72 @@ export const NewTalentOnAPhone: Story = {
     await expect(portrait.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       title.getBoundingClientRect().top,
     );
+  },
+};
+
+/** The English page as the server sends it (HT-pc). */
+const ENGLISH_CELEBRATION = {
+  name: 'Usada Pekora',
+  branch: { label: 'hololive JP', href: '/en/branches/jp' },
+  unit: 'Gen 3',
+  debut: 'Debuted July 17, 2019',
+  penlight: 'Official penlight: Light blue (hololive 7th fes.)',
+  celebration: 'Next celebration: birthday, January 12 in Japan (in 39 days)',
+  back: { label: 'Back to talents', href: '/en/talents' },
+  songs: { label: 'See their songs', href: '/en/talents/pekora/music' },
+  channel: { ...CHANNEL, label: 'YouTube channel', newTab: '(opens in a new tab)' },
+};
+
+/**
+ * #431: on the English site the day stays Japan's, and a second line says when that
+ * day starts on the viewer's clock (here New York). The browser adds it after load.
+ */
+export const EnglishViewerTime: Story = {
+  args: {
+    ...ENGLISH_CELEBRATION,
+    celebrationLocal: (
+      <CelebrationLocalTime
+        date="2027-01-12"
+        template={en.talent.frame.celebration.local}
+        locale="en"
+        timeZone="America/New_York"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-celebration')).toHaveTextContent(
+      'January 12 in Japan (in 39 days)',
+    );
+    await expect(canvas.getByTestId('talent-celebration-local')).toHaveTextContent(
+      /^That day starts Monday, January 11, 10:00\sAM your time \(New York\)\.$/,
+    );
+  },
+};
+
+/** The same, on a phone. */
+export const EnglishViewerTimeOnAPhone: Story = {
+  ...EnglishViewerTime,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** A viewer on Japan's clock: nothing is added, and the line's room stays empty. */
+export const EnglishViewerInJapan: Story = {
+  args: {
+    ...ENGLISH_CELEBRATION,
+    celebrationLocal: (
+      <CelebrationLocalTime
+        date="2027-01-12"
+        template={en.talent.frame.celebration.local}
+        locale="en"
+        timeZone="Asia/Tokyo"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId('talent-celebration-local'),
+    ).toBeEmptyDOMElement();
   },
 };
 

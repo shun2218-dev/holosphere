@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Talent } from '@/domain/types';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { CelebrationCalendar } from './CelebrationCalendar';
@@ -76,6 +78,100 @@ describe('<CelebrationCalendar />', () => {
     // Lightened until readable on the page (`talentNameColor`), never the raw colour.
     expect(name.style.color).not.toBe('');
     expect(name.style.color).not.toBe('rgb(214, 14, 84)');
+  });
+
+  describe('the viewer’s time on /en (#431)', () => {
+    const renderEn = (timeZone: string | null) =>
+      render(
+        <CelebrationCalendar
+          talents={ROSTER}
+          pictures={{}}
+          referenceDate="2026-12-04"
+          labels={en.activity.celebrations}
+          locale="en"
+          timeZone={timeZone}
+        />,
+      );
+    // 4 December 2026: New York is on EST, 14 hours behind Japan.
+    const atDecember4 = () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-04T00:00:00Z'));
+    };
+
+    it('keeps the dates in Japan and adds when each day starts in New York', () => {
+      atDecember4();
+      renderEn('America/New_York');
+      expect(screen.getByTestId('celebration-zone-note')).toHaveTextContent(
+        'Dates are in Japan (JST). Your time: New York (EST), 14 hours behind Japan.',
+      );
+      expect(screen.getByTestId('celebration-lead-ollie')).toHaveTextContent(
+        'Today in Japan · Fri, Dec 4',
+      );
+      expect(screen.getByTestId('celebration-lead-local-ollie')).toHaveTextContent(
+        /^Your time: Thu 10:00\sAM – Fri 10:00\sAM$/,
+      );
+      expect(screen.getByTestId('celebration-row-anya')).toHaveTextContent('Sat, Dec 5 · Tomorrow');
+      expect(screen.getByTestId('celebration-row-local-anya')).toHaveTextContent(
+        /^starts Fri 10\sAM your time$/,
+      );
+      expect(screen.getByTestId('celebration-row-shion')).toHaveTextContent('Tue, Dec 8');
+    });
+
+    it('writes half hours', () => {
+      atDecember4();
+      renderEn('Asia/Kolkata');
+      expect(screen.getByTestId('celebration-zone')).toHaveTextContent(
+        'Your time: Kolkata (GMT+5:30), 3.5 hours behind Japan.',
+      );
+      expect(screen.getByTestId('celebration-row-local-anya')).toHaveTextContent(
+        /^starts Fri 8:30\sPM your time$/,
+      );
+    });
+
+    it('says ahead for a zone ahead of Japan, and one hour in the singular', () => {
+      atDecember4();
+      renderEn('Australia/Brisbane');
+      expect(screen.getByTestId('celebration-zone')).toHaveTextContent(
+        'Your time: Brisbane (GMT+10), 1 hour ahead of Japan.',
+      );
+    });
+
+    it('adds nothing for a viewer on Japan’s clock, but keeps the room', () => {
+      renderEn('Asia/Tokyo');
+      expect(screen.getByTestId('celebration-zone')).toBeEmptyDOMElement();
+      expect(screen.getByTestId('celebration-lead-local-ollie')).toBeEmptyDOMElement();
+      expect(screen.queryByTestId('celebration-row-local-anya')).not.toBeInTheDocument();
+    });
+
+    it('is Japan time only in the server’s HTML', () => {
+      const html = renderToString(
+        <CelebrationCalendar
+          talents={ROSTER}
+          pictures={{}}
+          referenceDate="2026-12-04"
+          labels={en.activity.celebrations}
+          locale="en"
+        />,
+      );
+      expect(html).toContain('Dates are in Japan (JST).');
+      expect(html).not.toMatch(/your time/i);
+    });
+
+    it('never shows it on /ja', () => {
+      render(
+        <CelebrationCalendar
+          talents={ROSTER}
+          pictures={{}}
+          referenceDate="2026-12-04"
+          labels={ja.activity.celebrations}
+          locale="ja"
+          timeZone="America/New_York"
+        />,
+      );
+      expect(screen.queryByTestId('celebration-zone-note')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('celebration-lead-local-ollie')).not.toBeInTheDocument();
+      expect(screen.getByTestId('celebration-row-anya')).toHaveTextContent('12月5日・明日');
+    });
   });
 
   it('says so when nothing falls in the next 30 days', () => {

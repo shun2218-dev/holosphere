@@ -125,16 +125,64 @@ export const Empty: Story = {
   },
 };
 
-/** English. */
+/**
+ * English, as the server sends it, or for a viewer on Japan's clock: Japan's dates
+ * only, with room kept for the viewer's time (#431).
+ */
 export const English: Story = {
   args: {
     talents: HOLOLIVE_DATASET.talents,
     labels: en.activity.celebrations,
     locale: 'en',
+    timeZone: null,
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByTestId('celebration-lead-kureiji-ollie'),
-    ).toHaveTextContent('Today · Dec 4');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('celebration-lead-kureiji-ollie')).toHaveTextContent(
+      'Today in Japan · Fri, Dec 4',
+    );
+    await expect(canvas.getByTestId('celebration-zone-note')).toHaveTextContent(
+      'Dates are in Japan (JST).',
+    );
+    await expect(canvas.getByTestId('celebration-zone')).toBeEmptyDOMElement();
+  },
+};
+
+/**
+ * #431 (HT-pc): a viewer in New York. Each day stays Japan's, and the browser adds
+ * when it starts on their clock.
+ */
+export const EnglishInNewYork: Story = {
+  args: { ...English.args, timeZone: 'America/New_York' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 13 or 14 hours, with daylight saving time.
+    await expect(canvas.getByTestId('celebration-zone')).toHaveTextContent(
+      /^Your time: New York \(E[SD]T\), 1[34] hours behind Japan\.$/,
+    );
+    await expect(canvas.getByTestId('celebration-lead-local-kureiji-ollie')).toHaveTextContent(
+      /^Your time: Thu 1[01]:00\sAM – Fri 1[01]:00\sAM$/,
+    );
+    await expect(canvas.getByTestId('celebration-row-local-anya-melfissa')).toBeVisible();
+  },
+};
+
+/** The same on a phone (HT-sp): the viewer's time follows the date under the name. */
+export const EnglishInNewYorkPhone: Story = {
+  ...EnglishInNewYork,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByTestId('celebration-row-anya-melfissa');
+    await expect(row).toHaveTextContent(/Sat, Dec 5 · Tomorrow · starts Fri 1[01]\sAM your time/);
+  },
+};
+
+/** Edge: a zone ahead of Japan, on a half hour (Chatham Islands, UTC+12:45 / +13:45). */
+export const EnglishAheadOfJapan: Story = {
+  args: { ...English.args, timeZone: 'Pacific/Chatham' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('celebration-zone')).toHaveTextContent(
+      /hours ahead of Japan\.$/,
+    );
   },
 };

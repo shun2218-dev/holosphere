@@ -10,9 +10,18 @@ import { type CelebrationEntry, planCelebrationWeek } from '@/domain/talent/cele
 import { japanToday } from '@/domain/talent/next-celebration';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPath } from '@/domain/talent/talent-url';
+import {
+  hoursApart,
+  japanDayEnd,
+  japanDayStart,
+  type ViewerZone,
+  zoneLabel,
+} from '@/domain/viewer-time';
+import { useViewerZone } from '@/hooks/useViewerZone';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
+import { fillNodes } from '@/utils/fill-nodes';
 import { fillTemplate } from '@/utils/template';
 
 export type CelebrationLabels = Dictionary['activity']['celebrations'];
@@ -33,6 +42,11 @@ export interface CelebrationCalendarProps {
   referenceDate?: string;
   labels: CelebrationLabels;
   locale: Locale;
+  /**
+   * For stories and tests: the viewer's time zone instead of the browser's (null for
+   * none). Only the English site shows the viewer's time (#431).
+   */
+  timeZone?: string | null;
   className?: string;
 }
 
@@ -70,23 +84,46 @@ function whatLabel(entry: CelebrationEntry, labels: CelebrationLabels, locale: L
   return parts.join(labels.join);
 }
 
-/** 「12月5日・明日」, 「12月6日・土」. */
+/** 「12月5日・明日」, 「12月6日・土」; "Sat, Dec 5 · Tomorrow", "Sun, Dec 6". */
 function rowDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
-  return fillTemplate(labels.dateWithDay, {
+  return fillTemplate(entry.daysUntil === 1 ? labels.dateTomorrow : labels.dateWithDay, {
     date: formatDate(entry.date, locale),
-    day: entry.daysUntil === 1 ? labels.tomorrow : formatWeekday(entry.date, locale),
+    weekday: formatWeekday(entry.date, locale),
   });
 }
 
 /** 「今日・12月4日」, or 「次は・12月5日・明日」 when nobody is celebrated today. */
 function leadDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
   const date = formatDate(entry.date, locale);
-  if (entry.daysUntil === 0) return fillTemplate(labels.today, { date });
+  const weekday = formatWeekday(entry.date, locale);
+  if (entry.daysUntil === 0) return fillTemplate(labels.today, { date, weekday });
   const when =
     entry.daysUntil === 1
       ? labels.tomorrow
       : fillTemplate(labels.inDays, { days: entry.daysUntil });
-  return fillTemplate(labels.next, { date, when });
+  return fillTemplate(labels.next, { date, weekday, when });
+}
+
+/** "Thu 10:00 AM", or "Thu 10 AM" when `short`: a moment on the viewer's clock. */
+function localMoment(at: Date, zone: ViewerZone, locale: Locale, short = false): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    hour: 'numeric',
+    minute: short && zone.minutesBehindJapan % 60 === 0 ? undefined : '2-digit',
+    timeZone: zone.timeZone,
+  }).format(at);
+}
+
+/** "Your time: New York (EST), 14 hours behind Japan." */
+function zoneSentence(zone: ViewerZone, labels: CelebrationLabels, locale: Locale): string {
+  const n = hoursApart(zone);
+  const hours = fillTemplate(n === 1 ? labels.hourOne : labels.hourMany, {
+    n: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n),
+  });
+  return fillTemplate(zone.minutesBehindJapan > 0 ? labels.zoneBehind : labels.zoneAhead, {
+    zone: zoneLabel(zone),
+    hours,
+  });
 }
 
 const LINK =
@@ -106,9 +143,15 @@ export function CelebrationCalendar({
   referenceDate,
   labels,
   locale,
+  timeZone,
   className,
 }: CelebrationCalendarProps) {
   const headingId = useId();
+  // Null in the first HTML: dates are Japan's, and the viewer's time is added after load.
+  const zone = useViewerZone(locale, timeZone);
+  // The English site keeps room for the viewer's time, so the page doesn't move when
+  // it appears.
+  const reserve = locale === 'en';
   const [today, setToday] = useState<string | null>(referenceDate ?? null);
   const [showLater, setShowLater] = useState(false);
 
@@ -121,9 +164,22 @@ export function CelebrationCalendar({
   });
 
   const heading = (
-    <h2 id={headingId} className={SECTION_HEADING}>
-      {labels.heading}
-    </h2>
+    <>
+      <h2 id={headingId} className={SECTION_HEADING}>
+        {labels.heading}
+      </h2>
+      {labels.zoneNote ? (
+        <p className="mt-2 text-muted text-sm" data-testid="celebration-zone-note">
+          {labels.zoneNote}{' '}
+          <span
+            className="block min-h-[2lh] text-accent md:inline md:min-h-0"
+            data-testid="celebration-zone"
+          >
+            {zone ? zoneSentence(zone, labels, locale) : null}
+          </span>
+        </p>
+      ) : null}
+    </>
   );
 
   if (!today) {
@@ -137,6 +193,13 @@ export function CelebrationCalendar({
   }
 
   const plan = planCelebrationWeek(talents, today);
+  // "starts Fri 10 AM your time": when that day in Japan starts on the viewer's clock.
+  const rowLocal = (entry: CelebrationEntry) =>
+    zone
+      ? fillTemplate(labels.rowLocal, {
+          start: localMoment(japanDayStart(entry.date), zone, locale, true),
+        })
+      : '';
   const rows = showLater ? [...plan.week, ...plan.later] : plan.week;
 
   return (
@@ -179,6 +242,28 @@ export function CelebrationCalendar({
                       </span>{' '}
                       <span className="block md:inline">{whatLabel(entry, labels, locale)}</span>
                     </span>
+                    {reserve ? (
+                      <span
+                        className="block min-h-[2lh] text-accent text-sm md:min-h-[1lh]"
+                        data-testid={`celebration-lead-local-${entry.talentId}`}
+                      >
+                        {zone
+                          ? fillNodes(labels.leadLocal, {
+                              // Each moment stays on one line: "Thu 10:00 AM".
+                              start: (
+                                <span className="whitespace-nowrap">
+                                  {localMoment(japanDayStart(entry.date), zone, locale)}
+                                </span>
+                              ),
+                              end: (
+                                <span className="whitespace-nowrap">
+                                  {localMoment(japanDayEnd(entry.date), zone, locale)}
+                                </span>
+                              ),
+                            })
+                          : null}
+                      </span>
+                    ) : null}
                   </span>
                 </Link>
               </li>
@@ -221,8 +306,26 @@ export function CelebrationCalendar({
                         </span>
                       </span>
                       <span className="block text-muted text-xs md:hidden">
-                        {rowDate(entry, labels, locale)}
+                        {/* On a narrow phone the viewer's time goes to its own line, whole. */}
+                        <span className="whitespace-nowrap">{rowDate(entry, labels, locale)}</span>
+                        {zone ? (
+                          <>
+                            {' '}
+                            <span className="whitespace-nowrap text-accent">
+                              {'· '}
+                              {rowLocal(entry)}
+                            </span>
+                          </>
+                        ) : null}
                       </span>
+                      {zone ? (
+                        <span
+                          className="hidden text-accent text-xs md:block"
+                          data-testid={`celebration-row-local-${entry.talentId}`}
+                        >
+                          {rowLocal(entry)}
+                        </span>
+                      ) : null}
                     </span>
                   </Link>
                 </li>

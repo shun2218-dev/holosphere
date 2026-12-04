@@ -148,7 +148,81 @@ export const Empty: Story = {
   },
 };
 
-/** English. */
+/**
+ * English, as the server sends it, or for a viewer on Japan's clock: Japan time only,
+ * with room kept for the viewer's clock (#431).
+ */
 export const English: Story = {
-  args: { labels: en.activity.heatmap, locale: 'en' },
+  args: { labels: en.activity.heatmap, locale: 'en', timeZone: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('heatmap-headline-local')).toBeNull();
+    await expect(canvas.getByTestId('heatmap-local-caption')).toBeEmptyDOMElement();
+  },
+};
+
+/**
+ * #431 (HT-pc): a viewer in New York. The squares stay Japan's; the busiest hour and
+ * a second row of hours are added on their clock.
+ */
+export const EnglishInNewYork: Story = {
+  args: { ...English.args, timeZone: 'America/New_York' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 8 AM in winter, 9 AM with daylight saving time.
+    await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /in Japan, [89]\sAM for you\.$/,
+    );
+    await expect(canvas.getByTestId('heatmap-local-axis-pc')).toBeVisible();
+    await expect(canvas.getByTestId('heatmap-local-caption')).toHaveTextContent(
+      /‹ is the day before: Monday 6:00 in Japan is Sunday [45]\sPM for you\./,
+    );
+  },
+};
+
+/** The same on a phone (HT-sp): the viewer's hours in a column on the right. */
+export const EnglishInNewYorkPhone: Story = {
+  args: EnglishInNewYork.args,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-local-hour-0')).toHaveTextContent(/AM ‹$/);
+    await expect(canvas.getByTestId('heatmap-local-hour-22')).toBeVisible();
+    // Still fits: the extra column doesn't push the grid sideways.
+    const grid = canvas.getByTestId('heatmap-grid-phone');
+    await expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth);
+  },
+};
+
+/** Edge: the days differ, and the viewer is ahead of Japan (Auckland): the day after. */
+export const EnglishAheadDaysDiffer: Story = {
+  args: {
+    ...EnglishInNewYork.args,
+    heatmap: DaysDiffer.args?.heatmap,
+    timeZone: 'Pacific/Auckland',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /in Japan, Saturday 5\sPM|in Japan, Saturday 4\sPM/,
+    );
+    await expect(canvas.getByTestId('heatmap-local-caption')).toHaveTextContent(
+      '› is the day after',
+    );
+    // The busiest hour (13) is labelled in its place, on the same line as the others.
+    const axis = canvas.getByTestId('heatmap-local-axis-pc');
+    // 12:00 and 13:00 in Japan: 4 PM and 5 PM in Auckland (3 and 4 PM in winter).
+    await expect(axis).toHaveTextContent(/4p5p|3p4p/);
+    await expect(axis.getBoundingClientRect().height).toBeLessThan(24);
+  },
+};
+
+/** Edge: a half-hour zone (India). */
+export const EnglishHalfHour: Story = {
+  args: { ...English.args, timeZone: 'Asia/Kolkata' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /6:30\sPM for you\.$/,
+    );
+  },
 };

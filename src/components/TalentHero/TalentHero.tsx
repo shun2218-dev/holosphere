@@ -30,6 +30,11 @@ export interface TalentHeroProps {
    * nothing to celebrate within a year.
    */
   celebration?: string | null;
+  /**
+   * Under the celebration, on the English site: when that day in Japan starts on the
+   * viewer's clock (`CelebrationLocalTime`, #431). Filled in by the browser.
+   */
+  celebrationLocal?: ReactNode;
   back: { label: string; href: string };
   /** Null when they have no songs. */
   songs: { label: string; href: string } | null;
@@ -70,6 +75,7 @@ export function TalentHero({
   debut,
   penlight,
   celebration = null,
+  celebrationLocal = null,
   back,
   songs,
   channel = null,
@@ -132,6 +138,7 @@ export function TalentHero({
               )}
             >
               {celebration}
+              {celebrationLocal}
             </p>
           ) : null}
           {stats ? <div className="mt-5 lg:hidden">{stats}</div> : null}

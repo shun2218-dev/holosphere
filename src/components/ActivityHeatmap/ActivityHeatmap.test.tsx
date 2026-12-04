@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type ActivityHeatmap as ActivityHeatmapData,
@@ -134,6 +135,86 @@ describe('<ActivityHeatmap />', () => {
       '2026-12-03T18:00:00Z',
     );
     expect(screen.getByTestId('heatmap-as-of')).toHaveTextContent('2026年12月4日時点のデータ。');
+  });
+
+  describe('the viewer’s clock on /en (#431)', () => {
+    const EVERY_DAY_22 = grid((weekday, hour) => (hour === 22 ? 10 + weekday : 1));
+    const renderEn = (timeZone: string | null) =>
+      render(
+        <ActivityHeatmap
+          heatmap={EVERY_DAY_22}
+          labels={en.activity.heatmap}
+          locale="en"
+          timeZone={timeZone}
+        />,
+      );
+    // 4 December 2026: New York is on EST, 14 hours behind Japan.
+    const atDecember4 = () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-04T00:00:00Z'));
+    };
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('adds New York’s hour to the sentence, under the axis and beside the phone grid', () => {
+      atDecember4();
+      renderEn('America/New_York');
+      expect(screen.getByTestId('heatmap-headline')).toHaveTextContent(
+        /the busiest hour is 22:00 in Japan, 8\sAM for you\.$/,
+      );
+      expect(screen.getByTestId('heatmap-local-axis-pc')).toHaveTextContent(
+        /^‹10a‹1p‹4p‹7p‹10p1a4a7a8a$/,
+      );
+      expect(screen.getByTestId('heatmap-local-hour-0')).toHaveTextContent(/^10\sAM ‹$/);
+      expect(screen.getByTestId('heatmap-local-hour-22')).toHaveTextContent(/^8\sAM$/);
+      expect(screen.getByTestId('heatmap-local-hour-1')).toBeEmptyDOMElement();
+      expect(screen.getByTestId('heatmap-local-caption')).toHaveTextContent(
+        /Second row: the same hour in New York at today's offset \(−14h\)\. ‹ is the day before: Monday 6:00 in Japan is Sunday 4\sPM for you\./,
+      );
+      // The squares stay Japan's.
+      expect(screen.getAllByTestId('heatmap-cell-5-22')[0]).toHaveAccessibleName(
+        'Saturday 22:00 · 15 streams',
+      );
+    });
+
+    it('marks the day after for a viewer ahead of Japan', () => {
+      atDecember4();
+      renderEn('Pacific/Auckland');
+      expect(screen.getByTestId('heatmap-headline-local')).toHaveTextContent(/›2\sAM for you\.$/);
+      expect(screen.getByTestId('heatmap-local-caption')).toHaveTextContent(
+        /› is the day after: Sunday 23:00 in Japan is Monday 3\sAM for you\./,
+      );
+    });
+
+    it('adds nothing for a viewer on Japan’s clock, but keeps the room', () => {
+      renderEn('Asia/Tokyo');
+      expect(screen.queryByTestId('heatmap-headline-local')).not.toBeInTheDocument();
+      expect(screen.getByTestId('heatmap-local-caption')).toBeEmptyDOMElement();
+      expect(screen.getByTestId('heatmap-local-axis-pc')).toBeEmptyDOMElement();
+    });
+
+    it('is Japan time only in the server’s HTML', () => {
+      const html = renderToString(
+        <ActivityHeatmap heatmap={EVERY_DAY_22} labels={en.activity.heatmap} locale="en" />,
+      );
+      expect(html).not.toContain('for you');
+      expect(html).toContain('data-testid="heatmap-local-caption"');
+    });
+
+    it('never shows it on /ja', () => {
+      render(
+        <ActivityHeatmap
+          heatmap={EVERY_DAY_22}
+          labels={ja.activity.heatmap}
+          locale="ja"
+          timeZone="America/New_York"
+        />,
+      );
+      expect(screen.queryByTestId('heatmap-headline-local')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('heatmap-local-caption')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('heatmap-local-hour-0')).not.toBeInTheDocument();
+    });
   });
 
   it('says so when there are no streams', () => {

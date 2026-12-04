@@ -10,6 +10,7 @@ import { TalentCollabs } from '@/components/TalentCollabs/TalentCollabs';
 import { TalentDirection } from '@/components/TalentDirection/TalentDirection';
 import { TalentEmptyState } from '@/components/TalentEmptyState/TalentEmptyState';
 import { TalentGames } from '@/components/TalentGames/TalentGames';
+import { CelebrationLocalTime } from '@/components/TalentHero/CelebrationLocalTime';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
 import { TalentMoments } from '@/components/TalentMoments/TalentMoments';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
@@ -406,6 +407,9 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         })
       : null,
     celebration: next ? formatNextCelebration(next, f.celebration, locale) : null,
+    celebrationLocal: next ? (
+      <CelebrationLocalTime date={next.date} template={f.celebration.local} locale={locale} />
+    ) : null,
     // "Back" returns to the Talents directory, the parent of every talent (epic #222).
     back: { label: t.backToTalents, href: talentsHref(locale) },
     songs: music.songsFilter
