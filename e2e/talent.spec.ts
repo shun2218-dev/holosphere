@@ -14,8 +14,12 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByTestId('talent-stat-row')).toBeHidden();
     await expect(page.getByTestId('talent-data-note')).toContainText('Videos imported up to');
     await expect(summary.getByTestId('summary-collaborator-marine')).toBeVisible();
-    // `talent_growth` is empty in CI: the number is a dash.
-    await expect(summary.getByRole('definition').first()).toHaveText('—');
+    // The CI seed has no view readings, so `talent_growth` is empty. Pekora hosts videos,
+    // so the number says it is being collected, and the note says why (#427).
+    await expect(summary.getByRole('definition').first()).toHaveText('Collecting');
+    await expect(summary.getByTestId('talent-stats-note')).toHaveText(
+      'Gains show once there are view totals for two days.',
+    );
     // The old boxes are gone.
     await expect(page.getByTestId(/^stat-/)).toHaveCount(0);
 
@@ -39,7 +43,12 @@ test.describe('Talent Detail — the frame (#385)', () => {
     // The views section shows its empty state until the rollup has points.
     const views = page.locator('section#views');
     await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
-    await expect(views.getByTestId('talent-views-empty')).toBeVisible();
+    const viewsEmpty = views.getByTestId('talent-views-empty');
+    await expect(viewsEmpty).toContainText('Not enough readings yet');
+    // No reading at all: no date for the chart's one day, only what a gain needs.
+    await expect(viewsEmpty).toContainText(
+      /A gain is the difference between the view totals of two days\. Weekly bars appear here once there are two days \(debuted .+\)\./,
+    );
     // The seeded DB carries no milestones or replay: the moments list (#387) says so in one line.
     const moments = page.locator('section#moments');
     await expect(moments.getByTestId('talent-moments-empty')).toBeVisible();
