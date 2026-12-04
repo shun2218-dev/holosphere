@@ -126,10 +126,10 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
         />
         {/* SiteNav reads `usePathname()` — request-time data. Routes prerendered
-            with concrete params resolve it at build time, but the on-demand
-            talent pages (no `generateStaticParams`) prerender only a fallback
-            shell, and Cache Components requires request-bound work to sit under
-            a Suspense boundary there. The fallback mirrors the nav's frame so
+            with concrete params resolve it at build time, but a route whose
+            params are only known at request time prerenders a fallback shell,
+            and Cache Components requires request-bound work to sit under a
+            Suspense boundary there. The fallback mirrors the nav's frame so
             the shell doesn't shift when it resolves. */}
         <Suspense
           fallback={

@@ -8,6 +8,10 @@ const CARD_SKELETONS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
  * read resolves. Mirrors the real page's frame — title block, search pill,
  * filter-chip rows, then the 2/3/4-column card grid — so nothing shifts when
  * the content lands.
+ *
+ * It lives in the `(catalog)` route group so that it wraps `/music` only. In
+ * `music/` it also wrapped the song hubs, and a page under a `loading.tsx` has
+ * already sent its 200 before it can call `notFound()` (#284).
  */
 export default function Loading() {
   return (

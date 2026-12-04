@@ -75,10 +75,10 @@ test.describe('Two talents’ streams (#400)', () => {
     await expect(page.getByTestId('pair-count')).toHaveCount(0);
   });
 
-  // Like the talent page, `notFound()` resolves inside the Suspense boundary: the
-  // not-found page and a noindex, not the status line (see music-song-hub.spec.ts).
+  // The page checks both ids before it streams, so this is a real 404 (#284).
   for (const path of ['/en/talents/marine/with/nobody', '/en/talents/marine/with/marine']) {
-    test(`${path} is not found`, async ({ page }) => {
+    test(`${path} is not found`, async ({ page, request }) => {
+      expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
       await page.goto(path);
       await expect(page.getByText('This page could not be found')).toBeVisible();
       await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();

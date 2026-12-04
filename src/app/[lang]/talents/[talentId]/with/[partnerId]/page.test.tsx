@@ -146,9 +146,27 @@ it.each([
   ['an unknown first id', 'nobody', 'miko'],
   ['the same id twice', 'miko', 'miko'],
   ['an id that cannot be decoded', '%E0%A4%A', 'miko'],
-])('is not found for %s', async (_, talentId, partnerId) => {
-  await htmlOf('en', talentId, partnerId);
+])('is not found for %s, before anything streams', async (_, talentId, partnerId) => {
+  // The page itself throws, not a part of it under `<Suspense>`: only then is the
+  // status a real 404 (#284).
+  await expect(
+    TalentPairPage({
+      params: Promise.resolve({ lang: 'en', talentId, partnerId }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toThrow('NEXT_NOT_FOUND');
   expect(navigation.notFound).toHaveBeenCalled();
+  expect(reads).toEqual([]);
+});
+
+it('checks a known pair without reading its streams', async () => {
+  await expect(
+    TalentPairPage({
+      params: Promise.resolve({ lang: 'en', talentId: 'hoshimachi-suisei', partnerId: 'miko' }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).resolves.toBeTruthy();
+  expect(navigation.notFound).not.toHaveBeenCalled();
   expect(reads).toEqual([]);
 });
 
