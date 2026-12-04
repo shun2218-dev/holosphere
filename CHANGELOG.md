@@ -18,18 +18,33 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   branch and channel), song pages the song and each video listed (with the views its
   card shows), branch pages their members, and the song list the songs on that page.
   Every page has its breadcrumb trail. All of it is built from what the page shows.
+  A talent who graduated has no branch in it.
 - **`/llms.txt`** (#441): what the site is, that it is unofficial, where the data
   comes from, what the numbers mean (a collab is an event, not a video) and how
   fresh they are, with links to the main sections.
 - **Full-name talent addresses redirect** (#425). `/talents/usada-pekora` (and its
   `/music` and `/with/…` pages) answers with a 308 to `/talents/pekora`, for the 16
   talents whose id is short, from a hand-checked map in `next.config.ts`.
+- **AI crawlers get the page's tags in the first response** (#441). GPTBot,
+  ClaudeBot, PerplexityBot and the other AI crawlers are added to Next's list of bots
+  that can't read streamed metadata, next to the search engines' bots.
 
 ### Changed
 
+- **robots.txt: AI search crawlers may read the site; AI training crawlers may not**
+  (#441, the owner's choice). OAI-SearchBot, ChatGPT-User, PerplexityBot,
+  Perplexity-User, Claude-SearchBot and Claude-User follow the same rules as everyone
+  else. GPTBot, ClaudeBot, Google-Extended, CCBot, Applebot-Extended,
+  meta-externalagent and Bytespider are turned away. Google Search and AI Overviews
+  are not affected. The share cards (`/api/og/`) are now open to crawlers.
+- **The pair page's heading reads "A and B" as text** (#440): real spaces around
+  "and" / 「と」, so a copy, a screen reader or a crawler doesn't get "AandB". The
+  gap looks the same within a few pixels.
+
 - **The sitemap lists the music pages** (#440): `/music`, `/music/songs`, every
-  song, and the music page of every talent on a music video. Each entry is dated
-  by the data it shows: the newest imported video, or the nightly song rollup.
+  song, and the music page of every talent on a music video. The music pages are
+  dated by the nightly song rollup; the talent, tag and branch pages have no date,
+  rather than all sharing the newest video's.
 - **Every page has its own `og:url`, and the default share card has alt text in the
   page's language** (#440). The default card is named in one place,
   `src/seo/share-image.ts`, for the new card (#439).

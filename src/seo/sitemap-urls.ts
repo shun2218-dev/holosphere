@@ -22,8 +22,13 @@ import { DEFAULT_LOCALE, LOCALES } from '@/i18n/config';
 
 type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>;
 
-/** Which data a page shows, so which date says when it last changed. */
-type Freshness = 'streams' | 'music';
+/**
+ * Which date says when a page last changed. `music`: the nightly song rollup, the
+ * last time the music pages' song lists and gains were rebuilt. `none`: no date. The talent, tag and branch pages
+ * have no date of their own in the cached reads, and the site-wide newest video
+ * would stamp them all with the same time, as if each had just changed.
+ */
+type Freshness = 'music' | 'none';
 
 interface PageDef {
   /** Path *after* the locale segment: `''` for home, `'/music'`, etc. Encoded. */
@@ -44,12 +49,12 @@ const STATIC_PAGES: readonly PageDef[] = [
   // are deliberately absent: a presentation is not a separate page, and listing
   // it would compete with the collection's own canonical URL. `/analytics` and
   // `/orbit` used to be listed here and now 308 to those presentations.
-  { path: '/talents', changeFrequency: 'daily', priority: 0.8, freshness: 'streams' },
+  { path: '/talents', changeFrequency: 'daily', priority: 0.8, freshness: 'none' },
   { path: '/music', changeFrequency: 'daily', priority: 0.8, freshness: 'music' },
   { path: '/music/songs', changeFrequency: 'daily', priority: 0.7, freshness: 'music' },
   // The tag overview. Individual tag views are NOT enumerated — that vocabulary
   // is unbounded and grows with every ingest.
-  { path: '/tags', changeFrequency: 'daily', priority: 0.6, freshness: 'streams' },
+  { path: '/tags', changeFrequency: 'daily', priority: 0.6, freshness: 'none' },
   // One page per branch. A closed vocabulary of three, so these are enumerable
   // here rather than derived — unlike tags, whose vocabulary is unbounded and
   // therefore deliberately absent from the sitemap.
@@ -57,7 +62,7 @@ const STATIC_PAGES: readonly PageDef[] = [
     path: `/branches/${BRANCH_PARAM[branch]}`,
     changeFrequency: 'weekly' as ChangeFrequency,
     priority: 0.5,
-    freshness: 'streams' as Freshness,
+    freshness: 'none' as Freshness,
   })),
 ];
 
@@ -78,8 +83,6 @@ export interface SitemapInput {
   talentMusicIds?: readonly string[];
   /** Every song with a page, most covered first → `/music/songs/<key>`. */
   songKeys?: readonly string[];
-  /** When the talent and tag pages last changed: the newest imported video. */
-  streamsUpdatedAt?: string | null;
   /** When the music pages last changed: the nightly song rollup. */
   musicUpdatedAt?: string | null;
 }
@@ -89,7 +92,6 @@ export function buildSitemapEntries({
   talentIds,
   talentMusicIds = [],
   songKeys = [],
-  streamsUpdatedAt = null,
   musicUpdatedAt = null,
 }: SitemapInput): MetadataRoute.Sitemap {
   const base = siteUrl.replace(/\/+$/, '');
@@ -100,7 +102,7 @@ export function buildSitemapEntries({
       path: `/talents/${encode(id)}`,
       changeFrequency: 'weekly' as const,
       priority: 0.6,
-      freshness: 'streams' as const,
+      freshness: 'none' as const,
     })),
     ...talentMusicIds.map((id) => ({
       path: `/talents/${encode(id)}/music`,
@@ -122,10 +124,7 @@ export function buildSitemapEntries({
     });
   }
 
-  const updatedAt: Record<Freshness, string | null> = {
-    streams: streamsUpdatedAt,
-    music: musicUpdatedAt,
-  };
+  const updatedAt: Record<Freshness, string | null> = { music: musicUpdatedAt, none: null };
   const entries: MetadataRoute.Sitemap = [];
   for (const page of pages) {
     const languages = languagesFor(base, page.path);

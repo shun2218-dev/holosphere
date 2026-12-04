@@ -8,6 +8,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentPairStreams, getTalents } from '@/db/queries';
 import {
+  canonicalPair,
   type TalentPair as Pair,
   parsePairSearchParams,
   type RawPairSearchParams,
@@ -151,8 +152,13 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   // one's colours (or the site's), and each name is coloured on its own.
   const theme = pairTheme(found.first.color, found.second.color);
   const names = pairNameColors(theme, found.first.color, found.second.color);
-  const firstName = localizedTalentName(found.first, locale);
-  const secondName = localizedTalentName(found.second, locale);
+  // The breadcrumb follows the canonical URL (ids in code-unit order), so both orders
+  // describe the same page the same way.
+  const canonical = canonicalPair(found.first.id, found.second.id);
+  const [canonicalFirst, canonicalSecond] =
+    canonical.first === found.first.id ? [found.first, found.second] : [found.second, found.first];
+  const firstName = localizedTalentName(canonicalFirst, locale);
+  const secondName = localizedTalentName(canonicalSecond, locale);
   return (
     <TalentTheme theme={theme?.page ?? talentTheme(found.first.color)} gradient={theme}>
       <PageContainer gap="md">
@@ -160,7 +166,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
           data={buildBreadcrumbJsonLd(getSiteUrl(), [
             { name: SITE_NAME, path: `/${locale}` },
             { name: dict.meta.talentsTitle, path: talentsHref(locale) },
-            { name: firstName, path: talentPath(locale, found.first.id) },
+            { name: firstName, path: talentPath(locale, canonicalFirst.id) },
             {
               name: fillTemplate(dict.meta.talentPairTitle, {
                 first: firstName,

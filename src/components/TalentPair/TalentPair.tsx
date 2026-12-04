@@ -135,7 +135,11 @@ export function TalentPair(props: TalentPairProps) {
         <div className="min-w-0">
           <h1 className="break-keep font-light text-[36px] leading-[1.25] tracking-[-0.04em] [overflow-wrap:anywhere] lg:text-[64px] lg:leading-[1.15]">
             <PersonName person={first} locale={locale} />
-            <span className="mx-2.5 text-[22px] text-muted lg:mx-4 lg:text-4xl">{labels.and}</span>
+            {/* Real spaces, so the heading reads "A and B" as text (copied, read out,
+                indexed); the margins make up the rest of the gap. */}
+            <span className="mx-1 text-[22px] text-muted lg:mx-2 lg:text-4xl">
+              {` ${labels.and} `}
+            </span>
             <br className="lg:hidden" />
             <PersonName person={second} locale={locale} />
           </h1>

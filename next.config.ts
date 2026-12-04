@@ -2,10 +2,14 @@ import type { NextConfig } from 'next';
 
 import { talentAliasRedirects } from './src/data/talent-slug-aliases';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/config';
+import { HTML_LIMITED_BOTS } from './src/seo/html-limited-bots';
 
 const LOCALE_PATTERN = LOCALES.join('|');
 
 const nextConfig: NextConfig = {
+  // Bots that get a page's metadata in `<head>` instead of streamed after it: Next's
+  // own list plus the AI crawlers, which read only the raw HTML (#440, #441).
+  htmlLimitedBots: HTML_LIMITED_BOTS,
   async redirects() {
     return [
       // Talent detail pages moved `/analytics/[talentId]` → `/talents/[talentId]`

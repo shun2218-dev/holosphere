@@ -107,6 +107,28 @@ test.describe('Each page’s head (#440)', () => {
     });
   }
 
+  // AI crawlers can't wait for streamed metadata, so Next must put the tags in the
+  // first <head> for them, as it does for the search engines' bots.
+  for (const agent of [
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
+  ]) {
+    const name = /compatible; (\w+)/.exec(agent)?.[1];
+    test(`${name} gets the title and cards in the first <head>`, async ({ request }) => {
+      const res = await request.get('/en/talents/pekora', {
+        maxRedirects: 0,
+        headers: { 'user-agent': agent },
+      });
+      expect(res.status()).toBe(200);
+      const html = await res.text();
+      const head = html.slice(0, html.indexOf('</head>'));
+      expect(head).toMatch(/<title>[^<]*HoloSphere<\/title>/);
+      expect(head).toContain('rel="canonical"');
+      expect(head).toContain('property="og:title"');
+      expect(head).toContain('name="description"');
+    });
+  }
+
   test('the default card is served where the cards point', async ({ page, request }) => {
     const head = await headOf(page, await (await request.get('/ja/tags')).text());
     const image = await request.get(new URL(head.og['og:image']).pathname);
@@ -143,7 +165,11 @@ test.describe('Files for crawlers (#440, #441)', () => {
   test('robots.txt points to the sitemap', async ({ request }) => {
     const res = await request.get('/robots.txt', { maxRedirects: 0 });
     expect(res.status()).toBe(200);
-    expect(await res.text()).toMatch(/^Sitemap: .*\/sitemap\.xml$/m);
+    const body = await res.text();
+    expect(body).toMatch(/^Sitemap: .*\/sitemap\.xml$/m);
+    // AI search crawlers may read the site; training crawlers may not (#441).
+    expect(body).toMatch(/User-Agent: OAI-SearchBot\n(User-Agent: .*\n)*Allow: \/\n/);
+    expect(body).toMatch(/User-Agent: GPTBot\n(User-Agent: .*\n)*Disallow: \/\n/);
   });
 
   test('sitemap.xml lists the music pages and the talents, with alternates', async ({

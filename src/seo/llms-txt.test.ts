@@ -27,6 +27,21 @@ describe('buildLlmsTxt', () => {
     expect(text).toMatch(/\*\*Collabs[^\n]*the number of collab events, not videos/);
   });
 
+  it('quotes the notes the pages print, word for word', () => {
+    expect(text).toContain('"再生数は{date}に更新" / "views updated {date}"');
+  });
+
+  it('links each section as one Markdown link to the English page, then the Japanese one', () => {
+    const section = text.slice(text.indexOf('## Main sections'), text.indexOf('## Optional'));
+    const lines = section.split('\n').filter((line) => line.startsWith('- '));
+    expect(lines.length).toBeGreaterThanOrEqual(10);
+    for (const line of lines) {
+      expect(line).toMatch(/^- \[[^\]]+\]\(https:\/\/[^\s()]+\): .+ \(日本語: https:\/\/\S+\)$/);
+      const [, en] = line.match(/\]\((\S+?)\)/) ?? [];
+      expect(en).toMatch(/\/en(\/|$|\?)/);
+    }
+  });
+
   it('says how fresh the data is', () => {
     expect(text).toMatch(/^## How fresh the data is$/m);
   });

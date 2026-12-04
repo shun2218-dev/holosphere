@@ -118,16 +118,19 @@ async function SongCollection({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* The songs on this page of the list, in its order (#440, #441). */}
-      <JsonLd
-        data={buildItemListJsonLd(getSiteUrl(), {
-          name: t.title,
-          items: items.map((song) => ({
-            name: song.displayName,
-            path: songHubHref(locale, song.songKey),
-          })),
-        })}
-      />
+      {/* The first page's songs, in its order, so positions 1… are the list's own
+        (#440, #441). The canonical URL is that page; later pages aren't described. */}
+      {page === 1 && items.length > 0 ? (
+        <JsonLd
+          data={buildItemListJsonLd(getSiteUrl(), {
+            name: t.title,
+            items: items.map((song) => ({
+              name: song.displayName,
+              path: songHubHref(locale, song.songKey),
+            })),
+          })}
+        />
+      ) : null}
       <p className="text-sm text-muted" data-testid="songs-count">
         {fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
       </p>

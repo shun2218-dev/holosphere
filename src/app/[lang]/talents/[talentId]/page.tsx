@@ -426,7 +426,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           siteUrl,
           path,
           name: talent.name,
-          branch: `hololive ${affiliation.branch}`,
+          // Someone who graduated is no longer a member of the branch.
+          branch: ENDED_IDS.has(talentId) ? null : `hololive ${affiliation.branch}`,
           channelUrl: hero.channel?.href ?? null,
         })}
       />

@@ -66,26 +66,30 @@ describe('buildSitemapEntries', () => {
     expect(entries.some((e) => e.url === `${BASE}/en`)).toBe(true);
   });
 
-  it('dates each page by the data it shows, and omits a date it does not have', () => {
+  it('dates the music pages by the song rollup, and gives the others no date', () => {
     const entries = buildSitemapEntries({
       siteUrl: BASE,
       talentIds: ['pekora'],
       talentMusicIds: ['pekora'],
       songKeys: ['アイドル'],
-      streamsUpdatedAt: '2026-12-03T10:00:00.000Z',
       musicUpdatedAt: '2026-12-04T01:00:00.000Z',
     });
-    const at = (url: string) => entries.find((e) => e.url === url)?.lastModified;
-    expect(at(`${BASE}/ja/talents/pekora`)).toBe('2026-12-03T10:00:00.000Z');
-    expect(at(`${BASE}/ja/tags`)).toBe('2026-12-03T10:00:00.000Z');
-    expect(at(`${BASE}/ja`)).toBe('2026-12-04T01:00:00.000Z');
-    expect(at(`${BASE}/ja/talents/pekora/music`)).toBe('2026-12-04T01:00:00.000Z');
-    expect(at(`${BASE}/ja/music/songs/${encodeURIComponent('アイドル')}`)).toBe(
-      '2026-12-04T01:00:00.000Z',
-    );
+    const at = (url: string) => entries.find((e) => e.url === url);
+    for (const url of [`${BASE}/ja/talents/pekora`, `${BASE}/ja/tags`, `${BASE}/en/branches/jp`]) {
+      expect(at(url)).toBeDefined();
+      expect(at(url)).not.toHaveProperty('lastModified');
+    }
+    for (const url of [
+      `${BASE}/ja`,
+      `${BASE}/ja/music`,
+      `${BASE}/ja/talents/pekora/music`,
+      `${BASE}/ja/music/songs/${encodeURIComponent('アイドル')}`,
+    ]) {
+      expect(at(url)?.lastModified).toBe('2026-12-04T01:00:00.000Z');
+    }
 
     const without = buildSitemapEntries({ siteUrl: BASE, talentIds: [] });
-    expect(without[0]).not.toHaveProperty('lastModified');
+    expect(without.every((e) => !('lastModified' in e))).toBe(true);
   });
 
   it('lists the music collections, each talent with music, and every song, encoded', () => {

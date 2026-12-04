@@ -44,6 +44,7 @@ import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { talentMusicDescription } from '@/seo/descriptions';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
@@ -94,17 +95,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!talent) return { title: dict.meta.talentNotFound };
 
   const name = localizedTalentName(talent, locale);
-  const number = new Intl.NumberFormat(locale);
-  const { covers, originals } = kindCounts(talentMusicOf(catalog.videos, talentId));
   return pageMetadata({
     locale,
     path: `/talents/${encodeURIComponent(talentId)}/music`,
     title: fillTemplate(dict.meta.talentMusicTitle, { name }),
-    description: fillTemplate(dict.meta.talentMusicDescription, {
+    description: talentMusicDescription(
+      dict.meta,
       name,
-      covers: number.format(covers),
-      originals: number.format(originals),
-    }),
+      kindCounts(talentMusicOf(catalog.videos, talentId)),
+      locale,
+    ),
     defaultImageAlt: dict.meta.rootTitle,
   });
 }

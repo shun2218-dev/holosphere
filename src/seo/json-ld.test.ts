@@ -126,6 +126,21 @@ describe('buildTalentJsonLd', () => {
     expect(node.publisher).toEqual({ '@id': organizationId(BASE) });
   });
 
+  it('names no branch for someone who graduated', () => {
+    const node = buildTalentJsonLd({
+      siteUrl: BASE,
+      path: '/ja/talents/kiryu-coco',
+      name: '桐生ココ',
+      branch: null,
+      channelUrl: null,
+    });
+    expect(node.mainEntity).toEqual({
+      '@type': 'Person',
+      name: '桐生ココ',
+      url: `${BASE}/ja/talents/kiryu-coco`,
+    });
+  });
+
   it('leaves out a channel the page does not link to', () => {
     const node = buildTalentJsonLd({
       siteUrl: BASE,
@@ -144,6 +159,7 @@ describe('buildSongJsonLd', () => {
     {
       id: 'abc123',
       title: '【歌ってみた】アイドル / 兎田ぺこら',
+      kind: 'cover',
       talents: [{ name: '兎田ぺこら', href: '/ja/talents/pekora' }],
       startedAt: '2023-05-01T12:00:00.000Z',
       viewCount: 1234567,
@@ -151,6 +167,7 @@ describe('buildSongJsonLd', () => {
     {
       id: 'def456',
       title: 'アイドル cover',
+      kind: 'cover',
       talents: [
         { name: '宝鐘マリン', href: '/ja/talents/marine' },
         { name: 'Guest', href: null },
@@ -194,6 +211,27 @@ describe('buildSongJsonLd', () => {
     ]);
     expect(node.recordedAs[0].url).toBe('https://www.youtube.com/watch?v=abc123');
     expect(node.recordedAs[0].datePublished).toBe(cards[0].startedAt);
+  });
+});
+
+describe('buildSongJsonLd with a dance cover', () => {
+  it('lists it on the page but not as a recording of the song', () => {
+    const base = { talents: [], startedAt: '2024-01-01T00:00:00.000Z', viewCount: 10 };
+    const node = buildSongJsonLd({
+      siteUrl: BASE,
+      path: '/en/music/songs/idol',
+      name: 'Idol',
+      description: 'd',
+      recordings: [
+        { ...base, id: 'sung', title: 'Idol cover', kind: 'cover' },
+        { ...base, id: 'danced', title: 'Idol dance', kind: 'dance' },
+        { ...base, id: 'own', title: 'Idol', kind: 'original' },
+      ],
+    });
+    expect(node.recordedAs.map((recording) => recording.url)).toEqual([
+      'https://www.youtube.com/watch?v=sung',
+      'https://www.youtube.com/watch?v=own',
+    ]);
   });
 });
 

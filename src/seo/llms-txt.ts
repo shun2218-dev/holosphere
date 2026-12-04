@@ -19,7 +19,9 @@ export function buildLlmsTxt(siteUrl: string): string {
   const origin = siteUrl.replace(/\/+$/, '');
   const page = (path: string) => `${origin}/en${path}`;
   const pageJa = (path: string) => `${origin}/ja${path}`;
-  const both = (path: string) => `${page(path)} (日本語: ${pageJa(path)})`;
+  /** A link to the English page, its description, then the Japanese page. */
+  const link = (name: string, path: string, text: string) =>
+    `- [${name}](${page(path)}): ${text} (日本語: ${pageJa(path)})`;
 
   return `# ${SITE_NAME}
 
@@ -35,10 +37,11 @@ HoloSphere はファンが作った非公式サイトです。カバー株式会
 
 ## What the numbers mean
 
-- **Views (再生数)**: the view count YouTube reports for a video, at the time the page shows ("再生数は{date}に更新" / "View counts as of {date}"). A hidden count is shown as unknown, never as 0.
-- **Views gained (〜日間の再生, ＋N回)**: how much a view count grew between two readings. On a talent's page it is the total over the videos on their own channel, over the number of days the label names (〜日間), and week by week below it; a week with no reading is shown as no record, not as zero growth. On the music pages it is per song, over at most the 7 days before the song's latest reading. A fall in views (a deleted or private video) counts as 0.
+- **Views (再生数)**: the view count YouTube reports for a video, as of the date the page shows ("再生数は{date}に更新" / "views updated {date}"). A hidden count is shown as unknown, never as 0.
+- **Views gained on a talent's page (〜日間の再生 / Views gained over N days)**: how much the total views of the videos on their own channel grew from the first reading to the latest one; the label names the number of days. The chart below it splits the same growth into weeks; a week with no reading is shown as no record, not as zero growth. A fall in the total (a deleted or private video) counts as 0.
+- **Views gained by a song (＋N回)**: how much a song's videos gained over up to 7 days, ending at the song's latest reading. Only songs that gained views are listed.
 - **Collabs (コラボ, 一緒に出た企画の回数)**: the number of collab events, not videos. When several talents streamed the same event on their own channels, that is one collab. Shorts are not counted.
-- **Songs (曲)**: videos tagged as covers (歌ってみた) or originals, grouped by song title. Known alternate spellings of a title count as one song. Karaoke streams (歌枠) and Shorts are left out by default. Dance covers without singing (踊ってみた) are listed apart and do not count as songs.
+- **Songs (曲)**: videos tagged as covers (歌ってみた) or originals, grouped by song title. Known alternate spellings of a title count as one song. Dance covers without singing (踊ってみた) are listed apart and do not count as songs. The music list (/music) leaves out karaoke streams (歌枠) and Shorts by default; its filters bring them in.
 - **Streams and airtime (配信, 配信時間)**: videos and live streams on a talent's own channel, and their length.
 
 ## How fresh the data is
@@ -50,14 +53,14 @@ HoloSphere はファンが作った非公式サイトです。カバー株式会
 
 ## Main sections
 
-- [Home](${both('')}): search songs by title or talent; songs many talents have sung; songs gaining views.
-- [Music](${both('/music')}): every cover and original song video, searchable and filterable.
-- [Songs](${both('/music/songs')}): every song, most widely covered first. Each song has a page with all its videos: ${page('/music/songs/{song}')}.
-- [Talents](${both('/talents')}): everyone, by branch and generation. Each talent has a page (${page('/talents/{id}')}), a music page (${page('/talents/{id}/music')}) and a page per collab partner (${page('/talents/{id}/with/{partner}')}).
-- [Activity](${page('/talents?view=activity')}): what is happening across hololive this week.
-- [Collab map](${page('/talents?view=collab')}): who streams with whom.
-- [Tags](${both('/tags')}): games and other stream tags.
-${BRANCHES.map((branch) => `- [hololive ${BRANCH_LABELS[branch]}](${both(`/branches/${BRANCH_PARAM[branch]}`)}): one branch's members.`).join('\n')}
+${link('Home', '', 'search songs by title or talent; songs many talents have sung; songs gaining views.')}
+${link('Music', '/music', 'every cover and original song video, searchable and filterable.')}
+${link('Songs', '/music/songs', `every song, most widely covered first. Each song has a page with all its videos: ${page('/music/songs/{song}')}.`)}
+${link('Talents', '/talents', `everyone, by branch and generation. Each talent has a page (${page('/talents/{id}')}), a music page (${page('/talents/{id}/music')}) and a page per collab partner (${page('/talents/{id}/with/{partner}')}).`)}
+${link('Activity', '/talents?view=activity', 'what is happening across hololive this week.')}
+${link('Collab map', '/talents?view=collab', 'who streams with whom.')}
+${link('Tags', '/tags', 'games and other stream tags.')}
+${BRANCHES.map((branch) => link(`hololive ${BRANCH_LABELS[branch]}`, `/branches/${BRANCH_PARAM[branch]}`, "one branch's members.")).join('\n')}
 
 ## Optional
 

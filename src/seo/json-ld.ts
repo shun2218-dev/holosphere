@@ -113,15 +113,18 @@ export interface TalentJsonLdInput {
   /** The talent page's path. */
   path: string;
   name: string;
-  /** The branch as the page shows it, e.g. `hololive JP`. */
-  branch: string;
+  /**
+   * The branch as the page shows it, e.g. `hololive JP`. Null for someone who
+   * graduated or ended their activities: they are no longer a member.
+   */
+  branch: string | null;
   /** Their YouTube channel, which the page links to. */
   channelUrl: string | null;
 }
 
 /**
  * A talent's page: a `ProfilePage` about a `Person`. Only their name, their branch
- * and their channel, which the page's header shows.
+ * (while they are a member) and their channel, which the page's header shows.
  */
 export function buildTalentJsonLd({ siteUrl, path, name, branch, channelUrl }: TalentJsonLdInput) {
   const url = `${originOf(siteUrl)}${path}`;
@@ -134,7 +137,7 @@ export function buildTalentJsonLd({ siteUrl, path, name, branch, channelUrl }: T
       '@type': 'Person',
       name,
       url,
-      memberOf: { '@type': 'Organization', name: branch },
+      ...(branch ? { memberOf: { '@type': 'Organization', name: branch } } : {}),
       ...(channelUrl ? { sameAs: [channelUrl] } : {}),
     },
   };
@@ -148,6 +151,8 @@ export interface SongRecording {
   /** YouTube video id: the card links to the video. */
   id: string;
   title: string;
+  /** `dance` is a dance cover with no singing: not a recording of the song. */
+  kind: string;
   /** Everyone named on the card, with their page (with the locale) if they have one. */
   talents: readonly { name: string; href: string | null }[];
   /** When it was posted (ISO-8601). */
@@ -167,7 +172,9 @@ export interface SongJsonLdInput {
 
 /**
  * A song page: the song as a `MusicComposition`, and each video listed on the page
- * as a `MusicRecording` of it, with the views its card shows.
+ * as a `MusicRecording` of it, with the views its card shows. Dance covers without
+ * singing are listed on the page but are not recordings of the song, as the site
+ * doesn't count them as songs (#425).
  */
 export function buildSongJsonLd({ siteUrl, path, name, description, recordings }: SongJsonLdInput) {
   const origin = originOf(siteUrl);
@@ -177,26 +184,28 @@ export function buildSongJsonLd({ siteUrl, path, name, description, recordings }
     name,
     url: `${origin}${path}`,
     description,
-    recordedAs: recordings.map((recording) => ({
-      '@type': 'MusicRecording',
-      name: recording.title,
-      url: watchUrl(recording.id),
-      datePublished: recording.startedAt,
-      byArtist: recording.talents.map((talent) => ({
-        '@type': 'Person',
-        name: talent.name,
-        ...(talent.href ? { url: `${origin}${talent.href}` } : {}),
+    recordedAs: recordings
+      .filter((recording) => recording.kind !== 'dance')
+      .map((recording) => ({
+        '@type': 'MusicRecording',
+        name: recording.title,
+        url: watchUrl(recording.id),
+        datePublished: recording.startedAt,
+        byArtist: recording.talents.map((talent) => ({
+          '@type': 'Person',
+          name: talent.name,
+          ...(talent.href ? { url: `${origin}${talent.href}` } : {}),
+        })),
+        ...(recording.viewCount === null
+          ? {}
+          : {
+              interactionStatistic: {
+                '@type': 'InteractionCounter',
+                interactionType: 'https://schema.org/WatchAction',
+                userInteractionCount: recording.viewCount,
+              },
+            }),
       })),
-      ...(recording.viewCount === null
-        ? {}
-        : {
-            interactionStatistic: {
-              '@type': 'InteractionCounter',
-              interactionType: 'https://schema.org/WatchAction',
-              userInteractionCount: recording.viewCount,
-            },
-          }),
-    })),
   };
 }
 
