@@ -217,6 +217,54 @@ export const EnglishAheadDaysDiffer: Story = {
   },
 };
 
+/** Edge: Darwin, half an hour ahead of Japan. No label crosses a day, so no mark is explained. */
+export const EnglishDarwin: Story = {
+  args: { ...English.args, timeZone: 'Australia/Darwin' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-local-caption')).not.toHaveTextContent(/[‹›]/);
+    await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /10:30\sPM for you\.$/,
+    );
+  },
+};
+
+/** Edge: Sydney, 1 or 2 hours ahead: only the busiest hour's label crosses a day, in summer. */
+export const EnglishSydney: Story = {
+  args: { ...English.args, timeZone: 'Australia/Sydney' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const axis = canvas.getByTestId('heatmap-local-axis-pc');
+    const caption = canvas.getByTestId('heatmap-local-caption');
+    // The caption explains a mark only when one is on screen.
+    await expect(/[‹›]/.test(axis.textContent ?? '')).toBe(/[‹›]/.test(caption.textContent ?? ''));
+  },
+};
+
+/** The same at a tablet width (768): the label beside the busiest one is left out. */
+export const EnglishInNewYorkTablet: Story = {
+  args: EnglishInNewYork.args,
+  globals: { viewport: { value: 'tablet' } },
+};
+
+/**
+ * Before hydration, for a viewer whose clock differs from Japan's: the head script has
+ * marked `<html>`, so the column and rows for their clock are there, empty (#449 review).
+ */
+export const EnglishRoomBeforeHydration: Story = {
+  args: English.args,
+  globals: { viewport: { value: 'mobile1' } },
+  beforeEach: () => {
+    document.documentElement.setAttribute('data-viewer-zone', 'other');
+    return () => document.documentElement.removeAttribute('data-viewer-zone');
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-local-hour-0')).toBeVisible();
+    await expect(canvas.getByTestId('heatmap-local-hour-0')).toBeEmptyDOMElement();
+  },
+};
+
 /** Edge: a half-hour zone (India). */
 export const EnglishHalfHour: Story = {
   args: { ...English.args, timeZone: 'Asia/Kolkata' },

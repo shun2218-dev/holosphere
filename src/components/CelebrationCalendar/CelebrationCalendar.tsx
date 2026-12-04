@@ -11,6 +11,7 @@ import { japanToday } from '@/domain/talent/next-celebration';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPath } from '@/domain/talent/talent-url';
 import {
+  hasMinutesAt,
   hoursApart,
   japanDayEnd,
   japanDayStart,
@@ -109,7 +110,8 @@ function localMoment(at: Date, zone: ViewerZone, locale: Locale, short = false):
   return new Intl.DateTimeFormat(locale, {
     weekday: 'short',
     hour: 'numeric',
-    minute: short && zone.minutesBehindJapan % 60 === 0 ? undefined : '2-digit',
+    // By the offset at that moment, not today's: Lord Howe moves by half an hour.
+    minute: short && !hasMinutesAt(zone.timeZone, at) ? undefined : '2-digit',
     timeZone: zone.timeZone,
   }).format(at);
 }
@@ -172,7 +174,13 @@ export function CelebrationCalendar({
         <p className="mt-2 text-muted text-sm" data-testid="celebration-zone-note">
           {labels.zoneNote}{' '}
           <span
-            className="block min-h-[2lh] text-accent md:inline md:min-h-0"
+            // Room for two lines on a phone, only for a viewer with another clock (the
+            // head script's attribute before hydration, the zone after), and kept once
+            // filled so nothing moves.
+            className={cn(
+              'block text-accent md:inline md:min-h-0',
+              zone ? 'min-h-[2lh]' : 'viewer-other:min-h-[2lh]',
+            )}
             data-testid="celebration-zone"
           >
             {zone ? zoneSentence(zone, labels, locale) : null}
@@ -244,7 +252,12 @@ export function CelebrationCalendar({
                     </span>
                     {reserve ? (
                       <span
-                        className="block min-h-[2lh] text-accent text-sm md:min-h-[1lh]"
+                        className={cn(
+                          'block text-accent text-sm',
+                          zone
+                            ? 'min-h-[2lh] md:min-h-[1lh]'
+                            : 'viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]',
+                        )}
                         data-testid={`celebration-lead-local-${entry.talentId}`}
                       >
                         {zone
@@ -305,17 +318,22 @@ export function CelebrationCalendar({
                           {whatLabel(entry, labels, locale)}
                         </span>
                       </span>
-                      <span className="block text-muted text-xs md:hidden">
-                        {/* On a narrow phone the viewer's time goes to its own line, whole. */}
-                        <span className="whitespace-nowrap">{rowDate(entry, labels, locale)}</span>
-                        {zone ? (
-                          <>
-                            {' '}
-                            <span className="whitespace-nowrap text-accent">
-                              {'· '}
-                              {rowLocal(entry)}
-                            </span>
-                          </>
+                      <span className="block text-xs md:hidden">
+                        <span className="block text-muted">{rowDate(entry, labels, locale)}</span>
+                        {/* The viewer's time on its own line under the date, so the room
+                            kept for it is one line at every width. */}
+                        {reserve ? (
+                          <span
+                            className={cn(
+                              'text-accent',
+                              zone
+                                ? 'block min-h-[1lh]'
+                                : 'hidden viewer-other:block viewer-other:min-h-[1lh]',
+                            )}
+                            data-testid={`celebration-row-local-phone-${entry.talentId}`}
+                          >
+                            {rowLocal(entry)}
+                          </span>
                         ) : null}
                       </span>
                       {zone ? (

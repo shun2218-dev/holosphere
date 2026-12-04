@@ -54,9 +54,36 @@ export function offsetMinutes(timeZone: string, at: Date): number {
   return Math.round((wall - Math.floor(at.getTime() / 1000) * 1000) / 60_000);
 }
 
-/** `New York` for `America/New_York`; `UTC` for `UTC`. */
-export function cityOf(timeZone: string): string {
-  return (timeZone.split('/').at(-1) ?? timeZone).replace(/_/g, ' ');
+/**
+ * Old IANA names some browsers still report, and the city's name today (#449 review).
+ * Only the city part matters, since it is all that is shown.
+ */
+const RENAMED: Readonly<Record<string, string>> = {
+  'Asia/Calcutta': 'Kolkata',
+  'Asia/Saigon': 'Ho Chi Minh',
+  'Asia/Katmandu': 'Kathmandu',
+  'Asia/Rangoon': 'Yangon',
+  'Asia/Dacca': 'Dhaka',
+  'Asia/Thimbu': 'Thimphu',
+  'Asia/Ulan_Bator': 'Ulaanbaatar',
+  'Asia/Ujung_Pandang': 'Makassar',
+  'Asia/Chungking': 'Chongqing',
+  'Europe/Kiev': 'Kyiv',
+  'America/Godthab': 'Nuuk',
+  'Atlantic/Faeroe': 'Faroe',
+  'Pacific/Truk': 'Chuuk',
+  'Pacific/Ponape': 'Pohnpei',
+  'Pacific/Enderbury': 'Kanton',
+};
+
+/**
+ * `New York` for `America/New_York`, `Kolkata` for the old `Asia/Calcutta`. Null for
+ * a name that isn't a place (`UTC`, `Etc/GMT+5`): those are shown by their
+ * abbreviation only.
+ */
+export function cityOf(timeZone: string): string | null {
+  if (!timeZone.includes('/') || timeZone.startsWith('Etc/')) return null;
+  return RENAMED[timeZone] ?? (timeZone.split('/').at(-1) ?? timeZone).replace(/_/g, ' ');
 }
 
 /**
@@ -79,15 +106,34 @@ export function viewerZone(timeZone: string | null | undefined, now: Date): View
   if (Number.isNaN(offset) || offset === JAPAN_OFFSET_MINUTES) return null;
   return {
     timeZone,
-    city: cityOf(timeZone),
+    city: cityOf(timeZone) ?? abbreviation,
     abbreviation,
     minutesBehindJapan: JAPAN_OFFSET_MINUTES - offset,
   };
 }
 
-/** `New York (EST)`, or just `UTC` when the two are the same. */
+/**
+ * The attribute the head script sets on `<html>` when the viewer's clock differs from
+ * Japan's. CSS keeps room for the viewer's time only then (the `viewer-other:`
+ * variant), so viewers on Japan's clock, and without JavaScript, see no gaps.
+ */
+export const VIEWER_ZONE_ATTRIBUTE = 'data-viewer-zone';
+
+/**
+ * Runs in `<head>` before the first paint (Next's "Preventing Flash" guide). The same
+ * test as `viewerZone`: the browser's offset now, against Japan's. The server's HTML
+ * is the same for everyone; only this script differs per browser.
+ */
+export const VIEWER_ZONE_SCRIPT = `try{if(-new Date().getTimezoneOffset()!==${JAPAN_OFFSET_MINUTES})document.documentElement.setAttribute('${VIEWER_ZONE_ATTRIBUTE}','other')}catch(e){}`;
+
+/** `New York (EST)`, or just `GMT-5` for a zone that isn't a place. */
 export function zoneLabel(zone: ViewerZone): string {
   return zone.city === zone.abbreviation ? zone.city : `${zone.city} (${zone.abbreviation})`;
+}
+
+/** Whether the zone's clock is on a half (or quarter) hour at `at`: India, Lord Howe. */
+export function hasMinutesAt(timeZone: string, at: Date): boolean {
+  return offsetMinutes(timeZone, at) % 60 !== 0;
 }
 
 /** The moment a day in Japan (`YYYY-MM-DD`) starts. */

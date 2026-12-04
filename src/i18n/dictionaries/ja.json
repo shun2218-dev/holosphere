@@ -727,7 +727,9 @@
       "captionLocal": "下の段は{city}の同じ時刻（今日のずれ {offset}）。",
       "captionLocalPhone": "右は{city}の同じ時刻（今日のずれ）。",
       "dayBefore": "‹ は前の日：日本の{japan}は、あなたの{local}。",
-      "dayAfter": "› は次の日：日本の{japan}は、あなたの{local}。"
+      "dayAfter": "› は次の日：日本の{japan}は、あなたの{local}。",
+      "localDayBefore": "前の日の{time}",
+      "localDayAfter": "次の日の{time}"
     },
     "airtime": {
       "summary": "全員の配信時間を見る",

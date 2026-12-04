@@ -117,6 +117,41 @@ describe('<CelebrationCalendar />', () => {
       expect(screen.getByTestId('celebration-row-shion')).toHaveTextContent('Tue, Dec 8');
     });
 
+    it('uses each day’s own offset across a daylight saving change', () => {
+      // 30 October 2026: New York is on EDT (13 hours behind); EST from 1 November.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-30T00:00:00Z'));
+      render(
+        <CelebrationCalendar
+          talents={[
+            talent('before', '2020-10-31', null),
+            talent('after', '2020-11-02', null),
+            talent('lead', '2020-10-30', null),
+          ]}
+          pictures={{}}
+          referenceDate="2026-10-30"
+          labels={en.activity.celebrations}
+          locale="en"
+          timeZone="America/New_York"
+        />,
+      );
+      expect(screen.getByTestId('celebration-zone')).toHaveTextContent('13 hours behind Japan.');
+      expect(screen.getByTestId('celebration-row-local-before')).toHaveTextContent(
+        /^starts Fri 11\sAM your time$/,
+      );
+      expect(screen.getByTestId('celebration-row-local-after')).toHaveTextContent(
+        /^starts Sun 10\sAM your time$/,
+      );
+    });
+
+    it('puts the viewer’s time on its own line on a phone', () => {
+      atDecember4();
+      renderEn('America/New_York');
+      expect(screen.getByTestId('celebration-row-local-phone-anya')).toHaveTextContent(
+        /^starts Fri 10\sAM your time$/,
+      );
+    });
+
     it('writes half hours', () => {
       atDecember4();
       renderEn('Asia/Kolkata');
@@ -136,10 +171,19 @@ describe('<CelebrationCalendar />', () => {
       );
     });
 
-    it('adds nothing for a viewer on Japan’s clock, but keeps the room', () => {
+    it('adds nothing for a viewer on Japan’s clock, with room only under the head script’s mark', () => {
       renderEn('Asia/Tokyo');
-      expect(screen.getByTestId('celebration-zone')).toBeEmptyDOMElement();
-      expect(screen.getByTestId('celebration-lead-local-ollie')).toBeEmptyDOMElement();
+      const zoneLine = screen.getByTestId('celebration-zone');
+      expect(zoneLine).toBeEmptyDOMElement();
+      expect(zoneLine).toHaveClass('viewer-other:min-h-[2lh]');
+      expect(zoneLine).not.toHaveClass('min-h-[2lh]');
+      const lead = screen.getByTestId('celebration-lead-local-ollie');
+      expect(lead).toBeEmptyDOMElement();
+      expect(lead).toHaveClass('viewer-other:min-h-[2lh]');
+      expect(screen.getByTestId('celebration-row-local-phone-anya')).toHaveClass(
+        'hidden',
+        'viewer-other:block',
+      );
       expect(screen.queryByTestId('celebration-row-local-anya')).not.toBeInTheDocument();
     });
 

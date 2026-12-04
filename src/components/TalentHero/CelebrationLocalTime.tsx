@@ -3,6 +3,7 @@
 import { japanDayStart } from '@/domain/viewer-time';
 import { useViewerZone } from '@/hooks/useViewerZone';
 import type { Locale } from '@/i18n/config';
+import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 
 export interface CelebrationLocalTimeProps {
@@ -32,7 +33,14 @@ export function CelebrationLocalTime({
   const start = japanDayStart(date);
   return (
     <span
-      className="block min-h-[2lh] text-accent md:min-h-[1lh]"
+      // Room only for a viewer with another clock: the head script's attribute before
+      // hydration, the zone after. Kept once filled, so nothing moves.
+      className={cn(
+        'block text-accent',
+        zone
+          ? 'min-h-[2lh] md:min-h-[1lh]'
+          : 'viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]',
+      )}
       data-testid="talent-celebration-local"
     >
       {zone

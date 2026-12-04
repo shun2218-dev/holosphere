@@ -436,7 +436,27 @@ export const EnglishViewerTimeOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
 };
 
-/** A viewer on Japan's clock: nothing is added, and the line's room stays empty. */
+/** Edge: a viewer ahead of Japan (Auckland): the same day, later on their clock. */
+export const EnglishViewerAheadOfJapan: Story = {
+  args: {
+    ...ENGLISH_CELEBRATION,
+    celebrationLocal: (
+      <CelebrationLocalTime
+        date="2027-01-12"
+        template={en.talent.frame.celebration.local}
+        locale="en"
+        timeZone="Pacific/Auckland"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-celebration-local')).toHaveTextContent(
+      /^That day starts Tuesday, January 12, 4:00\sAM your time \(Auckland\)\.$/,
+    );
+  },
+};
+
+/** A viewer on Japan's clock: nothing is added, and no room is kept. */
 export const EnglishViewerInJapan: Story = {
   args: {
     ...ENGLISH_CELEBRATION,
@@ -450,9 +470,38 @@ export const EnglishViewerInJapan: Story = {
     ),
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByTestId('talent-celebration-local'),
-    ).toBeEmptyDOMElement();
+    const line = within(canvasElement).getByTestId('talent-celebration-local');
+    await expect(line).toBeEmptyDOMElement();
+    // No gap under the celebration.
+    await expect(line.getBoundingClientRect().height).toBe(0);
+  },
+};
+
+/**
+ * Before hydration, for a viewer whose clock differs from Japan's: the head script has
+ * marked `<html>`, so the line's room is kept, empty, and nothing moves when it fills.
+ */
+export const EnglishRoomBeforeHydration: Story = {
+  args: {
+    ...ENGLISH_CELEBRATION,
+    celebrationLocal: (
+      <CelebrationLocalTime
+        date="2027-01-12"
+        template={en.talent.frame.celebration.local}
+        locale="en"
+        timeZone={null}
+      />
+    ),
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  beforeEach: () => {
+    document.documentElement.setAttribute('data-viewer-zone', 'other');
+    return () => document.documentElement.removeAttribute('data-viewer-zone');
+  },
+  play: async ({ canvasElement }) => {
+    const line = within(canvasElement).getByTestId('talent-celebration-local');
+    await expect(line).toBeEmptyDOMElement();
+    await expect(line.getBoundingClientRect().height).toBeGreaterThan(30);
   },
 };
 

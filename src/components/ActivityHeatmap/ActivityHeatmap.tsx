@@ -9,13 +9,7 @@ import {
   type HeatmapCell,
   summarizeHeatmap,
 } from '@/domain/heatmap';
-import {
-  formatClock,
-  hoursApart,
-  type ShiftedHour,
-  shiftJapanHour,
-  type ViewerZone,
-} from '@/domain/viewer-time';
+import { formatClock, hoursApart, type ShiftedHour, shiftJapanHour } from '@/domain/viewer-time';
 import { useViewerZone } from '@/hooks/useViewerZone';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -72,16 +66,31 @@ function compactClock(minutes: number, locale: Locale): string {
 }
 
 /**
- * An hour in Japan on the viewer's clock, as an example for the caption: one that
- * falls on another day, so the 「‹」 or 「›」 is explained. Monday 6:00 in Japan is
- * Sunday 4 PM in New York.
+ * The example for the caption's 「‹」 or 「›」: one of the labelled hours that falls on
+ * another day for the viewer (#449 review), so the caption only explains a mark that
+ * is on screen. Monday 6:00 in Japan is Sunday 4 PM in New York; for a viewer ahead of
+ * Japan, Sunday's last marked hour becomes Monday. Null when no label has a mark
+ * (Darwin, half an hour ahead).
  */
-function exampleHour(zone: ViewerZone): { weekday: number; hour: number } {
-  if (zone.minutesBehindJapan > 0) {
-    return { weekday: 0, hour: zone.minutesBehindJapan > 6 * 60 ? 6 : 0 };
+export function exampleHour(
+  ticks: readonly number[],
+  minutesBehindJapan: number,
+): { weekday: number; hour: number } | null {
+  const marked = ticks.filter((hour) => shiftJapanHour(0, hour, minutesBehindJapan).dayShift !== 0);
+  if (marked.length === 0) return null;
+  if (minutesBehindJapan > 0) {
+    return { weekday: 0, hour: marked.includes(6) ? 6 : marked[0] };
   }
-  return { weekday: 6, hour: -zone.minutesBehindJapan > 6 * 60 ? 18 : 23 };
+  return { weekday: 6, hour: marked[marked.length - 1] };
 }
+
+/** The Japanese PC axis, as before #431 (the English one is a grid of every 3 hours). */
+const PC_TICKS_JA = [0, 6, 12, 18, 23];
+/** The phone grid without and with the viewer's column on the right. */
+const PHONE_COLUMNS = 'grid-cols-[40px_repeat(7,minmax(0,1fr))]';
+const PHONE_COLUMNS_WITH_ZONE = 'grid-cols-[40px_repeat(7,minmax(0,1fr))_56px]';
+/** Before hydration, the head script's attribute decides; after it, the zone does. */
+const PHONE_COLUMNS_RESERVED = `${PHONE_COLUMNS} viewer-other:grid-cols-[40px_repeat(7,minmax(0,1fr))_56px]`;
 
 /** On a PC the hours go across; on a phone the grid is turned and they go down. */
 type Orientation = 'across' | 'down';
@@ -214,32 +223,46 @@ export function ActivityHeatmap({
   const shift = (weekday: number, hour: number) =>
     zone ? shiftJapanHour(weekday, hour, zone.minutesBehindJapan) : null;
   // "8 AM": the busiest hour for the viewer. Its weekday too when it is a single square.
+  // The day is said in words, not with 「‹」, so a screen reader reads it (#449 review).
   const busiestLocal = (() => {
     const shifted = shift(summary.busiestCell.weekday, busiestHour);
     if (!shifted) return null;
-    const clock = formatClock(shifted.minutes, locale);
-    return summary.sameBusiestHour !== null
-      ? `${dayMark(shifted)}${clock}`
-      : `${dayLong(shifted.weekday)} ${clock}`;
+    const time = formatClock(shifted.minutes, locale);
+    if (summary.sameBusiestHour === null) return `${dayLong(shifted.weekday)} ${time}`;
+    if (shifted.dayShift === 0) return time;
+    return fillTemplate(shifted.dayShift < 0 ? labels.localDayBefore : labels.localDayAfter, {
+      time,
+    });
   })();
   const localCaption = (() => {
     if (!zone) return null;
-    const example = exampleHour(zone);
-    const shifted = shiftJapanHour(example.weekday, example.hour, zone.minutesBehindJapan);
     const sign = zone.minutesBehindJapan > 0 ? '−' : '+';
     const vars = {
       city: zone.city,
       offset: `${sign}${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(hoursApart(zone))}h`,
     };
-    const day = fillTemplate(shifted.dayShift < 0 ? labels.dayBefore : labels.dayAfter, {
-      japan: `${dayLong(example.weekday)} ${hourLabel(example.hour)}`,
-      local: `${dayLong(shifted.weekday)} ${formatClock(shifted.minutes, locale)}`,
-    });
+    // Only when a label on screen has a mark, with that label as the example.
+    const example = exampleHour(ticks, zone.minutesBehindJapan);
+    const shifted = example
+      ? shiftJapanHour(example.weekday, example.hour, zone.minutesBehindJapan)
+      : null;
+    const day =
+      example && shifted
+        ? fillTemplate(shifted.dayShift < 0 ? labels.dayBefore : labels.dayAfter, {
+            japan: `${dayLong(example.weekday)} ${hourLabel(example.hour)}`,
+            local: `${dayLong(shifted.weekday)} ${formatClock(shifted.minutes, locale)}`,
+          })
+        : '';
     return {
       pc: fillTemplate(labels.captionLocal, vars) + day,
       phone: fillTemplate(labels.captionLocalPhone, vars) + day,
     };
   })();
+  // The viewer's label next to the busiest hour's would touch it below 1280px, and at
+  // any width when the labels carry minutes (India): it is left out there (#449 review).
+  const crowdsBusiest = (hour: number) =>
+    hour !== busiestHour && Math.abs(hour - busiestHour) === 1;
+  const minutesInLabels = zone !== null && zone.minutesBehindJapan % 60 !== 0;
 
   const onGridKey = (event: KeyboardEvent<HTMLDivElement>, orientation: Orientation) => {
     const next = moveInHeatmap(active, event.key, orientation);
@@ -252,10 +275,25 @@ export function ActivityHeatmap({
       ?.focus();
   };
 
-  // The phone grid has a column on the right for the viewer's clock (English site).
-  const phoneColumns = reserve
-    ? 'grid-cols-[40px_repeat(7,minmax(0,1fr))_56px]'
-    : 'grid-cols-[40px_repeat(7,minmax(0,1fr))]';
+  // The phone grid has a column on the right for the viewer's clock: on the English
+  // site, for a viewer whose clock differs from Japan's. Viewers on Japan's clock, and
+  // without JavaScript, see the grid as it was.
+  const phoneColumns = !reserve
+    ? PHONE_COLUMNS
+    : zone
+      ? PHONE_COLUMNS_WITH_ZONE
+      : PHONE_COLUMNS_RESERVED;
+  // Shown for a viewer with another clock: known from the zone after hydration, and
+  // from the head script's attribute before it.
+  const forOther = (shown: 'block' | 'grid' | 'inline') =>
+    zone
+      ? shown
+      : shown === 'block'
+        ? 'hidden viewer-other:block'
+        : shown === 'grid'
+          ? 'hidden viewer-other:grid'
+          : 'hidden viewer-other:inline';
+  const forJapan = zone ? 'hidden' : 'viewer-other:hidden';
   // "10 AM ‹": the viewer's time beside a phone tick.
   const phoneLocal = (hour: number) => {
     const shifted = isTick(hour) ? shift(0, hour) : null;
@@ -354,49 +392,70 @@ export function ActivityHeatmap({
             </div>
           ))}
         </div>
-        {/* The hours: Japan's, then (English site) the viewer's clock under them. */}
-        <div aria-hidden="true" className={cn('mt-1 grid gap-x-3 gap-y-1', PC_COLUMNS[locale])}>
-          <span className="text-muted text-xs">{labels.axisJapan}</span>
-          <span className="grid grid-cols-24 gap-[3px] text-muted text-xs">
-            {ticks.map((hour) => (
-              <span
-                key={hour}
-                style={{ gridColumnStart: hour + 1 }}
-                className={cn(
-                  'whitespace-nowrap',
-                  reserve && hour === busiestHour && 'font-medium text-ink',
-                )}
-              >
-                {fillTemplate(labels.hourTickPc, { hour })}
-              </span>
-            ))}
-          </span>
-          <span />
-          {reserve ? (
-            <>
-              <span className="text-accent text-xs">{zone ? labels.axisLocal : ''}</span>
-              <span
-                className="grid min-h-[1lh] grid-cols-24 gap-[3px] text-accent text-xs"
-                data-testid="heatmap-local-axis-pc"
-              >
-                {ticks.map((hour) => {
-                  const shifted = shift(0, hour);
-                  return shifted ? (
-                    <span
-                      key={hour}
-                      style={{ gridColumnStart: hour + 1 }}
-                      className={cn('whitespace-nowrap', hour === busiestHour && 'font-medium')}
-                    >
-                      {dayMark(shifted)}
-                      {compactClock(shifted.minutes, locale)}
-                    </span>
-                  ) : null;
-                })}
-              </span>
-              <span />
-            </>
-          ) : null}
-        </div>
+        {reserve ? (
+          // The hours: Japan's, every 3 hours and the busiest, each under its column;
+          // then, for a viewer with another clock, the same hours on their clock.
+          <div aria-hidden="true" className={cn('mt-1 grid gap-x-3 gap-y-1', PC_COLUMNS[locale])}>
+            <span className="text-muted text-xs">{labels.axisJapan}</span>
+            <span className="grid grid-cols-24 gap-[3px] text-muted text-xs">
+              {ticks.map((hour) => (
+                <span
+                  key={hour}
+                  style={{ gridColumnStart: hour + 1 }}
+                  className={cn(
+                    'whitespace-nowrap',
+                    hour === busiestHour && 'font-medium text-ink',
+                  )}
+                >
+                  {fillTemplate(labels.hourTickPc, { hour })}
+                </span>
+              ))}
+            </span>
+            <span />
+            <span className={cn('text-accent text-xs', forOther('block'))}>
+              {zone ? labels.axisLocal : ''}
+            </span>
+            <span
+              className={cn(
+                'min-h-[1lh] grid-cols-24 gap-[3px] text-accent text-xs',
+                forOther('grid'),
+              )}
+              data-testid="heatmap-local-axis-pc"
+            >
+              {ticks.map((hour) => {
+                const shifted = shift(0, hour);
+                if (!shifted) return null;
+                const crowded = crowdsBusiest(hour);
+                if (crowded && minutesInLabels) return null;
+                return (
+                  <span
+                    key={hour}
+                    style={{ gridColumnStart: hour + 1 }}
+                    className={cn(
+                      'whitespace-nowrap',
+                      hour === busiestHour && 'font-medium',
+                      crowded && 'hidden xl:block',
+                    )}
+                  >
+                    {dayMark(shifted)}
+                    {compactClock(shifted.minutes, locale)}
+                  </span>
+                );
+              })}
+            </span>
+            <span className={forOther('block')} />
+          </div>
+        ) : (
+          <div aria-hidden="true" className={cn('mt-1 grid gap-3', PC_COLUMNS[locale])}>
+            <span />
+            <span className="flex justify-between text-muted text-xs">
+              {PC_TICKS_JA.map((hour) => (
+                <span key={hour}>{fillTemplate(labels.hourTick, { hour })}</span>
+              ))}
+            </span>
+            <span />
+          </div>
+        )}
       </div>
 
       {/* Phone: turned, so the hours go down and the weekdays across. */}
@@ -405,12 +464,21 @@ export function ActivityHeatmap({
           <span className="text-muted text-xs">{labels.axisJapan}</span>
           {WEEKDAYS.map((weekday) => (
             <span key={weekday} className="text-center text-muted text-xs">
-              {/* One letter on the English site, where the right column takes room (HT-sp). */}
-              {reserve ? labels.weekdaysNarrow[weekday] : labels.weekdays[weekday]}
+              {reserve ? (
+                <>
+                  {/* One letter when the right column takes room (HT-sp). */}
+                  <span className={forJapan}>{labels.weekdays[weekday]}</span>
+                  <span className={forOther('inline')}>{labels.weekdaysNarrow[weekday]}</span>
+                </>
+              ) : (
+                labels.weekdays[weekday]
+              )}
             </span>
           ))}
           {reserve ? (
-            <span className="text-right text-accent text-xs">{zone ? labels.axisLocal : ''}</span>
+            <span className={cn('text-right text-accent text-xs', forOther('block'))}>
+              {zone ? labels.axisLocal : ''}
+            </span>
           ) : null}
         </div>
         <div
@@ -442,6 +510,7 @@ export function ActivityHeatmap({
                   className={cn(
                     'whitespace-nowrap text-right text-accent text-xs leading-[14px]',
                     hour === busiestHour && 'font-medium',
+                    forOther('block'),
                   )}
                   data-testid={`heatmap-local-hour-${hour}`}
                 >
@@ -463,7 +532,12 @@ export function ActivityHeatmap({
       </p>
       {reserve ? (
         <p
-          className="mt-1 min-h-[3lh] text-accent text-xs md:min-h-[1lh] md:text-[13px]"
+          className={cn(
+            'mt-1 text-accent text-xs md:text-[13px]',
+            zone
+              ? 'block'
+              : 'hidden viewer-other:block viewer-other:min-h-[3lh] md:viewer-other:min-h-[1lh]',
+          )}
           data-testid="heatmap-local-caption"
         >
           {localCaption ? (

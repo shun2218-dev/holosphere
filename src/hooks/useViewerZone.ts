@@ -29,8 +29,9 @@ function browserTimeZone(): string | null {
 export function useViewerZone(locale: Locale, override?: string | null): ViewerZone | null {
   const detected = useSyncExternalStore(never, browserTimeZone, () => null);
   const timeZone = override === undefined ? detected : override;
+  // `new Date()` only once there is a zone: never on the server, nor while hydrating.
   return useMemo(
-    () => (locale === 'en' ? viewerZone(timeZone, new Date()) : null),
+    () => (locale === 'en' && timeZone ? viewerZone(timeZone, new Date()) : null),
     [locale, timeZone],
   );
 }

@@ -735,7 +735,9 @@
       "captionLocal": " Second row: the same hour in {city} at today's offset ({offset}).",
       "captionLocalPhone": " Right: the same hour in {city} at today's offset.",
       "dayBefore": " ‹ is the day before: {japan} in Japan is {local} for you.",
-      "dayAfter": " › is the day after: {japan} in Japan is {local} for you."
+      "dayAfter": " › is the day after: {japan} in Japan is {local} for you.",
+      "localDayBefore": "{time} the day before",
+      "localDayAfter": "{time} the day after"
     },
     "airtime": {
       "summary": "See everyone's airtime",

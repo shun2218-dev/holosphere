@@ -119,8 +119,9 @@ it.each([
 
 it('keeps the first HTML in Japan time: the viewer’s time is only room on /en, none on /ja (#431)', async () => {
   const en = await htmlOf('en', 'hyakuto-kyoko');
+  // Empty, with room only under the head script's attribute (a viewer with another clock).
   expect(en).toContain(
-    '<span class="block min-h-[2lh] text-accent md:min-h-[1lh]" data-testid="talent-celebration-local"></span>',
+    '<span class="block text-accent viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]" data-testid="talent-celebration-local"></span>',
   );
   expect(en).not.toContain('your time');
   expect(await htmlOf('ja', 'achichi-mela')).not.toContain('talent-celebration-local');

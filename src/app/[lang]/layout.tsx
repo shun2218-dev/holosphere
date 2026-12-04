@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
+import { VIEWER_ZONE_SCRIPT } from '@/domain/viewer-time';
 import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { buildWebsiteJsonLd, serializeJsonLd } from '@/seo/json-ld';
@@ -117,7 +118,17 @@ export default async function RootLayout({
   });
 
   return (
-    <html lang={lang} className={`${plex.variable} h-full antialiased`}>
+    // The head script may add `data-viewer-zone` before React hydrates (#431).
+    <html lang={lang} className={`${plex.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Marks a viewer whose clock differs from Japan's, before the first paint, so
+            the English pages keep room for their time only then. The HTML stays the
+            same for everyone (Next's "Preventing Flash" guide). */}
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed string from our own code, no user input.
+          dangerouslySetInnerHTML={{ __html: VIEWER_ZONE_SCRIPT }}
+        />
+      </head>
       <body className="relative isolate flex min-h-full flex-col">
         {/* JSON-LD must be inline; the payload is escaped by serializeJsonLd. */}
         <script

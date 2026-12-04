@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   cityOf,
   formatClock,
+  hasMinutesAt,
   japanDayEnd,
   japanDayStart,
   offsetMinutes,
   shiftJapanHour,
+  VIEWER_ZONE_ATTRIBUTE,
+  VIEWER_ZONE_SCRIPT,
   viewerZone,
   zoneLabel,
 } from './viewer-time';
@@ -48,16 +51,60 @@ describe('viewerZone', () => {
     expect(viewerZone('Not/AZone', NOW)).toBeNull();
   });
 
-  it('writes UTC once', () => {
-    const zone = viewerZone('UTC', NOW);
-    expect(zone && zoneLabel(zone)).toBe('UTC');
+  it('writes a zone that is not a place by its abbreviation only', () => {
+    const utc = viewerZone('UTC', NOW);
+    expect(utc && zoneLabel(utc)).toBe('UTC');
+    const etc = viewerZone('Etc/GMT+5', NOW);
+    expect(etc && zoneLabel(etc)).toBe('GMT-5');
+    expect(etc?.city).toBe('GMT-5');
+  });
+
+  it('names an old IANA name by the city today', () => {
+    const zone = viewerZone('Asia/Calcutta', NOW);
+    expect(zone && zoneLabel(zone)).toBe('Kolkata (GMT+5:30)');
   });
 });
 
 describe('cityOf', () => {
   it('takes the last part of the name, with spaces', () => {
     expect(cityOf('America/Argentina/Buenos_Aires')).toBe('Buenos Aires');
-    expect(cityOf('UTC')).toBe('UTC');
+    expect(cityOf('Europe/Kiev')).toBe('Kyiv');
+  });
+
+  it('is null for a name that is not a place', () => {
+    expect(cityOf('UTC')).toBeNull();
+    expect(cityOf('Etc/UTC')).toBeNull();
+    expect(cityOf('Etc/GMT-14')).toBeNull();
+  });
+});
+
+describe('hasMinutesAt', () => {
+  it('follows the offset at that moment: Lord Howe is +10:30 in winter, +11 in summer', () => {
+    expect(hasMinutesAt('Australia/Lord_Howe', new Date('2026-07-01T00:00:00Z'))).toBe(true);
+    expect(hasMinutesAt('Australia/Lord_Howe', new Date('2026-12-04T00:00:00Z'))).toBe(false);
+    expect(hasMinutesAt('America/New_York', NOW)).toBe(false);
+  });
+});
+
+describe('VIEWER_ZONE_SCRIPT', () => {
+  const run = (offsetMinutesFromUtc: number) => {
+    const root = { attrs: new Map<string, string>() };
+    const documentStub = {
+      documentElement: { setAttribute: (k: string, v: string) => root.attrs.set(k, v) },
+    };
+    class FakeDate {
+      getTimezoneOffset() {
+        return -offsetMinutesFromUtc;
+      }
+    }
+    new Function('document', 'Date', VIEWER_ZONE_SCRIPT)(documentStub, FakeDate);
+    return root.attrs.get(VIEWER_ZONE_ATTRIBUTE) ?? null;
+  };
+
+  it('marks a viewer whose clock differs from Japan’s, and no one else', () => {
+    expect(run(-300)).toBe('other');
+    expect(run(330)).toBe('other');
+    expect(run(540)).toBeNull();
   });
 });
 
@@ -83,6 +130,20 @@ describe('shiftJapanHour', () => {
 
   it('keeps half hours', () => {
     expect(shiftJapanHour(0, 12, 210)).toEqual({ weekday: 0, minutes: 8 * 60 + 30, dayShift: 0 });
+  });
+
+  it('is exact at the edges: midnight stays the same day, and the week wraps', () => {
+    // 23:00 Wednesday in Japan, one hour ahead: midnight, which is already Thursday.
+    expect(shiftJapanHour(2, 23, -60)).toEqual({ weekday: 3, minutes: 0, dayShift: 1 });
+    expect(shiftJapanHour(2, 0, 0)).toEqual({ weekday: 2, minutes: 0, dayShift: 0 });
+    // 0:00 Monday, one minute behind: Sunday 23:59.
+    expect(shiftJapanHour(0, 0, 1)).toEqual({ weekday: 6, minutes: 23 * 60 + 59, dayShift: -1 });
+    // 23:00 Sunday, 30 minutes ahead (Darwin): still Sunday.
+    expect(shiftJapanHour(6, 23, -30)).toEqual({ weekday: 6, minutes: 23 * 60 + 30, dayShift: 0 });
+    // Baker Island (UTC−12), 21 hours behind: 21:00 in Japan is midnight there.
+    expect(shiftJapanHour(4, 21, 21 * 60)).toEqual({ weekday: 4, minutes: 0, dayShift: 0 });
+    // Kiritimati (UTC+14), 5 hours ahead.
+    expect(shiftJapanHour(6, 19, -300)).toEqual({ weekday: 0, minutes: 0, dayShift: 1 });
   });
 });
 

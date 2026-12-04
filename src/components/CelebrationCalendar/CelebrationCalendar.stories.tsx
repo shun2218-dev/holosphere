@@ -172,8 +172,35 @@ export const EnglishInNewYorkPhone: Story = {
   ...EnglishInNewYork,
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
-    const row = within(canvasElement).getByTestId('celebration-row-anya-melfissa');
-    await expect(row).toHaveTextContent(/Sat, Dec 5 · Tomorrow · starts Fri 1[01]\sAM your time/);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('celebration-row-anya-melfissa')).toHaveTextContent(
+      'Sat, Dec 5 · Tomorrow',
+    );
+    // On its own line under the date.
+    const local = canvas.getByTestId('celebration-row-local-phone-anya-melfissa');
+    await expect(local).toBeVisible();
+    await expect(local).toHaveTextContent(/^starts Fri 1[01]\sAM your time$/);
+  },
+};
+
+/**
+ * Before hydration, for a viewer whose clock differs from Japan's: the head script has
+ * marked `<html>`, so the room for their time is kept, empty (#449 review). Without
+ * the mark (the English story) there is no room and no gap.
+ */
+export const EnglishRoomBeforeHydration: Story = {
+  args: English.args,
+  globals: { viewport: { value: 'mobile1' } },
+  beforeEach: () => {
+    document.documentElement.setAttribute('data-viewer-zone', 'other');
+    return () => document.documentElement.removeAttribute('data-viewer-zone');
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const zone = canvas.getByTestId('celebration-zone');
+    await expect(zone).toBeEmptyDOMElement();
+    await expect(zone.getBoundingClientRect().height).toBeGreaterThan(30);
+    await expect(canvas.getByTestId('celebration-row-local-phone-anya-melfissa')).toBeVisible();
   },
 };
 
