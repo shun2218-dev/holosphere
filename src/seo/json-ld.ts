@@ -153,8 +153,6 @@ export interface SongRecording {
   title: string;
   /** `dance` is a dance cover with no singing: not a recording of the song. */
   kind: string;
-  /** Everyone named on the card, with their page (with the locale) if they have one. */
-  talents: readonly { name: string; href: string | null }[];
   /** When it was posted (ISO-8601). */
   startedAt: string;
   /** The views the card shows. Null when hidden. */
@@ -175,6 +173,10 @@ export interface SongJsonLdInput {
  * as a `MusicRecording` of it, with the views its card shows. Dance covers without
  * singing are listed on the page but are not recordings of the song, as the site
  * doesn't count them as songs (#425).
+ *
+ * No `byArtist`: the card names everyone who appeared in the video, the host
+ * included, not who sang. A guest who only introduced the song is not its
+ * artist, and the data has no field for the singers.
  */
 export function buildSongJsonLd({ siteUrl, path, name, description, recordings }: SongJsonLdInput) {
   const origin = originOf(siteUrl);
@@ -191,11 +193,6 @@ export function buildSongJsonLd({ siteUrl, path, name, description, recordings }
         name: recording.title,
         url: watchUrl(recording.id),
         datePublished: recording.startedAt,
-        byArtist: recording.talents.map((talent) => ({
-          '@type': 'Person',
-          name: talent.name,
-          ...(talent.href ? { url: `${origin}${talent.href}` } : {}),
-        })),
         ...(recording.viewCount === null
           ? {}
           : {

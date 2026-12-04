@@ -160,7 +160,6 @@ describe('buildSongJsonLd', () => {
       id: 'abc123',
       title: '【歌ってみた】アイドル / 兎田ぺこら',
       kind: 'cover',
-      talents: [{ name: '兎田ぺこら', href: '/ja/talents/pekora' }],
       startedAt: '2023-05-01T12:00:00.000Z',
       viewCount: 1234567,
     },
@@ -168,10 +167,6 @@ describe('buildSongJsonLd', () => {
       id: 'def456',
       title: 'アイドル cover',
       kind: 'cover',
-      talents: [
-        { name: '宝鐘マリン', href: '/ja/talents/marine' },
-        { name: 'Guest', href: null },
-      ],
       startedAt: '2023-06-01T12:00:00.000Z',
       viewCount: null,
     },
@@ -204,11 +199,8 @@ describe('buildSongJsonLd', () => {
     expect(node.recordedAs[1]).not.toHaveProperty('interactionStatistic');
   });
 
-  it('names everyone on the card, linking only those with a page', () => {
-    expect(node.recordedAs[1].byArtist).toEqual([
-      { '@type': 'Person', name: '宝鐘マリン', url: `${BASE}/ja/talents/marine` },
-      { '@type': 'Person', name: 'Guest' },
-    ]);
+  it('links each video, and names no artist: the card lists who appeared, not who sang', () => {
+    for (const recording of node.recordedAs) expect(recording).not.toHaveProperty('byArtist');
     expect(node.recordedAs[0].url).toBe('https://www.youtube.com/watch?v=abc123');
     expect(node.recordedAs[0].datePublished).toBe(cards[0].startedAt);
   });
@@ -216,7 +208,7 @@ describe('buildSongJsonLd', () => {
 
 describe('buildSongJsonLd with a dance cover', () => {
   it('lists it on the page but not as a recording of the song', () => {
-    const base = { talents: [], startedAt: '2024-01-01T00:00:00.000Z', viewCount: 10 };
+    const base = { startedAt: '2024-01-01T00:00:00.000Z', viewCount: 10 };
     const node = buildSongJsonLd({
       siteUrl: BASE,
       path: '/en/music/songs/idol',

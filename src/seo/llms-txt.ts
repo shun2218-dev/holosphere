@@ -64,6 +64,6 @@ ${BRANCHES.map((branch) => link(`hololive ${BRANCH_LABELS[branch]}`, `/branches/
 
 ## Optional
 
-- [Sitemap](${origin}/sitemap.xml): every page, in both languages.
+- [Sitemap](${origin}/sitemap.xml): the main lists, every talent and their music page, and every song, in both languages. Pair pages and single tags are not in it.
 `;
 }

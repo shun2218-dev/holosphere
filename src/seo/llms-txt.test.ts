@@ -57,4 +57,10 @@ describe('buildLlmsTxt', () => {
     expect(text).toContain(`${BASE}/ja/branches/jp`);
     expect(text).toContain(`${BASE}/sitemap.xml`);
   });
+
+  it('says what the sitemap leaves out, rather than "every page"', () => {
+    const line = text.split('\n').find((row) => row.includes('/sitemap.xml')) ?? '';
+    expect(line).not.toMatch(/every page/i);
+    expect(line).toContain('Pair pages and single tags are not in it.');
+  });
 });

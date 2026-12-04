@@ -66,7 +66,7 @@ describe('buildSitemapEntries', () => {
     expect(entries.some((e) => e.url === `${BASE}/en`)).toBe(true);
   });
 
-  it('dates the music pages by the song rollup, and gives the others no date', () => {
+  it('dates home and the music lists by the song rollup, and gives the others no date', () => {
     const entries = buildSitemapEntries({
       siteUrl: BASE,
       talentIds: ['pekora'],
@@ -75,16 +75,17 @@ describe('buildSitemapEntries', () => {
       musicUpdatedAt: '2026-12-04T01:00:00.000Z',
     });
     const at = (url: string) => entries.find((e) => e.url === url);
-    for (const url of [`${BASE}/ja/talents/pekora`, `${BASE}/ja/tags`, `${BASE}/en/branches/jp`]) {
-      expect(at(url)).toBeDefined();
-      expect(at(url)).not.toHaveProperty('lastModified');
-    }
     for (const url of [
-      `${BASE}/ja`,
-      `${BASE}/ja/music`,
+      `${BASE}/ja/talents/pekora`,
+      `${BASE}/ja/tags`,
+      `${BASE}/en/branches/jp`,
       `${BASE}/ja/talents/pekora/music`,
       `${BASE}/ja/music/songs/${encodeURIComponent('アイドル')}`,
     ]) {
+      expect(at(url)).toBeDefined();
+      expect(at(url)).not.toHaveProperty('lastModified');
+    }
+    for (const url of [`${BASE}/ja`, `${BASE}/ja/music`, `${BASE}/en/music/songs`]) {
       expect(at(url)?.lastModified).toBe('2026-12-04T01:00:00.000Z');
     }
 

@@ -39,9 +39,10 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   gap looks the same within a few pixels.
 
 - **The sitemap lists the music pages** (#440): `/music`, `/music/songs`, every
-  song, and the music page of every talent on a music video. The music pages are
-  dated by the nightly song rollup; the talent, tag and branch pages have no date,
-  rather than all sharing the newest video's.
+  song in today's catalog (the songs whose page exists now), and the music page of
+  every talent on a music video. Home, `/music` and `/music/songs` are dated by the
+  nightly song rollup. The other pages have no date, because nothing records when
+  each of them changed.
 - **Every page has its own `og:url`, and the default share card has alt text in the
   page's language** (#440). The default card is named in one place,
   `src/seo/share-image.ts`, for the new card (#439).

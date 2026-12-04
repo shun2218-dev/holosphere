@@ -24,9 +24,11 @@ type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]['changeFrequenc
 
 /**
  * Which date says when a page last changed. `music`: the nightly song rollup, the
- * last time the music pages' song lists and gains were rebuilt. `none`: no date. The talent, tag and branch pages
- * have no date of their own in the cached reads, and the site-wide newest video
- * would stamp them all with the same time, as if each had just changed.
+ * last time the song lists and gains on home, `/music` and `/music/songs` were
+ * rebuilt. `none`: no date. A song page or a talent's music page has no change
+ * time of its own: the rollup's time moves every night even when that page's
+ * videos and numbers stayed the same, and the site-wide newest video would stamp
+ * every talent, tag and branch page with the same time, as if each had just changed.
  */
 type Freshness = 'music' | 'none';
 
@@ -83,7 +85,7 @@ export interface SitemapInput {
   talentMusicIds?: readonly string[];
   /** Every song with a page, most covered first → `/music/songs/<key>`. */
   songKeys?: readonly string[];
-  /** When the music pages last changed: the nightly song rollup. */
+  /** When home, `/music` and `/music/songs` last changed: the nightly song rollup. */
   musicUpdatedAt?: string | null;
 }
 
@@ -108,7 +110,7 @@ export function buildSitemapEntries({
       path: `/talents/${encode(id)}/music`,
       changeFrequency: 'weekly' as const,
       priority: 0.5,
-      freshness: 'music' as const,
+      freshness: 'none' as const,
     })),
   ];
   // Songs go last and are the ones cut if the file would be too long: the most
@@ -120,7 +122,7 @@ export function buildSitemapEntries({
       path: `/music/songs/${encode(key)}`,
       changeFrequency: 'weekly',
       priority: 0.5,
-      freshness: 'music',
+      freshness: 'none',
     });
   }
 
