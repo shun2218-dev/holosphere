@@ -36,10 +36,10 @@ export function CelebrationLocalTime({
       // Room only for a viewer with another clock: the head script's attribute before
       // hydration, the zone after. Kept once filled, so nothing moves.
       className={cn(
-        'block text-accent',
+        'text-accent',
         zone
-          ? 'min-h-[2lh] md:min-h-[1lh]'
-          : 'viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]',
+          ? 'block min-h-[2lh] md:min-h-[1lh]'
+          : 'hidden viewer-other:block viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]',
       )}
       data-testid="talent-celebration-local"
     >

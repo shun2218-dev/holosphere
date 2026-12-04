@@ -126,8 +126,9 @@ export const Empty: Story = {
 };
 
 /**
- * English, as the server sends it, or for a viewer on Japan's clock: Japan's dates
- * only, with room kept for the viewer's time (#431).
+ * English, as the server sends it, for a viewer on Japan's clock or without JavaScript:
+ * Japan's dates only, in the same layout as before #431 (#449 review). The note on
+ * Japan time is for a viewer on another clock, so it isn't shown.
  */
 export const English: Story = {
   args: {
@@ -141,10 +142,9 @@ export const English: Story = {
     await expect(canvas.getByTestId('celebration-lead-kureiji-ollie')).toHaveTextContent(
       'Today in Japan · Fri, Dec 4',
     );
-    await expect(canvas.getByTestId('celebration-zone-note')).toHaveTextContent(
-      'Dates are in Japan (JST).',
-    );
+    await expect(canvas.getByTestId('celebration-zone-note')).not.toBeVisible();
     await expect(canvas.getByTestId('celebration-zone')).toBeEmptyDOMElement();
+    await expect(canvas.getByTestId('celebration-lead-local-kureiji-ollie')).not.toBeVisible();
   },
 };
 
@@ -159,6 +159,9 @@ export const EnglishInNewYork: Story = {
     // 13 or 14 hours, with daylight saving time.
     await expect(canvas.getByTestId('celebration-zone')).toHaveTextContent(
       /^Your time: New York \(E[SD]T\), 1[34] hours behind Japan\.$/,
+    );
+    await expect(canvas.getByTestId('celebration-zone-note')).toHaveTextContent(
+      /^Dates are in Japan \(JST\)\./,
     );
     await expect(canvas.getByTestId('celebration-lead-local-kureiji-ollie')).toHaveTextContent(
       /^Your time: Thu 1[01]:00\sAM – Fri 1[01]:00\sAM$/,

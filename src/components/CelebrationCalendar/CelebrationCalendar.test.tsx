@@ -173,16 +173,16 @@ describe('<CelebrationCalendar />', () => {
 
     it('adds nothing for a viewer on Japan’s clock, with room only under the head script’s mark', () => {
       renderEn('Asia/Tokyo');
-      const zoneLine = screen.getByTestId('celebration-zone');
-      expect(zoneLine).toBeEmptyDOMElement();
-      expect(zoneLine).toHaveClass('viewer-other:min-h-[2lh]');
-      expect(zoneLine).not.toHaveClass('min-h-[2lh]');
+      // The note is there only for a viewer with another clock (#449 review).
+      const note = screen.getByTestId('celebration-zone-note');
+      expect(note).toHaveClass('hidden', 'viewer-other:block');
+      expect(screen.getByTestId('celebration-zone')).toBeEmptyDOMElement();
       const lead = screen.getByTestId('celebration-lead-local-ollie');
       expect(lead).toBeEmptyDOMElement();
-      expect(lead).toHaveClass('viewer-other:min-h-[2lh]');
+      expect(lead).toHaveClass('hidden', 'viewer-other:block', 'viewer-other:min-h-[2lh]');
       expect(screen.getByTestId('celebration-row-local-phone-anya')).toHaveClass(
         'hidden',
-        'viewer-other:block',
+        'max-md:viewer-other:block',
       );
       expect(screen.queryByTestId('celebration-row-local-anya')).not.toBeInTheDocument();
     });

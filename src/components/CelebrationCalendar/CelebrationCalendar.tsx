@@ -170,17 +170,18 @@ export function CelebrationCalendar({
       <h2 id={headingId} className={SECTION_HEADING}>
         {labels.heading}
       </h2>
-      {labels.zoneNote ? (
-        <p className="mt-2 text-muted text-sm" data-testid="celebration-zone-note">
+      {reserve && labels.zoneNote ? (
+        // Only for a viewer with another clock (the head script's attribute before
+        // hydration, the zone after): a viewer on Japan's clock, or without
+        // JavaScript, sees the section as before #431 (#449 review).
+        <p
+          className={cn('mt-2 text-muted text-sm', zone ? 'block' : 'hidden viewer-other:block')}
+          data-testid="celebration-zone-note"
+        >
           {labels.zoneNote}{' '}
           <span
-            // Room for two lines on a phone, only for a viewer with another clock (the
-            // head script's attribute before hydration, the zone after), and kept once
-            // filled so nothing moves.
-            className={cn(
-              'block text-accent md:inline md:min-h-0',
-              zone ? 'min-h-[2lh]' : 'viewer-other:min-h-[2lh]',
-            )}
+            // Room for two lines on a phone, kept once filled so nothing moves.
+            className="block min-h-[2lh] text-accent md:inline md:min-h-0"
             data-testid="celebration-zone"
           >
             {zone ? zoneSentence(zone, labels, locale) : null}
@@ -253,10 +254,10 @@ export function CelebrationCalendar({
                     {reserve ? (
                       <span
                         className={cn(
-                          'block text-accent text-sm',
+                          'text-accent text-sm',
                           zone
-                            ? 'min-h-[2lh] md:min-h-[1lh]'
-                            : 'viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]',
+                            ? 'block min-h-[2lh] md:min-h-[1lh]'
+                            : 'hidden viewer-other:block viewer-other:min-h-[2lh] md:viewer-other:min-h-[1lh]',
                         )}
                         data-testid={`celebration-lead-local-${entry.talentId}`}
                       >
@@ -318,24 +319,24 @@ export function CelebrationCalendar({
                           {whatLabel(entry, labels, locale)}
                         </span>
                       </span>
-                      <span className="block text-xs md:hidden">
-                        <span className="block text-muted">{rowDate(entry, labels, locale)}</span>
-                        {/* The viewer's time on its own line under the date, so the room
-                            kept for it is one line at every width. */}
-                        {reserve ? (
-                          <span
-                            className={cn(
-                              'text-accent',
-                              zone
-                                ? 'block min-h-[1lh]'
-                                : 'hidden viewer-other:block viewer-other:min-h-[1lh]',
-                            )}
-                            data-testid={`celebration-row-local-phone-${entry.talentId}`}
-                          >
-                            {rowLocal(entry)}
-                          </span>
-                        ) : null}
+                      <span className="block text-muted text-xs md:hidden">
+                        {rowDate(entry, labels, locale)}
                       </span>
+                      {/* Phone: the viewer's time on its own line under the date, so the
+                          room kept for it is one line at every width. */}
+                      {reserve ? (
+                        <span
+                          className={cn(
+                            'text-accent text-xs',
+                            zone
+                              ? 'block min-h-[1lh] md:hidden'
+                              : 'hidden max-md:viewer-other:block max-md:viewer-other:min-h-[1lh]',
+                          )}
+                          data-testid={`celebration-row-local-phone-${entry.talentId}`}
+                        >
+                          {rowLocal(entry)}
+                        </span>
+                      ) : null}
                       {zone ? (
                         <span
                           className="hidden text-accent text-xs md:block"
