@@ -101,6 +101,79 @@ test.describe('Unknown URLs', () => {
   });
 });
 
+/**
+ * An unknown id on a dynamic route (#284). These pages used to render the
+ * not-found page with a 200: they called `notFound()` under `<Suspense>`, after
+ * the response had started. A browser shows the same page either way, so only
+ * the raw status can tell.
+ *
+ * CI's dataset has talents but no songs, so every song key is unknown there.
+ * Tags are left out on purpose: an unused tag is an empty view, not a 404
+ * (`tag-view.spec.ts`).
+ */
+test.describe('Unknown ids on dynamic routes are real 404s', () => {
+  const UNKNOWN_IDS = [
+    '/en/music/songs/zz-no-such-song-hub-e2e',
+    '/ja/music/songs/zz-no-such-song-hub-e2e',
+    '/en/music/songs/zz-no-such-song-hub-e2e?sort=views',
+    '/en/talents/zz-no-such-talent',
+    '/ja/talents/zz-no-such-talent',
+    // The real id is `pekora`. Not redirected, for now.
+    '/en/talents/usada-pekora',
+    '/en/talents/zz-no-such-talent/music',
+    '/en/talents/usada-pekora/music',
+    '/en/talents/marine/with/zz-nobody',
+    '/en/talents/zz-nobody/with/marine',
+    '/en/talents/marine/with/marine',
+    '/en/branches/zz-not-a-branch',
+    '/ja/branches/zz-not-a-branch',
+  ];
+
+  for (const path of UNKNOWN_IDS) {
+    test(`${path} is a 404`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(404);
+      expect(get.headers()['content-type']).toContain('text/html');
+      expect((await request.head(path, { maxRedirects: 0 })).status()).toBe(404);
+    });
+  }
+
+  // A second request may be served from what the first one left in the cache.
+  test('stays a 404 when asked again', async ({ request }) => {
+    for (const path of [
+      '/en/talents/zz-no-such-talent',
+      '/en/music/songs/zz-no-such-song-hub-e2e',
+    ]) {
+      for (let i = 0; i < 2; i += 1) {
+        expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
+      }
+    }
+  });
+
+  for (const path of ['/en/talents/zz-no-such-talent', '/en/music/songs/zz-no-such-song-hub-e2e']) {
+    test(`${path} is a 404 for crawlers`, async ({ request }) => {
+      const headers = { 'user-agent': 'Googlebot/2.1' };
+      expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+    });
+  }
+
+  // The check must not turn a real page away.
+  for (const path of [
+    '/en/talents/pekora',
+    '/ja/talents/sora',
+    '/en/talents/pekora/music',
+    '/en/talents/pekora/with/marine',
+    '/en/branches/jp',
+    '/ja/branches/id',
+  ]) {
+    test(`${path} is still a 200`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(200);
+      expect(get.headers()['content-type']).toContain('text/html');
+    });
+  }
+});
+
 test.describe('Known URLs are not caught by the 404 rewrites', () => {
   for (const [path, type] of [
     ['/ja', 'text/html'],

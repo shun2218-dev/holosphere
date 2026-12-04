@@ -68,6 +68,8 @@ import type { Dictionary } from '@/i18n/types';
 import { SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
+import { SAMPLE_TALENT_ID } from '../sample-params';
+
 /** The same pictures as on `/talents`, by talent id. */
 const PICTURES = new Map(
   TALENT_PICTURES.map(({ talentId, videoId, crop }) => [talentId, { videoId, crop }]),
@@ -108,13 +110,16 @@ function milestoneOgPath(
   return `/api/og/milestone?${sp.toString()}`;
 }
 
-// Deliberately NO `generateStaticParams`: prerendering an oshi page per talent
-// per locale (~150 paths) made the build scale with both the roster and the
-// dataset — each path re-derives its aggregates over every stream — and the
-// accumulated prerender output is what overflowed V8's string limit on
-// Vercel's single-worker build machine. Rendered on demand instead; the
-// `use cache` reads make that first hit cheap and the result is cached on the
-// same `cacheLife` window as the dashboards.
+// Only ONE talent per locale is prerendered (see `sample-params.ts`), not every
+// talent: prerendering an oshi page per talent per locale (~150 paths) made the
+// build scale with both the roster and the dataset — each path re-derives its
+// aggregates over every stream — and the accumulated prerender output is what
+// overflowed V8's string limit on Vercel's single-worker build machine. Every
+// other talent is rendered on its first request; the `use cache` reads make that
+// cheap and the result is cached on the same `cacheLife` window as the dashboards.
+export function generateStaticParams() {
+  return [{ talentId: SAMPLE_TALENT_ID }];
+}
 
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
@@ -254,12 +259,16 @@ async function ViewsContent({
 }
 
 /**
- * Static shell + streamed content: with no `generateStaticParams`, the params
- * only exist at request time, and Cache Components requires such request-bound
- * work to live under a `<Suspense>` boundary (see the "blocking-route" build
- * error). The fallback is a minimal skeleton in the page's frame.
+ * An unknown id is checked against the cached roster before anything streams, so
+ * it gets a real 404 status (#284): once the response streams, the status is
+ * fixed at 200. The page itself streams in under `<Suspense>`, because it waits
+ * for the request (`connection()`, for "today"). The fallback is a minimal
+ * skeleton in the page's frame.
  */
-export default function TalentAnalyticsPage({ params }: PageParams) {
+export default async function TalentAnalyticsPage({ params }: PageParams) {
+  const { talentId } = await params;
+  const roster = await getTalents();
+  if (!roster.some((entry) => entry.id === talentId)) notFound();
   return (
     <Suspense
       fallback={
@@ -310,7 +319,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const t = dict.talent;
   const f = t.frame;
 
-  // An unknown id stops here, on the cached roster, before any read of its videos.
+  // The page checked the id on this cached roster before streaming (#284).
   const roster = await getTalents();
   if (!roster.some((entry) => entry.id === talentId)) notFound();
 

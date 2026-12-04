@@ -46,6 +46,8 @@ import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { fillTemplate } from '@/utils/template';
 
+import { SAMPLE_TALENT_ID } from '../../sample-params';
+
 interface PageProps {
   params: Promise<{ lang: string; talentId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -59,8 +61,12 @@ const UNKNOWN_TALENT_COLOR = '#a1a1aa';
 const talentMusicOf = (videos: readonly MusicVideo[], talentId: string): MusicVideo[] =>
   videos.filter((video) => video.participantIds.includes(talentId));
 
-// Deliberately NO `generateStaticParams` — same call as the analytics talent
-// page: rendered on demand, the `use cache` catalog read makes that cheap.
+// One talent per locale at build, like the talent page (see `sample-params.ts`):
+// every other talent is rendered on its first request, and the `use cache`
+// catalog read makes that cheap.
+export function generateStaticParams() {
+  return [{ talentId: SAMPLE_TALENT_ID }];
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, talentId: rawId } = await params;
@@ -99,8 +105,55 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * Data: the same two `use cache` reads as the catalog; the TOP 5 is derived
  * from their songs (`listSongs`) and does NOT react to the
  * facets — it is a stable fixture of the page, not a filtered list.
+ *
+ * An unknown id is checked against the cached roster before anything streams,
+ * so it gets a real 404 status (#284): once the response streams, the status is
+ * fixed at 200. That is also why the skeleton is a `<Suspense>` fallback here,
+ * not a `loading.tsx`, which would wrap the check too.
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
+  const { talentId: rawId } = await params;
+  const roster = await getTalents();
+  if (!roster.some((entry) => entry.id === talentIdOf(rawId))) notFound();
+  return (
+    <Suspense fallback={<TalentMusicSkeleton />}>
+      <TalentMusicContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+/** The segment as a talent id; one that can't be decoded matches no talent. */
+function talentIdOf(rawId: string): string | null {
+  try {
+    return decodeURIComponent(rawId);
+  } catch {
+    return null;
+  }
+}
+
+/** The page's frame while it streams in (#157). */
+function TalentMusicSkeleton() {
+  return (
+    <PageContainer gap="md">
+      <div className="flex flex-col gap-3" aria-busy="true">
+        <div className="h-4 w-24 animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+        <div className="h-9 w-64 animate-pulse rounded-full bg-white/10 motion-reduce:animate-none" />
+        <div className="h-4 w-80 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+        <div className="h-56 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none" />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+          {['a', 'b', 'c', 'd'].map((id) => (
+            <div
+              key={id}
+              className="aspect-[3/4] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      </div>
+    </PageContainer>
+  );
+}
+
+async function TalentMusicContent({ params, searchParams }: PageProps) {
   const { lang, talentId: rawId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
@@ -108,6 +161,7 @@ export default async function TalentMusicPage({ params, searchParams }: PageProp
 
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
   const talent = roster.find((entry) => entry.id === talentId);
+  // Checked before streaming. This only matters if the roster changed in between.
   if (!talent) notFound();
 
   const name = localizedTalentName(talent, locale);

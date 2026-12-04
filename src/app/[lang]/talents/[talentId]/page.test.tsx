@@ -323,3 +323,26 @@ it('shows a record from the milestones, dated in Japan time, with a share button
   expect(moments).toContain('1.9億回');
   expect(moments).toContain('aria-label="「ビビデバ / 星街すいせい(official)」の記録を共有"');
 });
+
+/** What the page itself does with an id, before anything under `<Suspense>` runs. */
+const pageFor = (talentId: string) =>
+  TalentPage({
+    params: Promise.resolve({ lang: 'en', talentId }),
+    searchParams: Promise.resolve({}),
+  });
+
+// The page itself throws, not a part of it under `<Suspense>`: only then is the
+// status a real 404 (#284).
+it.each([
+  'no-such-talent',
+  // The real id is `pekora`.
+  'usada-pekora',
+])('/en/talents/%s is not found before anything streams', async (talentId) => {
+  await expect(pageFor(talentId)).rejects.toMatchObject({
+    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+  });
+});
+
+it('checks a known id without waiting for the rest of the page', async () => {
+  await expect(pageFor('pekora')).resolves.toBeTruthy();
+});

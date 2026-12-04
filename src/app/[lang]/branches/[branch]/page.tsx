@@ -66,8 +66,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  *
  * **No-shaming:** members are listed in roster order and carry no per-talent
  * metric at all. See `buildBranchView`'s ordering note.
+ *
+ * The id is checked before the `<Suspense>` boundary, so an unknown one gets a
+ * real 404 status (#284): once the response streams, the status is fixed at 200.
  */
-export default function BranchPage({ params }: PageProps) {
+export default async function BranchPage({ params }: PageProps) {
+  const { branch } = await params;
+  if (!parseBranchParam(branch)) notFound();
   return (
     <Suspense
       fallback={
@@ -90,6 +95,7 @@ async function BranchContent({ params }: PageProps) {
   const t = dict.branch;
 
   const branch = parseBranchParam(rawBranch);
+  // Already checked by the page; this narrows the type.
   if (!branch) notFound();
 
   const [roster, streams] = await Promise.all([getTalents(), getStreams()]);
