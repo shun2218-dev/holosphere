@@ -27,24 +27,73 @@ const daily = (from: string, to: string): string[] => {
 };
 
 describe('buildSongGains', () => {
-  it('counts from the end of the day 7 days before the latest reading', () => {
-    expect(buildSongGains([input()], daily('2026-11-20', '2026-12-04'))).toEqual([
+  it('counts from the last row on or before the day 7 days before the latest reading', () => {
+    expect(
+      buildSongGains(
+        [input({ baseAt: '2026-11-27T03:00:00Z' })],
+        daily('2026-11-20', '2026-12-04'),
+      ),
+    ).toEqual([
       {
         videoId: 'v1',
         viewsGained: 100_000,
-        fromDay: '2026-11-27',
+        // The real span: 7 days, from the row's own time.
+        fromAt: '2026-11-27T03:00:00.000Z',
         toAt: '2026-12-04T03:00:00.000Z',
       },
     ]);
   });
 
   it('carries an older row forward when the sweep read the video near the start', () => {
-    // No change since 11月1日, but the sweep ran on 11月27日: the count then was the same.
+    // No change since 11月1日, but the sweep ran on 11月27日: the count then was the same,
+    // so the span starts that day, not on 11月1日.
     const rows = buildSongGains(
       [input({ baseAt: '2026-11-01T03:00:00Z', baseViews: 1_500_000 })],
       daily('2026-10-30', '2026-12-04'),
     );
-    expect(rows.map((row) => row.viewsGained)).toEqual([0]);
+    expect(rows.map((row) => [row.viewsGained, row.fromAt])).toEqual([
+      [0, '2026-11-27T00:00:00.000Z'],
+    ]);
+  });
+
+  it('counts from 0 for a video published on the start day and first read after it', () => {
+    // Published 11月27日 13:00, first row 11月28日 00:05 (after the cutoff, so not a base).
+    const rows = buildSongGains(
+      [
+        input({
+          startedAt: '2026-11-27T13:00:00Z',
+          viewCount: 90_000,
+          baseAt: null,
+          baseViews: null,
+        }),
+      ],
+      daily('2026-11-20', '2026-12-04'),
+    );
+    expect(rows).toEqual([
+      {
+        videoId: 'v1',
+        viewsGained: 90_000,
+        fromAt: '2026-11-27T13:00:00.000Z',
+        toAt: '2026-12-04T03:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('uses the row of a video published on the start day and read before its end', () => {
+    const rows = buildSongGains(
+      [
+        input({
+          startedAt: '2026-11-27T01:00:00Z',
+          viewCount: 90_000,
+          baseAt: '2026-11-27T20:00:00Z',
+          baseViews: 30_000,
+        }),
+      ],
+      [],
+    );
+    expect(rows.map((row) => [row.viewsGained, row.fromAt])).toEqual([
+      [60_000, '2026-11-27T20:00:00.000Z'],
+    ]);
   });
 
   it('has no gain when nothing read the video near the start of the 7 days', () => {

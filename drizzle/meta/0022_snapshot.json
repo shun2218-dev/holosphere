@@ -1,5 +1,5 @@
 {
-  "id": "6e3db9f2-bf17-4d93-98fd-ee64c62de4b0",
+  "id": "eebb89a1-b243-4dbb-9a79-43579efae108",
   "prevId": "5cfeeb23-e88a-48d4-9e96-812886b507dd",
   "version": "7",
   "dialect": "postgresql",
@@ -228,9 +228,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "from_day": {
-          "name": "from_day",
-          "type": "date",
+        "from_at": {
+          "name": "from_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },

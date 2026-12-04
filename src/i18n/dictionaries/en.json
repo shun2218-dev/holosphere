@@ -297,7 +297,7 @@
       "footer": {
         "catalog": "See songs from all of hololive",
         "updated": "Views updated {date}.",
-        "gain": "“Last 7 days” is the difference from the reading 7 days ago. A song with no reading then shows “—”.",
+        "gain": "“Last 7 days” is the gain since the last reading on the day 7 days ago. A song with no reading then shows “—”.",
         "milestones": "The next milestone is the next of {list} views. The line shows how far a song has come from the one before.",
         "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise.",
         "milestoneJoin": ", "
@@ -483,7 +483,7 @@
     },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
-    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. “Last 7 days” is the difference from the reading 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. The milestones are {list} views. The days are an estimate from how fast a song is growing now.",
+    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. The milestones are {list} views. The days are an estimate from how fast a song is growing now.",
     "songGrowth": {
       "gain": "+{count}",
       "window": "last 7 days",

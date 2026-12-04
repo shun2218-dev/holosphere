@@ -8,7 +8,7 @@ import {
   getTalents,
 } from '@/db/queries';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
-import { songGrowth } from '@/domain/song/song-growth';
+import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { groupSongs, type SongGroup } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
@@ -61,7 +61,7 @@ export interface TalentMusicData {
   videos: MusicVideo[];
   tabs: MusicTabs;
   /** Views each of their videos gained in its last 7 days, by id (#432); `{}` until the rollup runs. */
-  gains: Record<string, number>;
+  gains: SongGains;
 }
 
 /**

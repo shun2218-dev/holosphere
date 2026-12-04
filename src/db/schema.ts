@@ -518,10 +518,17 @@ export const musicSongs = pgTable('music_songs', {
  */
 export const musicVideoGains = pgTable('music_video_gains', {
   videoId: text('video_id').primaryKey(),
-  /** Views gained from the reading 7 days before `to_at` to `to_at`; never negative. */
+  /**
+   * Views gained from `from_at` to `to_at`; never negative. The base is the last reading on
+   * or before the UTC day 7 days before `to_at`'s day, so the span is about 6 to 7+ days.
+   */
   viewsGained: bigint('views_gained', { mode: 'number' }).notNull(),
-  /** The UTC day the gain is counted from: the end of this day, 7 days before `to_at`'s day. */
-  fromDay: date('from_day', { mode: 'string' }).notNull(),
+  /**
+   * When the base count is known for: its history row, the start of the later sweep day that
+   * confirmed it unchanged, or the publish time of a video with no reading before (base 0).
+   * The estimate divides by `to_at − from_at`, the real span, not by 7.
+   */
+  fromAt: timestamp('from_at', { withTimezone: true, mode: 'date' }).notNull(),
   /** The latest reading the gain runs to (`video_stats.fetched_at`). */
   toAt: timestamp('to_at', { withTimezone: true, mode: 'date' }).notNull(),
   /** When the analytics job last (re)computed this row ("data as of" provenance). */

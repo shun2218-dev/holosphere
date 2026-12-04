@@ -12,18 +12,33 @@ export const GAIN_WINDOW_DAYS = 7;
 export const MAX_ETA_DAYS = 365;
 
 /**
- * Whole days until a song reaches `milestone` at the rate of its last 7 days, rounded up.
- * Null with no gain to go by, no growth, past {@link MAX_ETA_DAYS}, or for a song that
- * isn't close yet: the estimate is only shown on songs near their next round number.
+ * One song's 「この7日」: the views gained, and the days that really took. The base is the
+ * last reading on or before the day 7 days ago, so the span is about 6 to 7+ days, not 7.
+ */
+export interface SongGain {
+  views: number;
+  /** `to_at − from_at`, in days (fractional). */
+  days: number;
+}
+
+/** Gains by video id. A video with none (no record 7 days ago) is missing: 「—」. */
+export type SongGains = Readonly<Record<string, SongGain>>;
+
+/**
+ * Whole days until a song reaches `milestone` at its recent rate (views gained over the days
+ * they really took), rounded up. Null with no gain to go by, no growth, past
+ * {@link MAX_ETA_DAYS}, or for a song that isn't close yet: the estimate is only shown on
+ * songs near their next round number.
  */
 export function milestoneEtaDays(
   milestone: NextViewMilestone | null,
-  gain: number | null | undefined,
+  gain: SongGain | null | undefined,
 ): number | null {
-  if (milestone === null || !milestone.near) return null;
-  if (gain === null || gain === undefined || !Number.isFinite(gain) || gain <= 0) return null;
-  const days = Math.ceil(milestone.remaining / (gain / GAIN_WINDOW_DAYS));
-  return days <= MAX_ETA_DAYS ? Math.max(1, days) : null;
+  if (milestone === null || !milestone.near || !gain) return null;
+  const { views, days } = gain;
+  if (!Number.isFinite(views) || views <= 0 || !Number.isFinite(days) || days <= 0) return null;
+  const eta = Math.ceil(milestone.remaining / (views / days));
+  return eta <= MAX_ETA_DAYS ? Math.max(1, eta) : null;
 }
 
 /** A song's gain, next round number and estimate, as one. */
@@ -34,12 +49,13 @@ export interface SongGrowth {
   etaDays: number | null;
 }
 
-export function songGrowth(
-  views: number | null,
-  gains: Readonly<Record<string, number>>,
-  videoId: string,
-): SongGrowth {
+/** The views a song gained, or null without a record (`Object.hasOwn`: never a prototype key). */
+export function gainOf(gains: SongGains, videoId: string): number | null {
+  return Object.hasOwn(gains, videoId) ? gains[videoId].views : null;
+}
+
+export function songGrowth(views: number | null, gains: SongGains, videoId: string): SongGrowth {
   const milestone = nextViewMilestone(views);
   const gain = Object.hasOwn(gains, videoId) ? gains[videoId] : null;
-  return { gain, milestone, etaDays: milestoneEtaDays(milestone, gain) };
+  return { gain: gain?.views ?? null, milestone, etaDays: milestoneEtaDays(milestone, gain) };
 }

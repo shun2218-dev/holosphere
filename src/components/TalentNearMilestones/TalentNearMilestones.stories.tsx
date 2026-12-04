@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
+import type { SongGains } from '@/domain/song/song-growth';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -10,6 +11,10 @@ import ja from '@/i18n/dictionaries/ja.json';
 import { TalentNearMilestones } from './TalentNearMilestones';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
+
+/** Gains by id, each over a whole 7 days. */
+const weekly = (views: Record<string, number>): SongGains =>
+  Object.fromEntries(Object.entries(views).map(([id, gained]) => [id, { views: gained, days: 7 }]));
 
 const video = (id: string, title: string, viewCount: number | null) => ({
   id,
@@ -34,7 +39,7 @@ const meta = {
       video('DeAD2b1x3tQ', '月に向かって撃て', 4_884_000),
     ],
     // 7万, 3.1万 and 2.2万 a week.
-    gains: { VPhLXeU25KA: 70_000, di9NZ6ja_mE: 31_000, DeAD2b1x3tQ: 22_000 },
+    gains: weekly({ VPhLXeU25KA: 70_000, di9NZ6ja_mE: 31_000, DeAD2b1x3tQ: 22_000 }),
     locale: 'ja',
     labels: labels(ja),
   },
@@ -80,7 +85,7 @@ export const NoGainsYet: Story = {
 export const EdgeCases: Story = {
   args: {
     videos: [video('slow', 'とても長い曲名'.repeat(8), 4_960_000), video('hidden', '非公開', null)],
-    gains: { slow: 100 },
+    gains: weekly({ slow: 100 }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -188,7 +188,8 @@ describe('buildSongList', () => {
       video('none', '2025-05-01', { viewCount: 10 }),
       video('tie', '2024-01-01', { viewCount: 800 }),
     ];
-    const gains = { a: 300, b: 300, zero: 0, tie: 50 };
+    const g = (views: number) => ({ views, days: 7 });
+    const gains = { a: g(300), b: g(300), zero: g(0), tie: g(50) };
     expect(ids(buildSongList(songs, { sort: 'gain' }, [], NONE, gains).items)).toEqual([
       // Equal gains go by views.
       'b',

@@ -1,6 +1,6 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
-import { songGrowth } from '@/domain/song/song-growth';
+import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import type { HighlightVideo } from '@/domain/talent/music-highlights';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -19,7 +19,7 @@ export interface TalentSongsProps {
    */
   columns: 'three' | 'four';
   /** Views each video gained in its last 7 days, by id (#432). A missing one shows 「—」. */
-  gains: Readonly<Record<string, number>>;
+  gains: SongGains;
   locale: Locale;
   labels: {
     growth: Dictionary['talent']['songGrowth'];

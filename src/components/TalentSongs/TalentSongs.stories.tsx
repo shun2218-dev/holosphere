@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
+import type { SongGains } from '@/domain/song/song-growth';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -10,6 +11,10 @@ import ja from '@/i18n/dictionaries/ja.json';
 import { TalentSongs } from './TalentSongs';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
+
+/** Gains by id, each over a whole 7 days. */
+const weekly = (views: Record<string, number>): SongGains =>
+  Object.fromEntries(Object.entries(views).map(([id, gained]) => [id, { views: gained, days: 7 }]));
 
 const video = (id: string, title: string, viewCount: number | null = 12_704_000) => ({
   id,
@@ -40,7 +45,7 @@ const meta = {
       video('8ZP5eqm4JqM', 'フォニイ / 星街すいせい(Cover)', 67_308_000),
       video('XZvQ8YB01UM', 'Stellar Stellar / 星街すいせい(official)', 57_184_000),
     ],
-    gains: { lGQDHKzLznE: 410_000, '8ZP5eqm4JqM': 52_000, XZvQ8YB01UM: 38_000 },
+    gains: weekly({ lGQDHKzLznE: 410_000, '8ZP5eqm4JqM': 52_000, XZvQ8YB01UM: 38_000 }),
   },
   decorators: [
     (Story) => (
@@ -83,7 +88,12 @@ export const Originals: Story = {
       video('M1GYqy0tHV0', '星をみる少女', 1_657_000),
       video('di9NZ6ja_mE', 'Going My Way / AZKi × 星街すいせい', 1_002_000),
     ],
-    gains: { '2Z6f4XNNOls': 61_000, kPqmld3_lSs: 12_000, M1GYqy0tHV0: 0, di9NZ6ja_mE: 4_100 },
+    gains: weekly({
+      '2Z6f4XNNOls': 61_000,
+      kPqmld3_lSs: 12_000,
+      M1GYqy0tHV0: 0,
+      di9NZ6ja_mE: 4_100,
+    }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -119,7 +129,7 @@ export const EdgeCases: Story = {
       video('past', '2億回を超えた歌', 205_000_000),
       video('8ZP5eqm4JqM', '強風オールバック (Cover)', 99_999),
     ],
-    gains: { missing: 1_000, past: 0 },
+    gains: weekly({ missing: 1_000, past: 0 }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

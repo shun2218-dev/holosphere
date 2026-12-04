@@ -862,12 +862,22 @@ describe('getTalentSongGains', () => {
     });
   }
 
-  it('maps the rollup to a record by video id, refreshed with the analytics', async () => {
+  it('maps the rollup to a record by video id, with the days each gain really took', async () => {
+    const to = new Date('2026-12-04T03:00:00Z');
     serveGains([
-      { videoId: 'bibi', viewsGained: 1_234_567 },
-      { videoId: 'zombie', viewsGained: 0 },
+      // The base read at 15:00 on the day 7 days before: 6.5 days.
+      {
+        videoId: 'bibi',
+        viewsGained: 1_234_567,
+        fromAt: new Date('2026-11-27T15:00:00Z'),
+        toAt: to,
+      },
+      { videoId: 'zombie', viewsGained: 0, fromAt: new Date('2026-11-27T03:00:00Z'), toAt: to },
     ]);
-    expect(await getTalentSongGains('suisei')).toEqual({ bibi: 1_234_567, zombie: 0 });
+    expect(await getTalentSongGains('suisei')).toEqual({
+      bibi: { views: 1_234_567, days: 6.5 },
+      zombie: { views: 0, days: 7 },
+    });
     expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'music', 'talent:suisei');
     expect(cache.cacheLife).toHaveBeenCalledWith('hours');
   });

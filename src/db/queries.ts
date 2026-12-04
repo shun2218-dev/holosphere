@@ -17,6 +17,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
+import type { SongGains } from '@/domain/song/song-growth';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
@@ -662,10 +663,12 @@ export async function getSongCatalog(): Promise<SongCatalogEntry[]> {
  * for. A video it has none for (no record 7 days ago) is missing, and shows 「—」. Empty until the
  * job first runs after the migration, so the pages show 「—」 and no estimates rather than fail.
  *
- * A plain record, so it crosses the cache and the RSC boundary as is. Tagged
- * {@link ANALYTICS_TAG} so the job's revalidation ping refreshes it with the other rollups.
+ * Each gain comes with the days it really spans (`to_at − from_at`, about 6 to 7+), so the
+ * estimate divides by those, not by 7. A plain record, so it crosses the cache and the RSC
+ * boundary as is. Tagged {@link ANALYTICS_TAG} so the job's revalidation ping refreshes it with
+ * the other rollups.
  */
-export async function getTalentSongGains(talentId: string): Promise<Record<string, number>> {
+export async function getTalentSongGains(talentId: string): Promise<SongGains> {
   'use cache';
   cacheLife('hours');
   cacheTag(ANALYTICS_TAG, MUSIC_TAG, talentTag(talentId));
@@ -675,11 +678,24 @@ export async function getTalentSongGains(talentId: string): Promise<Record<strin
     .from(streamParticipants)
     .where(eq(streamParticipants.talentId, talentId));
   const rows = await db
-    .select({ videoId: musicVideoGains.videoId, viewsGained: musicVideoGains.viewsGained })
+    .select({
+      videoId: musicVideoGains.videoId,
+      viewsGained: musicVideoGains.viewsGained,
+      fromAt: musicVideoGains.fromAt,
+      toAt: musicVideoGains.toAt,
+    })
     .from(musicVideoGains)
     .innerJoin(streams, eq(streams.id, musicVideoGains.videoId))
     .where(or(eq(streams.hostId, talentId), inArray(streams.id, tookPart)));
-  return Object.fromEntries(rows.map((row) => [row.videoId, row.viewsGained]));
+  return Object.fromEntries(
+    rows.map((row) => [
+      row.videoId,
+      {
+        views: row.viewsGained,
+        days: (row.toAt.getTime() - row.fromAt.getTime()) / 86_400_000,
+      },
+    ]),
+  );
 }
 
 /** A talent's songs and pictures. When their counts were read is in the page's summary. */

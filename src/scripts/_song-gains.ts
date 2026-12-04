@@ -12,8 +12,13 @@
  * start and the gain is unknown: no row, and the page shows 「—」. The same rule as the weekly bars
  * (`weekly-views.ts`), so the two never disagree about which days have a record.
  *
+ * The base is the last reading on or before that day, so the span is not exactly 7 days (a
+ * reading late on the day: about 6 and a bit). Each row keeps when its base is from (`fromAt`),
+ * and the estimate divides by the real span.
+ *
  * A video published inside the 7 days gained every view it has in them, so its count 7 days ago
- * is 0. A video whose latest reading is more than {@link STALE_DAYS} days older than the latest
+ * is 0; so does one published on the start day itself and not read before its end. A video whose
+ * latest reading is more than {@link STALE_DAYS} days older than the latest
  * sweep is no longer being read (removed, made private): its 7 days are not this week's, so it is
  * left out.
  *
@@ -45,8 +50,12 @@ export interface SongGainRow {
   videoId: string;
   /** Never negative: a count that fell (a correction) gained 0. */
   viewsGained: number;
-  /** `YYYY-MM-DD`: the gain counts from the end of this UTC day. */
-  fromDay: string;
+  /**
+   * ISO-8601: when the base count is known for, so `toAt − fromAt` is the real span (about
+   * 6 to 7+ days, not exactly 7). The base row's time; the start of a later sweep day that
+   * found the count unchanged; or the publish time of a video counted from 0.
+   */
+  fromAt: string;
   /** ISO-8601: the reading it runs to. */
   toAt: string;
 }
@@ -54,7 +63,6 @@ export interface SongGainRow {
 const MS_PER_DAY = 86_400_000;
 
 const dayNumber = (iso: string): number => Math.floor(Date.parse(iso) / MS_PER_DAY);
-const dayString = (n: number): string => new Date(n * MS_PER_DAY).toISOString().slice(0, 10);
 
 /**
  * The gain of each video it can be told for. `sweepDays` are the UTC days (`YYYY-MM-DD`) the
@@ -88,10 +96,13 @@ export function buildSongGains(
     const baseDay = endDay - GAIN_WINDOW_DAYS;
 
     let base: number | null = null;
+    let fromMs = Number.NaN;
     const publishedMs = Date.parse(input.startedAt);
-    if (Number.isFinite(publishedMs) && dayNumber(input.startedAt) > baseDay) {
+    const publishedDay = Number.isFinite(publishedMs) ? dayNumber(input.startedAt) : null;
+    if (publishedDay !== null && publishedDay > baseDay) {
       // Published inside the 7 days: every view it has came in them.
       base = 0;
+      fromMs = publishedMs;
     } else if (input.baseAt !== null && input.baseViews !== null) {
       const baseMs = Date.parse(input.baseAt);
       if (!Number.isFinite(baseMs)) continue;
@@ -99,14 +110,23 @@ export function buildSongGains(
       if (rowDay > baseDay) continue; // Not a reading from before the window.
       // The day the carried count was last confirmed: its own row, or a later sweep.
       const confirmed = Math.max(rowDay, sweepIn(rowDay, baseDay) ?? rowDay);
-      if (baseDay - confirmed <= STALE_DAYS) base = input.baseViews;
+      if (baseDay - confirmed <= STALE_DAYS) {
+        base = input.baseViews;
+        // A later sweep saw the same count sometime that day: count from its start.
+        fromMs = confirmed === rowDay ? baseMs : confirmed * MS_PER_DAY;
+      }
+    } else if (publishedDay === baseDay && input.baseAt === null) {
+      // Published on the day the window starts from, and not read before its end: it had
+      // no views before it was published, so it counts from 0 like a video inside the 7 days.
+      base = 0;
+      fromMs = publishedMs;
     }
-    if (base === null) continue;
+    if (base === null || !Number.isFinite(fromMs) || fromMs >= toMs) continue;
 
     rows.push({
       videoId: input.videoId,
       viewsGained: Math.max(0, input.viewCount - base),
-      fromDay: dayString(baseDay),
+      fromAt: new Date(fromMs).toISOString(),
       toAt: new Date(toMs).toISOString(),
     });
   }

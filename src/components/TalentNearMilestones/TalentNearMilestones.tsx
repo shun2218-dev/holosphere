@@ -1,5 +1,5 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { songGrowth } from '@/domain/song/song-growth';
+import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import type { HighlightVideo } from '@/domain/talent/music-highlights';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -10,7 +10,7 @@ export interface TalentNearMilestonesProps {
   /** Songs close to their next round number, closest first (`buildMusicHighlights().near`). */
   videos: readonly HighlightVideo[];
   /** Views each video gained in its last 7 days, by id (#432), for the estimate. */
-  gains: Readonly<Record<string, number>>;
+  gains: SongGains;
   locale: Locale;
   labels: {
     growth: Dictionary['talent']['songGrowth'];

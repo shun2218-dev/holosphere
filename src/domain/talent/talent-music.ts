@@ -15,6 +15,7 @@
  */
 
 import { first, type RawSearchParams } from '../search-params';
+import { gainOf, type SongGains } from '../song/song-growth';
 import type { StreamKind, Talent } from '../types';
 import {
   buildFacetCounts,
@@ -266,10 +267,10 @@ const byViews = (a: MusicVideo, b: MusicVideo): number => {
  * ago) goes after every song with one, a 0 included; ties go by {@link byViews}.
  */
 const byGain =
-  (gains: Readonly<Record<string, number>>) =>
+  (gains: SongGains) =>
   (a: MusicVideo, b: MusicVideo): number => {
-    const ga = Object.hasOwn(gains, a.id) ? gains[a.id] : null;
-    const gb = Object.hasOwn(gains, b.id) ? gains[b.id] : null;
+    const ga = gainOf(gains, a.id);
+    const gb = gainOf(gains, b.id);
     if (ga === null || gb === null) {
       if (ga !== gb) return ga === null ? 1 : -1;
       return byViews(a, b);
@@ -287,7 +288,7 @@ export function buildSongList(
   state: TalentMusicState,
   roster: readonly Talent[],
   songVideoIds: ReadonlySet<string>,
-  gains: Readonly<Record<string, number>> = {},
+  gains: SongGains = {},
 ): SongList {
   const filter = inTab(state);
   const items = filterMusicItems(videos, filter, roster, songVideoIds).sort(

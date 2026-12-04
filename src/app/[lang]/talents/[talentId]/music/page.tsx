@@ -401,7 +401,12 @@ async function TalentSongListSection({
       chipsLabel={l.filtersAria}
       sort={{
         label: l.sort,
-        options: (['new', 'views', 'gain'] as const).map((id) => ({
+        // Before the nightly rollup has any gain of theirs, 「この7日で伸びた順」 would only
+        // repeat the views order: not offered (an open `?sort=gain` still shows as chosen).
+        options: (Object.keys(data.gains).length > 0 || sort === 'gain'
+          ? (['new', 'views', 'gain'] as const)
+          : (['new', 'views'] as const)
+        ).map((id) => ({
           id,
           label: l.sorts[id],
           href: href({ ...state, sort: id }),

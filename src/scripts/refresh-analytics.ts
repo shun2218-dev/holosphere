@@ -1421,7 +1421,7 @@ async function main(): Promise<void> {
               chunk.map((row) => ({
                 videoId: row.videoId,
                 viewsGained: row.viewsGained,
-                fromDay: row.fromDay,
+                fromAt: new Date(row.fromAt),
                 toAt: new Date(row.toAt),
               })),
             );
