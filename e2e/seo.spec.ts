@@ -112,7 +112,11 @@ test.describe('Each page’s head (#440)', () => {
     const image = await request.get(new URL(head.og['og:image']).pathname);
     expect(image.status()).toBe(200);
     expect(image.headers()['content-type']).toContain('image/png');
-    expect(head.og['og:image:alt']).toContain('ホロライブ');
+    // The alt describes the card itself, in the page's language (#439).
+    expect(head.og['og:image:alt']).toContain('タレントの歌と数字を');
+    expect(head.og['og:image:alt']).toContain('非公式');
+    // Social sites cache the card for a day, not for good: a new card still shows.
+    expect(image.headers()['cache-control']).toContain('s-maxage=86400');
   });
 
   test('the talent page describes the person the header shows', async ({ page, request }) => {

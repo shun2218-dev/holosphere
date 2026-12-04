@@ -1,4 +1,5 @@
 import type { Locale } from '@/i18n/config';
+import { rootCardAlt } from '@/og/root-card-copy';
 
 /**
  * The site's default share card, in one place. Pages that have no card of their own
@@ -15,12 +16,17 @@ import type { Locale } from '@/i18n/config';
  */
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 } as const;
 
-/** The `openGraph.images` entry for the default card. Relative: `metadataBase` resolves it. */
-export function defaultOgImage(locale: Locale, alt: string) {
+/**
+ * The `openGraph.images` entry for the default card. Relative: `metadataBase`
+ * resolves it. The `alt` describes the card, in `locale` (`src/og/root-card-copy.ts`).
+ */
+export function defaultOgImage(locale: Locale) {
+  const alt = rootCardAlt(locale);
   return { url: `/${locale}/opengraph-image`, ...SHARE_CARD_SIZE, type: 'image/png', alt };
 }
 
 /** The `twitter.images` entry for the default card. */
-export function defaultTwitterImage(locale: Locale, alt: string) {
+export function defaultTwitterImage(locale: Locale) {
+  const alt = rootCardAlt(locale);
   return { url: `/${locale}/twitter-image`, ...SHARE_CARD_SIZE, type: 'image/png', alt };
 }

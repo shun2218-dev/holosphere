@@ -155,7 +155,6 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
       affiliation: affiliationLabel(talent.generation, locale),
     }),
     image: ogImage ? { url: ogImage, alt: fullTitle(talent.name) } : undefined,
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

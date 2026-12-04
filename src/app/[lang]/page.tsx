@@ -33,7 +33,6 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     title: dict.meta.rootTitle,
     absoluteTitle: true,
     description: dict.meta.rootDescription,
-    defaultImageAlt: dict.meta.rootTitle,
   });
 }
 

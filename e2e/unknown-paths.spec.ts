@@ -53,11 +53,21 @@ test.describe('Brand files', () => {
     });
   }
 
+  // The card URLs carry no version: a CDN may keep a card a day, not for good.
+  for (const path of ['/ja/opengraph-image', '/en/twitter-image']) {
+    test(`${path} says how long it may be cached`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.headers()['cache-control']).toBe(
+        'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800',
+      );
+    });
+  }
+
   // A page without metadata of its own still names the card, in its language.
   test('the not-found page names the default card with a Japanese alt', async ({ request }) => {
     const html = await (await request.get('/ja/missing', { maxRedirects: 0 })).text();
     expect(html).toMatch(/<meta property="og:image" content="[^"]*\/ja\/opengraph-image"/);
-    expect(html).toMatch(/<meta property="og:image:alt" content="[^"]*ホロライブ/);
+    expect(html).toMatch(/<meta property="og:image:alt" content="[^"]*タレントの歌と数字を/);
   });
 
   for (const path of ['/ja/icon', '/ja/apple-icon']) {
@@ -214,8 +224,6 @@ test.describe('Known URLs are not caught by the 404 rewrites', () => {
     ['/ja', 'text/html'],
     ['/ja/tags', 'text/html'],
     ['/en/branches/jp', 'text/html'],
-    ['/ja/icon', 'image/png'],
-    ['/ja/apple-icon', 'image/png'],
     ['/sitemap.xml', 'application/xml'],
     ['/robots.txt', 'text/plain'],
     ['/api/og/song?title=Test&videos=1', 'image/png'],

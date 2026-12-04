@@ -91,11 +91,11 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
       siteName: SITE_NAME,
       locale: ogLocale,
       alternateLocale,
-      images: [defaultOgImage(lang, dict.meta.rootTitle)],
+      images: [defaultOgImage(lang)],
     },
     twitter: {
       card: 'summary_large_image',
-      images: [defaultTwitterImage(lang, dict.meta.rootTitle)],
+      images: [defaultTwitterImage(lang)],
     },
   };
 }

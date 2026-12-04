@@ -118,7 +118,9 @@ export const config = {
   // proxy. (See proxy.md "Negative matching".) Note this deliberately still
   // matches `/storybook/**` and the `public/storybook/**` assets it serves, so the
   // Basic Auth gate above covers them — do not add `storybook` to the exclusions.
+  // The two root icons (#439) are matched exactly (`[.]`, `$`), so `/iconXsvg` or
+  // `/apple-icon.png-old` still get the locale redirect (`proxy.test.ts`).
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|sitemap.xml|robots.txt|llms.txt).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|icon[.]svg$|apple-icon[.]png$|sitemap.xml|robots.txt|llms.txt).*)',
   ],
 };

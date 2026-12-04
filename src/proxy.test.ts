@@ -1,7 +1,8 @@
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { proxy } from './proxy';
+import { config, proxy } from './proxy';
 
 const USER = 'designer';
 const PASS = 'sb-secret';
@@ -123,5 +124,25 @@ describe('two talents’ page, /{lang}/talents/{a}/with/{b} (#400)', () => {
     expect(proxy(request('/ja/talents/miko/with/hoshimachi-suisei'))).toBeUndefined();
     expect(proxy(request('/ja/talents/hoshimachi-suisei/with/miko'))).toBeUndefined();
     expect(proxy(request('/en/talents/pekora/with/marine?host=pekora&page=2'))).toBeUndefined();
+  });
+});
+
+describe('proxy — matcher', () => {
+  const runs = (url: string) => unstable_doesMiddlewareMatch({ config, url });
+
+  it('skips the root brand files (#439)', () => {
+    for (const url of ['/favicon.ico', '/icon.svg', '/apple-icon.png', '/icon.svg?icon.abc.svg']) {
+      expect(runs(url)).toBe(false);
+    }
+  });
+
+  it('still runs on paths that only look like them, so they get the locale redirect', () => {
+    for (const url of ['/iconXsvg', '/icon.svgz', '/apple-icon.png-old', '/apple-iconXpng']) {
+      expect(runs(url)).toBe(true);
+    }
+  });
+
+  it('still runs on the pages', () => {
+    for (const url of ['/', '/ja', '/ja/talents', '/xx']) expect(runs(url)).toBe(true);
   });
 });

@@ -11,6 +11,9 @@ import {
 import type { Locale } from '@/i18n/config';
 
 import { CARD_FONT_FAMILY, loadCardFonts } from './card-fonts';
+import { ROOT_CARD_COPY } from './root-card-copy';
+
+export { ROOT_CARD_COPY } from './root-card-copy';
 
 /**
  * The site's default share card (1200×630), drawn by `next/og` (Satori → PNG) for
@@ -35,23 +38,6 @@ export const ROOT_OG_SIZE = { width: 1200, height: 630 } as const;
 const INK = '#e8eefc';
 const SUB = '#c3cfe8';
 const FOOT = '#9fb0d0';
-
-/** The card's words. Not in the dictionaries: they are part of the picture. */
-export const ROOT_CARD_COPY: Record<
-  Locale,
-  { headline: [string, string]; sub: string; foot: string }
-> = {
-  ja: {
-    headline: ['タレントの歌と数字を、', 'ひとつの場所で。'],
-    sub: '楽曲・再生数の伸び・コラボ・記念日',
-    foot: 'ファンが作る非公式のサイト',
-  },
-  en: {
-    headline: ['Talents’ songs and stats,', 'all in one place.'],
-    sub: 'Songs · View growth · Collabs · Anniversaries',
-    foot: 'An unofficial site made by fans',
-  },
-};
 
 const HOST = 'holosphere';
 
@@ -181,10 +167,19 @@ export function allRootCardText(): string {
   return (Object.keys(ROOT_CARD_COPY) as Locale[]).map(rootCardText).join(' ');
 }
 
+/**
+ * How long the card may be cached. The URLs carry no version, so a CDN keeps it a
+ * day and may serve it a week while it fetches a new one; browsers always ask
+ * again. A changed card therefore shows within a day, not never.
+ */
+export const ROOT_CARD_CACHE_CONTROL =
+  'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800';
+
 /** Render the default share card for `locale`; used by the OG and Twitter image routes. */
 export async function renderRootOgImage(locale: Locale): Promise<ImageResponse> {
   return new ImageResponse(<RootCard locale={locale} />, {
     ...ROOT_OG_SIZE,
     fonts: await loadCardFonts(),
+    headers: { 'cache-control': ROOT_CARD_CACHE_CONTROL },
   });
 }
