@@ -8,7 +8,7 @@ import {
   isSmallPair,
   mainVideo,
   mirrorPairSummary,
-  mostWatchedVideo,
+  mostWatchedRow,
   PAIR_PAGE_SIZE,
   type PairSort,
   type PairStreamFact,
@@ -390,7 +390,7 @@ describe('the sessions (#430)', () => {
         ]);
       expect(rows(swapped), sort).toEqual(rows(pair));
     }
-    expect(mostWatchedVideo(sessions, swapped)).toEqual(mostWatchedVideo(sessions, pair));
+    expect(mostWatchedRow(sessions, swapped)).toEqual(mostWatchedRow(sessions, pair));
   });
 
   it('pages by 30 sessions and clamps the page', () => {
@@ -402,13 +402,52 @@ describe('the sessions (#430)', () => {
     expect(last.rows.map((r) => r.video.id)).toEqual(['v60', 'v61', 'v62', 'v63', 'v64']);
   });
 
+  describe('a session across New Year (#448)', () => {
+    // Suisei starts at 23:55 on 31 December in Japan; Miko's view of the same stream
+    // starts at 00:05 on 1 January. A short video of both at 23:58 is another session.
+    const crossing = [
+      video('nye-suisei', 'suisei', '2025-12-31T14:55:00Z', 10),
+      video('nye-miko', 'miko', '2025-12-31T15:05:00Z', 20),
+    ];
+    const between = [video('between', 'miko', '2025-12-31T14:58:00Z', 30)];
+    const later = [video('later', 'suisei', '2026-02-01T12:00:00Z', 40)];
+    const year = [crossing, between, later];
+
+    it("dates the row by the session's start, but links Miko's video", () => {
+      const row = sessionRow(crossing, pair);
+      expect(row.video.id).toBe('nye-miko');
+      expect(row.startedAt).toBe('2025-12-31T14:55:00Z');
+    });
+
+    it('sorts it by when it started, so 「古い順」 begins with the first collab', () => {
+      const oldest = selectPairPage(year, pair, { host: null, sort: 'oldest', page: 1 });
+      expect(oldest.rows.map((r) => r.video.id)).toEqual(['nye-miko', 'between', 'later']);
+      expect(firstSessionRow(year, pair)).toEqual(oldest.rows[0]);
+      const newest = selectPairPage(year, pair, { host: null, sort: 'newest', page: 1 });
+      expect(newest.rows.map((r) => r.video.id)).toEqual(['later', 'between', 'nye-miko']);
+    });
+
+    it('counts it in the year it started, with the period from there', () => {
+      const summary = summaryOf(
+        [
+          { ...video('nye-suisei', 'suisei', '2025-12-31T14:55:00Z'), tags: [] },
+          { ...video('nye-miko', 'miko', '2025-12-31T15:05:00Z'), tags: [] },
+        ],
+        pair,
+      );
+      expect(summary.total).toBe(1);
+      expect(summary.years).toEqual([{ year: 2025, count: 1 }]);
+      expect(summary.firstAt).toBe('2025-12-31T14:55:00Z');
+    });
+  });
+
   it('finds the first session and the most watched video', () => {
     expect(firstSessionRow(sessions, pair)?.video.id).toBe('o-only');
     expect(firstSessionRow([], pair)).toBeNull();
     // The row's own video, as the list shows it: both-s has 900 views, but the row
     // is Miko's video, so the most watched is Suisei's other session (#448).
-    expect(mostWatchedVideo(sessions, pair)?.id).toBe('s-only');
-    expect(mostWatchedVideo([others], pair)).toBeNull();
+    expect(mostWatchedRow(sessions, pair)?.video.id).toBe('s-only');
+    expect(mostWatchedRow([others], pair)).toBeNull();
   });
 
   it('picks the most watched as the first row of the views order, ties too (#448)', () => {
@@ -421,7 +460,7 @@ describe('the sessions (#430)', () => {
       ],
     ];
     const first = selectPairPage(tied, pair, { host: null, sort: 'views', page: 1 }).rows[0];
-    expect(mostWatchedVideo(tied, pair)).toBe(first.video);
+    expect(mostWatchedRow(tied, pair)).toEqual(first);
     expect(first.video.id).toBe('new');
   });
 

@@ -14,6 +14,7 @@ import {
   type PairVideo,
   type PairYear,
   sessionHosts,
+  sessionStart,
   type TalentPair,
 } from './talent-pair';
 
@@ -51,7 +52,7 @@ export function buildPairData(facts: readonly PairStreamFact[], pair: TalentPair
   const sessions = grouped.map((session) => session.map(toVideo));
 
   // The period, like the years and the first collab, is the sessions': each from its
-  // first video, Shorts left out (#448).
+  // start (`sessionStart`), Shorts left out (#448).
   const byHost: Record<PairHost, number> = { first: 0, second: 0, others: 0 };
   const perYear = new Map<number, number>();
   let firstAt: string | null = null;
@@ -60,17 +61,18 @@ export function buildPairData(facts: readonly PairStreamFact[], pair: TalentPair
   let lastMs = Number.NEGATIVE_INFINITY;
   for (const session of sessions) {
     for (const host of sessionHosts(session, pair)) byHost[host] += 1;
-    const ms = Date.parse(session[0].startedAt);
+    const start = sessionStart(session);
+    const ms = Date.parse(start);
     if (Number.isNaN(ms)) continue;
     const year = japanYearOf(ms);
     perYear.set(year, (perYear.get(year) ?? 0) + 1);
     if (ms < firstMs) {
       firstMs = ms;
-      firstAt = session[0].startedAt;
+      firstAt = start;
     }
     if (ms > lastMs) {
       lastMs = ms;
-      lastAt = session[0].startedAt;
+      lastAt = start;
     }
   }
   const years: PairYear[] = [];

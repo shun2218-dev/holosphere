@@ -69,7 +69,8 @@ const ring = (color: string, width: number): CSSProperties => ({
 const labelSide = (p: EgoPartner): 'above' | 'below' => (p.y < EGO_CENTRE ? 'above' : 'below');
 
 const LABEL_PLACE = {
-  above: 'bottom-full mb-0.5 sm:mb-1.5',
+  // On sm and up, the count's 44px link below the pill already leaves the gap.
+  above: 'bottom-full mb-0.5 sm:mb-0',
   below: 'top-full mt-0.5 sm:mt-1.5',
 } as const;
 
@@ -267,15 +268,19 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                     >
                       {p.name}
                     </Link>
-                    {/* The two's page (HPL-pc). A phone's map has no counts: the list has. */}
+                    {/* The two's page (HPL-pc). A phone's map has no counts: the list has.
+                        Its 44px to tap is in the layout, so it never reaches over the
+                        name's link (#448); the pill is drawn inside it. */}
                     <Link
                       href={talentPairPath(locale, centre.id, p.id)}
                       aria-label={pairLabel(p, p.sessions)}
                       data-testid={`collab-ego-pair-${p.id}`}
-                      className="relative hidden items-center gap-0.5 whitespace-nowrap rounded-full bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 after:absolute after:-inset-x-1 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] hover:bg-ink hover:text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus group-hover:bg-ink group-hover:text-on-accent sm:inline-flex"
+                      className="hidden min-h-11 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:inline-flex"
                     >
-                      {count(p.sessions)}
-                      <span aria-hidden="true">›</span>
+                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
+                        {count(p.sessions)}
+                        <span aria-hidden="true">›</span>
+                      </span>
                     </Link>
                   </span>
                 </div>

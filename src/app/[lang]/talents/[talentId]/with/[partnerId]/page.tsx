@@ -11,7 +11,7 @@ import {
   canonicalPair,
   firstSessionRow,
   isSmallPair,
-  mostWatchedVideo,
+  mostWatchedRow,
   PAIR_SHORTS_PREVIEW,
   type TalentPair as Pair,
   parsePairSearchParams,
@@ -162,7 +162,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   const sort = small ? 'newest' : asked.sort;
   const list = selectPairPage(data.sessions, pair, { host, sort, page: asked.page });
   const firstCollab = firstSessionRow(data.sessions, pair);
-  const mostWatched = small ? null : mostWatchedVideo(data.sessions, pair);
+  const mostWatched = small ? null : mostWatchedRow(data.sessions, pair);
   const shorts = asked.allShorts ? data.shorts : data.shorts.slice(0, PAIR_SHORTS_PREVIEW);
 
   // Both colours make the gradient. If one can't be used, the page has the first
@@ -174,7 +174,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   const shown = [
     ...list.rows.flatMap((row) => [row.video, ...row.others]),
     ...(firstCollab ? [firstCollab.video] : []),
-    ...(mostWatched ? [mostWatched] : []),
+    ...(mostWatched ? [mostWatched.video] : []),
   ];
   const hostIds = new Set(shown.map((video) => video.hostId));
   const people: Record<string, TalentPairPerson> = {};

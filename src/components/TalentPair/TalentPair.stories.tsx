@@ -8,7 +8,7 @@ import { buildPairData } from '@/domain/talent/pair-summary';
 import {
   firstSessionRow,
   isSmallPair,
-  mostWatchedVideo,
+  mostWatchedRow,
   PAIR_SHORTS_PREVIEW,
   type PairHost,
   type TalentPair as PairOfTalents,
@@ -247,7 +247,7 @@ function view(
     totalPages: list.totalPages,
     rows: list.rows,
     firstCollab: firstSessionRow(data.sessions, pair),
-    mostWatched: small ? null : mostWatchedVideo(data.sessions, pair),
+    mostWatched: small ? null : mostWatchedRow(data.sessions, pair),
     shorts: query.allShorts ? data.shorts : data.shorts.slice(0, PAIR_SHORTS_PREVIEW),
     allShorts: !!query.allShorts && data.shorts.length > PAIR_SHORTS_PREVIEW,
   };
@@ -460,6 +460,19 @@ export const AllShorts: Story = {
     await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko#pair-shorts',
+    );
+    // Sorting, filtering and paging keep the strip open (#448).
+    await expect(canvas.getByTestId('pair-sort-views')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?sort=views&shorts=all',
+    );
+    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?host=miko&shorts=all',
+    );
+    await expect(canvas.getByTestId('pair-more')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko?page=2&shorts=all#pair-list',
     );
   },
 };

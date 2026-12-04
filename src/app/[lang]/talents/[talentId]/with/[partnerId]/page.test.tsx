@@ -141,6 +141,26 @@ it('sorts by the URL, and keeps the sort in the filter links', async () => {
   );
 });
 
+it('keeps every Short open when the list is sorted or filtered (#448)', async () => {
+  const shorts = Array.from({ length: 7 }, (_, i) => ({
+    ...fact(`short-${i}`, 'miko', `2026-0${i + 1}-10T12:00:00Z`),
+    durationMin: 1,
+  }));
+  data.facts = [...FOUR, ...shorts];
+  const { html } = await htmlOf('ja', 'hoshimachi-suisei', 'miko', { shorts: 'all' });
+  // All seven, not the strip's six.
+  expect(html).toContain('data-testid="pair-shorts-list"');
+  for (const short of shorts) expect(html).toContain(`/shorts/${short.id}`);
+  expect(html).toContain(
+    'href="/ja/talents/hoshimachi-suisei/with/miko?sort=views&amp;shorts=all"',
+  );
+  expect(html).toContain('href="/ja/talents/hoshimachi-suisei/with/miko?host=miko&amp;shorts=all"');
+  // With six or fewer there is nothing to keep open.
+  data.facts = [...FOUR, ...shorts.slice(0, 6)];
+  const few = await htmlOf('ja', 'hoshimachi-suisei', 'miko', { shorts: 'all' });
+  expect(few.html).toContain('href="/ja/talents/hoshimachi-suisei/with/miko?sort=views"');
+});
+
 it('names the code-unit order as the canonical URL, from either order', async () => {
   for (const [talentId, partnerId] of [
     ['miko', 'hoshimachi-suisei'],

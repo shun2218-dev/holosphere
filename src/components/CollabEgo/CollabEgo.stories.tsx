@@ -83,6 +83,18 @@ export const Populated: Story = {
       await expect(count).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
     }
     await expect(canvas.getByTestId('collab-ego-pair-miko')).toHaveTextContent('641回›');
+    // Each count is 44px to tap in its own box, clear of the name's and the avatar's
+    // links, so a press never opens the other page (#448).
+    const overlap = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    for (const pair of canvasElement.querySelectorAll('[data-testid^="collab-ego-pair-"]')) {
+      const box = pair.getBoundingClientRect();
+      await expect(box.height).toBeGreaterThanOrEqual(44);
+      const name = pair.previousElementSibling?.getBoundingClientRect();
+      const avatar = pair.parentElement?.previousElementSibling?.getBoundingClientRect();
+      await expect(name && overlap(box, name)).toBe(false);
+      await expect(avatar && overlap(box, avatar)).toBe(false);
+    }
     await fitsTheScreen();
   },
 };

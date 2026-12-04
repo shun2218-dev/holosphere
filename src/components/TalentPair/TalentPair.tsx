@@ -67,8 +67,8 @@ export interface TalentPairProps {
   rows: readonly PairSessionRow[];
   /** Their first session; null when there is none. */
   firstCollab: PairSessionRow | null;
-  /** Their most watched video (Shorts apart); null when no count is known. */
-  mostWatched: PairVideo | null;
+  /** Their most watched session (Shorts apart), as a row; null when no count is known. */
+  mostWatched: PairSessionRow | null;
   /** The Shorts shown, newest first: the strip's first few, or all of them. */
   shorts: readonly PairVideo[];
   /** Whether `shorts` is every Short (`?shorts=all`). */
@@ -216,7 +216,7 @@ export function TalentPair(props: TalentPairProps) {
             <p className="mt-7 text-[15px] lg:mt-10 lg:text-lg" data-testid="pair-first-day">
               {labels.firstDay}{' '}
               <span className="font-light text-2xl tracking-[-0.02em] lg:text-[28px]">
-                {formats.day.format(new Date(sessionStart(props.firstCollab)))}
+                {formats.day.format(new Date(props.firstCollab.startedAt))}
               </span>
             </p>
           ) : null}
@@ -230,13 +230,6 @@ export function TalentPair(props: TalentPairProps) {
       )}
     </div>
   );
-}
-
-/** When a session started: its earliest video. */
-function sessionStart(row: PairSessionRow): string {
-  return [row.video, ...row.others].reduce((earliest, video) =>
-    Date.parse(video.startedAt) < Date.parse(earliest.startedAt) ? video : earliest,
-  ).startedAt;
 }
 
 function PersonName({ person, locale }: { person: TalentPairPerson; locale: Locale }) {
@@ -472,23 +465,28 @@ function PairHighlights(props: TalentPairProps & { formats: Formats }) {
                 : null}
             </>
           }
-          big={formats.day.format(new Date(sessionStart(firstCollab)))}
+          big={formats.day.format(new Date(firstCollab.startedAt))}
           labels={labels}
         />
       ) : null}
-      {mostWatched?.views != null ? (
+      {mostWatched?.video.views != null ? (
         <Highlight
           testId="pair-most-watched"
-          video={mostWatched}
+          video={mostWatched.video}
           kicker={labels.mostWatched}
           detail={
             <>
-              <HostName props={props} hostId={mostWatched.hostId} template={labels.channelOf} />
+              <HostName
+                props={props}
+                hostId={mostWatched.video.hostId}
+                template={labels.channelOf}
+              />
               {labels.separator}
+              {/* The session's date, as its row in the list has it. */}
               {formats.day.format(new Date(mostWatched.startedAt))}
             </>
           }
-          big={<Views count={mostWatched.views} labels={labels} locale={locale} />}
+          big={<Views count={mostWatched.video.views} labels={labels} locale={locale} />}
           labels={labels}
         />
       ) : null}
@@ -578,6 +576,7 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
     locale,
     small,
     formats,
+    allShorts,
   } = props;
   const { number, day } = formats;
   const pair: Pair = { first: first.id, second: second.id };
@@ -585,7 +584,7 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
   const shownTo = shownFrom + rows.length - 1;
   const remaining = Math.max(0, filteredCount - shownTo);
   const at = (target: number) =>
-    `${talentPairHref(locale, pair, { host, sort, page: target })}#${LIST_ID}`;
+    `${talentPairHref(locale, pair, { host, sort, page: target, allShorts })}#${LIST_ID}`;
 
   return (
     <section
@@ -676,7 +675,8 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
 
 /** Sort tabs and filter chips. Each keeps the other, and goes back to page 1. */
 function PairControls(props: TalentPairProps & { pair: Pair }) {
-  const { first, second, summary, host, sort, labels, locale, pair } = props;
+  // Every control keeps `?shorts=all`, so an opened Shorts strip stays open (#448).
+  const { first, second, summary, host, sort, allShorts, labels, locale, pair } = props;
   const number = new Intl.NumberFormat(locale);
   const sorts: { sort: PairSort; label: string }[] = [
     { sort: 'newest', label: labels.sortNewest },
@@ -721,7 +721,7 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
           return (
             <Link
               key={item.sort}
-              href={talentPairHref(locale, pair, { host, sort: item.sort })}
+              href={talentPairHref(locale, pair, { host, sort: item.sort, allShorts })}
               aria-current={current ? 'true' : undefined}
               data-testid={`pair-sort-${item.sort}`}
               className={cn(
@@ -750,7 +750,7 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
           return (
             <Link
               key={chip.host ?? 'all'}
-              href={talentPairHref(locale, pair, { host: chip.host, sort })}
+              href={talentPairHref(locale, pair, { host: chip.host, sort, allShorts })}
               aria-current={current ? 'true' : undefined}
               data-testid={`pair-filter-${chip.host ?? 'all'}`}
               className={cn(
@@ -821,8 +821,9 @@ function PairListRow({
       </span>
       <span className={cn('flex min-w-0 flex-col gap-px lg:gap-[3px]', povs && 'lg:self-end')}>
         <span className="text-[11px] lg:text-[13px]">
-          <time dateTime={video.startedAt} className="text-muted">
-            {day.format(new Date(video.startedAt))}
+          {/* The session's start, which the order and the year bars use too. */}
+          <time dateTime={row.startedAt} className="text-muted">
+            {day.format(new Date(row.startedAt))}
             {labels.separator}
           </time>
           <HostName

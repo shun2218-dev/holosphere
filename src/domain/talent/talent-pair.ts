@@ -140,6 +140,11 @@ export interface PairData {
 
 /** One row of the list: a session's main video, and its other channels' videos. */
 export interface PairSessionRow {
+  /**
+   * When the session started: its earliest video's start (`sessionStart`). The row's
+   * date, its place in the order, and its year are this, whichever video it links to.
+   */
+  startedAt: string;
   video: PairVideo;
   /** The session's other views (ほかの視点), oldest first. */
   others: PairVideo[];
@@ -252,23 +257,42 @@ export function mainVideo(
   );
 }
 
-/** A session as a row: its main video, and the rest in the session's order. */
+/**
+ * When a session started: its earliest readable video start (ISO-8601), or its first
+ * video's as given when none can be read. A session crossing midnight on New Year's
+ * Eve is in the year it started, whichever channel's video the row shows (#448).
+ */
+export function sessionStart(session: readonly PairVideo[]): string {
+  let best: string | null = null;
+  let bestMs = Number.POSITIVE_INFINITY;
+  for (const video of session) {
+    const ms = Date.parse(video.startedAt);
+    if (ms < bestMs) {
+      best = video.startedAt;
+      bestMs = ms;
+    }
+  }
+  return best ?? session[0]?.startedAt ?? '';
+}
+
+/** A session as a row: its start, its main video, and the rest in the session's order. */
 export function sessionRow(
   session: readonly PairVideo[],
   pair: TalentPair,
   host: PairHost | null = null,
 ): PairSessionRow {
   const video = mainVideo(session, pair, host);
-  return { video, others: session.filter((other) => other !== video) };
+  return {
+    startedAt: sessionStart(session),
+    video,
+    others: session.filter((other) => other !== video),
+  };
 }
 
-/** Milliseconds, or NaN when the start can't be read. */
-const startOf = (video: PairVideo) => Date.parse(video.startedAt);
-
-/** By start, `direction` 1 oldest first, -1 newest first; an unreadable start always last. */
+/** By the session's start, `direction` 1 oldest first, -1 newest first; an unreadable start always last. */
 const byStart = (direction: 1 | -1) => (a: PairSessionRow, b: PairSessionRow) => {
-  const at = startOf(a.video);
-  const bt = startOf(b.video);
+  const at = Date.parse(a.startedAt);
+  const bt = Date.parse(b.startedAt);
   if (Number.isNaN(at) || Number.isNaN(bt)) {
     return Number(Number.isNaN(at)) - Number(Number.isNaN(bt));
   }
@@ -307,38 +331,35 @@ export function selectPairPage(
 }
 
 /**
- * The first session (the one whose earliest video is the oldest), as a row; null when
- * there is none or no start can be read.
+ * The first session, as a row: the first row of `?sort=oldest` with no filter, so the
+ * highlight and that list agree (#448). Null when there is none or no start can be read.
  */
 export function firstSessionRow(
   sessions: readonly (readonly PairVideo[])[],
   pair: TalentPair,
 ): PairSessionRow | null {
-  let best: readonly PairVideo[] | null = null;
-  let bestStart = Number.POSITIVE_INFINITY;
+  let best: PairSessionRow | null = null;
   for (const session of sessions) {
-    const start = Math.min(...session.map(startOf).filter((ms) => !Number.isNaN(ms)));
-    if (start < bestStart) {
-      best = session;
-      bestStart = start;
-    }
+    const row = sessionRow(session, pair);
+    if (Number.isNaN(Date.parse(row.startedAt))) continue;
+    if (best === null || COMPARE.oldest(row, best) < 0) best = row;
   }
-  return best ? sessionRow(best, pair) : null;
+  return best;
 }
 
 /**
- * The most watched session's row video (Shorts apart), or null when no row's count is
+ * The most watched session, as a row (Shorts apart), or null when no row's count is
  * known: the first row of `?sort=views` with no filter, so the highlight and that
- * list agree (#448). It is the row's own video, not a third channel's view of it.
+ * list agree (#448). Its count is the row's own video's, not a third channel's view.
  */
-export function mostWatchedVideo(
+export function mostWatchedRow(
   sessions: readonly (readonly PairVideo[])[],
   pair: TalentPair,
-): PairVideo | null {
+): PairSessionRow | null {
   let best: PairSessionRow | null = null;
   for (const session of sessions) {
     const row = sessionRow(session, pair);
     if (row.video.views !== null && (best === null || COMPARE.views(row, best) < 0)) best = row;
   }
-  return best?.video ?? null;
+  return best;
 }
