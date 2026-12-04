@@ -81,7 +81,13 @@ export function TalentUnitMates({ heading, mates, all, layout, headingId }: Tale
                 >
                   {mate.name}
                 </span>
-                <span className="block text-muted text-xs leading-[1.6]">
+                <span
+                  className={cn(
+                    'block text-muted leading-[1.6]',
+                    // A little smaller under the pictures, so it fits on the narrowest phone.
+                    isList ? 'text-xs' : 'text-[11px] sm:text-xs',
+                  )}
+                >
                   {isList ? mate.debut : mate.debutShort}
                 </span>
               </span>

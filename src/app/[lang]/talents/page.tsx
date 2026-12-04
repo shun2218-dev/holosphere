@@ -30,7 +30,7 @@ import {
   talentViewHref,
 } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
-import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -303,7 +303,8 @@ async function TalentDirectory({
   const members = sections.branches.flatMap((section) => section.talents);
   const groupHeader = group ? (
     <TalentGroupHeader
-      heading={affiliationParts(group, locale).unit}
+      // With the branch, so 「JP 3期生」 and 「ID 3期生」 can't be confused (#431).
+      heading={affiliationLabel(group, locale)}
       // Nobody active left in it: no line to say.
       summary={
         members.length === 0
@@ -315,10 +316,13 @@ async function TalentDirectory({
             })
       }
       clear={{
-        label: fillTemplate(t.group.chip, {
-          label: affiliationParts(group, locale).unit,
-          count: countLabel(members.length),
-        }),
+        label:
+          members.length === 0
+            ? affiliationLabel(group, locale)
+            : fillTemplate(t.group.chip, {
+                label: affiliationLabel(group, locale),
+                count: countLabel(members.length),
+              }),
         hint: t.group.clear,
         href: talentsHref(locale),
       }}

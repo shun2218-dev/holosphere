@@ -52,6 +52,10 @@ describe('parseTalentSearchParams', () => {
     });
     expect(parseTalentSearchParams({ group: 'gen99' })).toEqual({});
     expect(parseTalentSearchParams({ group: ['en_myth', 'gen0'] })).toEqual({ group: 'en_myth' });
+    // The group's page has no search or tabs, so they are dropped.
+    expect(parseTalentSearchParams({ group: 'gen3', q: 'peko', branch: 'en' })).toEqual({
+      group: 'gen3',
+    });
   });
 
   it('is case-insensitive on the branch value', () => {
@@ -78,9 +82,9 @@ describe('talentsHref', () => {
   });
 
   it('round-trips through the parser', () => {
-    const href = talentsHref('ja', { q: 'フブキ', branch: 'JP', group: 'gen3' });
+    const href = talentsHref('ja', { q: 'フブキ', branch: 'JP' });
     const query = Object.fromEntries(new URL(href, 'https://x.test').searchParams);
-    expect(parseTalentSearchParams(query)).toEqual({ q: 'フブキ', branch: 'JP', group: 'gen3' });
+    expect(parseTalentSearchParams(query)).toEqual({ q: 'フブキ', branch: 'JP' });
   });
 
   it('omits an all-whitespace query', () => {

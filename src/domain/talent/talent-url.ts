@@ -111,8 +111,9 @@ export function parseTalentSearchParams(
   const branch = parseBranchParam(first(searchParams.branch));
   if (branch) filter.branch = branch;
 
+  // A group is shown on its own, without the search or the tabs: they don't apply.
   const group = parseGroupParam(first(searchParams.group));
-  if (group) filter.group = group;
+  if (group) return { group };
 
   return filter;
 }

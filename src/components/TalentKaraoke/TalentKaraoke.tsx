@@ -24,6 +24,8 @@ export interface TalentKaraokeProps {
   labels: Dictionary['talent']['karaoke'];
   /** 「{count}回」 */
   viewsLabel: string;
+  /** How many more there are than `videos` shows. Said under them when above 0. */
+  more?: number;
 }
 
 /** The day in Japan, without the year: 「11月30日」. */
@@ -46,6 +48,7 @@ export function TalentKaraoke({
   locale,
   labels,
   viewsLabel,
+  more = 0,
 }: TalentKaraokeProps) {
   if (videos.length === 0) return null;
   return (
@@ -87,7 +90,10 @@ export function TalentKaraoke({
           </li>
         ))}
       </ul>
-      <p className="mt-5 text-[13px] text-muted">{labels.note}</p>
+      <p className="mt-5 text-[13px] text-muted">
+        {more > 0 ? `${fillTemplate(labels.more, { count: formatCount(more, locale) })}` : null}
+        {labels.note}
+      </p>
     </div>
   );
 }

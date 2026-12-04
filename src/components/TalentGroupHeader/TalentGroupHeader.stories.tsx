@@ -10,9 +10,9 @@ const meta = {
   component: TalentGroupHeader,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
-    heading: 'アソビ★まわり隊！',
+    heading: 'JP アソビ★まわり隊！',
     summary: 'ホロライブ JP・2026年9月デビューの4人',
-    clear: { label: 'アソビ★まわり隊！ 4人', hint: '絞り込みを外す', href: '/ja/talents' },
+    clear: { label: 'JP アソビ★まわり隊！ 4人', hint: '絞り込みを外す', href: '/ja/talents' },
     branch: { label: 'JP 49人をすべて', href: '/ja/talents?branch=jp' },
     className: `${TALENT_GUTTER} pt-2.5 pb-6 md:pt-3 md:pb-11`,
   },
@@ -32,9 +32,11 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('アソビ★まわり隊！');
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'JP アソビ★まわり隊！',
+    );
     await expect(canvas.getByTestId('talent-group-clear')).toHaveAccessibleName(
-      'アソビ★まわり隊！ 4人 — 絞り込みを外す',
+      'JP アソビ★まわり隊！ 4人 — 絞り込みを外す',
     );
     await expect(canvas.getByTestId('talent-group-clear')).toHaveAttribute('href', '/ja/talents');
     await expect(canvas.getByTestId('talent-group-branch')).toHaveAttribute(
@@ -48,9 +50,9 @@ export const Populated: Story = {
 export const RangeOnTheNarrowestPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: {
-    heading: '0期生',
+    heading: 'JP 0期生',
     summary: 'ホロライブ JP・2017年9月〜2018年3月デビューの4人',
-    clear: { label: '0期生 4人', hint: '絞り込みを外す', href: '/ja/talents' },
+    clear: { label: 'JP 0期生 4人', hint: '絞り込みを外す', href: '/ja/talents' },
   },
   play: async ({ canvasElement }) => {
     const header = within(canvasElement).getByTestId('talent-group-header');
@@ -58,12 +60,12 @@ export const RangeOnTheNarrowestPhone: Story = {
   },
 };
 
-/** Nobody active is left in the unit: the count says 0, the way out is still there. */
+/** Nobody active is left in the unit: no count and no summary, the way out is still there. */
 export const NobodyActive: Story = {
   args: {
-    heading: 'Myth',
+    heading: 'EN Myth',
     summary: '',
-    clear: { label: 'Myth 0人', hint: '絞り込みを外す', href: '/ja/talents' },
+    clear: { label: 'EN Myth', hint: '絞り込みを外す', href: '/ja/talents' },
     branch: { label: 'EN 20人をすべて', href: '/ja/talents?branch=en' },
   },
   play: async ({ canvasElement }) => {
@@ -75,9 +77,9 @@ export const NobodyActive: Story = {
 export const LongNameInEnglish: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: {
-    heading: 'ASOBI★MAWARI-TAI!',
+    heading: 'JP ASOBI★MAWARI-TAI!',
     summary: 'hololive JP · debuted September 2026 · 4 talents',
-    clear: { label: 'ASOBI★MAWARI-TAI! 4 talents', hint: 'Remove filter', href: '/en/talents' },
+    clear: { label: 'JP ASOBI★MAWARI-TAI! 4 talents', hint: 'Remove filter', href: '/en/talents' },
     branch: { label: 'All 49 talents in JP', href: '/en/talents?branch=jp' },
   },
   play: async ({ canvasElement }) => {

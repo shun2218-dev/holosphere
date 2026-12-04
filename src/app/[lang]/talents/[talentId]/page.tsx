@@ -527,12 +527,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         timeZone: 'UTC',
       }).format(new Date(`${firstReading}T00:00:00Z`))
     : null;
-  const statsNote =
-    viewGains !== null
-      ? null
-      : firstReadingDate
-        ? fillTemplate(f.viewsPending, { date: firstReadingDate })
-        : f.viewsPendingNone;
+  // Only their own videos are measured: someone with none has nothing to wait for.
+  const collecting = viewGains === null && profile.hostedStreamCount > 0;
+  const statsNote = !collecting
+    ? null
+    : firstReadingDate
+      ? fillTemplate(f.viewsPending, { date: firstReadingDate })
+      : f.viewsPendingNone;
   const pendingReason = firstReadingDate
     ? fillTemplate(t.views.pendingBody, {
         name: talent.name,
@@ -540,7 +541,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         debut: debutDate,
       })
     : fillTemplate(t.views.pendingBodyNone, { name: talent.name, debut: debutDate });
-  const viewsValue = viewGains === null ? f.stats.collecting : views.value;
+  const viewsValue = collecting ? f.stats.collecting : views.value;
   const stats: TalentStat[] = [
     {
       label: fillTemplate(f.stats.viewsGained, { days: views.days }),
@@ -680,6 +681,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               <PageSection id="songs" labelledBy="karaoke-heading">
                 <TalentKaraoke
                   videos={karaoke.slice(0, KARAOKE_CARDS)}
+                  more={Math.max(0, karaoke.length - KARAOKE_CARDS)}
                   headingId="karaoke-heading"
                   locale={locale}
                   labels={t.karaoke}
@@ -737,9 +739,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
             {/* On a phone, the rest of a new talent's unit comes after the views (#427);
               on a PC it is in the summary. */}
-            <div className="lg:hidden">
-              <TalentUnitMates {...matesProps} layout="grid" headingId="unit-mates-grid" />
-            </div>
+            {unitMates.length > 0 ? (
+              <div className="lg:hidden">
+                <TalentUnitMates {...matesProps} layout="grid" headingId="unit-mates-grid" />
+              </div>
+            ) : null}
 
             {/* 盛り上がった動画 (#387): comment spikes and records in one list, streamed. */}
             {shows.has('moments') ? (

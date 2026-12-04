@@ -109,6 +109,19 @@ export const OneWithUnknownViewsAndLongTitle: Story = {
   },
 };
 
+/** More streams than the section shows (it shows 4): says how many more. */
+export const MoreThanShown: Story = {
+  args: {
+    videos: [...MELA, ...MELA.map((video) => ({ ...video, id: `${video.id}-b` }))],
+    more: 3,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText(/^このほかに3本あります。はじめての歌ってみた/),
+    ).toBeVisible();
+  },
+};
+
 export const English: Story = {
   args: { locale: 'en', labels: en.talent.karaoke, viewsLabel: en.talent.views.count },
   play: async ({ canvasElement }) => {

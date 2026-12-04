@@ -405,6 +405,33 @@ it('takes someone who only sings in karaoke streams to them, on the page (#427)'
   expect(html).not.toContain('data-testid="talent-karaoke-short"');
 });
 
+it('says how many more karaoke streams there are than the section shows (#427)', async () => {
+  data.streams = [melaStream];
+  data.karaoke = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'].map((id) => karaokeStream(id));
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('>歌枠を見る（6本）<');
+  expect(html).not.toContain('data-testid="talent-karaoke-k5"');
+  expect(html).toContain('このほかに2本あります。');
+});
+
+it('keeps the dash, with no promise, for someone with no videos of their own (#427)', async () => {
+  data.streams = [
+    {
+      id: 'v2',
+      title: 'Collab',
+      hostId: 'hyakuto-kyoko',
+      participantIds: ['hyakuto-kyoko', 'achichi-mela'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 60,
+      kind: 'collab',
+      tags: [],
+    },
+  ];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).not.toContain('>集計中<');
+  expect(html).not.toContain('data-testid="talent-stats-note"');
+});
+
 it('says when the songs are only Shorts (#427)', async () => {
   data.streams = [melaStream];
   data.songsFilter = { shorts: 'include' };
