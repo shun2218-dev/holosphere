@@ -125,16 +125,94 @@ export const Empty: Story = {
   },
 };
 
-/** English. */
+/**
+ * English, as the server sends it, for a viewer on Japan's clock or without JavaScript:
+ * Japan's dates only, in the same layout as before #431 (#449 review). The note on
+ * Japan time is for a viewer on another clock, so it isn't shown.
+ */
 export const English: Story = {
   args: {
     talents: HOLOLIVE_DATASET.talents,
     labels: en.activity.celebrations,
     locale: 'en',
+    timeZone: null,
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByTestId('celebration-lead-kureiji-ollie'),
-    ).toHaveTextContent('Today · Dec 4');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('celebration-lead-kureiji-ollie')).toHaveTextContent(
+      'Today in Japan · Fri, Dec 4',
+    );
+    await expect(canvas.getByTestId('celebration-zone-note')).not.toBeVisible();
+    await expect(canvas.getByTestId('celebration-zone')).toBeEmptyDOMElement();
+    await expect(canvas.getByTestId('celebration-lead-local-kureiji-ollie')).not.toBeVisible();
+  },
+};
+
+/**
+ * #431 (HT-pc): a viewer in New York. Each day stays Japan's, and the browser adds
+ * when it starts on their clock.
+ */
+export const EnglishInNewYork: Story = {
+  args: { ...English.args, timeZone: 'America/New_York' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 13 or 14 hours, with daylight saving time.
+    await expect(canvas.getByTestId('celebration-zone')).toHaveTextContent(
+      /^Your time: New York \(E[SD]T\), 1[34] hours behind Japan\.$/,
+    );
+    await expect(canvas.getByTestId('celebration-zone-note')).toHaveTextContent(
+      /^Dates are in Japan \(JST\)\./,
+    );
+    await expect(canvas.getByTestId('celebration-lead-local-kureiji-ollie')).toHaveTextContent(
+      /^Your time: Thu 1[01]:00\sAM – Fri 1[01]:00\sAM$/,
+    );
+    await expect(canvas.getByTestId('celebration-row-local-anya-melfissa')).toBeVisible();
+  },
+};
+
+/** The same on a phone (HT-sp): the viewer's time follows the date under the name. */
+export const EnglishInNewYorkPhone: Story = {
+  ...EnglishInNewYork,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('celebration-row-anya-melfissa')).toHaveTextContent(
+      'Sat, Dec 5 · Tomorrow',
+    );
+    // On its own line under the date.
+    const local = canvas.getByTestId('celebration-row-local-phone-anya-melfissa');
+    await expect(local).toBeVisible();
+    await expect(local).toHaveTextContent(/^starts Fri 1[01]\sAM your time$/);
+  },
+};
+
+/**
+ * Before hydration, for a viewer whose clock differs from Japan's: the head script has
+ * marked `<html>`, so the room for their time is kept, empty (#449 review). Without
+ * the mark (the English story) there is no room and no gap.
+ */
+export const EnglishRoomBeforeHydration: Story = {
+  args: English.args,
+  globals: { viewport: { value: 'mobile1' } },
+  beforeEach: () => {
+    document.documentElement.setAttribute('data-viewer-zone', 'other');
+    return () => document.documentElement.removeAttribute('data-viewer-zone');
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const zone = canvas.getByTestId('celebration-zone');
+    await expect(zone).toBeEmptyDOMElement();
+    await expect(zone.getBoundingClientRect().height).toBeGreaterThan(30);
+    await expect(canvas.getByTestId('celebration-row-local-phone-anya-melfissa')).toBeVisible();
+  },
+};
+
+/** Edge: a zone ahead of Japan, on a half hour (Chatham Islands, UTC+12:45 / +13:45). */
+export const EnglishAheadOfJapan: Story = {
+  args: { ...English.args, timeZone: 'Pacific/Chatham' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('celebration-zone')).toHaveTextContent(
+      /hours ahead of Japan\.$/,
+    );
   },
 };

@@ -365,7 +365,14 @@
         "unitViews": " views",
         "unitStreams": "",
         "unitAppearances": "",
-        "unitHours": " hours"
+        "unitHours": " hours",
+        "collecting": "Collecting"
+      },
+      "viewsPending": "Only {date}'s view totals so far. Gains show once there are view totals for two days.",
+      "viewsPendingNone": "Gains show once there are view totals for two days.",
+      "mates": {
+        "heading": "The other {count} in {group}",
+        "all": "All {count} in {group}"
       },
       "collaboratorsTop": "Streams most often with",
       "collaboratorCount": "{count}×",
@@ -376,7 +383,8 @@
       "channelShort": "YouTube",
       "newTab": " (opens in a new tab)",
       "celebration": {
-        "line": "Next celebration: {what}, {date} ({when})",
+        "line": "Next celebration: {what}, {date} in Japan ({when})",
+        "local": "That day starts {date}, {time} your time ({city}).",
         "birthday": "birthday",
         "anniversary": "{n} debut anniversary",
         "both": "{a} and {b}",
@@ -457,13 +465,22 @@
       "gapShort": "No weekly readings. Height: the {span} average",
       "gapNote": "Striped bars are spans with readings missing. Their height is the weekly average over the span.",
       "peak": "The busiest week was the week to {date}: {views}.",
-      "empty": "Once two days of view readings are in, this shows how views grew",
-      "emptyNote": "{debut}. The “{stat}” figure above also waits for the readings.",
-      "emptyNoteWide": "{debut}. The “{stat}” figure on the left also waits for the readings.",
+      "pendingHeading": "Not enough readings yet",
+      "pendingBody": "A gain is the difference between the view totals of two days. This chart only has {date}'s so far, so weekly bars appear here once there are two days (debuted {debut}).",
+      "pendingBodyNone": "A gain is the difference between the view totals of two days. Weekly bars appear here once there are two days (debuted {debut}).",
       "topHeading": "Most-viewed videos",
       "more": "Show the top 10"
     },
     "songsLink": "See their songs",
+    "songsLinkShorts": "See their songs (Shorts)",
+    "karaokeLink": "See karaoke streams ({count})",
+    "karaoke": {
+      "heading": "Songs",
+      "lead": "No covers or original songs yet. For now, they sing in karaoke streams.",
+      "kind": "Karaoke",
+      "note": "When their first cover or original song comes out, it will show here instead.",
+      "all": "See all karaoke streams ({count})"
+    },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
     "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. “Last 7 days” is the difference from the reading 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. The milestones are {list} views. The days are an estimate from how fast a song is growing now.",
@@ -586,6 +603,13 @@
       "clearAll": "Clear all filters",
       "onlyEndedOne": "No active talents match. 1 in Graduated or no longer active",
       "onlyEndedOther": "No active talents match. {count} in Graduated or no longer active"
+    },
+    "group": {
+      "summary": "hololive {branch} · debuted {debut} · {count}",
+      "range": "{from} – {to}",
+      "chip": "{label} {count}",
+      "clear": "Remove filter",
+      "branchAll": "All {count} in {branch}"
     },
     "viewSwitchAria": "Choose how to view the roster",
     "views": {
@@ -769,17 +793,25 @@
     "introAsOf": "What's happening across hololive right now. View counts are updated twice a day (data from {date}).",
     "celebrations": {
       "heading": "Celebrations this week",
-      "today": "Today · {date}",
-      "next": "Next · {date} · {when}",
+      "today": "Today in Japan · {weekday}, {date}",
+      "next": "Next in Japan · {weekday}, {date} · {when}",
       "tomorrow": "Tomorrow",
       "inDays": "in {days} days",
-      "dateWithDay": "{date} · {day}",
+      "dateWithDay": "{weekday}, {date}",
+      "dateTomorrow": "{weekday}, {date} · Tomorrow",
       "birthday": "birthday",
       "anniversary": "{n} debut anniversary",
       "join": " & ",
       "listAria": "Celebrations in the next 30 days",
       "showMore": "Show up to 30 days ahead ({count} more)",
-      "empty": "No birthdays or debut anniversaries in the next 30 days."
+      "empty": "No birthdays or debut anniversaries in the next 30 days.",
+      "zoneNote": "Dates are in Japan (JST).",
+      "zoneBehind": "Your time: {zone}, {hours} behind Japan.",
+      "zoneAhead": "Your time: {zone}, {hours} ahead of Japan.",
+      "hourOne": "{n} hour",
+      "hourMany": "{n} hours",
+      "leadLocal": "Your time: {start} – {end}",
+      "rowLocal": "starts {start} your time"
     },
     "rising": {
       "heading": "Videos picking up now",
@@ -835,6 +867,7 @@
       "headlineSameHour": "On every day, the busiest hour is {hour}",
       "headlineCell": "The busiest hour is {cell}",
       "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      "weekdaysNarrow": ["M", "T", "W", "T", "F", "S", "S"],
       "weekdaysLong": [
         "Monday",
         "Tuesday",
@@ -846,6 +879,7 @@
       ],
       "hour": "{hour}:00",
       "hourTick": "{hour}:00",
+      "hourTickPc": "{hour}",
       "cell": "{day} {hour}",
       "countUnit": " streams",
       "readout": "{day} {hour} · {count} streams",
@@ -856,7 +890,17 @@
       "headlineDay": "{day} has the most stream starts. ",
       "headlineDays": "{day} have the most stream starts. ",
       "gridAria": "Streams by weekday and hour, Japan time. Move between squares with the arrow keys.",
-      "totalPrefix": "Total "
+      "totalPrefix": "Total ",
+      "axisJapan": "JST",
+      "axisLocal": "You",
+      "headlineLocal": "{japan} in Japan is {local} for you.",
+      "readoutLocal": " · {local} for you",
+      "captionLocal": " Second row: the same hour in {city} at today's offset ({offset}).",
+      "captionLocalPhone": " Right: the same hour in {city} at today's offset.",
+      "dayBefore": " ‹ is the day before: {japan} in Japan is {local} for you.",
+      "dayAfter": " › is the day after: {japan} in Japan is {local} for you.",
+      "localDayBefore": "{time} the day before",
+      "localDayAfter": "{time} the day after"
     },
     "airtime": {
       "summary": "See everyone's airtime",

@@ -148,7 +148,148 @@ export const Empty: Story = {
   },
 };
 
-/** English. */
+/**
+ * English, as the server sends it, for a viewer on Japan's clock or without JavaScript:
+ * Japan time only, in the same layout as before #431 (#449 review). Nothing is kept for
+ * the viewer's clock: the head script didn't mark `<html>`.
+ */
 export const English: Story = {
-  args: { labels: en.activity.heatmap, locale: 'en' },
+  args: { labels: en.activity.heatmap, locale: 'en', timeZone: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-headline-local')).not.toBeVisible();
+    await expect(canvas.getByTestId('heatmap-local-caption')).not.toBeVisible();
+    await expect(canvas.getByTestId('heatmap-axis-pc-other')).not.toBeVisible();
+    await expect(canvas.queryByTestId('heatmap-local-hour-0')).not.toBeVisible();
+  },
+};
+
+/**
+ * #431 (HT-pc): a viewer in New York. The squares stay Japan's; the busiest hour and
+ * a second row of hours are added on their clock.
+ */
+export const EnglishInNewYork: Story = {
+  args: { ...English.args, timeZone: 'America/New_York' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 8 AM in winter, 9 AM with daylight saving time.
+    await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /^22:00 in Japan is [89]\sAM for you\.$/,
+    );
+    await expect(canvas.getByTestId('heatmap-local-axis-pc')).toBeVisible();
+    await expect(canvas.getByTestId('heatmap-local-caption')).toHaveTextContent(
+      /‹ is the day before: Monday 6:00 in Japan is Sunday [45]\sPM for you\./,
+    );
+  },
+};
+
+/** The same on a phone (HT-sp): the viewer's hours in a column on the right. */
+export const EnglishInNewYorkPhone: Story = {
+  args: EnglishInNewYork.args,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-local-hour-0')).toHaveTextContent(/AM ‹$/);
+    await expect(canvas.getByTestId('heatmap-local-hour-22')).toBeVisible();
+    // Still fits: the extra column doesn't push the grid sideways.
+    const grid = canvas.getByTestId('heatmap-grid-phone');
+    await expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth);
+  },
+};
+
+/** Edge: the days differ, and the viewer is ahead of Japan (Auckland): the day after. */
+export const EnglishAheadDaysDiffer: Story = {
+  args: {
+    ...EnglishInNewYork.args,
+    heatmap: DaysDiffer.args?.heatmap,
+    timeZone: 'Pacific/Auckland',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /in Japan is Saturday [45]\sPM for you\.$/,
+    );
+    await expect(canvas.getByTestId('heatmap-local-caption')).toHaveTextContent(
+      '› is the day after',
+    );
+    // The busiest hour (13) is labelled in its place, on the same line as the others.
+    const axis = canvas.getByTestId('heatmap-local-axis-pc');
+    // 12:00 and 13:00 in Japan: 4 PM and 5 PM in Auckland (3 and 4 PM in winter).
+    await expect(axis).toHaveTextContent(/4p5p|3p4p/);
+    await expect(axis.getBoundingClientRect().height).toBeLessThan(24);
+  },
+};
+
+/** Edge: Darwin, half an hour ahead of Japan. No label crosses a day, so no mark is explained. */
+export const EnglishDarwin: Story = {
+  args: { ...English.args, timeZone: 'Australia/Darwin' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-local-caption')).not.toHaveTextContent(/[‹›]/);
+    await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /10:30\sPM for you\.$/,
+    );
+  },
+};
+
+/** Edge: Sydney, 1 or 2 hours ahead: only the busiest hour's label crosses a day, in summer. */
+export const EnglishSydney: Story = {
+  args: { ...English.args, timeZone: 'Australia/Sydney' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const axis = canvas.getByTestId('heatmap-local-axis-pc');
+    const caption = canvas.getByTestId('heatmap-local-caption');
+    // The caption explains a mark only when one is on screen.
+    await expect(/[‹›]/.test(axis.textContent ?? '')).toBe(/[‹›]/.test(caption.textContent ?? ''));
+  },
+};
+
+/** The same at a tablet width (768): the label beside the busiest one is left out. */
+export const EnglishInNewYorkTablet: Story = {
+  args: EnglishInNewYork.args,
+  globals: { viewport: { value: 'tablet' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The caption's example is an hour shown at this width (#449 review): it explains
+    // the mark only when a label on screen carries one.
+    const axis = canvas.getByTestId('heatmap-local-axis-pc');
+    const caption = canvas.getByTestId('heatmap-local-caption');
+    await expect(/[‹›]/.test(caption.innerText)).toBe(/[‹›]/.test(axis.innerText));
+    for (const time of caption.innerText.match(/is \w+ (\d+\s[AP]M) for you/g) ?? []) {
+      const hour = time.match(/(\d+)\s([AP])M/);
+      if (hour) await expect(axis.innerText).toContain(`${hour[1]}${hour[2].toLowerCase()}`);
+    }
+  },
+};
+
+/**
+ * Before hydration, for a viewer whose clock differs from Japan's: the head script has
+ * marked `<html>`, so the column and rows for their clock are there, empty (#449 review).
+ */
+export const EnglishRoomBeforeHydration: Story = {
+  args: English.args,
+  globals: { viewport: { value: 'mobile1' } },
+  beforeEach: () => {
+    document.documentElement.setAttribute('data-viewer-zone', 'other');
+    return () => document.documentElement.removeAttribute('data-viewer-zone');
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('heatmap-local-hour-0')).toBeVisible();
+    await expect(canvas.getByTestId('heatmap-local-hour-0')).toBeEmptyDOMElement();
+    // The line under the headline keeps its two lines, so filling it moves nothing.
+    const local = canvas.getByTestId('heatmap-headline-local');
+    await expect(local).toBeEmptyDOMElement();
+    await expect(local.getBoundingClientRect().height).toBeGreaterThan(40);
+  },
+};
+
+/** Edge: a half-hour zone (India). */
+export const EnglishHalfHour: Story = {
+  args: { ...English.args, timeZone: 'Asia/Kolkata' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('heatmap-headline-local')).toHaveTextContent(
+      /6:30\sPM for you\.$/,
+    );
+  },
 };

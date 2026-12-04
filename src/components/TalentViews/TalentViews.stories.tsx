@@ -62,8 +62,7 @@ const meta = {
     gains: buildViewGains(ninetyDays),
     videoCount: 1_144,
     topVideos,
-    debut: '2018年3月22日デビュー',
-    statLabel: '90日間の再生',
+    pendingReason: '',
     locale: 'ja',
     labels: ja.talent.views,
   },
@@ -198,37 +197,46 @@ export const English: Story = {
   },
 };
 
-/**
- * No view history and no counted videos yet (a new talent): what it waits for and when
- * they debuted, no number, no bars, no list.
- */
+/** Why there are no bars yet (#427): what a gain needs, and the one day the chart has. */
+const NO_READINGS =
+  '増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。';
+const ONE_READING =
+  '増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は2026年12月4日の分だけなので、2日分そろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。';
+
+/** No view history and no counted videos yet: the reason, no number, no bars, no list. */
 export const Empty: Story = {
-  args: { gains: null, videoCount: 0, topVideos: [], debut: '2026年9月24日デビュー' },
+  args: { gains: null, videoCount: 0, topVideos: [], pendingReason: NO_READINGS },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const empty = canvas.getByTestId('talent-views-empty');
-    await expect(empty).toHaveTextContent(ja.talent.views.empty);
-    await expect(empty).toHaveTextContent(
-      '2026年9月24日デビュー。上の「90日間の再生」も、記録がそろうまでは出しません。',
-    );
+    await expect(empty).toHaveTextContent(ja.talent.views.pendingHeading);
+    await expect(empty).toHaveTextContent(NO_READINGS);
     await expect(canvas.queryByTestId('talent-views-total')).toBeNull();
     await expect(canvas.queryByRole('img')).toBeNull();
     await expect(canvas.queryByTestId('talent-top-videos')).toBeNull();
   },
 };
 
-/** Counts are known, but there is only one day of history: no number, still the list. */
+/**
+ * A new talent (#427): counts are known, but there is only one day of history. No
+ * number; why, and since when; still the list.
+ */
 export const NoHistoryWithVideos: Story = {
   args: {
-    gains: buildViewGains(series('2026-12-02', 0, () => 0)),
+    gains: buildViewGains(series('2026-12-04', 0, () => 0)),
+    pendingReason: ONE_READING,
     topVideos: [
-      { id: 'pi', title: '円周率ASMR', viewCount: 326_000 },
-      { id: 'q', title: '【Q REMASTERED】これが物理学博士の解き方です', viewCount: 307_000 },
+      {
+        id: 'a1',
+        title: '【アソビ大全】「ドパマンダー」の熱千めら VS「PONヤギ」の鈴鳴つづり【ホロライブ】',
+        viewCount: 377_000,
+      },
+      { id: 'a2', title: '楽曲オタクの歌枠なのじゃ！【ホロライブ/熱千めら】', viewCount: 340_000 },
     ],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('talent-views-empty')).toBeVisible();
+    await expect(canvas.getByTestId('talent-views-empty')).toHaveTextContent(ONE_READING);
     await expect(canvas.getByTestId('talent-top-videos')).toBeVisible();
   },
 };

@@ -31,10 +31,11 @@ export interface TalentViewsProps {
   videoCount: number;
   /** Their most-viewed videos, most first. The first 5 show; up to 5 more open below. */
   topVideos: readonly TopVideo[];
-  /** 「2026年9月24日デビュー」, for the empty state. */
-  debut: string;
-  /** The summary's name for the same figure (「90日間の再生」), for the empty state. */
-  statLabel: string;
+  /**
+   * Why there are no bars yet, already formatted (#427): since when their views have
+   * been recorded, and that a gain needs readings on two days. Shown when `gains` is null.
+   */
+  pendingReason: string;
   locale: Locale;
   labels: Dictionary['talent']['views'];
 }
@@ -92,8 +93,7 @@ export function TalentViews({
   gains,
   videoCount,
   topVideos,
-  debut,
-  statLabel,
+  pendingReason,
   locale,
   labels,
 }: TalentViewsProps) {
@@ -136,16 +136,11 @@ export function TalentViews({
         </>
       ) : (
         <div data-testid="talent-views-empty">
-          <p className="mt-2 font-light text-xl leading-normal md:mt-3 md:text-[28px] md:leading-[1.4]">
-            {labels.empty}
+          <p className="mt-3 font-light text-[20px] leading-[1.5] md:text-[22px]">
+            {labels.pendingHeading}
           </p>
-          <p className="mt-1.5 text-[13px] text-muted">
-            <span className="lg:hidden">
-              {fillTemplate(labels.emptyNote, { debut, stat: statLabel })}
-            </span>
-            <span className="max-lg:hidden">
-              {fillTemplate(labels.emptyNoteWide, { debut, stat: statLabel })}
-            </span>
+          <p className="mt-1.5 max-w-[44em] text-[13px] text-muted leading-[1.8]">
+            {pendingReason}
           </p>
         </div>
       )}

@@ -365,7 +365,14 @@
         "unitViews": "回",
         "unitStreams": "本",
         "unitAppearances": "本",
-        "unitHours": "時間"
+        "unitHours": "時間",
+        "collecting": "集計中"
+      },
+      "viewsPending": "いま見られる再生数は{date}の分だけです。2日分の再生数がそろうと、増えた数を出します。",
+      "viewsPendingNone": "2日分の再生数がそろうと、増えた数を出します。",
+      "mates": {
+        "heading": "{group}のほかの{count}",
+        "all": "{group}の{count}を一覧で"
       },
       "collaboratorsTop": "よく一緒に配信する",
       "collaboratorCount": "{count}回",
@@ -377,6 +384,7 @@
       "newTab": "（新しいタブで開きます）",
       "celebration": {
         "line": "次のお祝い　{what}、{date}（{when}）",
+        "local": "その日はあなたの時間で{date} {time}に始まります（{city}）。",
         "birthday": "誕生日",
         "anniversary": "デビュー{n}周年",
         "both": "{a}と{b}",
@@ -457,13 +465,22 @@
       "gapShort": "週ごとの記録なし。高さは{span}の平均",
       "gapNote": "斜線の棒は記録が欠けた期間です。高さはその期間の1週あたりの平均です。",
       "peak": "いちばん多かった週は {date}までの週の {views}。",
-      "empty": "再生数の記録が2日分そろうと、増え方を出します",
-      "emptyNote": "{debut}。上の「{stat}」も、記録がそろうまでは出しません。",
-      "emptyNoteWide": "{debut}。左の「{stat}」も、記録がそろうまでは出しません。",
+      "pendingHeading": "まだ増え方を出せません",
+      "pendingBody": "増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は{date}の分だけなので、2日分そろうと、ここに週ごとの棒が出ます（デビューは{debut}）。",
+      "pendingBodyNone": "増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が出ます（デビューは{debut}）。",
       "topHeading": "いちばん見られている動画",
       "more": "10位まで見る"
     },
     "songsLink": "歌った曲を見る",
+    "songsLinkShorts": "歌った曲を見る（Shorts）",
+    "karaokeLink": "歌枠を見る（{count}本）",
+    "karaoke": {
+      "heading": "歌",
+      "lead": "歌ってみた・オリジナル曲はまだありません。いまは歌枠で歌っています。",
+      "kind": "歌枠",
+      "note": "はじめての歌ってみた・オリジナル曲が出ると、ここがその曲に変わります。",
+      "all": "歌枠をすべて見る（{count}本）"
+    },
     "topSongs": "よく見られている歌",
     "recentOriginals": "最近のオリジナル曲",
     "songsNote": "Shorts、歌枠、歌のない踊ってみたは除いています。「この7日」は7日前の記録と今の差（記録がない曲は「—」）。線は、ひとつ前の大台から次の大台までのどこにいるか。大台は {list}回。日数はいまの伸び方から見た目安です。",
@@ -586,6 +603,13 @@
       "clearAll": "絞り込みを解除",
       "onlyEndedOne": "活動中の人には見つかりません。卒業・活動終了に1人",
       "onlyEndedOther": "活動中の人には見つかりません。卒業・活動終了に{count}人"
+    },
+    "group": {
+      "summary": "ホロライブ {branch}・{debut}デビューの{count}",
+      "range": "{from}〜{to}",
+      "chip": "{label} {count}",
+      "clear": "絞り込みを外す",
+      "branchAll": "{branch} {count}をすべて"
     },
     "viewSwitchAria": "ロスターの表示を選ぶ",
     "views": {
@@ -773,13 +797,21 @@
       "next": "次は・{date}・{when}",
       "tomorrow": "明日",
       "inDays": "{days}日後",
-      "dateWithDay": "{date}・{day}",
+      "dateWithDay": "{date}・{weekday}",
+      "dateTomorrow": "{date}・明日",
       "birthday": "誕生日",
       "anniversary": "デビュー{n}周年",
       "join": "・",
       "listAria": "30日先までのお祝い",
       "showMore": "30日先まで見る（あと{count}件）",
-      "empty": "30日先まで、誕生日もデビュー記念日もありません。"
+      "empty": "30日先まで、誕生日もデビュー記念日もありません。",
+      "zoneNote": "",
+      "zoneBehind": "あなたの時間：{zone}、日本より{hours}遅い。",
+      "zoneAhead": "あなたの時間：{zone}、日本より{hours}早い。",
+      "hourOne": "{n}時間",
+      "hourMany": "{n}時間",
+      "leadLocal": "あなたの時間：{start}〜{end}",
+      "rowLocal": "あなたの時間で{start}から"
     },
     "rising": {
       "heading": "いま伸びている動画",
@@ -835,9 +867,11 @@
       "headlineSameHour": "時間はどの曜日も {hour}",
       "headlineCell": "いちばん多い時間は {cell}",
       "weekdays": ["月", "火", "水", "木", "金", "土", "日"],
+      "weekdaysNarrow": ["月", "火", "水", "木", "金", "土", "日"],
       "weekdaysLong": ["月曜", "火曜", "水曜", "木曜", "金曜", "土曜", "日曜"],
       "hour": "{hour}時台",
       "hourTick": "{hour}時",
+      "hourTickPc": "{hour}時",
       "cell": "{day}{hour}",
       "countUnit": "本",
       "readout": "{day} {hour}・{count}本",
@@ -848,7 +882,17 @@
       "headlineDay": "配信がいちばん多いのは {day}。",
       "headlineDays": "配信がいちばん多いのは {day}。",
       "gridAria": "曜日と時間ごとの配信の本数（日本時間）。矢印キーでマスを移動できます。",
-      "totalPrefix": "合計 "
+      "totalPrefix": "合計 ",
+      "axisJapan": "",
+      "axisLocal": "あなた",
+      "headlineLocal": "日本の{japan}は、あなたの{local}。",
+      "readoutLocal": "・あなたの{local}",
+      "captionLocal": "下の段は{city}の同じ時刻（今日のずれ {offset}）。",
+      "captionLocalPhone": "右は{city}の同じ時刻（今日のずれ）。",
+      "dayBefore": "‹ は前の日：日本の{japan}は、あなたの{local}。",
+      "dayAfter": "› は次の日：日本の{japan}は、あなたの{local}。",
+      "localDayBefore": "前の日の{time}",
+      "localDayAfter": "次の日の{time}"
     },
     "airtime": {
       "summary": "全員の配信時間を見る",

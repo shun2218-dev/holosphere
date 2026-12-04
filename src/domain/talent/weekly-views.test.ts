@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GrowthPoint } from './growth';
-import { axisTicks, buildViewGains } from './weekly-views';
+import { axisTicks, buildViewGains, firstReadingDay, readingInstant } from './weekly-views';
 
 const p = (date: string, views: number | null): GrowthPoint => ({
   date,
@@ -270,5 +270,36 @@ describe('axisTicks', () => {
   it('is empty within one month or with no days', () => {
     expect(axisTicks({ from: '2026-11-03', to: '2026-11-20', days: 17 })).toEqual([]);
     expect(axisTicks({ from: '2026-11-03', to: '2026-11-03', days: 0 })).toEqual([]);
+  });
+});
+
+describe('firstReadingDay', () => {
+  it('is the earliest day with a known total, whatever the order', () => {
+    expect(firstReadingDay([p('2026-12-05', 10), p('2026-12-04', null), p('2026-12-04', 8)])).toBe(
+      '2026-12-04',
+    );
+  });
+
+  it('is the one day of a talent read once: why there are no gains yet (#427)', () => {
+    const points = [p('2026-12-04', 3_000_000)];
+    expect(buildViewGains(points)).toBeNull();
+    expect(firstReadingDay(points)).toBe('2026-12-04');
+  });
+
+  it('is null with no known total', () => {
+    expect(firstReadingDay([])).toBeNull();
+    expect(firstReadingDay([p('2026-12-04', null)])).toBeNull();
+  });
+});
+
+describe('readingInstant (#427)', () => {
+  it('is the reading itself when it falls on that UTC day', () => {
+    expect(readingInstant('2026-12-04', '2026-12-04T16:00:00Z')).toBe('2026-12-04T16:00:00.000Z');
+  });
+
+  it('is the start of the UTC day otherwise', () => {
+    expect(readingInstant('2026-12-02', '2026-12-04T16:00:00Z')).toBe('2026-12-02T00:00:00.000Z');
+    expect(readingInstant('2026-12-02', null)).toBe('2026-12-02T00:00:00.000Z');
+    expect(readingInstant('2026-12-02', 'not a time')).toBe('2026-12-02T00:00:00.000Z');
   });
 });
