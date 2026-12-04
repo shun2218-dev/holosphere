@@ -75,18 +75,6 @@ export const Localized: Story = {
   },
 };
 
-/** Talent-page scoping (#157): the GET action targets the scoped base path. */
-export const TalentScoped: Story = {
-  args: { basePath: '/en/talents/sora/music' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('music-search-form')).toHaveAttribute(
-      'action',
-      '/en/talents/sora/music',
-    );
-  },
-};
-
 /** The home page's main field. */
 export const Large: Story = { args: { size: 'lg' } };
 

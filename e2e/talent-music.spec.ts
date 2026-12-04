@@ -2,17 +2,15 @@ import { expect, type Page, test } from '@playwright/test';
 
 /**
  * Smoke journeys for a talent's music sub-view `/talents/[talentId]/music`
- * (epic #153, issue #157; moved beneath the talent in #251). Thin smoke layer
- * per the requirements: the ranking / attribution matrix lives in Vitest
- * (`oshi-song-top.test.ts`, `music.test.ts`) and the Storybook play tests
- * (`OshiSongTop`, the TalentScoped stories of the shared catalog components).
+ * (epic #153, issue #157; moved beneath the talent in #251; redesigned in #428).
+ * The counts, tabs and lists live in Vitest (`talent-music.test.ts`) and the
+ * stories (`TalentSongList`, `TalentMusicHeader`, `SongSteps`, `TalentMusicEmpty`).
  *
  * Data-independence: CI seeds the demo dataset (`HOLOLIVE_DATASET`) — real
- * talents (e.g. `sora`) but NO cover/original streams. So on CI every talent
- * page renders with the encouraging empty states, which is itself the QA edge
- * case "talent with zero music videos". Populated journeys (TOP 5 ranks,
- * collab attribution, talent-name links from the catalog) are covered by
- * unit + story tests and verified manually on restored production data.
+ * talents (e.g. `sora`) but NO cover/original streams. So on CI every talent's
+ * music page is the empty page, which is itself the QA edge case "talent with
+ * zero music videos". Populated pages are covered by unit and story tests and
+ * checked by hand on production data.
  */
 async function expectNotFound(page: Page) {
   await expect(page.getByText('This page could not be found')).toBeVisible();
@@ -25,51 +23,25 @@ test.describe('Talent music sub-view', () => {
     await expectNotFound(page);
   });
 
-  test('renders the header, own-history TOP section, and scoped controls', async ({ page }) => {
-    // Choices without results are hidden; a selected one always shows.
-    await page.goto('/en/talents/sora/music?type=cover');
+  test('with no music, says so and leads on, without any zeros', async ({ page }) => {
+    await page.goto('/en/talents/sora/music');
 
-    // Header: name, discography fact line, catalog cross-link, talent backlink.
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
-    await expect(page.getByTestId('talent-music-counts')).toBeVisible();
+    // The parent of a sub-view is its object, not the section it used to live in.
+    await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/talents/sora');
+    await expect(page.getByTestId('talent-music-empty')).toBeVisible();
+    // To their recent videos, or to their page when it has none to jump to.
+    await expect(page.getByTestId('talent-music-recent-link')).toHaveAttribute(
+      'href',
+      /^\/en\/talents\/sora(#recent)?$/,
+    );
     await expect(page.getByTestId('talent-music-catalog-link')).toHaveAttribute(
       'href',
       '/en/music',
     );
-    // The parent of a sub-view is its object, not the section it used to live in.
-    await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/talents/sora');
-
-    // The one ranked section renders (empty-encouraging on the CI seed).
-    await expect(page.getByTestId('oshi-song-top')).toBeVisible();
-
-    // Shared controls are scoped to this page's base path, branch group hidden.
-    await expect(page.getByTestId('music-search-form')).toHaveAttribute(
-      'action',
-      '/en/talents/sora/music',
-    );
-    await expect(page.getByTestId('facet-type-cover')).toHaveAttribute(
-      'href',
-      '/en/talents/sora/music',
-    );
-    await expect(page.getByTestId('facet-branch-jp')).not.toBeAttached();
-
-    // Grid renders (data) or encourages (CI seed) — both valid.
-    await expect(
-      page.getByTestId('music-grid').or(page.getByTestId('music-grid-empty')),
-    ).toBeVisible();
-  });
-
-  test('facet selection round-trips through the scoped URL', async ({ page }) => {
-    await page.goto('/en/talents/sora/music?type=cover');
-    await expect(page.getByTestId('facet-type-cover')).toHaveAttribute('aria-current', 'true');
-    await page.getByTestId('facet-type-cover').click();
-    await expect(page).toHaveURL(/\/en\/talents\/sora\/music$/);
-  });
-
-  test('an old branch filter, which has no chip here, can be cleared', async ({ page }) => {
-    await page.goto('/en/talents/sora/music?q=phony&branch=en');
-    await page.getByTestId('facet-clear-all').click();
-    await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?q=phony$/);
+    // No count, no tabs.
+    await expect(page.getByTestId('talent-music-counts')).toHaveCount(0);
+    await expect(page.getByTestId('talent-songs')).toHaveCount(0);
   });
 
   test('the old /music/talents/[id] address still resolves, keeping its view state', async ({
@@ -80,5 +52,28 @@ test.describe('Talent music sub-view', () => {
     await page.goto('/en/music/talents/sora?type=cover');
     await expect(page).toHaveURL(/\/en\/talents\/sora\/music\?type=cover$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
+  });
+
+  // Through the real route: the proxy, the rewrites and the handler (#428). The CI
+  // seed has no music videos, so it can't show a second batch following the first;
+  // `music/rows/route.test.ts` checks that against 250 Shorts.
+  test('the rows endpoint answers on the music page path, and refuses what it cannot serve', async ({
+    request,
+  }) => {
+    const rows = await request.get('/en/talents/sora/music/rows?tab=shorts&from=96');
+    expect(rows.status()).toBe(200);
+    expect(rows.headers()['cache-control']).toContain('s-maxage=300');
+    expect(rows.headers()['x-robots-tag']).toBe('noindex');
+    expect(await rows.json()).toEqual({ groups: [], next: null, total: 0 });
+
+    expect((await request.get('/en/talents/sora/music/rows?from=50')).status()).toBe(400);
+    expect((await request.get('/en/talents/sora/music/rows')).status()).toBe(400);
+    const unknown = await request.get('/en/talents/no-such-talent/music/rows?from=96');
+    expect(unknown.status()).toBe(404);
+    expect(await unknown.json()).toEqual({ error: 'Not found' });
+    // Without a locale, the proxy sends it on to the reader's locale, like a page.
+    expect(
+      (await request.get('/talents/sora/music/rows?from=96', { maxRedirects: 0 })).status(),
+    ).toBe(307);
   });
 });

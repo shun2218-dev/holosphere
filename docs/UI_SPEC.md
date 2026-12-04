@@ -97,8 +97,8 @@ change, never the type, layout or logo.
 - Its heading never says that Shorts or "other" are at their highest: tags miss many
   Shorts, and "other" mixes unrelated kinds. It says nothing about a highest share
   while there is a later year that isn't shown.
-- On the music view, "Clear all filters" shows whenever the URL filters the videos,
-  even without a chip for it (`?branch=`). It keeps the search text.
+- On the music view, a filter or search that finds nothing offers to clear it. That
+  keeps the tab and the sort (§3.9).
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
 
@@ -659,6 +659,61 @@ manual run of `refresh-analytics.ts`, rewrites it; meanwhile the matrix says it 
 waiting for the recount (`waitingForRecount`), not that there are no collabs. Rolling
 back past #426 also needs a rerun: the cells' field was renamed (`collabStreams` →
 `sessions`), so the old code can't read a new snapshot.
+
+### 3.9 A talent's music page (#428)
+
+`/talents/[id]/music` has one set of counts. `src/domain/talent/talent-music.ts` puts
+each music video they hosted or took part in into exactly one tab:
+
+| Tab | What it lists |
+| --- | --- |
+| 歌 | Their songs: everything that isn't in another tab. The same as `listSongs`, which the talent page picks its songs from |
+| 踊ってみた | Dance covers without singing (not Shorts). The tab is only shown when there is one |
+| Shorts | Every Short, karaoke and dance Shorts included |
+| 歌枠 | Karaoke streams that aren't Shorts, including those tagged only `singing_stream`, which the music catalog (and `/music`) leaves out. The page reads them per talent (`getTalentKaraokeVideos`) |
+
+- The header's number is the 歌 tab's, and its オリジナル曲 and 歌ってみた add up to it.
+  The chips count inside the chosen tab, with the search and the other chip group
+  applied, so すべて is the tab's number and each pair of chips adds up to it.
+  `talent-music.test.ts` pins all of this.
+- Only the 歌 tab has the オリジナル曲 / 歌ってみた chips. A Short, a dance cover and a
+  歌枠 each have a badge of their own: a row says Shorts, 歌枠 or 踊ってみた on those
+  tabs, whatever its tags, and a `?type=` there is dropped. Equal view counts go
+  oldest first, as on the talent page.
+- The open tab's link keeps the whole view. Another tab's link keeps the search,
+  solo/collab and the sort, and the kind only on 歌.
+- The list shows 12 rows on a phone and 24 on a PC, and 「もっと見る」 adds as many
+  again. Focus moves to the first new row when it was on the button. The page sends
+  the first 96 rows (about 42 KB); past them, 「もっと見る」 fetches the next 96 only
+  from `/{lang}/talents/[id]/music/rows?from=96`, and so on, so no response carries
+  more than 96 rows. Each batch says where the next one starts (`next`) and how long
+  the list is now (`total`); the browser asks for exactly that `next`, so a row
+  shown twice (never added twice) can't throw the count off. 「もっと見る」 stays while
+  `next` is set, even past the count the page had, and goes away when it is null.
+  Repeated params are read as the page reads them: the first value.
+- The endpoint is under `[lang]`, not `/api/`: `next.config.ts` rewrites any path
+  without a locale to the 404 page before dynamic routes match. It reads only
+  `use cache` queries, answers 404 for an unknown talent and 400 for a bad `from`,
+  and shared caches keep a batch for 5 minutes (`s-maxage=300,
+  stale-while-revalidate=3600`). A search is cut to 100 characters.
+- When the view changes (a tab, chip, sort or search), the rows start over, a
+  batch on its way is cancelled, and the controls stay mounted, so a focused
+  control keeps focus.
+- A Short or a 歌枠 row has no song page link: it isn't a release of the song.
+- A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
+  on anything else, never "other covers" on an original. Its count is every video of
+  the song in the catalog, and it is left out below 2.
+- 次の大台 is the next of 10万・50万・100万・500万・1,000万・5,000万・1億・2億
+  (`view-milestones.ts`). Its line runs from the one before, and takes the accent from
+  90% of the way. A hidden count has none, and shows 「—」.
+- Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.
+- The description counts covers and originals. With neither, it says so, and counts
+  their Shorts, 歌枠 and 踊ってみた when they have some.
+- Someone with no music videos gets no zeros and no tabs: when they debuted, a way to
+  their recent videos (or their page, when it has no recent videos to jump to), and
+  hololive's three newest songs.
+- The board also has 「この7日」 and an estimated date per song. They need the nightly
+  per-song rollup from #432, and are left out until it lands.
 
 ---
 

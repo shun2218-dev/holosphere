@@ -109,8 +109,9 @@ describe('the meta copy', () => {
     for (const dict of [ja, en]) {
       expect(dict.meta.talentDescription).toContain('{name}');
       expect(dict.meta.talentDescription).toContain('{affiliation}');
-      expect(dict.meta.talentMusicDescription).toContain('{covers}');
-      expect(dict.meta.talentMusicDescription).toContain('{originals}');
+      expect(dict.meta.talentMusicDescription).toContain('{counts}');
+      expect(dict.meta.talentMusicCountsBoth).toContain('{covers}');
+      expect(dict.meta.talentMusicCountsBoth).toContain('{originals}');
       expect(dict.meta.tagDescription).toContain('{tag}');
     }
   });

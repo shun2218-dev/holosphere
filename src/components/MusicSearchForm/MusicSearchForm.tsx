@@ -23,8 +23,7 @@ export interface MusicSearchFormProps {
   /** Current URL state; `q` prefills the input, the rest become hidden inputs. */
   filter?: MusicFilter;
   /**
-   * Form action target. Defaults to the catalog (`/{lang}/music`); the
-   * talent-music page (#157) passes its own path so searching stays scoped.
+   * Form action target. Defaults to the catalog (`/{lang}/music`).
    */
   basePath?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
