@@ -2,11 +2,13 @@
  * Two talents and the streams they were both in (#400): the page at
  * `/talents/[talentId]/with/[partnerId]` that the talent page's collaborators link to.
  *
- * **One counting rule.** A stream counts for a pair when both talents are among its
- * participants (`stream_participants`), whoever hosted it. That is the rule
- * `buildTalentProfile` uses for a collaborator's count on the talent page, so the
- * page's 「640回」 and the length of this list are the same number
- * (`talent-pair.test.ts` proves it on one dataset).
+ * **One counting rule.** A video counts for a pair when both talents are among its
+ * participants (`stream_participants`), whoever hosted it. Those videos are grouped
+ * into sessions (#426, `collab/collab-sessions.ts`): one event streamed from several
+ * channels is one, and Shorts are counted apart. That is what `buildTalentProfile`
+ * does for a collaborator on the talent page, so the page's 「359回」 and this page's
+ * count are the same number (`talent-pair.test.ts` proves it on one dataset). The
+ * list below still has one row per video (本).
  *
  * **Either order.** The URL's first id is the person whose page you came from: their
  * name first, the page in their colours, the way back to them (owner, 2026-12-03).
@@ -20,7 +22,7 @@
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawPairSearchParams = Record<string, string | string[] | undefined>;
 
-/** How many streams one page of the list shows. */
+/** How many videos one page of the list shows. */
 export const PAIR_PAGE_SIZE = 30;
 
 /** `?host=others`: streams on a third person's channel. */
@@ -35,28 +37,44 @@ export interface TalentPair {
   second: string;
 }
 
-/** Only what the list's numbers need: which stream, whose channel, and when. */
+/** Only what the numbers need: which video, whose channel, when, how long, and its title. */
 export interface PairStreamFact {
   id: string;
   hostId: string;
   /** ISO-8601. */
   startedAt: string;
+  /** Minutes; 0 is not known. */
+  durationMin: number;
+  tags: readonly string[];
+  /** Its event hashtags widen the window that joins views of one session. */
+  title: string;
 }
 
 export interface PairYear {
   /** In Japan. */
   year: number;
+  /** Sessions whose first video started that year. */
   count: number;
 }
 
 export interface PairSummary {
-  /** Streams they were both in. The same number as the talent page's collaborator count. */
+  /**
+   * Sessions they were both in (回), Shorts left out: the talent page's collaborator
+   * count.
+   */
   total: number;
-  /** The same streams, by whose channel they were on. Adds up to `total`. */
+  /** Every video they were both in (本), Shorts included: the list's length. */
+  videos: number;
+  /** Of `videos`, the Shorts. */
+  shorts: number;
+  /** The videos, by whose channel they were on. Adds up to `videos`. */
   byHost: Record<PairHost, number>;
-  /** Every year from the first to the last, in Japan, with the years without any as 0. */
+  /**
+   * Sessions by year, every year from the first to the last, in Japan, with the years
+   * without any as 0.
+   */
   years: PairYear[];
-  /** ISO-8601 of the oldest and the newest, or null when there are none. */
+  /** ISO-8601 of the oldest and the newest video, or null when there are none. */
   firstAt: string | null;
   lastAt: string | null;
 }
@@ -82,75 +100,6 @@ export function pairHostOf(hostId: string, pair: TalentPair): PairHost {
   if (hostId === pair.first) return 'first';
   if (hostId === pair.second) return 'second';
   return 'others';
-}
-
-const JAPAN_YEAR = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Tokyo' });
-
-/** The year in Japan, where hololive streams. */
-function japanYear(iso: string): number {
-  return Number(JAPAN_YEAR.format(new Date(iso)));
-}
-
-/**
- * The pair's streams counted by one year (in Japan) and one host: what the database
- * groups them into, so only a few rows leave it however many streams there are.
- */
-export interface PairBucket {
-  year: number;
-  host: PairHost;
-  count: number;
-  /** ISO-8601 of the oldest and the newest in the bucket. */
-  firstAt: string;
-  lastAt: string;
-}
-
-/** The numbers above the list (the count, by whose channel, by year) from the buckets. */
-export function pairSummaryFromBuckets(buckets: readonly PairBucket[]): PairSummary {
-  const byHost: Record<PairHost, number> = { first: 0, second: 0, others: 0 };
-  const perYear = new Map<number, number>();
-  let total = 0;
-  let firstAt: string | null = null;
-  let lastAt: string | null = null;
-
-  for (const bucket of buckets) {
-    total += bucket.count;
-    byHost[bucket.host] += bucket.count;
-    perYear.set(bucket.year, (perYear.get(bucket.year) ?? 0) + bucket.count);
-    if (firstAt === null || bucket.firstAt < firstAt) firstAt = bucket.firstAt;
-    if (lastAt === null || bucket.lastAt > lastAt) lastAt = bucket.lastAt;
-  }
-
-  const years: PairYear[] = [];
-  const known = [...perYear.keys()];
-  if (known.length > 0) {
-    for (let year = Math.min(...known); year <= Math.max(...known); year += 1) {
-      years.push({ year, count: perYear.get(year) ?? 0 });
-    }
-  }
-
-  return { total, byHost, years, firstAt, lastAt };
-}
-
-/**
- * The same numbers from the streams themselves, in the same buckets: what the database
- * read does, for tests and stories.
- */
-export function buildPairSummary(facts: readonly PairStreamFact[], pair: TalentPair): PairSummary {
-  const buckets = new Map<string, PairBucket>();
-  for (const fact of facts) {
-    const year = japanYear(fact.startedAt);
-    const host = pairHostOf(fact.hostId, pair);
-    const key = `${year}:${host}`;
-    const bucket = buckets.get(key);
-    if (!bucket) {
-      buckets.set(key, { year, host, count: 1, firstAt: fact.startedAt, lastAt: fact.startedAt });
-      continue;
-    }
-    bucket.count += 1;
-    if (fact.startedAt < bucket.firstAt) bucket.firstAt = fact.startedAt;
-    if (fact.startedAt > bucket.lastAt) bucket.lastAt = fact.startedAt;
-  }
-  return pairSummaryFromBuckets([...buckets.values()]);
 }
 
 /** The other one's host: the pair the other way round. */

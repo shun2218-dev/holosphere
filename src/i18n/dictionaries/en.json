@@ -74,36 +74,38 @@
       "partnersHeading": "Most streams with",
       "countUnit": "",
       "ringLabel": "{count}",
-      "ringsCaption": "Rings, from the inside: {counts} streams together",
+      "ringsCaption": "Rings, from the inside: {counts} collabs together",
       "ringsJoin": ", ",
       "mapAria": "{name} in the middle, with the {count} people they stream with most",
-      "partnerLink": "{name}, {count} streams together. Put {name} in the middle",
-      "partnerLinkOne": "{name}, 1 stream together. Put {name} in the middle",
+      "partnerLink": "{name}, {count} collabs together. Put {name} in the middle",
+      "partnerLinkOne": "{name}, 1 collab together. Put {name} in the middle",
       "partnersAll": "All {count}",
       "partnersClose": "Show fewer",
       "talentPage": "{name}'s page",
-      "note": "The closer someone is, the more streams the two were both on. Choose someone to put them in the middle.",
+      "note": "The closer someone is, the more collabs the two were both in. Choose someone to put them in the middle.",
       "wholeMap": "See everyone",
       "noPartners": "No streams with {name} and someone else have been found yet."
     },
     "wholeMapHeading": "Everyone’s collab map",
     "wholeMapPrompt": "Choose someone to see the map around them.",
     "estimateNote": "Who was on a stream is read from its title and description, so it can be wrong.",
+    "countNote": "Counts are collabs: one event streamed from several people's channels counts once, and Shorts don't count.",
     "importedVideos": "Videos imported up to {date}.",
     "crossBranch": {
       "heading": "Collabs across branches",
-      "headline": "{first} and {second} were on the same stream {count} times.",
+      "headline": "{first} and {second} were in {count} collabs together.",
       "rest": "{first} and {second}: {count}",
       "restSeparator": ", ",
       "restEnd": ".",
       "yearsAria": "Choose a period",
       "allTime": "All time",
       "year": "{year}",
-      "caption": "Streams shared by each pair of branches ({period})",
+      "caption": "Collabs shared by each pair of branches ({period})",
       "corner": "Branch",
-      "note": "Collabs inside one branch are dimmed. The numbers count streams.",
+      "note": "Collabs inside one branch are dimmed. The numbers count collabs: one event streamed from several channels counts once, and Shorts don't count.",
       "computedAt": "Counted on {date}.",
-      "empty": "No collabs to count yet."
+      "empty": "No collabs to count yet.",
+      "waiting": "We changed how collabs are counted. The numbers will be back after tonight's recount."
     },
     "share": {
       "heading": "Share of collabs",
@@ -260,17 +262,6 @@
       "talents": "Talents"
     }
   },
-  "analytics": {
-    "crossBranch": {
-      "heading": "Cross-Branch Collabs",
-      "tooltipLabel": "How to read the collaboration matrix",
-      "tooltipTitle": "Who collabs across branches?",
-      "bullet1": "Off-diagonal cells count collab streams bridging two branches.",
-      "bullet2": "The dashed diagonal counts intra-branch collabs.",
-      "bullet3": "Filter by year to see how mixing changes over time.",
-      "sub": "Collab streams bridging each pair of hololive branches."
-    }
-  },
   "talent": {
     "backToTalents": "Back to talents",
     "frame": {
@@ -343,12 +334,12 @@
     "collabs": {
       "heading": "Talents they stream with most",
       "headingShort": "Most streams with",
-      "sub": "How many streams they were both in.",
-      "countOne": "1 stream",
-      "countOther": "{count} streams",
+      "sub": "How many collabs they were both in. One event streamed from several channels counts once, and Shorts don't count.",
+      "countOne": "1 collab",
+      "countOther": "{count} collabs",
       "separator": " · ",
-      "subPhone": "How many streams they were both in. Tap to see them.",
-      "pairLink": "See their streams"
+      "subPhone": "How many collabs they were both in. Tap to see their videos.",
+      "pairLink": "See their videos"
     },
     "debuted": "Debuted {date}",
     "penlight": {
@@ -409,15 +400,20 @@
     },
     "pair": {
       "and": "and",
-      "countLabel": "Streams they were both in",
+      "countLabel": "Collabs together",
       "countUnit": "",
       "period": "From {from} to {to}.",
       "periodOne": "{month}.",
+      "countNote": "One event streamed from several channels counts once. {videos} in all; {shorts} not counted.",
+      "countNoteNoShorts": "One event streamed from several channels counts once. {videos} in all.",
+      "videos": "{count} videos",
+      "videosOne": "1 video",
+      "shorts": "{count} Shorts",
+      "shortsOne": "1 Short",
       "imported": "Videos imported up to {date}.",
-      "noteJoin": " ",
       "yearsHeading": "By year",
       "yearCount": "{year}: {count}",
-      "listHeading": "Their streams together",
+      "listHeading": "Their videos together",
       "filterAria": "Filter by whose stream it was",
       "filterAll": "All",
       "filterHost": "{name}'s",
@@ -429,7 +425,7 @@
       "previous": "Previous {count}",
       "range": "{from}–{to} of {total}",
       "newTab": "(opens in a new tab)",
-      "emptyHeading": "No stream with both of them among the imported videos",
+      "emptyHeading": "No video with both of them among the imported videos",
       "emptyLink": "{name}'s page"
     }
   },
@@ -505,13 +501,13 @@
   },
   "collaborationGraph": {
     "empty": "No talents to show for this branch.",
-    "legend": "Each ring is a debut generation; a dot is larger for more collab streams, and a line is thicker for more streams together.",
+    "legend": "Each ring is a debut generation; a dot is larger for more collabs, and a line is thicker for more collabs together. One event streamed from several channels counts once, and Shorts don't count.",
     "generation": "Generation",
     "collaborators": "Collaborators",
-    "collabStreams": "Collab streams",
+    "collabStreams": "Collabs",
     "graphAria": "Hololive collaboration network — {count} talents",
     "openTalent": "Open {name}’s page",
-    "nodeAria": "{name} — {degree} collaborators across {streams} streams"
+    "nodeAria": "{name} — {degree} collaborators across {streams} collabs"
   },
   "tag": {
     "heading": "#{tag}",

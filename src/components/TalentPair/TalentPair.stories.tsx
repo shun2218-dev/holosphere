@@ -4,8 +4,8 @@ import { expect, within } from 'storybook/test';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { buildPairSummary } from '@/domain/talent/pair-summary';
 import {
-  buildPairSummary,
   PAIR_PAGE_SIZE,
   type PairHost,
   type TalentPair as PairOfTalents,
@@ -81,6 +81,7 @@ const DESIGNED: PairStream[] = [
   hostId: hostId as string,
   title: title as string,
   durationMin: durationMin as number,
+  tags: [],
 }));
 
 /** How many more each year: 640 in all from 2019, as on the talent page. */
@@ -111,6 +112,7 @@ const STREAMS: PairStream[] = [
       hostId: HOSTS[(year + i) % HOSTS.length],
       title: `【#miComet】${year}年の配信 その${count - i}`,
       durationMin: 45 + ((year + i * 37) % 150),
+      tags: [],
     }));
   }).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
 ];
@@ -166,14 +168,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The design (P-pc): the count, the years, the filters and the first page. */
+/**
+ * The design (P-pc): the count, the years, the filters and the first page. Every one
+ * of these videos is its own collab, so the count (回) and the videos (本) agree.
+ */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
       '星街すいせいとさくらみこ',
     );
-    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('同じ配信に出ていた回数640回');
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画640回');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      '同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は640本です。',
+    );
     await expect(canvas.getByText(/2019年3月から2026年10月まで。/)).toBeVisible();
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
     await expect(filter.map((chip) => chip.textContent)).toEqual([
@@ -201,7 +209,7 @@ export const Populated: Story = {
     );
     // The last year is in the accent colour; the years are read out as a list.
     await expect(canvas.getByTestId('pair-year-2026').className).toContain('bg-accent');
-    await expect(canvas.getByText('2021年 100本')).toBeInTheDocument();
+    await expect(canvas.getByText('2021年 100回')).toBeInTheDocument();
   },
 };
 
@@ -242,7 +250,9 @@ export const OneItem: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('1回');
-    await expect(canvas.getByText(/^2026年7月。/)).toBeVisible();
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      /動画は1本です。2026年7月。/,
+    );
     await expect(within(canvas.getByTestId('pair-filter')).getAllByRole('link')).toHaveLength(2);
     await expect(canvas.queryByTestId('pair-more')).toBeNull();
     await expect(within(canvas.getByTestId('pair-rows')).getAllByRole('listitem')).toHaveLength(1);
@@ -262,7 +272,7 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     // "None" only as far as the videos go: it says how far that is.
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
-      '取り込んだ動画には、2人が一緒に出た配信はありません',
+      '取り込んだ動画には、2人が一緒に出た動画はありません',
     );
     await expect(canvas.getByTestId('pair-empty-imported')).toHaveTextContent(
       '動画は2026年10月25日まで取り込み済みです。',
@@ -272,8 +282,89 @@ export const Empty: Story = {
       '/ja/talents/miko',
     );
     await expect(canvas.queryByTestId('pair-count')).toBeNull();
+    await expect(canvas.queryByTestId('pair-count-note')).toBeNull();
     await expect(canvas.queryByTestId('pair-years')).toBeNull();
   },
+};
+
+/**
+ * One event from three channels (2026-10-01 【#マイクラ肝試し2026】, #426), and a Short:
+ * one collab (回), four videos (本). Fubuki started an hour early; the shared hashtag
+ * joins her view. The list still has a row per video.
+ */
+const SAME_EVENT: PairStream[] = [
+  {
+    id: 'short-1',
+    startedAt: '2026-10-03T03:00:00Z',
+    hostId: 'miko',
+    title: 'みこめっとで肝試し、ここが一番怖かった #shorts',
+    durationMin: 1,
+    tags: [],
+  },
+  {
+    id: 'e4khfv6cZvQ',
+    startedAt: '2026-10-01T12:59:29Z',
+    hostId: 'hoshimachi-suisei',
+    title: '【#マイクラ肝試し2026】みんなで怯えにいく【星街すいせい / #フブみこめっとさん】',
+    durationMin: 145,
+    tags: [],
+  },
+  {
+    id: 'kimo-miko',
+    startedAt: '2026-10-01T12:59:00Z',
+    hostId: 'miko',
+    title: '【#マイクラ肝試し2026】今年も３人で肝試しにいくにぇ！！👻【さくらみこ】',
+    durationMin: 146,
+    tags: [],
+  },
+  {
+    id: 'kimo-fubuki',
+    startedAt: '2026-10-01T11:59:00Z',
+    hostId: 'fubuki',
+    title: '【＃マイクラ肝試し2026】今年のふぶみこめっとさんは大冒険ー★【白上フブキ】',
+    durationMin: 204,
+    tags: [],
+  },
+];
+
+export const SameEventFromSeveralChannels: Story = {
+  args: view(SAME_EVENT, SUISEI_MIKO_PAIR),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画1回');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      '同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は4本で、そのうちショート1本は回数に入れていません。',
+    );
+    await expect(canvas.getByText('2026年 1回')).toBeInTheDocument();
+    await expect(within(canvas.getByTestId('pair-rows')).getAllByRole('listitem')).toHaveLength(4);
+    await expect(canvas.getByTestId('pair-filter-all')).toHaveTextContent('すべて4');
+  },
+};
+
+/** The same on a phone. */
+export const SameEventFromSeveralChannelsOnAPhone: Story = {
+  ...SameEventFromSeveralChannels,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Only Shorts together: no collab to count, so 0回 and no years, but the videos are listed. */
+export const OnlyShorts: Story = {
+  args: view([SAME_EVENT[0]], SUISEI_MIKO_PAIR),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画0回');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      '動画は1本で、そのうちショート1本は回数に入れていません。',
+    );
+    await expect(canvas.queryByTestId('pair-years')).toBeNull();
+    await expect(within(canvas.getByTestId('pair-rows')).getAllByRole('listitem')).toHaveLength(1);
+  },
+};
+
+/** The same on a phone. */
+export const OnlyShortsOnAPhone: Story = {
+  ...OnlyShorts,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** The same on a phone. */
@@ -379,8 +470,44 @@ export const English: Story = {
       'Hoshimachi SuiseiandSakura Miko',
     );
     await expect(canvas.getByTestId('pair-more')).toHaveTextContent('Show more (610)');
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together640');
     await expect(
       canvas.getByText(/From March 2019 to October 2026\. Videos imported/),
     ).toBeVisible();
+  },
+};
+
+/** In English, one video, a Short: the note uses the singular, "1 video" and "1 Short". */
+export const OnlyShortsInEnglish: Story = {
+  args: {
+    ...view([SAME_EVENT[0]], SUISEI_MIKO_PAIR),
+    first: ENGLISH.first,
+    second: ENGLISH.second,
+    labels: en.talent.pair,
+    locale: 'en',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together0');
+    await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
+      'One event streamed from several channels counts once. 1 video in all; 1 Short not counted.',
+    );
+  },
+};
+
+/** In English on a phone, one event from three channels and a Short: "4 videos". */
+export const SameEventInEnglishOnAPhone: Story = {
+  args: {
+    ...view(SAME_EVENT, SUISEI_MIKO_PAIR),
+    first: ENGLISH.first,
+    second: ENGLISH.second,
+    labels: en.talent.pair,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('pair-count-note')).toHaveTextContent(
+      '4 videos in all; 1 Short not counted.',
+    );
   },
 };

@@ -65,10 +65,10 @@
     },
     "ego": {
       "profile": "{affiliation}",
-      "profilePhone": "{affiliation}・ほかの人の配信への出演 {count}回",
+      "profilePhone": "{affiliation}・ほかの人の配信への出演 {count}本",
       "statsLabel": "{name}の配信の数",
       "guestAppearances": "ほかの人の配信への出演",
-      "guestUnit": "回",
+      "guestUnit": "本",
       "hostedStreams": "自分のチャンネルの配信",
       "hostedUnit": "本",
       "partnersHeading": "よく一緒に配信する",
@@ -77,33 +77,35 @@
       "ringsCaption": "輪は内側から {counts}",
       "ringsJoin": "・",
       "mapAria": "{name}を真ん中に、よく一緒に配信する{count}人を並べた図",
-      "partnerLink": "{name}、一緒の配信{count}回。{name}を真ん中にする",
-      "partnerLinkOne": "{name}、一緒の配信1回。{name}を真ん中にする",
+      "partnerLink": "{name}、一緒に出た企画{count}回。{name}を真ん中にする",
+      "partnerLinkOne": "{name}、一緒に出た企画1回。{name}を真ん中にする",
       "partnersAll": "{count}人すべて",
       "partnersClose": "閉じる",
       "talentPage": "{name}のページへ",
-      "note": "近い人ほど、同じ配信に出ていた回数が多い人です。相手を選ぶと、その人が真ん中に移ります。",
+      "note": "近い人ほど、一緒に出た企画の回数が多い人です。相手を選ぶと、その人が真ん中に移ります。",
       "wholeMap": "全員の図で見る",
       "noPartners": "{name}がほかの人と一緒に出た配信は、まだ見つかっていません。"
     },
     "wholeMapHeading": "みんなのコラボの図",
     "wholeMapPrompt": "1人選ぶと、その人中心の図になります。",
     "estimateNote": "配信のタイトルと説明から読み取った出演者なので、実際と違うことがあります。",
+    "countNote": "回数は企画の数です。同じ企画を何人かがそれぞれのチャンネルで配信したときは1回に数え、ショートは数えていません。",
     "importedVideos": "動画は{date}まで取り込み済み。",
     "crossBranch": {
       "heading": "ブランチを越えたコラボ",
-      "headline": "{first}と{second}が同じ配信に出たのは {count}本。",
-      "rest": "{first}と{second}は{count}本",
+      "headline": "{first}と{second}が一緒に出た企画は {count}回。",
+      "rest": "{first}と{second}は{count}回",
       "restSeparator": "、",
       "restEnd": "。",
       "yearsAria": "期間を選ぶ",
       "allTime": "全期間",
       "year": "{year}年",
-      "caption": "ブランチの組み合わせごとの、一緒に出た配信の本数（{period}）",
+      "caption": "ブランチの組み合わせごとの、一緒に出た企画の回数（{period}）",
       "corner": "ブランチ",
-      "note": "同じブランチの中のコラボは薄い字。数字は配信の本数です。",
+      "note": "同じブランチの中のコラボは薄い字。数字は企画の回数で、同じ企画の別のチャンネルの配信は1回、ショートは数えていません。",
       "computedAt": "集計日: {date}",
-      "empty": "まだ数えられるコラボがありません。"
+      "empty": "まだ数えられるコラボがありません。",
+      "waiting": "数え方を変えたので、毎晩の集計で数え直すのを待っています。"
     },
     "share": {
       "heading": "コラボの割合",
@@ -260,17 +262,6 @@
       "talents": "タレント"
     }
   },
-  "analytics": {
-    "crossBranch": {
-      "heading": "ブランチ間コラボ",
-      "tooltipLabel": "コラボマトリクスの見方",
-      "tooltipTitle": "誰がブランチを越えてコラボする？",
-      "bullet1": "対角線以外のセルは、2つのブランチをつなぐコラボ配信を数えます。",
-      "bullet2": "破線の対角線はブランチ内のコラボを数えます。",
-      "bullet3": "年で絞り込むと、混ざり方の変化が見られます。",
-      "sub": "ホロライブの各ブランチの組み合わせをつなぐコラボ配信。"
-    }
-  },
   "talent": {
     "backToTalents": "タレント一覧に戻る",
     "frame": {
@@ -295,7 +286,7 @@
         "airtime": "配信時間の合計",
         "unitViews": "回",
         "unitStreams": "本",
-        "unitAppearances": "回",
+        "unitAppearances": "本",
         "unitHours": "時間"
       },
       "collaboratorsTop": "よく一緒に配信する",
@@ -343,12 +334,12 @@
     "collabs": {
       "heading": "よく一緒に配信するタレント",
       "headingShort": "よく一緒に配信する",
-      "sub": "同じ配信に出ていた回数です。",
+      "sub": "一緒に出た企画の回数です。同じ企画を別々のチャンネルで配信したものは1回で、ショートは数えていません。",
       "countOne": "{count}回",
       "countOther": "{count}回",
       "separator": "・",
-      "subPhone": "同じ配信に出ていた回数。押すと2人の配信の一覧へ",
-      "pairLink": "2人の配信を見る"
+      "subPhone": "一緒に出た企画の回数。押すと2人の動画の一覧へ",
+      "pairLink": "2人の動画を見る"
     },
     "debuted": "{date}デビュー",
     "penlight": {
@@ -409,15 +400,20 @@
     },
     "pair": {
       "and": "と",
-      "countLabel": "同じ配信に出ていた回数",
+      "countLabel": "一緒に出た企画",
       "countUnit": "回",
       "period": "{from}から{to}まで。",
       "periodOne": "{month}。",
+      "countNote": "同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は{videos}で、そのうちショート{shorts}は回数に入れていません。",
+      "countNoteNoShorts": "同じ企画を別々のチャンネルで配信したものは1回に数えています。動画は{videos}です。",
+      "videos": "{count}本",
+      "videosOne": "1本",
+      "shorts": "{count}本",
+      "shortsOne": "1本",
       "imported": "動画は{date}まで取り込み済みです。",
-      "noteJoin": "",
-      "yearsHeading": "年ごとの本数",
-      "yearCount": "{year}年 {count}本",
-      "listHeading": "2人が出た配信",
+      "yearsHeading": "年ごとの回数",
+      "yearCount": "{year}年 {count}回",
+      "listHeading": "2人が出た動画",
       "filterAria": "どちらの配信かで絞る",
       "filterAll": "すべて",
       "filterHost": "{name}の配信",
@@ -429,7 +425,7 @@
       "previous": "前の{count}本",
       "range": "{from}〜{to}本目（{total}本中）",
       "newTab": "（新しいタブで開きます）",
-      "emptyHeading": "取り込んだ動画には、2人が一緒に出た配信はありません",
+      "emptyHeading": "取り込んだ動画には、2人が一緒に出た動画はありません",
       "emptyLink": "{name}のページへ"
     }
   },
@@ -505,13 +501,13 @@
   },
   "collaborationGraph": {
     "empty": "このブランチにはタレントがいません。",
-    "legend": "輪はデビューの世代、点はコラボ配信が多いほど大きく、線は一緒に出た配信が多いほど太く描いています。",
+    "legend": "輪はデビューの世代、点はコラボが多いほど大きく、線は一緒に出た企画が多いほど太く描いています。同じ企画を別々のチャンネルで配信したものは1回、ショートは数えていません。",
     "generation": "世代",
     "collaborators": "コラボ相手",
-    "collabStreams": "コラボ配信",
+    "collabStreams": "コラボの回数",
     "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
     "openTalent": "{name} のページを開く",
-    "nodeAria": "{name} — コラボ相手{degree}名・{streams}配信"
+    "nodeAria": "{name} — コラボ相手{degree}名・コラボ{streams}回"
   },
   "tag": {
     "heading": "#{tag}",

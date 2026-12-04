@@ -92,8 +92,8 @@ export function toTalent(row: TalentRow): Talent {
 }
 
 /**
- * Map a stream row plus its participant ids into the domain `StreamFacts`, which
- * doesn't need the title. {@link toStream} adds it.
+ * Map a stream row plus its participant ids into the domain `StreamFacts`: the
+ * stream without its description.
  *
  * - `startedAt` (a DB `Date`) is normalized to an ISO-8601 string, matching the
  *   domain contract and keeping the value serializable across the RSC boundary.
@@ -101,12 +101,10 @@ export function toTalent(row: TalentRow): Talent {
  *   regardless of join/row order; the downstream graph builder is already
  *   order-independent, but determinism keeps snapshots and tests stable.
  */
-export function toStreamFacts(
-  row: Omit<StreamRow, 'title'>,
-  participantIds: readonly string[],
-): StreamFacts {
+export function toStreamFacts(row: StreamRow, participantIds: readonly string[]): StreamFacts {
   return {
     id: row.id,
+    title: row.title,
     hostId: row.hostId,
     startedAt: row.startedAt.toISOString(),
     durationMin: row.durationMin,
@@ -118,7 +116,7 @@ export function toStreamFacts(
 
 /** Map a stream row plus its participant ids into the domain `Stream`. */
 export function toStream(row: StreamRow, participantIds: readonly string[]): Stream {
-  return { ...toStreamFacts(row, participantIds), title: row.title };
+  return toStreamFacts(row, participantIds);
 }
 
 /** Structural shape of a `talent_milestones` row (decoupled from Drizzle). */
@@ -258,19 +256,33 @@ export function toCategoryTrends(row: AnalyticsSnapshotRow | null | undefined): 
 export interface BranchMatrixView {
   matrixByYear: BranchMatrixByYear | null;
   computedAt: string | null;
+  /**
+   * A snapshot is stored but counted the old way (videos, before #426), so it isn't
+   * shown: the page says it is waiting for the nightly recount, not that there is none.
+   */
+  waitingForRecount: boolean;
 }
+
+const NO_BRANCH_MATRIX: BranchMatrixView = {
+  matrixByYear: null,
+  computedAt: null,
+  waitingForRecount: false,
+};
 
 /** Narrow the `branch_matrix` snapshot row (the trusted JSONB our nightly job wrote). */
 export function toBranchMatrix(row: AnalyticsSnapshotRow | null | undefined): BranchMatrixView {
-  if (row?.key !== 'branch_matrix') return { matrixByYear: null, computedAt: null };
-  if (row.payload === null || typeof row.payload !== 'object') {
-    return { matrixByYear: null, computedAt: null };
-  }
+  if (row?.key !== 'branch_matrix') return NO_BRANCH_MATRIX;
+  if (row.payload === null || typeof row.payload !== 'object') return NO_BRANCH_MATRIX;
   const payload = row.payload as Partial<BranchMatrixPayload>;
-  if (payload.metric !== 'branch_matrix' || !payload.matrixByYear) {
-    return { matrixByYear: null, computedAt: null };
-  }
-  return { matrixByYear: payload.matrixByYear, computedAt: row.computedAt.toISOString() };
+  if (payload.metric !== 'branch_matrix' || !payload.matrixByYear) return NO_BRANCH_MATRIX;
+  // A payload from before #426 counted videos, not sessions: show none rather than
+  // numbers the page's words don't describe, until the nightly job rewrites it.
+  if (payload.countedBy !== 'session') return { ...NO_BRANCH_MATRIX, waitingForRecount: true };
+  return {
+    matrixByYear: payload.matrixByYear,
+    computedAt: row.computedAt.toISOString(),
+    waitingForRecount: false,
+  };
 }
 
 /**

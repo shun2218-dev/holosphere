@@ -12,7 +12,7 @@ test.describe('Two talents’ streams (#400)', () => {
   test("lists as many streams as the talent page's count, the talent first", async ({ page }) => {
     await page.goto('/en/talents/pekora');
     const tile = page.locator('section#collab').getByTestId('collaborator-marine');
-    await expect(tile).toContainText('3 streams');
+    await expect(tile).toContainText('3 collabs');
     await tile.click();
 
     await expect(page).toHaveURL(/\/en\/talents\/pekora\/with\/marine$/);
@@ -65,7 +65,7 @@ test.describe('Two talents’ streams (#400)', () => {
   test('two who were never in a stream together get both their pages', async ({ page }) => {
     await page.goto('/ja/talents/sora/with/korone');
     await expect(page.getByTestId('pair-empty')).toContainText(
-      '取り込んだ動画には、2人が一緒に出た配信はありません',
+      '取り込んだ動画には、2人が一緒に出た動画はありません',
     );
     await expect(page.getByTestId('pair-empty-imported')).toContainText('取り込み済みです');
     await expect(page.getByTestId('pair-empty-link-sora')).toHaveAttribute(

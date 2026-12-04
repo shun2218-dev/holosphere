@@ -2,24 +2,38 @@
  * Cross-branch collaboration density — "is the EN × JP wall breaking down?".
  *
  * A symmetric branch × branch matrix derived from collab streams:
- *   - off-diagonal cell (X, Y) counts collab streams that involved at least one
- *     talent from branch X *and* at least one from branch Y (a bridge);
- *   - the diagonal cell (X, X) counts *intra-branch* collabs — streams with two
- *     or more talents from branch X.
+ *   - off-diagonal cell (X, Y) counts collabs that involved at least one talent from
+ *     branch X *and* at least one from branch Y (a bridge);
+ *   - the diagonal cell (X, X) counts *intra-branch* collabs — two or more talents
+ *     from branch X.
+ *
+ * **Counted as sessions (#426).** A cell takes the collab videos that qualify for it,
+ * groups them with `groupSessions` (one event streamed from several channels is one;
+ * Shorts are left out) and counts the groups: the same rule as every other collab
+ * count on the site. A session's year is its first video's, in Japan.
  *
  * Pure and deterministic. Like `buildCollaborationGraph`, participant ids that
  * don't resolve to a known talent are ignored rather than throwing, so one dirty
- * row can't blank the matrix.
+ * row can't blank the matrix. The nightly fold (`src/scripts/_dashboard.ts`) calls
+ * {@link branchMatrixFromCollabs} too, so the two can't drift apart.
  */
 
+import { groupSessions, type SessionVideo } from '../collab/collab-sessions';
 import { japanYear } from '../japan-year';
-import { BRANCHES, type BranchId, GENERATION_BRANCH, type Stream, type Talent } from '../types';
+import {
+  BRANCHES,
+  type BranchId,
+  GENERATION_BRANCH,
+  type GenerationId,
+  type Stream,
+  type StreamKind,
+} from '../types';
 
 export interface BranchMatrixCell {
   source: BranchId;
   target: BranchId;
-  /** Collab streams bridging the two branches (or intra-branch on the diagonal). */
-  collabStreams: number;
+  /** Collab sessions bridging the two branches (or intra-branch on the diagonal). */
+  sessions: number;
 }
 
 export interface BranchCollabMatrix {
@@ -29,66 +43,6 @@ export interface BranchCollabMatrix {
   cells: BranchMatrixCell[];
   /** Largest cell value — for normalizing colour intensity. */
   max: number;
-}
-
-/**
- * Build the branch × branch collaboration matrix. Only `collab` streams count.
- */
-export function buildBranchCollabMatrix(
-  talents: readonly Talent[],
-  streams: readonly Stream[],
-): BranchCollabMatrix {
-  const branchOf = new Map<string, BranchId>();
-  for (const talent of talents) branchOf.set(talent.id, GENERATION_BRANCH[talent.generation]);
-
-  const indexOf = new Map<BranchId, number>(BRANCHES.map((branch, i) => [branch, i]));
-  const counts: number[][] = BRANCHES.map(() => BRANCHES.map(() => 0));
-
-  for (const stream of streams) {
-    if (stream.kind !== 'collab') continue;
-
-    // Distinct participants per branch on this stream.
-    const perBranch = new Map<BranchId, number>();
-    const seen = new Set<string>();
-    for (const id of stream.participantIds) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const branch = branchOf.get(id);
-      if (branch) perBranch.set(branch, (perBranch.get(branch) ?? 0) + 1);
-    }
-
-    const present = Array.from(perBranch.keys());
-
-    // Off-diagonal: each unordered pair of distinct branches present (mirrored).
-    for (let i = 0; i < present.length; i += 1) {
-      for (let j = i + 1; j < present.length; j += 1) {
-        const a = indexOf.get(present[i])!;
-        const b = indexOf.get(present[j])!;
-        counts[a][b] += 1;
-        counts[b][a] += 1;
-      }
-    }
-
-    // Diagonal: a branch contributing ≥2 talents is an intra-branch collab.
-    for (const [branch, n] of perBranch) {
-      if (n >= 2) {
-        const a = indexOf.get(branch)!;
-        counts[a][a] += 1;
-      }
-    }
-  }
-
-  const cells: BranchMatrixCell[] = [];
-  let max = 0;
-  for (let i = 0; i < BRANCHES.length; i += 1) {
-    for (let j = 0; j < BRANCHES.length; j += 1) {
-      const collabStreams = counts[i][j];
-      cells.push({ source: BRANCHES[i], target: BRANCHES[j], collabStreams });
-      if (collabStreams > max) max = collabStreams;
-    }
-  }
-
-  return { branches: BRANCHES, cells, max };
 }
 
 /** The matrix for every year filter the UI offers, prebuilt server-side. */
@@ -101,6 +55,124 @@ export interface BranchMatrixByYear {
   byYear: Record<number, BranchCollabMatrix>;
 }
 
+/** One video as the matrix reads it: what grouping needs, and its kind. */
+export interface BranchMatrixVideo extends SessionVideo {
+  kind: StreamKind;
+}
+
+/** Each talent's branch, from the roster. */
+export function branchOfRoster(
+  roster: readonly { id: string; generation: GenerationId }[],
+): Map<string, BranchId> {
+  return new Map(roster.map((member) => [member.id, GENERATION_BRANCH[member.generation]]));
+}
+
+const zeroMatrix = (): number[][] => BRANCHES.map(() => BRANCHES.map(() => 0));
+
+/**
+ * The cells (row ≤ column, by `BRANCHES` index) a video counts in: every unordered pair
+ * of distinct branches among its participants, and the diagonal of a branch with two or
+ * more of them. Participants are deduplicated; unknown ids are ignored.
+ */
+function cellsOf(video: BranchMatrixVideo, branchOf: ReadonlyMap<string, BranchId>): string[] {
+  const perBranch = new Map<number, number>();
+  for (const id of new Set(video.participantIds)) {
+    const branch = branchOf.get(id);
+    if (branch === undefined) continue;
+    const index = BRANCHES.indexOf(branch);
+    perBranch.set(index, (perBranch.get(index) ?? 0) + 1);
+  }
+  const present = [...perBranch.keys()].sort((a, b) => a - b);
+  const cells: string[] = [];
+  for (let i = 0; i < present.length; i += 1) {
+    for (let j = i + 1; j < present.length; j += 1) cells.push(`${present[i]}:${present[j]}`);
+  }
+  for (const [index, count] of perBranch) if (count >= 2) cells.push(`${index}:${index}`);
+  return cells;
+}
+
+/** Shape a raw count matrix into the published `BranchCollabMatrix` (cells + max). */
+function toMatrix(counts: number[][]): BranchCollabMatrix {
+  const cells: BranchMatrixCell[] = [];
+  let max = 0;
+  for (let i = 0; i < BRANCHES.length; i += 1) {
+    for (let j = 0; j < BRANCHES.length; j += 1) {
+      const sessions = counts[i][j];
+      cells.push({ source: BRANCHES[i], target: BRANCHES[j], sessions });
+      if (sessions > max) max = sessions;
+    }
+  }
+  return { branches: BRANCHES, cells, max };
+}
+
+/**
+ * The matrices from the collab videos and the years observed: the one implementation
+ * behind {@link buildBranchMatrixByYear} and the nightly fold.
+ *
+ * `years` are every year any stream started in (a year of solo streams only still gets
+ * its honest all-zero matrix, so the year filter's chips don't depend on collabs). A
+ * session counts all-time, and in its first video's year when that is readable; a
+ * session of one undated video counts all-time only.
+ */
+export function branchMatrixFromCollabs(
+  branchOf: ReadonlyMap<string, BranchId>,
+  videos: readonly BranchMatrixVideo[],
+  years: Iterable<number>,
+): BranchMatrixByYear {
+  const perCell = new Map<string, BranchMatrixVideo[]>();
+  for (const video of videos) {
+    if (video.kind !== 'collab') continue;
+    for (const key of cellsOf(video, branchOf)) {
+      const list = perCell.get(key);
+      if (list) list.push(video);
+      else perCell.set(key, [video]);
+    }
+  }
+
+  const sortedYears = [...new Set(years)].sort((a, b) => a - b);
+  const all = zeroMatrix();
+  const byYearCounts = new Map(sortedYears.map((year) => [year, zeroMatrix()]));
+  const add = (counts: number[][], i: number, j: number): void => {
+    counts[i][j] += 1;
+    if (i !== j) counts[j][i] += 1;
+  };
+
+  for (const [key, list] of perCell) {
+    const [i, j] = key.split(':').map(Number);
+    for (const session of groupSessions(list)) {
+      add(all, i, j);
+      const year = japanYear(Date.parse(session[0].startedAt));
+      const counts = byYearCounts.get(year);
+      if (counts) add(counts, i, j);
+    }
+  }
+
+  const byYear: Record<number, BranchCollabMatrix> = {};
+  for (const [year, counts] of byYearCounts) byYear[year] = toMatrix(counts);
+  return { years: sortedYears, all: toMatrix(all), byYear };
+}
+
+/** The years (in Japan) the streams started in; unreadable dates are skipped. */
+function observedYears(streams: readonly { startedAt: string }[]): number[] {
+  const years = new Set<number>();
+  for (const stream of streams) {
+    const year = japanYear(Date.parse(stream.startedAt));
+    if (!Number.isNaN(year)) years.add(year);
+  }
+  return [...years];
+}
+
+/**
+ * Build the branch × branch collaboration matrix over every stream (all time). Only
+ * `collab` streams count.
+ */
+export function buildBranchCollabMatrix(
+  talents: readonly { id: string; generation: GenerationId }[],
+  streams: readonly Stream[],
+): BranchCollabMatrix {
+  return branchMatrixFromCollabs(branchOfRoster(talents), streams, []).all;
+}
+
 /**
  * A matrix with no observations — what the page renders while the nightly
  * `branch_matrix` snapshot is absent (#190). Zero-filled rather than absent so the
@@ -108,11 +180,7 @@ export interface BranchMatrixByYear {
  * genuine matrix and show its empty state instead of a grid of zeros.
  */
 export function emptyBranchMatrixByYear(): BranchMatrixByYear {
-  const cells: BranchMatrixCell[] = [];
-  for (const source of BRANCHES) {
-    for (const target of BRANCHES) cells.push({ source, target, collabStreams: 0 });
-  }
-  return { years: [], all: { branches: BRANCHES, cells, max: 0 }, byYear: {} };
+  return { years: [], all: toMatrix(zeroMatrix()), byYear: {} };
 }
 
 /**
@@ -122,24 +190,8 @@ export function emptyBranchMatrixByYear(): BranchMatrixByYear {
  * dominate the page payload, while each matrix is a handful of cells.
  */
 export function buildBranchMatrixByYear(
-  talents: readonly Talent[],
+  talents: readonly { id: string; generation: GenerationId }[],
   streams: readonly Stream[],
 ): BranchMatrixByYear {
-  const perYear = new Map<number, Stream[]>();
-  for (const stream of streams) {
-    // The year in Japan, as the share of collabs and the nightly fold count it (#418).
-    const year = japanYear(Date.parse(stream.startedAt));
-    if (Number.isNaN(year)) continue;
-    const bucket = perYear.get(year);
-    if (bucket) bucket.push(stream);
-    else perYear.set(year, [stream]);
-  }
-
-  const years = Array.from(perYear.keys()).sort((a, b) => a - b);
-  const byYear: Record<number, BranchCollabMatrix> = {};
-  for (const year of years) {
-    byYear[year] = buildBranchCollabMatrix(talents, perYear.get(year) ?? []);
-  }
-
-  return { years, all: buildBranchCollabMatrix(talents, streams), byYear };
+  return branchMatrixFromCollabs(branchOfRoster(talents), streams, observedYears(streams));
 }

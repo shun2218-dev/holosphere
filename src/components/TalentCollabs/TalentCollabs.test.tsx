@@ -17,12 +17,12 @@ vi.mock('next/image', () => ({
   ),
 }));
 
-const collab = (id: string, sharedStreams: number, extra: Partial<TalentCollab> = {}) => ({
+const collab = (id: string, sessions: number, extra: Partial<TalentCollab> = {}) => ({
   id,
   name: id.toUpperCase(),
   generation: 'JP 0期生',
   color: '#FF9CB4',
-  sharedStreams,
+  sessions,
   picture: { videoId: `v-${id}`, crop: { x: 100, y: 0, width: 300, squareY: 40 } },
   ...extra,
 });
@@ -30,7 +30,7 @@ const collab = (id: string, sharedStreams: number, extra: Partial<TalentCollab> 
 const many = Array.from({ length: 10 }, (_, i) => collab(`t${i}`, 100 - i));
 
 describe('<TalentCollabs />', () => {
-  it('shows eight tiles and five rows, each linking to the two talents’ streams', () => {
+  it('shows eight tiles and five rows, each linking to the two talents’ videos', () => {
     render(
       <TalentCollabs
         talentId="suisei"
@@ -47,7 +47,7 @@ describe('<TalentCollabs />', () => {
     expect(tiles[0]).toHaveAttribute('href', talentPairPath('ja', 'suisei', 't0'));
     expect(tiles[0]).toHaveAttribute('href', '/ja/talents/suisei/with/t0');
     expect(rows[0]).toHaveAttribute('href', talentPairPath('ja', 'suisei', 't0'));
-    expect(tiles[0]).toHaveTextContent('2人の配信を見る');
+    expect(tiles[0]).toHaveTextContent('2人の動画を見る');
   });
 
   it('writes the generation and the count, and the name in their readable colour', () => {
@@ -61,14 +61,14 @@ describe('<TalentCollabs />', () => {
       />,
     );
     const tile = screen.getByTestId('collaborator-miko');
-    expect(tile).toHaveTextContent('MIKOJP 0期生・640回2人の配信を見る');
+    expect(tile).toHaveTextContent('MIKOJP 0期生・640回2人の動画を見る');
     expect(within(tile).getByText('MIKO')).toHaveStyle({
       color: talentNameColor('#FF9CB4') as string,
     });
     expect(screen.getByTestId('collaborator-row-miko')).toHaveTextContent('640回');
   });
 
-  it('leaves out an unknown generation and counts one stream in the singular', () => {
+  it('leaves out an unknown generation and counts one collab in the singular', () => {
     render(
       <TalentCollabs
         talentId="suisei"
@@ -78,7 +78,7 @@ describe('<TalentCollabs />', () => {
         locale="en"
       />,
     );
-    expect(screen.getByTestId('collaborator-x')).toHaveTextContent(/^X1 streamSee their streams$/);
+    expect(screen.getByTestId('collaborator-x')).toHaveTextContent(/^X1 collabSee their videos$/);
     // No picture: their colour instead, in both layouts.
     expect(screen.getAllByTestId('talent-avatar-colour')).toHaveLength(2);
   });

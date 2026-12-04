@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 
 import {
   type AnalyticsSnapshotRow,
@@ -8,6 +9,7 @@ import {
   type StreamRow,
   type TalentReplayRow,
   type TalentRow,
+  toBranchMatrix,
   toComebacks,
   toFandomPulse,
   toMusicRankings,
@@ -203,6 +205,45 @@ describe('toFandomPulse', () => {
       toFandomPulse({ ...fandomPulseRow, payload: { metric: 'fandom_pulse' } }).points,
     ).toEqual([]);
     expect(toFandomPulse({ ...fandomPulseRow, payload: null }).points).toEqual([]);
+  });
+});
+
+describe('toBranchMatrix', () => {
+  const matrixByYear = emptyBranchMatrixByYear();
+  const computedAt = new Date('2026-12-04T05:30:00Z');
+
+  it('reads a payload that counts sessions (#426)', () => {
+    const row: AnalyticsSnapshotRow = {
+      key: 'branch_matrix',
+      payload: { metric: 'branch_matrix', countedBy: 'session', matrixByYear },
+      computedAt,
+    };
+    expect(toBranchMatrix(row)).toEqual({
+      matrixByYear,
+      computedAt: '2026-12-04T05:30:00.000Z',
+      waitingForRecount: false,
+    });
+  });
+
+  it('shows none from a payload stored before, which counted videos, and says it waits', () => {
+    const row: AnalyticsSnapshotRow = {
+      key: 'branch_matrix',
+      payload: { metric: 'branch_matrix', matrixByYear },
+      computedAt,
+    };
+    expect(toBranchMatrix(row)).toEqual({
+      matrixByYear: null,
+      computedAt: null,
+      waitingForRecount: true,
+    });
+  });
+
+  it('waits for nothing when there is no snapshot at all', () => {
+    const none = { matrixByYear: null, computedAt: null, waitingForRecount: false };
+    expect(toBranchMatrix(null)).toEqual(none);
+    expect(
+      toBranchMatrix({ key: 'branch_matrix', payload: { metric: 'other' }, computedAt }),
+    ).toEqual(none);
   });
 });
 

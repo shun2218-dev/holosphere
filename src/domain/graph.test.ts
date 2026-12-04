@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCollaborationGraph, neighborsOf } from './graph';
+import { neighborsOf } from './graph';
+import { buildCollaborationGraph } from './graph-build';
 import type { Stream, Talent } from './types';
 
 const talents: Talent[] = [
@@ -48,6 +49,28 @@ function solo(id: string, hostId: string): Stream {
 }
 
 describe('buildCollaborationGraph', () => {
+  // #426: weights and node counts are sessions.
+  it('counts one event streamed from several channels as one session', () => {
+    const views = [
+      { ...collab('v1', ['a', 'b', 'c']), hostId: 'a' },
+      { ...collab('v2', ['a', 'b', 'c']), hostId: 'b' },
+      { ...collab('v3', ['a', 'b', 'c']), hostId: 'c' },
+    ];
+    const g = buildCollaborationGraph(talents, views);
+    expect(g.edges.map((e) => e.weight)).toEqual([1, 1, 1]);
+    expect(g.nodes.map((n) => n.sessionCount)).toEqual([1, 1, 1]);
+  });
+
+  it('draws no edge for a pair with only Shorts together', () => {
+    const g = buildCollaborationGraph(talents, [{ ...collab('s', ['a', 'b']), durationMin: 1 }]);
+    expect(g.edges).toEqual([]);
+    expect(g.nodes.map((n) => [n.degree, n.sessionCount])).toEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
   it('returns one node per talent, in input order', () => {
     const g = buildCollaborationGraph(talents, []);
     expect(g.nodes.map((n) => n.id)).toEqual(['a', 'b', 'c']);
@@ -57,7 +80,7 @@ describe('buildCollaborationGraph', () => {
   it('ignores solo streams entirely', () => {
     const g = buildCollaborationGraph(talents, [solo('s1', 'a'), solo('s2', 'b')]);
     expect(g.edges).toHaveLength(0);
-    expect(g.nodes.every((n) => n.streamCount === 0 && n.degree === 0)).toBe(true);
+    expect(g.nodes.every((n) => n.sessionCount === 0 && n.degree === 0)).toBe(true);
   });
 
   it('creates one undirected edge per pair with normalized endpoints', () => {
@@ -82,23 +105,23 @@ describe('buildCollaborationGraph', () => {
     ]);
   });
 
-  it('computes degree as distinct collaborators and streamCount as collab appearances', () => {
+  it('computes degree as distinct collaborators and sessionCount as collab appearances', () => {
     const g = buildCollaborationGraph(talents, [
       collab('s1', ['a', 'b']),
       collab('s2', ['a', 'c']),
     ]);
     const a = g.nodes.find((n) => n.id === 'a')!;
     expect(a.degree).toBe(2); // b and c
-    expect(a.streamCount).toBe(2);
+    expect(a.sessionCount).toBe(2);
     const b = g.nodes.find((n) => n.id === 'b')!;
     expect(b.degree).toBe(1);
-    expect(b.streamCount).toBe(1);
+    expect(b.sessionCount).toBe(1);
   });
 
   it('de-duplicates repeated participant ids within a stream', () => {
     const g = buildCollaborationGraph(talents, [collab('s1', ['a', 'a', 'b'])]);
     expect(g.edges).toEqual([{ source: 'a', target: 'b', weight: 1 }]);
-    expect(g.nodes.find((n) => n.id === 'a')!.streamCount).toBe(1);
+    expect(g.nodes.find((n) => n.id === 'a')!.sessionCount).toBe(1);
   });
 
   it('skips unknown participant ids without throwing', () => {
@@ -109,7 +132,7 @@ describe('buildCollaborationGraph', () => {
   it('ignores a collab that has fewer than two known participants', () => {
     const g = buildCollaborationGraph(talents, [collab('s1', ['a', 'ghost', 'phantom'])]);
     expect(g.edges).toHaveLength(0);
-    expect(g.nodes.find((n) => n.id === 'a')!.streamCount).toBe(0);
+    expect(g.nodes.find((n) => n.id === 'a')!.sessionCount).toBe(0);
   });
 });
 

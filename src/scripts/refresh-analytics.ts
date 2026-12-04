@@ -1014,8 +1014,9 @@ async function main(): Promise<void> {
     const activityHeatmap = createActivityHeatmapAccumulator();
     // Dashboard rollups (#190): the three boards that used to re-derive themselves from
     // the whole `streams` table on every request. All three fold per stream, so they ride
-    // along on this same scan and their state stays table-size-agnostic (a bucket table
-    // per granularity, a 3×3 matrix per year, two integers per talent).
+    // along on this same scan and their state stays small (a bucket table
+    // per granularity, the collab videos the branch matrix groups into sessions (#426),
+    // two integers per talent).
     const categoryTrends: CategoryTrendsAccumulator[] = [
       createCategoryTrendsAccumulator('week'),
       createCategoryTrendsAccumulator('month'),
@@ -1030,6 +1031,8 @@ async function main(): Promise<void> {
         // when it ranks, not when it counts), so folding them here keeps the precomputed
         // numbers identical to what the page used to derive.
         const dashboardStream: DashboardStream = {
+          id: row.id,
+          title: row.title,
           hostId: row.hostId,
           startedAt: row.startedAt,
           durationMin: row.durationMin,
@@ -1378,7 +1381,11 @@ async function main(): Promise<void> {
       },
       {
         key: BRANCH_MATRIX_KEY,
-        payload: { metric: 'branch_matrix', matrixByYear: finalizeBranchMatrix(branchMatrix) },
+        payload: {
+          metric: 'branch_matrix',
+          countedBy: 'session',
+          matrixByYear: finalizeBranchMatrix(branchMatrix),
+        },
       },
       {
         key: AIRTIME_LEADERBOARD_KEY,

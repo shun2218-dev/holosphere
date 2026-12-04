@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildPairSummary } from '@/domain/talent/talent-pair';
+import { buildPairSummary } from '@/domain/talent/pair-summary';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentPair, type TalentPairPerson, type TalentPairRow } from './TalentPair';
@@ -36,9 +36,30 @@ function renderRows(first: TalentPairPerson, second: TalentPairPerson) {
       second={second}
       summary={buildPairSummary(
         [
-          { id: 'v1', hostId: 'miko', startedAt: '2026-10-20T11:00:00Z' },
-          { id: 'v2', hostId: 'suisei', startedAt: '2026-09-02T12:00:00Z' },
-          { id: 'v3', hostId: 'fubuki', startedAt: '2026-07-12T05:00:00Z' },
+          {
+            id: 'v1',
+            hostId: 'miko',
+            startedAt: '2026-10-20T11:00:00Z',
+            durationMin: 60,
+            tags: [],
+            title: '',
+          },
+          {
+            id: 'v2',
+            hostId: 'suisei',
+            startedAt: '2026-09-02T12:00:00Z',
+            durationMin: 60,
+            tags: [],
+            title: '',
+          },
+          {
+            id: 'v3',
+            hostId: 'fubuki',
+            startedAt: '2026-07-12T05:00:00Z',
+            durationMin: 60,
+            tags: [],
+            title: '',
+          },
         ],
         pair,
       )}

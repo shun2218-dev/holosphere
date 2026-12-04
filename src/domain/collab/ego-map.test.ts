@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 
-import { buildCollaborationGraph } from '../graph';
+import { buildCollaborationGraph } from '../graph-build';
 import { buildTalentProfile } from '../talent/talent-profile';
 import { buildEgoMap, EGO_BOX, EGO_PARTNER_LIMIT, parseEgoTalent, ringStep } from './ego-map';
 
-const partner = (talentId: string, sharedStreams: number) => ({ talentId, sharedStreams });
+const partner = (talentId: string, sessions: number) => ({ talentId, sessions });
 
 const centre = EGO_BOX / 2;
 const distanceOf = (p: { x: number; y: number }) => Math.hypot(p.x - centre, p.y - centre);
@@ -142,7 +142,7 @@ describe('the map’s counts', () => {
     for (const talent of talents) {
       const profile = buildTalentProfile(talent, talents, streams, { collaboratorsLimit: 100 });
       for (const collaborator of profile.collaborators) {
-        expect(edge(talent.id, collaborator.talentId)).toBe(collaborator.sharedStreams);
+        expect(edge(talent.id, collaborator.talentId)).toBe(collaborator.sessions);
         compared += 1;
       }
       const { partners } = buildEgoMap(profile.collaborators);

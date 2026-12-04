@@ -252,7 +252,7 @@ export const EnglishPhone: Story = {
     await expect(canvas.getByText("JP Gen 0 · On other people's streams: 1,101")).toBeVisible();
     await expect(canvas.queryByText('JP Gen 0')).not.toBeVisible();
     await expect(canvas.getByTestId('collab-ego-whole-map').parentElement?.textContent).toBe(
-      'The closer someone is, the more streams the two were both on. Choose someone to put them in the middle. See everyone',
+      'The closer someone is, the more collabs the two were both in. Choose someone to put them in the middle. See everyone',
     );
     await fitsTheScreen();
   },

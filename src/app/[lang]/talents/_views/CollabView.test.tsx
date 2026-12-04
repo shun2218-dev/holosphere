@@ -23,7 +23,7 @@ const noteOf = async (locale: 'en' | 'ja') => {
 it('puts a space between the sentences of the note in English (#431)', async () => {
   const note = await noteOf('en');
   expect(note).toMatch(
-    /^Who was on a stream is read from its title and description, so it can be wrong\. Videos imported up to \w+ \d+, \d{4}\.$/,
+    /^Counts are collabs: one event streamed from several people(?:'|&#x27;)s channels counts once, and Shorts don(?:'|&#x27;)t count\. Who was on a stream is read from its title and description, so it can be wrong\. Videos imported up to \w+ \d+, \d{4}\.$/,
   );
 });
 

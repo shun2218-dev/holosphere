@@ -11,6 +11,7 @@
  * (host or guest). Airtime is credited to hosted streams only, matching the
  * leaderboard's host-only convention so the two views agree.
  */
+import { type CollabCount, countCollab } from '../collab/collab-sessions';
 import { primaryCategory } from '../tag/category-trends';
 import { isStreamCategory, type StreamCategory } from '../tag/tags';
 import {
@@ -33,14 +34,17 @@ export interface TopGame {
   count: number;
 }
 
-export interface Collaborator {
+/**
+ * Someone this talent collabed with. `sessions` is the count the site shows (回): one
+ * per event, however many channels streamed it, Shorts left out (#426,
+ * `collab/collab-sessions.ts`). `videos` and `shorts` are the videos behind it (本).
+ */
+export interface Collaborator extends CollabCount {
   talentId: string;
   name: string;
   color: string;
   /** Null when they aren't in the roster that was read. */
   generation: GenerationId | null;
-  /** Number of streams the two shared. */
-  sharedStreams: number;
 }
 
 export interface TalentProfile {
@@ -68,7 +72,10 @@ export interface TalentProfile {
   categories: CategoryCount[];
   /** Most-streamed specific sub-tags over hosted streams. */
   topGames: TopGame[];
-  /** Most-frequent collaborators across all appearances. */
+  /**
+   * Most-frequent collaborators across all appearances, by sessions. Someone with only
+   * Shorts together isn't here: they have no session.
+   */
   collaborators: Collaborator[];
 }
 
@@ -104,7 +111,8 @@ export function buildTalentProfile(
 
   const categoryMap = new Map<StreamCategory, CategoryCount>();
   const gameMap = new Map<string, number>();
-  const collabMap = new Map<string, number>();
+  /** Each collaborator's videos with this talent, to be grouped into sessions. */
+  const collabMap = new Map<string, StreamFacts[]>();
 
   for (const stream of streams) {
     const isHost = stream.hostId === talent.id;
@@ -116,9 +124,11 @@ export function buildTalentProfile(
 
     // Collaborators: anyone else who shared this stream with the talent.
     if (isParticipant) {
-      for (const id of stream.participantIds) {
+      for (const id of new Set(stream.participantIds)) {
         if (id === talent.id) continue;
-        collabMap.set(id, (collabMap.get(id) ?? 0) + 1);
+        const shared = collabMap.get(id);
+        if (shared) shared.push(stream);
+        else collabMap.set(id, [stream]);
       }
     }
 
@@ -160,17 +170,18 @@ export function buildTalentProfile(
     .slice(0, options.topGamesLimit ?? DEFAULT_TOP_GAMES);
 
   const collaborators = Array.from(collabMap.entries())
-    .map(([id, sharedStreams]) => {
+    .map(([id, shared]): Collaborator => {
       const other = byId.get(id);
       return {
         talentId: id,
         name: other?.name ?? id,
         color: other?.color ?? '#94a3b8',
         generation: other?.generation ?? null,
-        sharedStreams,
+        ...countCollab(shared),
       };
     })
-    .sort((a, b) => b.sharedStreams - a.sharedStreams || a.name.localeCompare(b.name))
+    .filter((collaborator) => collaborator.sessions > 0)
+    .sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name))
     .slice(0, options.collaboratorsLimit ?? DEFAULT_COLLABORATORS);
 
   return {

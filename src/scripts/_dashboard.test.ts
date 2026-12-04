@@ -24,6 +24,8 @@ const { talents, streams } = HOLOLIVE_DATASET;
 
 /** The nightly scan's row shape for a fixture stream (what `scanStreams` selects). */
 const asScanned = (stream: Stream): DashboardStream => ({
+  id: stream.id,
+  title: stream.title,
   hostId: stream.hostId,
   startedAt: new Date(stream.startedAt),
   durationMin: stream.durationMin,
@@ -132,6 +134,61 @@ describe('branch matrix accumulator', () => {
       participantIds: [...collab.participantIds, collab.participantIds[0]],
     };
     expect(foldMatrix([duplicated])).toEqual(buildBranchMatrixByYear(talents, [duplicated]));
+  });
+
+  // #426: one event from several channels is one session, in the fold as in the builder.
+  describe('counting sessions', () => {
+    const [jp1, jp2] = talents.filter((t) => t.generation === 'gen0');
+    const en = talents.find((t) => t.generation === 'en_myth');
+    if (!jp1 || !jp2 || !en) throw new Error('fixture lacks a JP pair or an EN talent');
+    const people = [jp1.id, jp2.id, en.id];
+    const view = (id: string, hostId: string, startedAt: string, extra: Partial<Stream> = {}) =>
+      ({
+        id,
+        title: `【#event】${id}`,
+        hostId,
+        startedAt,
+        durationMin: 120,
+        kind: 'collab',
+        participantIds: people,
+        tags: [],
+        ...extra,
+      }) satisfies Stream;
+    const event = [
+      view('v1', jp1.id, '2024-06-01T12:00:00Z'),
+      view('v2', jp2.id, '2024-06-01T12:03:00Z'),
+      view('v3', en.id, '2024-06-01T12:05:00Z'),
+    ];
+
+    it('counts one event streamed from three channels once in every cell it is in', () => {
+      const folded = foldMatrix(event);
+      expect(folded).toEqual(buildBranchMatrixByYear(talents, event));
+      const at = (source: string, target: string) =>
+        folded.all.cells.find((c) => c.source === source && c.target === target)?.sessions;
+      expect(at('JP', 'JP')).toBe(1);
+      expect(at('JP', 'EN')).toBe(1);
+      expect(at('EN', 'JP')).toBe(1);
+      expect(folded.byYear[2024].max).toBe(1);
+    });
+
+    it('matches in any scan order (the scan walks by id, not by time)', () => {
+      const rows = [...event, view('v4', jp1.id, '2024-06-02T12:00:00Z')];
+      expect(foldMatrix([...rows].reverse())).toEqual(buildBranchMatrixByYear(talents, rows));
+    });
+
+    it('leaves out Shorts and keeps an undated collab all-time only, like the builder', () => {
+      const rows = [
+        ...event,
+        view('short', jp2.id, '2024-06-01T12:10:00Z', { durationMin: 1 }),
+        view('undated', jp1.id, 'not a date'),
+      ];
+      const folded = foldMatrix(rows);
+      expect(folded).toEqual(buildBranchMatrixByYear(talents, rows));
+      const jpEn = (matrix: typeof folded.all) =>
+        matrix.cells.find((c) => c.source === 'JP' && c.target === 'EN')?.sessions;
+      expect(jpEn(folded.all)).toBe(2);
+      expect(jpEn(folded.byYear[2024])).toBe(1);
+    });
   });
 });
 

@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
-import { buildCollaborationGraph } from '@/domain/graph';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import { GENERATION_BRANCH } from '@/domain/types';
 import ja from '@/i18n/dictionaries/ja.json';

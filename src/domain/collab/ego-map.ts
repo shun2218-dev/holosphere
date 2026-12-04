@@ -2,7 +2,7 @@
  * The geometry of the collab view's "one talent in the middle" map (#418).
  *
  * The chosen talent sits at the centre; their partners sit around them, **nearer
- * and with a thicker line the more streams the two shared**. Rings mark round
+ * and with a thicker line the more sessions the two shared**. Rings mark round
  * counts, so the distance can be read as a number.
  *
  * The partner counts are not computed here: the caller passes the talent's
@@ -23,14 +23,14 @@ const CENTRE = EGO_BOX / 2;
 /** How many partners the map shows: the same 8 as the talent page's collaborators. */
 export const EGO_PARTNER_LIMIT = 8;
 
-/** Distance from the centre of a partner with the most shared streams. */
+/** Distance from the centre of a partner with the most shared sessions. */
 const NEAREST = 240;
-/** Distance a partner with no shared streams would be at; nobody on the map is. */
+/** Distance a partner with no shared sessions would be at; nobody on the map is. */
 const FARTHEST = 400;
-/** Avatar widths, for the fewest and the most shared streams. */
+/** Avatar widths, for the fewest and the most shared sessions. */
 const SMALLEST = 72;
 const LARGEST = 111;
-/** Line widths, for the fewest and the most shared streams. */
+/** Line widths, for the fewest and the most shared sessions. */
 const THINNEST = 2;
 const THICKEST = 10;
 /** Straight up, where the rings' counts are written. */
@@ -38,13 +38,13 @@ const UP = -90;
 
 export interface EgoPartnerInput {
   talentId: string;
-  /** Streams the two were both in. */
-  sharedStreams: number;
+  /** Sessions the two were both in (#426, `collab-sessions.ts`): the talent page's count. */
+  sessions: number;
 }
 
 export interface EgoPartner {
   talentId: string;
-  sharedStreams: number;
+  sessions: number;
   /** The centre of their avatar. */
   x: number;
   y: number;
@@ -56,26 +56,26 @@ export interface EgoPartner {
   size: number;
   /** Width of the line to the centre. */
   lineWidth: number;
-  /** `sharedStreams` as a share of the most anyone shares, 0–1: the bar in the list. */
+  /** `sessions` as a share of the most anyone shares, 0–1: the bar in the list. */
   share: number;
 }
 
 export interface EgoRing {
-  /** The count of shared streams a partner on this ring has. */
+  /** The count of shared sessions a partner on this ring has. */
   count: number;
   radius: number;
 }
 
 export interface EgoMap {
-  /** Most shared streams first, at most {@link EGO_PARTNER_LIMIT}. */
+  /** Most shared sessions first, at most {@link EGO_PARTNER_LIMIT}. */
   partners: EgoPartner[];
   /** Largest count first (the innermost ring first). Empty with no partners. */
   rings: EgoRing[];
-  /** The most streams anyone shared with the centre; 0 with no partners. */
+  /** The most sessions anyone shared with the centre; 0 with no partners. */
   max: number;
 }
 
-/** A partner's distance from the centre: nearer for more shared streams. */
+/** A partner's distance from the centre: nearer for more shared sessions. */
 const distanceFor = (count: number, max: number): number =>
   NEAREST + (FARTHEST - NEAREST) * (1 - count / max);
 
@@ -126,7 +126,7 @@ function slotOrder(count: number): number[] {
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 /**
- * Lay out the partners around the centre. Partners with no shared streams are
+ * Lay out the partners around the centre. Partners with no shared sessions are
  * left out; the rest are sorted most first (the caller's order breaks ties), and
  * only the first {@link EGO_PARTNER_LIMIT} are kept.
  */
@@ -136,24 +136,24 @@ export function buildEgoMap(
 ): EgoMap {
   const kept = collaborators
     .map((partner, index) => ({ partner, index }))
-    .filter(({ partner }) => partner.sharedStreams > 0)
-    .sort((a, b) => b.partner.sharedStreams - a.partner.sharedStreams || a.index - b.index)
+    .filter(({ partner }) => partner.sessions > 0)
+    .sort((a, b) => b.partner.sessions - a.partner.sessions || a.index - b.index)
     .slice(0, Math.max(0, limit))
     .map(({ partner }) => partner);
   if (kept.length === 0) return { partners: [], rings: [], max: 0 };
 
-  const max = kept[0].sharedStreams;
+  const max = kept[0].sessions;
   const slots = slotOrder(kept.length);
   const partners = kept.map((partner, rank): EgoPartner => {
-    const share = partner.sharedStreams / max;
-    const distance = distanceFor(partner.sharedStreams, max);
+    const share = partner.sessions / max;
+    const distance = distanceFor(partner.sessions, max);
     // The slots leave straight up free, halfway between two of them, for the
-    // rings' counts; the partner with the most shared streams is just right of it.
+    // rings' counts; the partner with the most shared sessions is just right of it.
     const angle = UP + 180 / kept.length + (slots[rank] * 360) / kept.length;
     const radians = (angle * Math.PI) / 180;
     return {
       talentId: partner.talentId,
-      sharedStreams: partner.sharedStreams,
+      sessions: partner.sessions,
       x: round(CENTRE + distance * Math.cos(radians)),
       y: round(CENTRE + distance * Math.sin(radians)),
       distance: round(distance),

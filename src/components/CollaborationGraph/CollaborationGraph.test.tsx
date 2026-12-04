@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
-import { buildCollaborationGraph } from '@/domain/graph';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 

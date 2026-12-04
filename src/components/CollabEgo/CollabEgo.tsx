@@ -76,7 +76,7 @@ const headingSize = (name: string): string =>
 /**
  * The collab view with one talent chosen (#418): them in the middle, the people they
  * stream with most around them — nearer, larger and with a thicker line the more
- * streams the two shared — and the same people as a list with the counts. The
+ * collabs the two shared (回, #426) — and the same people as a list with the counts. The
  * geometry is `buildEgoMap`'s; this only places it, in percentages, so the map
  * scales with its column.
  *
@@ -212,10 +212,10 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
               key={p.talentId}
               href={talentCollabHref(locale, p.id)}
               aria-label={fillTemplate(
-                p.sharedStreams === 1 ? labels.partnerLinkOne : labels.partnerLink,
+                p.sessions === 1 ? labels.partnerLinkOne : labels.partnerLink,
                 {
                   name: p.name,
-                  count: number.format(p.sharedStreams),
+                  count: number.format(p.sessions),
                 },
               )}
               data-testid={`collab-ego-partner-${p.id}`}
@@ -243,7 +243,7 @@ export function CollabEgo({ centre, map, labels, locale, className }: CollabEgoP
                   {p.name}
                 </span>
                 <span className="hidden whitespace-nowrap text-muted text-xs tabular-nums sm:block">
-                  {count(p.sharedStreams)}
+                  {count(p.sessions)}
                 </span>
               </span>
             </Link>
@@ -396,7 +396,7 @@ function PartnerRows({
               />
             </span>
             <span className="whitespace-nowrap font-light text-lg tabular-nums lg:text-xl">
-              {number.format(p.sharedStreams)}
+              {number.format(p.sessions)}
               <span className="text-xs lg:text-[13px]">{unit}</span>
             </span>
           </Link>

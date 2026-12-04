@@ -27,6 +27,11 @@ export interface BranchMatrixProps {
    * counts are not live, so the table says how old they are (UI_SPEC principle 3).
    */
   computedAt?: string | null;
+  /**
+   * The stored matrix was counted the old way and is hidden until the nightly job
+   * counts it again (#426): the empty state says so, instead of "no collabs yet".
+   */
+  waitingForRecount?: boolean;
   className?: string;
 }
 
@@ -50,7 +55,7 @@ function bridges(matrix: BranchCollabMatrix) {
       pairs.push({
         first: matrix.branches[i],
         second: matrix.branches[j],
-        count: matrix.cells[i * n + j].collabStreams,
+        count: matrix.cells[i * n + j].sessions,
       });
     }
   }
@@ -68,6 +73,7 @@ export function BranchMatrix({
   labels,
   locale,
   computedAt = null,
+  waitingForRecount = false,
   className,
 }: BranchMatrixProps) {
   const { years } = matrixByYear;
@@ -91,7 +97,7 @@ export function BranchMatrix({
     return (
       <div className={className} data-testid="branch-matrix">
         <p className="text-muted" data-testid="matrix-empty">
-          {labels.empty}
+          {waitingForRecount ? labels.waiting : labels.empty}
         </p>
       </div>
     );
@@ -197,7 +203,7 @@ export function BranchMatrix({
                     i === j && 'text-muted opacity-70',
                   )}
                 >
-                  {number.format(matrix.cells[i * n + j].collabStreams)}
+                  {number.format(matrix.cells[i * n + j].sessions)}
                 </td>
               ))}
             </tr>

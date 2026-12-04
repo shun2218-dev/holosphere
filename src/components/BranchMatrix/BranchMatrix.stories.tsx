@@ -37,7 +37,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('matrix-headline')).toHaveTextContent(
-      /^JPとENが同じ配信に出たのは/,
+      /^JPとENが一緒に出た企画は/,
     );
     await expect(canvas.getByTestId('matrix-computed-at')).toHaveTextContent('2026年12月4日');
     await expect(canvas.getAllByRole('row')).toHaveLength(4);
@@ -68,7 +68,7 @@ export const LargeNumbers: Story = {
       const base = emptyBranchMatrixByYear();
       const all = {
         ...base.all,
-        cells: base.all.cells.map((cell, index) => ({ ...cell, collabStreams: counts[index] })),
+        cells: base.all.cells.map((cell, index) => ({ ...cell, sessions: counts[index] })),
         max: 13893,
       };
       return {
@@ -81,7 +81,7 @@ export const LargeNumbers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('matrix-label-JP-JP')).toHaveTextContent('13,893');
-    await expect(canvas.getByTestId('matrix-headline')).toHaveTextContent('1,652本');
+    await expect(canvas.getByTestId('matrix-headline')).toHaveTextContent('1,652回');
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
@@ -113,11 +113,11 @@ export const English: Story = {
   args: { labels: en.collabView.crossBranch, locale: 'en' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('matrix-headline')).toHaveTextContent(
-      /^JP and EN were on the same stream/,
+      /^JP and EN were in [0-9,]+ collabs together/,
     );
     // On a PC the other pairs follow, as their own sentence (#431).
     await expect(within(canvasElement).getByTestId('matrix-headline').textContent).toMatch(
-      /^JP and EN were on the same stream [\d,]+ times\. [A-Z]{2} and [A-Z]{2}: [\d,]+, [A-Z]{2} and [A-Z]{2}: [\d,]+\.$/,
+      /^JP and EN were in [\d,]+ collabs together\. [A-Z]{2} and [A-Z]{2}: [\d,]+, [A-Z]{2} and [A-Z]{2}: [\d,]+\.$/,
     );
   },
 };
@@ -146,8 +146,40 @@ export const Empty: Story = {
   args: { matrixByYear: emptyBranchMatrixByYear() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('matrix-empty')).toBeInTheDocument();
+    await expect(canvas.getByTestId('matrix-empty')).toHaveTextContent(
+      'まだ数えられるコラボがありません。',
+    );
     await expect(canvas.queryByRole('table')).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * Stored before #426, when it counted videos: hidden until the nightly job counts it
+ * again, and the page says that is what it is waiting for.
+ */
+export const WaitingForRecount: Story = {
+  args: { matrixByYear: emptyBranchMatrixByYear(), computedAt: null, waitingForRecount: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('matrix-empty')).toHaveTextContent(
+      '数え方を変えたので、毎晩の集計で数え直すのを待っています。',
+    );
+    await expect(canvas.queryByRole('table')).not.toBeInTheDocument();
+  },
+};
+
+/** The same on a phone, in English. */
+export const WaitingForRecountInEnglish: Story = {
+  args: {
+    ...WaitingForRecount.args,
+    labels: en.collabView.crossBranch,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('matrix-empty')).toHaveTextContent(
+      "We changed how collabs are counted. The numbers will be back after tonight's recount.",
+    );
   },
 };
 

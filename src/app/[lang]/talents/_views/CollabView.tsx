@@ -9,7 +9,7 @@ import { getBranchMatrix, getDataset } from '@/db/queries';
 import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildCollabShare } from '@/domain/collab/collab-share';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
-import { buildCollaborationGraph } from '@/domain/graph';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
@@ -132,10 +132,12 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
         )}
       </CollabBranchProvider>
 
-      {/* Who was on a stream is read from its text, so say so wherever the counts are. */}
+      {/* What a count is (#426), and that who was on a stream is read from its text:
+        said wherever the counts are. */}
       <p className="mt-5 text-muted text-xs md:text-[13px]" data-testid="collab-note">
         {joinSentences(
           locale,
+          t.countNote,
           t.estimateNote,
           importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null,
         )}
@@ -148,6 +150,7 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
         <BranchMatrix
           className="mt-2 md:mt-3.5"
           matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()}
+          waitingForRecount={branchMatrix.waitingForRecount}
           labels={t.crossBranch}
           locale={locale}
           computedAt={branchMatrix.computedAt}

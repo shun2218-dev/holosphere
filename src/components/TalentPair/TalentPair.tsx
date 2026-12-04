@@ -11,6 +11,7 @@ import {
 } from '@/domain/talent/talent-pair';
 import { talentPairHref, talentPath } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
+import { joinSentences } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { formatDuration } from '@/utils/format';
@@ -52,9 +53,9 @@ export interface TalentPairProps {
   summary: PairSummary;
   /** ISO-8601 of the newest imported video, or null when it isn't known. */
   importedThrough: string | null;
-  /** The filter shown. Null is every stream. */
+  /** The filter shown. Null is every video. */
   host: PairHost | null;
-  /** How many the filter keeps. */
+  /** How many videos the filter keeps. */
   filteredCount: number;
   page: number;
   totalPages: number;
@@ -75,10 +76,14 @@ const linkFocus =
 
 /**
  * Two talents and the streams they were both in (#400, design P-pc / P-sp): their
- * アバター and names in their own colours, how many streams, how many each year,
- * and the list, newest first, filtered by whose channel it was on and paged by URL.
+ * アバター and names in their own colours, how many collabs (回), how many each year,
+ * and the list of videos (本), newest first, filtered by whose channel it was on and
+ * paged by URL.
  *
- * The count is the talent page's collaborator count (`talent-pair.ts`). No ranking:
+ * The count is the talent page's collaborator count: sessions, one per event however
+ * many channels streamed it, Shorts apart (#426, `talent-pair.ts`). A note under it
+ * says so, with how many videos and Shorts are behind it. The list still has a row
+ * per video. No ranking:
  * the years are this pair's own, and nothing compares them with anyone else.
  * The pictures come from the video ids (`VideoArt`), so nothing is read from YouTube.
  */
@@ -110,7 +115,13 @@ export function TalentPair(props: TalentPairProps) {
   const imported = props.importedThrough
     ? fillTemplate(labels.imported, { date: day.format(new Date(props.importedThrough)) })
     : null;
-  const note = [period, imported].filter((line) => line !== null);
+  const amount = (count: number, one: string, other: string) =>
+    count === 1 ? one : fillTemplate(other, { count: number.format(count) });
+  const counted = fillTemplate(summary.shorts > 0 ? labels.countNote : labels.countNoteNoShorts, {
+    videos: amount(summary.videos, labels.videosOne, labels.videos),
+    shorts: amount(summary.shorts, labels.shortsOne, labels.shorts),
+  });
+  const note = [counted, period, imported].filter((line) => line !== null);
 
   return (
     <div data-testid="talent-pair" className="flex flex-col">
@@ -128,7 +139,7 @@ export function TalentPair(props: TalentPairProps) {
             <br className="lg:hidden" />
             <PersonName person={second} locale={locale} />
           </h1>
-          {summary.total > 0 ? (
+          {summary.videos > 0 ? (
             <p className="mt-3 text-base lg:mt-4 lg:text-lg" data-testid="pair-count">
               {labels.countLabel}
               <span className="ml-4 font-light text-[32px] tabular-nums tracking-[-0.03em] lg:text-[40px]">
@@ -137,15 +148,18 @@ export function TalentPair(props: TalentPairProps) {
               {labels.countUnit}
             </p>
           ) : null}
-          {note.length > 0 && summary.total > 0 ? (
-            <p className="mt-1 text-muted text-xs leading-[1.8] lg:text-[13px]">
-              {note.join(labels.noteJoin)}
+          {summary.videos > 0 ? (
+            <p
+              className="mt-1 text-muted text-xs leading-[1.8] lg:text-[13px]"
+              data-testid="pair-count-note"
+            >
+              {joinSentences(locale, ...note)}
             </p>
           ) : null}
         </div>
       </header>
 
-      {summary.total === 0 ? (
+      {summary.videos === 0 ? (
         <PairEmpty
           first={first}
           second={second}
@@ -155,7 +169,10 @@ export function TalentPair(props: TalentPairProps) {
         />
       ) : (
         <>
-          <PairYears summary={summary} labels={labels} locale={locale} />
+          {/* Only Shorts together: no session, so no year to draw. */}
+          {summary.years.length > 0 ? (
+            <PairYears summary={summary} labels={labels} locale={locale} />
+          ) : null}
           <PairList {...props} pair={pair} day={day} />
         </>
       )}
@@ -298,7 +315,7 @@ function PairList({
 }: TalentPairProps & { pair: Pair; day: Intl.DateTimeFormat }) {
   const number = new Intl.NumberFormat(locale);
   const chips: { host: PairHost | null; label: string; count: number }[] = [
-    { host: null, label: labels.filterAll, count: summary.total },
+    { host: null, label: labels.filterAll, count: summary.videos },
     {
       host: 'first',
       label: fillTemplate(labels.filterHost, { name: first.name }),

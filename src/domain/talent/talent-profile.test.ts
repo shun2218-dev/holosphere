@@ -52,15 +52,15 @@ describe('buildTalentProfile', () => {
   it('counts appearances as host or guest, and ranks collaborators', () => {
     const profile = buildTalentProfile(talent('a'), talents, [
       stream('s1', 'a', ['a', 'b'], ['game']), // a hosts, with b
-      stream('s2', 'b', ['b', 'a'], ['game']), // a guests, with b
+      stream('s2', 'b', ['b', 'a'], ['game'], 60, '2024-01-02T00:00:00Z'), // a guests, with b
       stream('s3', 'c', ['c', 'a'], ['game']), // a guests, with c
     ]);
 
     expect(profile.appearanceCount).toBe(3);
     // Only the two on other channels are guest appearances.
     expect(profile.guestAppearanceCount).toBe(2);
-    // b shared two streams, c shared one.
-    expect(profile.collaborators.map((c) => [c.talentId, c.sharedStreams])).toEqual([
+    // b shared two sessions (on two days), c shared one.
+    expect(profile.collaborators.map((c) => [c.talentId, c.sessions])).toEqual([
       ['b', 2],
       ['c', 1],
     ]);
@@ -75,8 +75,46 @@ describe('buildTalentProfile', () => {
       [stream('s1', 'a', ['a', 'x'], ['game'])],
     );
     expect(profile.collaborators).toEqual([
-      { talentId: 'x', name: 'x', color: '#94a3b8', generation: null, sharedStreams: 1 },
+      {
+        talentId: 'x',
+        name: 'x',
+        color: '#94a3b8',
+        generation: null,
+        sessions: 1,
+        videos: 1,
+        shorts: 0,
+      },
     ]);
+  });
+
+  // #426: the count is sessions, not videos.
+  it('counts one event streamed from several channels once, and Shorts apart', () => {
+    const profile = buildTalentProfile(talent('a'), talents, [
+      stream('a-view', 'a', ['a', 'b', 'c'], ['game'], 120, '2024-01-01T12:00:00Z'),
+      stream('b-view', 'b', ['a', 'b', 'c'], ['game'], 120, '2024-01-01T12:02:00Z'),
+      stream('c-view', 'c', ['a', 'b', 'c'], ['game'], 120, '2024-01-01T12:04:00Z'),
+      stream('short', 'b', ['a', 'b'], ['shorts'], 1, '2024-01-05T12:00:00Z'),
+    ]);
+    expect(
+      profile.collaborators.map(({ talentId, sessions, videos, shorts }) => ({
+        talentId,
+        sessions,
+        videos,
+        shorts,
+      })),
+    ).toEqual([
+      { talentId: 'b', sessions: 1, videos: 4, shorts: 1 },
+      { talentId: 'c', sessions: 1, videos: 3, shorts: 0 },
+    ]);
+    // The videos themselves still count as appearances (本).
+    expect(profile.appearanceCount).toBe(4);
+  });
+
+  it('leaves out someone they only made Shorts with', () => {
+    const profile = buildTalentProfile(talent('a'), talents, [
+      stream('short', 'a', ['a', 'b'], [], 1),
+    ]);
+    expect(profile.collaborators).toEqual([]);
   });
 
   it('counts no guest appearances for someone who only hosts, even with guests', () => {
