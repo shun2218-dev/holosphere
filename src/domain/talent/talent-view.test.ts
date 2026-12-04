@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_TALENT_VIEW, parseTalentView, talentViewHref } from './talent-view';
+import {
+  DEFAULT_TALENT_VIEW,
+  parseTalentView,
+  talentCollabHref,
+  talentViewHref,
+} from './talent-view';
+
+describe('talentCollabHref', () => {
+  it('puts the talent in the collab view’s URL', () => {
+    expect(talentCollabHref('ja', 'hoshimachi-suisei')).toBe(
+      '/ja/talents?view=collab&talent=hoshimachi-suisei',
+    );
+  });
+
+  it('round-trips both params', () => {
+    const params = new URL(talentCollabHref('en', 'a b'), 'https://x.test').searchParams;
+    expect(parseTalentView(params.get('view') ?? undefined)).toBe('collab');
+    expect(params.get('talent')).toBe('a b');
+  });
+});
 
 describe('parseTalentView', () => {
   it('recognizes each presentation', () => {

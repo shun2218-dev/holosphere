@@ -11,6 +11,42 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-04
+
+**The talent page's コラボ and アクティビティ views move to the new design (#417).** Both
+were rebuilt from approved wireframes and hi-fi designs. Both read only the database.
+
+### Changed
+
+- **コラボ (#418)**
+  - Pick a talent from the avatar picker and you see a map centred on that person. The partners they streamed with most sit closest, with lines in each partner's colour and a glow in the centre talent's colour. Next to the map is a list of their partners.
+  - Click a partner on the map to centre the map on them.
+  - With no one picked, the whole-roster graph shows, and the JP/EN/ID tabs filter it.
+  - The branch matrix is now a plain table by year in Japan time, with its snapshot date (集計日).
+  - A new chart shows what share of each year's streams were collabs.
+  - The stream timeline is gone.
+  - The picker's 「すべてを出す」 also works without JavaScript (`?all=1`).
+- **アクティビティ (#419)**
+  - One column you read from top to bottom: this week's celebrations (in Japan time), videos rising now, videos close to their next milestone, total daily views, and when streams start.
+  - The rising videos come in two tabs, 「いつもより伸びている」 and 「昔の動画がまた伸びている」.
+  - The milestone estimate counts from the latest reading and says 「あと○日以内」 when the video could pass the milestone any day now.
+  - The daily views chart is spaced by real dates, so gaps show where no data was recorded. It shows no % change when the two readings it would compare weren't both complete sweeps.
+  - The heatmap can be used with the keyboard: one tab stop, and the arrow keys move between squares.
+  - The stream-time ranking for all talents shows only when opened.
+
+### Fixed
+
+- **The branch matrix's years are counted in Japan time everywhere**, including the nightly
+  fold, so a stream on New Year's Eve (UTC) lands in the same year as in the share chart.
+  Production shows the new years after the first nightly analytics run after this release.
+- The nightly job keeps 15 fandom-pulse points (was 14), so a week-ago comparison has its
+  matching half-day reading. The comparison appears once that run has written 15 points.
+- **The celebration calendar's "today" is the Japan date**, not UTC.
+
+### Known limits
+
+- In the collab map on 320px phones, when partners have nearly equal counts, their names can touch the neighbouring avatars (#422).
+
 ## [1.24.0] - 2026-12-04
 
 **Two talents' shared streams get their own page (#400), and weekly view gains no longer

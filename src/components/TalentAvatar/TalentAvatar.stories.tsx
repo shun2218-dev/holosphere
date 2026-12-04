@@ -38,6 +38,25 @@ export const Small: Story = {
   },
 };
 
+/** 112px from `md`: someone celebrated today on the activity view. */
+export const Large: Story = {
+  args: { picture: pictureOf('kureiji-ollie'), color: '#FD9BA8', size: 'lg' },
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar.getBoundingClientRect().width).toBe(112);
+  },
+};
+
+/** 88px on a phone. */
+export const LargePhone: Story = {
+  ...Large,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar.getBoundingClientRect().width).toBe(88);
+  },
+};
+
 /** 48 × 64, all of the 3:4 picture: a row of the collaborators on a phone. */
 export const Row: Story = {
   globals: { viewport: { value: 'mobile1' } },
@@ -47,6 +66,31 @@ export const Row: Story = {
     await expect(box.width).toBe(48);
     await expect(box.height).toBe(64);
   },
+};
+
+/** A circle as wide as its box: the collab map sizes each one by itself. */
+export const Fill: Story = {
+  args: { size: 'fill' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 120, height: 120 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    const box = avatar.getBoundingClientRect();
+    await expect(box.width).toBe(120);
+    await expect(box.height).toBe(120);
+    await expect(getComputedStyle(avatar).borderRadius).not.toBe('0px');
+  },
+};
+
+/** The same with no picture: their colour fills the circle. */
+export const FillEmpty: Story = {
+  args: { size: 'fill', picture: undefined, color: '#53B0FF' },
+  decorators: Fill.decorators,
 };
 
 /** 3:4 and as wide as its column: a tile of the collaborators. */

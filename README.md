@@ -1,14 +1,15 @@
 # HoloSphere
 
 A searchable guide to Hololive (VTuber) songs and fandom data. It has song and
-talent pages, a collaboration network drawn as an **orbital map**, and a
-tag-filterable **stream activity timeline**.
+talent pages, and a collab view: one talent in the middle of the people they
+stream with most, the whole network as an **orbital map**, collabs across branches
+and the share of collabs each year.
 
 Built with Next.js 16 (App Router + Cache Components), React 19, Tailwind CSS v4,
 Vercel Postgres + Drizzle ORM, and TypeScript.
 
 > **New to the visualizations?** See [`docs/visualizations.md`](docs/visualizations.md)
-> for a developer spec of the collaboration graph and the activity timeline.
+> for a developer spec of the collaboration graph and the collab view's map.
 >
 > **New to the UI structure?** See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) — the
 > objects the product is made of, the views each one gets, and how they link together.
@@ -34,7 +35,8 @@ Key domain modules:
 
 - `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
 - `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
-- `timeline.ts` — `buildTimeline` / `filterStreamsByTags` → time-bucketed activity.
+- `collab/ego-map.ts` — `buildEgoMap` → one talent's partners placed round them (#418).
+- `collab/collab-share.ts` — `buildCollabShare` → each year's share of collab streams.
 - `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
 - `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
 - `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
@@ -60,12 +62,17 @@ views. It only reads cached queries, so it still prerenders.
   single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
   Inside each section, ordering is editorial (branch → generation → debut → roster
   file) and carries no metric.
-- `/talents?view=collab` — the collaboration orbit + activity timeline, built
-  from the full dataset (`getDataset()`).
-- `/talents?view=activity` — the cross-roster dashboard (airtime, cross-branch
-  matrix, rising / resurfacing streams, milestone countdowns, fandom pulse,
-  weekly rhythm, celebrations). The celebrations come from the roster; every
-  other board reads a **precomputed nightly rollup**. Since v1.19.0 this view
+- `/talents?view=collab` — collabs, centred on one person (#418). Pick a talent
+  (`?talent=`) to see the people they streamed with most, closest first, with a
+  list beside the map. With no one picked, the whole-roster graph shows, filtered
+  by branch. Below it are the cross-branch matrix by Japan-time year (a nightly
+  snapshot) and each year's share of collab streams. Ranks appear only once a
+  talent is picked; with no one picked there is no ranking across talents.
+- `/talents?view=activity` — what is happening across hololive, as one column
+  to read (#419): this week's celebrations, rising and resurfacing videos, videos
+  near a milestone, the overall daily growth in views, when streams start, and
+  everyone's airtime (closed until opened). The celebrations come from the roster;
+  every other section reads a **precomputed nightly rollup**. Since v1.19.0 this view
   never reads the raw `streams` table.
 - `/talents/[talentId]` — one talent's page, in their own colours: their artwork
   and next celebration, a sticky table of contents and (on wide screens) a summary

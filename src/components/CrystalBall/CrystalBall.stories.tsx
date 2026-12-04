@@ -1,119 +1,158 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { videoRef } from '@/domain/view/refs';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { CrystalBall, type CrystalBallRow } from './CrystalBall';
 
-// Three streams at different distances from their next milestone, so the ETA copy
-// exercises all three coarsening units: days (near), weeks (mid), months (far).
-// Every ETA is a *range* — the v1.10 honesty gate forbids a single exact date.
-const ROWS: CrystalBallRow[] = [
-  {
-    video: videoRef('cusp1m', 'almost a million — the cover that nearly got there'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
-    targetMilestone: 1_000_000,
-    progress: 0.99,
-    viewsPerDay: 5_000,
-    etaDaysSoonest: 1,
-    etaDaysLatest: 3, // near → days
-  },
-  {
-    video: videoRef('road5m', 'climbing to five million'),
-    talent: { id: 'marine', name: 'Houshou Marine', color: '#CA3C28' },
-    targetMilestone: 5_000_000,
-    progress: 0.84,
-    viewsPerDay: 30_000,
-    etaDaysSoonest: 21,
-    etaDaysLatest: 40, // mid → weeks
-  },
-  {
-    video: videoRef('road10m', 'the long road to ten million'),
-    talent: { id: 'pekora', name: 'Usada Pekora', color: '#88D2FF' },
-    targetMilestone: 10_000_000,
-    progress: 0.85,
-    viewsPerDay: 12_000,
-    etaDaysSoonest: 95,
-    etaDaysLatest: 140, // far → months
-  },
+const tile = (
+  id: string,
+  title: string,
+  talent: [string, string, string],
+  targetMilestone: number,
+  etaDaysSoonest: number,
+  etaDaysLatest: number,
+): CrystalBallRow => ({
+  video: videoRef(id, title),
+  talent: { id: talent[0], name: talent[1], color: talent[2], href: `/ja/talents/${talent[0]}` },
+  targetMilestone,
+  etaDaysSoonest,
+  etaDaysLatest,
+});
+
+const SIX: CrystalBallRow[] = [
+  tile(
+    'HTDQTpaPB88',
+    '角巻わため 3rd Album『Hop Step Sheep』クロスフェード',
+    ['tsunomaki-watame', '角巻わため', '#FFF29E'],
+    100_000,
+    0.6,
+    1,
+  ),
+  tile(
+    '7eArl_Aj6uQ',
+    '新曲『アイシカケ』！フルは関連動画から‼️#音乃瀬奏 #アイシカケ',
+    ['otonose-kanade', '音乃瀬奏', '#FFE7B5'],
+    100_000,
+    1,
+    3,
+  ),
+  tile(
+    '9I2joAEu_Ds',
+    '放課後に自撮りしたよ🫶 #もんた界隈 #shorts #ホロライブ',
+    ['hakui-koyori', '博衣こより', '#FFACD3'],
+    100_000,
+    // The soonest end has passed since the reading: any time now.
+    -0.5,
+    1.6,
+  ),
+  tile(
+    '2Z6f4XNNOls',
+    'Going My Way / AZKi × 星街すいせい (official)',
+    ['hoshimachi-suisei', '星街すいせい', '#50E5F9'],
+    1_000_000,
+    10,
+    20,
+  ),
+  tile(
+    'uWcSGNdbcb8',
+    '【逆凸】一週間企画4日目！夜中にいきなり『今からオフコラボ』しようと電話したら何人来てくれるのか？ぺこ！',
+    ['pekora', '兎田ぺこら', '#88D2FF'],
+    1_000_000,
+    30,
+    60,
+  ),
+  tile(
+    'oCUVQ3S23KA',
+    'とある理由で入店拒否されるマリン船長#shorts',
+    ['houshou-marine', '宝鐘マリン', '#FD9F8D'],
+    1_000_000,
+    95,
+    140,
+  ),
+];
+
+const TWELVE: CrystalBallRow[] = [
+  ...SIX,
+  ...SIX.map((row, index) => ({
+    ...row,
+    video: videoRef(`more-${index}`, `${row.video.title}（ほか）`),
+  })),
 ];
 
 const meta = {
-  title: 'Visualizations/CrystalBall',
+  title: 'Activity/CrystalBall',
   component: CrystalBall,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div style={{ padding: 24, maxWidth: 640 }}>
+      <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10">
         <Story />
       </div>
     ),
   ],
-  args: { rows: ROWS, locale: 'en', computedAt: '2026-06-21T05:30:00Z' },
+  args: { rows: TWELVE, labels: ja.activity.milestones, locale: 'ja' },
 } satisfies Meta<typeof CrystalBall>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Populated: rings + "Road to …" goals + ranged ETAs in days / weeks / months. */
-export const Default: Story = {
+/**
+ * Six pictures in three columns, then all twelve. Every estimate is a range, 「約」, or
+ * 「以内」 when its soonest end has passed.
+ */
+export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The honesty gate: every ETA is a two-ended band with "≈", never an exact date.
-    await expect(canvas.getByTestId('crystal-eta-cusp1m')).toHaveTextContent('T‑minus ≈ 1–3 days');
-    await expect(canvas.getByTestId('crystal-eta-road5m')).toHaveTextContent('T‑minus ≈ 3–6 weeks');
-    await expect(canvas.getByTestId('crystal-eta-road10m')).toHaveTextContent(
-      'T‑minus ≈ 3–5 months',
+    await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(6);
+    await expect(canvas.getByTestId('crystal-eta-HTDQTpaPB88')).toHaveTextContent(
+      '回まで あと約1日',
     );
-    await expect(canvas.getByText('Road to 1M')).toBeInTheDocument();
-    await expect(canvas.getByTestId('crystal-ball-as-of')).toBeInTheDocument();
-    // Never a "right now" / live-ticking frame.
-    await expect(canvas.queryByText(/right now/i)).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('crystal-eta-7eArl_Aj6uQ')).toHaveTextContent('あと1〜3日');
+    await expect(canvas.getByTestId('crystal-eta-9I2joAEu_Ds')).toHaveTextContent('あと2日以内');
+    await expect(canvas.getByTestId('crystal-eta-uWcSGNdbcb8')).toHaveTextContent('あと4〜9週間');
+    await expect(canvas.getByTestId('crystal-eta-oCUVQ3S23KA')).toHaveTextContent('あと3〜5か月');
+    await userEvent.click(canvas.getByTestId('crystal-ball-show-all'));
+    await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
   },
 };
 
-/** Empty: no stream is on a confident path yet → the encouraging empty state. */
+/** On a phone: a sideways scroller, and no sideways scroll of the page. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.ownerDocument.documentElement.scrollWidth).toBeLessThanOrEqual(
+      canvasElement.ownerDocument.documentElement.clientWidth,
+    );
+  },
+};
+
+/** One video only, with a long title. */
+export const Single: Story = {
+  args: { rows: [SIX[4]] },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).queryByTestId('crystal-ball-show-all'),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/** Nothing heading for a milestone. */
 export const Empty: Story = {
   args: { rows: [] },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('crystal-ball-empty')).toBeInTheDocument();
+    await expect(within(canvasElement).getByTestId('crystal-ball-empty')).toBeVisible();
   },
 };
 
-/**
- * Edge: a single stream right on the cusp (99%), with a same-unit band that floors to
- * a single value ("≈ 1 day") rather than a "0" — the lower bound is clamped to ≥ 1.
- */
-export const OnTheCusp: Story = {
-  args: {
-    computedAt: null,
-    rows: [
-      {
-        video: videoRef('imminent', 'hours away from its first 100K'),
-        talent: { id: 'tiny', name: 'Tiny Oshi', color: '#ff5fa2' },
-        targetMilestone: 100_000,
-        progress: 0.994,
-        viewsPerDay: 1_800,
-        etaDaysSoonest: 0, // floored to ≥ 1 day in the copy, never "0"
-        etaDaysLatest: 1,
-      },
-    ],
-  },
+/** English: "100K views in about 1 day". */
+export const English: Story = {
+  args: { labels: en.activity.milestones, locale: 'en' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    // Soonest=0 must not surface as "0 days"; it floors to a single "1 day".
-    await expect(canvas.getByTestId('crystal-eta-imminent')).toHaveTextContent('T‑minus ≈ 1 days');
-    await expect(canvas.getByTestId('crystal-ring-imminent')).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('99%'),
+    await expect(within(canvasElement).getByTestId('crystal-eta-HTDQTpaPB88')).toHaveTextContent(
+      'views in about 1 day',
     );
-    await expect(canvas.queryByTestId('crystal-ball-as-of')).not.toBeInTheDocument();
   },
-};
-
-/** Japanese locale — compact view counts ("100万") and the date format follow `Intl`. */
-export const Localized: Story = {
-  args: { locale: 'ja', labels: ja.crystalBall },
 };

@@ -1,641 +1,247 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
-import { buildCelebrationCalendar, type Celebration } from '@/domain/talent/calendar';
+import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
+import type { CelebrationTalent } from '@/domain/talent/calendar';
+import { type CelebrationEntry, planCelebrationWeek } from '@/domain/talent/celebration-week';
+import { japanToday } from '@/domain/talent/next-celebration';
+import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPath } from '@/domain/talent/talent-url';
-import type { Talent } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { fillTemplate } from '@/utils/template';
 
-/**
- * Every user-facing string the component renders. Sourced from `en.json` so the
- * dictionary remains the single source of truth (`ja.json` is checked against
- * it). The analytics pages pass the locale-resolved bundle; the English defaults
- * below keep the component self-contained for tests and Storybook.
- */
-export type CelebrationLabels = Dictionary['celebrationCalendar'];
-
-const DEFAULT_LABELS: CelebrationLabels = {
-  loading: 'Loading celebrations…',
-  empty: 'No celebrations in the next {days} days.',
-  today: 'Today',
-  tomorrow: 'Tomorrow',
-  inDays: 'in {days} days',
-  birthday: 'birthday',
-  anniversary: '{n} debut anniversary',
-  legendBirthday: 'Birthday',
-  legendAnniversary: 'Debut anniversary',
-  bandToday: 'Today',
-  bandWeek: 'Next 7 days',
-  bandLater: 'Later',
-  axisToday: 'Today',
-  tickDays: '+{n}d',
-  tickMonths: '+{n}mo',
-  viewDetails: 'View details',
-  modalTitle: 'Upcoming celebrations',
-  modalSub: 'Birthdays and debut anniversaries, soonest first.',
-  close: 'Close',
-  timelineAria: 'Timeline of upcoming celebrations',
-  listAria: 'Celebrations — {band}',
-  countOne: '{count} celebration',
-  countOther: '{count} celebrations',
-};
+export type CelebrationLabels = Dictionary['activity']['celebrations'];
 
 export interface CelebrationCalendarProps {
-  talents: Talent[];
   /**
-   * "YYYY-MM-DD" anchor for "today". Pass it in tests/stories for determinism.
-   * When omitted, the component resolves "today" on the client after mount, so
-   * the route stays statically prerenderable under Cache Components (no server
-   * clock read).
+   * The roster, with names in the page's language: only the fields a celebration
+   * needs, as everything passed here is sent to the browser.
+   */
+  talents: readonly CelebrationTalent[];
+  /** Each talent's `/talents` picture, by id. A talent without one gets their colour. */
+  pictures: Readonly<Record<string, TalentAvatarProps['picture']>>;
+  /**
+   * Today in Japan, `YYYY-MM-DD`. The activity view passes it from the request, so the
+   * section is in the first HTML and the page doesn't move when it appears. Left out,
+   * it is read in the browser after the page loads.
    */
   referenceDate?: string;
-  horizonDays?: number;
-  /**
-   * One CSS colour for every marker, for a page about a single talent whose own
-   * colour may be too dark on it. Left out, each talent keeps their own colour.
-   */
-  markerColor?: string;
+  labels: CelebrationLabels;
+  locale: Locale;
   className?: string;
-  /** Locale-resolved strings. Defaults to English so the component stands alone. */
-  labels?: CelebrationLabels;
-  /** Active locale — drives `Intl` date/ordinal formatting and link prefixes. */
-  locale?: Locale;
 }
 
-// ---------------------------------------------------------------------------
-// Small pure helpers
-// ---------------------------------------------------------------------------
-
-/** Replace `{token}` placeholders in a dictionary string. */
-function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+/** "12月4日" / "Dec 4", for a `YYYY-MM-DD` date. */
+function formatDate(date: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** English ordinal ("1st", "2nd", "3rd", "11th"…). */
+/** "土" / "Sat". */
+function formatWeekday(date: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
+/** English ordinal: 1st, 2nd, 3rd, 11th. */
 function ordinalEn(n: number): string {
   const suffixes = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
   return `${n}${suffixes[(v - 20) % 10] ?? suffixes[v] ?? suffixes[0]}`;
 }
 
-const celebrationKey = (c: Celebration): string => `${c.talentId}-${c.kind}`;
-
-/** "Jun 12" / "6月12日" — year-agnostic, since VTuber birthdays carry no year. */
-function formatMonthDay(locale: Locale, monthDay: string): string {
-  const [m, d] = monthDay.split('-').map(Number);
-  if (!Number.isInteger(m) || !Number.isInteger(d)) return monthDay;
-  // 2024 is a leap year so 02-29 is valid; the year never reaches the output.
-  const date = new Date(Date.UTC(2024, m - 1, d));
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
+/** 「誕生日」, 「デビュー6周年」, or both. */
+function whatLabel(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
+  const parts: string[] = [];
+  if (entry.birthday) parts.push(labels.birthday);
+  if (entry.anniversary !== null) {
+    const n = locale === 'en' ? ordinalEn(entry.anniversary) : String(entry.anniversary);
+    parts.push(fillTemplate(labels.anniversary, { n }));
+  }
+  return parts.join(labels.join);
 }
 
-function whenLabel(labels: CelebrationLabels, daysUntil: number): string {
-  if (daysUntil === 0) return labels.today;
-  if (daysUntil === 1) return labels.tomorrow;
-  return fill(labels.inDays, { days: daysUntil });
-}
-
-function kindLabel(labels: CelebrationLabels, locale: Locale, c: Celebration): string {
-  if (c.kind === 'birthday') return labels.birthday;
-  const years = c.yearsSince ?? 0;
-  // English wants an ordinal ("3rd debut anniversary"); Japanese et al. read the
-  // plain number ("デビュー3周年"). The word order lives in the template.
-  const n = locale === 'en' ? ordinalEn(years) : String(years);
-  return fill(labels.anniversary, { n });
-}
-
-/** Full marker/screen-reader description for one celebration. */
-function describe(labels: CelebrationLabels, locale: Locale, c: Celebration): string {
-  return `${c.name} — ${kindLabel(labels, locale, c)} · ${formatMonthDay(locale, c.monthDay)} · ${whenLabel(labels, c.daysUntil)}`;
-}
-
-// ---------------------------------------------------------------------------
-// Timeline geometry
-//
-// The strip is one responsive SVG (axis + ticks + connector lines, drawn with
-// `preserveAspectRatio="none"` so a normalized 1000×100 viewBox stretches to the
-// container box) with an HTML layer of marker buttons positioned by the same
-// percentages on top. Lines use `vector-effect="non-scaling-stroke"` so they
-// stay crisp despite the non-uniform scale; the round/diamond markers and their
-// tooltips are HTML, so they never distort and the tooltips can be pure Tailwind.
-// ---------------------------------------------------------------------------
-
-const VB_W = 1000;
-const PAD_X = 28;
-const INNER_X = VB_W - 2 * PAD_X;
-const AXIS_VY = 50;
-// Lanes alternate above/below the axis; the greedy assignment fills the first
-// lane with room, so close-together marks fan out instead of colliding.
-const LANES = [30, 70, 16, 84] as const;
-const LANE_MIN_GAP = 46; // viewBox-x units (~28px marker at a ~600px-wide card)
-
-type Placement = 'above' | 'below';
-type Align = 'start' | 'center' | 'end';
-
-interface PlacedMark {
-  c: Celebration;
-  vx: number;
-  vy: number;
-  placement: Placement;
-  align: Align;
-}
-
-function placeMarks(celebrations: Celebration[], vx: (days: number) => number): PlacedMark[] {
-  const lastVx = LANES.map(() => Number.NEGATIVE_INFINITY);
-  return celebrations.map((c) => {
-    const x = vx(c.daysUntil);
-    let lane = LANES.findIndex((_, i) => x - lastVx[i] >= LANE_MIN_GAP);
-    if (lane === -1) lane = lastVx.indexOf(Math.min(...lastVx)); // least-crowded
-    lastVx[lane] = x;
-    const vy = LANES[lane];
-    return {
-      c,
-      vx: x,
-      vy,
-      // Point the tooltip toward the vertical centre (above-axis marks open
-      // downward, below-axis marks open upward) so it never clips the top/bottom
-      // edge or the card heading that sits above the strip.
-      placement: vy < AXIS_VY ? 'below' : 'above',
-      align: x < 130 ? 'start' : x > VB_W - 130 ? 'end' : 'center',
-    };
+/** 「12月5日・明日」, 「12月6日・土」. */
+function rowDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
+  return fillTemplate(labels.dateWithDay, {
+    date: formatDate(entry.date, locale),
+    day: entry.daysUntil === 1 ? labels.tomorrow : formatWeekday(entry.date, locale),
   });
 }
 
-// ---------------------------------------------------------------------------
-// Shared presentational pieces
-// ---------------------------------------------------------------------------
-
-/** Round (birthday) or diamond (anniversary) chip in the celebration's colour. */
-function Avatar({ c, size }: { c: Celebration; size: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`block shrink-0 ${size} ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
-      style={{ backgroundColor: c.color }}
-    />
-  );
+/** 「今日・12月4日」, or 「次は・12月5日・明日」 when nobody is celebrated today. */
+function leadDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
+  const date = formatDate(entry.date, locale);
+  if (entry.daysUntil === 0) return fillTemplate(labels.today, { date });
+  const when =
+    entry.daysUntil === 1
+      ? labels.tomorrow
+      : fillTemplate(labels.inDays, { days: entry.daysUntil });
+  return fillTemplate(labels.next, { date, when });
 }
 
-interface BandGroup {
-  key: string;
-  label: string;
-  items: Celebration[];
-}
-
-function CelebrationRow({
-  c,
-  labels,
-  locale,
-  testId,
-}: {
-  c: Celebration;
-  labels: CelebrationLabels;
-  locale: Locale;
-  testId?: string;
-}) {
-  return (
-    <li className="flex items-center gap-3" data-testid={testId}>
-      <Avatar c={c} size="h-6 w-6" />
-      <span className="flex-1 text-sm text-white/90">
-        <Link
-          href={talentPath(locale, c.talentId)}
-          className="rounded font-medium transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          {c.name}
-        </Link>{' '}
-        <span className="text-muted">{kindLabel(labels, locale, c)}</span>
-      </span>
-      <span className="shrink-0 text-right text-xs tabular-nums text-muted">
-        {formatMonthDay(locale, c.monthDay)} · {whenLabel(labels, c.daysUntil)}
-      </span>
-    </li>
-  );
-}
-
-function BandList({
-  groups,
-  labels,
-  locale,
-  testIdPrefix,
-}: {
-  groups: BandGroup[];
-  labels: CelebrationLabels;
-  locale: Locale;
-  /** When set, each row gets `${prefix}-${talentId}-${kind}` for tests. */
-  testIdPrefix?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-4">
-      {groups.map((group) => (
-        <div key={group.key}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-            {group.label}
-          </h3>
-          <ul
-            className="flex flex-col gap-2"
-            aria-label={fill(labels.listAria, { band: group.label })}
-          >
-            {group.items.map((c) => (
-              <CelebrationRow
-                key={celebrationKey(c)}
-                c={c}
-                labels={labels}
-                locale={locale}
-                testId={testIdPrefix ? `${testIdPrefix}-${celebrationKey(c)}` : undefined}
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Legend({ labels }: { labels: CelebrationLabels }) {
-  return (
-    <div className="flex items-center gap-4 text-xs text-muted" aria-hidden="true">
-      <span className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-full bg-white/60" />{' '}
-        {labels.legendBirthday}
-      </span>
-      <span className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rotate-45 rounded-[1px] bg-white/60" />{' '}
-        {labels.legendAnniversary}
-      </span>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Timeline (decorative + mouse-interactive). The accessible source of truth is
-// the list below it and the modal, so the strip is `aria-hidden` and its marker
-// buttons are out of the tab order; keyboard users reach everything via the
-// list and the "View details" button.
-// ---------------------------------------------------------------------------
-
-function Timeline({
-  marks,
-  ticks,
-  todayVx,
-  lineOpacity,
-  labels,
-  locale,
-  onSelect,
-}: {
-  marks: PlacedMark[];
-  ticks: { vx: number; label: string }[];
-  todayVx: number;
-  lineOpacity: number;
-  labels: CelebrationLabels;
-  locale: Locale;
-  onSelect: () => void;
-}) {
-  const alignClass: Record<Align, string> = {
-    start: 'left-0',
-    center: 'left-1/2 -translate-x-1/2',
-    end: 'right-0',
-  };
-
-  return (
-    // `overflow-x-clip` keeps the off-axis hover tooltips (which fan out toward
-    // the card edges) from spilling past the strip and forcing a horizontal
-    // scrollbar on narrow screens; the tooltips only ever appear on hover, where
-    // the viewport is wide enough that the clip never bites.
-    <div className="relative h-40 w-full overflow-x-clip sm:h-48" aria-hidden="true">
-      <svg
-        className="absolute inset-0 h-full w-full"
-        viewBox={`0 0 ${VB_W} 100`}
-        preserveAspectRatio="none"
-        data-testid="celebration-strip"
-      >
-        <title>{labels.timelineAria}</title>
-        <defs>
-          <linearGradient id="celebration-axis" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="var(--hs-accent)" stopOpacity="0.5" />
-            <stop offset="1" stopColor="#ffffff" stopOpacity="0.08" />
-          </linearGradient>
-        </defs>
-
-        <line
-          x1={PAD_X}
-          y1={AXIS_VY}
-          x2={VB_W - PAD_X}
-          y2={AXIS_VY}
-          stroke="url(#celebration-axis)"
-          strokeWidth={1.5}
-          vectorEffect="non-scaling-stroke"
-        />
-
-        {ticks.map((tick) => (
-          <line
-            key={tick.vx}
-            x1={tick.vx}
-            y1={AXIS_VY - 4}
-            x2={tick.vx}
-            y2={AXIS_VY + 4}
-            stroke="rgba(255,255,255,0.18)"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-
-        <line
-          x1={todayVx}
-          y1={AXIS_VY - 9}
-          x2={todayVx}
-          y2={AXIS_VY + 9}
-          stroke="rgba(255,255,255,0.7)"
-          strokeWidth={1.5}
-          vectorEffect="non-scaling-stroke"
-        />
-
-        {marks.map(({ c, vx, vy }) => (
-          <line
-            key={celebrationKey(c)}
-            x1={vx}
-            y1={AXIS_VY}
-            x2={vx}
-            y2={vy}
-            stroke={c.color}
-            strokeOpacity={lineOpacity}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-      </svg>
-
-      {/* Axis labels (HTML so the non-uniform SVG scale never distorts text). */}
-      <span className="absolute left-1 top-[51%] text-[10px] font-medium text-muted">
-        {labels.axisToday}
-      </span>
-      {ticks.map((tick) => (
-        <span
-          key={tick.vx}
-          className="absolute top-[51%] -translate-x-1/2 whitespace-nowrap text-[10px] text-muted"
-          style={{ left: `${tick.vx / 10}%` }}
-        >
-          {tick.label}
-        </span>
-      ))}
-
-      {/* Marker buttons + pure-Tailwind hover tooltips. */}
-      {marks.map(({ c, vx, vy, placement, align }) => (
-        <div
-          key={celebrationKey(c)}
-          className="group absolute z-10 -translate-x-1/2 -translate-y-1/2 hover:z-20"
-          style={{ left: `${vx / 10}%`, top: `${vy}%` }}
-        >
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={onSelect}
-            aria-label={describe(labels, locale, c)}
-            className="relative grid h-7 w-7 cursor-pointer rounded-full outline-none transition duration-150 hover:scale-110"
-          >
-            <span
-              className={`absolute inset-0 shadow-[0_0_0_2px_var(--hs-page)] ${c.kind === 'birthday' ? 'rounded-full' : 'rotate-45 rounded-[3px]'}`}
-              style={{ backgroundColor: c.color }}
-            />
-          </button>
-
-          {/* The padding (pb-2/pt-2) is a transparent bridge inside the hover
-              target, so the pointer can travel onto the card without crossing a
-              gap that would dismiss it (WCAG 1.4.13 hoverable). */}
-          <span
-            className={`pointer-events-none absolute z-30 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 ${
-              placement === 'above' ? 'bottom-full pb-2' : 'top-full pt-2'
-            } ${alignClass[align]}`}
-          >
-            <span className="flex w-max max-w-[200px] items-center gap-2 rounded-lg border border-white/10 bg-[#15151f] px-3 py-2 shadow-xl">
-              <Avatar c={c} size="h-6 w-6" />
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-white">{c.name}</span>
-                <span className="block text-[11px] text-muted">{kindLabel(labels, locale, c)}</span>
-                <span className="block text-[11px] tabular-nums text-muted">
-                  {formatMonthDay(locale, c.monthDay)} · {whenLabel(labels, c.daysUntil)}
-                </span>
-              </span>
-            </span>
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Detail modal — native <dialog> (top layer, focus trap, Esc for free; no
-// library). `closedby="any"` adds backdrop light-dismiss where supported; the
-// ✕ button and Esc cover every browser.
-// ---------------------------------------------------------------------------
-
-function DetailModal({
-  open,
-  onClose,
-  groups,
-  count,
-  labels,
-  locale,
-}: {
-  open: boolean;
-  onClose: () => void;
-  groups: BandGroup[];
-  count: number;
-  labels: CelebrationLabels;
-  locale: Locale;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  }, [open]);
-
-  const countLabel = fill(count === 1 ? labels.countOne : labels.countOther, { count });
-
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: backdrop dismiss is supplementary; native Esc (onClose) and the ✕ button are the keyboard paths.
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      onClick={(event) => {
-        // Backdrop click (target is the dialog itself) dismisses; clicks on the
-        // inner content keep target !== currentTarget, so they don't close it.
-        if (event.target === event.currentTarget) onClose();
-      }}
-      className="fixed inset-0 m-auto h-fit max-h-[85vh] w-[min(100%-1.5rem,42rem)] rounded-2xl border border-white/10 bg-[#15151f] p-0 text-white opacity-100 shadow-2xl transition-opacity duration-200 backdrop:bg-black/60 backdrop:backdrop-blur-sm starting:open:opacity-0"
-    >
-      {open && (
-        <div className="flex max-h-[85vh] flex-col">
-          <header className="flex items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
-            <div className="min-w-0">
-              <h2 id={titleId} className="text-lg font-semibold">
-                {labels.modalTitle}
-              </h2>
-              <p className="mt-0.5 text-sm text-muted">
-                {labels.modalSub} · {countLabel}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={labels.close}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              <span aria-hidden="true" className="text-lg leading-none">
-                ✕
-              </span>
-            </button>
-          </header>
-          <div className="overflow-y-auto px-5 py-4">
-            <div className="mb-4">
-              <Legend labels={labels} />
-            </div>
-            <BandList groups={groups} labels={labels} locale={locale} />
-          </div>
-        </div>
-      )}
-    </dialog>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
+const LINK =
+  'group outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
 
 /**
- * Upcoming birthdays and debut anniversaries. The schedule comes from the pure,
- * deterministic `buildCelebrationCalendar`; "today" is the only impurity and is
- * resolved client-side (or injected via `referenceDate`).
+ * 「今週のお祝い」 (#419): whoever is celebrated today, large, then the next seven
+ * days as rows with their pictures, and the rest of the month behind a button.
+ * When nobody is celebrated today, the next one leads.
  *
- * Three layers: an enlarged, interactive SVG timeline of marker chips (●
- * birthday, ◆ anniversary) with pure-Tailwind hover tooltips; a grouped,
- * fully-labelled list (the accessible source of truth); and a "View details"
- * modal with the same list at reading size. All text is translatable via
- * `labels`/`locale`.
+ * "Today" is the date in Japan (`japanToday`), not UTC: from midnight to 9am in Japan,
+ * UTC is still on the day before. Every name links to the talent's page.
  */
 export function CelebrationCalendar({
   talents,
+  pictures,
   referenceDate,
-  horizonDays = 30,
-  markerColor,
+  labels,
+  locale,
   className,
-  labels = DEFAULT_LABELS,
-  locale = 'en',
 }: CelebrationCalendarProps) {
+  const headingId = useId();
   const [today, setToday] = useState<string | null>(referenceDate ?? null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [showLater, setShowLater] = useState(false);
 
   useEffect(() => {
-    if (referenceDate) {
-      setToday(referenceDate);
-      return;
-    }
-    setToday(new Date().toISOString().slice(0, 10));
+    setToday(referenceDate ?? japanToday(new Date()));
   }, [referenceDate]);
 
-  const celebrations = useMemo(() => {
-    if (!today) return [];
-    const found = buildCelebrationCalendar(talents, { referenceDate: today, horizonDays });
-    return markerColor ? found.map((c) => ({ ...c, color: markerColor })) : found;
-  }, [talents, today, horizonDays, markerColor]);
+  const nameStyle = (entry: CelebrationEntry) => ({
+    color: talentNameColor(entry.color) ?? undefined,
+  });
 
-  // Group for the lists: soonest first within each band; empty bands are dropped.
-  const groups = useMemo<BandGroup[]>(() => {
-    const bands = [
-      { key: 'today', label: labels.bandToday, match: (d: number) => d === 0 },
-      { key: 'week', label: labels.bandWeek, match: (d: number) => d >= 1 && d <= 7 },
-      { key: 'later', label: labels.bandLater, match: (d: number) => d > 7 },
-    ];
-    return bands
-      .map((band) => ({ ...band, items: celebrations.filter((c) => band.match(c.daysUntil)) }))
-      .filter((band) => band.items.length > 0);
-  }, [celebrations, labels.bandToday, labels.bandWeek, labels.bandLater]);
-
-  // Map a day-offset onto the normalized viewBox x-axis.
-  const vx = useCallback(
-    (days: number): number =>
-      PAD_X + (horizonDays === 0 ? 0 : Math.min(1, days / horizonDays)) * INNER_X,
-    [horizonDays],
+  const heading = (
+    <h2 id={headingId} className={SECTION_HEADING}>
+      {labels.heading}
+    </h2>
   );
 
-  // Axis ticks: ~weekly for a month horizon, ~monthly for a long (year) horizon.
-  const ticks = useMemo(() => {
-    const monthly = horizonDays > 100;
-    const step = monthly ? 30 : 7;
-    const out: { vx: number; label: string }[] = [];
-    for (let d = step; d < horizonDays; d += step) {
-      const n = monthly ? Math.round(d / 30) : d;
-      out.push({ vx: vx(d), label: fill(monthly ? labels.tickMonths : labels.tickDays, { n }) });
-    }
-    return out;
-  }, [horizonDays, vx, labels.tickDays, labels.tickMonths]);
-
-  const marks = useMemo(() => placeMarks(celebrations, vx), [celebrations, vx]);
-
   if (!today) {
+    // The same height as a lead and a few rows, so the page doesn't jump when it fills in.
     return (
-      <p className="py-8 text-center text-sm text-muted" data-testid="calendar-loading">
-        {labels.loading}
-      </p>
+      <section aria-labelledby={headingId} className={className} aria-busy="true">
+        {heading}
+        <div className="min-h-[360px]" data-testid="celebration-calendar-loading" />
+      </section>
     );
   }
 
-  if (celebrations.length === 0) {
-    return (
-      <figure className={className} data-testid="celebration-calendar">
-        <p className="py-8 text-center text-sm text-muted" data-testid="calendar-empty">
-          {fill(labels.empty, { days: horizonDays })}
-        </p>
-      </figure>
-    );
-  }
+  const plan = planCelebrationWeek(talents, today);
+  const rows = showLater ? [...plan.week, ...plan.later] : plan.week;
 
   return (
-    <figure className={className} data-testid="celebration-calendar">
-      <Timeline
-        marks={marks}
-        ticks={ticks}
-        todayVx={vx(0)}
-        // Enough for 3:1 with a talent's accent; their own colours vary too much for that.
-        lineOpacity={markerColor ? 0.75 : 0.5}
-        labels={labels}
-        locale={locale}
-        onSelect={() => setModalOpen(true)}
-      />
+    <section aria-labelledby={headingId} className={className} data-testid="celebration-calendar">
+      {heading}
 
-      <div className="mb-4 mt-5 flex flex-wrap items-center justify-between gap-3">
-        <Legend labels={labels} />
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="shrink-0 rounded-control bg-white/10 px-3 py-1 text-sm text-muted transition hover:bg-white/20 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          {labels.viewDetails}
-        </button>
-      </div>
+      {plan.lead.length === 0 ? (
+        <p className="mt-6 text-muted" data-testid="celebration-empty">
+          {labels.empty}
+        </p>
+      ) : (
+        <>
+          <ul className="mt-6 flex flex-col gap-5 md:mt-7 md:gap-6">
+            {plan.lead.map((entry) => (
+              <li key={entry.talentId} data-testid={`celebration-lead-${entry.talentId}`}>
+                <Link
+                  href={talentPath(locale, entry.talentId)}
+                  className={cn(LINK, 'flex items-center gap-4 md:gap-7')}
+                >
+                  <span
+                    className="shrink-0 rounded-full"
+                    style={{ boxShadow: `0 0 0 3px var(--hs-page), 0 0 0 5px ${entry.color}` }}
+                  >
+                    <TalentAvatar
+                      picture={pictures[entry.talentId]}
+                      color={entry.color}
+                      size="lg"
+                    />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-muted text-sm">
+                      {leadDate(entry, labels, locale)}
+                    </span>
+                    <span className="block break-keep font-light text-[24px] leading-[1.3] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[40px]">
+                      <span
+                        className="decoration-1 underline-offset-4 group-hover:underline"
+                        style={nameStyle(entry)}
+                      >
+                        {entry.name}
+                      </span>{' '}
+                      <span className="block md:inline">{whatLabel(entry, labels, locale)}</span>
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
 
-      <BandList groups={groups} labels={labels} locale={locale} testIdPrefix="celebration" />
+          {rows.length > 0 ? (
+            <ol className="mt-5 md:mt-7" aria-label={labels.listAria}>
+              {rows.map((entry) => (
+                <li
+                  key={`${entry.talentId}-${entry.date}`}
+                  className="border-line border-t"
+                  data-testid={`celebration-row-${entry.talentId}`}
+                >
+                  <Link
+                    href={talentPath(locale, entry.talentId)}
+                    className={cn(
+                      LINK,
+                      'flex min-h-16 items-center gap-3.5 py-2 md:grid md:grid-cols-[150px_48px_minmax(0,1fr)] md:gap-4',
+                    )}
+                  >
+                    <span className="hidden text-muted text-sm md:block">
+                      {rowDate(entry, labels, locale)}
+                    </span>
+                    <TalentAvatar
+                      picture={pictures[entry.talentId]}
+                      color={entry.color}
+                      size="md"
+                    />
+                    <span className="min-w-0">
+                      <span className="break-keep [overflow-wrap:anywhere]">
+                        <span
+                          className="decoration-1 underline-offset-4 group-hover:underline"
+                          style={nameStyle(entry)}
+                        >
+                          {entry.name}
+                        </span>
+                        <span className="ml-2 text-muted md:ml-3">
+                          {whatLabel(entry, labels, locale)}
+                        </span>
+                      </span>
+                      <span className="block text-muted text-xs md:hidden">
+                        {rowDate(entry, labels, locale)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : null}
 
-      <DetailModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        groups={groups}
-        count={celebrations.length}
-        labels={labels}
-        locale={locale}
-      />
-    </figure>
+          {!showLater && plan.later.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowLater(true)}
+              className={cn(MORE_BUTTON, 'mt-3')}
+              data-testid="celebration-show-later"
+            >
+              {fillTemplate(labels.showMore, { count: plan.later.length })}
+            </button>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }

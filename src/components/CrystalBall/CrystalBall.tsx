@@ -1,272 +1,195 @@
-import { RankingBoard } from '@/components/ui/RankingBoard/RankingBoard';
-import { VideoRow } from '@/components/VideoRow/VideoRow';
+'use client';
+
+import Link from 'next/link';
+import { useId, useState } from 'react';
+
+import { MORE_BUTTON, SECTION_HEADING, SECTION_LEAD } from '@/components/ui/type-scale';
+import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { TalentRef, VideoRef } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-/**
- * "Crystal Ball" board (#124) — per-video countdowns to the next round-number view milestone
- * ("Road to 1M"). A **pure Server Component** that renders each prediction as a radial **progress
- * ring** filling toward the target plus a *forward-looking* "T‑minus" ETA caption, so it ships
- * **zero client JS** and is identical on mobile and desktop (no heavy chart).
- *
- * It is deliberately the visual *opposite* of the backward-looking boards: where {@link Comeback}
- * and `NowRising` look at where a stream *has been* (a sparkline of past readings, warm amber/gold),
- * Crystal Ball looks at where it is *going* — a cool violet "oracle" palette, a 🔮 motif, and a ring
- * that fills toward a goal rather than a line tracing history.
- *
- * Truthful-by-construction guardrails (v1.10.0 honesty gate — the highest priority here):
- *   - **A range, never an exact date.** The ETA is always rendered as a band ("T‑minus ≈ 7–10
- *     days"), computed upstream from the trend's confidence interval. There is no single predicted
- *     day anywhere in this component.
- *   - **An estimate, framed as one.** The "≈" prefix, the coarsening to weeks/months for longer
- *     horizons, and the footnote ("estimated from the recent view trend — a range, not a promise")
- *     all signal a forecast, not a fact.
- *   - **No "right now" / live-ticking framing.** "T‑minus" evokes anticipation, but the caption
- *     reflects the twice-daily sweep (a "data as of …" line), never a live counter; plateaued and
- *     implausibly-distant videos are suppressed upstream so no "ETA: 400 days" can ever appear.
- */
-export type CrystalBallLabels = Dictionary['crystalBall'];
+export type CrystalBallLabels = Dictionary['activity']['milestones'];
 
-/** One board row — a `predictions` entry paired with the refs it is displayed through. */
+/** One `predictions` entry with the refs it is shown through. */
 export interface CrystalBallRow {
-  /** The video chasing the milestone. */
   video: VideoRef;
-  /** Who made it. */
   talent: TalentRef;
-  /** The next round-number milestone being chased. */
+  /** The next round number of views it is heading for. */
   targetMilestone: number;
-  /** The entry's `currentViews / targetMilestone`, in (0, 1) — the ring fill fraction. */
-  progress: number;
-  /** Fitted trend rate (views/day) — shown as quiet context, not a promise. */
-  viewsPerDay: number;
-  /** Soonest honest ETA (days) — the low end of the displayed range. */
+  /** The soonest honest estimate, in days from now: the low end. 0 or less: any time now. */
   etaDaysSoonest: number;
-  /** Latest honest ETA (days) — the high end of the displayed range. */
+  /** The latest honest estimate, in days from now: the high end. Always more than 0. */
   etaDaysLatest: number;
 }
 
 export interface CrystalBallProps {
-  /** Prebuilt rows from `getPredictions` + roster join, computed on the server. */
-  rows: CrystalBallRow[];
-  /** ISO compute time of the snapshot, surfaced as "estimated as of …". */
-  computedAt?: string | null;
-  /** Locale-resolved strings. Defaults to English so the component stands alone. */
-  labels?: CrystalBallLabels;
-  /** Active locale — drives `Intl` number/date formatting. */
-  locale?: Locale;
+  /** Soonest first, as the nightly job ordered them. */
+  rows: readonly CrystalBallRow[];
+  labels: CrystalBallLabels;
+  locale: Locale;
   className?: string;
 }
 
-const DEFAULT_LABELS: CrystalBallLabels = {
-  empty:
-    'No countdowns just yet — once a climbing stream is on a confident path to its next milestone, its “Road to …” appears here.',
-  listAria: 'Streams approaching a view milestone, the soonest expected first',
-  roadTo: 'Road to {target}',
-  tMinus: 'T‑minus ≈ {eta}',
-  etaRange: '{low}–{high} {unit}',
-  etaSingle: '{value} {unit}',
-  unitDays: 'days',
-  unitWeeks: 'weeks',
-  unitMonths: 'months',
-  perDayNow: '{count} views/day now',
-  ringAria: '{title}: {percent} of the way to {target} views',
-  footnote:
-    'Estimated from each stream’s recent view trend and shown as a range, never an exact date — plateaued or far-off streams are left out rather than guessed at.',
-  dataAsOf: 'Estimated as of {date}',
-};
+/** Two rows of three before 「すべて見る」. */
+const FIRST_TILES = 6;
 
-const ACCENT = '#a78bfa'; // violet-400 — the cool "oracle / crystal" forward-looking hue
-const GRADIENT_ID = 'crystal-ring-fill';
-const RING = 48; // viewBox is RING×RING
-const STROKE = 5;
-const RADIUS = (RING - STROKE) / 2;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const CENTER = RING / 2;
-
-// ETA unit thresholds (days): keep the number small and the unit legible.
-const DAYS_MAX = 14; // ≤ 2 weeks → speak in days
-const WEEKS_MAX = 84; // ≤ 12 weeks → speak in weeks; beyond → months
+// Keep the number small and the unit honest: days up to two weeks, then weeks, then months.
+const DAYS_MAX = 14;
+const WEEKS_MAX = 84;
 const DAYS_PER_WEEK = 7;
 const DAYS_PER_MONTH = 30;
 
-/** Compact view counts — "1M", "950K", locale-aware ("100万" in ja). */
-function formatCompact(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
-}
-
-/** A whole-percent string for the ring center + aria, e.g. "90%". */
-function formatPercent(fraction: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
-    fraction,
-  );
-}
-
 /**
- * Render the ETA band as a coarsened, honest phrase: days for near milestones, then weeks, then
- * months for the far edge of the horizon. Always reads as an estimate (the "≈" lives in the
- * wrapping `tMinus` template); the lower bound is floored to at least 1 of its unit so the copy
- * never shows "0", and units coarsen with distance so we never imply day-level precision weeks out.
+ * 「あと約1日」, 「あと1〜3日」, 「あと3週間以内」: the range counted from now
+ * (`etaFromNow`), coarsened with distance, and never 0 or a single exact date. When the
+ * soonest end is 0 or past, or under one of the chosen unit, the range would have to
+ * start at 1 and overstate it (2 to 15 days is not 「1〜3週間」), so it says 「以内」.
  */
-function formatEta(soonest: number, latest: number, labels: CrystalBallLabels): string {
-  let unit: string;
+export function formatEta(soonest: number, latest: number, labels: CrystalBallLabels): string {
   let low: number;
   let high: number;
+  let units: [string, string];
   if (latest <= DAYS_MAX) {
-    unit = labels.unitDays;
-    low = Math.max(1, soonest);
-    high = Math.max(low, latest);
-  } else if (latest <= WEEKS_MAX) {
-    unit = labels.unitWeeks;
-    low = Math.max(1, Math.floor(soonest / DAYS_PER_WEEK));
-    high = Math.max(low, Math.ceil(latest / DAYS_PER_WEEK));
+    // The soonest end already reached (counted from now, see `etaFromNow`): it may be
+    // there any time, so 「あと2日以内」 rather than a range starting at 1.
+    if (soonest <= 0) {
+      const within = Math.max(1, Math.ceil(latest));
+      return fillTemplate(labels.etaWithin, {
+        high: within,
+        unit: within === 1 ? labels.unitDay : labels.unitDays,
+      });
+    }
+    // Days are fine-grained enough: under a day reads as about a day.
+    low = Math.max(1, Math.round(soonest));
+    high = Math.max(low, Math.round(latest));
+    units = [labels.unitDay, labels.unitDays];
   } else {
-    unit = labels.unitMonths;
-    low = Math.max(1, Math.floor(soonest / DAYS_PER_MONTH));
-    high = Math.max(low, Math.ceil(latest / DAYS_PER_MONTH));
+    const days = latest <= WEEKS_MAX ? DAYS_PER_WEEK : DAYS_PER_MONTH;
+    units =
+      latest <= WEEKS_MAX
+        ? [labels.unitWeek, labels.unitWeeks]
+        : [labels.unitMonth, labels.unitMonths];
+    low = Math.floor(soonest / days);
+    high = Math.max(1, Math.ceil(latest / days));
+    if (low < 1) {
+      return fillTemplate(labels.etaWithin, { high, unit: high === 1 ? units[0] : units[1] });
+    }
+    high = Math.max(low, high);
   }
+  const unit = high === 1 ? units[0] : units[1];
   return low === high
     ? fillTemplate(labels.etaSingle, { value: high, unit })
     : fillTemplate(labels.etaRange, { low, high, unit });
 }
 
-/** The radial progress ring: a faint full track + a violet arc filled to `progress`, from the top. */
-function ProgressRing({
-  progress,
-  centerLabel,
-  ariaLabel,
-  videoId,
-}: {
-  progress: number;
-  centerLabel: string;
-  ariaLabel: string;
-  videoId: string;
-}) {
-  const clamped = Math.min(1, Math.max(0, progress));
-  const dash = clamped * CIRCUMFERENCE;
+/**
+ * 「もうすぐ大台」 (#419): videos heading for their next round number of views, as
+ * pictures in three columns (a sideways scroller on phones), each with 「10万回まで
+ * あと約1日」. The estimate is the range the nightly job computed from the recent
+ * trend, coarsened with distance and never shown as an exact date.
+ */
+export function CrystalBall({ rows, labels, locale, className }: CrystalBallProps) {
+  const headingId = useId();
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? rows : rows.slice(0, FIRST_TILES);
 
   return (
-    <svg
-      role="img"
-      aria-label={ariaLabel}
-      viewBox={`0 0 ${RING} ${RING}`}
-      className="h-12 w-12 shrink-0"
-      data-testid={`crystal-ring-${videoId}`}
-    >
-      <circle
-        cx={CENTER}
-        cy={CENTER}
-        r={RADIUS}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        className="text-white/10"
-      />
-      <circle
-        cx={CENTER}
-        cy={CENTER}
-        r={RADIUS}
-        fill="none"
-        stroke={`url(#${GRADIENT_ID})`}
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-        strokeDasharray={`${dash} ${CIRCUMFERENCE}`}
-        transform={`rotate(-90 ${CENTER} ${CENTER})`}
-      />
-      <text
-        x={CENTER}
-        y={CENTER}
-        textAnchor="middle"
-        dominantBaseline="central"
-        className="fill-white font-semibold"
-        style={{ fontSize: '13px' }}
-      >
-        {centerLabel}
-      </text>
-    </svg>
+    <section aria-labelledby={headingId} className={className} data-testid="crystal-ball">
+      <h2 id={headingId} className={SECTION_HEADING}>
+        {labels.heading}
+      </h2>
+
+      {rows.length === 0 ? (
+        <p className="mt-4 text-muted" data-testid="crystal-ball-empty">
+          {labels.empty}
+        </p>
+      ) : (
+        <>
+          <p className={cn(SECTION_LEAD, 'mt-3 md:mt-3.5')}>{labels.lead}</p>
+          {/* A scroller on phones runs to the page's edges, then lines up with the text. */}
+          <ul
+            aria-label={labels.listAria}
+            className="-mx-5 mt-6 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:mt-7 md:grid md:grid-cols-3 md:gap-x-7 md:gap-y-9 md:overflow-visible md:px-0 md:pb-0"
+          >
+            {shown.map((row) => (
+              <MilestoneTile key={row.video.id} row={row} labels={labels} locale={locale} />
+            ))}
+          </ul>
+          <p className="mt-2 text-muted text-xs md:hidden">{labels.scrollHint}</p>
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 md:mt-5">
+            {!showAll && rows.length > FIRST_TILES ? (
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className={MORE_BUTTON}
+                data-testid="crystal-ball-show-all"
+              >
+                {fillTemplate(labels.showAll, { count: rows.length })}
+              </button>
+            ) : null}
+            <span className="text-muted text-xs md:text-[13px]">{labels.note}</span>
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
-export function CrystalBall({
-  rows,
-  computedAt,
-  labels = DEFAULT_LABELS,
-  locale = 'en',
-  className,
-}: CrystalBallProps) {
-  const asOf =
-    computedAt != null
-      ? fillTemplate(labels.dataAsOf, {
-          date: new Intl.DateTimeFormat(locale, {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          }).format(new Date(computedAt)),
-        })
-      : null;
-
+function MilestoneTile({
+  row,
+  labels,
+  locale,
+}: {
+  row: CrystalBallRow;
+  labels: CrystalBallLabels;
+  locale: Locale;
+}) {
+  const eta = formatEta(row.etaDaysSoonest, row.etaDaysLatest, labels);
   return (
-    <RankingBoard
-      testId="crystal-ball"
-      className={className}
-      empty={rows.length === 0}
-      emptyText={labels.empty}
-      listAria={labels.listAria}
-      footnote={labels.footnote}
-      dataAsOf={asOf}
-      defs={
-        /* One shared gradient def, referenced by every ring's arc (avoids duplicate ids). */
-        <svg width="0" height="0" aria-hidden="true" className="absolute">
-          <defs>
-            <linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#c4b5fd" />
-              <stop offset="100%" stopColor={ACCENT} />
-            </linearGradient>
-          </defs>
-        </svg>
-      }
+    <li
+      // The title's link covers the tile, so the picture opens the video too; the name's
+      // link sits above it.
+      className="relative w-[min(78vw,300px)] shrink-0 snap-start md:w-auto"
+      data-testid={`crystal-tile-${row.video.id}`}
     >
-      {rows.map((row) => {
-        const target = formatCompact(row.targetMilestone, locale);
-        const percent = formatPercent(row.progress, locale);
-        const eta = formatEta(row.etaDaysSoonest, row.etaDaysLatest, labels);
-        return (
-          <VideoRow
-            key={row.video.id}
-            testIdPrefix="crystal"
-            video={row.video}
-            talent={row.talent}
-            leading={
-              <ProgressRing
-                progress={row.progress}
-                centerLabel={percent}
-                ariaLabel={fillTemplate(labels.ringAria, {
-                  title: row.video.title,
-                  percent,
-                  target,
-                })}
-                videoId={row.video.id}
-              />
-            }
+      <VideoArt videoId={row.video.id} shape="wide" size="lg" />
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+        <span className="font-light text-[30px] text-accent leading-tight tracking-[-0.02em] md:text-[34px]">
+          {fillTemplate(labels.target, { target: formatCount(row.targetMilestone, locale) })}
+        </span>
+        <span className="text-sm" data-testid={`crystal-eta-${row.video.id}`}>
+          {fillTemplate(labels.until, { eta })}
+        </span>
+      </p>
+      <p className="mt-1 text-[13px]">
+        {row.talent.href ? (
+          <Link
+            href={row.talent.href}
+            style={{ color: talentNameColor(row.talent.color) ?? undefined }}
+            className="relative z-10 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
           >
-            <span className="font-semibold text-violet-300">
-              {fillTemplate(labels.roadTo, { target })}
-            </span>
-            <span
-              className="font-semibold text-violet-200 tabular-nums"
-              data-testid={`crystal-eta-${row.video.id}`}
-            >
-              {fillTemplate(labels.tMinus, { eta })}
-            </span>
-            <span className="text-muted tabular-nums">
-              {fillTemplate(labels.perDayNow, { count: formatCompact(row.viewsPerDay, locale) })}
-            </span>
-          </VideoRow>
-        );
-      })}
-    </RankingBoard>
+            {row.talent.name}
+          </Link>
+        ) : (
+          <span style={{ color: talentNameColor(row.talent.color) ?? undefined }}>
+            {row.talent.name}
+          </span>
+        )}
+      </p>
+      <a
+        href={row.video.watchUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="line-clamp-2 text-sm leading-[1.55] [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+        data-testid={`crystal-link-${row.video.id}`}
+      >
+        {row.video.title}
+      </a>
+    </li>
   );
 }
