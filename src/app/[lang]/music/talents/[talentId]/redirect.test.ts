@@ -7,11 +7,19 @@ vi.mock('next/navigation', () => ({
 
 import LegacyTalentMusicPage from './page';
 
-const run = (talentId: string, searchParams: Record<string, string | string[]> = {}, lang = 'ja') =>
-  LegacyTalentMusicPage({
+/** Runs the redirect the page wraps in `<Suspense>`. */
+const run = async (
+  talentId: string,
+  searchParams: Record<string, string | string[]> = {},
+  lang = 'ja',
+) => {
+  const page = LegacyTalentMusicPage({
     params: Promise.resolve({ lang, talentId }),
     searchParams: Promise.resolve(searchParams),
   });
+  const redirect = page.props.children;
+  await redirect.type(redirect.props);
+};
 
 describe('legacy /music/talents/[talentId]', () => {
   it('redirects to the talent’s music sub-view', async () => {
