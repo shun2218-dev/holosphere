@@ -46,9 +46,11 @@ vi.mock('@/db/queries', async () => {
     // The real picking, over the videos a test gives.
     getTalentMusic: async (talentId: string) => {
       const { buildMusicHighlights } = await import('@/domain/talent/music-highlights');
-      return { ...buildMusicHighlights(data.music, talentId), art: [], statsSince: null };
+      return { ...buildMusicHighlights(data.music, talentId), art: [] };
     },
     getTalentKaraokeVideos: async () => data.karaoke,
+    // The rollup is empty right after the migration (#432).
+    getTalentSongGains: async () => ({}),
     getTalentRecentStreams: async () => [],
     // No growth points yet, but a metrics sweep has run.
     getTalentGrowth: async () => ({

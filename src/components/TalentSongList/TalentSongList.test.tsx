@@ -36,6 +36,7 @@ const row = (id: string): SongRowView => ({
   host: null,
   views: '1万回',
   viewsHidden: null,
+  gain: null,
   milestone: null,
   hub: null,
 });
@@ -59,6 +60,7 @@ const props = (over: Partial<TalentSongListProps>): TalentSongListProps => ({
   sort: { label: l.sort, options: [] },
   search: { action: '/', q: '', hidden: [], label: l.search, submit: l.searchSubmit },
   columns: l.columns,
+  gainLabels: { window: l.gainWindow, none: l.gainNone },
   groups: [],
   total: 0,
   rowsHref: HREF,

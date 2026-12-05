@@ -46,6 +46,14 @@
     "songs": "All songs {count}",
     "stageAria": "Songs many talents have sung and danced",
     "songMeta": "Talents: {talents}, videos: {videos}",
+    "newSongs": {
+      "heading": "New songs",
+      "lead": "Newest first, originals and covers alike.",
+      "more": "See them all, newest first",
+      "meta": "{date} · {views}",
+      "views": "{count} views",
+      "note": "Shorts, karaoke streams and dance covers without singing are left out. Views updated {date}."
+    },
     "risingHeading": "Songs gaining views",
     "gain": "+{count}",
     "risingNote": "Views gained over up to 7 days, ending at each song’s latest reading. Calculated on {date}.",
@@ -257,13 +265,15 @@
         "sort": "Sort",
         "sorts": {
           "new": "Newest",
-          "views": "Most viewed"
+          "views": "Most viewed",
+          "gain": "Most gained in 7 days"
         },
         "search": "Search song titles",
         "searchSubmit": "Search",
         "columns": {
           "song": "Song",
           "views": "Views",
+          "gain": "Last 7 days",
           "milestone": "Next milestone"
         },
         "yearCount": "{count} videos",
@@ -274,6 +284,11 @@
         "viewsHidden": "Views hidden",
         "milestone": "To {target}",
         "remaining": "{count} to go",
+        "gain": "+{count}",
+        "gainNone": "no reading from 7 days ago",
+        "gainWindow": "last 7 days",
+        "eta": "About {days} days at the current pace",
+        "etaOne": "About 1 day at the current pace",
         "more": "Show more ({count} left)",
         "moreFailed": "Couldn't load the rest. Please try again.",
         "empty": "No videos match these filters.",
@@ -282,7 +297,9 @@
       "footer": {
         "catalog": "See songs from all of hololive",
         "updated": "Views updated {date}.",
+        "gain": "“Last 7 days” is the gain since the last reading on the day 7 days ago. A song with no reading then shows “—”.",
         "milestones": "The next milestone is the next of {list} views. The line shows how far a song has come from the one before.",
+        "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise.",
         "milestoneJoin": ", "
       },
       "empty": {
@@ -432,16 +449,27 @@
       "heading": "Views",
       "unit": " views",
       "count": "{count} views",
-      "sentence": "Views gained from {from} to {to} ({days} days), across {count} videos on their own channel.",
-      "barsAria": "Bar chart of views gained each week. {weeks}",
+      "sentence": "Views gained in the last {days} days ({from} to {to}), across {count} videos on their own channel.",
+      "addsUp": "The bars below add up to this number.",
+      "barsAria": "Bar chart of views gained. {weeks}",
       "barsAriaWeek": "week to {date}: {views}",
       "barsAriaShortWeek": "{from} to {to}: {views}",
-      "noRecord": "no record",
-      "noRecordNote": "Dotted weeks are weeks with readings missing, so how much they grew is unknown (they still count toward the total).",
+      "barsAriaGap": "{range}: {views} in total (no weekly readings)",
+      "gapRange": "{from} to {to} ({span})",
+      "spanWeeks": "{count} weeks",
+      "spanWeek": "1 week",
+      "spanDays": "{count} days",
+      "spanDay": "1 day",
+      "gapUnknown": "Readings are missing, so the split by week is unknown.",
+      "gapHeight": "Its height is the average over {span} (about {views} a week).",
+      "gapShort": "No weekly readings. Height: the {span} average",
+      "gapNote": "Striped bars are spans with readings missing. Their height is the weekly average over the span.",
+      "peak": "The busiest week was the week to {date}: {views}.",
       "pendingHeading": "Not enough readings yet",
       "pendingBody": "A gain is the difference between the view totals of two days. This chart only has {date}'s so far, so weekly bars appear here once there are two days (debuted {debut}).",
       "pendingBodyNone": "A gain is the difference between the view totals of two days. Weekly bars appear here once there are two days (debuted {debut}).",
-      "topHeading": "Most-viewed videos"
+      "topHeading": "Most-viewed videos",
+      "more": "Show the top 10"
     },
     "songsLink": "See their songs",
     "songsLinkShorts": "See their songs (Shorts)",
@@ -455,8 +483,19 @@
     },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
-    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. View counts were fetched on or after {date}.",
-    "songsNoteNoDate": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included.",
+    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. The milestones are {list} views. The days are an estimate from how fast a song is growing now.",
+    "songGrowth": {
+      "gain": "+{count}",
+      "window": "last 7 days",
+      "none": "—",
+      "noneAria": "no reading from 7 days ago",
+      "milestone": "to {target}",
+      "remaining": "{count} to go",
+      "nearHeading": "Close to a milestone",
+      "nearRest": " · {count} to go",
+      "eta": "About {days} days at the current pace",
+      "etaOne": "About 1 day at the current pace"
+    },
     "statsAria": "Key numbers",
     "direction": {
       "highest": "{group} in {year}: a higher share than in any other year from {since} on",

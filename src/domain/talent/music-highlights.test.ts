@@ -72,6 +72,7 @@ describe('buildMusicHighlights', () => {
       songsFilter: null,
       top: [],
       originals: [],
+      near: [],
       art: [],
       singing: { songs: 0, shorts: 0, karaoke: 0 },
       karaoke: [],
@@ -149,6 +150,33 @@ describe('buildMusicHighlights', () => {
       'me',
     );
     expect(ids(originals)).toEqual(['song']);
+  });
+
+  it('lists up to three songs close to a milestone, closest first, none shown twice (#432)', () => {
+    const { top, near } = buildMusicHighlights(
+      [
+        // The three most viewed fill `top`, close or not.
+        video('t1', 1, { viewCount: 190_000_000 }),
+        video('t2', 2, { viewCount: 67_000_000 }),
+        video('t3', 3, { viewCount: 57_000_000 }),
+        video('kirei', 4, { viewCount: 9_875_000 }), // 97.5% of the way to 1,000万
+        video('chatter', 5, { viewCount: 4_886_000 }), // 97.2% to 500万
+        video('tsuki', 6, { viewCount: 4_884_000 }), // 97.1% to 500万
+        video('far', 7, { viewCount: 1_437_000 }), // 10% to 500万
+        video('fourth', 8, { viewCount: 460_000 }), // 90% to 50万
+        video('hidden', 9, { viewCount: null }),
+        video('short', 10, { durationMin: 1, viewCount: 99_000 }),
+      ],
+      'me',
+    );
+    expect(ids(top)).toEqual(['t1', 't2', 't3']);
+    expect(ids(near)).toEqual(['kirei', 'chatter', 'tsuki']);
+  });
+
+  it('has no songs close to a milestone when none is', () => {
+    expect(buildMusicHighlights([video('far', 1, { viewCount: 1_437_000 })], 'me').near).toEqual(
+      [],
+    );
   });
 });
 

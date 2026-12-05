@@ -137,6 +137,26 @@ test.describe('Talent Detail — the frame (#385)', () => {
     expect(settled).toBeLessThan(40);
   });
 
+  // Five most-viewed videos show; with more, 「10位まで見る」 opens rows 6 to 10 (#432).
+  // The CI seed may have five or fewer, so both cases are checked.
+  test('the most-viewed list opens up to the top 10 when there are more than five', async ({
+    page,
+  }) => {
+    await page.goto('/en/talents/pekora');
+    const views = page.locator('section#views');
+    await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
+    const more = views.getByTestId('talent-top-videos-more');
+    if ((await more.count()) > 0) {
+      const summary = more.locator('summary');
+      await expect(summary).toHaveText('Show the top 10');
+      await summary.click();
+      await expect(more.getByRole('listitem').first()).toBeVisible();
+    } else {
+      const shown = views.getByTestId('talent-top-videos').getByRole('listitem');
+      expect(await shown.count()).toBeLessThanOrEqual(5);
+    }
+  });
+
   test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {
     await page.goto('/ja/talents/hyakuto-kyoko');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('百灯キョーコ');

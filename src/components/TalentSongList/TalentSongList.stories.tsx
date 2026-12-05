@@ -17,9 +17,20 @@ const BASE = '/ja/talents/hoshimachi-suisei/music';
 const row = (
   id: string,
   title: string,
-  over: Partial<SongRowView> & { remaining?: string; progress?: number } = {},
+  over: Partial<SongRowView> & {
+    target?: string;
+    remaining?: string;
+    progress?: number;
+    eta?: string;
+  } = {},
 ): SongRowView => {
-  const { remaining = 'あと356万', progress = 0.11, ...rest } = over;
+  const {
+    target = '500万まで',
+    remaining = 'あと356万',
+    progress = 0.11,
+    eta = null,
+    ...rest
+  } = over;
   return {
     id,
     title,
@@ -29,7 +40,8 @@ const row = (
     host: null,
     views: '143.7万回',
     viewsHidden: null,
-    milestone: { label: '500万まで', remaining, progress, near: progress >= 0.9 },
+    gain: '+4.2万',
+    milestone: { label: target, remaining, progress, near: progress >= 0.9, eta },
     hub: { label: 'この曲のページ（動画2本）', href: '/ja/music/songs/x' },
     ...rest,
   };
@@ -116,10 +128,12 @@ const meta = {
       options: [
         { id: 'new', label: '新しい順', href: BASE, active: true },
         { id: 'views', label: 'よく見られている順', href: `${BASE}?sort=views`, active: false },
+        { id: 'gain', label: 'この7日で伸びた順', href: `${BASE}?sort=gain`, active: false },
       ],
     },
     search: { action: BASE, q: '', hidden: [], label: l.search, submit: l.searchSubmit },
     columns: l.columns,
+    gainLabels: { window: l.gainWindow, none: l.gainNone },
     groups: many(),
     total: 30,
     moreLabel: l.more,
@@ -496,6 +510,83 @@ export const EdgeCases: Story = {
     await expect(canvas.getByTestId('talent-song-views-missing')).toHaveTextContent('—');
     await expect(canvas.getByTestId('talent-song-views-missing')).toHaveTextContent(l.viewsHidden);
     await expect(canvas.queryByTestId('talent-song-milestone-lGQDHKzLznE')).toBeNull();
+  },
+};
+
+/**
+ * 「この7日で伸びた順」 (#432): one list, most gained first. Songs close to their next
+ * milestone say about how many days at this pace; a song with no record 7 days ago
+ * shows 「—」 (read out as such) and comes last.
+ */
+export const SortedByGain: Story = {
+  args: {
+    sort: {
+      label: l.sort,
+      options: [
+        { id: 'new', label: '新しい順', href: BASE, active: false },
+        { id: 'views', label: 'よく見られている順', href: `${BASE}?sort=views`, active: false },
+        { id: 'gain', label: 'この7日で伸びた順', href: `${BASE}?sort=gain`, active: true },
+      ],
+    },
+    groups: [
+      {
+        key: 'all',
+        heading: null,
+        count: null,
+        rows: [
+          row('VPhLXeU25KA', '綺麗事', {
+            date: '2025年5月19日',
+            views: '987.5万回',
+            gain: '+7万',
+            target: '1,000万まで',
+            remaining: 'あと12.5万',
+            progress: 0.975,
+            eta: 'いまの伸びなら約13日',
+          }),
+          row('di9NZ6ja_mE', 'Chatter Chatter / 星街すいせい × 宝鐘マリン', {
+            date: '2026年2月28日',
+            views: '488.6万回',
+            gain: '+3.1万',
+            remaining: 'あと11.4万',
+            progress: 0.97,
+            eta: 'いまの伸びなら約26日',
+          }),
+          // Close, but too slow for an estimate.
+          row('DeAD2b1x3tQ', '月に向かって撃て', {
+            date: '2026年1月7日',
+            views: '488.4万回',
+            gain: '+120',
+            remaining: 'あと11.6万',
+            progress: 0.97,
+          }),
+          row('missing', '新しく取り込んだ歌', {
+            date: '2026年12月1日',
+            views: '1.2万回',
+            gain: null,
+            target: '10万まで',
+            remaining: 'あと8.8万',
+            progress: 0.12,
+          }),
+        ],
+      },
+    ],
+    total: 4,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('heading', { level: 3 })).toBeNull();
+    await expect(canvas.getByTestId('talent-song-gain-VPhLXeU25KA')).toHaveTextContent('+7万');
+    await expect(canvas.getByTestId('talent-song-gain-missing')).toHaveTextContent(l.gainNone);
+    // On a phone the 「—」 is followed by 「この7日」 for the eye, read out once as no record.
+    const spoken = canvas.getByTestId('talent-song-views-missing').cloneNode(true) as HTMLElement;
+    for (const hidden of spoken.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+    await expect(spoken.textContent).toBe(`1.2万回${l.gainNone}`);
+    await expect(canvas.getByTestId('talent-song-milestone-VPhLXeU25KA')).toHaveTextContent(
+      'いまの伸びなら約13日',
+    );
+    await expect(canvas.getByTestId('talent-song-milestone-DeAD2b1x3tQ')).not.toHaveTextContent(
+      'いまの伸びなら',
+    );
   },
 };
 

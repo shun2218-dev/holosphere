@@ -58,6 +58,7 @@ import {
   getTalentPageData,
   getTalentPairData,
   getTalentReplay,
+  getTalentSongGains,
   getTalents,
   getTalentTopVideos,
 } from './queries';
@@ -847,5 +848,42 @@ describe('getTalentKaraokeVideos', () => {
     const calls = serve([], []);
     expect(await getTalentKaraokeVideos('newcomer')).toEqual([]);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('getTalentSongGains', () => {
+  /** The first select is the "took part" subquery; the second resolves to `rows`. */
+  function serveGains(rows: unknown[]) {
+    let call = 0;
+    dbMock.selectFrom.mockImplementation(() => {
+      call += 1;
+      if (call === 1) return { where: () => ({}) };
+      return { innerJoin: () => ({ where: async () => rows }) };
+    });
+  }
+
+  it('maps the rollup to a record by video id, with the days each gain really took', async () => {
+    const to = new Date('2026-12-04T03:00:00Z');
+    serveGains([
+      // The base read at 15:00 on the day 7 days before: 6.5 days.
+      {
+        videoId: 'bibi',
+        viewsGained: 1_234_567,
+        fromAt: new Date('2026-11-27T15:00:00Z'),
+        toAt: to,
+      },
+      { videoId: 'zombie', viewsGained: 0, fromAt: new Date('2026-11-27T03:00:00Z'), toAt: to },
+    ]);
+    expect(await getTalentSongGains('suisei')).toEqual({
+      bibi: { views: 1_234_567, days: 6.5 },
+      zombie: { views: 0, days: 7 },
+    });
+    expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'music', 'talent:suisei');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  });
+
+  it('is empty while the rollup is empty (right after the migration)', async () => {
+    serveGains([]);
+    expect(await getTalentSongGains('suisei')).toEqual({});
   });
 });

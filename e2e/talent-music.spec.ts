@@ -76,4 +76,15 @@ test.describe('Talent music sub-view', () => {
       (await request.get('/talents/sora/music/rows?from=96', { maxRedirects: 0 })).status(),
     ).toBe(307);
   });
+
+  // 「この7日で伸びた順」 (#432) reads the nightly `music_video_gains` rollup, which the
+  // CI database has from the migrations but empty: the page must answer, not fail.
+  test('the 7-day sort answers, with or without gains', async ({ page, request }) => {
+    for (const path of ['/en/talents/sora/music?sort=gain', '/ja/talents/sora/music?sort=gain']) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(200);
+    }
+    await page.goto('/en/talents/sora/music?sort=gain');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
 });

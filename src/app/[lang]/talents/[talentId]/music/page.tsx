@@ -32,12 +32,12 @@ import {
 } from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
-import type { Talent } from '@/domain/types';
-import { listSongs, type MusicVideo, musicKindOf, songDisplayKindOf } from '@/domain/video/music';
+import { listSongs, musicKindOf, songDisplayKindOf } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizedTalentName } from '@/i18n/talent-name';
+import { joinSentences } from '@/i18n/sentences';
+import { localizedTalentName, videoPeopleNames } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { talentMusicDescription } from '@/seo/descriptions';
 import { JsonLd } from '@/seo/JsonLd';
@@ -240,7 +240,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
                 kind: dict.music.card[songDisplayKindOf(video)],
                 original: musicKindOf(video.tags) === 'original',
                 people: fillTemplate(t.empty.people, {
-                  names: peopleOf(video, talentsById, locale, t.empty.morePeople),
+                  names: videoPeopleNames(video, talentsById, locale, t.empty.morePeople),
                   date: format.day(video.startedAt),
                 }),
               })),
@@ -307,35 +307,21 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
             <div>
               {catalog.statsAsOf ? (
                 <p data-testid="music-as-of">
-                  {fillTemplate(t.footer.updated, { date: format.fullDate(catalog.statsAsOf) })}
+                  {joinSentences(
+                    locale,
+                    fillTemplate(t.footer.updated, { date: format.fullDate(catalog.statsAsOf) }),
+                    t.footer.gain,
+                  )}
                 </p>
               ) : null}
               <p>{fillTemplate(t.footer.milestones, { list: milestones })}</p>
+              <p>{t.footer.eta}</p>
             </div>
           </footer>
         </div>
       </PageContainer>
     </TalentTheme>
   );
-}
-
-/** Who is on a video, by name: 「A・B・C」, or 「A・B・Cほか2人」. */
-function peopleOf(
-  video: MusicVideo,
-  talentsById: ReadonlyMap<string, Talent>,
-  locale: Locale,
-  moreTemplate: string,
-): string {
-  const ids = [video.hostId, ...video.participantIds.filter((id) => id !== video.hostId)];
-  const names = ids.flatMap((id) => {
-    const talent = talentsById.get(id);
-    return talent ? [localizedTalentName(talent, locale)] : [];
-  });
-  const join = locale === 'ja' ? '・' : ', ';
-  const shown = names.slice(0, 3).join(join);
-  return names.length > 3
-    ? fillTemplate(moreTemplate, { names: shown, count: names.length - 3 })
-    : shown;
 }
 
 /** The tabs and the list: the part of the page that reads the URL. */
@@ -415,7 +401,12 @@ async function TalentSongListSection({
       chipsLabel={l.filtersAria}
       sort={{
         label: l.sort,
-        options: (['new', 'views'] as const).map((id) => ({
+        // Before the nightly rollup has any gain of theirs, 「この7日で伸びた順」 would only
+        // repeat the views order: not offered (an open `?sort=gain` still shows as chosen).
+        options: (Object.keys(data.gains).length > 0 || sort === 'gain'
+          ? (['new', 'views', 'gain'] as const)
+          : (['new', 'views'] as const)
+        ).map((id) => ({
           id,
           label: l.sorts[id],
           href: href({ ...state, sort: id }),
@@ -430,6 +421,7 @@ async function TalentSongListSection({
         submit: l.searchSubmit,
       }}
       columns={l.columns}
+      gainLabels={{ window: l.gainWindow, none: l.gainNone }}
       groups={view.batch(0)}
       total={total}
       rowsHref={total > ROWS_PER_LOAD ? `${basePath}/rows?${query}` : null}

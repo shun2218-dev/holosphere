@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GrowthPoint } from './growth';
-import {
-  buildViewGains,
-  firstReadingDay,
-  monthTicks,
-  readingInstant,
-  type WeeklyViewGain,
-} from './weekly-views';
+import { axisTicks, buildViewGains, firstReadingDay, readingInstant } from './weekly-views';
 
 const p = (date: string, views: number | null): GrowthPoint => ({
   date,
@@ -49,6 +43,25 @@ describe('buildViewGains', () => {
         { start: '2026-09-01', end: '2026-09-08', days: 7, views: 70 },
         { start: '2026-09-08', end: '2026-09-15', days: 7, views: 140 },
       ],
+      segments: [
+        {
+          start: '2026-09-01',
+          end: '2026-09-08',
+          days: 7,
+          views: 70,
+          recorded: true,
+          kind: 'week',
+        },
+        {
+          start: '2026-09-08',
+          end: '2026-09-15',
+          days: 7,
+          views: 140,
+          recorded: true,
+          kind: 'week',
+        },
+      ],
+      addsUp: true,
     });
   });
 
@@ -68,6 +81,47 @@ describe('buildViewGains', () => {
 
     expect(gains?.weeks).toEqual([{ start: '2026-09-03', end: '2026-09-10', days: 7, views: 35 }]);
     expect(gains?.total).toBe(45);
+  });
+
+  it('draws the days before the oldest whole week as a bar of their own (#432)', () => {
+    const gains = buildViewGains(daily('2026-09-01', [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]));
+
+    expect(gains?.segments).toEqual([
+      { start: '2026-09-01', end: '2026-09-03', days: 2, views: 10, recorded: true, kind: 'lead' },
+      { start: '2026-09-03', end: '2026-09-10', days: 7, views: 35, recorded: true, kind: 'week' },
+    ]);
+    expect(gains?.addsUp).toBe(true);
+  });
+
+  it('merges the first days into a run without records that follows them', () => {
+    // 18 days: the lead is days (0,4], then weeks (4,11] and (11,18]. A reading on day 0,
+    // then none until day 8: the lead's end and the first week's start are carried 4 days.
+    const gains = buildViewGains([
+      p('2026-09-01', 0),
+      ...daily(
+        '2026-09-09',
+        Array.from({ length: 11 }, (_, i) => 500 + i * 10),
+      ),
+    ]);
+
+    expect(gains?.segments.map(({ kind, start, end, views }) => [kind, start, end, views])).toEqual(
+      [
+        ['gap', '2026-09-01', '2026-09-12', 530],
+        ['week', '2026-09-12', '2026-09-19', 70],
+      ],
+    );
+    expect(gains?.addsUp).toBe(true);
+  });
+
+  it('says when a falling total keeps the bars from adding up', () => {
+    const gains = buildViewGains(
+      daily(
+        '2026-09-01',
+        [1_000, 1_100, 1_200, 1_300, 1_400, 1_500, 1_600, 1_700, 900, 900, 900, 900, 900, 900, 950],
+      ),
+    );
+    expect(gains?.segments.map((segment) => segment.views)).toEqual([700, 0]);
+    expect(gains?.addsUp).toBe(false);
   });
 
   it('carries the last total over a gap of up to 3 days, and unknown views', () => {
@@ -126,6 +180,20 @@ describe('buildViewGains', () => {
     ]);
     // The headline still counts everything from the first to the last reading.
     expect(gains?.total).toBe(63_000);
+    // The five weeks without a record are one bar, whose gain runs between day 28 and day 56.
+    expect(gains?.segments.map(({ kind, days, views }) => [kind, days, views])).toEqual([
+      ['week', 7, 7_000],
+      ['week', 7, 7_000],
+      ['week', 7, 7_000],
+      ['gap', 35, 35_000],
+      ['week', 7, 7_000],
+    ]);
+    expect(gains?.segments[3]).toMatchObject({
+      start: '2026-09-22',
+      end: '2026-10-27',
+      recorded: false,
+    });
+    expect(gains?.addsUp).toBe(true);
   });
 
   it('keeps a short week whose readings are fresh', () => {
@@ -190,24 +258,18 @@ describe('buildViewGains', () => {
   });
 });
 
-describe('monthTicks', () => {
-  const week = (end: string): WeeklyViewGain => ({ start: end, end, days: 7, views: 0 });
-
-  it('returns nothing for no weeks', () => {
-    expect(monthTicks([])).toEqual([]);
-  });
-
-  it('labels the first week ending in each month', () => {
-    const weeks = ['2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'].map(week);
-    expect(monthTicks(weeks)).toEqual([
-      { index: 0, month: '2026-09' },
-      { index: 3, month: '2026-10' },
+describe('axisTicks', () => {
+  it('places each month where it starts, leaving out the ones near the ends', () => {
+    // 2026-09-05 → 2026-12-04, 90 days: Oct starts on day 26, Nov 57, Dec 87 (too close).
+    expect(axisTicks({ from: '2026-09-05', to: '2026-12-04', days: 90 })).toEqual([
+      { month: '2026-10', left: 26 / 90 },
+      { month: '2026-11', left: 57 / 90 },
     ]);
   });
 
-  it('drops the oldest label when the next one is on the bar right after it', () => {
-    const weeks = ['2026-09-30', '2026-10-07', '2026-10-14'].map(week);
-    expect(monthTicks(weeks)).toEqual([{ index: 1, month: '2026-10' }]);
+  it('is empty within one month or with no days', () => {
+    expect(axisTicks({ from: '2026-11-03', to: '2026-11-20', days: 17 })).toEqual([]);
+    expect(axisTicks({ from: '2026-11-03', to: '2026-11-03', days: 0 })).toEqual([]);
   });
 });
 

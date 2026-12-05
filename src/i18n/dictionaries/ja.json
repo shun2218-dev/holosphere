@@ -46,6 +46,14 @@
     "songs": "すべての曲 {count}",
     "stageAria": "多くの人が歌い、踊った曲",
     "songMeta": "{videos}本、{talents}人",
+    "newSongs": {
+      "heading": "新しい歌",
+      "lead": "公開日の新しい順。オリジナル曲も歌ってみたも。",
+      "more": "新しい順にすべて見る",
+      "meta": "{date}・{views}",
+      "views": "{count}回",
+      "note": "Shorts、歌枠、歌のない踊ってみたは除いています。再生数は{date}に更新。"
+    },
     "risingHeading": "再生数が伸びている歌",
     "gain": "＋{count}回",
     "risingNote": "各曲の最新の記録までの最大7日間に増えた再生数。{date}に集計",
@@ -257,13 +265,15 @@
         "sort": "並べ替え",
         "sorts": {
           "new": "新しい順",
-          "views": "よく見られている順"
+          "views": "よく見られている順",
+          "gain": "この7日で伸びた順"
         },
         "search": "曲名で探す",
         "searchSubmit": "探す",
         "columns": {
           "song": "曲",
           "views": "再生数",
+          "gain": "この7日",
           "milestone": "次の大台"
         },
         "yearCount": "{count}本",
@@ -274,6 +284,11 @@
         "viewsHidden": "再生数 非公開",
         "milestone": "{target}まで",
         "remaining": "あと{count}",
+        "gain": "+{count}",
+        "gainNone": "この7日の記録なし",
+        "gainWindow": "この7日",
+        "eta": "いまの伸びなら約{days}日",
+        "etaOne": "いまの伸びなら約1日",
         "more": "もっと見る（あと{count}本）",
         "moreFailed": "続きを読み込めませんでした。もう一度押してください。",
         "empty": "この条件に合う動画はありません。",
@@ -282,7 +297,9 @@
       "footer": {
         "catalog": "ホロライブ全体の歌を見る",
         "updated": "再生数は{date}に更新。",
+        "gain": "「この7日」は、7日前の日の最後の記録から今までに増えた数です。その記録がない曲は「—」。",
         "milestones": "「次の大台」は {list}回 のうち次のもの。線は、ひとつ前の大台からどこまで来たか。",
+        "eta": "日数は、いまの伸び方から見た目安で、近い曲だけに出します。日付は約束できません。",
         "milestoneJoin": "・"
       },
       "empty": {
@@ -432,16 +449,27 @@
       "heading": "再生数",
       "unit": "回",
       "count": "{count}回",
-      "sentence": "{from}〜{to}（{days}日間）に増えた再生数。自分のチャンネルの{count}本の合計です。",
-      "barsAria": "週ごとに増えた再生数の棒グラフ。{weeks}",
+      "sentence": "この{days}日（{from}〜{to}）に増えた再生数。自分のチャンネルの{count}本の合計です。",
+      "addsUp": "下の棒をすべて足すと、この数になります。",
+      "barsAria": "増えた再生数の棒グラフ。{weeks}",
       "barsAriaWeek": "{date}までの週 {views}",
       "barsAriaShortWeek": "{from}〜{to} {views}",
-      "noRecord": "記録なし",
-      "noRecordNote": "点線の週は、記録が欠けていて増え方が分からない週です（合計には含みます）。",
+      "barsAriaGap": "{range} 合わせて{views}（週ごとの記録なし）",
+      "gapRange": "{from}〜{to}の{span}",
+      "spanWeeks": "{count}週",
+      "spanWeek": "1週",
+      "spanDays": "{count}日",
+      "spanDay": "1日",
+      "gapUnknown": "記録が欠けていて、週ごとの内訳は分かりません。",
+      "gapHeight": "高さは{span}の平均（1週あたり約{views}）。",
+      "gapShort": "週ごとの記録なし。高さは{span}の平均",
+      "gapNote": "斜線の棒は記録が欠けた期間です。高さはその期間の1週あたりの平均です。",
+      "peak": "いちばん多かった週は {date}までの週の {views}。",
       "pendingHeading": "まだ増え方を出せません",
       "pendingBody": "増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は{date}の分だけなので、2日分そろうと、ここに週ごとの棒が出ます（デビューは{debut}）。",
       "pendingBodyNone": "増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が出ます（デビューは{debut}）。",
-      "topHeading": "いちばん見られている動画"
+      "topHeading": "いちばん見られている動画",
+      "more": "10位まで見る"
     },
     "songsLink": "歌った曲を見る",
     "songsLinkShorts": "歌った曲を見る（Shorts）",
@@ -455,8 +483,19 @@
     },
     "topSongs": "よく見られている歌",
     "recentOriginals": "最近のオリジナル曲",
-    "songsNote": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。再生数は{date}以降に取得したものです。",
-    "songsNoteNoDate": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。",
+    "songsNote": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。「この7日」は、7日前の日の最後の記録から今までに増えた数（その記録がない曲は「—」）。線は、ひとつ前の大台から次の大台までのどこにいるか。大台は {list}回。日数はいまの伸び方から見た目安です。",
+    "songGrowth": {
+      "gain": "+{count}",
+      "window": "この7日",
+      "none": "—",
+      "noneAria": "この7日の記録なし",
+      "milestone": "{target}まで",
+      "remaining": "あと{count}",
+      "nearHeading": "もうすぐ大台",
+      "nearRest": "まで あと{count}",
+      "eta": "いまの伸びなら約{days}日",
+      "etaOne": "いまの伸びなら約1日"
+    },
     "statsAria": "主な数字",
     "direction": {
       "highest": "{year}年は、{group}の割合が{since}年以降で最も高い",
