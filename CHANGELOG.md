@@ -392,6 +392,15 @@ Moving the functions out of `sin1` doesn't need a rollback.
 
 ### Fixed
 
+- **The Gemini prompt now explains standard lists of profile links** (#336). Many
+  descriptions list the social links of the host's generation-mates, and Gemini
+  could read those names as people in the video. The prompt now says that being in
+  such a list isn't, by itself, evidence that someone took part. Any other sign
+  still counts, and when it's unclear, it asks Gemini to include them. This is only an
+  instruction: wrong names can still be added, and people who took part can still
+  be left out. Tests check the wording, not what Gemini does. Deploying this
+  doesn't repair existing rows, but videos that Gemini processes again, such as
+  with `seed-historical --force`, use the new prompt. There is no migration.
 - **Incremental ingest no longer succeeds on AWS when an RSS feed can't be read**
   (#325). Before, up to four channels could fail, and an error page counted as no
   new videos. Now one unreadable feed fails the job, after every channel has been
