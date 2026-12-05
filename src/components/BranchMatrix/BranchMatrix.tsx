@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { BranchCollabMatrix, BranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { BRANCH_LABELS, type BranchId } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
+import { sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillAround, fillTemplate } from '@/utils/template';
@@ -26,6 +27,11 @@ export interface BranchMatrixProps {
    * counts are not live, so the table says how old they are (UI_SPEC principle 3).
    */
   computedAt?: string | null;
+  /**
+   * The stored matrix was counted the old way and is hidden until the nightly job
+   * counts it again (#426): the empty state says so, instead of "no collabs yet".
+   */
+  waitingForRecount?: boolean;
   className?: string;
 }
 
@@ -49,7 +55,7 @@ function bridges(matrix: BranchCollabMatrix) {
       pairs.push({
         first: matrix.branches[i],
         second: matrix.branches[j],
-        count: matrix.cells[i * n + j].collabStreams,
+        count: matrix.cells[i * n + j].sessions,
       });
     }
   }
@@ -67,6 +73,7 @@ export function BranchMatrix({
   labels,
   locale,
   computedAt = null,
+  waitingForRecount = false,
   className,
 }: BranchMatrixProps) {
   const { years } = matrixByYear;
@@ -90,7 +97,7 @@ export function BranchMatrix({
     return (
       <div className={className} data-testid="branch-matrix">
         <p className="text-muted" data-testid="matrix-empty">
-          {labels.empty}
+          {waitingForRecount ? labels.waiting : labels.empty}
         </p>
       </div>
     );
@@ -130,7 +137,9 @@ export function BranchMatrix({
           </span>
           {after}
           {/* The other pairs are in the table right below; a phone skips them here. */}
-          <span className="hidden md:inline">{restText}</span>
+          <span className="hidden md:inline">
+            {restText ? sentenceGap(locale) + restText : null}
+          </span>
         </p>
       ) : null}
 
@@ -194,7 +203,7 @@ export function BranchMatrix({
                     i === j && 'text-muted opacity-70',
                   )}
                 >
-                  {number.format(matrix.cells[i * n + j].collabStreams)}
+                  {number.format(matrix.cells[i * n + j].sessions)}
                 </td>
               ))}
             </tr>
@@ -203,8 +212,9 @@ export function BranchMatrix({
       </table>
       <p className="mt-3 text-muted text-xs md:text-[13px]">
         {labels.note}
+        {asOf ? sentenceGap(locale) : null}
         {asOf ? (
-          <span className="ml-1" data-testid="matrix-computed-at">
+          <span data-testid="matrix-computed-at">
             {fillTemplate(labels.computedAt, { date: asOf })}
           </span>
         ) : null}

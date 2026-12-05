@@ -9,12 +9,13 @@ import { getBranchMatrix, getDataset } from '@/db/queries';
 import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import { buildCollabShare } from '@/domain/collab/collab-share';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
-import { buildCollaborationGraph } from '@/domain/graph';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
-import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
+import { GENERATION_BRANCH, type Talent } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { getDictionary } from '@/i18n/get-dictionary';
+import { joinSentences } from '@/i18n/sentences';
 import { localizeTalentNames } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
@@ -36,6 +37,8 @@ export interface CollabViewProps {
   query?: string | string[];
   /** `?all=1`: the picker's 「すべてを出す」, followed without JavaScript. */
   all?: string | string[];
+  /** `?from=`: who was in the middle before a partner on the map was chosen (#430). */
+  from?: string | string[];
 }
 
 /**
@@ -52,7 +55,13 @@ export interface CollabViewProps {
  * receive small aggregates only, never the stream rows: props to a client component
  * are serialized into the page, and at ~70k streams the raw rows once made it ~26MB.
  */
-export async function CollabView({ locale, talent: talentParam, query, all }: CollabViewProps) {
+export async function CollabView({
+  locale,
+  talent: talentParam,
+  query,
+  all,
+  from: fromParam,
+}: CollabViewProps) {
   const dict = await getDictionary(locale);
   const t = dict.collabView;
 
@@ -66,6 +75,8 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
   const byId = new Map(talents.map((talent) => [talent.id, talent]));
   const selectedId = parseEgoTalent(talentParam, new Set(byId.keys()));
   const selected = selectedId ? byId.get(selectedId) : undefined;
+  const fromId = parseEgoTalent(fromParam, new Set(byId.keys()));
+  const from = fromId && fromId !== selectedId ? byId.get(fromId) : undefined;
   const share = buildCollabShare(streams);
 
   const pickerTalents: PickerTalent[] = roster.map((talent) => ({
@@ -109,7 +120,7 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
             className="mt-9 lg:mt-16"
             locale={locale}
             labels={t.ego}
-            {...egoProps(selected, talents, streams, locale)}
+            {...egoProps(selected, talents, streams, locale, from)}
           />
         ) : (
           <section
@@ -131,10 +142,15 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
         )}
       </CollabBranchProvider>
 
-      {/* Who was on a stream is read from its text, so say so wherever the counts are. */}
+      {/* What a count is (#426), and that who was on a stream is read from its text:
+        said wherever the counts are. */}
       <p className="mt-5 text-muted text-xs md:text-[13px]" data-testid="collab-note">
-        {t.estimateNote}
-        {importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null}
+        {joinSentences(
+          locale,
+          t.countNote,
+          t.estimateNote,
+          importedDate ? fillTemplate(t.importedVideos, { date: importedDate }) : null,
+        )}
       </p>
 
       <section className="mt-16 md:mt-[120px]" aria-labelledby="collab-cross-branch">
@@ -144,6 +160,7 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
         <BranchMatrix
           className="mt-2 md:mt-3.5"
           matrixByYear={branchMatrix.matrixByYear ?? emptyBranchMatrixByYear()}
+          waitingForRecount={branchMatrix.waitingForRecount}
           labels={t.crossBranch}
           locale={locale}
           computedAt={branchMatrix.computedAt}
@@ -163,27 +180,44 @@ export async function CollabView({ locale, talent: talentParam, query, all }: Co
 /**
  * The chosen talent and their partners, from the talent page's own builder: the
  * partners are its `collaborators`, so the counts and the order are the ones their
- * page shows (and the whole-roster graph's edges — `ego-map.test.ts`).
+ * page shows (and the whole-roster graph's edges — `ego-map.test.ts`). With `from`,
+ * the two's count from the same list (all of it, not only the map's eight), so it is
+ * the pair page's number too.
  */
 function egoProps(
   talent: Talent,
   talents: readonly Talent[],
   streams: Parameters<typeof buildTalentProfile>[2],
   locale: Locale,
-): Pick<CollabEgoProps, 'centre' | 'map'> {
+  from: Talent | undefined,
+): Pick<CollabEgoProps, 'centre' | 'map' | 'from'> {
   const profile = buildTalentProfile(talent, talents, streams, {
-    collaboratorsLimit: EGO_PARTNER_LIMIT,
+    collaboratorsLimit: Number.POSITIVE_INFINITY,
   });
-  const map = buildEgoMap(profile.collaborators);
-  const byId = new Map(profile.collaborators.map((c) => [c.talentId, c]));
+  const collaborators = profile.collaborators.slice(0, EGO_PARTNER_LIMIT);
+  const map = buildEgoMap(collaborators);
+  const byId = new Map(collaborators.map((c) => [c.talentId, c]));
+  const fromSessions = from
+    ? (profile.collaborators.find((c) => c.talentId === from.id)?.sessions ?? 0)
+    : 0;
   return {
+    from: from
+      ? {
+          person: {
+            id: from.id,
+            name: from.name,
+            color: from.color,
+            picture: PICTURES.get(from.id),
+          },
+          sessions: fromSessions,
+        }
+      : null,
     centre: {
       id: talent.id,
       name: talent.name,
       color: talent.color,
       picture: PICTURES.get(talent.id),
-      branch: BRANCH_LABELS[profile.branch],
-      generation: localizedGenerationLabel(talent.generation, locale),
+      affiliation: affiliationLabel(talent.generation, locale),
       guestAppearances: profile.guestAppearanceCount,
       hostedStreams: profile.hostedStreamCount,
     },

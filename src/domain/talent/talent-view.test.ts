@@ -19,6 +19,13 @@ describe('talentCollabHref', () => {
     expect(parseTalentView(params.get('view') ?? undefined)).toBe('collab');
     expect(params.get('talent')).toBe('a b');
   });
+
+  it('says who was in the middle before, unless it is the same talent', () => {
+    expect(talentCollabHref('ja', 'miko', 'hoshimachi-suisei')).toBe(
+      '/ja/talents?view=collab&talent=miko&from=hoshimachi-suisei',
+    );
+    expect(talentCollabHref('ja', 'miko', 'miko')).toBe('/ja/talents?view=collab&talent=miko');
+  });
 });
 
 describe('parseTalentView', () => {

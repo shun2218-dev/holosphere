@@ -21,6 +21,8 @@
  * is measured only against their own history.
  */
 
+import { MAJOR_GAME_TAGS } from '@/domain/tag/game-tags';
+
 /** `talent_milestones.kind` for the most-viewed-stream personal best. */
 export const MOST_VIEWED_STREAM = 'most_viewed_stream';
 /** `talent_milestones.kind` for the "Nth stream of a game" achievement. */
@@ -35,58 +37,8 @@ export const NTH_GAME_STREAM = 'nth_game_stream';
  */
 export const GAME_STREAM_THRESHOLDS: readonly number[] = [10, 25, 50, 100, 200, 300, 500, 1000];
 
-/**
- * Curated allowlist of **major game tags** counted for the Nth-game milestone, in
- * their canonical (post-`normalize-tags`) spelling. Deliberately a *closed* allowlist
- * (spec §3.6's "small curated, defensible set"): it excludes the generic `game`
- * category tag and every non-game tag (talent names, events, songs, stream types),
- * so a milestone can never read "100th <talent-name> stream". Membership is tested
- * after NFKC normalization (see {@link normalizeTag}).
- *
- * Scope note: Japanese-script variants that slipped tag normalization (e.g.
- * "スプラトゥーン3" vs the canonical "Splatoon 3") are intentionally *not* listed —
- * folding spelling variants is `normalize-tags.ts`'s job, not this feature's. Labels
- * therefore follow the canonical English tag.
- */
-export const MAJOR_GAME_TAGS: ReadonlySet<string> = new Set(
-  [
-    'Minecraft',
-    'Apex Legends',
-    'Mario Kart 8 Deluxe',
-    'Mario Kart',
-    'ARK: Survival Evolved',
-    'ARK',
-    'RUST',
-    'ELDEN RING',
-    'Street Fighter 6',
-    'Among Us',
-    'Splatoon 3',
-    'Splatoon 2',
-    'Monster Hunter Rise',
-    'Monster Hunter Wilds',
-    'Monster Hunter: World',
-    'Monster Hunter Rise: Sunbreak',
-    'HoloCure',
-    'Grand Theft Auto',
-    'Grand Theft Auto V',
-    'VALORANT',
-    'R.E.P.O.',
-    'Phasmophobia',
-    '7 Days to Die',
-    'Animal Crossing: New Horizons',
-    'Fall Guys',
-    'Getting Over It',
-    'Palworld',
-    'Dead by Daylight',
-    'Lethal Company',
-    'GeoGuessr',
-    'Overwatch 2',
-    'Stardew Valley',
-    'Terraria',
-    'Final Fantasy XIV',
-    'Super Smash Bros. Ultimate',
-  ].map((tag) => tag.normalize('NFKC')),
-);
+/** The games counted, kept in the domain so collab counting can read it too. */
+export { MAJOR_GAME_TAGS };
 
 /** One of the talent's hosted streams, as fed in by the analytics scan. */
 export interface MilestoneStream {

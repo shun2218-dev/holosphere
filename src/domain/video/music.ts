@@ -438,7 +438,7 @@ export function filterMusicItems(
 /**
  * The songs in one view of a talent's videos: everything that view shows except dance
  * covers without singing. The default view also leaves out Shorts and karaoke. Their
- * profile, TOP 5 and song history all pick from this, so they can't disagree.
+ * page and the 歌 tab of their music page both pick from this, so they can't disagree.
  */
 export function listSongs(videos: readonly MusicVideo[], view: MusicView = {}): MusicVideo[] {
   // Views here have no search text or branch, so the roster isn't needed.

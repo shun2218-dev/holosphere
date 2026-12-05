@@ -11,6 +11,8 @@
  * locale never enters a cache key and the cached dataset read stays shared.
  */
 import type { Talent } from '@/domain/types';
+import { fillTemplate } from '@/utils/template';
+
 import type { Locale } from './config';
 
 /**
@@ -35,4 +37,26 @@ export function localizedTalentName(
 export function localizeTalentNames(talents: readonly Talent[], locale: Locale): Talent[] {
   if (locale !== 'ja') return talents as Talent[];
   return talents.map((talent) => (talent.nameJp ? { ...talent, name: talent.nameJp } : talent));
+}
+
+/**
+ * Who is on a video, by name: 「A・B・C」, or 「A・B・Cほか2人」 with `moreTemplate`
+ * (`{names}`, `{count}`). The host first; names not on the roster are left out.
+ */
+export function videoPeopleNames(
+  video: { hostId: string; participantIds: readonly string[] },
+  talentsById: ReadonlyMap<string, Pick<Talent, 'name' | 'nameJp'>>,
+  locale: Locale,
+  moreTemplate: string,
+): string {
+  const ids = [video.hostId, ...video.participantIds.filter((id) => id !== video.hostId)];
+  const names = ids.flatMap((id) => {
+    const talent = talentsById.get(id);
+    return talent ? [localizedTalentName(talent, locale)] : [];
+  });
+  const join = locale === 'ja' ? '・' : ', ';
+  const shown = names.slice(0, 3).join(join);
+  return names.length > 3
+    ? fillTemplate(moreTemplate, { names: shown, count: names.length - 3 })
+    : shown;
 }

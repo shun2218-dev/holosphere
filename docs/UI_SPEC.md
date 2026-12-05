@@ -97,8 +97,8 @@ change, never the type, layout or logo.
 - Its heading never says that Shorts or "other" are at their highest: tags miss many
   Shorts, and "other" mixes unrelated kinds. It says nothing about a highest share
   while there is a later year that isn't shown.
-- On the music view, "Clear all filters" shows whenever the URL filters the videos,
-  even without a chip for it (`?branch=`). It keeps the search text.
+- On the music view, a filter or search that finds nothing offers to clear it. That
+  keeps the tab and the sort (§3.9).
 - `Badge` colours come from its `tone`, never from `className`: `cn` can't settle
   two colours.
 
@@ -118,19 +118,37 @@ the official list on 2026-12-02, wherever they could be compared. Some can't be,
 as people who have graduated, because the list shows them separately at the end. So
 don't say that the whole order is official.
 
-**Generation names.** Show them with `localizedGenerationLabel`, never
-`GENERATION_LABELS` directly. In Japanese, the numbered generations are 「0期生」 to
-「5期生」, Gamers is 「ゲーマーズ」, hololive Indonesia's are 「ID 1期生」 to 「ID 3期生」
-(with `ID`, so they can't be taken for the JP ones), and ASOBI★MAWARI-TAI! is
-「アソビ★まわり隊！」 (#399). holoX, ReGLOSS, FLOW GLOW and the EN units stay in Latin
-letters, as on the official Japanese site. English is unchanged: `Gen 0`, `Gamers`,
-`ID Gen 1`. On a card, the name can break after 「★」. In a branch's list, it goes
-on its own line if it doesn't fit.
+**Affiliations.** Show a talent's branch and generation with `affiliationLabel`, never
+`UNIT_LABELS` directly. It is the same on every page and in both languages: the
+branch, a space, then the unit (#431). In English: `JP Gen 3`, `JP Gamers`,
+`JP holoX`, `JP ReGLOSS`, `EN Justice`, `ID Gen 3`. In Japanese, the numbered
+generations are 「JP 0期生」 to 「JP 5期生」 and 「ID 1期生」 to 「ID 3期生」, Gamers is
+「JP ゲーマーズ」 and ASOBI★MAWARI-TAI! is 「JP アソビ★まわり隊！」 (#399). holoX, ReGLOSS,
+FLOW GLOW and the EN units stay in Latin letters, as on the official Japanese site.
+The branch always comes first, so the JP and ID generations can't be confused, and
+it is never said twice: the talent hero shows the branch as a link and then the
+unit (`affiliationParts`), so it reads "EN Justice", not "EN, EN Justice". On a
+card, the label can break after 「★」. In a branch's list, it goes on its own line if
+it doesn't fit.
 
-**Graduated or ended activities.** These people are in one section after the
-branches, with the same order and cards. Each branch's number counts only the people
-in its own section. The filters also count the last section. A section with nobody
-in it isn't shown. The list is `src/data/ended-activities.ts`. Add someone only when
+**Sentences side by side.** When two dictionary strings make one paragraph, join
+them with `joinSentences` (or put `sentenceGap` between text and a link): a space in
+English, nothing in Japanese. The story tests fail when English text runs together,
+as in "wrong.Videos" (#431).
+
+**Graduated or no longer active.** These people are in one section after the
+branches, with the same order and cards. A section with nobody in it isn't shown.
+Every branch number counts **active members only**: the people in its own section,
+never the last one. That holds for the branch's heading, its filter tab (and 「すべて」,
+their sum) and its branch page (`/branches/[branch]`), so all three say the same
+number (#429). The last section has its own heading and number. The branch page lists
+the same people in a separate card after the members, headed 「卒業・活動終了」 with
+its count, and its head count leaves them out; its stream and airtime totals still
+include them, as part of the branch's history. When a search matches only people in
+the last section, every tab says 0, so a note by the tabs says how many are in the
+last section. The collab picker (`?view=collab`) is the exception: its branch tabs
+count everyone it shows, graduates included, because graduates can be chosen there
+(their past collabs are on the map) and a tab must match the avatars under it. The list is `src/data/ended-activities.ts`. Add someone only when
 the day in an official announcement has passed, and record that day, the link and
 the review date. This includes 配信活動終了 (conclusion of streaming activities),
 even if the person stays affiliated, because COVER calls it a form of 卒業. It
@@ -519,6 +537,201 @@ week / what changed".
 | Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Links |
 | Category trends | B | `/tags`, Talent Detail | `analytics_snapshots['category_trends']`; on Talent Detail, the talent's own streams | Custom SVG stacked areas |
 | Growth/trend (rich) | B | Talent Detail (1024px and wider) | `talent_growth` | **Recharts** (dynamic) |
+
+### 3.8 Collab counts (#426)
+
+Every number of collabs on the site counts **sessions** (回), not videos (本). One rule,
+in [`src/domain/collab/collab-sessions.ts`](../src/domain/collab/collab-sessions.ts), and
+every surface uses it: the talent page's collaborators, the collab view's map
+(`ego-map.ts`) and whole-roster graph (`graph.ts`), the pair page
+(`/talents/[a]/with/[b]`, `talent-pair.ts`), and the branch matrix (`branch-matrix.ts`,
+and the nightly fold in `src/scripts/_dashboard.ts`, which calls the same function).
+
+**Which videos.** First the videos that count are chosen: for two people, the videos
+both are participants of; for a branch matrix cell, the collab videos with people from
+both branches (two or more from the branch, on the diagonal). Only those are grouped.
+
+**Same session.** Two of those videos are views of one session when:
+
+- they are on **different channels** (one channel's two videos are two sessions, even
+  back to back);
+- neither is a Short, and each is **10 minutes or longer**, or of unknown length (a
+  premiere of a 3-minute MV or manga episode during a stream is not a view of it);
+- the later one **starts before the earlier one ends** (an earlier one of unknown length
+  counts as still on);
+- **two or more people** are in both (always true for one pair's videos);
+- they start **within 15 minutes** of each other, or **within 120 minutes** when their
+  titles share an event hashtag (`#マイクラ肝試し2026`; NFKC, case-insensitive). A
+  hashtag only widens the window, it never joins videos on its own. A video of unknown
+  length only gets the 15 minutes.
+
+**Event hashtags.** A `#` tag counts only if it can name an event. Left out:
+
+- a count: a number alone or with its word (`#5`, `#2日目`, `#第5回`, `#5話`, `#part5`,
+  `#day2`, `#3rd`). 【ARK】#2日目 and 【マリカ】#2日目 are not one event;
+- generic tags (`#ホロライブ`, `#hololive`, `#VTuber`, `#shorts`);
+- the stream categories (`#game`, `#ASMR`), and the bracket boilerplate the tag
+  pipeline already ignores (`#雑談`, `#歌枠`, `#コラボ`);
+- games and other known titles: the milestone game list and the short spellings titles
+  use (`#モンハン`, `#GTA`, `#スプラ`), both in `src/domain/tag/game-tags.ts`, and every
+  spelling in the tag synonym seed (`#Minecraft`, `#マイクラ`, `#マリカ`). A title that
+  spells a game over two words is read as the game: `#Among Us` is not the tag
+  `among`.
+
+A number inside an event's name stays (`#マイクラ肝試し2026`, `#ホロ7DTD`): only a tag
+that is a count as a whole is left out. Emoji at a tag's end are dropped, so
+`#マイクラ肝試し2026🔥` is `#マイクラ肝試し2026`.
+
+**One session's span.** A video joins a session through any of its views, but only if
+it also starts within the same window of the session's **first** video: 15 minutes, or
+120 when it shares an event hashtag with one of the session's videos. So no session
+spans more than 120 minutes of starts, and a relay of eight slots, each 100 minutes
+after the last, is four sessions of two slots, not one chain. A session holds **at most
+one video per channel**: a channel's second video (a retake after a dropped stream)
+never joins through another channel's view of both. Videos are taken oldest first; at
+the same start, a video of known length comes first, so one of unknown length (which
+only gets 15 minutes) doesn't become the first and keep out a later tagged view. A
+video that two sessions could take goes to the older one, and sessions are never
+merged. A video whose start can't be read is a session of its own. A session's year is
+its first video's, in Japan.
+
+**Length 0.** Ingestion stores only finished videos: the poll, the historical seed and
+the override all skip a video whose length is 0 (live, upcoming, or unreadable), and a
+stored row's length is never updated afterwards. So 0 only appears in old or hand-made
+rows. Such a video can still join a session on the 15-minute start rule.
+
+**Shorts** are counted apart, as videos: tagged `shorts`, or 1 minute or shorter, or
+titled `#shorts` and 3 minutes or shorter. A length of 0 is not a Short.
+
+**Wording.** 回 is sessions, 本 is videos. The pair page shows 「一緒に出た企画 N回」
+with a note of the videos and Shorts behind it. Its list has a row per session (回), and
+is filtered and paged by session; Shorts are a strip of their own, in 本. A view count
+reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信への出演) are videos: 本.
+The collab view's note and the branch matrix's note say what a count is.
+
+**A talent's node.** In the whole-roster graph a node's number (`sessionCount`) is
+sessions too: all of the talent's collab videos, grouped by the same rule, so a
+three-channel event is one. Its edges can add up to more: one session with three
+partners is on three edges.
+
+**What is still videos.** The collab share (`collab/collab-share.ts`, 「コラボの割合」)
+is a share of **videos**, on purpose: of all the videos in a year, how many had two or
+more people on them. It compares videos with videos (a three-channel event is three
+collab videos out of three), so grouping only the collabs would make it wrong; its copy
+says 配信, not 回.
+
+**On the server only.** The rule reads the tag pipeline's lists (`@/ingestion/tags`),
+which must not reach the browser. The modules that call it are kept apart from the ones
+client components import: the graph's builder is `graph-build.ts` (the client
+`CollaborationGraph` imports only `graph.ts`), and the pair page's numbers are
+`talent/pair-summary.ts` (client code reaches `talent-pair.ts` through
+`talent-url.ts`). `collab/client-bundle.test.ts` walks the value imports of every
+`'use client'` file and fails if one reaches the rule or the lists.
+
+**Evidence** (public pair pages, 2026-12-04, counted with this module): すいせい×みこ 641
+videos → 361 sessions and 52 Shorts; フブキ×みこ 822 → 376 and 26; カリオペ×キアラ 443 →
+311 and 20; ぺこら×マリン 603 → 402 and 47. No session spans more than 120 minutes of
+starts. A two-hour window without the hashtag
+condition joined manga premieres and unrelated streams; 15 minutes alone missed
+#マイクラ肝試し2026 (one view an hour early), #ホロ7DTD and #ホロライブ運動会2022.
+
+**Known limits.** Views that start more than 15 minutes apart without a shared hashtag
+stay separate (over-counting, as before, never a false join), and so do views more than
+120 minutes after the session's first. Relay slots that overlap their neighbour by a few
+minutes and share the relay's hashtag can still join, up to 120 minutes from the first
+slot. A retake on the same channel is a second session even when another channel's
+view covers both. Participants read wrongly from descriptions (#336) still count. Short non-Short
+videos (2–9 minutes) count as a session each.
+
+**The pair page's list** (#430) has one row per session. A row links to one video, the
+main one: under a channel filter, that channel's video; otherwise the pair's video in
+code-unit order, then the other one's, then the session's first. That way `/a/with/b`
+and `/b/with/a` show the same rows. The session's other videos are listed under it as
+ほかの視点. The row's date, its place in 新しい順 and 古い順, and its year bar all come from
+the session's start (its earliest video), not from the main video. So a session that
+crosses midnight on New Year's Eve is in the year it started, and 最初のコラボ is the first
+row of 古い順. 再生数順 and いちばん見られた回 use the main video's count. A session with
+videos on both channels is under both filters.
+
+**The stored matrix.** The nightly `branch_matrix` snapshot carries `countedBy: 'session'`.
+One stored before #426 counted videos and is not shown until the nightly job, or a
+manual run of `refresh-analytics.ts`, rewrites it; meanwhile the matrix says it is
+waiting for the recount (`waitingForRecount`), not that there are no collabs. Rolling
+back past #426 also needs a rerun: the cells' field was renamed (`collabStreams` →
+`sessions`), so the old code can't read a new snapshot.
+
+### 3.9 A talent's music page (#428)
+
+`/talents/[id]/music` has one set of counts. `src/domain/talent/talent-music.ts` puts
+each music video they hosted or took part in into exactly one tab:
+
+| Tab | What it lists |
+| --- | --- |
+| 歌 | Their songs: everything that isn't in another tab. The same as `listSongs`, which the talent page picks its songs from |
+| 踊ってみた | Dance covers without singing (not Shorts). The tab is only shown when there is one |
+| Shorts | Every Short, karaoke and dance Shorts included |
+| 歌枠 | Karaoke streams that aren't Shorts, including those tagged only `singing_stream`, which the music catalog (and `/music`) leaves out. The page reads them per talent (`getTalentKaraokeVideos`) |
+
+- The header's number is the 歌 tab's, and its オリジナル曲 and 歌ってみた add up to it.
+  The chips count inside the chosen tab, with the search and the other chip group
+  applied, so すべて is the tab's number and each pair of chips adds up to it.
+  `talent-music.test.ts` pins all of this.
+- Only the 歌 tab has the オリジナル曲 / 歌ってみた chips. A Short, a dance cover and a
+  歌枠 each have a badge of their own: a row says Shorts, 歌枠 or 踊ってみた on those
+  tabs, whatever its tags, and a `?type=` there is dropped. Equal view counts go
+  oldest first, as on the talent page.
+- The open tab's link keeps the whole view. Another tab's link keeps the search,
+  solo/collab and the sort, and the kind only on 歌.
+- The list shows 12 rows on a phone and 24 on a PC, and 「もっと見る」 adds as many
+  again. Focus moves to the first new row when it was on the button. The page sends
+  the first 96 rows (about 42 KB); past them, 「もっと見る」 fetches the next 96 only
+  from `/{lang}/talents/[id]/music/rows?from=96`, and so on, so no response carries
+  more than 96 rows. Each batch says where the next one starts (`next`) and how long
+  the list is now (`total`); the browser asks for exactly that `next`, so a row
+  shown twice (never added twice) can't throw the count off. 「もっと見る」 stays while
+  `next` is set, even past the count the page had, and goes away when it is null.
+  Repeated params are read as the page reads them: the first value.
+- The endpoint is under `[lang]`, not `/api/`: `next.config.ts` rewrites any path
+  without a locale to the 404 page before dynamic routes match. It reads only
+  `use cache` queries, answers 404 for an unknown talent and 400 for a bad `from`,
+  and shared caches keep a batch for 5 minutes (`s-maxage=300,
+  stale-while-revalidate=3600`). A search is cut to 100 characters.
+- When the view changes (a tab, chip, sort or search), the rows start over, a
+  batch on its way is cancelled, and the controls stay mounted, so a focused
+  control keeps focus.
+- A Short or a 歌枠 row has no song page link: it isn't a release of the song.
+- A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
+  on anything else, never "other covers" on an original. Its count is every video of
+  the song in the catalog, and it is left out below 2.
+- 次の大台 is the next of 10万・50万・100万・500万・1,000万・5,000万・1億・2億
+  (`view-milestones.ts`). Its line runs from the one before, and takes the accent from
+  90% of the way. A hidden count has none, and shows 「—」.
+- Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.
+- The description counts covers and originals. With neither, it says so, and counts
+  their Shorts, 歌枠 and 踊ってみた when they have some.
+- Someone with no music videos gets no zeros and no tabs: when they debuted, a way to
+  their recent videos (or their page, when it has no recent videos to jump to), and
+  hololive's three newest songs.
+- 「この7日」 (#432) is the views a video gained since the last reading on or before the
+  UTC day 7 days before its latest reading, so it covers about 6 to 7+ days, not exactly
+  7. The notes say so: 「7日前の日の最後の記録から」. The nightly analytics job writes it to
+  `music_video_gains` with when the base is from (`from_at`) and the latest reading
+  (`to_at`) (`src/scripts/_song-gains.ts`). It is only known when the video was read
+  within 3 days before that day (its own history row, or a day the sweep ran), the same
+  rule as the weekly bars. A video published inside the 7 days, or published on that
+  start day and not read before its end, counts every view from 0. Otherwise the row
+  shows 「—」, read out as 「この7日の記録なし」. The table is empty right after the
+  migration, so every row shows 「—」 until the job runs.
+- 「この7日で伸びた順」 is one list, most gained first. A song with no gain goes after
+  every song with one (a 0 included), and ties go most viewed first. While the table is
+  empty (no song of theirs has a gain), the sort isn't offered, since it would only repeat
+  the views order. A `?sort=gain` link still works and lists by views.
+- 「いまの伸びなら約○日」 is what is left to the next milestone at the recent pace (the gain
+  divided by the days it really took, `to_at − from_at`), rounded up. It is only shown on a song from 90% of the way, with a gain above 0, and
+  up to 365 days (`song-growth.ts`).
+- The talent page uses the same numbers: each song card has 「この7日」 and the next
+  milestone, and 「もうすぐ大台」 lists up to three of their songs from 90% of the way,
+  closest first, leaving out the cards above it.
 
 ---
 

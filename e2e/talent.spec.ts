@@ -14,8 +14,12 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByTestId('talent-stat-row')).toBeHidden();
     await expect(page.getByTestId('talent-data-note')).toContainText('Videos imported up to');
     await expect(summary.getByTestId('summary-collaborator-marine')).toBeVisible();
-    // `talent_growth` is empty in CI: the number is a dash.
-    await expect(summary.getByRole('definition').first()).toHaveText('—');
+    // The CI seed has no view readings, so `talent_growth` is empty. Pekora hosts videos,
+    // so the number says it is being collected, and the note says why (#427).
+    await expect(summary.getByRole('definition').first()).toHaveText('Collecting');
+    await expect(summary.getByTestId('talent-stats-note')).toHaveText(
+      'Gains show once there are view totals for two days.',
+    );
     // The old boxes are gone.
     await expect(page.getByTestId(/^stat-/)).toHaveCount(0);
 
@@ -39,7 +43,12 @@ test.describe('Talent Detail — the frame (#385)', () => {
     // The views section shows its empty state until the rollup has points.
     const views = page.locator('section#views');
     await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
-    await expect(views.getByTestId('talent-views-empty')).toBeVisible();
+    const viewsEmpty = views.getByTestId('talent-views-empty');
+    await expect(viewsEmpty).toContainText('Not enough readings yet');
+    // No reading at all: no date for the chart's one day, only what a gain needs.
+    await expect(viewsEmpty).toContainText(
+      /A gain is the difference between the view totals of two days\. Weekly bars appear here once there are two days \(debuted .+\)\./,
+    );
     // The seeded DB carries no milestones or replay: the moments list (#387) says so in one line.
     const moments = page.locator('section#moments');
     await expect(moments.getByTestId('talent-moments-empty')).toBeVisible();
@@ -128,6 +137,26 @@ test.describe('Talent Detail — the frame (#385)', () => {
     expect(settled).toBeLessThan(40);
   });
 
+  // Five most-viewed videos show; with more, 「10位まで見る」 opens rows 6 to 10 (#432).
+  // The CI seed may have five or fewer, so both cases are checked.
+  test('the most-viewed list opens up to the top 10 when there are more than five', async ({
+    page,
+  }) => {
+    await page.goto('/en/talents/pekora');
+    const views = page.locator('section#views');
+    await expect(views.getByRole('heading', { level: 2, name: 'Views' })).toBeVisible();
+    const more = views.getByTestId('talent-top-videos-more');
+    if ((await more.count()) > 0) {
+      const summary = more.locator('summary');
+      await expect(summary).toHaveText('Show the top 10');
+      await summary.click();
+      await expect(more.getByRole('listitem').first()).toBeVisible();
+    } else {
+      const shown = views.getByTestId('talent-top-videos').getByRole('listitem');
+      expect(await shown.count()).toBeLessThanOrEqual(5);
+    }
+  });
+
   test('a talent with no videos gets the empty state, not zeros', async ({ page }) => {
     await page.goto('/ja/talents/hyakuto-kyoko');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('百灯キョーコ');
@@ -140,17 +169,17 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByTestId('talent-mate-hyakuto-kyoko')).toHaveCount(0);
   });
 
-  test('the generation is 「3期生」 in Japanese and "Gen 3" in English (#399)', async ({
+  test('the affiliation is 「JP 3期生」 in Japanese and "JP Gen 3" in English (#399, #431)', async ({
     page,
   }) => {
     await page.goto('/ja/talents/pekora');
     const hero = page.getByTestId('talent-hero');
-    await expect(hero).toContainText('3期生');
+    await expect(hero).toContainText('JP 3期生');
     // The hero and the collaborators: video titles may say anything.
     await expect(hero).not.toContainText(/\bGen \d|Gamers/);
     await expect(page.locator('section#collab')).not.toContainText(/\bGen \d|Gamers/);
 
     await page.goto('/en/talents/pekora');
-    await expect(page.getByTestId('talent-hero')).toContainText('Gen 3');
+    await expect(page.getByTestId('talent-hero')).toContainText('JP Gen 3');
   });
 });

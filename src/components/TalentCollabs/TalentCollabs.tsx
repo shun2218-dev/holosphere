@@ -17,8 +17,11 @@ export interface TalentCollab {
   generation: string | null;
   /** Their colour (hex). */
   color: string;
-  /** How many streams the two were both in. */
-  sharedStreams: number;
+  /**
+   * How many collabs the two were both in (回): one per event however many channels
+   * streamed it, Shorts left out (#426, `collab-sessions.ts`).
+   */
+  sessions: number;
   /** The same picture as on `/talents`. Leave out when they have none. */
   picture?: TalentAvatarProps['picture'];
 }
@@ -41,9 +44,10 @@ const ROWS = 5;
 
 /**
  * The talents someone streams with most (#388): their picture, their name in their
- * own colour, their generation and how many streams the two were both in. Each one
- * links to the streams the two were both in (#400); that page links to theirs. Tiles on wider screens, a list on phones. Renders
- * nothing when there are none, so the page can leave the section out.
+ * own colour, their generation and how many collabs the two were both in (回, #426).
+ * Each one links to the videos the two were both in (#400); that page links to theirs.
+ * Tiles on wider screens, a list on phones. Renders nothing when there are none, so the
+ * page can leave the section out.
  */
 export function TalentCollabs({
   talentId,
@@ -56,8 +60,8 @@ export function TalentCollabs({
   if (collabs.length === 0) return null;
   const number = new Intl.NumberFormat(locale);
   const countOf = (collab: TalentCollab) =>
-    fillTemplate(collab.sharedStreams === 1 ? labels.countOne : labels.countOther, {
-      count: number.format(collab.sharedStreams),
+    fillTemplate(collab.sessions === 1 ? labels.countOne : labels.countOther, {
+      count: number.format(collab.sessions),
     });
   const nameStyle = (collab: TalentCollab) => ({
     color: talentNameColor(collab.color) ?? undefined,

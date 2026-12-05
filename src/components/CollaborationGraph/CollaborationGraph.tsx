@@ -12,8 +12,8 @@ import {
 import { computeOrbitalLayout, type OrbitalLayoutOptions } from '@/domain/layout';
 import { talentPath } from '@/domain/talent/talent-url';
 import { type BranchId, GENERATION_BRANCH } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 
 /**
  * Round a layout coordinate to 2 dp for SVG output. Node/edge positions come
@@ -47,12 +47,12 @@ export interface CollaborationGraphLabels {
 const DEFAULT_LABELS: CollaborationGraphLabels = {
   empty: 'No talents to show for this branch.',
   legend:
-    'Each ring is a debut generation; a dot is larger for more collab streams, and a line is thicker for more streams together.',
+    "Each ring is a debut generation; a dot is larger for more collabs, and a line is thicker for more collabs together. One event streamed from several channels counts once, and Shorts don't count.",
   generation: 'Generation',
   collaborators: 'Collaborators',
-  collabStreams: 'Collab streams',
+  collabStreams: 'Collabs',
   graphAria: 'Hololive collaboration network — {count} talents',
-  nodeAria: '{name} — {degree} collaborators across {streams} streams',
+  nodeAria: '{name} — {degree} collaborators across {streams} collabs',
   openTalent: 'Open {name}’s page',
 };
 
@@ -222,7 +222,7 @@ export function CollaborationGraph({
                     aria-label={fill(labels.nodeAria, {
                       name: node.label,
                       degree: node.degree,
-                      streams: node.streamCount,
+                      streams: node.sessionCount,
                     })}
                     data-testid={`graph-node-${node.id}`}
                     transform={`translate(${svgCoord(node.x)} ${svgCoord(node.y)})`}
@@ -288,12 +288,12 @@ export function CollaborationGraph({
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                 <dt className="text-muted">{labels.generation}</dt>
                 <dd className="text-right text-white/90">
-                  {localizedGenerationLabel(activeNode.generation, lang ?? 'en')}
+                  {affiliationLabel(activeNode.generation, lang ?? 'en')}
                 </dd>
                 <dt className="text-muted">{labels.collaborators}</dt>
                 <dd className="text-right text-white/90">{activeNode.degree}</dd>
                 <dt className="text-muted">{labels.collabStreams}</dt>
-                <dd className="text-right text-white/90">{activeNode.streamCount}</dd>
+                <dd className="text-right text-white/90">{activeNode.sessionCount}</dd>
               </dl>
             </div>
           </div>

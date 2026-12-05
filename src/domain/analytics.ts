@@ -125,6 +125,8 @@ export interface CategoryTrendsPayload {
  */
 export interface BranchMatrixPayload {
   metric: 'branch_matrix';
+  /** The cells count sessions (#426). A payload without it counted videos. */
+  countedBy: 'session';
   matrixByYear: BranchMatrixByYear;
 }
 

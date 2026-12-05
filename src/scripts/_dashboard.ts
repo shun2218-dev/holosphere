@@ -6,9 +6,9 @@
  *
  * Like `_associations.ts`, these are **pure and framework-free** — no DB, no I/O — and are
  * shaped as `create* → accumulate* → finalize*` folds so the nightly job
- * (`refresh-analytics.ts`) can feed them from its single keyset scan and keep memory flat
- * regardless of table size. The running state is tiny: a bucket table per granularity, a
- * 3×3 integer matrix per observed year, and two integers per talent.
+ * (`refresh-analytics.ts`) can feed them from its single keyset scan and keep memory
+ * nearly flat. The running state is small: a bucket table per granularity, the collab
+ * videos the branch matrix groups into sessions (#426), and two integers per talent.
  *
  * **Equivalence is the contract.** Each `finalize*` must return exactly what the pure
  * request-time builder returned for the same streams — `buildCategoryTrends`,
@@ -24,8 +24,14 @@
  * live roster (`airtimeLeaderboardFromTotals`), which is ~90 rows of work.
  */
 
-import type { BranchCollabMatrix, BranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import {
+  type BranchMatrixByYear,
+  type BranchMatrixVideo,
+  branchMatrixFromCollabs,
+  branchOfRoster,
+} from '@/domain/branch/branch-matrix';
 import { bucketKey, bucketStart, type Granularity } from '@/domain/buckets';
+import { isCollabShort } from '@/domain/collab/collab-sessions';
 import { japanYear } from '@/domain/japan-year';
 import {
   type CategoryTrendBucket,
@@ -34,20 +40,17 @@ import {
 } from '@/domain/tag/category-trends';
 import { STREAM_CATEGORIES, type StreamCategory } from '@/domain/tag/tags';
 import type { AirtimeTotals } from '@/domain/talent/leaderboard';
-import {
-  BRANCHES,
-  type BranchId,
-  GENERATION_BRANCH,
-  type GenerationId,
-  type StreamKind,
-} from '@/domain/types';
+import type { BranchId, GenerationId, StreamKind } from '@/domain/types';
 
 /**
  * One scanned stream, reduced to the columns these rollups consume. Deliberately
- * *not* the domain `Stream`: the nightly scan never materializes titles or
- * descriptions for the whole table.
+ * *not* the domain `Stream`: the nightly scan never materializes descriptions, and only
+ * the branch matrix keeps titles, of the collabs it groups.
  */
 export interface DashboardStream {
+  id: string;
+  /** Its hashtags help join one event's views into one session (#426). */
+  title: string;
   hostId: string;
   /** Stream start; an invalid date is skipped exactly as the pure builders skip it. */
   startedAt: Date;
@@ -152,72 +155,42 @@ export type CategoryTrendsPayload = {
 // --------------------------------------------------------------------------
 
 /**
- * Running counts: one 3×3 matrix for all time plus one per observed year. Cell values
- * only — no talent ever appears in the payload, which is what keeps this board a
- * *branch* view rather than a per-talent ranking.
+ * The running state: the years observed and the collab videos that may count. Cell
+ * values only reach the payload — no talent ever appears in it, which is what keeps this
+ * board a *branch* view rather than a per-talent ranking.
+ *
+ * Unlike the other folds this one keeps rows: counting sessions (#426) groups one
+ * event's videos from several channels, which needs them side by side, and the scan
+ * walks by id, not by time. Only collab videos that are not Shorts and count in some
+ * cell are kept, with the few fields grouping reads, so it is a fraction of the table.
  */
 export interface BranchMatrixAccumulator {
   branchOf: Map<string, BranchId>;
-  all: number[][];
-  byYear: Map<number, number[][]>;
+  years: Set<number>;
+  collabs: BranchMatrixVideo[];
 }
-
-const zeroMatrix = (): number[][] => BRANCHES.map(() => BRANCHES.map(() => 0));
 
 export function createBranchMatrixAccumulator(
   roster: readonly RosterMember[],
 ): BranchMatrixAccumulator {
-  const branchOf = new Map<string, BranchId>();
-  for (const member of roster) branchOf.set(member.id, GENERATION_BRANCH[member.generation]);
-  return { branchOf, all: zeroMatrix(), byYear: new Map() };
+  return { branchOf: branchOfRoster(roster), years: new Set(), collabs: [] };
+}
+
+/** Two or more participants the roster knows: the least a collab needs to count in a cell. */
+function countsInSomeCell(stream: DashboardStream, branchOf: Map<string, BranchId>): boolean {
+  let known = 0;
+  for (const id of new Set(stream.participantIds)) {
+    if (branchOf.has(id)) known += 1;
+    if (known >= 2) return true;
+  }
+  return false;
 }
 
 /**
- * Count one stream into a matrix, mirroring `buildBranchCollabMatrix` exactly: only
- * `collab` streams count; participants are deduplicated and resolved to a branch
- * (unknown ids are ignored, never thrown on); every unordered pair of distinct branches
- * present increments both mirrored off-diagonal cells; a branch contributing two or more
- * talents increments its diagonal.
- */
-function countInto(
-  counts: number[][],
-  stream: DashboardStream,
-  branchOf: Map<string, BranchId>,
-): void {
-  const perBranch = new Map<BranchId, number>();
-  const seen = new Set<string>();
-  for (const id of stream.participantIds) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const branch = branchOf.get(id);
-    if (branch) perBranch.set(branch, (perBranch.get(branch) ?? 0) + 1);
-  }
-
-  const present = Array.from(perBranch.keys());
-  for (let i = 0; i < present.length; i += 1) {
-    for (let j = i + 1; j < present.length; j += 1) {
-      const a = BRANCHES.indexOf(present[i]);
-      const b = BRANCHES.indexOf(present[j]);
-      counts[a][b] += 1;
-      counts[b][a] += 1;
-    }
-  }
-  for (const [branch, n] of perBranch) {
-    if (n >= 2) {
-      const a = BRANCHES.indexOf(branch);
-      counts[a][a] += 1;
-    }
-  }
-}
-
-/**
- * Fold one stream into the all-time matrix and into its year's.
- *
- * Two details are load-bearing for equivalence with `buildBranchMatrixByYear`:
- * **every** dated stream opens its year bucket (the year filter's chips come from the
- * observed years, not from the years that happen to contain a collab, so a year of
- * solo-only streams still appears — as an honest all-zero matrix); and an undated
- * stream is dropped from the per-year matrices while still counting all-time.
+ * Fold one stream in. **Every** dated stream opens its year (the year filter's chips come
+ * from the observed years, not from the years that happen to contain a collab, so a year
+ * of solo-only streams still appears — as an honest all-zero matrix). A collab is kept for
+ * {@link finalizeBranchMatrix} to group, exactly as `buildBranchMatrixByYear` would see it.
  */
 export function accumulateBranchMatrix(
   acc: BranchMatrixAccumulator,
@@ -225,44 +198,38 @@ export function accumulateBranchMatrix(
 ): void {
   // The year in Japan, exactly as `buildBranchMatrixByYear` and the share of collabs (#418).
   const year = japanYear(stream.startedAt.getTime());
-  let counts: number[][] | undefined;
-  if (!Number.isNaN(year)) {
-    counts = acc.byYear.get(year);
-    if (!counts) {
-      counts = zeroMatrix();
-      acc.byYear.set(year, counts);
-    }
-  }
+  if (!Number.isNaN(year)) acc.years.add(year);
 
   if (stream.kind !== 'collab') return;
-  countInto(acc.all, stream, acc.branchOf);
-  if (counts) countInto(counts, stream, acc.branchOf);
+  if (isCollabShort(stream)) return; // in no session
+  if (!countsInSomeCell(stream, acc.branchOf)) return;
+  const time = stream.startedAt.getTime();
+  acc.collabs.push({
+    id: stream.id,
+    hostId: stream.hostId,
+    // An unreadable date stays unreadable, so grouping treats it as the builder does.
+    startedAt: Number.isNaN(time) ? '' : stream.startedAt.toISOString(),
+    durationMin: stream.durationMin,
+    participantIds: stream.participantIds,
+    tags: stream.tags,
+    title: stream.title,
+    kind: stream.kind,
+  });
 }
 
-/** Shape a raw count matrix into the published `BranchCollabMatrix` (cells + max). */
-function toMatrix(counts: number[][]): BranchCollabMatrix {
-  const cells = [];
-  let max = 0;
-  for (let i = 0; i < BRANCHES.length; i += 1) {
-    for (let j = 0; j < BRANCHES.length; j += 1) {
-      const collabStreams = counts[i][j];
-      cells.push({ source: BRANCHES[i], target: BRANCHES[j], collabStreams });
-      if (collabStreams > max) max = collabStreams;
-    }
-  }
-  return { branches: BRANCHES, cells, max };
-}
-
+/** Group the kept collabs into sessions and count them: the builder's own code. */
 export function finalizeBranchMatrix(acc: BranchMatrixAccumulator): BranchMatrixByYear {
-  const years = Array.from(acc.byYear.keys()).sort((a, b) => a - b);
-  const byYear: Record<number, BranchCollabMatrix> = {};
-  for (const year of years) byYear[year] = toMatrix(acc.byYear.get(year) ?? zeroMatrix());
-  return { years, all: toMatrix(acc.all), byYear };
+  return branchMatrixFromCollabs(acc.branchOf, acc.collabs, acc.years);
 }
 
-/** The `'branch_matrix'` snapshot payload (see {@link CategoryTrendsPayload} on the `type`). */
+/**
+ * The `'branch_matrix'` snapshot payload (see {@link CategoryTrendsPayload} on the `type`).
+ * `countedBy: 'session'` marks a payload whose cells count sessions (#426); one stored
+ * before that counted videos and isn't shown (`toBranchMatrix`).
+ */
 export type BranchMatrixPayload = {
   metric: 'branch_matrix';
+  countedBy: 'session';
   matrixByYear: BranchMatrixByYear;
 };
 

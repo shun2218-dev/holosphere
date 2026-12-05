@@ -59,11 +59,13 @@ export const BRANCH_LABELS: Record<BranchId, string> = {
 };
 
 /**
- * Human-friendly labels for each generation/unit. Proper nouns, so they live here
- * rather than in the dictionaries. They are the same in every locale, except for
- * those in `GENERATION_LABELS_JA`. To show one, use `localizedGenerationLabel`.
+ * The name of each generation/unit inside its branch, without the branch. Proper
+ * nouns, so they live here rather than in the dictionaries. They are the same in
+ * every locale, except for those in `UNIT_LABELS_JA`. Never show one alone: use
+ * `affiliationLabel`, which puts the branch in front ("JP Gen 3", "ID Gen 3",
+ * "EN Justice") so generations of different branches can't be confused (#431).
  */
-export const GENERATION_LABELS: Record<GenerationId, string> = {
+export const UNIT_LABELS: Record<GenerationId, string> = {
   gen0: 'Gen 0',
   gen1: 'Gen 1',
   gen2: 'Gen 2',
@@ -75,22 +77,21 @@ export const GENERATION_LABELS: Record<GenerationId, string> = {
   regloss: 'ReGLOSS',
   flowglow: 'FLOW GLOW',
   asobimawaritai: 'ASOBI★MAWARI-TAI!',
-  en_myth: 'EN Myth',
-  en_promise: 'EN Promise',
-  en_advent: 'EN Advent',
-  en_justice: 'EN Justice',
-  id_gen1: 'ID Gen 1',
-  id_gen2: 'ID Gen 2',
-  id_gen3: 'ID Gen 3',
+  en_myth: 'Myth',
+  en_promise: 'Promise',
+  en_advent: 'Advent',
+  en_justice: 'Justice',
+  id_gen1: 'Gen 1',
+  id_gen2: 'Gen 2',
+  id_gen3: 'Gen 3',
 };
 
 /**
- * Only the labels that are different in Japanese (#399). Numbered generations are
- * written 「0期生」, and hololive Indonesia's keep `ID` so they can't be taken for
- * the JP ones. holoX, ReGLOSS, FLOW GLOW and the EN units are written in Latin
- * letters on the official Japanese site too, so they aren't here.
+ * Only the unit names that are different in Japanese (#399). Numbered generations
+ * are written 「0期生」. holoX, ReGLOSS, FLOW GLOW and the EN units are written in
+ * Latin letters on the official Japanese site too, so they aren't here.
  */
-export const GENERATION_LABELS_JA: Partial<Record<GenerationId, string>> = {
+export const UNIT_LABELS_JA: Partial<Record<GenerationId, string>> = {
   gen0: '0期生',
   gen1: '1期生',
   gen2: '2期生',
@@ -99,9 +100,9 @@ export const GENERATION_LABELS_JA: Partial<Record<GenerationId, string>> = {
   gen4: '4期生',
   gen5: '5期生',
   asobimawaritai: 'アソビ★まわり隊！',
-  id_gen1: 'ID 1期生',
-  id_gen2: 'ID 2期生',
-  id_gen3: 'ID 3期生',
+  id_gen1: '1期生',
+  id_gen2: '2期生',
+  id_gen3: '3期生',
 };
 
 /** Which branch each generation/unit belongs to. */
@@ -182,8 +183,12 @@ export interface Stream {
   description?: string;
 }
 
-/** A stream without its text, which can be most of its size. Enough for a talent's profile. */
-export type StreamFacts = Omit<Stream, 'title' | 'description'>;
+/**
+ * A stream without its description, which can be most of its size. Enough for a
+ * talent's profile. The title stays: grouping collab videos into sessions reads its
+ * hashtags (`collab/collab-sessions.ts`).
+ */
+export type StreamFacts = Omit<Stream, 'description'>;
 
 /** A self-contained dataset: the talents and their streams. */
 export interface FandomDataset {

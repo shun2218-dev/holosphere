@@ -103,7 +103,7 @@ describe('formatNextCelebration', () => {
       '次のお祝い　誕生日とデビュー9周年、3月22日（あと110日）',
     );
     expect(formatNextCelebration(next, en_, 'en')).toBe(
-      'Next celebration: birthday and 9th debut anniversary, March 22 (in 110 days)',
+      'Next celebration: birthday and 9th debut anniversary, March 22 in Japan (in 110 days)',
     );
   });
 
@@ -130,7 +130,7 @@ describe('formatNextCelebration', () => {
     });
     expect(formatNextCelebration(on(0), ja_, 'ja')).toBe('次のお祝い　誕生日、2月29日（今日）');
     expect(formatNextCelebration(on(1), en_, 'en')).toBe(
-      'Next celebration: birthday, February 29 (tomorrow)',
+      'Next celebration: birthday, February 29 in Japan (tomorrow)',
     );
   });
 });

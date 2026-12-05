@@ -11,6 +11,98 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-05
+
+### Added
+
+- **Per-song growth and the next milestone** (#432, #452). A nightly rollup,
+  `music_video_gains` (migration 0022), stores each music video's view gain over the
+  last 7 days. Talent pages show it on each song card with "to the next milestone",
+  and add a 「もうすぐ大台」 list. The talent music page gains a 「この7日」 column and
+  a 「この7日で伸びた順」 sort. Until the first nightly run fills the table, every gain
+  shows "—".
+- **New songs on the home page** (#432, #452). On phones they sit above
+  「多くの人が歌った曲」.
+- **New logo, favicon and share card** (#439, #446). Logo B, a waveform sphere. The
+  header shows only the mark below 360px. The default share card is drawn in the page's
+  language with a bundled subset font, renamed "HoloSphere Card Sans" per the OFL, so
+  it never fetches fonts.
+- **Pair pages from the collab map** (#430, #448). The map's counts and list link to
+  the pair page. The pair page groups the same event's views into one row, and adds
+  yearly bars, the first collab, the most-watched event, sorting, a channel filter,
+  pages of 30 and a Shorts band.
+- **Viewer's own time on the English site** (#431, #449). Next to JST, `/en` shows
+  the viewer's local time for the weekly celebrations, the stream-time heatmap and a
+  talent's next celebration. JST viewers and readers without JavaScript see the
+  old layout.
+- **A way into a new talent's songs** (#427, #451). The music entry fits what the
+  talent has (songs, Shorts only or karaoke only), and karaoke-only talents get an
+  in-page karaoke section. A "—" growth value now says why. A unit or generation
+  links to `/talents?group=…`, and talents within a year of debut list their
+  unit-mates.
+
+- **Structured data on every page** (#440, #441). Every page has the site as an
+  unofficial publisher and its song search. Talent pages describe the person (their
+  branch and channel), song pages the song and each video listed (with the views its
+  card shows), branch pages their members, and the song list the songs on that page.
+  Every page has its breadcrumb trail. All of it is built from what the page shows.
+  A talent who graduated has no branch in it.
+- **`/llms.txt`** (#441): what the site is, that it is unofficial, where the data
+  comes from, what the numbers mean (a collab is an event, not a video) and how
+  fresh they are, with links to the main sections.
+- **Full-name talent addresses redirect** (#425). `/talents/usada-pekora` (and its
+  `/music` and `/with/…` pages) answers with a 308 to `/talents/pekora`, for the 16
+  talents whose id is short, from a hand-checked map in `next.config.ts`.
+
+### Changed
+
+- **A talent's music page, redesigned** (#428, #447). Every video sits in exactly one
+  tab (songs, karaoke, dance or Shorts), so the header, tabs, yearly counts and the
+  talent page agree. It now includes karaoke-only (`singing_stream`) videos, and "show
+  more" loads 96 rows at a time from `/{lang}/talents/[id]/music/rows`.
+- **Collabs count events, not videos** (#426, #436). Two views of the same event (on
+  different channels, overlapping and starting close together) count once. Shorts
+  are counted apart. The branch matrix waits for the next nightly recount.
+- **Roster counts** (#429, #433). Tabs, headings and branch pages count active
+  talents. Branch pages list graduated talents in their own section.
+- **One affiliation format, and English sentences that no longer run together**
+  (#431, #435, #434). For example "JP Gen 3", "ID Gen 3" or 「JP 3期生」. A Storybook
+  check fails on joined sentences.
+- **The talents note reads more clearly** (#442, #443).
+- **robots.txt: AI search crawlers may read the site; AI training crawlers may not**
+  (#441, the owner's choice). OAI-SearchBot, ChatGPT-User, PerplexityBot,
+  Perplexity-User, Claude-SearchBot and Claude-User follow the same rules as everyone
+  else. GPTBot, ClaudeBot, Google-Extended, CCBot, Applebot-Extended,
+  meta-externalagent and Bytespider are turned away. Google Search and AI Overviews
+  are not affected. The share cards (`/api/og/`) are now open to crawlers.
+- **The pair page's heading reads "A and B" as text** (#440): real spaces around
+  "and" / 「と」, so a copy, a screen reader or a crawler doesn't get "AandB". The
+  gap looks the same within a few pixels.
+
+- **The sitemap lists the music pages** (#440): `/music`, `/music/songs`, every
+  song in today's catalog (the songs whose page exists now), and the music page of
+  every talent on a music video. Home, `/music` and `/music/songs` are dated by the
+  nightly song rollup. The other pages have no date, because nothing records when
+  each of them changed.
+- **Every page has its own `og:url`, and the default share card has alt text in the
+  page's language** (#440). The default card is named in one place,
+  `src/seo/share-image.ts`, for the new card (#439).
+- **Descriptions match the pages** (#440). The home page's no longer mentions the
+  orbit map, a talent's lists what the page shows, a talent's music page gives the
+  same cover and original counts as its header, and a tag's names the talents.
+
+### Fixed
+
+- **An unknown id on a dynamic page returned 200, not 404** (#284). Song hubs,
+  talent pages, a talent's music, a pair of talents and branches showed the
+  not-found page, but with a 200, because `notFound()` ran under `<Suspense>`
+  (or a `loading.tsx`) after the response had started. Each page now checks the
+  id on a cached read before it streams. To be allowed to, each returns one
+  sample from `generateStaticParams` (one talent, not the roster; a placeholder
+  key for songs). `/music`'s `loading.tsx` moved into a `(catalog)` route group
+  so it no longer wraps the song hubs. Unused tags still show their empty view
+  with a 200, by design.
+
 ## [1.25.0] - 2026-12-04
 
 **The talent page's コラボ and アクティビティ views move to the new design (#417).** Both
@@ -1890,7 +1982,9 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.26.0...HEAD
+[1.26.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.26.0
+[1.25.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.25.0
 [1.24.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.24.0
 [1.23.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.23.0
 [1.22.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.22.0

@@ -28,7 +28,7 @@ import { fillTemplate } from '@/utils/template';
  *   - A choice that would give no results is hidden, unless it is selected (so it
  *     can always be removed). With nothing to choose or clear, the whole bar is hidden.
  *   - "Clear all" appears whenever the URL filters the videos, even without a chip for
- *     it (`?branch=` on a talent's page). It drops every facet but keeps the search text
+ *     it. It drops every facet but keeps the search text
  *     (clearing the query belongs to the search box).
  */
 export type MusicFacetBarLabels = Dictionary['music']['facets'];
@@ -41,12 +41,9 @@ export interface MusicFacetBarProps {
   /** Precomputed counts (`buildFacetCounts`) for the current state. */
   counts: MusicFacetCounts;
   /**
-   * Root the chip hrefs point at. Defaults to the catalog (`/{lang}/music`);
-   * the talent-music page (#157) passes its own path so facets stay scoped.
+   * Root the chip hrefs point at. Defaults to the catalog (`/{lang}/music`).
    */
   basePath?: string;
-  /** Hide the branch group on single-talent pages, where it is noise (#157). */
-  showBranch?: boolean;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicFacetBarLabels;
   /** Active locale — drives `Intl` number formatting of the counts. */
@@ -66,7 +63,7 @@ export const DEFAULT_LABELS: MusicFacetBarLabels = {
   modeCollab: 'Collab',
   shortsOnly: 'Shorts only',
   shortsInclude: 'Include Shorts +{count}',
-  karaokeInclude: 'Include karaoke lives +{count}',
+  karaokeInclude: 'Include karaoke streams +{count}',
   withCount: '{label} {count}',
   bothInclude: 'Include karaoke Shorts +{count}',
   selectedHint: 'Selected — select again to remove',
@@ -132,7 +129,6 @@ export function MusicFacetBar({
   filter,
   counts,
   basePath,
-  showBranch = true,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
@@ -183,22 +179,17 @@ export function MusicFacetBar({
         },
       ],
     },
-    // The branch group is hidden on single-talent pages (#157) where it is noise.
-    ...(showBranch
-      ? [
-          {
-            key: 'branch',
-            name: labels.branchGroup,
-            chips: BRANCHES.map((branch) => ({
-              key: `branch-${branch.toLowerCase()}`,
-              label: withCount(BRANCH_LABELS[branch], counts.branch[branch]),
-              count: counts.branch[branch],
-              selected: filter.branch === branch,
-              target: { ...filter, branch: filter.branch === branch ? undefined : branch },
-            })),
-          },
-        ]
-      : []),
+    {
+      key: 'branch',
+      name: labels.branchGroup,
+      chips: BRANCHES.map((branch) => ({
+        key: `branch-${branch.toLowerCase()}`,
+        label: withCount(BRANCH_LABELS[branch], counts.branch[branch]),
+        count: counts.branch[branch],
+        selected: filter.branch === branch,
+        target: { ...filter, branch: filter.branch === branch ? undefined : branch },
+      })),
+    },
     {
       key: 'extras',
       name: labels.extrasGroup,

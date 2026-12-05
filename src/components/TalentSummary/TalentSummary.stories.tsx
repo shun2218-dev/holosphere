@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { TalentUnitMates } from '@/components/TalentUnitMates/TalentUnitMates';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -32,7 +33,7 @@ const suisei = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei');
 const STATS = [
   { label: '90日間の再生', value: '+4,977', unit: '万回' },
   { label: '自分のチャンネルの配信', value: '1,144', unit: '本' },
-  { label: 'ほかの人の配信への出演', value: '2,244', unit: '回' },
+  { label: 'ほかの人の配信への出演', value: '2,244', unit: '本' },
   { label: '配信時間の合計', value: '1,324', unit: '時間' },
 ];
 
@@ -94,17 +95,17 @@ export const Populated: Story = {
   },
 };
 
-/** No growth data yet and nobody streamed with: a dash, and no empty list. */
+/** No growth data yet and nobody streamed with: 集計中 (#427), and no empty list. */
 export const NoCollaborators: Story = {
   args: {
-    stats: [{ label: '90日間の再生', value: '—', unit: '' }, ...STATS.slice(1)],
+    stats: [{ label: '90日間の再生', value: '集計中', unit: '' }, ...STATS.slice(1)],
     collaborators: [],
     note: ['動画は2026年10月25日まで取り込み済み'],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText('よく一緒に配信する')).toBeNull();
-    await expect(canvas.getAllByRole('definition')[0]).toHaveTextContent(/^—$/);
+    await expect(canvas.getAllByRole('definition')[0]).toHaveTextContent(/^集計中$/);
   },
 };
 
@@ -131,9 +132,9 @@ export const LongNames: Story = {
 export const Empty: Story = {
   args: {
     stats: [
-      { label: '90日間の再生', value: '—', unit: '' },
+      { label: '90日間の再生', value: '集計中', unit: '' },
       { label: '自分のチャンネルの配信', value: '0', unit: '本' },
-      { label: 'ほかの人の配信への出演', value: '0', unit: '回' },
+      { label: 'ほかの人の配信への出演', value: '0', unit: '本' },
       { label: '配信時間の合計', value: '0', unit: '時間' },
     ],
     collaborators: [],
@@ -141,6 +142,65 @@ export const Empty: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('talent-data-note')).toBeNull();
+  },
+};
+
+const mate = (id: string) => {
+  const talent = TALENTS.find((entry) => entry.id === id);
+  return {
+    id,
+    name: talent?.nameJp ?? id,
+    color: talent?.color ?? '#ffffff',
+    href: `/ja/talents/${id}`,
+    picture: pictureOf(id),
+    debut: `${talent?.debutDate.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日')}デビュー`,
+    debutShort: `${talent?.debutDate.replace(/^\d+-0?(\d+)-0?(\d+)$/, '$1月$2日')}デビュー`,
+  };
+};
+
+const mela = TALENTS.find((talent) => talent.id === 'achichi-mela');
+
+/**
+ * A new talent (#427): 集計中 and why, under the numbers, and the others in her unit
+ * after who she streams with. Her numbers on 4 December 2026.
+ */
+export const NewTalent: Story = {
+  args: {
+    name: '熱千めら',
+    color: mela?.color ?? '#53B0FF',
+    picture: pictureOf('achichi-mela'),
+    stats: [
+      { label: '90日間の再生', value: '集計中', unit: '' },
+      { label: '自分のチャンネルの配信', value: '15', unit: '本' },
+      { label: 'ほかの人の配信への出演', value: '9', unit: '本' },
+      { label: '配信時間の合計', value: '21', unit: '時間' },
+    ],
+    statsNote:
+      'いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。',
+    collaborators: [collaborator('hyakuto-kyoko', '11回'), collaborator('suzuna-tsuzuri', '6回')],
+    note: ['動画は2026年12月4日まで取り込み済み', '再生数は2026年12月4日に更新'],
+    children: (
+      <TalentUnitMates
+        heading="JP アソビ★まわり隊！のほかの3人"
+        mates={['sorashina-sopia', 'suzuna-tsuzuri', 'hyakuto-kyoko'].map(mate)}
+        all={{
+          label: 'JP アソビ★まわり隊！の4人を一覧で',
+          href: '/ja/talents?group=asobimawaritai',
+        }}
+        layout="list"
+        headingId="unit-mates-list"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('definition')[0]).toHaveTextContent(/^集計中$/);
+    await expect(canvas.getByTestId('talent-stats-note')).toHaveTextContent(
+      'いま見られる再生数は2026年12月4日の分だけです。',
+    );
+    const aside = canvas.getByTestId('talent-summary');
+    await expect(within(aside).getByTestId('talent-unit-mates-list')).toBeVisible();
+    await expect(aside.scrollWidth).toBeLessThanOrEqual(aside.clientWidth);
   },
 };
 
@@ -154,7 +214,7 @@ export const RowOnAPhone: Story = {
       stats={[
         { label: '90日の再生', value: '+4,977', unit: '万' },
         { label: '自分の配信', value: '1,144', unit: '本' },
-        { label: 'ほかへの出演', value: '2,244', unit: '回' },
+        { label: 'ほかへの出演', value: '2,244', unit: '本' },
       ]}
     />
   ),
@@ -167,5 +227,28 @@ export const RowOnAPhone: Story = {
         .map((number) => Math.round(number.getBoundingClientRect().top)),
     );
     await expect(tops.size).toBe(1);
+  },
+};
+
+/** A new talent on a phone (#427): 集計中, and why under the row. */
+export const RowWithNoteOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  parameters: { fullWidth: true },
+  render: () => (
+    <TalentStatRow
+      label="主な数字"
+      stats={[
+        { label: '90日の再生', value: '集計中', unit: '' },
+        { label: '自分の配信', value: '15', unit: '本' },
+        { label: 'ほかへの出演', value: '9', unit: '本' },
+      ]}
+      note="いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = canvas.getByTestId('talent-stat-row');
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    await expect(canvas.getByTestId('talent-stat-row-note')).toBeVisible();
   },
 };

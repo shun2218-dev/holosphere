@@ -46,6 +46,18 @@ describe('parseTalentSearchParams', () => {
     expect(parseTalentSearchParams({ branch: ['en', 'id'] })).toEqual({ branch: 'EN' });
   });
 
+  it('reads a known group in any case, and drops an unknown one (#427)', () => {
+    expect(parseTalentSearchParams({ group: 'AsobiMawariTai' })).toEqual({
+      group: 'asobimawaritai',
+    });
+    expect(parseTalentSearchParams({ group: 'gen99' })).toEqual({});
+    expect(parseTalentSearchParams({ group: ['en_myth', 'gen0'] })).toEqual({ group: 'en_myth' });
+    // The group's page has no search or tabs, so they are dropped.
+    expect(parseTalentSearchParams({ group: 'gen3', q: 'peko', branch: 'en' })).toEqual({
+      group: 'gen3',
+    });
+  });
+
   it('is case-insensitive on the branch value', () => {
     expect(parseTalentSearchParams({ branch: 'EN' })).toEqual({ branch: 'EN' });
   });
@@ -63,6 +75,10 @@ describe('talentsHref', () => {
   it('serializes the default (empty) view to a bare path', () => {
     expect(talentsHref('en')).toBe('/en/talents');
     expect(talentsHref('en', {})).toBe('/en/talents');
+  });
+
+  it('writes a group as its generation id (#427)', () => {
+    expect(talentsHref('ja', { group: 'asobimawaritai' })).toBe('/ja/talents?group=asobimawaritai');
   });
 
   it('round-trips through the parser', () => {

@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 
+import { talentAliasRedirects } from './src/data/talent-slug-aliases';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/config';
 
 const LOCALE_PATTERN = LOCALES.join('|');
@@ -22,6 +23,10 @@ const nextConfig: NextConfig = {
         destination: '/:lang/branches/jp',
         permanent: true,
       },
+      // Full-name talent addresses (`usada-pekora` → `pekora`, #425 item 7), from a
+      // hand-checked map. Here, not in the page: these run before rendering, so the
+      // response is a real 308, not a streamed 200 (the v1.18.1 lesson).
+      ...talentAliasRedirects(LOCALE_PATTERN),
     ];
   },
   async rewrites() {
@@ -29,7 +34,7 @@ const nextConfig: NextConfig = {
       beforeFiles: [],
       // Runs after real files and static routes (including the API), but before
       // `[lang]` can match. A first segment that is not a locale (`/apix`,
-      // `/api/tags`, `/favicon.ico`) goes to the default locale's 404 page. If it reached
+      // `/api/tags`, `/favicon.ico/foo`) goes to the default locale's 404 page. If it reached
       // `[lang]/layout.tsx`, the layout's `notFound()` would be a 500: with
       // Cache Components, Next renders `[lang]/not-found.tsx` inside that same
       // layout, which throws again (#316).

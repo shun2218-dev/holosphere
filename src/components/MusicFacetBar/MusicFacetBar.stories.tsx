@@ -51,7 +51,7 @@ export const Default: Story = {
       'Include Shorts +1,200',
     );
     await expect(canvas.getByTestId('facet-karaoke')).toHaveTextContent(
-      'Include karaoke lives +480',
+      'Include karaoke streams +480',
     );
     // Nothing is selected, so there is nothing to clear.
     await expect(canvasElement.querySelectorAll('[aria-current="true"]').length).toBe(0);
@@ -149,61 +149,6 @@ export const Localized: Story = {
     // Toggling the active karaoke chip off returns to the bare catalog.
     await expect(karaoke).toHaveAttribute('href', '/ja/music');
     await expect(canvas.getByTestId('facet-clear-all')).toHaveTextContent('絞り込みを外す');
-  },
-};
-
-/**
- * Talent-page scoping (#157): `basePath` roots every chip href at the talent's
- * own music page and `showBranch={false}` removes the branch group (noise on a
- * single-talent page). The URL grammar itself is unchanged.
- */
-export const TalentScoped: Story = {
-  args: { basePath: '/en/talents/sora/music', showBranch: false, filter: { mode: 'solo' } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('facet-type-cover')).toHaveAttribute(
-      'href',
-      '/en/talents/sora/music?type=cover&mode=solo',
-    );
-    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
-      'href',
-      '/en/talents/sora/music',
-    );
-    await expect(canvas.queryByTestId('facet-branch-jp')).not.toBeInTheDocument();
-  },
-};
-
-/** An old `?branch=` link still filters here, without a chip: it can be cleared. */
-export const HiddenBranchFilter: Story = {
-  args: {
-    basePath: '/en/talents/sora/music',
-    showBranch: false,
-    filter: { branch: 'JP', q: 'phony' },
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvasElement.querySelectorAll('[aria-current="true"]').length).toBe(0);
-    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
-      'href',
-      '/en/talents/sora/music?q=phony',
-    );
-  },
-};
-
-/** The same when nothing matches, e.g. another branch: no chips, only the link. */
-export const HiddenBranchWithoutResults: Story = {
-  args: {
-    ...HiddenBranchFilter.args,
-    filter: { branch: 'EN', q: 'phony' },
-    counts: EdgeCaseZeroCounts.args?.counts,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('list')).toBeNull();
-    await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute(
-      'href',
-      '/en/talents/sora/music?q=phony',
-    );
   },
 };
 

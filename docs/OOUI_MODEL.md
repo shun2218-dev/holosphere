@@ -39,7 +39,8 @@ appear in many bespoke shapes and leaves it unreachable from most of them.
 
 HoloSphere drifted into the second shape as boards accumulated. Symptoms, all verifiable in
 the tree before Phase 1 (several of these components have since been replaced; #419
-removed `NowRising`, `Comeback` and the cross-branch matrix from the activity view):
+removed `NowRising`, `Comeback` and the cross-branch matrix from the activity view, and
+#428 removed `OshiSongTop` and `SongHistoryTimeline`):
 
 - The same talent is represented by three near-identical row types
   (`NowRisingRow`, `ComebackRow`, `CrystalBallRow`), each re-declaring
@@ -86,10 +87,11 @@ These are always shown **in the context of an owner** and never get their own UR
 | **Generation / unit** | Branch | A sub-grouping used for ordering and labels, not a destination. |
 | **Milestone** | Talent | The Trophy Case entries; shareable via OG image, not via a page. |
 | **Anniversary** | Song, Talent | A computed badge on an existing view. |
-| **Collaboration** | Talent × Talent | A *relationship*, not a thing. It is rendered as an edge on a Talent-collection view (the orbit) and as a list on a Talent's single view. Since v1.24.0 (#400, owner decision 2026-12-03) a pair also has one subordinate view, `/talents/[a]/with/[b]`: the list of streams both were in, reached only from the talent page's collaborators section. It is a filtered list of Streams under a Talent, not a Collaboration object: no ranking of pairs, no pair index, and only pairs that share streams are linked. |
+| **Collaboration** | Talent × Talent | A *relationship*, not a thing. It is rendered as an edge on a Talent-collection view (the orbit) and as a list on a Talent's single view. Since v1.24.0 (#400, owner decision 2026-12-03) a pair also has one subordinate view, `/talents/[a]/with/[b]`: the list of streams both were in. It is reached from the talent page's collaborators section and, since #430, from the collab view: each count on the map and in its list links to the pair (HPL-pc, HPL-sp). It is a filtered list of Streams under a Talent, not a Collaboration object: no ranking of pairs, no pair index, and only pairs that share streams are linked. Its count, like every collab count, is sessions: one event streamed from several channels is one, and Shorts are counted apart (#426, `UI_SPEC.md` §3.8). |
 
-> The pair page (#400) doesn't change this: it is a view of Streams filtered by two
-> Talents, linked from one Talent's page, with a canonical URL per pair.
+> The pair page (#400, #430) doesn't change this: it is a view of Streams filtered by
+> two Talents, linked from a Talent's page and from the collab view's counts, with a
+> canonical URL per pair.
 >
 > **Why Collaboration is not first-class.** It has no stable identity a visitor would name
 > or bookmark ("Pekora × Marine" is a pair, not an entity with a history page). Modelling it
@@ -116,6 +118,7 @@ is the address before it.
 | Collection — activity & metrics | `/{lang}/analytics` | `/{lang}/talents?view=activity` | ✅ (old URL redirects) |
 | Single | `/{lang}/talents/{id}` | `/{lang}/talents/{id}` | ✅ |
 | Single — music sub-view | `/{lang}/music/talents/{id}` | `/{lang}/talents/{id}/music` | ✅ (old URL redirects) |
+| Single, by full name | `/{lang}/talents/usada-pekora` (and its sub-views) | `/{lang}/talents/pekora` | ✅ (308 from a hand-checked map, `src/data/talent-slug-aliases.ts`, #425) |
 
 The default Talent collection has one section per branch, then one last section for people who
 graduated or ended their activities. Inside each section, the order is **branch → generation →

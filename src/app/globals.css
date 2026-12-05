@@ -4,6 +4,12 @@
 @custom-variant stage (@media (min-width: 1024px) and (hover: hover));
 
 /*
+ * The viewer's clock differs from Japan's: set on <html> by the head script before
+ * the first paint (#431). The English pages keep room for the viewer's time only then.
+ */
+@custom-variant viewer-other (:where([data-viewer-zone="other"]) &);
+
+/*
  * HoloSphere's design tokens. The site is dark-only: thumbnails carry the colour
  * and the UI stays on a deep navy, with one accent for "you can act on this" or
  * "this is selected".

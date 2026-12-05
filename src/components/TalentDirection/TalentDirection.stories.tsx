@@ -188,6 +188,26 @@ export const SmallZeroAndEmpty: Story = {
   },
 };
 
+/**
+ * The same in English: the three notes and the link are separate sentences, with
+ * a space between each (#431).
+ */
+export const SmallZeroAndEmptyEnglish: Story = {
+  args: {
+    ...SmallZeroAndEmpty.args,
+    locale: 'en',
+    labels: en.talent.direction,
+    activityHref: talentViewHref('en', 'activity'),
+  },
+  play: async ({ canvasElement }) => {
+    const note = within(canvasElement).getByTestId('direction-note');
+    await expect(note.textContent).toBe(
+      'Share of the videos posted that year. Each chart has its own scale. A ring marks 0%. Years with fewer than 10 videos are left empty. Activity across all talents',
+    );
+    await expect(note.textContent).toContain('0%. Years');
+  },
+};
+
 /** A first year has nothing to compare with. */
 export const SingleYear: Story = {
   args: {

@@ -1,8 +1,8 @@
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { buildEgoMap } from '@/domain/collab/ego-map';
-import { GENERATION_BRANCH, type Talent } from '@/domain/types';
+import type { Talent } from '@/domain/types';
+import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
-import { localizedGenerationLabel } from '@/i18n/generation-label';
 import { localizedTalentName } from '@/i18n/talent-name';
 
 import type { CollabEgoProps } from './CollabEgo';
@@ -19,7 +19,7 @@ const pictureOf = (id: string) => {
 export function egoFixture(
   roster: readonly Talent[],
   centreId: string,
-  partners: readonly (readonly [id: string, sharedStreams: number])[],
+  partners: readonly (readonly [id: string, sessions: number])[],
   locale: Locale = 'ja',
   counts: { guestAppearances: number; hostedStreams: number } = {
     guestAppearances: 1101,
@@ -39,14 +39,11 @@ export function egoFixture(
   };
   const centre = byId.get(centreId);
   if (!centre) throw new Error(`No talent ${centreId}`);
-  const map = buildEgoMap(
-    partners.map(([talentId, sharedStreams]) => ({ talentId, sharedStreams })),
-  );
+  const map = buildEgoMap(partners.map(([talentId, sessions]) => ({ talentId, sessions })));
   return {
     centre: {
       ...person(centreId),
-      branch: GENERATION_BRANCH[centre.generation],
-      generation: localizedGenerationLabel(centre.generation, locale),
+      affiliation: affiliationLabel(centre.generation, locale),
       ...counts,
     },
     map: { ...map, partners: map.partners.map((p) => ({ ...p, ...person(p.talentId) })) },

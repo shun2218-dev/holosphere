@@ -28,6 +28,11 @@ export interface TalentDirectoryFilter {
   q?: string;
   /** Restrict to one branch. */
   branch?: BranchId;
+  /**
+   * Restrict to one generation or unit (#427): where the unit name on a talent's
+   * page leads. Shown with its own heading instead of the search and the tabs.
+   */
+  group?: GenerationId;
 }
 
 /** Position of each generation in the canonical roster order. */
@@ -60,6 +65,7 @@ export function filterTalents(
 ): Talent[] {
   return talents.filter((talent) => {
     if (filter.branch && branchOf(talent) !== filter.branch) return false;
+    if (filter.group && talent.generation !== filter.group) return false;
     return matchesTalentQuery(talent, filter.q ?? '');
   });
 }
@@ -153,15 +159,33 @@ export function groupTalentsIntoSections(
  * Per-branch result counts for the filter chips — computed over the roster with
  * the *branch* constraint dropped (the query still applies), so each chip shows
  * how many results choosing it would yield, the way the music facets do.
+ *
+ * Only **active** people are counted: the talents in `endedIds` are left out, so a
+ * chip says the same number as its branch's heading and its branch page (#429).
+ * The people left out are still listed, in the last section.
  */
 export function branchCounts(
   talents: readonly Talent[],
+  endedIds: ReadonlySet<string>,
   filter: TalentDirectoryFilter = {},
 ): Record<BranchId, number> {
   const counts = { JP: 0, EN: 0, ID: 0 } satisfies Record<BranchId, number>;
   for (const talent of talents) {
+    if (endedIds.has(talent.id)) continue;
     if (!matchesTalentQuery(talent, filter.q ?? '')) continue;
     counts[branchOf(talent)] += 1;
   }
   return counts;
+}
+
+/**
+ * The first and last debut date among `talents` (`YYYY-MM-DD`), for the heading of
+ * one unit's list (#427). Null when there is nobody.
+ */
+export function groupDebutSpan(
+  talents: readonly Pick<Talent, 'debutDate'>[],
+): { from: string; to: string } | null {
+  if (talents.length === 0) return null;
+  const dates = talents.map((talent) => talent.debutDate).sort();
+  return { from: dates[0], to: dates[dates.length - 1] };
 }

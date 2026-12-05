@@ -28,6 +28,23 @@ test.describe('Home hub', () => {
     await page.getByTestId('nav-brand').click();
     await expect(page).toHaveURL(/\/en$/);
   });
+
+  // The CI seed has no music, so 新しい歌 (#432) is hidden there; with songs it is
+  // headed and leads to the catalog, newest first. Either way the page renders.
+  test('新しい歌 is headed and leads to the catalog when there are songs', async ({ page }) => {
+    await page.goto('/ja');
+    await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
+    const section = page.getByTestId('new-songs');
+    if ((await section.count()) > 0) {
+      await expect(section.getByRole('heading', { level: 2, name: '新しい歌' })).toBeVisible();
+      await expect(section.getByRole('link', { name: '新しい順にすべて見る' })).toHaveAttribute(
+        'href',
+        /^\/ja\/music/,
+      );
+    } else {
+      await expect(page.getByTestId('new-songs-phone')).toHaveCount(0);
+    }
+  });
 });
 
 test.describe('Phone navigation', () => {
@@ -98,9 +115,22 @@ test.describe('Collab view (#418)', () => {
       'href',
       '/en/talents/marine',
     );
+    // The count beside her name is the two's page (#430).
+    await expect(page.getByTestId('collab-ego-row-pair-marine')).toHaveAttribute(
+      'href',
+      '/en/talents/pekora/with/marine',
+    );
     await page.getByTestId('collab-ego-partner-marine').click();
-    await expect(page).toHaveURL(/\/en\/talents\?view=collab&talent=marine$/);
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab&talent=marine&from=pekora$/);
     await expect(page.getByTestId('collab-ego-name')).toHaveText('Houshou Marine');
+    // Above the map: the two's page, and the way back to Pekora.
+    await expect(page.getByTestId('collab-ego-from-pair')).toHaveAttribute(
+      'href',
+      '/en/talents/pekora/with/marine',
+    );
+    await expect(page.getByTestId('collab-ego-from')).toContainText('3');
+    await page.getByTestId('collab-ego-from-back').click();
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab&talent=pekora$/);
   });
 
   test('the map is in the server’s HTML, its partners plain links', async ({ request }) => {
@@ -113,7 +143,7 @@ test.describe('Collab view (#418)', () => {
     expect(end).toBeGreaterThan(start);
     const map = html.slice(start, end);
     const marine = map.match(/<a\b[^>]*data-testid="collab-ego-partner-marine"[^>]*>/)?.[0];
-    expect(marine).toContain('href="/ja/talents?view=collab&amp;talent=marine"');
+    expect(marine).toContain('href="/ja/talents?view=collab&amp;talent=marine&amp;from=pekora"');
     // And the heading is Pekora's, in the server's HTML too.
     expect(html).toMatch(/data-testid="collab-ego-name"[^>]*>兎田ぺこら</);
   });

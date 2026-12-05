@@ -5,8 +5,8 @@ import { expect, test } from '@playwright/test';
  * (`maxRedirects: 0`), because a browser hides redirects and can render a 500.
  */
 const UNSUPPORTED_LANG = [
-  // Not routed by the proxy, so they could match `[lang]`.
-  '/favicon.ico',
+  // Not routed by the proxy, so they could match `[lang]`. `/favicon.ico` itself is
+  // a real file now (#439), checked below.
   '/favicon.ico/foo',
   '/sitemap.xmlx',
   '/apix',
@@ -30,6 +30,52 @@ const UNSUPPORTED_LANG = [
   '/api/orbit',
   '/api/tags?q=1',
 ];
+
+/**
+ * The brand files (#439). The icons are static files at the root, which the proxy
+ * skips; the share cards are drawn per locale. The old generated icons under
+ * `[lang]` are gone and must be 404s, not a page.
+ */
+const BRAND_FILES: [path: string, contentType: string][] = [
+  ['/favicon.ico', 'image/x-icon'],
+  ['/icon.svg', 'image/svg+xml'],
+  ['/apple-icon.png', 'image/png'],
+  ['/ja/opengraph-image', 'image/png'],
+  ['/en/twitter-image', 'image/png'],
+];
+
+test.describe('Brand files', () => {
+  for (const [path, contentType] of BRAND_FILES) {
+    test(`${path} is served as ${contentType}`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(200);
+      expect(get.headers()['content-type']).toContain(contentType);
+    });
+  }
+
+  // The card URLs carry no version: a CDN may keep a card a day, not for good.
+  for (const path of ['/ja/opengraph-image', '/en/twitter-image']) {
+    test(`${path} says how long it may be cached`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.headers()['cache-control']).toBe(
+        'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800',
+      );
+    });
+  }
+
+  // A page without metadata of its own still names the card, in its language.
+  test('the not-found page names the default card with a Japanese alt', async ({ request }) => {
+    const html = await (await request.get('/ja/missing', { maxRedirects: 0 })).text();
+    expect(html).toMatch(/<meta property="og:image" content="[^"]*\/ja\/opengraph-image"/);
+    expect(html).toMatch(/<meta property="og:image:alt" content="[^"]*タレントの歌と数字を/);
+  });
+
+  for (const path of ['/ja/icon', '/ja/apple-icon']) {
+    test(`the old generated ${path} is a 404`, async ({ request }) => {
+      expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
+    });
+  }
+});
 
 test.describe('Unknown URLs', () => {
   for (const path of UNSUPPORTED_LANG) {
@@ -101,13 +147,83 @@ test.describe('Unknown URLs', () => {
   });
 });
 
+/**
+ * An unknown id on a dynamic route (#284). These pages used to render the
+ * not-found page with a 200: they called `notFound()` under `<Suspense>`, after
+ * the response had started. A browser shows the same page either way, so only
+ * the raw status can tell.
+ *
+ * CI's dataset has talents but no songs, so every song key is unknown there.
+ * Tags are left out on purpose: an unused tag is an empty view, not a 404
+ * (`tag-view.spec.ts`).
+ */
+test.describe('Unknown ids on dynamic routes are real 404s', () => {
+  const UNKNOWN_IDS = [
+    '/en/music/songs/zz-no-such-song-hub-e2e',
+    '/ja/music/songs/zz-no-such-song-hub-e2e',
+    '/en/music/songs/zz-no-such-song-hub-e2e?sort=views',
+    '/en/talents/zz-no-such-talent',
+    '/ja/talents/zz-no-such-talent',
+    // Like an alias, but not one: only the hand-checked names redirect.
+    '/en/talents/usada-pekora-chan',
+    '/en/talents/zz-no-such-talent/music',
+    '/en/talents/marine/with/zz-nobody',
+    '/en/talents/zz-nobody/with/marine',
+    '/en/talents/marine/with/marine',
+    '/en/branches/zz-not-a-branch',
+    '/ja/branches/zz-not-a-branch',
+  ];
+
+  for (const path of UNKNOWN_IDS) {
+    test(`${path} is a 404`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(404);
+      expect(get.headers()['content-type']).toContain('text/html');
+      expect((await request.head(path, { maxRedirects: 0 })).status()).toBe(404);
+    });
+  }
+
+  // A second request may be served from what the first one left in the cache.
+  test('stays a 404 when asked again', async ({ request }) => {
+    for (const path of [
+      '/en/talents/zz-no-such-talent',
+      '/en/music/songs/zz-no-such-song-hub-e2e',
+    ]) {
+      for (let i = 0; i < 2; i += 1) {
+        expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
+      }
+    }
+  });
+
+  for (const path of ['/en/talents/zz-no-such-talent', '/en/music/songs/zz-no-such-song-hub-e2e']) {
+    test(`${path} is a 404 for crawlers`, async ({ request }) => {
+      const headers = { 'user-agent': 'Googlebot/2.1' };
+      expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+    });
+  }
+
+  // The check must not turn a real page away.
+  for (const path of [
+    '/en/talents/pekora',
+    '/ja/talents/sora',
+    '/en/talents/pekora/music',
+    '/en/talents/pekora/with/marine',
+    '/en/branches/jp',
+    '/ja/branches/id',
+  ]) {
+    test(`${path} is still a 200`, async ({ request }) => {
+      const get = await request.get(path, { maxRedirects: 0 });
+      expect(get.status()).toBe(200);
+      expect(get.headers()['content-type']).toContain('text/html');
+    });
+  }
+});
+
 test.describe('Known URLs are not caught by the 404 rewrites', () => {
   for (const [path, type] of [
     ['/ja', 'text/html'],
     ['/ja/tags', 'text/html'],
     ['/en/branches/jp', 'text/html'],
-    ['/ja/icon', 'image/png'],
-    ['/ja/apple-icon', 'image/png'],
     ['/sitemap.xml', 'application/xml'],
     ['/robots.txt', 'text/plain'],
     ['/api/og/song?title=Test&videos=1', 'image/png'],
@@ -126,6 +242,14 @@ test.describe('Known URLs are not caught by the 404 rewrites', () => {
     ['/ja/orbit', 308, '/ja/talents?view=collab'],
     ['/ja/music/talents/miko', 308, '/ja/talents/miko/music'],
     ['/ja/analytics/miko', 308, '/ja/talents/miko'],
+    // Full-name addresses of the talents whose id is short (#425 item 7).
+    ['/ja/talents/usada-pekora', 308, '/ja/talents/pekora'],
+    ['/en/talents/usada-pekora', 308, '/en/talents/pekora'],
+    ['/en/talents/houshou-marine/music', 308, '/en/talents/marine/music'],
+    ['/ja/talents/usada-pekora/with/marine', 308, '/ja/talents/pekora/with/marine'],
+    ['/ja/talents/marine/with/usada-pekora', 308, '/ja/talents/marine/with/pekora'],
+    ['/en/talents/roboco-san?m=most_viewed_stream', 308, '/en/talents/roboco?m=most_viewed_stream'],
+    ['/en/talents/laplus-darknesss', 308, '/en/talents/laplus'],
   ] as const) {
     test(`${path} redirects to ${location}`, async ({ request, baseURL }) => {
       const res = await request.get(path, {

@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildOshiTop } from '../song/oshi-song-top';
-import { buildSongHistory } from '../song/song-history';
-import {
-  filterMusicItems,
-  isDance,
-  listSongs,
-  type MusicFilter,
-  type MusicVideo,
-} from '../video/music';
-import { musicHrefAt, parseMusicSearchParams } from '../video/video-url';
+import { isDance, listSongs, type MusicFilter, type MusicVideo } from '../video/music';
+import { musicHrefAt } from '../video/video-url';
 import { buildMusicHighlights } from './music-highlights';
+import { activeTab, buildSongSteps, parseTalentMusicParams, splitMusicTabs } from './talent-music';
 
 const video = (id: string, day: number, over: Partial<MusicVideo> = {}): MusicVideo => ({
   id,
@@ -78,7 +72,10 @@ describe('buildMusicHighlights', () => {
       songsFilter: null,
       top: [],
       originals: [],
+      near: [],
       art: [],
+      singing: { songs: 0, shorts: 0, karaoke: 0 },
+      karaoke: [],
     });
   });
 
@@ -107,10 +104,12 @@ describe('buildMusicHighlights', () => {
     const { songsFilter } = buildMusicHighlights(videos, 'me');
     expect(songsFilter).toEqual(expected);
     if (songsFilter) {
-      // What the music page itself does with the URL this filter becomes.
+      // What the music page itself does with the URL this filter becomes: it opens a
+      // tab that lists something other than a dance cover.
       const query = new URL(musicHrefAt('https://x.test/music', songsFilter)).searchParams;
-      const { filter } = parseMusicSearchParams(Object.fromEntries(query));
-      expect(filterMusicItems(videos, filter, [], new Set()).some((v) => !isDance(v))).toBe(true);
+      const tabs = splitMusicTabs(videos);
+      const tab = activeTab(tabs, parseTalentMusicParams(Object.fromEntries(query)).tab);
+      expect(tabs[tab].some((v) => !isDance(v))).toBe(true);
     }
   });
 
@@ -122,7 +121,7 @@ describe('buildMusicHighlights', () => {
     expect(ids(top)).toEqual(['both']);
   });
 
-  it('agrees with the TOP 5 and the song history on their music page', () => {
+  it('agrees with the song steps on their music page', () => {
     const videos = [
       video('dance', 1, { title: '踊ってみた', viewCount: 999 }),
       video('tagged', 2, { tags: ['dance'], viewCount: 998 }),
@@ -134,11 +133,11 @@ describe('buildMusicHighlights', () => {
     expect(top5).toEqual(['first', 'second']);
     expect(ids(buildMusicHighlights(videos, 'me').top)).toEqual(top5);
 
-    const [debut] = buildSongHistory(songs);
+    const [debut] = buildSongSteps(songs);
     expect(debut.video.id).toBe('second');
-    expect(debut.milestones).toContain('debut');
-    // The full grid still has the dances.
-    expect(filterMusicItems(videos, {}, [])).toHaveLength(4);
+    expect(debut.kinds).toContain('debut');
+    // The dances have their own tab.
+    expect(ids(splitMusicTabs(videos).dance)).toEqual(['dance', 'tagged']);
   });
 
   it('leaves karaoke and dance out of the originals too', () => {
@@ -151,5 +150,81 @@ describe('buildMusicHighlights', () => {
       'me',
     );
     expect(ids(originals)).toEqual(['song']);
+  });
+
+  it('lists up to three songs close to a milestone, closest first, none shown twice (#432)', () => {
+    const { top, near } = buildMusicHighlights(
+      [
+        // The three most viewed fill `top`, close or not.
+        video('t1', 1, { viewCount: 190_000_000 }),
+        video('t2', 2, { viewCount: 67_000_000 }),
+        video('t3', 3, { viewCount: 57_000_000 }),
+        video('kirei', 4, { viewCount: 9_875_000 }), // 97.5% of the way to 1,000万
+        video('chatter', 5, { viewCount: 4_886_000 }), // 97.2% to 500万
+        video('tsuki', 6, { viewCount: 4_884_000 }), // 97.1% to 500万
+        video('far', 7, { viewCount: 1_437_000 }), // 10% to 500万
+        video('fourth', 8, { viewCount: 460_000 }), // 90% to 50万
+        video('hidden', 9, { viewCount: null }),
+        video('short', 10, { durationMin: 1, viewCount: 99_000 }),
+      ],
+      'me',
+    );
+    expect(ids(top)).toEqual(['t1', 't2', 't3']);
+    expect(ids(near)).toEqual(['kirei', 'chatter', 'tsuki']);
+  });
+
+  it('has no songs close to a milestone when none is', () => {
+    expect(buildMusicHighlights([video('far', 1, { viewCount: 1_437_000 })], 'me').near).toEqual(
+      [],
+    );
+  });
+});
+
+describe("what they sing, by the music page's tabs (#427)", () => {
+  it('counts a long cover as karaoke, a karaoke Short as a Short, and a dance Short as neither', () => {
+    const { singing, karaoke } = buildMusicHighlights(
+      [
+        video('song', 1),
+        video('long-cover', 2, { durationMin: 90 }),
+        video('karaoke-short', 3, { durationMin: 1, tags: ['cover', 'singing_stream'] }),
+        video('dance-short', 4, { title: '踊ってみた', durationMin: 1 }),
+      ],
+      'me',
+    );
+    expect(singing).toEqual({ songs: 1, shorts: 1, karaoke: 1 });
+    expect(karaoke).toEqual([
+      {
+        id: 'long-cover',
+        title: 'long-cover',
+        startedAt: '2024-01-02T00:00:00.000Z',
+        durationMin: 90,
+        viewCount: 100,
+      },
+    ]);
+  });
+
+  it('agrees with the music page on every video', () => {
+    const videos = [
+      video('song', 1),
+      video('long', 2, { durationMin: 90 }),
+      video('short', 3, { durationMin: 1 }),
+      video('karaoke', 4, { tags: ['cover', 'singing_stream'], durationMin: 30 }),
+    ];
+    const tabs = splitMusicTabs(videos);
+    const { singing } = buildMusicHighlights(videos, 'me');
+    expect(singing).toEqual({
+      songs: tabs.songs.length,
+      shorts: tabs.shorts.length,
+      karaoke: tabs.karaoke.length,
+    });
+  });
+
+  it('keeps the newest four karaoke streams', () => {
+    const { singing, karaoke } = buildMusicHighlights(
+      [1, 2, 3, 4, 5].map((day) => video(`k${day}`, day, { durationMin: 90 })),
+      'me',
+    );
+    expect(singing.karaoke).toBe(5);
+    expect(ids(karaoke)).toEqual(['k5', 'k4', 'k3', 'k2']);
   });
 });

@@ -15,32 +15,73 @@ describe('<CollabEgo />', () => {
   it('names the talent in the middle, with their branch, generation and numbers', () => {
     renderEgo();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('星街すいせい');
-    expect(screen.getByText('JP、0期生')).toBeInTheDocument();
+    expect(screen.getByText('JP 0期生')).toBeInTheDocument();
     const stats = screen.getByLabelText('星街すいせいの配信の数');
-    expect(stats).toHaveTextContent('ほかの人の配信への出演1,101回');
+    expect(stats).toHaveTextContent('ほかの人の配信への出演1,101本');
     expect(stats).toHaveTextContent('自分のチャンネルの配信1,156本');
   });
 
-  it('links every partner on the map to the map around them', () => {
+  it('links every partner on the map to the map around them, and each count to the two', () => {
     renderEgo();
     const map = screen.getByRole('group', { name: /星街すいせいを真ん中に/ });
+    // The avatar and the count: the name's link repeats the avatar's, out of the way.
     const links = within(map).getAllByRole('link');
-    expect(links).toHaveLength(SUISEI_PARTNERS.length);
-    expect(links[0]).toHaveAttribute('href', '/ja/talents?view=collab&talent=miko');
-    expect(links[0]).toHaveAccessibleName('さくらみこ、一緒の配信641回。さくらみこを真ん中にする');
+    expect(links).toHaveLength(SUISEI_PARTNERS.length * 2);
+    const miko = screen.getByTestId('collab-ego-partner-miko');
+    expect(miko).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab&talent=miko&from=hoshimachi-suisei',
+    );
+    expect(miko).toHaveAccessibleName('さくらみこ、一緒に出た企画641回。さくらみこを真ん中にする');
+    const pair = screen.getByTestId('collab-ego-pair-miko');
+    expect(pair).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
+    expect(pair).toHaveTextContent('641回›');
+    expect(pair).toHaveAccessibleName('星街すいせいとさくらみこが一緒に出た企画641回の一覧へ');
   });
 
-  it('lists the partners most first, each linking to their own page, never the pair’s', () => {
+  it('lists the partners most first: the name to their page, the count to the two’s', () => {
     renderEgo();
     const list = screen.getByTestId('collab-ego-partners');
-    const rows = within(list).getAllByRole('link');
-    expect(rows.map((row) => row.getAttribute('href'))).toEqual(
+    const names = SUISEI_PARTNERS.map(([id]) => within(list).getByTestId(`collab-ego-row-${id}`));
+    expect(names.map((row) => row.getAttribute('href'))).toEqual(
       SUISEI_PARTNERS.map(([id]) => `/ja/talents/${id}`),
     );
-    expect(rows[0]).toHaveTextContent('さくらみこ641回');
-    for (const link of screen.getAllByRole('link')) {
-      expect(link.getAttribute('href')).not.toMatch(/\/with\//);
-    }
+    expect(names[0]).toHaveTextContent('さくらみこ');
+    const count = within(list).getByTestId('collab-ego-row-pair-miko');
+    expect(count).toHaveTextContent('641回');
+    expect(count).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
+  });
+
+  it('offers the two’s page and the way back after a partner was chosen', () => {
+    const fixture = egoFixture(TALENTS, 'miko', SUISEI_PARTNERS.slice(1));
+    const suisei = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei');
+    render(
+      <CollabEgo
+        {...fixture}
+        from={{
+          person: { id: 'hoshimachi-suisei', name: '星街すいせい', color: suisei?.color ?? '' },
+          sessions: 361,
+        }}
+        labels={ja.collabView.ego}
+        locale="ja"
+      />,
+    );
+    const row = screen.getByTestId('collab-ego-from');
+    expect(row).toHaveTextContent('星街すいせいとさくらみこ361回2人の配信を見る ›');
+    expect(screen.getByTestId('collab-ego-from-pair')).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei/with/miko',
+    );
+    expect(screen.getByTestId('collab-ego-from-back')).toHaveAttribute(
+      'href',
+      '/ja/talents?view=collab&talent=hoshimachi-suisei',
+    );
+    expect(screen.getByTestId('collab-ego-from-back')).toHaveTextContent('星街すいせいに戻る');
+  });
+
+  it('has no such row without someone before, or with no collabs between them', () => {
+    renderEgo();
+    expect(screen.queryByTestId('collab-ego-from')).not.toBeInTheDocument();
   });
 
   it('labels the rings with round counts', () => {
@@ -93,10 +134,12 @@ describe('<CollabEgo />', () => {
   });
 
   it('puts the names in the upper half above the avatar, the rest below', () => {
-    const { container } = renderEgo();
+    renderEgo();
+    // The label sits beside the avatar's link, in the partner's own box.
     const side = (id: string) =>
-      container
-        .querySelector(`[data-testid="collab-ego-partner-${id}"] [data-label-side]`)
+      screen
+        .getByTestId(`collab-ego-partner-${id}`)
+        .parentElement?.querySelector('[data-label-side]')
         ?.getAttribute('data-label-side');
     expect(side('miko')).toBe('above');
     expect(side('towa')).toBe('above');
@@ -110,7 +153,7 @@ describe('<CollabEgo />', () => {
     );
   });
 
-  it('says one stream in the singular in English', () => {
+  it('says one collab in the singular in English', () => {
     render(
       <CollabEgo
         {...egoFixture(TALENTS, 'hoshimachi-suisei', [['miko', 1]], 'en')}
@@ -119,7 +162,7 @@ describe('<CollabEgo />', () => {
       />,
     );
     expect(screen.getByTestId('collab-ego-partner-miko')).toHaveAccessibleName(
-      'Sakura Miko, 1 stream together. Put Sakura Miko in the middle',
+      'Sakura Miko, 1 collab together. Put Sakura Miko in the middle',
     );
   });
 

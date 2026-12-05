@@ -94,9 +94,9 @@ export function musicHiddenFormParams(filter: MusicFilter): [string, string][] {
 }
 
 /**
- * Catalog-grammar href rooted at an arbitrary base path — the shared engine
- * behind the catalog and the talent-music page (issue #157), which reuse the
- * exact same URL grammar on different roots. Facet/search links pass only the
+ * Catalog-grammar href rooted at an arbitrary base path. The talent's music page
+ * (#428) has its own grammar (`talent-music.ts`) but still reads the `?shorts=` /
+ * `?karaoke=` links this writes. Facet/search links pass only the
  * new filter — no `page` — so changing any dimension resets to page 1;
  * pagination links pass their explicit target page (page 1 serializes bare).
  */

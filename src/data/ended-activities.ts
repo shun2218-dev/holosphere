@@ -78,3 +78,12 @@ export const ENDED_ACTIVITIES: readonly EndedActivity[] = [
     source: 'https://shop.hololivepro.com/blogs/news/nanashimumei_notice',
   },
 ];
+
+/**
+ * The IDs in {@link ENDED_ACTIVITIES}. Everyone else counts as active: the roster's
+ * branch counts (`branchCounts`, `buildBranchView`) count only active people, so a
+ * branch tab, its heading and its branch page say the same number (#429).
+ */
+export const ENDED_IDS: ReadonlySet<string> = new Set(
+  ENDED_ACTIVITIES.map((entry) => entry.talentId),
+);
