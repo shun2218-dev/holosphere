@@ -1,0 +1,121 @@
+import type { Locale } from '@/i18n/config';
+import type { Dictionary } from '@/i18n/types';
+
+import { type DirectionGroup, sharePercent, type TalentDirection } from '../talent/direction';
+import { countOf, joinSummaries, type SummaryPart, summaryOf } from './summary';
+
+export type TalentSummaryLabels = Dictionary['summary']['talent'];
+
+/** The kinds the summary may name: the clear ones, not Shorts or "other". */
+const NAMED: readonly DirectionGroup[] = ['music', 'game', 'chatting'];
+/** The second kind is named only from this share on (percent). */
+export const SECOND_KIND_MIN = 15;
+
+export interface TalentSummaryInput {
+  name: string;
+  /** 「hololive EN」, linked to the branch's page. */
+  branch: { label: string; href: string };
+  /** 「Justice」「3期生」, linked to the rest of the unit when `href` is set. */
+  unit: { label: string; href: string | null };
+  /** Already formatted, as the page dates their debut. */
+  debut: string;
+  /** The year they debuted. */
+  debutYear: number;
+  /** The 配信の傾向 section's data; null when it isn't shown. */
+  direction: TalentDirection | null;
+  /** First of よく一緒に配信する: who, and how many collabs. Null when nobody. */
+  partner: { name: string; sessions: number } | null;
+}
+
+/**
+ * Who the talent is (#445, HU-talent boards): their branch and unit, their debut,
+ * what most of their videos were in the chart's last year, and who they stream with
+ * most. It doesn't repeat the numbers right under it (views, streams, appearances).
+ * The shares are the 配信の傾向 chart's, written the same way; the partner and count
+ * are the first of よく一緒に配信する.
+ */
+export function buildTalentSummary(
+  input: TalentSummaryInput,
+  labels: TalentSummaryLabels,
+  locale: Locale,
+): SummaryPart[] {
+  const number = new Intl.NumberFormat(locale);
+  const intro = summaryOf(labels.intro, {
+    name: input.name,
+    branch: { text: input.branch.label, href: input.branch.href, testId: 'talent-branch-link' },
+    unit: input.unit.href
+      ? { text: input.unit.label, href: input.unit.href, testId: 'talent-unit-link' }
+      : input.unit.label,
+    date: input.debut,
+    // Japanese puts a space between Latin letters and kana (「EN の Justice のタレント」),
+    // none otherwise (「JP の3期生のタレント」). English doesn't use these.
+    before: /^[A-Za-z]/.test(input.unit.label) ? ' ' : '',
+    after: /[A-Za-z]$/.test(input.unit.label) ? ' ' : '',
+  });
+
+  const kinds = topKinds(input.direction);
+  const percent = sharePercent(locale);
+  const share = (value: number) => `${percent.format(value)}%`;
+  const year = input.direction ? input.direction.years[input.direction.years.length - 1] : null;
+  const period =
+    year === null
+      ? []
+      : input.debutYear === year
+        ? summaryOf(labels.sinceDebut, {})
+        : summaryOf(labels.year, { year: String(year) });
+  const partner = input.partner
+    ? {
+        partner: input.partner.name,
+        count: countOf(input.partner.sessions, (n) => number.format(n), labels.partnerCount),
+      }
+    : null;
+
+  const [a, b] = kinds;
+  const values = {
+    ...(a
+      ? { a: labels.groups[a.group as keyof typeof labels.groups], aShare: share(a.share) }
+      : {}),
+    ...(b
+      ? { b: labels.groups[b.group as keyof typeof labels.groups], bShare: share(b.share) }
+      : {}),
+    ...(partner ?? {}),
+  };
+  const template = a
+    ? b
+      ? partner
+        ? labels.twoWithPartner
+        : labels.two
+      : partner
+        ? labels.oneWithPartner
+        : labels.one
+    : partner
+      ? labels.partner
+      : null;
+  if (template === null) return intro;
+
+  // The period is a run of parts (a link-free phrase), put where `{period}` is.
+  const [before, after] = template.split('{period}');
+  const second =
+    after === undefined
+      ? summaryOf(template, values)
+      : [...summaryOf(before, values), ...period, ...summaryOf(after, values)];
+  return joinSummaries(locale, intro, second);
+}
+
+/**
+ * The one or two kinds the sentence names, from the chart's last year: the largest of
+ * 歌と踊り, ゲーム and 雑談, and the next only from {@link SECOND_KIND_MIN}%.
+ */
+export function topKinds(
+  direction: TalentDirection | null,
+): { group: DirectionGroup; share: number }[] {
+  if (!direction) return [];
+  const kinds = direction.rows
+    .filter((row) => NAMED.includes(row.group))
+    .map((row) => ({ group: row.group, share: row.shares[row.shares.length - 1] ?? 0 }))
+    .filter((kind) => kind.share > 0)
+    .sort((x, y) => y.share - x.share);
+  return kinds.filter(
+    (kind, index) => index === 0 || (index === 1 && kind.share >= SECOND_KIND_MIN),
+  );
+}

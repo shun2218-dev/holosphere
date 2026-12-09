@@ -1,5 +1,7 @@
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import type { Summary } from '@/domain/summary/summary';
 import type { ArtworkCrop } from '@/domain/video/artwork';
 import { cn } from '@/utils/cn';
 
@@ -12,8 +14,11 @@ export interface TalentMusicHeaderProps {
    * number as the 歌 tab. Null when they have none.
    */
   count?: { value: string; unit: string } | null;
-  /** 「オリジナル曲 46・歌ってみた 46」: adds up to `count`. */
-  kinds?: string | null;
+  /**
+   * Their songs in a sentence or two, under the count (#445,
+   * `buildTalentMusicSummary`): originals and covers, then the newest year's.
+   */
+  summary?: Summary | null;
   /** What the count leaves out and takes in. */
   note?: string | null;
   /** Their newest songs' pictures: four, two or one. */
@@ -32,7 +37,7 @@ export function TalentMusicHeader({
   title,
   back,
   count = null,
-  kinds = null,
+  summary = null,
   note = null,
   art,
   portrait = null,
@@ -49,15 +54,19 @@ export function TalentMusicHeader({
             {title}
           </h1>
           {count ? (
-            <p
-              data-testid="talent-music-counts"
-              className="mt-5 flex flex-wrap items-baseline gap-x-5 gap-y-1"
-            >
+            <p data-testid="talent-music-counts" className="mt-5">
               <span className="font-light text-[44px] leading-none tracking-[-0.03em] tabular-nums md:text-[52px]">
                 <span data-testid="talent-music-count">{count.value}</span>
                 <span className="ml-1 text-base tracking-normal">{count.unit}</span>
               </span>
-              {kinds ? <span className="text-[15px] tabular-nums">{kinds}</span> : null}
+            </p>
+          ) : null}
+          {summary && summary.length > 0 ? (
+            <p
+              data-testid="talent-music-summary"
+              className="mt-4 max-w-[30em] text-[15px] leading-[1.8] lg:text-base"
+            >
+              <SummaryText summary={summary} />
             </p>
           ) : null}
           {note ? (

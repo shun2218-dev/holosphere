@@ -2,7 +2,7 @@
   "meta": {
     "rootTitle": "HoloSphere — Hololive fandom data, visualized",
     "rootDescription": "An unofficial fan site for finding hololive covers and original songs by song or by talent, with the songs gaining views now and each talent's streams and collabs.",
-    "siteDisclaimer": "HoloSphere is an unofficial fan site, not affiliated with COVER Corporation or hololive production. Its numbers are collected regularly from public YouTube data.",
+    "siteDisclaimer": "HoloSphere is an unofficial fan site, not affiliated with COVER Corporation or hololive production. Numbers are collected daily from public YouTube data.",
     "orbitTitle": "Collaboration Orbit",
     "orbitDescription": "Who each hololive talent streams with most: a map around one talent, collabs across branches, and the share of collabs each year.",
     "analyticsTitle": "Activity",
@@ -215,7 +215,6 @@
       "footer": {
         "caveat": "This page groups videos by their song-name tag; a different spelling of the same song can occasionally appear as a separate page. “First” means first among the videos on HoloSphere. Streams and premieres are placed by when they started, everything else by when it was published."
       },
-      "first": "First posted by {name}, {year}",
       "watchFirst": "Watch the first video",
       "videos": {
         "headingChrono": "In posting order",
@@ -237,7 +236,6 @@
       "backToTalent": "{name}",
       "title": "{name}'s songs",
       "countUnit": "songs",
-      "kinds": "{originals} originals · {covers} covers",
       "note": "Not counting Shorts, karaoke streams or dance covers without singing. Songs they sang on other channels are included.",
       "steps": {
         "heading": "Their songs so far",
@@ -910,5 +908,98 @@
       "separator": " · ",
       "empty": "No airtime to show yet."
     }
+  },
+  "footer": {
+    "linksAria": "Main pages"
+  },
+  "summary": {
+    "talent": {
+      "intro": "{name} is a member of {branch}’s {unit} who debuted on [{date}].",
+      "year": "in [{year}]",
+      "sinceDebut": "since debut",
+      "twoWithPartner": "Most of their videos {period} are [{a} ({aShare})] or [{b} ({bShare})], and they stream most often with [{partner} ({count})].",
+      "oneWithPartner": "Most of their videos {period} are [{a} ({aShare})], and they stream most often with [{partner} ({count})].",
+      "two": "Most of their videos {period} are [{a} ({aShare})] or [{b} ({bShare})].",
+      "one": "Most of their videos {period} are [{a} ({aShare})].",
+      "partner": "They stream most often with [{partner} ({count})].",
+      "partnerCount": {
+        "one": "1 collab",
+        "other": "{count} collabs"
+      },
+      "groups": {
+        "music": "song and dance",
+        "game": "games",
+        "chatting": "chatting"
+      }
+    },
+    "song": {
+      "many": "{song} has [{videos} videos] by {talents}.",
+      "manyKind": "{song} has [{videos} videos] by {talents}, and [{kindCount}] of them are {kind}.",
+      "manyAll": "{song} has [{videos} videos] by {talents}, all of them {kind}.",
+      "talents": {
+        "one": "1 hololive talent",
+        "other": "{count} hololive talents"
+      },
+      "firstIsTop": "The first was posted by {name} [({date})], and it is also the most viewed [({views} views)].",
+      "first": "The first was posted by {name} [({date})].",
+      "top": "The most viewed is {name}’s [({views} views)].",
+      "single": "{song} is {kind} posted by {name} on {date}. It is the only video of it on HoloSphere so far.",
+      "kinds": {
+        "original": "originals",
+        "cover": "covers",
+        "dance": "dance covers"
+      },
+      "kindsOne": {
+        "original": "an original song",
+        "cover": "a cover",
+        "dance": "a dance cover"
+      }
+    },
+    "talentMusic": {
+      "equal": "{name} has {originals} and {covers}.",
+      "both": "{name} has {originals} and {covers}.",
+      "allOriginals": "All [{count}] of {name}’s songs are originals.",
+      "allCovers": "All [{count}] of {name}’s songs are covers.",
+      "oneSong": "{name} has one song so far, {kind}.",
+      "originals": {
+        "one": "1 original",
+        "other": "{count} originals"
+      },
+      "covers": {
+        "one": "1 cover",
+        "other": "{count} covers"
+      },
+      "yearAllOriginals": "All [{count}] released in [{year}] are originals.",
+      "yearAllCovers": "All [{count}] released in [{year}] are covers.",
+      "yearOne": "The one released in [{year}] is {kind}.",
+      "yearBoth": "In [{year}], they released {originals} and {covers}.",
+      "kinds": {
+        "original": "an original",
+        "cover": "a cover"
+      }
+    },
+    "pair": {
+      "range": "{a} and {b} were in {total} together from [{from}] to [{to}].",
+      "rangeOne": "{a} and {b} were in {total} together in [{month}].",
+      "total": {
+        "one": "1 collab",
+        "other": "{count} collabs"
+      },
+      "peak": "The most in one year was [{count} in {year}]."
+    },
+    "branch": {
+      "range": "hololive {branch} has {count} in {groups}, from {first} to {last} [(debuted {year})].",
+      "spread": "hololive {branch} has {count} in {groups}.",
+      "one": "hololive {branch} has {count} in {first}.",
+      "groups": {
+        "one": "1 group",
+        "other": "{count} groups"
+      },
+      "count": {
+        "one": "1 active talent",
+        "other": "{count} active talents"
+      }
+    },
+    "home": "Search the [{count} songs] hololive talents have sung, by song title or talent name."
   }
 }

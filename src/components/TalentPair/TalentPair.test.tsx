@@ -66,6 +66,7 @@ function renderRows(
       shorts={[]}
       allShorts={false}
       labels={ja.talent.pair}
+      summaryLabels={ja.summary.pair}
       locale="ja"
     />,
   );

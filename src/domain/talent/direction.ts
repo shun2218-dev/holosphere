@@ -51,6 +51,14 @@ export interface TalentDirection {
   highest: { group: DirectionGroup; since: number } | null;
 }
 
+/**
+ * How a share is written, on the chart and in the talent's summary (#445): one
+ * decimal, without the % sign, which each place sets itself.
+ */
+export function sharePercent(locale: string): Intl.NumberFormat {
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
 const countOf = (bucket: CategoryTrendBucket, group: DirectionGroup) =>
   MEMBERS[group].reduce((sum, category) => sum + bucket.counts[category], 0);
 

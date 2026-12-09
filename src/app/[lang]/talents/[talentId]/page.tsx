@@ -47,6 +47,7 @@ import {
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
 import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
+import { buildTalentSummary } from '@/domain/summary/talent-summary';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import {
   formatNextCelebration,
@@ -416,14 +417,27 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   const hero = {
     name: talent.name,
-    branch: {
-      label: affiliation.branch,
-      href: branchPath(locale, profile.branch),
-    },
-    unit: affiliation.unit,
-    // The rest of their unit or generation (#427).
-    unitHref: talentsHref(locale, { group: talent.generation }),
-    debut: fillTemplate(t.debuted, { date: debutDate }),
+    // Who they are (#445): the branch and the unit stay links (the unit's to the rest
+    // of it, #427); the kinds are the 配信の傾向 chart's last year, and the partner the
+    // first of よく一緒に配信する, both shown further down.
+    intro: buildTalentSummary(
+      {
+        name: talent.name,
+        branch: {
+          label: `hololive ${affiliation.branch}`,
+          href: branchPath(locale, profile.branch),
+        },
+        unit: { label: affiliation.unit, href: talentsHref(locale, { group: talent.generation }) },
+        debut: debutDate,
+        debutYear: new Date(talent.debutDate).getUTCFullYear(),
+        direction,
+        partner: profile.collaborators[0]
+          ? { name: profile.collaborators[0].name, sessions: profile.collaborators[0].sessions }
+          : null,
+      },
+      dict.summary.talent,
+      locale,
+    ),
     penlight: penlight
       ? fillTemplate(t.penlight.line, {
           color: t.penlight.colors[penlight.color],

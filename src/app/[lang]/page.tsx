@@ -5,11 +5,13 @@ import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import { NewSongs } from '@/components/NewSongs/NewSongs';
 import { RisingSongs } from '@/components/RisingSongs/RisingSongs';
 import { SongStage } from '@/components/SongStage/SongStage';
+import { SummaryText } from '@/components/ui/SummaryText';
 import { getMusicCatalog, getMusicRankings, getSongCatalog, getTalents } from '@/db/queries';
 import { buildStageSongs } from '@/domain/song/song-stage';
 import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { currentRisingSongs, mergeStoredSongs } from '@/domain/song/stored-songs';
+import { buildHomeSummary } from '@/domain/summary/home-summary';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { newestSongs } from '@/domain/talent/talent-music';
 import { talentViewHref } from '@/domain/talent/talent-view';
@@ -116,6 +118,11 @@ export default async function Home({ params }: PageParams) {
     { href: `/${locale}/music/songs`, text: t.songs, count: songs.length },
   ];
 
+  // The すべての曲 link's count, in a sentence (#445).
+  const summary = buildHomeSummary(dict.summary.home, songs.length, (value) =>
+    number.format(value),
+  );
+
   const stage = buildStageSongs(songGroups, stoplist, STAGE_SONGS, canonicalTagForSongKey).map(
     (song) => ({
       songKey: song.songKey,
@@ -205,6 +212,12 @@ export default async function Home({ params }: PageParams) {
             ))}
           </ul>
         </nav>
+        {/* The page's one sentence (#445). Its h1 is hidden, so it goes under the numbers. */}
+        {summary.length > 0 ? (
+          <p className="mt-3 text-[15px] text-muted leading-[1.8]" data-testid="home-summary">
+            <SummaryText summary={summary} />
+          </p>
+        ) : null}
       </div>
 
       {/* On a phone the newest songs come before the songs many have performed; one copy

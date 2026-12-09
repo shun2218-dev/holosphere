@@ -11,15 +11,17 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SummaryText } from '@/components/ui/SummaryText';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { getStreams, getTalents } from '@/db/queries';
 import { BRANCH_PARAM, parseBranchParam } from '@/domain/branch/branch-param';
 import { type BranchMember, buildBranchView } from '@/domain/branch/branch-view';
+import { buildBranchSummary } from '@/domain/summary/branch-summary';
 import { talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, LOCALES } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -140,6 +142,16 @@ async function BranchContent({ params }: PageProps) {
     { id: 'airtime', label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
   ];
 
+  // The branch in a sentence (#445): the members stat, and the groups of the list.
+  const summary = buildBranchSummary(
+    label,
+    view.members,
+    (talentId) => talentsById.get(talentId)?.debutDate,
+    (generation) => affiliationParts(generation, locale).unit,
+    dict.summary.branch,
+    (value) => number.format(value),
+  );
+
   // The active members, in the order and with the names the first list shows, so
   // `numberOfItems` is the members stat (#440, #441).
   const siteUrl = getSiteUrl();
@@ -168,7 +180,18 @@ async function BranchContent({ params }: PageProps) {
       ) : null}
       <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
 
-      <PageHeader title={`hololive ${label}`} intro={fillTemplate(t.intro, { branch: label })} />
+      <PageHeader
+        title={`hololive ${label}`}
+        intro={
+          summary.length > 0 ? (
+            <span data-testid="branch-summary">
+              <SummaryText summary={summary} />
+            </span>
+          ) : (
+            fillTemplate(t.intro, { branch: label })
+          )
+        }
+      />
 
       {view.members.length + view.ended.length === 0 ? (
         <Card as="p" padding="sm" className="text-sm text-muted" data-testid="branch-empty">

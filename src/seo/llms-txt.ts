@@ -27,7 +27,7 @@ export function buildLlmsTxt(siteUrl: string): string {
 
 > ${SITE_NAME} is an unofficial fan site about hololive (hololive production) VTubers: their songs and covers, how their videos' views grow, and who they stream with. It is not affiliated with COVER Corporation or hololive production. Every number comes from public YouTube data, collected by scheduled jobs.
 
-HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字はすべて YouTube の公開データを定期的に集計したものです。
+HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字は YouTube の公開データを毎日集計したものです。
 
 ## Where the data comes from
 

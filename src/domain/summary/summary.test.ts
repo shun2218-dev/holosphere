@@ -1,0 +1,421 @@
+import { describe, expect, it } from 'vitest';
+
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import type { BranchMember } from '../branch/branch-view';
+import type { TalentDirection } from '../talent/direction';
+import type { PairSummary } from '../talent/talent-pair';
+import type { MusicVideo } from '../video/music';
+import { buildBranchSummary } from './branch-summary';
+import { buildHomeSummary } from './home-summary';
+import { buildPairSummary } from './pair-summary';
+import { buildSongSummary } from './song-summary';
+import { joinSummaries, summaryOf, summaryText } from './summary';
+import { buildTalentMusicSummary } from './talent-music-summary';
+import { buildTalentSummary, type TalentSummaryInput, topKinds } from './talent-summary';
+
+const number = (locale: string) => (value: number) => new Intl.NumberFormat(locale).format(value);
+
+describe('summaryOf', () => {
+  it('keeps values and bracketed runs whole, and the text between them plain', () => {
+    expect(
+      summaryOf('{name}と[{count}回]出ています。', { name: '星街すいせい', count: '12' }),
+    ).toEqual([
+      { text: '星街すいせい', nowrap: true },
+      { text: 'と' },
+      { text: '12回', nowrap: true },
+      { text: '出ています。' },
+    ]);
+  });
+
+  it('carries links, lets a long value wrap, and treats a space as a place to break', () => {
+    expect(
+      summaryOf('{song} by {branch}{gap}.', {
+        song: { text: 'A very long title', wrap: true },
+        branch: { text: 'hololive EN', href: '/en/branches/en', testId: 'link' },
+        gap: ' ',
+      }),
+    ).toEqual([
+      { text: 'A very long title by ', nowrap: false },
+      { text: 'hololive EN', nowrap: true, href: '/en/branches/en', testId: 'link' },
+      { text: ' .', nowrap: false },
+    ]);
+  });
+
+  it('leaves out unknown and empty values', () => {
+    expect(summaryText(summaryOf('a{missing}b{empty}c', { empty: '' }))).toBe('abc');
+  });
+
+  it('joins sentences with a space in English only', () => {
+    const one = summaryOf('One.', {});
+    const two = summaryOf('Two.', {});
+    expect(summaryText(joinSummaries('en', one, null, two))).toBe('One. Two.');
+    expect(summaryText(joinSummaries('ja', one, [], two))).toBe('One.Two.');
+  });
+});
+
+const DIRECTION: TalentDirection = {
+  years: [2025, 2026],
+  latestAt: '2026-12-03T00:00:00Z',
+  rows: [
+    { group: 'music', shares: [30, 34], max: 34 },
+    { group: 'game', shares: [50, 42.64], max: 50 },
+    { group: 'chatting', shares: [10, 13], max: 13 },
+    // Never named, however large.
+    { group: 'shorts', shares: [5, 60], max: 60 },
+  ],
+  highest: null,
+};
+
+const talent = (more: Partial<TalentSummaryInput> = {}): TalentSummaryInput => ({
+  name: 'エリザベス・ローズ・ブラッドフレイム',
+  branch: { label: 'hololive EN', href: '/ja/branches/en' },
+  unit: { label: 'Justice', href: '/ja/talents?group=en_justice' },
+  debut: '2024年6月22日',
+  debutYear: 2024,
+  direction: DIRECTION,
+  partner: { name: 'ジジ・ムリン', sessions: 147 },
+  ...more,
+});
+
+describe('buildTalentSummary', () => {
+  const text = (input: TalentSummaryInput, locale: 'ja' | 'en' = 'ja') =>
+    summaryText(buildTalentSummary(input, (locale === 'ja' ? ja : en).summary.talent, locale));
+
+  it('says who they are, their two main kinds and their partner (HU-talent)', () => {
+    expect(text(talent())).toBe(
+      'エリザベス・ローズ・ブラッドフレイムは、hololive EN の Justice のタレントで、2024年6月22日にデビューしました。2026年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信しているのはジジ・ムリン（147回）です。',
+    );
+  });
+
+  it('keeps the branch and unit as links', () => {
+    const parts = buildTalentSummary(talent(), ja.summary.talent, 'ja');
+    expect(parts.filter((part) => part.href).map((part) => part.testId)).toEqual([
+      'talent-branch-link',
+      'talent-unit-link',
+    ]);
+  });
+
+  it('says it in English', () => {
+    expect(
+      text(
+        talent({
+          name: 'Elizabeth Rose Bloodflame',
+          debut: 'June 22, 2024',
+          partner: { name: 'Gigi Murin', sessions: 147 },
+        }),
+        'en',
+      ),
+    ).toBe(
+      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Most of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
+    );
+  });
+
+  it('says 「デビューしてからの」 for someone who debuted in the chart’s year, with one kind under 15%', () => {
+    const direction: TalentDirection = {
+      ...DIRECTION,
+      years: [2026],
+      rows: [
+        { group: 'game', shares: [50], max: 50 },
+        { group: 'music', shares: [10], max: 10 },
+      ],
+    };
+    expect(
+      text(
+        talent({
+          name: '熱千めら',
+          branch: { label: 'hololive JP', href: '/ja/branches/jp' },
+          unit: { label: 'アソビ★まわり隊！', href: null },
+          debut: '2026年9月24日',
+          debutYear: 2026,
+          direction,
+          partner: { name: '百灯キョーコ', sessions: 7 },
+        }),
+      ),
+    ).toBe(
+      '熱千めらは、hololive JP のアソビ★まわり隊！のタレントで、2026年9月24日にデビューしました。デビューしてからの動画はゲームがいちばん多く（50.0%）、よく一緒に配信しているのは百灯キョーコ（7回）です。',
+    );
+  });
+
+  it('drops the partner, the kinds, or both, when there are none', () => {
+    expect(text(talent({ partner: null }))).toMatch(
+      /2026年の動画はゲーム（42\.6%）と歌と踊り（34\.0%）が多いです。$/,
+    );
+    expect(text(talent({ direction: null }))).toMatch(
+      /デビューしました。よく一緒に配信しているのはジジ・ムリン（147回）です。$/,
+    );
+    expect(text(talent({ direction: null, partner: null }))).toMatch(/デビューしました。$/);
+    expect(text(talent({ direction: null, partner: { name: 'A', sessions: 1 } }), 'en')).toMatch(
+      /They stream most often with A \(1 collab\)\.$/,
+    );
+  });
+
+  it('names the second kind from 15% on, and never Shorts or other', () => {
+    const at = (music: number) =>
+      topKinds({
+        ...DIRECTION,
+        rows: [
+          { group: 'game', shares: [0, 60], max: 60 },
+          { group: 'music', shares: [0, music], max: music },
+        ],
+      });
+    expect(at(15).map((kind) => kind.group)).toEqual(['game', 'music']);
+    expect(at(14.99).map((kind) => kind.group)).toEqual(['game']);
+    expect(topKinds(DIRECTION).map((kind) => kind.group)).toEqual(['game', 'music']);
+    expect(topKinds(null)).toEqual([]);
+  });
+});
+
+const video = (id: string, more: Partial<MusicVideo> = {}): MusicVideo => ({
+  id,
+  title: id,
+  hostId: 'suisei',
+  participantIds: ['suisei'],
+  startedAt: '2024-03-22T12:00:00Z',
+  durationMin: 4,
+  kind: 'solo',
+  tags: ['cover', 'bibbidiba'],
+  viewCount: 100,
+  likeCount: null,
+  commentCount: null,
+  ...more,
+});
+
+describe('buildSongSummary', () => {
+  const format = {
+    number: number('ja'),
+    date: (iso: string) => iso.slice(0, 10),
+    views: (value: number) => `${value}`,
+    name: (id: string) => ({ suisei: '星街すいせい', miko: 'さくらみこ' })[id] ?? id,
+  };
+  const text = (videos: MusicVideo[], talents = 2) =>
+    summaryText(buildSongSummary('ビビデバ', videos, talents, ja.summary.song, format, 'ja'));
+
+  it('says the kind most videos are, when the first is the most viewed', () => {
+    const videos = [
+      video('a', { viewCount: 900 }),
+      video('b', { tags: ['dance'], title: '踊ってみた', startedAt: '2024-04-01T00:00:00Z' }),
+      video('c', { tags: ['dance'], title: '踊ってみた', startedAt: '2024-05-01T00:00:00Z' }),
+    ];
+    expect(text(videos)).toBe(
+      'ビビデバには、ホロライブの2人による動画が3本あり、そのうち2本が踊ってみたです。最初に投稿したのは星街すいせい（2024-03-22）で、その動画がいちばん見られています（900回）。',
+    );
+  });
+
+  it('names the most viewed apart, and leaves the kind out under half', () => {
+    const videos = [
+      video('a'),
+      video('b', {
+        tags: ['original'],
+        hostId: 'miko',
+        startedAt: '2025-01-01T00:00:00Z',
+        viewCount: 5000,
+      }),
+      video('c', { tags: ['dance'], title: '踊ってみた', startedAt: '2025-02-01T00:00:00Z' }),
+    ];
+    expect(text(videos)).toBe(
+      'ビビデバには、ホロライブの2人による動画が3本あります。最初に投稿したのは星街すいせい（2024-03-22）です。いちばん見られているのはさくらみこの動画（5000回）です。',
+    );
+  });
+
+  it('says nothing about views when every count is hidden', () => {
+    expect(text([video('a', { viewCount: null }), video('b', { viewCount: null })], 1)).toBe(
+      'ビビデバには、ホロライブの1人による動画が2本あり、すべて歌ってみたです。最初に投稿したのは星街すいせい（2024-03-22）です。',
+    );
+  });
+
+  it('says a single video in its own words, in English too', () => {
+    expect(text([video('a', { tags: ['original'] })], 1)).toBe(
+      'ビビデバは、星街すいせいが2024-03-22に公開したオリジナル曲です。HoloSphere にある動画は、まだこの1本だけです。',
+    );
+    expect(
+      summaryText(
+        buildSongSummary(
+          'Bibbidiba',
+          [video('a')],
+          1,
+          en.summary.song,
+          { ...format, name: () => 'Hoshimachi Suisei' },
+          'en',
+        ),
+      ),
+    ).toBe(
+      'Bibbidiba is a cover posted by Hoshimachi Suisei on 2024-03-22. It is the only video of it on HoloSphere so far.',
+    );
+  });
+
+  it('is empty with no video, and lets the title wrap', () => {
+    expect(text([])).toBe('');
+    const [title] = buildSongSummary('ビビデバ', [video('a')], 1, ja.summary.song, format, 'ja');
+    // A wrapping value is plain text, one part with the words around it.
+    expect(title).toEqual({ text: 'ビビデバは、', nowrap: false });
+  });
+});
+
+describe('buildTalentMusicSummary', () => {
+  const song = (id: string, year: number, original: boolean) =>
+    video(id, { tags: [original ? 'original' : 'cover'], startedAt: `${year}-06-01T03:00:00Z` });
+  const text = (songs: MusicVideo[], locale: 'ja' | 'en' = 'ja') =>
+    summaryText(
+      buildTalentMusicSummary(
+        locale === 'ja' ? '星街すいせい' : 'Hoshimachi Suisei',
+        songs,
+        (locale === 'ja' ? ja : en).summary.talentMusic,
+        number(locale),
+        locale,
+      ),
+    );
+
+  it('says equal kinds with ずつ, and the newest year apart (HU-pages-sp)', () => {
+    const songs = [
+      song('a', 2026, true),
+      song('b', 2026, true),
+      song('c', 2024, false),
+      song('d', 2023, false),
+    ];
+    expect(text(songs)).toBe(
+      '星街すいせいの歌は、オリジナル曲と歌ってみたが2本ずつ。2026年に出た2本は、すべてオリジナル曲です。',
+    );
+  });
+
+  it('counts both kinds, and both in the newest year, in English', () => {
+    const songs = [song('a', 2026, true), song('b', 2026, false), song('c', 2024, false)];
+    expect(text(songs, 'en')).toBe(
+      'Hoshimachi Suisei has 1 original and 2 covers. In 2026, they released 1 original and 1 cover.',
+    );
+  });
+
+  it('says one song, a year of one, and leaves the year out when it is every song', () => {
+    expect(text([song('a', 2026, false)])).toBe(
+      '星街すいせいの歌は、いまのところ歌ってみたの1本です。',
+    );
+    expect(text([song('a', 2026, true), song('b', 2024, true)])).toBe(
+      '星街すいせいの歌は、2本すべてオリジナル曲です。2026年に出た1本はオリジナル曲です。',
+    );
+    expect(text([song('a', 2026, false), song('b', 2026, false)])).toBe(
+      '星街すいせいの歌は、2本すべて歌ってみたです。',
+    );
+    expect(text([])).toBe('');
+  });
+});
+
+const pair = (more: Partial<PairSummary> = {}): PairSummary => ({
+  total: 145,
+  videos: 253,
+  shorts: 2,
+  byHost: { first: 70, second: 80, others: 10 },
+  years: [
+    { year: 2020, count: 7 },
+    { year: 2022, count: 34 },
+    { year: 2023, count: 34 },
+  ],
+  firstAt: '2020-10-10T12:00:00Z',
+  lastAt: '2026-09-10T12:00:00Z',
+  ...more,
+});
+
+describe('buildPairSummary', () => {
+  const month = (locale: string) => (iso: string) =>
+    new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'long',
+      timeZone: 'Asia/Tokyo',
+    }).format(new Date(iso));
+  const text = (summary: PairSummary, locale: 'ja' | 'en' = 'ja') =>
+    summaryText(
+      buildPairSummary(
+        locale === 'ja'
+          ? { first: '兎田ぺこら', second: '獅白ぼたん' }
+          : { first: 'Usada Pekora', second: 'Shishiro Botan' },
+        summary,
+        (locale === 'ja' ? ja : en).summary.pair,
+        { number: number(locale), month: month(locale) },
+        locale,
+      ),
+    );
+
+  it('says the period, the count and the first busiest year, without their generations', () => {
+    expect(text(pair())).toBe(
+      '兎田ぺこらと獅白ぼたんは、2020年10月から2026年9月までに、145回同じ企画に出ています。いちばん多かったのは2022年の34回です。',
+    );
+    expect(text(pair(), 'en')).toBe(
+      'Usada Pekora and Shishiro Botan were in 145 collabs together from October 2020 to September 2026. The most in one year was 34 in 2022.',
+    );
+  });
+
+  it('says one month once, no busiest year for one year, and nothing without a collab', () => {
+    const one = pair({
+      total: 1,
+      years: [{ year: 2026, count: 1 }],
+      firstAt: '2026-09-01T00:00:00Z',
+      lastAt: '2026-09-02T00:00:00Z',
+    });
+    expect(text(one)).toBe('兎田ぺこらと獅白ぼたんは、2026年9月に1回同じ企画に出ています。');
+    expect(text(pair({ total: 0, years: [], firstAt: null, lastAt: null }))).toBe('');
+  });
+});
+
+describe('buildBranchSummary', () => {
+  const debuts: Record<string, string> = {
+    a: '2018-01-01',
+    b: '2019-01-01',
+    c: '2026-09-24',
+    d: '2026-09-24',
+  };
+  const member = (talentId: string, generation: BranchMember['generation']): BranchMember => ({
+    talentId,
+    generation,
+  });
+  const text = (members: BranchMember[], locale: 'ja' | 'en' = 'ja') =>
+    summaryText(
+      buildBranchSummary(
+        'JP',
+        members,
+        (id) => debuts[id],
+        (generation) =>
+          ({
+            gen0: locale === 'ja' ? '0期生' : 'Gen 0',
+            gen1: locale === 'ja' ? '1期生' : 'Gen 1',
+            asobimawaritai: 'アソビ★まわり隊！',
+          })[generation as string] ?? generation,
+        (locale === 'ja' ? ja : en).summary.branch,
+        number(locale),
+      ),
+    );
+
+  it('says from the first group to the newest, the groups and the members', () => {
+    const members = [
+      member('a', 'gen0'),
+      member('b', 'gen1'),
+      member('c', 'asobimawaritai'),
+      member('d', 'asobimawaritai'),
+    ];
+    expect(text(members)).toBe(
+      'hololive JP には、0期生から2026年デビューのアソビ★まわり隊！まで、3のグループに4人のタレントが活動しています。',
+    );
+    expect(text(members, 'en')).toBe(
+      'hololive JP has 4 active talents in 3 groups, from Gen 0 to アソビ★まわり隊！ (debuted 2026).',
+    );
+  });
+
+  it('says one group, and nothing with nobody', () => {
+    expect(text([member('a', 'gen0')], 'en')).toBe('hololive JP has 1 active talent in Gen 0.');
+    expect(text([])).toBe('');
+  });
+
+  it('leaves the range out when the newest is in the first group', () => {
+    expect(text([member('c', 'gen0'), member('a', 'gen1')])).toBe(
+      'hololive JP には、2のグループに2人のタレントが活動しています。',
+    );
+  });
+});
+
+describe('buildHomeSummary', () => {
+  it('says the number of songs, or nothing', () => {
+    expect(summaryText(buildHomeSummary(ja.summary.home, 2949, number('ja')))).toBe(
+      'ホロライブのタレントが歌ってきた2,949曲を、曲名とタレント名から探せます。',
+    );
+    expect(buildHomeSummary(en.summary.home, 0, number('en'))).toEqual([]);
+  });
+});

@@ -4,8 +4,10 @@ import type { CSSProperties } from 'react';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
+import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { japanYear } from '@/domain/japan-year';
+import { buildPairSummary, type PairSummaryLabels } from '@/domain/summary/pair-summary';
 import {
   isSmallPair,
   PAIR_PAGE_SIZE,
@@ -17,6 +19,7 @@ import {
   type PairSummary,
   type PairVideo,
   pairHostOf,
+  peakYear,
 } from '@/domain/talent/talent-pair';
 import { talentPairHref, talentPath } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
@@ -74,6 +77,8 @@ export interface TalentPairProps {
   /** Whether `shorts` is every Short (`?shorts=all`). */
   allShorts: boolean;
   labels: TalentPairLabels;
+  /** The sentence under their names (#445). */
+  summaryLabels: PairSummaryLabels;
   locale: Locale;
 }
 
@@ -156,7 +161,21 @@ export function TalentPair(props: TalentPairProps) {
   });
   // Said only when it happened: some collab here had more than one channel's video.
   const merged = summary.videos - summary.shorts > summary.total ? labels.mergedNote : null;
-  const note = [counted, merged, period, imported].filter((line) => line !== null);
+  // Under their names (#445): when, how many, and their busiest year. The period
+  // moves there from the note.
+  const intro = buildPairSummary(
+    { first: first.name, second: second.name },
+    summary,
+    props.summaryLabels,
+    {
+      number: (value) => formats.number.format(value),
+      month: (iso) => month.format(new Date(iso)),
+    },
+    locale,
+  );
+  const note = [counted, merged, intro.length > 0 ? null : period, imported].filter(
+    (line) => line !== null,
+  );
   const small = isSmallPair(summary);
 
   return (
@@ -179,6 +198,14 @@ export function TalentPair(props: TalentPairProps) {
             <br className="lg:hidden" />
             <PersonName person={second} locale={locale} />
           </h1>
+          {intro.length > 0 ? (
+            <p
+              className="mt-3.5 max-w-[34em] text-[15px] leading-[1.8] lg:mt-[18px] lg:text-base"
+              data-testid="pair-summary"
+            >
+              <SummaryText summary={intro} />
+            </p>
+          ) : null}
           {summary.videos > 0 ? (
             <p
               className="mt-3.5 flex items-baseline text-[15px] lg:mt-[18px] lg:text-lg"
@@ -361,7 +388,7 @@ function PairYears({
   const { years } = summary;
   const { number } = formats;
   const most = Math.max(1, ...years.map((y) => y.count));
-  const peak = years.reduce((best, y) => (y.count > best.count ? y : best), years[0]);
+  const peak = peakYear(years) ?? { year: 0, count: 0 };
   const last = years.length - 1;
   // The import's own year is still going: say up to when.
   const partial =

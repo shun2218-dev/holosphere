@@ -16,6 +16,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentRecentStreams, getTalents } from '@/db/queries';
 import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
+import { buildTalentMusicSummary } from '@/domain/summary/talent-music-summary';
 import {
   buildSongSteps,
   hasKindChips,
@@ -280,14 +281,13 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
           count={
             counts.songs > 0 ? { value: format.number(counts.songs), unit: t.countUnit } : null
           }
-          kinds={
-            counts.songs > 0
-              ? fillTemplate(t.kinds, {
-                  originals: format.number(counts.originals),
-                  covers: format.number(counts.covers),
-                })
-              : null
-          }
+          summary={buildTalentMusicSummary(
+            name,
+            tabs.songs,
+            dict.summary.talentMusic,
+            format.number,
+            locale,
+          )}
           note={counts.songs > 0 ? t.note : null}
           art={headerArtOf(tabs.songs).map((video) => video.id)}
         />

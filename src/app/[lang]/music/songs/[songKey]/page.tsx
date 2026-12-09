@@ -15,6 +15,8 @@ import {
 import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
+import { SummaryText } from '@/components/ui/SummaryText';
+import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
@@ -25,6 +27,7 @@ import { pickSongArt } from '@/domain/song/song-stage';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
 import { listSongVideos, SONG_KINDS } from '@/domain/song/song-videos';
 import { buildSongWall, WALL_ART_COUNT } from '@/domain/song/song-wall';
+import { buildSongSummary } from '@/domain/summary/song-summary';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
@@ -41,6 +44,7 @@ import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -240,6 +244,21 @@ async function SongHubContent({
 
   // Facts about the whole song: the filters and the order never change them.
   const first = pioneerOf(group);
+  // The whole song's numbers, as the buttons, the first video's card and the views
+  // order show them (#445).
+  const summary = buildSongSummary(
+    hub.displayName,
+    group,
+    hub.talentCount,
+    dict.summary.song,
+    {
+      number: (value) => number.format(value),
+      date: (iso) => formatMusicDate(iso, locale),
+      views: (value) => formatCount(value, locale),
+      name: nameOf,
+    },
+    locale,
+  );
   const art = pickSongArt(group, WALL_ART_COUNT);
 
   // Request-time "today" for the anniversary badges — derived in this
@@ -355,30 +374,21 @@ async function SongHubContent({
           >
             {hub.displayName}
           </h1>
-          <p className="mt-5 text-lg tabular-nums" data-testid="song-hub-summary">
-            {fillTemplate(dict.music.results.songSummary, {
-              talents: number.format(hub.talentCount),
-              videos: number.format(group.length),
-            })}
+          {/* What the page holds, in place of the counts (#445): 16px on a phone, 18px from
+            lg, at most 30em wide. */}
+          <p className="mt-5 max-w-[30em] leading-[1.7] lg:text-lg" data-testid="song-hub-summary">
+            <SummaryText summary={summary} />
           </p>
           {first ? (
-            <>
-              <p className="text-muted">
-                {fillTemplate(sh.first, {
-                  name: nameOf(first.hostId),
-                  year: new Date(first.startedAt).getUTCFullYear(),
-                })}
-              </p>
-              <a
-                href={`https://www.youtube.com/watch?v=${first.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="song-watch-first"
-                className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
-              >
-                {sh.watchFirst}
-              </a>
-            </>
+            <a
+              href={`https://www.youtube.com/watch?v=${first.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="song-watch-first"
+              className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+            >
+              {sh.watchFirst}
+            </a>
           ) : null}
         </header>
         <div className="w-full shrink-0 lg:w-[60%]">

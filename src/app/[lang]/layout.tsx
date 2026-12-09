@@ -3,6 +3,7 @@ import { IBM_Plex_Sans_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { LiveSiteFooter, SiteFooter } from '@/components/SiteFooter/SiteFooter';
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { VIEWER_ZONE_SCRIPT } from '@/domain/viewer-time';
@@ -121,6 +122,17 @@ export default async function RootLayout({
     disclaimer: dict.meta.siteDisclaimer,
   });
 
+  // The same line as the JSON-LD's publisher description: the site is unofficial (#445).
+  const footerLabels = {
+    disclaimer: dict.meta.siteDisclaimer,
+    linksAria: dict.footer.linksAria,
+    home: dict.nav.home,
+    music: dict.nav.music,
+    talents: dict.nav.talents,
+    tags: dict.nav.tags,
+    language: dict.nav.language,
+  };
+
   return (
     // The head script may add `data-viewer-zone` before React hydrates (#431).
     <html lang={lang} className={`${plex.variable} h-full antialiased`} suppressHydrationWarning>
@@ -155,6 +167,11 @@ export default async function RootLayout({
           <SiteNav lang={lang} labels={dict.nav} />
         </Suspense>
         {children}
+        {/* The footer reads the path for its language switch, like the nav; the shell's
+            fallback is the same footer, its switch pointing at the other language's home. */}
+        <Suspense fallback={<SiteFooter lang={lang} labels={footerLabels} pathname={`/${lang}`} />}>
+          <LiveSiteFooter lang={lang} labels={footerLabels} />
+        </Suspense>
       </body>
     </html>
   );
