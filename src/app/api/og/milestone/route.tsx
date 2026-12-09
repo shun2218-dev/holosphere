@@ -17,7 +17,9 @@ import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } fro
  *     rejected under Cache Components (see the ingest route); `next/og` runs fine on Node.
  *   - **No fetch for the font.** Japanese talent names need a CJK face, but Satori's
  *     built-in font is Latin-only. The card uses the whole Noto Sans JP shipped with
- *     the app (`src/og/fonts.ts`, #454), so nothing is asked of Google while it draws.
+ *     the app (`src/og/fonts.ts`, #454), so no font is fetched for any character in
+ *     Noto Sans JP. Characters outside it (Hangul, emoji) still go to `next/og`'s
+ *     own fallback, which fetches at request time.
  *     The whole handler is wrapped so a render fault returns a plain 500, never an
  *     unhandled throw.
  *   - **Validated input** — every field is clamped/whitelisted in {@link parseMilestoneOgParams}.

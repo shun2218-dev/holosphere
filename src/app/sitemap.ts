@@ -22,7 +22,9 @@ import { getSiteUrl } from '@/site';
  * entries: the roster, the music catalog, the one-row song rankings for the date,
  * and, for a talent on no catalog video, the karaoke streams their music page
  * reads (`getTalentKaraokeVideos`), so a talent with only 歌枠 has their music page
- * listed too (#454). No new query and no fetching on the request path. The route
+ * listed too (#454). That adds up to two cached database reads per talent the
+ * catalog misses (the whole roster on an empty catalog), and no fetching from
+ * YouTube on the request path. The route
  * itself is cached by Next (it touches no request-time API).
  *
  * The songs come from today's catalog, grouped the way the song page finds its

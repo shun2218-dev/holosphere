@@ -18,8 +18,10 @@ import { join } from 'node:path';
  * covers about 16,700 characters: JIS X 0208 (both kanji levels, kana, Latin, Greek,
  * Cyrillic) except `≒`, and much beyond (`fonts.test.ts` checks this). A character
  * outside the font, such as Hangul, an emoji or that `≒`, falls to `next/og`'s own
- * fallback, which may fetch a font for it; that is the library's behaviour, not
- * ours, and only for those characters.
+ * fallback, which fetches a font for it from Google or jsDelivr at request time
+ * (and for `≒` that fetch fails, so it draws as an empty box and logs "Failed to
+ * load dynamic font"). That is the library's behaviour, not ours, and only for
+ * those characters.
  *
  * The files are loaded once per server instance and the same array is handed back
  * every time: Satori keeps the parsed fonts keyed on that array, so a 5.7 MB font

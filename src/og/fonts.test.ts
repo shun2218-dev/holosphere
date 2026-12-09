@@ -24,7 +24,8 @@ function jisX0208(): string[] {
 
 /**
  * The one JIS X 0208 character Google's Noto Sans JP leaves out (U+2252, which
- * appears twice in the table). `next/og`'s fallback draws it.
+ * appears twice in the table). `next/og`'s fallback can't draw it either (its
+ * fetch fails), so it shows as an empty box; we accept that for one rare symbol.
  */
 const KNOWN_GAPS = new Set(['≒']);
 

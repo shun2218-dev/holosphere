@@ -18,7 +18,9 @@ import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } fr
  *     rejected under Cache Components; `next/og` runs fine on Node.
  *   - **No fetch for the font.** Japanese song titles need a CJK face, but Satori's
  *     built-in font is Latin-only. The card uses the whole Noto Sans JP shipped with
- *     the app (`src/og/fonts.ts`, #454), so any title draws without asking Google.
+ *     the app (`src/og/fonts.ts`, #454), so no font is fetched for any character in
+ *     Noto Sans JP. Characters outside it (Hangul, emoji) still go to `next/og`'s
+ *     own fallback, which fetches at request time.
  *   - **Validated input** — every field is clamped/whitelisted in {@link parseSongOgParams}.
  *
  * Satori supports only flexbox + a subset of CSS; every multi-child container sets
