@@ -40,6 +40,12 @@ const BRAND_FILES: [path: string, contentType: string][] = [
   ['/favicon.ico', 'image/x-icon'],
   ['/icon.svg', 'image/svg+xml'],
   ['/apple-icon.png', 'image/png'],
+  // The web manifest and its icons (#454): matched exactly by the proxy, and served
+  // as files before the 404 rewrites run.
+  ['/manifest.webmanifest', 'application/manifest+json'],
+  ['/icon-192.png', 'image/png'],
+  ['/icon-512.png', 'image/png'],
+  ['/icon-maskable-512.png', 'image/png'],
   ['/ja/opengraph-image', 'image/png'],
   ['/en/twitter-image', 'image/png'],
 ];

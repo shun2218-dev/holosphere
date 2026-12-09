@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
@@ -24,9 +25,11 @@ const video: MusicVideo = {
   commentCount: null,
 };
 
+const catalog = vi.hoisted(() => ({ empty: false }));
+
 vi.mock('@/db/queries', () => ({
   getTalents: async () => TALENTS,
-  getMusicCatalog: async () => ({ videos: [video], statsAsOf: null }),
+  getMusicCatalog: async () => ({ videos: catalog.empty ? [] : [video], statsAsOf: null }),
 }));
 
 const pageFor = (songKey: string) =>
@@ -59,4 +62,21 @@ it('prerenders only a placeholder that is never a song', async () => {
   await expect(pageFor(params[0].songKey)).rejects.toMatchObject({
     digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
   });
+});
+
+// The streamed part draws the hub the page found, and never looks it up again: a
+// second lookup could miss the song if the catalog changed in between, and a
+// `notFound()` under `<Suspense>` is a 404 page with a 200 status (#454).
+it('draws the hub it checked, even if the catalog loses the song meanwhile', async () => {
+  const page = (await pageFor(encodeURIComponent('フォニイ'))) as ReactElement<{
+    children: ReactElement<Record<string, unknown>>;
+  }>;
+  const content = page.props.children;
+  catalog.empty = true;
+  try {
+    const render = content.type as (props: Record<string, unknown>) => Promise<unknown>;
+    await expect(render(content.props)).resolves.toBeTruthy();
+  } finally {
+    catalog.empty = false;
+  }
 });

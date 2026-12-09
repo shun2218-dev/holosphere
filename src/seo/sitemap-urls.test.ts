@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { buildSitemapEntries, MAX_SITEMAP_URLS } from './sitemap-urls';
+import { buildSitemapEntries, MAX_SITEMAP_URLS, talentsWithMusic } from './sitemap-urls';
 
 const BASE = 'https://holosphere.app';
 
@@ -128,5 +128,23 @@ describe('buildSitemapEntries', () => {
       songKeys: ['a', 'b'],
     }).map((e) => e.url);
     expect(new Set(urls).size).toBe(urls.length);
+  });
+});
+
+describe('talentsWithMusic (#454)', () => {
+  it('lists talents on the catalog and talents with only karaoke streams, in roster order', async () => {
+    const karaoke = new Set(['kanade']);
+    const ids = await talentsWithMusic(
+      ['pekora', 'kanade', 'sora', 'nobody'],
+      new Set(['pekora', 'sora']),
+      async (id) => karaoke.has(id),
+    );
+    expect(ids).toEqual(['pekora', 'kanade', 'sora']);
+  });
+
+  it('asks about karaoke only for talents the catalog misses', async () => {
+    const hasKaraoke = vi.fn(async () => false);
+    await talentsWithMusic(['pekora', 'kanade'], new Set(['pekora']), hasKaraoke);
+    expect(hasKaraoke.mock.calls).toEqual([['kanade']]);
   });
 });

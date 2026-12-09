@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { cacheLife, cacheTag } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -17,7 +16,6 @@ import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getMusicCatalog, getTalents } from '@/db/queries';
-import { MUSIC_TAG, STREAMS_TAG, TALENTS_TAG } from '@/db/tags';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
@@ -50,6 +48,15 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+interface ResolvedSongHub {
+  key: string;
+  /** The key as requested — differs from `key` when the URL used an alias spelling. */
+  requestedKey: string;
+  hub: SongHub;
+  roster: Awaited<ReturnType<typeof getTalents>>;
+  statsAsOf: string | null;
+}
+
 /**
  * Resolve the hub for a raw `[songKey]` segment: decode → canonicalize → group.
  * Returns `null` for malformed keys, stoplisted tags, and keys no video
@@ -58,14 +65,7 @@ interface PageProps {
  * reads as the catalog, so calling this from both the page body and
  * `generateMetadata` adds no extra DB cost.
  */
-async function resolveSongHub(rawSongKey: string): Promise<{
-  key: string;
-  /** The key as requested — differs from `key` when the URL used an alias spelling. */
-  requestedKey: string;
-  hub: SongHub;
-  roster: Awaited<ReturnType<typeof getTalents>>;
-  statsAsOf: string | null;
-} | null> {
+async function resolveSongHub(rawSongKey: string): Promise<ResolvedSongHub | null> {
   const requestedKey = tagFromSongKey(rawSongKey);
   if (!requestedKey) return null;
   // Alias-aware resolution (#200): a key derived from a known alias spelling
@@ -104,18 +104,6 @@ function talentsText(dict: Dictionary, count: number, locale: Locale): string {
   const sh = dict.music.songHub;
   if (count === 1) return sh.talentCountOne;
   return fillTemplate(sh.talentCountOther, { count: new Intl.NumberFormat(locale).format(count) });
-}
-
-/**
- * Whether a raw `[songKey]` segment has a hub. The page asks this before it
- * streams anything, so an unknown key is a real 404 (#284). Cached on its own,
- * so the check is one small entry per key rather than a pass over the catalog.
- */
-async function songHubExists(rawSongKey: string): Promise<boolean> {
-  'use cache';
-  cacheLife('hours');
-  cacheTag(STREAMS_TAG, MUSIC_TAG, TALENTS_TAG);
-  return (await resolveSongHub(rawSongKey)) !== null;
 }
 
 /** Never a song: a key of hyphens only normalizes to nothing, before any read. */
@@ -187,14 +175,17 @@ function songOgImagePath(title: string, videos: number, talents: number, locale:
  * reads as the catalog, and everything else is pure `src/domain` derivation —
  * no per-request DB query, no YouTube API call, ever.
  *
- * Rendering: an unknown key is checked before the `<Suspense>` boundary, so it
- * gets a real 404 status (#284). Once the response streams, the status is
- * fixed at 200. The rest, which reads `searchParams`, streams in under
- * `<Suspense>`.
+ * Rendering: the hub is resolved once, before the `<Suspense>` boundary, so an
+ * unknown key gets a real 404 status (#284): once the response streams, the
+ * status is fixed at 200. The streamed part, which reads `searchParams`, is
+ * handed that same hub and never looks it up again (#454). A second lookup
+ * could disagree with the first if the catalog changed in between, and its
+ * `notFound()` would then be a 404 page with a 200 status.
  */
 export default async function SongHubPage({ params, searchParams }: PageProps) {
   const { songKey } = await params;
-  if (!(await songHubExists(songKey))) notFound();
+  const resolved = await resolveSongHub(songKey);
+  if (!resolved) notFound();
   return (
     <Suspense
       fallback={
@@ -213,20 +204,21 @@ export default async function SongHubPage({ params, searchParams }: PageProps) {
         </PageContainer>
       }
     >
-      <SongHubContent params={params} searchParams={searchParams} />
+      <SongHubContent params={params} searchParams={searchParams} resolved={resolved} />
     </Suspense>
   );
 }
 
-async function SongHubContent({ params, searchParams }: PageProps) {
-  const { lang, songKey } = await params;
+/** The streamed part of the page, drawn from the hub the page resolved. */
+async function SongHubContent({
+  params,
+  searchParams,
+  resolved,
+}: PageProps & { resolved: ResolvedSongHub }) {
+  const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const sh = dict.music.songHub;
-
-  const resolved = await resolveSongHub(songKey);
-  // Checked before streaming. This only matters if the catalog changed in between.
-  if (!resolved) notFound();
   const { key, requestedKey, hub, roster, statsAsOf } = resolved;
 
   const view = parseSongHubSearchParams(await searchParams);
