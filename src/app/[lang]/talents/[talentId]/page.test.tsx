@@ -199,7 +199,7 @@ it('names one kind when the second is under 15%, in English too (#445)', async (
   withDirection('hoshimachi-suisei', 14.9);
   const intro = introOf(await htmlOf('en', 'hoshimachi-suisei'));
   expect(intro).toBe(
-    'Hoshimachi Suisei is a member of hololive JP’s Gen 0 who debuted on March 22, 2018. Most of their videos in 2026 are games (42.6%), and they stream most often with Sakura Miko (1 collab).',
+    'Hoshimachi Suisei is a member of hololive JP’s Gen 0 who debuted on March 22, 2018. The largest share of their videos in 2026 is games (42.6%), and they stream most often with Sakura Miko (1 collab).',
   );
 });
 

@@ -133,14 +133,76 @@ export const LongTitleOnANarrowPhone: Story = {
     const summary = within(canvasElement).getByTestId('summary');
     await expect(summary.scrollWidth).toBeLessThanOrEqual(summary.clientWidth);
     const date = [...summary.querySelectorAll('span')].find(
-      (span) => span.textContent === '(March 22, 2024)',
+      (span) => span.textContent === '(March 22, 2024),',
     );
     await expect(date?.getClientRects()).toHaveLength(1);
     // The brackets stay with what they hold.
     const views = [...summary.querySelectorAll('span')].find(
-      (span) => span.textContent === '(1K views)',
+      (span) => span.textContent === '(1K views).',
     );
     await expect(views?.getClientRects()).toHaveLength(1);
+  },
+};
+
+/**
+ * The 「。」 after a whole part never starts a line: at every width from a small
+ * phone to a narrow tablet (264–271px and 519–528px put it right at the edge),
+ * it is on the same line as the 「）」 before it.
+ */
+export const PunctuationStaysWithItsPart: Story = {
+  decorators: [
+    (Story) => (
+      <div className="p-5">
+        <p className="leading-[1.7]" data-testid="summary" style={{ width: 264 }}>
+          <Story />
+        </p>
+      </div>
+    ),
+  ],
+  args: { summary: songSummary('ビビデバ', BIBBIDIBA, 33, 'ja') },
+  play: async ({ canvasElement }) => {
+    const summary = within(canvasElement).getByTestId('summary');
+    // Every 「）」 directly followed by 「。」 or 「、」, as text-node ranges.
+    const pairs = () => {
+      const found: [Range, Range][] = [];
+      const walker = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
+      const nodes: Text[] = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+      const chars = nodes.flatMap((node) =>
+        [...(node.textContent ?? '')].map((_, offset) => ({ node, offset })),
+      );
+      chars.forEach((char, index) => {
+        const next = chars[index + 1];
+        if (!next) return;
+        const a = char.node.textContent?.[char.offset];
+        const b = next.node.textContent?.[next.offset];
+        if (a !== '）' || (b !== '。' && b !== '、')) return;
+        const range = (at: { node: Text; offset: number }) => {
+          const r = document.createRange();
+          r.setStart(at.node, at.offset);
+          r.setEnd(at.node, at.offset + 1);
+          return r;
+        };
+        found.push([range(char), range(next)]);
+      });
+      return found;
+    };
+    for (const width of [
+      ...Array.from({ length: 8 }, (_, i) => 264 + i),
+      ...Array.from({ length: 10 }, (_, i) => 519 + i),
+      320,
+      390,
+    ]) {
+      summary.style.width = `${width}px`;
+      const found = pairs();
+      await expect(found.length).toBeGreaterThan(0);
+      for (const [close, mark] of found) {
+        await expect(Math.round(mark.getBoundingClientRect().top)).toBe(
+          Math.round(close.getBoundingClientRect().top),
+        );
+      }
+    }
+    summary.style.width = '264px';
   },
 };
 

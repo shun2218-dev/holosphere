@@ -108,7 +108,7 @@ describe('buildTalentSummary', () => {
         'en',
       ),
     ).toBe(
-      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Most of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
+      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
     );
   });
 
@@ -151,7 +151,7 @@ describe('buildTalentSummary', () => {
     );
   });
 
-  it('names the second kind from 15% on, and never Shorts or other', () => {
+  it('names the second kind from 15% as the chart shows it, and never Shorts or other', () => {
     const at = (music: number) =>
       topKinds({
         ...DIRECTION,
@@ -159,11 +159,59 @@ describe('buildTalentSummary', () => {
           { group: 'game', shares: [0, 60], max: 60 },
           { group: 'music', shares: [0, music], max: music },
         ],
-      });
-    expect(at(15).map((kind) => kind.group)).toEqual(['game', 'music']);
-    expect(at(14.99).map((kind) => kind.group)).toEqual(['game']);
-    expect(topKinds(DIRECTION).map((kind) => kind.group)).toEqual(['game', 'music']);
-    expect(topKinds(null)).toEqual([]);
+      }).kinds.map((kind) => kind.group);
+    expect(at(15)).toEqual(['game', 'music']);
+    // Shown as 「15.0%」, so it is named.
+    expect(at(14.96)).toEqual(['game', 'music']);
+    expect(at(14.94)).toEqual(['game']);
+    expect(topKinds(DIRECTION).kinds.map((kind) => kind.group)).toEqual(['game', 'music']);
+    expect(topKinds(null)).toEqual({ kinds: [], largest: false });
+  });
+
+  // One kind named, with the rows in the chart's last year.
+  const oneKind = (rows: TalentDirection['rows']) =>
+    talent({ direction: { ...DIRECTION, years: [2026], rows }, partner: null });
+
+  it('says 「いちばん」 / "the largest share" only when the kind is the largest row of all', () => {
+    const rows: TalentDirection['rows'] = [
+      { group: 'game', shares: [40], max: 40 },
+      { group: 'music', shares: [10], max: 10 },
+      { group: 'shorts', shares: [30], max: 30 },
+      { group: 'other', shares: [20], max: 20 },
+    ];
+    expect(text(oneKind(rows))).toMatch(/2026年の動画はゲームがいちばん多いです（40\.0%）。$/);
+    expect(text(oneKind(rows), 'en')).toMatch(
+      /The largest share of their videos in 2026 is games \(40\.0%\)\.$/,
+    );
+  });
+
+  it('doesn’t say 「いちばん」 when Shorts are the largest row', () => {
+    const rows: TalentDirection['rows'] = [
+      { group: 'game', shares: [30], max: 30 },
+      { group: 'music', shares: [5], max: 5 },
+      { group: 'shorts', shares: [55], max: 55 },
+      { group: 'other', shares: [10], max: 10 },
+    ];
+    expect(text(oneKind(rows))).toMatch(/2026年の動画はゲーム（30\.0%）が多いです。$/);
+    expect(text(oneKind(rows))).not.toContain('いちばん');
+    expect(text(oneKind(rows), 'en')).toMatch(
+      /Many of their videos in 2026 are games \(30\.0%\)\.$/,
+    );
+  });
+
+  it('doesn’t say 「いちばん」 when その他 is the largest row, or ties with the kind', () => {
+    const rows = (other: number): TalentDirection['rows'] => [
+      { group: 'chatting', shares: [35], max: 35 },
+      { group: 'other', shares: [other], max: other },
+    ];
+    expect(text(oneKind(rows(45)))).toMatch(/2026年の動画は雑談（35\.0%）が多いです。$/);
+    expect(text(oneKind(rows(35)))).not.toContain('いちばん');
+    expect(text({ ...oneKind(rows(45)), partner: { name: 'A', sessions: 2 } }, 'en')).toMatch(
+      /Many of their videos in 2026 are chatting \(35\.0%\), and they stream most often with A \(2 collabs\)\.$/,
+    );
+    expect(text({ ...oneKind(rows(45)), partner: { name: 'A', sessions: 2 } })).toMatch(
+      /2026年の動画は雑談（35\.0%）が多く、よく一緒に配信しているのはA（2回）です。$/,
+    );
   });
 });
 

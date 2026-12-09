@@ -118,9 +118,12 @@ export const NarrowPhone: Story = {
   },
 };
 
-/** The shell before the page's path is known: the switch goes to the other language's home. */
+/**
+ * On the site, where the footer doesn't read the path: the links say the other
+ * language's home until they are used, then go to the same page in that language.
+ */
 export const BeforeThePathIsKnown: Story = {
-  args: { pathname: '/ja' },
+  args: { pathname: undefined },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('link', { name: 'English' })).toHaveAttribute(
       'href',

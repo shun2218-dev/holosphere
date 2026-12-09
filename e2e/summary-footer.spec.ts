@@ -36,9 +36,30 @@ test.describe('Footer and summaries', () => {
       '人のタレントが活動しています。',
     );
 
+    // The seed may have no songs, and then the home page has no sentence.
     await page.goto('/en');
-    await expect(page.getByTestId('home-summary')).toContainText(
-      'songs hololive talents have sung',
-    );
+    const home = page.getByTestId('home-summary');
+    if ((await home.count()) > 0) {
+      await expect(home).toContainText('songs hololive talents have sung');
+    }
+  });
+
+  // React gives each streamed part an id (`<div hidden id="S:3">`). When the
+  // prerendered shell and the streamed rest used the same one, pages showed their
+  // content twice and the nav stayed hidden without JavaScript (#445).
+  for (const path of ['/en', '/en/music', '/ja/talents?branch=jp', '/ja/talents/pekora']) {
+    test(`${path} streams each part under its own id`, async ({ request }) => {
+      const html = await (await request.get(path)).text();
+      const ids = [...html.matchAll(/<div hidden id="(S:\d+)"/g)].map((match) => match[1]);
+      expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+    });
+  }
+
+  test.describe('with JavaScript disabled', () => {
+    test.use({ javaScriptEnabled: false });
+    test('the nav is shown on a page with streamed parts', async ({ page }) => {
+      await page.goto('/ja/talents?branch=jp');
+      await expect(page.getByTestId('nav-music')).toBeVisible();
+    });
   });
 });

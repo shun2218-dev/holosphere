@@ -379,7 +379,7 @@ export const EnglishLongIntro: Story = {
     const canvas = within(canvasElement);
     const intro = canvas.getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
-      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Most of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
+      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
     );
     await expect(canvas.getByTestId('talent-branch-link')).toHaveTextContent('hololive EN');
     await expect(intro.textContent?.match(/EN/g)).toHaveLength(1);
@@ -394,7 +394,7 @@ export const EnglishLongIntroOnAPhone: Story = {
     const canvas = within(canvasElement);
     const hero = canvas.getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
-    for (const text of ['June 22, 2024', 'Gigi Murin (147 collabs)']) {
+    for (const text of ['June 22, 2024.', 'Gigi Murin (147 collabs).']) {
       const part = [...canvas.getByTestId('talent-intro').querySelectorAll('span')].find(
         (span) => span.textContent === text,
       );

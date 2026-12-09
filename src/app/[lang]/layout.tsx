@@ -3,7 +3,7 @@ import { IBM_Plex_Sans_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { LiveSiteFooter, SiteFooter } from '@/components/SiteFooter/SiteFooter';
+import { HydratedSiteFooter } from '@/components/SiteFooter/SiteFooter';
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { VIEWER_ZONE_SCRIPT } from '@/domain/viewer-time';
@@ -167,11 +167,9 @@ export default async function RootLayout({
           <SiteNav lang={lang} labels={dict.nav} />
         </Suspense>
         {children}
-        {/* The footer reads the path for its language switch, like the nav; the shell's
-            fallback is the same footer, its switch pointing at the other language's home. */}
-        <Suspense fallback={<SiteFooter lang={lang} labels={footerLabels} pathname={`/${lang}`} />}>
-          <LiveSiteFooter lang={lang} labels={footerLabels} />
-        </Suspense>
+        {/* Drawn after hydration, outside the prerendered shell: see
+            HydratedSiteFooter for why. */}
+        <HydratedSiteFooter lang={lang} labels={footerLabels} />
       </body>
     </html>
   );

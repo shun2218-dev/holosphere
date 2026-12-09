@@ -8,7 +8,7 @@ export type TalentSummaryLabels = Dictionary['summary']['talent'];
 
 /** The kinds the summary may name: the clear ones, not Shorts or "other". */
 const NAMED: readonly DirectionGroup[] = ['music', 'game', 'chatting'];
-/** The second kind is named only from this share on (percent). */
+/** The second kind is named only from this share on (percent, as the chart shows it). */
 export const SECOND_KIND_MIN = 15;
 
 export interface TalentSummaryInput {
@@ -70,7 +70,7 @@ export function buildTalentSummary(
       }
     : null;
 
-  const [a, b] = kinds;
+  const [a, b] = kinds.kinds;
   const values = {
     ...(a
       ? { a: labels.groups[a.group as keyof typeof labels.groups], aShare: share(a.share) }
@@ -86,8 +86,12 @@ export function buildTalentSummary(
         ? labels.twoWithPartner
         : labels.two
       : partner
-        ? labels.oneWithPartner
-        : labels.one
+        ? kinds.largest
+          ? labels.oneLargestWithPartner
+          : labels.oneWithPartner
+        : kinds.largest
+          ? labels.oneLargest
+          : labels.one
     : partner
       ? labels.partner
       : null;
@@ -102,20 +106,32 @@ export function buildTalentSummary(
   return joinSummaries(locale, intro, second);
 }
 
+/** A share as the chart writes it: one decimal. */
+const shown = (share: number) => Math.round(share * 10) / 10;
+
 /**
  * The one or two kinds the sentence names, from the chart's last year: the largest of
- * 歌と踊り, ゲーム and 雑談, and the next only from {@link SECOND_KIND_MIN}%.
+ * 歌と踊り, ゲーム and 雑談, and the next only from {@link SECOND_KIND_MIN}% as shown.
+ * `largest` is whether the first is larger than every other row, Shorts and その他
+ * included, so 「いちばん」 never contradicts the chart.
  */
-export function topKinds(
-  direction: TalentDirection | null,
-): { group: DirectionGroup; share: number }[] {
-  if (!direction) return [];
-  const kinds = direction.rows
+export function topKinds(direction: TalentDirection | null): {
+  kinds: { group: DirectionGroup; share: number }[];
+  largest: boolean;
+} {
+  if (!direction) return { kinds: [], largest: false };
+  const last = (row: TalentDirection['rows'][number]) => row.shares[row.shares.length - 1] ?? 0;
+  const sorted = direction.rows
     .filter((row) => NAMED.includes(row.group))
-    .map((row) => ({ group: row.group, share: row.shares[row.shares.length - 1] ?? 0 }))
+    .map((row) => ({ group: row.group, share: last(row) }))
     .filter((kind) => kind.share > 0)
     .sort((x, y) => y.share - x.share);
-  return kinds.filter(
-    (kind, index) => index === 0 || (index === 1 && kind.share >= SECOND_KIND_MIN),
+  const kinds = sorted.filter(
+    (kind, index) => index === 0 || (index === 1 && shown(kind.share) >= SECOND_KIND_MIN),
   );
+  const first = kinds[0];
+  const largest =
+    first !== undefined &&
+    direction.rows.every((row) => row.group === first.group || last(row) < first.share);
+  return { kinds, largest };
 }

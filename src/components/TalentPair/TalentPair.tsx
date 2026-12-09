@@ -141,15 +141,6 @@ export function TalentPair(props: TalentPairProps) {
     timeZone: TIME_ZONE,
   });
 
-  const period =
-    summary.firstAt && summary.lastAt
-      ? month.format(new Date(summary.firstAt)) === month.format(new Date(summary.lastAt))
-        ? fillTemplate(labels.periodOne, { month: month.format(new Date(summary.firstAt)) })
-        : fillTemplate(labels.period, {
-            from: month.format(new Date(summary.firstAt)),
-            to: month.format(new Date(summary.lastAt)),
-          })
-      : null;
   const imported = props.importedThrough
     ? fillTemplate(labels.imported, { date: formats.day.format(new Date(props.importedThrough)) })
     : null;
@@ -161,8 +152,7 @@ export function TalentPair(props: TalentPairProps) {
   });
   // Said only when it happened: some collab here had more than one channel's video.
   const merged = summary.videos - summary.shorts > summary.total ? labels.mergedNote : null;
-  // Under their names (#445): when, how many, and their busiest year. The period
-  // moves there from the note.
+  // Under their names (#445): when, how many, and their busiest year.
   const intro = buildPairSummary(
     { first: first.name, second: second.name },
     summary,
@@ -173,9 +163,7 @@ export function TalentPair(props: TalentPairProps) {
     },
     locale,
   );
-  const note = [counted, merged, intro.length > 0 ? null : period, imported].filter(
-    (line) => line !== null,
-  );
+  const note = [counted, merged, imported].filter((line) => line !== null);
   const small = isSmallPair(summary);
 
   return (
