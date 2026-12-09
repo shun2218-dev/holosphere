@@ -16,9 +16,9 @@ import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } fr
  * Robustness (mirrors `/api/og/milestone`):
  *   - **Node default runtime.** No `export const runtime` — that segment config is
  *     rejected under Cache Components; `next/og` runs fine on Node.
- *   - **Never 500 on a font.** Japanese song titles need a CJK face, but Satori's
- *     built-in font is Latin-only. We fetch a *subsetted* Noto Sans JP (only the
- *     glyphs this card uses); any failure degrades to the built-in font.
+ *   - **No fetch for the font.** Japanese song titles need a CJK face, but Satori's
+ *     built-in font is Latin-only. The card uses the whole Noto Sans JP shipped with
+ *     the app (`src/og/fonts.ts`, #454), so any title draws without asking Google.
  *   - **Validated input** — every field is clamped/whitelisted in {@link parseSongOgParams}.
  *
  * Satori supports only flexbox + a subset of CSS; every multi-child container sets
@@ -27,9 +27,6 @@ import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } fr
 
 const FONT_FAMILY = OG_FONT_FAMILY;
 const ACCENT = '#8fe3ff'; // the site accent
-// Every static string the card renders — so the font subset always covers the chrome,
-// independent of the dynamic title/subtitle. Keep in sync with the literals below.
-const STATIC_GLYPHS = 'HoloSphere holosphere Hololive activity & analytics SONG';
 
 function VideoCard({ params }: { params: SongOgParams }) {
   const subtitle = songOgSubtitle(params);
@@ -161,8 +158,7 @@ export async function GET(request: Request): Promise<Response> {
   const params = parseSongOgParams(searchParams);
 
   try {
-    const text = `${STATIC_GLYPHS}${params.title}${songOgSubtitle(params)}`;
-    const fonts = await loadOgFonts(text);
+    const fonts = await loadOgFonts();
 
     return new ImageResponse(<VideoCard params={params} />, {
       ...SONG_OG_SIZE,

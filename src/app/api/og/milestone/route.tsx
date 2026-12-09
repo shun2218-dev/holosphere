@@ -15,11 +15,11 @@ import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } fro
  * Robustness:
  *   - **Node default runtime.** No `export const runtime` — that segment config is
  *     rejected under Cache Components (see the ingest route); `next/og` runs fine on Node.
- *   - **Never 500 on a font.** Japanese talent names need a CJK face, but Satori's
- *     built-in font is Latin-only. We fetch a *subsetted* Noto Sans JP (only the glyphs
- *     this card uses) from Google Fonts; any failure degrades to the built-in font
- *     rather than erroring. The whole handler is wrapped so a render fault returns a
- *     plain 500, never an unhandled throw.
+ *   - **No fetch for the font.** Japanese talent names need a CJK face, but Satori's
+ *     built-in font is Latin-only. The card uses the whole Noto Sans JP shipped with
+ *     the app (`src/og/fonts.ts`, #454), so nothing is asked of Google while it draws.
+ *     The whole handler is wrapped so a render fault returns a plain 500, never an
+ *     unhandled throw.
  *   - **Validated input** — every field is clamped/whitelisted in {@link parseMilestoneOgParams}.
  *
  * Satori supports only flexbox + a subset of CSS (no `grid`); every container that holds
@@ -27,10 +27,6 @@ import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } fro
  */
 
 const FONT_FAMILY = OG_FONT_FAMILY;
-// Every static string the card renders — so the font subset always covers the chrome
-// (wordmark, tagline, host, both pill tags), independent of the dynamic text. Keep in
-// sync with the literals in `MilestoneCard` and the tags in `params.ts`.
-const STATIC_GLYPHS = 'HoloSphere holosphere Hololive activity & analytics MILESTONE TOP STREAM';
 
 function MilestoneCard({ params }: { params: MilestoneOgParams }) {
   const { name, label, value, accent, tag } = params;
@@ -170,9 +166,7 @@ export async function GET(request: Request): Promise<Response> {
   const params = parseMilestoneOgParams(searchParams);
 
   try {
-    // Subset only the glyphs this specific card needs → a tiny font payload.
-    const text = `${STATIC_GLYPHS}${params.name}${params.label}${params.value ?? ''}${params.tag}`;
-    const fonts = await loadOgFonts(text);
+    const fonts = await loadOgFonts();
 
     return new ImageResponse(<MilestoneCard params={params} />, {
       ...MILESTONE_OG_SIZE,

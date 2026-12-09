@@ -9,6 +9,11 @@
 //   src/app/icon.svg               both drawings in one SVG: a media query in it picks
 //                                  the 16px one when shown at 24px or smaller (a tab)
 //   src/app/apple-icon.png         180px, full bleed (iOS rounds the corners)
+// and, for the web manifest (src/app/manifest.ts, #454), into public/:
+//   public/icon-192.png            icon-512.svg at 192px, rounded like icon.svg
+//   public/icon-512.png            icon-512.svg at 512px
+//   public/icon-maskable-512.png   512px, full bleed, the mark inside the safe zone
+//                                  (the middle 80% circle) that every mask keeps
 //
 // The 16px and 32px favicons are drawn on the pixel grid, not scaled down from the
 // mark, so each size is rendered at 1:1. Uses Playwright's Chromium (a dev
@@ -23,13 +28,17 @@ import { chromium } from '@playwright/test';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const icons = join(root, 'src/brand/icons');
 const app = join(root, 'src/app');
+const publicDir = join(root, 'public');
 
-/** Render one SVG to a PNG at exactly `size` × `size` CSS pixels, scale 1. */
+/**
+ * Render one SVG to a PNG at exactly `size` × `size` CSS pixels, scale 1. The SVG
+ * is drawn at `size`, so a large drawing can be rendered smaller.
+ */
 async function rasterize(page, file, size) {
   const svg = await readFile(join(icons, file), 'utf8');
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
-    `<!doctype html><html><body style="margin:0;background:transparent">${svg}</body></html>`,
+    `<!doctype html><html><head><style>svg{display:block;width:${size}px;height:${size}px}</style></head><body style="margin:0;background:transparent">${svg}</body></html>`,
   );
   return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
 }
@@ -75,6 +84,14 @@ try {
   await copyFile(join(icons, 'icon.svg'), join(app, 'icon.svg'));
   await writeFile(join(app, 'apple-icon.png'), apple);
   console.log('Wrote favicon.ico, icon.svg and apple-icon.png');
+
+  await writeFile(join(publicDir, 'icon-192.png'), await rasterize(page, 'icon-512.svg', 192));
+  await writeFile(join(publicDir, 'icon-512.png'), await rasterize(page, 'icon-512.svg', 512));
+  await writeFile(
+    join(publicDir, 'icon-maskable-512.png'),
+    await rasterize(page, 'icon-maskable-512.svg', 512),
+  );
+  console.log('Wrote public/icon-192.png, icon-512.png and icon-maskable-512.png');
 } finally {
   await browser.close();
 }
