@@ -87,7 +87,7 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
 
       <div
         role="img"
-        aria-label={fillTemplate(labels.chartAria, {
+        aria-label={fillTemplate(points.length === 1 ? labels.chartAriaOne : labels.chartAria, {
           count: points.length,
           start: startDay,
           end: endDay,

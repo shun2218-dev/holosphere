@@ -40,6 +40,32 @@ export const Default: Story = {
   args: { graph },
 };
 
+/**
+ * Boundary (#362): a talent with one collaborator and one collab. Each dot's spoken
+ * name says "1 collaborator across 1 collab", never "1 collaborators" or "1 collabs".
+ */
+export const OneCollabInEnglish: Story = {
+  args: {
+    graph: {
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.id === 'pekora' ? { ...node, degree: 1, sessionCount: 1 } : node,
+      ),
+    },
+    labels: en.collaborationGraph,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('graph-node-pekora')).toHaveAttribute(
+      'aria-label',
+      'Usada Pekora — 1 collaborator across 1 collab',
+    );
+    for (const node of canvas.getAllByRole('button')) {
+      await expect(node.getAttribute('aria-label') ?? '').not.toMatch(/\b1 collab(orator)?s\b/);
+    }
+  },
+};
+
 export const EmptyDataset: Story = {
   args: { graph: buildCollaborationGraph([], []) },
 };
