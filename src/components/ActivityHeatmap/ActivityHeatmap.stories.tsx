@@ -45,9 +45,13 @@ const expectHoursOverColumns = async (canvasElement: HTMLElement, hours: HTMLEle
   for (const label of labels) {
     const hour = Number(label.style.gridColumnStart) - 1;
     const square = canvas.getAllByTestId(`heatmap-cell-0-${hour}`)[0].getBoundingClientRect();
-    const box = label.getBoundingClientRect();
-    await expect(Math.abs(box.left - square.left)).toBeLessThan(1);
-    await expect(box.right).toBeLessThanOrEqual(totals.left);
+    // The text itself, not the grid item: the item ends at its column's edge even when
+    // its unwrapped text runs on past it.
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    await expect(Math.abs(text.left - square.left)).toBeLessThan(1);
+    await expect(text.right).toBeLessThanOrEqual(totals.left);
   }
 };
 
@@ -91,7 +95,15 @@ export const Populated: Story = {
 
 /** Edge: the narrowest PC width (768): the labels still sit over their columns, and 「23時」 stays clear of the totals. */
 export const Tablet: Story = {
-  globals: { viewport: { value: 'tablet' } },
+  // The preset 'tablet' is 834px wide; the PC layout starts at 768px (md).
+  parameters: {
+    viewport: {
+      options: {
+        pcNarrowest: { name: 'PC, narrowest', styles: { width: '768px', height: '1024px' } },
+      },
+    },
+  },
+  globals: { viewport: { value: 'pcNarrowest', isRotated: false } },
   play: async ({ canvasElement }) => {
     await expectHoursOverColumns(
       canvasElement,
