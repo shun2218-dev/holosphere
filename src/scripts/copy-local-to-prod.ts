@@ -55,6 +55,7 @@ import {
 } from '@/db/schema';
 
 import { describe, urlFromEnvFile } from './_db-env';
+import { METRICS_SWEEPS_KEY } from './_sweep-log';
 
 const HELP = `Copy the local database's ingested data into production (UPSERT, re-runnable).
 
@@ -170,7 +171,7 @@ async function main(): Promise<void> {
       failureRows,
       historyRowsAll,
       milestoneRowsAll,
-      snapshotRows,
+      snapshotRowsAll,
     ] = await Promise.all([
       source.select().from(talents),
       source.select().from(streams),
@@ -198,6 +199,9 @@ async function main(): Promise<void> {
     // ON DELETE SET NULL) stream link. analytics_snapshots needs no such filter — it
     // keys on nothing.
     const historyRows = historyRowsAll.filter((row) => copiedStreamIds.has(row.videoId));
+    // The metrics sweep's run log (#412) records the runs against *this* database. The local
+    // one would overwrite production's record of which days its sweep measured.
+    const snapshotRows = snapshotRowsAll.filter((row) => row.key !== METRICS_SWEEPS_KEY);
     const milestoneRows = milestoneRowsAll.map((row) =>
       row.streamId !== null && !copiedStreamIds.has(row.streamId)
         ? { ...row, streamId: null }
