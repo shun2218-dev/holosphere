@@ -5,12 +5,16 @@ import { CollabEgo, type CollabEgoProps } from '@/components/CollabEgo/CollabEgo
 import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
 import { CollabShare } from '@/components/CollabShare/CollabShare';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { getBranchMatrix, getDataset } from '@/db/queries';
+import {
+  getBranchMatrix,
+  getCollabEgo,
+  getCollaborationGraph,
+  getCollabShare,
+  getTalents,
+} from '@/db/queries';
 import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
-import { buildCollabShare } from '@/domain/collab/collab-share';
+import type { CollabEgoData } from '@/domain/collab/collab-snapshot';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
-import { buildCollaborationGraph } from '@/domain/graph-build';
-import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
@@ -50,8 +54,11 @@ export interface CollabViewProps {
  * Lived at `/orbit` until the OOUI restructure; `/orbit` now 308s to
  * `/talents?view=collab` (`docs/OOUI_MODEL.md` §3.1).
  *
- * Every number comes from the cached `getDataset()` read and the nightly
- * `branch_matrix` snapshot — nothing is fetched from YouTube. Client components
+ * Every number comes from the nightly analytics job's snapshots: the graph, the collab
+ * share and the chosen talent's partners (#490, `domain/collab/collab-snapshot.ts`), and
+ * `branch_matrix`. Before the job has written them for today's roster, the reads build
+ * the same numbers from the whole dataset instead (`src/db/queries.ts`). Nothing is
+ * fetched from YouTube. Client components
  * receive small aggregates only, never the stream rows: props to a client component
  * are serialized into the page, and at ~70k streams the raw rows once made it ~26MB.
  */
@@ -65,19 +72,23 @@ export async function CollabView({
   const dict = await getDictionary(locale);
   const t = dict.collabView;
 
-  const [{ talents: roster, streams }, branchMatrix] = await Promise.all([
-    getDataset(),
+  const [roster, branchMatrix, share] = await Promise.all([
+    getTalents(),
     getBranchMatrix(),
+    getCollabShare(),
   ]);
-  // Display names for this locale, resolved per request outside the cached read, so
-  // they flow through the builders below (as on the talent page).
+  // Display names for this locale (the cached aggregates below localize the same way).
   const talents = localizeTalentNames(roster, locale);
   const byId = new Map(talents.map((talent) => [talent.id, talent]));
   const selectedId = parseEgoTalent(talentParam, new Set(byId.keys()));
   const selected = selectedId ? byId.get(selectedId) : undefined;
   const fromId = parseEgoTalent(fromParam, new Set(byId.keys()));
   const from = fromId && fromId !== selectedId ? byId.get(fromId) : undefined;
-  const share = buildCollabShare(streams);
+  // Only the one the page shows: the chosen talent's partners, or the whole roster's graph.
+  // The two cached reads refresh apart, so for a moment after a talent joins, their
+  // entry may not know them yet: show the whole graph then, not an empty space.
+  const ego = selected ? await getCollabEgo(selected.id, locale) : null;
+  const graph = ego ? null : await getCollaborationGraph(locale);
 
   const pickerTalents: PickerTalent[] = roster.map((talent) => ({
     id: talent.id,
@@ -115,14 +126,14 @@ export async function CollabView({
           locale={locale}
         />
 
-        {selected ? (
+        {selected && ego ? (
           <CollabEgo
             className="mt-9 lg:mt-16"
             locale={locale}
             labels={t.ego}
-            {...egoProps(selected, talents, streams, locale, from)}
+            {...egoProps(selected, ego, locale, from)}
           />
-        ) : (
+        ) : graph ? (
           <section
             className="mt-9 lg:mt-16"
             aria-labelledby="collab-whole-map"
@@ -133,13 +144,13 @@ export async function CollabView({
             </h2>
             <p className="text-[17px] md:text-xl">{t.wholeMapPrompt}</p>
             <CollabBranchGraph
-              graph={buildCollaborationGraph(talents, streams)}
+              graph={graph}
               labels={dict.collaborationGraph}
               lang={locale}
               className="mx-auto mt-6 w-full max-w-3xl text-white"
             />
           </section>
-        )}
+        ) : null}
       </CollabBranchProvider>
 
       {/* What a count is (#426), and that who was on a stream is read from its text:
@@ -178,22 +189,19 @@ export async function CollabView({
 }
 
 /**
- * The chosen talent and their partners, from the talent page's own builder: the
- * partners are its `collaborators`, so the counts and the order are the ones their
- * page shows (and the whole-roster graph's edges — `ego-map.test.ts`). With `from`,
- * the two's count from the same list (all of it, not only the map's eight), so it is
- * the pair page's number too.
+ * The chosen talent and their partners (`getCollabEgo`): the talent page's own builder
+ * and its `collaborators`, so the counts and the order are worked out the same way as on
+ * their page (and the whole-roster graph's edges — `ego-map.test.ts`). They are as of the
+ * last nightly analytics run (#490, like `branch_matrix`), so for a few hours after new
+ * videos come in, their page can be ahead. With `from`, the two's count from the same
+ * list (all of it, not only the map's eight), worked out as on the pair page.
  */
 function egoProps(
   talent: Talent,
-  talents: readonly Talent[],
-  streams: Parameters<typeof buildTalentProfile>[2],
+  profile: CollabEgoData,
   locale: Locale,
   from: Talent | undefined,
 ): Pick<CollabEgoProps, 'centre' | 'map' | 'from'> {
-  const profile = buildTalentProfile(talent, talents, streams, {
-    collaboratorsLimit: Number.POSITIVE_INFINITY,
-  });
   const collaborators = profile.collaborators.slice(0, EGO_PARTNER_LIMIT);
   const map = buildEgoMap(collaborators);
   const byId = new Map(collaborators.map((c) => [c.talentId, c]));

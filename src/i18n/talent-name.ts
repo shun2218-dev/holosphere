@@ -7,8 +7,11 @@
  * on the server, before those builders run — see `localizeTalentNames`. The domain
  * layer stays locale-agnostic and no client component has to know about locales.
  *
- * This runs per request in the page (outside any `use cache` scope), so the
- * locale never enters a cache key and the cached dataset read stays shared.
+ * Pages mostly run it per request (outside any `use cache` scope), so the cached
+ * dataset read stays shared across locales. A cached read whose result holds names
+ * runs it inside instead and takes the locale as an argument, so the locale is in
+ * its key (`getTalentPageData`, the collab view's `getCollaborationGraph` and
+ * `getCollabEgo`).
  */
 import type { Talent } from '@/domain/types';
 import { fillTemplate } from '@/utils/template';
