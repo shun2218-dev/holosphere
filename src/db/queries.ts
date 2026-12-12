@@ -216,7 +216,12 @@ export async function getCollabSuggestions(): Promise<CollabSuggestion[]> {
   if (fromSnapshot) return fromSnapshot;
 
   const { streams: streamList } = await getDataset();
-  const end = suggestionWindowEnd(latestStreamStart(streamList), new Date());
+  // A row for another roster (someone joined since the job) still says where the job's
+  // window ended: keep that end, the same night as the share's 「取り込み済み」 date, so a
+  // collab after it can't put someone on the page.
+  const end = snapshot
+    ? new Date(snapshot.windowEnd)
+    : suggestionWindowEnd(latestStreamStart(streamList), new Date());
   return rankCollabSuggestions(buildCollabActivity(roster, streamList, end));
 }
 

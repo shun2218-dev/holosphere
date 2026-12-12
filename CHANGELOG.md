@@ -11,6 +11,31 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-13
+
+### Added
+
+- **Pages show that a click registered** (#490, #493). After 100 ms a thin bar runs along
+  the top of the page in the accent colour (the talent's colour on talent pages), and the
+  pressed tab, branch chip or picker アバター shows a small spinner while the main content
+  dims. The bar ends when a different page commits, so redirects, back/forward and
+  equivalent URLs (`?q=a+b` vs `?q=a%20b`) all clear it; with reduced motion it stays still.
+
+### Changed
+
+- **The collab view starts with nobody in the middle** (#491, #494). Instead of the
+  whole-roster graph, the view shows the same rings as a chosen talent's map with an empty
+  dashed centre 「誰を中心にしますか」 and up to 8 people who collaborated most in the last
+  30 days, placed in roster order with no counts (no ranking, OOUI_MODEL §6.1). The 30
+  days end at the latest ingested stream, and scheduled streams are left out. The picker
+  sits beside the map on PC and below it on phones; 「全員の図で見る」 became 「選び直す」.
+  `CollaborationGraph`, `CollabBranch` and `layout.ts` are gone.
+- **The collab view reads nightly snapshots** (#490, #492). `refresh-analytics.ts` writes
+  `collab_share`, `collab_egos` and `collab_suggestions` to `analytics_snapshots` in one
+  transaction; the page falls back to building them from all streams when a row is
+  missing, from an older version, malformed or the roster changed. No migration. The page
+  stays slow until the first nightly analytics run after this release.
+
 ## [1.28.0] - 2026-12-12
 
 ### Added

@@ -310,7 +310,12 @@ export const parseCollabSharePayload = (payload: unknown) =>
   current<CollabSharePayload>(
     payload,
     'collab_share',
-    (p) => isRecord(p.share) && Array.isArray(p.share.years),
+    // `latest` becomes the page's 「取り込み済み」 date: an unreadable one would throw there.
+    (p) =>
+      isRecord(p.share) &&
+      Array.isArray(p.share.years) &&
+      (p.share.latest === null ||
+        (typeof p.share.latest === 'string' && !Number.isNaN(Date.parse(p.share.latest)))),
   );
 export const parseCollabEgosPayload = (payload: unknown) =>
   current<CollabEgosPayload>(

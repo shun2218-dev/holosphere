@@ -317,6 +317,31 @@ describe('the collab view reads (#490)', () => {
     expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the job's window end when it builds for a new roster", async () => {
+    // The share snapshot (and its 「取り込み済み」 date) is still last night's: a collab
+    // after that night must not decide who is suggested.
+    const snapshots = jobSnapshots();
+    const jobEnd = new Date(NOW.getTime() - 20 * 24 * 60 * 60 * 1000);
+    const suggestionsRow = snapshots.collab_suggestions as Record<string, unknown>;
+    snapshots.collab_suggestions = { ...suggestionsRow, windowEnd: jobEnd.toISOString() };
+    const withNewcomer = [...talentRows, { ...talentRows[0], id: 'newcomer', name: 'Newcomer' }];
+    serve(snapshots);
+    dbMock.talentsFindMany.mockResolvedValue(withNewcomer);
+    const { talents: roster, streams } = await getDataset();
+    vi.clearAllMocks();
+    serve(snapshots);
+    dbMock.talentsFindMany.mockResolvedValue(withNewcomer);
+
+    const suggestions = await getCollabSuggestions();
+
+    const atJobEnd = rankCollabSuggestions(buildCollabActivity(roster, streams, jobEnd));
+    const atNewest = rankCollabSuggestions(
+      buildCollabActivity(roster, streams, suggestionWindowEnd(latestStreamStart(streams), NOW)),
+    );
+    expect(atJobEnd).not.toEqual(atNewest);
+    expect(roundTrip(suggestions)).toEqual(atJobEnd);
+  });
+
   it('keeps the suggestions the job counted days ago: they are as of its newest stream', async () => {
     // No age cutoff: the window ends at the data the job saw, like the 「取り込み済み」 note.
     serve(jobSnapshots(new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000)));
