@@ -12,6 +12,7 @@ import {
   COLLAB_SNAPSHOT_VERSION,
   type CollabSnapshots,
   createCollabSnapshotAccumulator,
+  egoFromProfile,
   egoFromSnapshot,
   finalizeCollabSnapshot,
   graphFromSnapshot,
@@ -186,5 +187,64 @@ describe('when the page does not use a snapshot', () => {
   it('has no partners for an id it does not know', () => {
     const egos = parseCollabEgosPayload(snapshot.egos);
     expect(egos && egoFromSnapshot(egos, 'nobody', talents)).toBeNull();
+  });
+
+  it('ignores a damaged row of the current version, so the page builds it instead', () => {
+    const v = { version: COLLAB_SNAPSHOT_VERSION };
+    expect(parseCollabGraphPayload({ ...v, metric: 'collab_graph', nodes: [] })).toBeNull();
+    expect(
+      parseCollabGraphPayload({ ...v, metric: 'collab_graph', nodes: {}, edges: [] }),
+    ).toBeNull();
+    expect(parseCollabSharePayload({ ...v, metric: 'collab_share', share: null })).toBeNull();
+    expect(
+      parseCollabSharePayload({ ...v, metric: 'collab_share', share: { years: 3 } }),
+    ).toBeNull();
+    expect(parseCollabEgosPayload({ ...v, metric: 'collab_egos', talents: [] })).toBeNull();
+    expect(
+      parseCollabEgosPayload({
+        ...v,
+        metric: 'collab_egos',
+        talents: { pekora: { hostedStreamCount: 1, guestAppearanceCount: 0, partners: [] } },
+      }),
+    ).toBeNull();
+    expect(parseCollabGraphPayload(snapshot.graph)).not.toBeNull();
+    expect(parseCollabSharePayload(snapshot.share)).not.toBeNull();
+    expect(parseCollabEgosPayload(snapshot.egos)).not.toBeNull();
+  });
+});
+
+describe('two partners with the same sessions and the same name', () => {
+  // Two talents shown under one name: only their ids tell them apart.
+  const twins = roster.slice(0, 3).map((talent, index) => ({
+    ...talent,
+    name: index === 0 ? talent.name : 'Same Name',
+  }));
+  const [centre, one, two] = twins;
+  const stream = (id: string, partner: string, hour: number): Stream => ({
+    id,
+    title: id,
+    hostId: centre.id,
+    startedAt: new Date(Date.UTC(2024, 0, 1, hour)).toISOString(),
+    durationMin: 60,
+    kind: 'collab',
+    participantIds: [centre.id, partner],
+    tags: ['game'],
+  });
+  // `two` first, so the insertion order is the opposite of the id order.
+  const [first, second] = [one.id, two.id].sort();
+  const streams = [stream('a', second, 1), stream('b', first, 5)];
+
+  it('come in id order on both paths', () => {
+    const live = egoFromProfile(
+      buildTalentProfile(centre, twins, streams, { collaboratorsLimit: Number.POSITIVE_INFINITY }),
+    );
+    const acc = createCollabSnapshotAccumulator();
+    for (const s of streams) accumulateCollabSnapshot(acc, s);
+    const stored = JSON.parse(JSON.stringify(finalizeCollabSnapshot(acc, twins).egos));
+    const egos = parseCollabEgosPayload(stored);
+    const fromSnapshot = egos && egoFromSnapshot(egos, centre.id, twins);
+
+    expect(live.collaborators.map((c) => c.talentId)).toEqual([first, second]);
+    expect(fromSnapshot?.collaborators.map((c) => c.talentId)).toEqual([first, second]);
   });
 });

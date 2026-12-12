@@ -103,6 +103,19 @@ export interface CollabEgoData {
   hostedStreamCount: number;
 }
 
+/**
+ * The map's order: most sessions first, then the name (`buildTalentProfile`'s), then the
+ * id, so two partners with the same count and the same name always come in one order,
+ * whichever path built them (the stored partners have no order of their own).
+ */
+function byMapOrder(a: CollabEgoPartner, b: CollabEgoPartner): number {
+  return (
+    b.sessions - a.sessions ||
+    a.name.localeCompare(b.name) ||
+    (a.talentId < b.talentId ? -1 : a.talentId > b.talentId ? 1 : 0)
+  );
+}
+
 /** The map's fields of a profile's partners and counts: what the live path returns. */
 export function egoFromProfile(profile: {
   collaborators: readonly Collaborator[];
@@ -110,12 +123,9 @@ export function egoFromProfile(profile: {
   hostedStreamCount: number;
 }): CollabEgoData {
   return {
-    collaborators: profile.collaborators.map(({ talentId, name, color, sessions }) => ({
-      talentId,
-      name,
-      color,
-      sessions,
-    })),
+    collaborators: profile.collaborators
+      .map(({ talentId, name, color, sessions }) => ({ talentId, name, color, sessions }))
+      .sort(byMapOrder),
     guestAppearanceCount: profile.guestAppearanceCount,
     hostedStreamCount: profile.hostedStreamCount,
   };
@@ -253,19 +263,47 @@ export function finalizeCollabSnapshot(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The payload when it is this version's `metric`, else null (absent, older, or not ours). */
-function current<T>(payload: unknown, metric: string): T | null {
+/**
+ * The payload when it is this version's `metric` and has the expected shape, else null
+ * (absent, older, not ours, or damaged), so the page builds from the whole dataset
+ * instead of failing. The check is light: the containers, not every count.
+ */
+function current<T>(
+  payload: unknown,
+  metric: string,
+  shape: (payload: Record<string, unknown>) => boolean,
+): T | null {
   if (!isRecord(payload)) return null;
   if (payload.metric !== metric || payload.version !== COLLAB_SNAPSHOT_VERSION) return null;
-  return payload as T;
+  return shape(payload) ? (payload as T) : null;
 }
 
 export const parseCollabGraphPayload = (payload: unknown) =>
-  current<CollabGraphPayload>(payload, 'collab_graph');
+  current<CollabGraphPayload>(
+    payload,
+    'collab_graph',
+    (p) => Array.isArray(p.nodes) && Array.isArray(p.edges),
+  );
 export const parseCollabSharePayload = (payload: unknown) =>
-  current<CollabSharePayload>(payload, 'collab_share');
+  current<CollabSharePayload>(
+    payload,
+    'collab_share',
+    (p) => isRecord(p.share) && Array.isArray(p.share.years),
+  );
 export const parseCollabEgosPayload = (payload: unknown) =>
-  current<CollabEgosPayload>(payload, 'collab_egos');
+  current<CollabEgosPayload>(
+    payload,
+    'collab_egos',
+    (p) =>
+      isRecord(p.talents) &&
+      Object.values(p.talents).every(
+        (ego) =>
+          isRecord(ego) &&
+          typeof ego.hostedStreamCount === 'number' &&
+          typeof ego.guestAppearanceCount === 'number' &&
+          isRecord(ego.partners),
+      ),
+  );
 
 function sameIds(ids: readonly string[], talents: readonly Talent[]): boolean {
   if (ids.length !== talents.length) return false;
@@ -305,7 +343,7 @@ export function graphFromSnapshot(
 /**
  * One talent's partners and counts, as `buildTalentProfile` gives them for these
  * (localized) talents ({@link egoFromProfile}): names and colours from the roster, and
- * its order (most sessions first, then the name). Null when the snapshot was built for
+ * the map's order ({@link byMapOrder}). Null when the snapshot was built for
  * another roster or doesn't know the talent.
  */
 export function egoFromSnapshot(
@@ -327,7 +365,7 @@ export function egoFromSnapshot(
         sessions,
       };
     })
-    .sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
+    .sort(byMapOrder);
   return {
     collaborators,
     guestAppearanceCount: counts.guestAppearanceCount,

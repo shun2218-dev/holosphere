@@ -1545,10 +1545,6 @@ async function main(): Promise<void> {
       { key: COMEBACKS_KEY, payload: comebacks },
       { key: PREDICTIONS_KEY, payload: predictions },
       { key: MUSIC_RANKINGS_KEY, payload: musicRankings },
-      // The collab view (#490). Read only by it, never by the dashboards.
-      { key: COLLAB_GRAPH_KEY, payload: { ...collabSnapshots.graph } },
-      { key: COLLAB_SHARE_KEY, payload: { ...collabSnapshots.share } },
-      { key: COLLAB_EGOS_KEY, payload: { ...collabSnapshots.egos } },
     ];
     for (const snapshot of snapshots) {
       try {
@@ -1564,6 +1560,34 @@ async function main(): Promise<void> {
         counts.dbFailed += 1;
         console.warn(`! snapshot upsert failed for key ${snapshot.key} — ${message(error)}`);
       }
+    }
+
+    // The collab view's three rows (#490), read only by it. In one transaction, so the page
+    // never reads tonight's graph beside last night's partners: all three land, or none
+    // do and it keeps last night's (or builds from the whole dataset).
+    const collabRows = [
+      { key: COLLAB_GRAPH_KEY, payload: { ...collabSnapshots.graph } },
+      { key: COLLAB_SHARE_KEY, payload: { ...collabSnapshots.share } },
+      { key: COLLAB_EGOS_KEY, payload: { ...collabSnapshots.egos } },
+    ];
+    try {
+      await db.transaction(async (tx) => {
+        for (const row of collabRows) {
+          await tx
+            .insert(analyticsSnapshots)
+            .values(row)
+            .onConflictDoUpdate({
+              target: analyticsSnapshots.key,
+              set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
+            });
+        }
+      });
+      counts.snapshotsWritten += collabRows.length;
+    } catch (error) {
+      counts.dbFailed += 1;
+      console.warn(
+        `! collab snapshot upsert failed (all three kept as before) — ${message(error)}`,
+      );
     }
   } finally {
     await pool.end();
