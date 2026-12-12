@@ -99,6 +99,19 @@ test.describe('Feedback while a page loads', () => {
     await expect(page.getByTestId('nav-progress')).toHaveAttribute('data-state', 'idle');
   });
 
+  test('the page shown with its query written another way starts nothing', async ({ page }) => {
+    // The 「すべて」 chip links to `?q=a+b`: the same page as `?q=a%20b`.
+    await page.goto('/ja/talents?q=a%20b');
+    await hydrated(page);
+    const all = page.getByTestId('talent-branch-all');
+    await expect(all).toHaveAttribute('href', '/ja/talents?q=a+b');
+    await slowRsc(page);
+    await all.click();
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId('nav-progress')).toHaveAttribute('data-state', 'idle');
+    await expect(page.locator('html')).not.toHaveAttribute('data-nav-pending');
+  });
+
   test('without JavaScript, nothing shows', async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();

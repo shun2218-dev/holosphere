@@ -107,34 +107,56 @@ export function createNavProgress({
   };
 }
 
-/** The page a URL shows: the path and the query, without the `#hash`. */
-export const routeKey = (url: { pathname: string; search: string }) =>
-  `${url.pathname}${url.search}`;
+/**
+ * The page a URL shows, written one way: the origin, the path and the query, without
+ * the `#hash`. The query is decoded and sorted, so `?q=a%20b` and `?q=a+b`, or `?a=1&b=2`
+ * and `?b=2&a=1`, are the same page (#490). Relative URLs resolve against `base`.
+ */
+export function canonicalRoute(url: string, base?: string): string {
+  const parsed = new URL(url, base);
+  const query = new URLSearchParams(parsed.search);
+  query.sort();
+  const search = query.toString();
+  return `${parsed.origin}${parsed.pathname}${search ? `?${search}` : ''}`;
+}
 
 /**
  * Whether a navigation to `target` would show another page than `current`. A link to
- * a `#section` of the page shown, or to the page itself, never commits a new route,
- * so it must not start the bar.
+ * a `#section` of the page shown, or to the page itself (however its query is
+ * written), never commits a new route, so it must not start the bar.
  */
 export function isAnotherPage(target: string, current: string): boolean {
-  const base = new URL(current);
-  const next = new URL(target, base);
-  return next.origin === base.origin ? routeKey(next) !== routeKey(base) : true;
+  return canonicalRoute(target, current) !== canonicalRoute(current);
 }
 
 /** The one the site uses: Next's instrumentation hook starts it, the layout finishes it. */
 export const navProgress = createNavProgress();
 
 /**
- * The address of the page last committed. Next writes the new address to the history
- * as the route commits, so it is read then, not when a navigation starts (a
+ * The page last committed, from `canonicalRoute`. Next writes the new address to the
+ * history as the route commits, so it is read then, not when a navigation starts (a
  * back/forward navigation has already changed the address by that time).
  */
-let committedUrl: string | null = null;
+let committedRoute: string | null = null;
 
-/** The layout calls this after each route commits. */
+/**
+ * The page the navigation going on started from, or null when none is. A report of
+ * that page is not the navigation's commit: the layout's signal can hydrate after a
+ * click and before the new page arrives, and then reports the page still shown.
+ *
+ * The commit is "any other page", not "the target": a redirect (`/orbit` →
+ * `/talents?view=collab`) commits another address than the one asked for. Back and
+ * forward are the same: Next passes the address the window already shows, which is
+ * the target, and the page they leave is the one they started from.
+ */
+let pendingFrom: string | null = null;
+
+/** The layout calls this after each route commits, and once when it hydrates. */
 export function routeCommitted(url: string) {
-  committedUrl = url;
+  const route = canonicalRoute(url);
+  committedRoute = route;
+  if (pendingFrom === null || route === pendingFrom) return;
+  pendingFrom = null;
   navProgress.finish();
 }
 
@@ -145,7 +167,12 @@ export function routeCommitted(url: string) {
  */
 export function onRouterTransitionStart(url: string) {
   if (typeof window === 'undefined') return;
-  const current = committedUrl ?? window.location.href;
-  if (isAnotherPage(url, current)) navProgress.start();
-  else navProgress.finish();
+  const current = committedRoute ?? canonicalRoute(window.location.href);
+  if (isAnotherPage(url, current)) {
+    pendingFrom = current;
+    navProgress.start();
+  } else {
+    pendingFrom = null;
+    navProgress.finish();
+  }
 }

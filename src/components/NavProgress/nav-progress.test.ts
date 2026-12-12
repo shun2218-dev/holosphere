@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  canonicalRoute,
   createNavProgress,
   FADE_MS,
   GIVE_UP_MS,
@@ -103,6 +104,32 @@ describe('createNavProgress', () => {
   });
 });
 
+describe('canonicalRoute', () => {
+  it('writes the same page one way', () => {
+    const base = 'https://example.com/ja/talents';
+    expect(canonicalRoute('/ja/talents?q=a%20b', base)).toBe(
+      canonicalRoute('/ja/talents?q=a+b', base),
+    );
+    expect(canonicalRoute('/ja/talents?a=1&b=2', base)).toBe(
+      canonicalRoute('/ja/talents?b=2&a=1', base),
+    );
+    expect(canonicalRoute('/ja/talents?q=%E3%81%82', base)).toBe(
+      canonicalRoute('/ja/talents?q=あ', base),
+    );
+    expect(canonicalRoute('/ja/talents?#top', base)).toBe('https://example.com/ja/talents');
+  });
+
+  it('keeps pages with other values apart', () => {
+    const base = 'https://example.com/';
+    expect(canonicalRoute('/ja/talents?q=a', base)).not.toBe(
+      canonicalRoute('/ja/talents?q=b', base),
+    );
+    expect(canonicalRoute('/ja/talents?q=a+b', base)).not.toBe(
+      canonicalRoute('/ja/talents?q=a%2Bb', base),
+    );
+  });
+});
+
 describe('isAnotherPage', () => {
   const here = 'https://example.com/ja/talents?view=roster#top';
 
@@ -147,6 +174,52 @@ describe('onRouterTransitionStart', () => {
     onRouterTransitionStart('/ja/talents?view=collab');
     vi.advanceTimersByTime(SHOW_AFTER_MS);
     onRouterTransitionStart('/ja/talents');
+    expect(navProgress.getPhase()).toBe('finishing');
+  });
+
+  it('does not start it for the page shown with its query written another way (#490)', () => {
+    // On /ja/talents?q=a%20b, the active 「すべて」 chip links to ?q=a+b.
+    routeCommitted('http://localhost:3000/ja/talents?q=a%20b');
+    onRouterTransitionStart('/ja/talents?q=a+b');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    expect(navProgress.getPhase()).toBe('idle');
+  });
+
+  it('ends it when the commit writes the query another way than the link', () => {
+    routeCommitted('http://localhost:3000/ja/talents');
+    onRouterTransitionStart('/ja/talents?q=a%20b&branch=jp');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    routeCommitted('http://localhost:3000/ja/talents?branch=jp&q=a+b');
+    expect(navProgress.getPhase()).toBe('finishing');
+  });
+
+  it('keeps it when the signal hydrates mid-navigation and reports the page still shown', () => {
+    routeCommitted('http://localhost:3000/ja/talents');
+    onRouterTransitionStart('/ja/talents?view=collab');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    // The signal's first effect, before the new page arrived.
+    routeCommitted('http://localhost:3000/ja/talents');
+    expect(navProgress.getPhase()).toBe('shown');
+
+    routeCommitted('http://localhost:3000/ja/talents?view=collab');
+    expect(navProgress.getPhase()).toBe('finishing');
+  });
+
+  it('ends it on a redirect, which commits another address than the one asked for', () => {
+    routeCommitted('http://localhost:3000/ja/talents');
+    onRouterTransitionStart('/ja/orbit');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    routeCommitted('http://localhost:3000/ja/talents?view=collab');
+    expect(navProgress.getPhase()).toBe('finishing');
+  });
+
+  it('ends back/forward when the page it goes to commits, not on a report of the page it left', () => {
+    routeCommitted('http://localhost:3000/ja/talents?view=collab');
+    onRouterTransitionStart('http://localhost:3000/ja/talents');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    routeCommitted('http://localhost:3000/ja/talents?view=collab');
+    expect(navProgress.getPhase()).toBe('shown');
+    routeCommitted('http://localhost:3000/ja/talents');
     expect(navProgress.getPhase()).toBe('finishing');
   });
 
