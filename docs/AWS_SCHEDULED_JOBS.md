@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: both stacks were created on 2026-12-01 with every schedule off. Metrics has run on AWS since 2026-12-02 01:23 JST, and analytics since 13:24 JST that day; the other three schedules are off. #322 has the current state · Audience: the operator · Last updated: 2026-12-02_
+_Status: both stacks were created on 2026-12-01 with every schedule off. Metrics has run on AWS since 2026-12-02 01:23 JST, analytics since 13:24 JST that day, and incremental ingest since 2026-12-04 (every 2 hours); catch-up's and normalize tags' schedules are off. #322 has the current state · Audience: the operator · Last updated: 2026-12-12_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:
@@ -27,11 +27,12 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 >   AWS. Keep that workflow off until #314 is settled. The AWS catch-up job doesn't include
 >   this check, but incremental ingest has its own alarm on AWS.
 >
-> **Where each job runs (2026-12-02):** metrics and analytics have moved to AWS, and
-> their GitHub workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled.
-> Metrics' first scheduled AWS run (00:00 UTC) succeeded. Incremental ingest, catch-up
-> and normalize tags are disabled on GitHub, and their AWS schedules are `DISABLED`.
-> Ingest still waits for the conditions above.
+> **Where each job runs (2026-12-04):** metrics, analytics and incremental ingest have
+> moved to AWS, and their GitHub workflows (`refresh-metrics.yml`, `refresh-analytics.yml`,
+> `incremental-ingest.yml`) are disabled. Ingest's AWS schedule (`cron(0 0/2 * * ? *)`
+> UTC) was turned on 2026-12-04 with the owner's approval, after a successful test run;
+> its first scheduled run succeeded. Catch-up and normalize tags are disabled on GitHub,
+> and their AWS schedules are `DISABLED`.
 >
 > Until a job is moved, GitHub Actions is still where it runs, if its workflow is on.
 > Never leave both on for the same job. **Turn the GitHub workflow off before the first
