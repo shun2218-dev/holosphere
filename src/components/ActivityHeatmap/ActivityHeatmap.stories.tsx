@@ -31,6 +31,26 @@ const EVERY_DAY_22 = grid((weekday, hour) =>
   Math.round((DAY_SIZE[weekday] / 10.5) * HOUR_SHAPE[hour]),
 );
 
+/**
+ * Each hour label under the PC grid starts where its column of squares starts (#450),
+ * and none runs into the totals on the right.
+ */
+const expectHoursOverColumns = async (canvasElement: HTMLElement, hours: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const totals = canvas.getByTestId('heatmap-total-0').getBoundingClientRect();
+  const labels = [...hours.children].filter(
+    (label): label is HTMLElement => label instanceof HTMLElement && label.offsetWidth > 0,
+  );
+  await expect(labels.length).toBeGreaterThan(0);
+  for (const label of labels) {
+    const hour = Number(label.style.gridColumnStart) - 1;
+    const square = canvas.getAllByTestId(`heatmap-cell-0-${hour}`)[0].getBoundingClientRect();
+    const box = label.getBoundingClientRect();
+    await expect(Math.abs(box.left - square.left)).toBeLessThan(1);
+    await expect(box.right).toBeLessThanOrEqual(totals.left);
+  }
+};
+
 const meta = {
   title: 'Activity/ActivityHeatmap',
   component: ActivityHeatmap,
@@ -62,6 +82,21 @@ export const Populated: Story = {
     );
     await userEvent.hover(canvas.getAllByTestId('heatmap-cell-5-22')[0]);
     await expect(canvas.getByTestId('heatmap-readout')).toHaveTextContent('土曜 22時台・');
+    // 0・6・12・18・23時, each over its own column (#450).
+    const hours = canvas.getByTestId('heatmap-axis-pc-hours');
+    await expect(hours).toHaveTextContent('0時6時12時18時23時');
+    await expectHoursOverColumns(canvasElement, hours);
+  },
+};
+
+/** Edge: the narrowest PC width (768): the labels still sit over their columns, and 「23時」 stays clear of the totals. */
+export const Tablet: Story = {
+  globals: { viewport: { value: 'tablet' } },
+  play: async ({ canvasElement }) => {
+    await expectHoursOverColumns(
+      canvasElement,
+      within(canvasElement).getByTestId('heatmap-axis-pc-hours'),
+    );
   },
 };
 
@@ -161,6 +196,8 @@ export const English: Story = {
     await expect(canvas.getByTestId('heatmap-local-caption')).not.toBeVisible();
     await expect(canvas.getByTestId('heatmap-axis-pc-other')).not.toBeVisible();
     await expect(canvas.queryByTestId('heatmap-local-hour-0')).not.toBeVisible();
+    // Japan's hours, each over its own column (#450).
+    await expectHoursOverColumns(canvasElement, canvas.getByTestId('heatmap-axis-pc-hours'));
   },
 };
 
@@ -176,7 +213,11 @@ export const EnglishInNewYork: Story = {
     await expect(canvas.getByTestId('heatmap-headline-local')).toHaveTextContent(
       /^22:00 in Japan is [89]\sAM for you\.$/,
     );
-    await expect(canvas.getByTestId('heatmap-local-axis-pc')).toBeVisible();
+    const local = canvas.getByTestId('heatmap-local-axis-pc');
+    await expect(local).toBeVisible();
+    // Both rows line up with the squares, as the Japan-only row does (#449, #450).
+    await expectHoursOverColumns(canvasElement, local.parentElement?.children[1] as HTMLElement);
+    await expectHoursOverColumns(canvasElement, local);
     await expect(canvas.getByTestId('heatmap-local-caption')).toHaveTextContent(
       /‹ is the day before: Monday 6:00 in Japan is Sunday [45]\sPM for you\./,
     );
