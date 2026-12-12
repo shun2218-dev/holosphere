@@ -218,6 +218,17 @@ describe('canonicalizeTag', () => {
     expect(canonicalTagRedirect('Tetris 99')).toBeNull();
     expect(canonicalTagRedirect('Tetris Effect')).toBeNull();
     expect(canonicalTagRedirect('Ｔｅｔｒｉｓ Effect')).toBeNull();
+    expect(canonicalTagRedirect('minecraft')).toBe('Minecraft');
+  });
+
+  it('never redirects a canonical spelling, so no tag URL can loop', () => {
+    for (const group of SYNONYM_GROUPS) {
+      expect(canonicalTagRedirect(group.canonical)).toBeNull();
+      for (const alias of group.aliases) {
+        const target = canonicalTagRedirect(alias);
+        if (target !== null) expect(canonicalTagRedirect(target)).toBeNull();
+      }
+    }
   });
 
   it('lists every spelling of a synonym cluster, and nothing for a tag in none', () => {
