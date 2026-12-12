@@ -1351,9 +1351,12 @@ comes from reading `seed-historical.ts --all`, not from a run:
   Gemini request and the save. In 300 minutes, it could handle **fewer than 12,000
   videos** even if everything else took no time, so expect far fewer. If time runs out,
   the next run continues with what's missing, but reads every upload list again.
-- **A successful build doesn't mean the gaps are filled.** The script also exits with 0
-  after skipping videos or channels, or stopping because of Gemini's quota. Check its
-  last line for `ABORTED` and the failure counts, and the whole log for `failed`.
+- **A successful build doesn't mean the gaps are filled.** Since #324, the script exits
+  with 1 if `videos.list` failed for `MAX_YOUTUBE_FAILED` (default 1) new videos, or if
+  any channel failed, but only after the other channels are done. Videos saved before
+  that stay saved. It still exits with 0 after skipping videos in Gemini, or stopping
+  because of Gemini's quota. Check its last line for `ABORTED` and the failure counts,
+  and the whole log for `failed`.
 
 Before asking for approval, count the missing videos by comparing each channel's uploads
 with the database, without calling Gemini. `--dry-run` isn't suitable: it skips saving,
