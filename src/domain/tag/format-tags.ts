@@ -5,8 +5,10 @@
  *
  * Display-side only. The tag pipeline keeps these tags on a stream, and the tag
  * pages still list them; this list only decides what the games card counts.
- * Matched by `normalizeTagKey` (NFKC, lower case, no spaces), so 「初見 プレイ」
- * and 「初見プレイ」 are the same key. Matched whole, never as a part of a tag:
+ * Matched by `formatKey`: `normalizeTagKey` (NFKC, lower case, no spaces) with
+ * hyphens, underscores, dots and 「・」 dropped too, so 「初見 プレイ」 and
+ * 「初見プレイ」, and `watch party`, `watch-party` and `watch_party`, are each one
+ * key. Matched whole, never as a part of a tag:
  * 「初見殺し」 is a name, not a format.
  */
 import { BRACKET_STOPWORDS, normalizeTagKey } from '@/ingestion/tags';
@@ -23,7 +25,6 @@ const MORE_FORMAT_TAGS: readonly string[] = [
   '同時視聴枠',
   'ミラー配信',
   'watchalong',
-  'watch-along',
   'watchparty',
   'ウォッチパーティー',
   // How the stream is shot or kept.
@@ -60,11 +61,14 @@ const MORE_FORMAT_TAGS: readonly string[] = [
   'オフコラボ',
 ];
 
+/** The key a tag is matched by: separators between words don't count. */
+const formatKey = (tag: string): string => normalizeTagKey(tag).replace(/[-_.・‐–—]+/g, '');
+
 const FORMAT_TAG_KEYS: ReadonlySet<string> = new Set(
-  [...BRACKET_STOPWORDS, ...MORE_FORMAT_TAGS].map(normalizeTagKey),
+  [...BRACKET_STOPWORDS, ...MORE_FORMAT_TAGS].map(formatKey),
 );
 
 /** True for a tag that is a stream format (「初見」, 「同時視聴」), not a game or topic. */
 export function isFormatTag(tag: string): boolean {
-  return FORMAT_TAG_KEYS.has(normalizeTagKey(tag));
+  return FORMAT_TAG_KEYS.has(formatKey(tag));
 }

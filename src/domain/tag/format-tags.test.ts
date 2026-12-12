@@ -32,6 +32,24 @@ describe('isFormatTag (#380)', () => {
     expect(isFormatTag('Watch Along')).toBe(true);
   });
 
+  it('treats hyphens, underscores, dots and 「・」 between words like spaces', () => {
+    for (const tag of [
+      'watch party',
+      'watchparty',
+      'watch-party',
+      'watch_party',
+      'Watch-Along',
+      'watch.along',
+      'members-only',
+      'Members Only',
+      'members_only',
+      '同時・視聴',
+      'free-talk',
+    ]) {
+      expect(isFormatTag(tag)).toBe(true);
+    }
+  });
+
   it('keeps everything in the ingestion stoplist out too', () => {
     for (const word of BRACKET_STOPWORDS) expect(isFormatTag(word)).toBe(true);
   });

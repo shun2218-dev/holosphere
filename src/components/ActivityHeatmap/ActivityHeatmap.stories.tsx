@@ -151,12 +151,23 @@ export const SingleStreamInEnglish: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.hover(canvas.getAllByTestId('heatmap-cell-2-20')[0]);
+    // The PC grid and the phone grid both have the square; only one of them is shown.
+    const shown = canvas.getAllByTestId('heatmap-cell-2-20').find((cell) => cell.checkVisibility());
+    await expect(shown).toBeDefined();
+    await userEvent.hover(shown as HTMLElement);
     await expect(canvas.getByTestId('heatmap-readout')).toHaveTextContent(
       /^Wednesday 20:00 · 1 stream$/,
     );
-    await expect(canvas.getByTestId('heatmap-total-2')).toHaveTextContent(/1\s?stream$/);
+    // The day's total is in the PC grid only.
+    const total = canvas.getByTestId('heatmap-total-2');
+    if (total.checkVisibility()) await expect(total).toHaveTextContent(/1\s?stream$/);
   },
+};
+
+/** The same on a phone: the phone grid's square gives the singular readout. */
+export const SingleStreamInEnglishOnAPhone: Story = {
+  ...SingleStreamInEnglish,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** No streams yet. */
