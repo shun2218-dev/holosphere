@@ -7,10 +7,22 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { CollabView } from './CollabView';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/db/queries', () => ({
-  getDataset: async () => HOLOLIVE_DATASET,
-  getBranchMatrix: async () => ({ matrixByYear: null, computedAt: null }),
-}));
+vi.mock('@/db/queries', async () => {
+  const { buildCollabShare } = await import('@/domain/collab/collab-share');
+  const { buildCollaborationGraph } = await import('@/domain/graph-build');
+  const { localizeTalentNames } = await import('@/i18n/talent-name');
+  return {
+    getTalents: async () => HOLOLIVE_DATASET.talents,
+    getBranchMatrix: async () => ({ matrixByYear: null, computedAt: null }),
+    getCollabShare: async () => buildCollabShare(HOLOLIVE_DATASET.streams),
+    getCollaborationGraph: async (locale: 'en' | 'ja') =>
+      buildCollaborationGraph(
+        localizeTalentNames(HOLOLIVE_DATASET.talents, locale),
+        HOLOLIVE_DATASET.streams,
+      ),
+    getCollabEgo: async () => null,
+  };
+});
 
 /** The text of the note under the counts, without React's comments between pieces of text. */
 const noteOf = async (locale: 'en' | 'ja') => {

@@ -48,10 +48,17 @@ vi.mock('@/domain/talent/talent-profile', async (importOriginal) => {
   return { ...actual, buildTalentProfile: vi.fn(actual.buildTalentProfile) };
 });
 
+import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildCollabShare } from '@/domain/collab/collab-share';
+import { buildCollaborationGraph } from '@/domain/graph-build';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 import {
   getAnalyticsSnapshots,
+  getCollabEgo,
+  getCollaborationGraph,
+  getCollabShare,
   getDataset,
   getLatestStreamDate,
   getStreams,
@@ -130,6 +137,84 @@ describe('getDataset', () => {
     dbMock.streamsFindMany.mockResolvedValue([]);
 
     await expect(getDataset()).resolves.toEqual({ talents: [], streams: [] });
+  });
+});
+
+describe('the collab view aggregates (#490)', () => {
+  // The sample dataset as database rows, so the cached reads build from what
+  // `getDataset()` returns, as `CollabView` did before they were cached.
+  function serveDataset() {
+    dbMock.talentsFindMany.mockResolvedValue(
+      HOLOLIVE_DATASET.talents.map((talent) => ({
+        ...talent,
+        nameJp: talent.nameJp ?? null,
+        youtubeChannelId: talent.youtubeChannelId ?? null,
+      })),
+    );
+    dbMock.streamsFindMany.mockResolvedValue(
+      HOLOLIVE_DATASET.streams.map((stream) => ({
+        ...stream,
+        startedAt: new Date(stream.startedAt),
+        participants: stream.participantIds.map((talentId) => ({ talentId })),
+      })),
+    );
+  }
+
+  /** What the view built from per request before #490: the same read, localized. */
+  async function uncachedInputs(locale: 'en' | 'ja') {
+    const { talents: roster, streams } = await getDataset();
+    return { talents: localizeTalentNames(roster, locale), streams };
+  }
+
+  /** A cached value comes back through serialization: compare what survives it. */
+  const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+  it.each(['en', 'ja'] as const)('builds the same whole-roster graph (%s)', async (locale) => {
+    serveDataset();
+    const { talents, streams } = await uncachedInputs(locale);
+    const graph = await getCollaborationGraph(locale);
+
+    expect(graph.edges.length).toBeGreaterThan(0);
+    expect(roundTrip(graph)).toEqual(buildCollaborationGraph(talents, streams));
+    expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams');
+  });
+
+  it('builds the same collab share', async () => {
+    serveDataset();
+    const { streams } = await uncachedInputs('ja');
+    const share = await getCollabShare();
+
+    expect(share.years.length).toBeGreaterThan(0);
+    expect(roundTrip(share)).toEqual(buildCollabShare(streams));
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams');
+  });
+
+  it.each([
+    'en',
+    'ja',
+  ] as const)('gives every talent the same partners and counts as their profile (%s)', async (locale) => {
+    serveDataset();
+    const { talents, streams } = await uncachedInputs(locale);
+    let withPartners = 0;
+    for (const talent of talents) {
+      const profile = buildTalentProfile(talent, talents, streams, {
+        collaboratorsLimit: Number.POSITIVE_INFINITY,
+      });
+      const ego = await getCollabEgo(talent.id, locale);
+      expect(roundTrip(ego)).toEqual({
+        collaborators: profile.collaborators,
+        guestAppearanceCount: profile.guestAppearanceCount,
+        hostedStreamCount: profile.hostedStreamCount,
+      });
+      if (profile.collaborators.length > 0) withPartners += 1;
+    }
+    expect(withPartners).toBeGreaterThan(1);
+    expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams', 'talent:pekora');
+  });
+
+  it('is null for an id that is not in the roster', async () => {
+    serveDataset();
+    await expect(getCollabEgo('nobody', 'ja')).resolves.toBeNull();
   });
 });
 
