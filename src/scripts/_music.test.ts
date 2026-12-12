@@ -8,8 +8,10 @@ import {
   DEFAULT_NEW_ARRIVAL_DAYS,
   DEFAULT_TOP_N,
   groupMusicSongs,
+  type MusicHistoryBounds,
   type MusicSong,
   type MusicSongVideo,
+  musicHistoryBounds,
 } from './_music';
 
 /** The category tags are always stoplisted (they are formats, not song names) — plus any extra. */
@@ -576,5 +578,113 @@ describe('buildMusicRankings — videos first read late (#411, #364)', () => {
     });
     // 30 days × 4 readings × 10 views, not counted from the 9/1 row.
     expect(rising30d[0]).toMatchObject({ viewsGained: 1_200, spanDays: 30 });
+  });
+
+  it('ignores readings after the measurement, so every song ends on the same day', () => {
+    // A sweep wrote 12/2 rows for some videos after the job read the measurement (12/1).
+    const samples = [
+      at('x', '2026-11-24T03:00:00Z', 1_000),
+      at('x', '2026-12-01T03:00:00Z', 1_100),
+      at('x', '2026-12-02T03:00:00Z', 1_500),
+      at('y', '2026-11-24T03:00:00Z', 2_000),
+      at('y', '2026-12-01T03:00:00Z', 2_050),
+    ];
+    const samplesByVideo = new Map<string, GrowthSample[]>();
+    for (const s of samples) {
+      samplesByVideo.set(s.videoId, [...(samplesByVideo.get(s.videoId) ?? []), s]);
+    }
+    const songs = [
+      { ...songOf({ x: OLD }), songKey: 'x' },
+      { ...songOf({ y: OLD }), songKey: 'y' },
+    ];
+    const { rising7d } = buildMusicRankings({
+      songs,
+      samplesByVideo,
+      observationStart: null,
+      nowIso: NOW,
+      sweepDays: daysBetween('2026-11-20', '2026-12-02'),
+      measuredAt: '2026-12-01T05:00:00Z',
+    });
+    expect(rising7d.map((e) => [e.songKey, e.viewsGained, e.spanDays])).toEqual([
+      ['x', 100, 7],
+      ['y', 50, 7],
+    ]);
+  });
+
+  it("ends every window on the measurement's day even if the sweep days were read before it", () => {
+    const samples = [
+      at('y', '2026-11-23T03:00:00Z', 2_000),
+      at('y', '2026-11-24T03:00:00Z', 2_010),
+      at('y', '2026-11-28T03:00:00Z', 2_050),
+    ];
+    const { rising7d } = rank({ y: OLD }, samples, {
+      sweepDays: daysBetween('2026-11-20', '2026-11-30'),
+      measuredAt: '2026-12-01T05:00:00Z',
+    });
+    // 11/24 → 12/1, not 11/23 → 11/30.
+    expect(rising7d[0]).toMatchObject({ viewsGained: 40, spanDays: 7 });
+  });
+});
+
+describe('musicHistoryBounds (#411)', () => {
+  /** What the job's history read returns for one video: every row in the scan + the row before. */
+  function read(rows: GrowthSample[], bounds: MusicHistoryBounds): GrowthSample[] {
+    const inScan = rows.filter(
+      (r) => r.capturedAt >= bounds.since && r.capturedAt <= bounds.cutoff,
+    );
+    const before = rows.filter(
+      (r) =>
+        r.capturedAt < bounds.since && r.capturedAt >= bounds.baseSince && r.viewCount !== null,
+    );
+    return [...before.slice(-1), ...inScan];
+  }
+  const row = (capturedAt: string, views: number): GrowthSample => ({
+    videoId: 'a',
+    capturedAt,
+    viewCount: views,
+    likeCount: null,
+    commentCount: null,
+  });
+  const RUN = '2026-12-11T00:00:00.000Z';
+
+  it('counts back from the measurement, not from the job run', () => {
+    expect(musicHistoryBounds('2026-12-01T05:00:00.000Z', RUN)).toEqual({
+      cutoff: '2026-12-01T05:00:00.000Z',
+      since: '2026-10-27T05:00:00.000Z',
+      baseSince: '2026-07-29T05:00:00.000Z',
+    });
+  });
+
+  it('counts back from the job run when nothing was measured yet', () => {
+    expect(musicHistoryBounds(null, RUN).cutoff).toBe(RUN);
+  });
+
+  it('keeps the 30-day gain when the sweep has been off for 10 days', () => {
+    // Last sweep 12/1, job on 12/11: the 30-day window opens on 11/1.
+    const rows = [
+      row('2026-11-01T03:00:00.000Z', 100),
+      row('2026-11-05T03:00:00.000Z', 200),
+      row('2026-12-01T03:00:00.000Z', 300),
+    ];
+    const measuredAt = '2026-12-01T05:00:00.000Z';
+    const sweepDays: string[] = [];
+    for (let day = 1; day <= 30; day += 1)
+      sweepDays.push(`2026-11-${String(day).padStart(2, '0')}`);
+    sweepDays.push('2026-12-01');
+    const rising30d = (bounds: MusicHistoryBounds) =>
+      buildMusicRankings({
+        songs: [song('s', ['a'], '2025-01-01T00:00:00Z')],
+        samplesByVideo: new Map([['a', read(rows, bounds)]]),
+        observationStart: null,
+        nowIso: RUN,
+        sweepDays,
+        measuredAt,
+      }).rising30d;
+    expect(rising30d(musicHistoryBounds(measuredAt, RUN))[0]).toMatchObject({
+      viewsGained: 200,
+      spanDays: 30,
+    });
+    // Counted back from the run (12/11), the scan starts on 11/6 and the window from 11/5's 200.
+    expect(rising30d(musicHistoryBounds(null, RUN))[0].viewsGained).toBe(100);
   });
 });

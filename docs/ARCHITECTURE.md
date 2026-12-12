@@ -333,8 +333,12 @@ reading gains 0 there rather than showing the weeks it was last read. Their hist
 keeps every row of the 35-day scan (no per-video cap, which could drop the reading that
 opens a window), plus each music video's last row with a view count from the 90 days before
 it (a `LATERAL … LIMIT 1` range scan of the PK index), so a video whose count did not change
-for a while starts from a real total. Before #411, a version first seen inside the scan
-added its whole count to the song's gain on that day.
+for a while starts from a real total. Both ranges count back from that `measuredAt`, not
+from the job's clock, so a sweep that has been off for days does not move the scan past
+the opening of the 30-day window; and no row after it is read, so a sweep running while
+the job reads cannot give some songs a later day than others (its day is also added to the
+sweep days, so every song's windows end on it). Before #411, a version first seen inside
+the scan added its whole count to the song's gain on that day.
 
 Known limits, not fixed by #393:
 

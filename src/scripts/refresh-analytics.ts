@@ -127,7 +127,15 @@ import {
   finalizeMilestones,
   type MilestoneAccumulator,
 } from './_milestones';
-import { buildMusicRankings, groupMusicSongs, type MusicSongVideo } from './_music';
+import {
+  buildMusicRankings,
+  groupMusicSongs,
+  MUSIC_HISTORY_ACTIVE_DAYS,
+  MUSIC_HISTORY_BASE_DAYS,
+  type MusicHistoryBounds,
+  type MusicSongVideo,
+  musicHistoryBounds,
+} from './_music';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
@@ -234,20 +242,6 @@ const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
 const GROWTH_LOOKBACK_DAYS = 120;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
-/**
- * Recency window (days) for the music rising boards' history scan. Comfortably covers the widest
- * ranking window (30 days) plus slack for the carry-forward endpoint to reach back before the
- * window edge. The observation-start metadata is computed separately (unwindowed), so this only
- * bounds the *growth* scan, not the "since tracking began" note.
- */
-const MUSIC_HISTORY_ACTIVE_DAYS = 35;
-/**
- * How far before {@link MUSIC_HISTORY_ACTIVE_DAYS} the rising boards look for each music video's
- * starting row (#411). Bounds that lookup to a range of the `(video_id, captured_at)` PK index; a
- * video with no row in it is treated like one first read inside the scan (its count is carried
- * back, so it adds nothing). 90 days covers the 2026-10-25 → 11-29 sweep outage with room to spare.
- */
-const MUSIC_HISTORY_BASE_DAYS = 90;
 /** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
 const MUSIC_SONGS_INSERT_CHUNK = 500;
 /** Rows per INSERT chunk when rebuilding `music_video_gains` (4 columns each). */
@@ -849,25 +843,31 @@ type RawMusicHistoryRow = {
  *
  * Each video also gets its last row with a view count from the {@link MUSIC_HISTORY_BASE_DAYS} days
  * before those (#411, as the talent growth's #393 read), so a video whose count did not change for a
- * while still starts from a real total. One `LATERAL … LIMIT 1` per music video: a backward range
+ * while still starts from a real total. Both ranges count back from `bounds.cutoff`, the sweep's
+ * last measurement, not from now ({@link musicHistoryBounds}), and no row after it is read: a
+ * sweep still running cannot add a day only some songs have. One `LATERAL … LIMIT 1` per music video: a backward range
  * scan of the `(video_id, captured_at)` PK index between the two bounds, which stops at the first
  * row with a view count — normally the first row it reads (a hidden view count is rare). At most it
  * reads that video's rows of those 90 days (~180 at two sweeps a day), and it returns one row.
  */
-async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
+async function fetchMusicHistoryInputs(
+  db: Db,
+  bounds: MusicHistoryBounds,
+): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
     WITH music AS (
       SELECT id FROM streams WHERE tags && ARRAY['cover','original','dance']::text[]
     ),
     bound AS (
-      SELECT now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day') AS since
+      SELECT ${bounds.cutoff}::timestamptz AS cutoff, ${bounds.since}::timestamptz AS since,
+             ${bounds.baseSince}::timestamptz AS base_since
     ),
     recent AS (
       SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
       FROM video_stats_history h
       JOIN music m ON m.id = h.video_id
       CROSS JOIN bound b
-      WHERE h.captured_at >= b.since
+      WHERE h.captured_at >= b.since AND h.captured_at <= b.cutoff
     ),
     base AS (
       SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count
@@ -878,7 +878,7 @@ async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample
         FROM video_stats_history h
         WHERE h.video_id = m.id
           AND h.captured_at < b.since
-          AND h.captured_at >= b.since - (${MUSIC_HISTORY_BASE_DAYS}::int * interval '1 day')
+          AND h.captured_at >= b.base_since
           AND h.view_count IS NOT NULL
         ORDER BY h.captured_at DESC
         LIMIT 1
@@ -1404,24 +1404,26 @@ async function main(): Promise<void> {
     // (carry-forward endpoints, reusing the desktop growth geometry) plus the newest arrivals, with
     // the observation-start metadata for the "since tracking began" note. Its own scoped history
     // slice — the per-song reads, not the keyset scan — mirrored on the windowed boards above.
-    const [musicSamplesByVideo, musicObservationStart] = await Promise.all([
-      fetchMusicHistoryInputs(db),
-      fetchMusicObservationStart(db),
-    ]);
     // The same corrections as the talent growth (#411): each version's publish time (on the
     // song's refs) and the days the sweep ran, up to when it last measured the music slice — the
-    // boards' "today", the same for every song.
+    // boards' "today", the same for every song. That measurement is read once, before the
+    // history, and is the history's cutoff too: a sweep running meanwhile can't add a day.
     let musicMeasuredAt: string | null = null;
     for (const video of musicVideos) {
       if (video.fetchedAt && (musicMeasuredAt === null || video.fetchedAt > musicMeasuredAt)) {
         musicMeasuredAt = video.fetchedAt;
       }
     }
+    const musicNowIso = new Date().toISOString();
+    const [musicSamplesByVideo, musicObservationStart] = await Promise.all([
+      fetchMusicHistoryInputs(db, musicHistoryBounds(musicMeasuredAt, musicNowIso)),
+      fetchMusicObservationStart(db),
+    ]);
     const musicRankings = buildMusicRankings({
       songs,
       samplesByVideo: musicSamplesByVideo,
       observationStart: musicObservationStart,
-      nowIso: new Date().toISOString(),
+      nowIso: musicNowIso,
       sweepDays,
       measuredAt: musicMeasuredAt,
     });

@@ -26,8 +26,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   boards now use the talent growth's rules (#393): publish times and the days the sweep ran.
   Every song's windows end on the sweep's latest day, so a song no longer read shows no
   gain instead of an old one. The history read keeps every row of its 35 days (no per-video
-  cap) and each video's last row from the 90 days before. A version published inside the
-  window still counts every view it has.
+  cap) and each video's last row from the 90 days before, both counted back from the sweep's
+  last measurement rather than from the job's run, and ignores rows written after that
+  measurement. A version published inside the window still counts every view it has.
 
 ### Removed
 
