@@ -76,7 +76,7 @@ change, never the type, layout or logo.
 - Everyone's colour is the lighter one (淡) in the official site's design, from the
   source in `src/data/hololive.ts`. Don't mix sources. The site shows the database's
   `talents.color`, so a change to the roster also needs the steps in the README
-  ("Updating talents in the database").
+  ("データベースのタレントを更新する").
 - Colours that need a lot of lightening can end up almost the same, so never use a
   colour alone to tell talents apart. In stories, real talents have their roster
   colours.

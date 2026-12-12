@@ -415,8 +415,9 @@ full sweep costs `ceil(N / 50)` units.
 | 2,000 | 40 | 2 | 80 | 0.8% |
 | 10,000 | 200 | 2 | 400 | 4% |
 | 90,000 | 1,800 | 2 | 3,600 | 36% |
+| 96,830 (measured 2026-12-02) | 1,937 | 2 | 3,874 | 39% |
 
-Even the ~90k-stream roster at 12h fits comfortably. The analytics job adds **0
+Even the measured 96,830-stream roster at 12h fits comfortably (the channel pass adds 2 units a sweep, so 1,939 a run and 3,878 a day). The analytics job adds **0
 units**. Quota is not the binding constraint; the cadence is set to fit the GitHub
 **Free** Actions-minute budget (the sweep runs ~5 min with bounded concurrency).
 
