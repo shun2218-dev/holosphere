@@ -1264,8 +1264,9 @@ recorded, and requests for its channel don't overlap. They don't include checks.
   if every failure is recorded. **Overlap alone may not fail the job.** It can happen
   after a manual call, or if the site keeps working after the script stops waiting.
   Since #376, `seed-historical` uses the same markers and check, with the same
-  quarantine limit. If a marker can't be saved or a check fails, it stops the whole
-  sweep, not just the channel.
+  quarantine limit. If markers can't be read or saved, or a check fails, it stops the
+  whole sweep, not just the channel. While a marker is being saved or a check is
+  running, it sends no other video to Gemini, even with `--concurrency`.
 
 **If every answer becomes unusable,** each channel request tries at most one new video
 before its check fails. Videos with markers then wait. A good video that was new when the
@@ -1356,7 +1357,8 @@ comes from reading `seed-historical.ts --all`, not from a run:
 - **A successful build doesn't mean the gaps are filled.** The script exits with 1 when
   a count reaches the same limits as incremental ingest: `MAX_YOUTUBE_FAILED=1` (#324),
   `MAX_GEMINI_FAILED=10`, `MAX_QUOTA_EXHAUSTED=1` and `MAX_DB_FAILED=1`. It also exits
-  with 1 if any channel failed, if an answer check failed, or if 2 or more videos failed
+  with 1 if the sweep stopped early (`ABORTED`, for any reason), if any channel failed,
+  if an answer check failed, or if 2 or more videos failed
   in Gemini and none was saved or `invalid` (#376). Videos saved before that stay saved.
   It skips quarantined videos (`skippedQuarantined`), and up to 9 Gemini failures can
   still pass. Check its last line for `ABORTED` and the failure counts, and the whole

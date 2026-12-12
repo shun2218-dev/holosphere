@@ -51,6 +51,8 @@ const state = {
   markerDeletes: [] as string[],
   /** Make the next marker writes fail with this error. */
   insertError: null as Error | null,
+  /** Make the marker reads fail with this error. */
+  readError: null as Error | null,
   unexpected: [] as string[],
 };
 
@@ -72,6 +74,7 @@ async function runQuery(sql: string, params: unknown[]): Promise<{ rows: unknown
         'where "ingestion_failures"."video_id" in (',
     )
   ) {
+    if (state.readError) throw state.readError;
     return {
       rows: params
         .filter((id) => state.markers.has(String(id)))
@@ -145,6 +148,7 @@ beforeEach(() => {
   state.markerWrites = [];
   state.markerDeletes = [];
   state.insertError = null;
+  state.readError = null;
   state.unexpected = [];
 
   h.resolveChannel.mockResolvedValue({
@@ -173,7 +177,7 @@ describe('processChannel — videos.list failures (#324)', () => {
     await processChannel(CHANNEL, 'flare', ctx);
 
     expect(ctx.counts).toMatchObject({ fetched: 3, upserted: 3, youtubeFailed: 0 });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([]);
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([]);
   });
 
   it('fails the run when every batch failed', async () => {
@@ -183,7 +187,7 @@ describe('processChannel — videos.list failures (#324)', () => {
 
     expect(ctx.counts).toMatchObject({ fetched: 0, upserted: 0, youtubeFailed: 3 });
     expect(h.extract).not.toHaveBeenCalled();
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
       expect.stringContaining('youtubeFailed=3 breached the threshold (1)'),
     ]);
   });
@@ -195,7 +199,7 @@ describe('processChannel — videos.list failures (#324)', () => {
 
     expect(savedIds()).toEqual(['vid-1']);
     expect(ctx.counts).toMatchObject({ fetched: 1, upserted: 1, youtubeFailed: 2 });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
       expect.stringContaining('youtubeFailed=2 breached the threshold (1)'),
     ]);
   });
@@ -207,7 +211,7 @@ describe('processChannel — videos.list failures (#324)', () => {
     await processChannel(CHANNEL, 'flare', ctx);
 
     expect(ctx.counts).toMatchObject({ fetched: 1, upserted: 1, youtubeFailed: 0 });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([]);
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([]);
   });
 
   it('only asks YouTube for videos that are not saved yet, in one call', async () => {
@@ -251,7 +255,7 @@ describe('sweep — channels that fail (#324)', () => {
     );
 
     expect(ctx.counts).toMatchObject({ channelsFailed: 1, upserted: 3 });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
       expect.stringContaining('1 channel(s) failed'),
     ]);
   });
@@ -270,7 +274,7 @@ describe('readLimits', () => {
   it('reads MAX_YOUTUBE_FAILED', () => {
     expect(readLimits({ MAX_YOUTUBE_FAILED: '5' }).youtubeFailed).toBe(5);
     const counts = { ...newCounts(), youtubeFailed: 4 };
-    expect(runFailures(counts, readLimits({ MAX_YOUTUBE_FAILED: '5' }))).toEqual([]);
+    expect(runFailures(counts, readLimits({ MAX_YOUTUBE_FAILED: '5' }), null)).toEqual([]);
   });
 
   it.each(['-1', '1.5', 'one', '01', ' 1'])('rejects %j', (value) => {
@@ -282,11 +286,14 @@ describe('readLimits', () => {
 
 /** What the answer check gets from Gemini: a usable answer, or this error. */
 let checkError: Error | null = null;
+/** While set, the answer check waits for this before it answers. */
+let checkWait: Promise<void> | null = null;
 
 /** Gemini's answer for each real video, by id. Others get a usable answer. */
 function answerWith(byId: Record<string, Error>): void {
   h.extract.mockImplementation(async (input: ExtractInput & { id?: string }) => {
     if (input === ANSWER_CHECK_VIDEO) {
+      if (checkWait) await checkWait;
       if (checkError) throw checkError;
     } else if (input.id && byId[input.id]) {
       throw byId[input.id];
@@ -304,6 +311,7 @@ const geminiCalls = () =>
 describe('processChannel — quarantine and the answer check (#376)', () => {
   beforeEach(() => {
     checkError = null;
+    checkWait = null;
     answerWith({});
   });
 
@@ -315,7 +323,7 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(h.fetchDetails).toHaveBeenCalledWith(['vid-1', 'vid-3'], 'yt-key');
     expect(ctx.counts).toMatchObject({ skippedQuarantined: 1, upserted: 2 });
     expect(summaryLine(ctx.counts, ctx.abortReason)).toContain('skippedQuarantined=1');
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([]);
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([]);
   });
 
   it('checks the answers once before retrying marked videos, which go last, and clears their markers', async () => {
@@ -327,7 +335,7 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(geminiCalls()).toEqual(['vid-3', 'check', 'vid-1', 'vid-2']);
     expect(savedIds()).toEqual(['vid-3', 'vid-1', 'vid-2']);
     expect(state.markerDeletes).toEqual(['vid-1', 'vid-2']);
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([]);
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([]);
   });
 
   it("doesn't check anything when no video has a marker and none fails", async () => {
@@ -358,7 +366,8 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(ctx.counts).toMatchObject({ answerChecksFailed: 1, geminiFailed: 0, upserted: 2 });
     expect(ctx.abortReason).toContain('answer check failed');
     expect(summaryLine(ctx.counts, ctx.abortReason)).toMatch(/^ABORTED — the Gemini answer check/);
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
+      expect.stringContaining('the sweep stopped early'),
       expect.stringContaining('1 Gemini answer check(s) failed'),
     ]);
   });
@@ -379,7 +388,7 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     ]);
     expect(state.markers.get('vid-1')).toBe(1);
     expect(ctx.counts).toMatchObject({ geminiFailed: 1, upserted: 2, answerChecksFailed: 0 });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([]);
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([]);
   });
 
   it('records the channel id, not the @handle given on the command line', async () => {
@@ -415,7 +424,8 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(geminiCalls()).toEqual(['vid-1', 'check']);
     expect(state.markers.get('vid-1')).toBe(1);
     expect(ctx.counts).toMatchObject({ geminiFailed: 1, answerChecksFailed: 1, upserted: 0 });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
+      expect.stringContaining('the sweep stopped early'),
       expect.stringContaining('1 Gemini answer check(s) failed'),
     ]);
   });
@@ -429,7 +439,8 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(geminiCalls()).toEqual(['vid-1']);
     expect(ctx.counts).toMatchObject({ dbFailed: 1, answerChecksFailed: 0 });
     expect(ctx.abortReason).toContain('could not save the failure marker for vid-1');
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
+      expect.stringContaining('the sweep stopped early'),
       expect.stringContaining('dbFailed=1 breached the threshold (1)'),
     ]);
   });
@@ -472,6 +483,98 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(savedIds()).toHaveLength(3);
   });
 
+  it('fails a stopped sweep even when no count reaches its limit', async () => {
+    answerWith({ 'vid-1': new UnusableAnswerError('Gemini returned an incomplete answer') });
+    state.insertError = new Error('connection reset');
+    const ctx = makeContext();
+    await processChannel(CHANNEL, 'flare', ctx);
+
+    const limits = readLimits({ MAX_DB_FAILED: '2' });
+    expect(ctx.counts.dbFailed).toBe(1);
+    expect(runFailures(ctx.counts, limits, ctx.abortReason)).toEqual([
+      expect.stringContaining(
+        'the sweep stopped early: could not save the failure marker for vid-1',
+      ),
+    ]);
+  });
+
+  it('stops the whole sweep when the markers cannot be read', async () => {
+    state.readError = new Error('connection reset');
+    const ctx = makeContext();
+    await sweep(
+      [
+        { channel: CHANNEL, host: 'flare' },
+        { channel: 'UCnext', host: 'flare' },
+      ],
+      ctx,
+    );
+
+    expect(h.resolveChannel).toHaveBeenCalledTimes(1);
+    expect(h.fetchDetails).not.toHaveBeenCalled();
+    expect(h.extract).not.toHaveBeenCalled();
+    expect(ctx.counts).toMatchObject({ channelsFailed: 0, dbFailed: 1 });
+    expect(ctx.abortReason).toContain('could not read the failure markers');
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
+      expect.stringContaining('the sweep stopped early: could not read the failure markers'),
+      expect.stringContaining('dbFailed=1 breached the threshold (1)'),
+    ]);
+  });
+
+  it('starts no extraction in parallel while a check is pending, nor after it fails', async () => {
+    h.listIds.mockResolvedValue(['vid-1', 'vid-2', 'vid-3', 'vid-4']);
+    answerWith({ 'vid-1': new UnusableAnswerError('Gemini returned an incomplete answer') });
+    let release = () => {};
+    checkWait = new Promise((resolve) => {
+      release = resolve;
+    });
+    checkError = new Error('Gemini returned an incomplete answer');
+    const ctx = makeContext({ concurrency: 2 });
+    const run = processChannel(CHANNEL, 'flare', ctx);
+
+    await vi.waitFor(() => expect(geminiCalls()).toContain('check'));
+    // Let the other worker finish vid-2 and try to claim the next video.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(geminiCalls()).toEqual(['vid-1', 'vid-2', 'check']);
+
+    release();
+    await run;
+    expect(geminiCalls()).toEqual(['vid-1', 'vid-2', 'check']);
+    expect(ctx.abortReason).toContain('answer check failed');
+  });
+
+  it('goes on in parallel once a pending check passes', async () => {
+    h.listIds.mockResolvedValue(['vid-1', 'vid-2', 'vid-3', 'vid-4']);
+    answerWith({ 'vid-1': new UnusableAnswerError('Gemini returned an incomplete answer') });
+    let release = () => {};
+    checkWait = new Promise((resolve) => {
+      release = resolve;
+    });
+    const ctx = makeContext({ concurrency: 2 });
+    const run = processChannel(CHANNEL, 'flare', ctx);
+
+    await vi.waitFor(() => expect(geminiCalls()).toContain('check'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(geminiCalls()).toEqual(['vid-1', 'vid-2', 'check']);
+
+    release();
+    await run;
+    expect(geminiCalls().toSorted()).toEqual(['check', 'vid-1', 'vid-2', 'vid-3', 'vid-4']);
+    expect(ctx.abortReason).toBeNull();
+  });
+
+  it('never starts a check after the sweep stopped', async () => {
+    // vid-3 has a marker, so it needs a check, but vid-1's marker can't be saved first.
+    state.markers.set('vid-3', 1);
+    state.insertError = new Error('connection reset');
+    answerWith({ 'vid-1': new UnusableAnswerError('Gemini returned an incomplete answer') });
+    const ctx = makeContext({ concurrency: 2 });
+    await processChannel(CHANNEL, 'flare', ctx);
+
+    expect(geminiCalls()).not.toContain('check');
+    expect(geminiCalls()).not.toContain('vid-3');
+    expect(ctx.abortReason).toContain('could not save the failure marker');
+  });
+
   it('counts a hard-cap 429 in the check as quota, and fails the run', async () => {
     state.markers.set('vid-1', 1);
     checkError = new HttpError(429, 'Gemini HTTP 429 — per_day quota', undefined, 'daily-quota');
@@ -479,7 +582,8 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     await processChannel(CHANNEL, 'flare', ctx);
 
     expect(ctx.counts).toMatchObject({ quotaExhausted: 1, hardCapReason: 'daily-quota' });
-    expect(runFailures(ctx.counts, LIMITS)).toEqual([
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([
+      expect.stringContaining('the sweep stopped early'),
       expect.stringContaining('quotaExhausted=1 (daily-quota)'),
       expect.stringContaining('1 Gemini answer check(s) failed'),
     ]);
@@ -490,7 +594,7 @@ describe('runFailures — the same limits as the incremental ingest (#376)', () 
   const counts = (over: Partial<Counts>): Counts => ({ ...newCounts(), upserted: 5, ...over });
 
   it('passes a run with nothing wrong', () => {
-    expect(runFailures(counts({}), LIMITS)).toEqual([]);
+    expect(runFailures(counts({}), LIMITS, null)).toEqual([]);
   });
 
   it.each([
@@ -498,19 +602,21 @@ describe('runFailures — the same limits as the incremental ingest (#376)', () 
     ['MAX_QUOTA_EXHAUSTED', { quotaExhausted: 1 }, 'quotaExhausted=1 (unknown)'],
     ['MAX_DB_FAILED', { dbFailed: 1 }, 'dbFailed=1 breached the threshold (1)'],
   ])('fails at %s', (_name, over, expected) => {
-    expect(runFailures(counts(over), LIMITS)).toEqual([expect.stringContaining(expected)]);
+    expect(runFailures(counts(over), LIMITS, null)).toEqual([expect.stringContaining(expected)]);
   });
 
   it('passes 9 Gemini failures when other videos were saved', () => {
-    expect(runFailures(counts({ geminiFailed: 9 }), LIMITS)).toEqual([]);
+    expect(runFailures(counts({ geminiFailed: 9 }), LIMITS, null)).toEqual([]);
   });
 
   it('fails 2 Gemini failures when no video was saved or invalid', () => {
-    expect(runFailures(counts({ upserted: 0, geminiFailed: 2 }), LIMITS)).toEqual([
+    expect(runFailures(counts({ upserted: 0, geminiFailed: 2 }), LIMITS, null)).toEqual([
       expect.stringContaining('no video was saved or invalid, and 2 failed in Gemini'),
     ]);
-    expect(runFailures(counts({ upserted: 0, geminiFailed: 1 }), LIMITS)).toEqual([]);
-    expect(runFailures(counts({ upserted: 0, invalid: 1, geminiFailed: 2 }), LIMITS)).toEqual([]);
+    expect(runFailures(counts({ upserted: 0, geminiFailed: 1 }), LIMITS, null)).toEqual([]);
+    expect(runFailures(counts({ upserted: 0, invalid: 1, geminiFailed: 2 }), LIMITS, null)).toEqual(
+      [],
+    );
   });
 
   it('reads each limit from the env', () => {
@@ -521,7 +627,7 @@ describe('runFailures — the same limits as the incremental ingest (#376)', () 
     });
     expect(limits).toEqual({ youtubeFailed: 1, geminiFailed: 20, quotaExhausted: 3, dbFailed: 2 });
     expect(
-      runFailures(counts({ geminiFailed: 19, quotaExhausted: 2, dbFailed: 1 }), limits),
+      runFailures(counts({ geminiFailed: 19, quotaExhausted: 2, dbFailed: 1 }), limits, null),
     ).toEqual([]);
   });
 });

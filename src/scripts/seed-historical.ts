@@ -37,14 +37,16 @@
  *
  * Like the poll endpoint, it skips quarantined videos, records blocked, empty and
  * unusable answers in `ingestion_failures`, and checks Gemini's answers before it
- * retries a video with a marker, and after such a failure (#376). If a marker can't
- * be saved, or a check fails, the whole sweep stops.
+ * retries a video with a marker, and after such a failure (#376). If the markers
+ * can't be read or saved, or a check fails, the whole sweep stops. While a marker is
+ * being saved or a check is running, no other video is sent to Gemini.
  *
  * Exit code: 1 when the run failed, even if it saved videos (saved ones stay saved,
  * so running it again is safe). It fails when a count reaches its limit:
  * MAX_YOUTUBE_FAILED=1 (#324), MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1 and
  * MAX_DB_FAILED=1, with the same names and defaults as
- * `scripts/jobs/incremental-ingest.sh`. It also fails when any channel failed, when
+ * `scripts/jobs/incremental-ingest.sh`. It also fails when the sweep stopped early
+ * for any reason, when any channel failed, when
  * an answer check failed, and when 2 or more videos failed in Gemini but none was
  * saved or invalid (#376).
  */
@@ -119,10 +121,11 @@ const HELP = `Backfill YouTube channels' historical streams into Postgres.
   Env file: defaults to .env.local; set ENV_FILE=.env.production to override.
 
   Skips quarantined videos and records unusable answers, like the poll endpoint. Stops
-  the sweep if an answer check fails or a failure marker can't be saved.
+  the sweep if an answer check fails or failure markers can't be read or saved.
 
   Exits with 1 when a count reaches its limit (MAX_YOUTUBE_FAILED=1,
-  MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1, MAX_DB_FAILED=1), when any channel or
+  MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1, MAX_DB_FAILED=1), when the sweep stopped
+  early (ABORTED), when any channel or
   answer check failed, or when 2+ videos failed in Gemini and none was saved or
   invalid. Videos saved before that stay saved.
 `;
@@ -318,7 +321,7 @@ async function main(): Promise<string[]> {
   }
 
   console.log(`\n${summaryLine(counts, abortReason)}`);
-  return runFailures(counts, limits);
+  return runFailures(counts, limits, abortReason);
 }
 
 main()

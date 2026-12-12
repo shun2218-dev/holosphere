@@ -272,8 +272,16 @@ export async function processChannel(
 
   // Quarantine gate, as in the poll endpoint (#376): skip videos whose extraction
   // keeps failing on content. Others with markers are retried only if the answer
-  // check passes.
-  const failureAttempts = await readFailureAttempts(db, fresh);
+  // check passes. If the markers can't be read, quarantined videos could be retried
+  // without a limit, so the whole sweep stops, as when a marker can't be saved.
+  let failureAttempts: Map<string, number>;
+  try {
+    failureAttempts = await readFailureAttempts(db, fresh);
+  } catch (error) {
+    counts.dbFailed += 1;
+    abort(ctx, `could not read the failure markers of ${channel} — ${message(error)}`);
+    return;
+  }
   const eligible = fresh.filter((id) => !isQuarantined(failureAttempts.get(id) ?? 0));
   counts.skippedQuarantined += fresh.length - eligible.length;
   if (eligible.length === 0) {
@@ -301,10 +309,28 @@ export async function processChannel(
 
   const geminiOptions = { apiKey: geminiApiKey, model: options.model };
 
+  // While a marker is being saved or the answers are being checked, no worker may
+  // start another Gemini extraction (#376). `hold` adds a step to the gate before its
+  // first await, so a worker that reaches `waitForGate` later always sees it.
+  let gate: Promise<unknown> = Promise.resolve();
+  const hold = <T>(step: Promise<T>): Promise<T> => {
+    gate = Promise.allSettled([gate, step]);
+    return step;
+  };
+  const waitForGate = async (): Promise<void> => {
+    let current: Promise<unknown>;
+    do {
+      current = gate;
+      await current;
+    } while (current !== gate);
+  };
+
   // The answer check runs at most once per channel, like once per poll request, and
   // the result is reused. Sharing the promise keeps parallel workers to one check.
+  // A check never starts once the sweep has stopped.
   let answerCheck: Promise<boolean> | undefined;
   const answersAreUsable = (): Promise<boolean> => {
+    if (answerCheck === undefined && ctx.abortReason !== null) return Promise.resolve(false);
     answerCheck ??= checkAnswers(hostId, roster, geminiOptions).then(
       () => true,
       (error: unknown) => {
@@ -346,8 +372,11 @@ export async function processChannel(
       return;
     }
 
+    // Wait for any marker write or check in progress, which can stop the sweep.
+    await waitForGate();
+    if (ctx.abortReason !== null) return;
     // Never retry a video that failed before without a passing check (#355, #376).
-    if (failureAttempts.has(video.id) && !(await answersAreUsable())) return;
+    if (failureAttempts.has(video.id) && !(await hold(answersAreUsable()))) return;
     // Another worker may have stopped the sweep while this one waited for the check.
     if (ctx.abortReason !== null) return;
 
@@ -363,8 +392,12 @@ export async function processChannel(
       // Only a content-level failure counts toward quarantine. Save it before the
       // check. If it can't be saved, or the check fails, the sweep stops: more tries
       // might not be limited, or could count against good videos (#355, #376).
-      if (isExtractionContentFailure(error) && (await markFailure(video.id, error))) {
-        await answersAreUsable();
+      if (isExtractionContentFailure(error)) {
+        await hold(
+          (async () => {
+            if (await markFailure(video.id, error)) await answersAreUsable();
+          })(),
+        );
       }
       return;
     }
@@ -496,8 +529,10 @@ export function readLimits(env: Record<string, string | undefined>): Limits {
 }
 
 /** Why the run failed, one line each. An empty list means it succeeded. */
-export function runFailures(counts: Counts, limits: Limits): string[] {
+export function runFailures(counts: Counts, limits: Limits, abortReason: string | null): string[] {
   const failures: string[] = [];
+  // A sweep that stopped early left videos untried, whatever the counts say.
+  if (abortReason !== null) failures.push(`the sweep stopped early: ${abortReason}`);
   if (counts.youtubeFailed >= limits.youtubeFailed) {
     failures.push(
       `youtubeFailed=${counts.youtubeFailed} breached the threshold (${limits.youtubeFailed}) — ` +

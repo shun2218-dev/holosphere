@@ -428,7 +428,8 @@ YouTube の `videos.list` が失敗した新しい動画が `MAX_YOUTUBE_FAILED`
 下の隔離と答えのチェックも、poll と同じように使います
 （[#376](https://github.com/shun2218-dev/holosphere/issues/376)）。隔離された動画は飛ばし
 （`skippedQuarantined`）、ブロック、空、使えない答えは `ingestion_failures` に記録します。
-印を保存できなかったときや、チェックが失敗したときは、スイープ全体を止めます。
+印を読み取れなかったとき、保存できなかったとき、チェックが失敗したときは、スイープ全体を
+止めます。途中で止まった実行（`ABORTED`）は、理由にかかわらず終了コード1です。
 `MAX_GEMINI_FAILED`（既定は10）、`MAX_QUOTA_EXHAUSTED`（1）、`MAX_DB_FAILED`（1）に
 達したとき、チェックが失敗したとき、Gemini で2件以上失敗して保存も `invalid` も
 なかったときも、終了コード1で終わります。上限の名前と既定値は incremental ingest と
