@@ -1373,6 +1373,16 @@ describe('YouTube 403/429 handling (#326)', () => {
       });
     });
 
+    it.each([
+      ['message', { message: 'quotaExceeded', errors: [{ reason: 'rateLimitExceeded' }] }],
+      ['status', { status: 'dailyLimitExceeded', details: [{ reason: 'userRateLimitExceeded' }] }],
+    ])('lets a quota name in the %s win over a structured rate-limit reason', (_, error) => {
+      expect(classifyYouTubeError(403, JSON.stringify({ error }), '1', NOW)).toEqual({
+        retryable: false,
+        limit: 'daily-quota',
+      });
+    });
+
     it('reads reasons from the newer `details` list too', () => {
       const quota = JSON.stringify({ error: { details: [{ reason: 'quotaExceeded' }] } });
       expect(classifyYouTubeError(429, quota, undefined, NOW).limit).toBe('daily-quota');
