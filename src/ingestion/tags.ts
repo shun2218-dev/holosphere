@@ -50,7 +50,8 @@
  *
  * The curated synonym seed is the one exception to "not in the read layer" (#383): the
  * normalize-tags batch is not approved to run, so rows written before an alias existed keep
- * their old spelling. New ingests fold through {@link canonicalizeTag}, and the places that
+ * their old spelling. New ingests fold only the `foldOnIngest` groups
+ * ({@link canonicalizeIngestTag}), and the places that
  * count tags (the talent page's games, `/tags/[tag]`, the nightly tag engagement and
  * milestones) fold through the same seed, so both spellings count as one tag without
  * rewriting the database. It is a map lookup per tag, not grouping.
@@ -170,6 +171,14 @@ export interface SynonymGroup {
   canonical: string;
   /** Known variant spellings — abbreviations, translations, scripts. */
   aliases: readonly string[];
+  /**
+   * Also fold these aliases when a new video is ingested (#383, `/api/ingest`). Only for
+   * game/topic display tags whose aliases are unambiguous full titles. Never for a group
+   * whose canonical is a category slug (that would take a category slot, and `dance`
+   * changes music classification) or whose aliases are short generic words (`mc`, `IDOL`),
+   * which must not be rewritten in stored rows. Every other group is folded on read only.
+   */
+  foldOnIngest?: true;
 }
 
 /**
@@ -272,16 +281,18 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     // 同じ番号なので版数の判定も通る。
     canonical: 'Tetris 99',
     aliases: ['テトリス99'],
+    foldOnIngest: true,
   },
   {
     // #383: the 2021 Steam release of Corpse Party. In the corpus both spellings sit on the
     // same five videos, so they are one topic. The year is a version token, so
     // `buildAliasMap`'s guard would keep them apart in a normalize-tags run; the read side
-    // and new ingests fold them through `canonicalizeTag`. This is a curated pair, NOT a
+    // (`canonicalizeTag`) and new ingests (`canonicalizeIngestTag`) fold them. This is a curated pair, NOT a
     // general "drop a trailing (YYYY)" rule: that would merge different games, e.g.
     // `Prey (2006)` / `Prey (2017)` or `DOOM (1993)` / `DOOM (2016)`.
     canonical: 'Corpse Party',
     aliases: ['Corpse Party (2021)'],
+    foldOnIngest: true,
   },
   // ---- Song titles (epic #198, issue #200) --------------------------------
   // The same folding serves song-name tags: the extraction model sometimes
@@ -378,6 +389,34 @@ const NO_KEYS: ReadonlySet<string> = new Set();
  */
 export function synonymKeysOf(tag: string): ReadonlySet<string> {
   return KEYS_BY_CANONICAL.get(canonicalizeTag(tag)) ?? NO_KEYS;
+}
+
+/**
+ * The canonical spelling to send a tag URL to (#383), or `null` when the tag already is
+ * canonical or is in no synonym cluster. `/tags/テトリス99` → `Tetris 99`; a tag outside
+ * the seed (or a width-only variant of one) is left alone, so this never redirects a
+ * tag the seed doesn't know.
+ */
+export function canonicalTagRedirect(tag: string): string | null {
+  const cleaned = tag.normalize('NFKC').trim();
+  const canonical = SYNONYM_LOOKUP.get(normalizeTagKey(cleaned));
+  return canonical !== undefined && canonical !== tag ? canonical : null;
+}
+
+/** normalizeTagKey(alias) → canonical, for the `foldOnIngest` groups' aliases only. */
+const INGEST_LOOKUP = new Map<string, string>();
+for (const group of SYNONYM_GROUPS) {
+  if (!group.foldOnIngest) continue;
+  for (const alias of group.aliases) INGEST_LOOKUP.set(normalizeTagKey(alias), group.canonical);
+}
+
+/**
+ * The ingest-time fold (#383): an alias of a `foldOnIngest` group becomes its canonical
+ * spelling; every other tag is returned exactly as given (no NFKC, no trim, no other
+ * synonym), so ingest behaves as before for everything outside those groups.
+ */
+export function canonicalizeIngestTag(tag: string): string {
+  return INGEST_LOOKUP.get(normalizeTagKey(tag)) ?? tag;
 }
 
 /**

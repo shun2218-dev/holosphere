@@ -107,6 +107,32 @@ describe('a song link with an encoded % from before #352', () => {
   });
 });
 
+describe('another spelling of a known tag (#383)', () => {
+  it('308s to the canonical spelling, keeping the query string', () => {
+    const res = proxy(request('/ja/tags/%E3%83%86%E3%83%88%E3%83%AA%E3%82%B999?x=1'));
+    expect(res?.status).toBe(308);
+    expect(res?.headers.get('location')).toBe('http://localhost/ja/tags/Tetris%2099?x=1');
+  });
+
+  it('folds case, spacing and the curated year variant', () => {
+    expect(proxy(request('/en/tags/tetris99'))?.headers.get('location')).toBe(
+      'http://localhost/en/tags/Tetris%2099',
+    );
+    expect(proxy(request('/en/tags/Corpse%20Party%20(2021)'))?.headers.get('location')).toBe(
+      'http://localhost/en/tags/Corpse%20Party',
+    );
+  });
+
+  it('leaves the canonical spelling and every tag outside the seed alone', () => {
+    expect(proxy(request('/ja/tags/Tetris%2099'))).toBeUndefined();
+    expect(proxy(request('/ja/tags/Tetris%20Effect'))).toBeUndefined();
+    expect(proxy(request('/ja/tags/Corpse%20Party%202'))).toBeUndefined();
+    expect(proxy(request('/ja/tags/Prey%20(2017)'))).toBeUndefined();
+    expect(proxy(request('/ja/tags'))).toBeUndefined();
+    expect(proxy(request('/ja/tags/%E0%A4'))).toBeUndefined(); // malformed: left to the page
+  });
+});
+
 describe('retired /{lang}/music/talents/{id}', () => {
   it('308s to the talent’s music sub-view at the HTTP level', () => {
     const res = proxy(request('/en/music/talents/sora'));

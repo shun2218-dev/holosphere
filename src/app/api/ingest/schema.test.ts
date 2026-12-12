@@ -140,4 +140,22 @@ describe('streamIngestSchema', () => {
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.tags).toEqual(['game', 'Tetris 99', 'Corpse Party']);
   });
+
+  it('keeps every other tag as before: 踊ってみた stays a sub-tag beside two categories', () => {
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      tags: ['game', 'chatting', '踊ってみた'],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.tags).toEqual(['game', 'chatting', '踊ってみた']);
+  });
+
+  it('does not rewrite short generic tags such as MC or Idol', () => {
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      tags: ['chatting', 'MC', 'Idol'],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.tags).toEqual(['chatting', 'MC', 'Idol']);
+  });
 });

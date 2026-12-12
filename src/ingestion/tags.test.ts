@@ -6,8 +6,10 @@ import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   applyNormalization,
   buildAliasMap,
+  canonicalizeIngestTag,
   canonicalizeTag,
   canonicalTagForSongKey,
+  canonicalTagRedirect,
   extractBracketTags,
   extractVersionTokens,
   isAddableSeries,
@@ -17,6 +19,7 @@ import {
   normalizeForSearch,
   normalizeTagKey,
   SERIES_HASHTAGS,
+  SYNONYM_GROUPS,
   selectSeriesTags,
   synonymKeysOf,
   type TagPolicy,
@@ -187,6 +190,34 @@ describe('canonicalizeTag', () => {
     expect(canonicalizeTag('Corpse Party 2')).toBe('Corpse Party 2');
     expect(canonicalizeTag('Tetris Effect')).toBe('Tetris Effect');
     expect(canonicalizeTag('テトリス')).toBe('テトリス');
+  });
+
+  it('at ingest folds only the #383 game aliases and leaves every other tag as given', () => {
+    expect(canonicalizeIngestTag('テトリス99')).toBe('Tetris 99');
+    expect(canonicalizeIngestTag('テトリス９９')).toBe('Tetris 99');
+    expect(canonicalizeIngestTag('Corpse Party (2021)')).toBe('Corpse Party');
+    // Read-only synonyms are not applied at ingest: categories, music, short generic words.
+    for (const tag of ['踊ってみた', 'MC', 'mc', 'Idol', 'IDOL', 'apex', 'マイクラ', '料理']) {
+      expect(canonicalizeIngestTag(tag)).toBe(tag);
+    }
+    // Nothing else is normalised either (no NFKC, no trim, no re-casing of the canonical).
+    expect(canonicalizeIngestTag(' Ｔｅｔｒｉｓ Effect ')).toBe(' Ｔｅｔｒｉｓ Effect ');
+    expect(canonicalizeIngestTag('TETRIS 99')).toBe('TETRIS 99');
+  });
+
+  it('never folds onto a category at ingest', () => {
+    const categories = new Set(STREAM_CATEGORIES.map(normalizeTagKey));
+    for (const group of SYNONYM_GROUPS.filter((g) => g.foldOnIngest)) {
+      expect(categories.has(normalizeTagKey(group.canonical))).toBe(false);
+    }
+  });
+
+  it('names the canonical spelling only for another spelling of a known tag', () => {
+    expect(canonicalTagRedirect('テトリス99')).toBe('Tetris 99');
+    expect(canonicalTagRedirect('tetris 99')).toBe('Tetris 99');
+    expect(canonicalTagRedirect('Tetris 99')).toBeNull();
+    expect(canonicalTagRedirect('Tetris Effect')).toBeNull();
+    expect(canonicalTagRedirect('Ｔｅｔｒｉｓ Effect')).toBeNull();
   });
 
   it('lists every spelling of a synonym cluster, and nothing for a tag in none', () => {
