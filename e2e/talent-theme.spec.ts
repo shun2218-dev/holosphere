@@ -73,6 +73,8 @@ test.describe("A talent's colours", () => {
   // The page is shown but React hasn't hydrated it yet, and someone leaves through
   // the nav (#305). A slow CPU makes that window long enough to hit.
   test('go away when the page is left before it has hydrated', async ({ page }) => {
+    // The CPU runs 20 times slower, and it may take three tries.
+    test.slow();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
 

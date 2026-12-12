@@ -197,7 +197,19 @@ describe('TalentThemeGuard', () => {
     expect(style.media).toBe('not all');
 
     goTo(loadedAt, rerender, guard);
-    expect(style.media).toBe('');
+    expect(style).not.toHaveAttribute('media');
+  });
+
+  it('switches them off again on leaving a second time before hydration', () => {
+    const style = serverPage();
+    const guard = () => <TalentThemeGuard />;
+    const { rerender } = render(guard());
+    goTo('/en/music', rerender, guard);
+    goTo(loadedAt, rerender, guard);
+    expect(style).not.toHaveAttribute('media');
+
+    goTo('/en/talents', rerender, guard);
+    expect(style.media).toBe('not all');
   });
 
   it('leaves the colours of a page React has hydrated to that page', () => {

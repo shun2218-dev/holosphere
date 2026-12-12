@@ -79,7 +79,14 @@ export function TalentTheme({ theme, gradient = null, children }: TalentThemePro
   return (
     <>
       {theme ? (
-        <style ref={onlyWhileShown} media={media} data-talent-theme="" data-testid="talent-theme">
+        // `TalentThemeGuard` may switch the server's one off before React hydrates it.
+        <style
+          ref={onlyWhileShown}
+          media={media}
+          data-talent-theme=""
+          data-testid="talent-theme"
+          suppressHydrationWarning
+        >
           {cssOf(theme, gradient)}
         </style>
       ) : null}
@@ -120,7 +127,9 @@ export function TalentThemeGuard() {
     for (const style of document.querySelectorAll<HTMLStyleElement>('style[data-talent-theme]')) {
       if (atLoadedPage) {
         // Back on the page it came with, which React may not have hydrated yet.
-        if (switchedOff.delete(style)) style.media = '';
+        // Without `media` again, as the server sent it, so leaving again before
+        // hydration switches it off again.
+        if (switchedOff.delete(style)) style.removeAttribute('media');
       } else if (!style.hasAttribute('media')) {
         switchedOff.add(style);
         style.media = 'not all';
