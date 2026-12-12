@@ -14,6 +14,7 @@
 
 import { first, parseKaraokeParam, parseShortsParam, type RawSearchParams } from '../search-params';
 import type { MusicDisplayKind, ShortsFacet } from '../video/music';
+import { songKeySegment } from './song-key';
 import type { LineageSort } from './song-lineage';
 
 /**
@@ -77,5 +78,5 @@ export function songHubHref(lang: string, songKey: string, view?: Partial<SongHu
   }
   if (view?.karaoke) params.push(['karaoke', '1']);
   const query = new URLSearchParams(params).toString();
-  return `/${lang}/music/songs/${encodeURIComponent(songKey)}${query ? `?${query}` : ''}`;
+  return `/${lang}/music/songs/${songKeySegment(songKey)}${query ? `?${query}` : ''}`;
 }

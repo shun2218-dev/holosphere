@@ -7,6 +7,7 @@ import {
   getTalentSongGains,
   getTalents,
 } from '@/db/queries';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
@@ -36,17 +37,21 @@ import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-/** Formatters for one locale. Dates are in Japan time, like the talent page. */
+/**
+ * Formatters for one locale. Dates are in Japan time, like the talent page, and
+ * the year headings are the Japan years the rows are grouped by (`japanYearOf`, #309).
+ */
 export function formatters(locale: Locale) {
   const date = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'Asia/Tokyo' });
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: JAPAN_TIME_ZONE });
   const full = date({ year: 'numeric', month: 'long', day: 'numeric' });
   const day = date({ month: 'short', day: 'numeric' });
-  const year = new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' });
+  const year = date({ year: 'numeric' });
   const number = new Intl.NumberFormat(locale);
   return {
     fullDate: (iso: string) => full.format(new Date(iso)),
     day: (iso: string) => day.format(new Date(iso)),
+    // Midsummer of that year: the same year in any zone.
     year: (value: number) => year.format(Date.UTC(value, 6, 1)),
     number: (value: number) => number.format(value),
   };

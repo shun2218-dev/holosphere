@@ -3,9 +3,14 @@
  *
  * The category trends (`./tag/category-trends.ts`) bucket streams onto a
  * day/week/month/year grid; the date math lives here. (The stream timeline that
- * also used it was removed in #418.) All arithmetic is UTC, so results
- * never drift with the test runner's or server's local timezone.
+ * also used it was removed in #418.) A stream falls in the day, week, month
+ * and year it has in Japan, like its date on every card (#309). A bucket start
+ * is that Japan calendar date written at 00:00 UTC, so its key and its label
+ * (`formatPeriod`, in UTC) read that date and never drift with the test
+ * runner's or server's local timezone.
  */
+
+import { japanCalendar } from './japan-year';
 
 export type Granularity = 'day' | 'week' | 'month' | 'year';
 
@@ -24,8 +29,12 @@ export function startOfUtcWeek(d: Date): Date {
   return day;
 }
 
-/** The start instant of the bucket the given date falls into. */
-export function bucketStart(date: Date, granularity: Granularity): Date {
+/**
+ * The start of the bucket the given moment falls into in Japan: that Japan
+ * calendar date at 00:00 UTC.
+ */
+export function bucketStart(moment: Date, granularity: Granularity): Date {
+  const date = japanCalendar(moment.getTime());
   switch (granularity) {
     case 'day':
       return startOfUtcDay(date);

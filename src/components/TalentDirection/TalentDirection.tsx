@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { type TalentDirection as Direction, sharePercent } from '@/domain/talent/direction';
 import type { Locale } from '@/i18n/config';
 import { joinSentences, sentenceGap } from '@/i18n/sentences';
@@ -31,11 +32,11 @@ export function TalentDirection({ direction, locale, labels, activityHref }: Tal
   const maxWidth = years.length * 37;
   const hasGap = rows.some((row) => row.shares.includes(null));
   const hasZero = rows.some((row) => row.shares.includes(0));
-  // UTC, like the years themselves.
+  // Japan time, like the years themselves (#309).
   const until = new Intl.DateTimeFormat(locale, {
     month: 'long',
     day: 'numeric',
-    timeZone: 'UTC',
+    timeZone: JAPAN_TIME_ZONE,
   }).format(new Date(latestAt));
 
   return (
