@@ -58,7 +58,7 @@ Key configuration facts:
   `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
   `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
-  "Updating talents in the database" in the [README](../README.md).
+  "データベースのタレントを更新する" in the [README](../README.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 
