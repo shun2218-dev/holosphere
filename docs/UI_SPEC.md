@@ -534,7 +534,7 @@ week / what changed".
 Every number of collabs on the site counts **sessions** (回), not videos (本). One rule,
 in [`src/domain/collab/collab-sessions.ts`](../src/domain/collab/collab-sessions.ts), and
 every surface uses it: the talent page's collaborators, the collab view's map
-(`ego-map.ts`) and whole-roster graph (`graph.ts`), the pair page
+(`ego-map.ts`) and its suggestions (`collab-suggestions.ts`, #491), the pair page
 (`/talents/[a]/with/[b]`, `talent-pair.ts`), and the branch matrix (`branch-matrix.ts`,
 and the nightly fold in `src/scripts/_dashboard.ts`, which calls the same function).
 
@@ -600,10 +600,11 @@ is filtered and paged by session; Shorts are a strip of their own, in 本. A vie
 reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信への出演) are videos: 本.
 The collab view's note and the branch matrix's note say what a count is.
 
-**A talent's node.** In the whole-roster graph a node's number (`sessionCount`) is
+**A talent's total.** A talent's lifetime count (`sessionCount` from
+`buildCollaborationGraph`, which breaks ties among the collab view's suggestions) is
 sessions too: all of the talent's collab videos, grouped by the same rule, so a
-three-channel event is one. Its edges can add up to more: one session with three
-partners is on three edges.
+three-channel event is one. The pair counts can add up to more: one session with three
+partners counts once for each pair.
 
 **What is still videos.** The collab share (`collab/collab-share.ts`, 「コラボの割合」)
 is a share of **videos**, on purpose: of all the videos in a year, how many had two or
