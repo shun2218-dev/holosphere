@@ -140,6 +140,12 @@ When writing any code that calls the YouTube API:
      A `Retry-After` over **30 seconds** (`YOUTUBE_MAX_RETRY_AFTER_MS`) fails straight away.
    - **Any other 403** (a bad key, a disabled API) and other 4xx: fail straight away.
 
+   When the JSON body lists no reasons, the whole body is searched for these names.
+   Callers decide by the error's `limit` (`youtubeLimitOf`), never by searching its
+   message. Calls running side by side share a `stopRetrying` signal: the metrics
+   sweep aborts it when one call finds the quota spent, so no other call sends a
+   retry, even one waiting out a `Retry-After`.
+
    5xx responses, network errors and malformed JSON are retried with increasing waits.
    A caller's time limit (such as the poll's 30 seconds for `videos.list`, #323) covers
    every retry and wait, including a `Retry-After` wait. RSS reads aren't API calls: they

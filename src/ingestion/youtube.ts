@@ -71,10 +71,17 @@ const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded'
  */
 export const YOUTUBE_MAX_RETRY_AFTER_MS = 30_000;
 
-/** The kind of limit a 403 or 429 reports. */
-export type YouTubeLimit = 'quota' | 'rate-limit';
+/**
+ * The kind of limit a 403 or 429 reports: the spent daily quota, or a short-term
+ * rate limit.
+ */
+export type YouTubeLimit = 'daily-quota' | 'rate-limit';
 
-/** An error from a YouTube Data API call. */
+/**
+ * An error from a YouTube Data API call. Callers decide by `limit`, which was read
+ * from the whole response body, never by searching `message`: that only has the
+ * start of the body (#326).
+ */
 export class YouTubeApiError extends HttpError {
   constructor(
     status: number,
@@ -91,19 +98,31 @@ export class YouTubeApiError extends HttpError {
 }
 
 /**
+ * The quota or rate limit that an error from the YouTube client reports, or `null`
+ * when it is another error. Either kind means "stop sending requests for now": a
+ * rate limit only surfaces after its retries, or when it asked for a long wait.
+ */
+export function youtubeLimitOf(error: unknown): YouTubeLimit | null {
+  return error instanceof YouTubeApiError ? (error.limit ?? null) : null;
+}
+
+/**
  * The `reason` values in a Google API error body:
  * `{"error": {"errors": [{"reason": "quotaExceeded"}], "details": [{"reason": …}]}}`.
- * A body that isn't JSON is searched for the known reasons as words instead.
+ * When there are none (the body isn't JSON, or has no reasons), the whole body is
+ * searched for the known reasons as words instead, such as
+ * `{"error": {"message": "quotaExceeded"}}`.
  */
 export function youtubeErrorReasons(body: string): string[] {
   try {
     const error = (JSON.parse(body) as { error?: unknown } | null)?.error;
     if (error && typeof error === 'object') {
       const { errors, details } = error as { errors?: unknown; details?: unknown };
-      return [errors, details]
+      const reasons = [errors, details]
         .flatMap((list) => (Array.isArray(list) ? list : []))
         .map((entry) => (entry as { reason?: unknown } | null)?.reason)
         .filter((reason): reason is string => typeof reason === 'string');
+      if (reasons.length > 0) return reasons;
     }
   } catch {
     // Not JSON: fall through to the word search.
@@ -159,7 +178,7 @@ export function classifyYouTubeError(
 
   const reasons = youtubeErrorReasons(body);
   if (reasons.some((reason) => QUOTA_REASONS.has(reason))) {
-    return { retryable: false, limit: 'quota' };
+    return { retryable: false, limit: 'daily-quota' };
   }
   const rateLimited = status === 429 || reasons.some((reason) => RATE_LIMIT_REASONS.has(reason));
   if (!rateLimited) return { retryable: false };
@@ -204,15 +223,31 @@ function isRetryableYouTubeError(error: unknown): boolean {
  * immediately so the caller can skip or stop rather than spin. See
  * {@link classifyYouTubeError}.
  *
- * There is no time limit unless `init.signal` sets one. It covers the request, the
- * body, every retry and the waits between them.
+ * There is no time limit unless `signal` sets one. It covers the request, the body,
+ * every retry and the waits between them. `stopRetrying` is for calls that share a
+ * quota: see {@link YouTubeCallOptions}.
  */
-async function fetchJson<T>(url: string, init?: RequestInit, label = 'youtube'): Promise<T> {
-  return withRetry(() => fetchJsonOnce<T>(url, init), {
+async function fetchJson<T>(
+  url: string,
+  { signal, stopRetrying }: { signal?: AbortSignal } & YouTubeCallOptions = {},
+  label = 'youtube',
+): Promise<T> {
+  return withRetry(() => fetchJsonOnce<T>(url, signal && { signal }), {
     label,
-    signal: init?.signal ?? undefined,
+    signal,
+    stopRetrying,
     isRetryable: isRetryableYouTubeError,
   });
+}
+
+export interface YouTubeCallOptions {
+  /**
+   * When this aborts, no more retries are sent, and a wait for one ends at once (the
+   * last error is thrown). A request already sent still finishes, so a response
+   * already paid for isn't lost. Calls running side by side share one, so that when
+   * one finds the quota spent the others stop too (#326).
+   */
+  stopRetrying?: AbortSignal;
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -388,7 +423,7 @@ async function fetchVideoBatches(
           },
           apiKey,
         ),
-        signal && { signal },
+        { signal },
       );
     } catch (error) {
       failedCount += batch.length;
@@ -467,7 +502,11 @@ function parseCount(value: string | undefined): number | null {
  * Reconcile **by id**: an id that no longer exists is simply omitted from `items`
  * (never positionally aligned), so the result may be shorter than the input.
  */
-export async function fetchVideoStats(videoIds: string[], apiKey: string): Promise<VideoStats[]> {
+export async function fetchVideoStats(
+  videoIds: string[],
+  apiKey: string,
+  options: YouTubeCallOptions = {},
+): Promise<VideoStats[]> {
   if (videoIds.length === 0) return [];
   if (videoIds.length > YT_PAGE_SIZE) {
     throw new Error(
@@ -481,6 +520,7 @@ export async function fetchVideoStats(videoIds: string[], apiKey: string): Promi
       { part: 'statistics', id: videoIds.join(','), maxResults: String(YT_PAGE_SIZE) },
       apiKey,
     ),
+    options,
   );
 
   const stats: VideoStats[] = [];
@@ -541,6 +581,7 @@ interface ChannelsStatsResponse {
 export async function fetchChannelStats(
   channelIds: string[],
   apiKey: string,
+  options: YouTubeCallOptions = {},
 ): Promise<ChannelStats[]> {
   if (channelIds.length === 0) return [];
   if (channelIds.length > YT_PAGE_SIZE) {
@@ -555,6 +596,7 @@ export async function fetchChannelStats(
       { part: 'statistics', id: channelIds.join(','), maxResults: String(YT_PAGE_SIZE) },
       apiKey,
     ),
+    options,
   );
 
   const stats: ChannelStats[] = [];
