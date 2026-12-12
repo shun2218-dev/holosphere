@@ -298,6 +298,10 @@ curl -sSI https://<prod-host>/<retired-path> | head -3
   wait for the next scheduled run (GitHub Actions or AWS), and say which you chose in the
   release notes. A page reading an empty derived table renders as "no data", not
   as an error — so an empty smoke check is **not** proof that the job ran.
+- **After a job, load each page twice and judge by the second response.** The jobs
+  mark the cache stale with `revalidateTag(…, 'max')` (#310): the first hit on each
+  page may still return the previous page and only starts the refresh in the
+  background. The second hit (a few seconds later) shows the new data.
 
 ### 3.7 Tag & publish the GitHub Release
 

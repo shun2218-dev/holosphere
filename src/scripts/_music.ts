@@ -24,10 +24,11 @@
  *      `src/domain/talent/growth.buildGrowthSeries` verbatim rather than re-deriving carry-forward, so the
  *      per-(video, UTC-day) dedupe that absorbs intra-sweep timestamp drift is the *same* geometry
  *      the desktop growth charts draw (and the day-bucketing means there is no equal-timestamp bucket
- *      hazard to cluster around). It also gets the same corrections as the talent growth (#411,
+ *      hazard to cluster around). It also gets the talent growth's corrections (#411,
  *      #393): each version's publish time, so a video read for the first time partway through adds
- *      no jump while a new one still counts from zero; and the days the sweep ran up to its latest
- *      measurement, so every window ends on the board's "today" (not on the song's last change or
+ *      no jump, while a new one next to an older version still counts from zero (a song's only
+ *      version counts from its first reading: the series has no day before it); and the days the
+ *      sweep ran (from the run log, #412) up to its latest measurement, so every window ends on the board's "today" (not on the song's last change or
  *      last reading) and starts on a measured day.
  *
  * **Truthful data (the load-bearing rule).** A hidden/absent view count is `null`, never `0`. A song
@@ -302,6 +303,13 @@ export interface MusicRankingsInput {
    * no song's windows end on a later day than the others'.
    */
   measuredAt?: string | null;
+  /**
+   * The first UTC day of the sweep's run log (#412), as the talent growth's `sweepDaysOnlyFrom`:
+   * from it on, only `sweepDays` are points, so a day on which the sweep only stopped partway is
+   * no point for any song, whether or not its versions have rows that day. The day of
+   * `measuredAt` is then a point only when it is a sweep day too (a complete run finished on it).
+   */
+  sweepDaysOnlyFrom?: string | null;
 }
 
 /**
@@ -365,17 +373,32 @@ interface GrowthContext {
   measuredAt: string | null;
   /** `measuredAt` in ms; readings after it are ignored. NaN without one. */
   cutoffMs: number;
+  sweepDaysOnlyFrom: string | null;
 }
 
-/** The context every song shares: the measurement's day is a sweep day, so every series ends on it. */
+/**
+ * The context every song shares. The measurement's day is a sweep day, so every series ends on
+ * it; but from the run log's first day (#412), only when a complete run finished on it: a run
+ * that stopped partway measures no one, so then every series ends on the last complete run's day.
+ */
 function growthContext(input: MusicRankingsInput): GrowthContext {
   const measuredAt = input.measuredAt ?? null;
   const cutoffMs = measuredAt === null ? Number.NaN : Date.parse(measuredAt);
+  const sweepDaysOnlyFrom = input.sweepDaysOnlyFrom ?? null;
   let sweepDays = input.sweepDays;
   if (Number.isFinite(cutoffMs)) {
-    sweepDays = [...(sweepDays ?? []), new Date(cutoffMs).toISOString().slice(0, 10)];
+    const cutoffDay = new Date(cutoffMs).toISOString().slice(0, 10);
+    if (sweepDaysOnlyFrom === null || cutoffDay < sweepDaysOnlyFrom) {
+      sweepDays = [...(sweepDays ?? []), cutoffDay];
+    }
   }
-  return { samplesByVideo: input.samplesByVideo, sweepDays, measuredAt, cutoffMs };
+  return {
+    samplesByVideo: input.samplesByVideo,
+    sweepDays,
+    measuredAt,
+    cutoffMs,
+    sweepDaysOnlyFrom,
+  };
 }
 
 /** The window growth of one song's aggregate view series (carry-forward endpoints via growth.ts). */
@@ -384,7 +407,7 @@ function windowGrowth(
   context: GrowthContext,
   windowDays: number,
 ): MusicRankingEntry | null {
-  const { samplesByVideo, sweepDays, measuredAt, cutoffMs } = context;
+  const { samplesByVideo, sweepDays, measuredAt, cutoffMs, sweepDaysOnlyFrom } = context;
   const samples: GrowthSample[] = [];
   const publishedAt = new Map<string, string>();
   for (const ref of song.videos) {
@@ -403,14 +426,18 @@ function windowGrowth(
   // then `viewsGained` is the window's endpoint delta. A short/hidden history yields hasData:false
   // or a null/≤0 gain, which we drop — no fabricated momentum. With the publish times (#411), a
   // version read for the first time inside the window (ingested late, or its earlier rows outside
-  // the job's scan) adds nothing, while one published inside it still counts every view it has.
+  // the job's scan) adds nothing. One published inside it counts every view it has only when the
+  // song has an older version, whose readings give the series a day before it went up; a song's
+  // only version has no such day, so its gain runs from its first reading.
   // With the sweep days and the board-wide `measuredAt`, every song's series runs to the same last
-  // sweep day, and a version not read inside the window carries its count, so it adds 0.
+  // sweep day, and a version not read inside the window carries its count, so it adds 0. From the
+  // run log's first day, a day with only a stopped run is no point for any song (#412).
   const series = buildGrowthSeries(samples, {
     windowDays,
     publishedAt,
     sweepDays,
     measuredAt,
+    sweepDaysOnlyFrom,
   });
   if (!series.hasData || series.viewsGained === null || series.viewsGained <= 0) return null;
 

@@ -336,6 +336,12 @@ export const analyticsSnapshots = pgTable('analytics_snapshots', {
 });
 
 /**
+ * The `analytics_snapshots` key of the metrics sweep's run log (#412, `src/scripts/_sweep-log.ts`).
+ * Written by `refresh-metrics.ts`, read by the nightly job; no page reads it.
+ */
+export const METRICS_SWEEPS_KEY = 'metrics_sweeps';
+
+/**
  * Per-talent "Devotion Index" (愛され度) rollup (issue #112, planning
  * `docs/planning/dashboard_roadmap_phase3.md` §4 issue #3). The nightly analytics job
  * (`src/scripts/refresh-analytics.ts`) folds every hosted stream's latest `video_stats`

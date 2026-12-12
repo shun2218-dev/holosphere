@@ -20,15 +20,26 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **A talent's growth counts a day only when the sweep finished and read their videos**
+  (#412, #415). The metrics sweep now records each run in a log (an `analytics_snapshots`
+  row, `metrics_sweeps`; no migration): whether it reached every video, and the talents
+  whose videos it could not read. A day on which the sweep stopped partway is no longer a
+  point of the growth series (its readings count on the next measured day), and a week in
+  which a talent's videos could not be read is 記録なし instead of 0. Days before the log
+  starts keep the old rule, from the channel history instead of a scan of the video
+  history. The per-talent history read is three index range scans per video instead of
+  two window functions over the whole history.
 - **Music rising boards no longer count a video's old views as growth** (#411, #364). A
   version first seen partway through the 7- or 30-day series (ingested late, or its earlier
   rows outside the job's 35-day scan) added its whole view count to the song's gain. The
-  boards now use the talent growth's rules (#393): publish times and the days the sweep ran.
+  boards now use the talent growth's corrections (#393): publish times and the days the
+  sweep ran (the site-wide days, not a talent's own; from the run log, #412).
   Every song's windows end on the sweep's latest day, so a song no longer read shows no
   gain instead of an old one. The history read keeps every row of its 35 days (no per-video
   cap) and each video's last row from the 90 days before, both counted back from the sweep's
   last measurement rather than from the job's run, and ignores rows written after that
-  measurement. A version published inside the window still counts every view it has.
+  measurement. A version published inside the window counts every view it has when the
+  song has an older version; a song's only version counts from its first reading.
 
 ### Removed
 

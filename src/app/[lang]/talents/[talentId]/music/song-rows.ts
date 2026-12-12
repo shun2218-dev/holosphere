@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import type { SongGroupView, SongRowView } from '@/components/TalentSongList/TalentSongList';
 import {
   getMusicCatalog,
@@ -72,9 +74,12 @@ export interface TalentMusicData {
 /**
  * Everything the page and its rows endpoint read, all from `use cache` queries.
  * Null for an id that isn't on the roster, so an unknown id never reaches the
- * per-talent read.
+ * per-talent read. React `cache()` makes the page body and `generateMetadata`
+ * share one result per request (#310), so the catalog is split once, not twice.
  */
-export async function getTalentMusicData(talentId: string): Promise<TalentMusicData | null> {
+export const getTalentMusicData = cache(async function getTalentMusicData(
+  talentId: string,
+): Promise<TalentMusicData | null> {
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
   const talent = roster.find((entry) => entry.id === talentId);
   if (!talent) return null;
@@ -84,7 +89,7 @@ export async function getTalentMusicData(talentId: string): Promise<TalentMusicD
   ]);
   const videos = talentMusicVideos(catalog.videos, karaoke, talentId);
   return { catalog, roster, talent, videos, tabs: splitMusicTabs(videos), gains };
-}
+});
 
 export interface TalentSongView {
   state: TalentMusicState;
