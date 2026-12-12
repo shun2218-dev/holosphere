@@ -52,6 +52,12 @@ describe('formatDuration', () => {
     expect(formatDuration(minutes, 'ja')).toBe(ja);
     expect(formatDuration(minutes, 'en')).toBe(en);
   });
+
+  it('writes a negative length as zero, never 「-1時間-5分」', () => {
+    expect(formatDuration(-5, 'ja')).toBe('0分');
+    expect(formatDuration(-65, 'en')).toBe('0m');
+    expect(formatDuration(-0.4, 'ja')).toBe('0分');
+  });
 });
 
 describe('formatPeriod', () => {

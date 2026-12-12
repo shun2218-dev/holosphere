@@ -204,6 +204,21 @@ export const UnderTenThousandViewsLocalized: Story = {
 };
 
 /**
+ * English under 10,000 views (#378): 「1,234」, not 「1.2K」 — the widest count the
+ * stat row can now get. It stays on the card at 320px.
+ */
+export const UnderTenThousandViewsOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { video: { ...COVER, id: 'ensmall1', viewCount: 1_234, durationMin: 75 } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('video-card-views-ensmall1')).toHaveTextContent('1,234');
+    const card = canvas.getByTestId('video-card-ensmall1');
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  },
+};
+
+/**
  * Talent-name link (#157): with `talentId` the host name navigates to the
  * talent's music page; without it (pre-#157 callers, or the talent page's own
  * hosted cards, where a self-link is noise) the name stays plain text.

@@ -89,3 +89,30 @@ export const Localized: Story = {
     await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('100万+ 再生');
   },
 };
+
+/**
+ * Japanese tiers above 100万, in the site's count format (`formatCount`, #378): the
+ * whole number before 万 with a separator (「1,000万」, 「5,000万」), then 「1億」.
+ */
+export const LocalizedLargeTiers: Story = {
+  args: {
+    locale: 'ja' as const,
+    labels: ja.music.anniversary,
+    badges: [{ kind: 'view_milestone', threshold: 10_000_000 }],
+  },
+  render: (args) => (
+    <div className="flex flex-col gap-3">
+      {[10_000_000, 50_000_000, 100_000_000].map((threshold) => (
+        <div key={threshold} data-testid={`tier-${threshold}`}>
+          <AnniversaryBadges {...args} badges={[{ kind: 'view_milestone', threshold }]} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('tier-10000000')).toHaveTextContent('1,000万+ 再生');
+    await expect(canvas.getByTestId('tier-50000000')).toHaveTextContent('5,000万+ 再生');
+    await expect(canvas.getByTestId('tier-100000000')).toHaveTextContent('1億+ 再生');
+  },
+};

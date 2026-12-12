@@ -3,10 +3,12 @@ import type { Locale } from '@/i18n/config';
 
 /**
  * A length of time in words: `1時間16分` or `1h 16m`. From 100 hours, it's rounded
- * to whole hours (`3,210時間` or `3,210h`).
+ * to whole hours (`3,210時間` or `3,210h`). Below zero is `0分` / `0m`: every caller
+ * passes a length or a total, which can't be negative, so a negative value is bad
+ * data (like the heatmap, which counts it as 0) and never 「-1時間-5分」.
  */
 export function formatDuration(minutes: number, locale: Locale): string {
-  const total = Math.round(minutes);
+  const total = Math.max(0, Math.round(minutes));
   const [hourUnit, minuteUnit, gap] = locale === 'ja' ? ['時間', '分', ''] : ['h', 'm', ' '];
   if (total >= 6000) {
     return `${new Intl.NumberFormat(locale).format(Math.round(total / 60))}${hourUnit}`;
