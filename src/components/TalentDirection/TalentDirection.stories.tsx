@@ -130,6 +130,32 @@ export const EarlyJanuaryEnglish: Story = {
   },
 };
 
+/**
+ * The newest video went up at 00:30 on 31 December in Japan, still the 30th in
+ * UTC: the day is the one in Japan, like the years (#309).
+ */
+export const NewestJustAfterMidnightInJapan: Story = {
+  args: {
+    direction: {
+      years: [2025, 2026],
+      latestAt: '2026-12-30T15:30:00.000Z',
+      highest: null,
+      rows: [
+        row('music', [3.5, 7.9]),
+        row('game', [68.4, 58.9]),
+        row('chatting', [9.4, 11.8]),
+        row('shorts', [5.2, 6.8]),
+        row('other', [13.6, 14.6]),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('direction-until')).toHaveTextContent(
+      '2026年は12月31日の動画まで',
+    );
+  },
+};
+
 /** No clear change, and a year with too little data: empty, and says why. */
 export const GapAndNoSummary: Story = {
   args: {

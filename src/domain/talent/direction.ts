@@ -6,6 +6,7 @@
  * share, and the one-sentence summary needs several full enough years.
  */
 
+import { japanCalendar, japanYear } from '../japan-year';
 import type { CategoryTrendBucket } from '../tag/category-trends';
 import type { StreamCategory } from '../tag/tags';
 
@@ -77,9 +78,10 @@ export function buildDirection(
   const last = Math.max(
     ...yearly.filter((bucket) => bucket.total >= MIN_SHARE).map((bucket) => Number(bucket.key)),
   );
-  // Later years aren't shown, so their videos must not date this one.
+  // Later years aren't shown, so their videos must not date this one. Years are
+  // Japan years, like the buckets (#309).
   const latestAt = postedAt
-    .filter((at) => new Date(at).getUTCFullYear() === last)
+    .filter((at) => japanYear(Date.parse(at)) === last)
     .reduce((a, b) => (b > a ? b : a), '');
   // Also when no year has enough: `last` is then -Infinity, which no video matches.
   if (!latestAt) return null;
@@ -110,7 +112,7 @@ export function buildDirection(
     }
     const since = last - past.length;
     const latest = buckets.get(last);
-    const month = new Date(latestAt).getUTCMonth() + 1;
+    const month = japanCalendar(Date.parse(latestAt)).getUTCMonth() + 1;
     if (!latest || latest.total < MIN_COMPARE || last - since + 1 < MIN_YEARS) return null;
     if (month < MIN_MONTH) return null;
 

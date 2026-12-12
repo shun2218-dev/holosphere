@@ -113,6 +113,19 @@ export const OneTag: Story = {
   },
 };
 
+/**
+ * Counted at 00:30 on 1 January in Japan, still New Year's Eve in UTC: the date is
+ * the one in Japan, like every other date on the site (#309).
+ */
+export const CountedJustAfterMidnightInJapan: Story = {
+  args: { computedAt: '2026-12-31T15:30:00.000Z' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('engagement-notes')).toHaveTextContent(
+      '2027年1月1日',
+    );
+  },
+};
+
 export const Empty: Story = {
   args: { tags: [], minSampleSize: 0, computedAt: null },
   play: async ({ canvasElement }) => {

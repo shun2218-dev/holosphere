@@ -117,6 +117,19 @@ export const EdgeCases: Story = {
 };
 
 /**
+ * Posted at 00:30 on New Year's Day in Japan, still New Year's Eve in UTC: the card
+ * shows the day and year in Japan, like every other date on the site (#309).
+ */
+export const PostedJustAfterMidnightInJapan: Story = {
+  args: { video: { ...COVER, id: 'newyear1', startedAt: '2024-12-31T15:30:00.000Z' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Jan 1, 2025')).toBeInTheDocument();
+    await expect(canvas.queryByText(/2024/)).toBeNull();
+  },
+};
+
+/**
  * Dance cover (踊ってみた, #187): the `dance` display kind reads its own label, never collapsing into 歌ってみた. Shown in both locales.
  */
 export const Dance: Story = {

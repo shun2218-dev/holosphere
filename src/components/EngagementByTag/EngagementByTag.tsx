@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import type { TopEngagementTags } from '@/domain/analytics';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { tagPath } from '@/domain/tag/tag-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -46,6 +47,7 @@ export function EngagementByTag({
           year: 'numeric',
           month: 'short',
           day: 'numeric',
+          timeZone: JAPAN_TIME_ZONE,
         }).format(new Date(computedAt)),
       }),
   ].filter(Boolean);

@@ -14,6 +14,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, firstPostOf, hubVideos } from '@/domain/song/song-hub';
@@ -82,10 +83,14 @@ const TALENT_MATCHES = 8;
 const formatCompact = (value: number, locale: Locale): string =>
   new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
+/** The day in Japan, like the cards (#309). */
 const formatMusicDay = (iso: string, locale: Locale): string =>
-  new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(
-    new Date(iso),
-  );
+  new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: JAPAN_TIME_ZONE,
+  }).format(new Date(iso));
 
 /**
  * `/music` — the catalog page (epic #153, issue #155). The URL is the single
@@ -291,6 +296,7 @@ async function MusicCatalog({
           year: 'numeric',
           month: 'short',
           day: 'numeric',
+          timeZone: JAPAN_TIME_ZONE,
         }).format(new Date(catalog.statsAsOf)),
       })
     : null;
