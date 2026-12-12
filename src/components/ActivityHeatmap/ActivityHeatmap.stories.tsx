@@ -175,6 +175,36 @@ export const SingleStream: Story = {
   },
 };
 
+/** Boundary (#362): one stream in English reads "1 stream", in the readout and the day's total. */
+export const SingleStreamInEnglish: Story = {
+  args: {
+    heatmap: grid((weekday, hour) => (weekday === 2 && hour === 20 ? 1 : 0)),
+    computedAt: null,
+    labels: en.activity.heatmap,
+    locale: 'en',
+    timeZone: null,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The PC grid and the phone grid both have the square; only one of them is shown.
+    const shown = canvas.getAllByTestId('heatmap-cell-2-20').find((cell) => cell.checkVisibility());
+    await expect(shown).toBeDefined();
+    await userEvent.hover(shown as HTMLElement);
+    await expect(canvas.getByTestId('heatmap-readout')).toHaveTextContent(
+      /^Wednesday 20:00 · 1 stream$/,
+    );
+    // The day's total is in the PC grid only.
+    const total = canvas.getByTestId('heatmap-total-2');
+    if (total.checkVisibility()) await expect(total).toHaveTextContent(/1\s?stream$/);
+  },
+};
+
+/** The same on a phone: the phone grid's square gives the singular readout. */
+export const SingleStreamInEnglishOnAPhone: Story = {
+  ...SingleStreamInEnglish,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
 /** No streams yet. */
 export const Empty: Story = {
   args: { heatmap: grid(() => 0) },

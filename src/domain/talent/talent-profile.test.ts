@@ -141,6 +141,25 @@ describe('buildTalentProfile', () => {
     expect(profile.topGames).toEqual([{ tag: 'Minecraft', count: 2 }]);
   });
 
+  it('counts games and topics, not format tags such as 初見 and 同時視聴 (#380)', () => {
+    const profile = buildTalentProfile(talent('a'), talents, [
+      stream('s1', 'a', ['a'], ['game', 'Minecraft', '初見']),
+      stream('s2', 'a', ['a'], ['game', '同時視聴', '初見']),
+      stream('s3', 'a', ['a'], ['chatting', '雑談', '縦型']),
+      stream('s4', 'a', ['a'], ['game', 'Minecraft', 'コラボ']),
+    ]);
+    expect(profile.topGames).toEqual([{ tag: 'Minecraft', count: 2 }]);
+    // The streams themselves still count in the category mix.
+    expect(profile.hostedStreamCount).toBe(4);
+  });
+
+  it('has no games when every tag is a format', () => {
+    const profile = buildTalentProfile(talent('a'), talents, [
+      stream('s1', 'a', ['a'], ['game', '初見', '同時視聴']),
+    ]);
+    expect(profile.topGames).toEqual([]);
+  });
+
   it('handles a talent with no streams', () => {
     const profile = buildTalentProfile(talent('a'), talents, []);
     expect(profile.hostedStreamCount).toBe(0);
