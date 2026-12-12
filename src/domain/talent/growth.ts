@@ -26,8 +26,8 @@
  *      Null when either endpoint is unknown, so gaps break the line rather than
  *      reading as a cliff to zero.
  *
- * Two opt-in corrections for the per-talent rollup (#393), off unless their option
- * is given (the music boards call this without them):
+ * Two opt-in corrections, off unless their option is given. The per-talent rollup
+ * (#393) and the music rising boards (#411) both pass them:
  *
  *   - **Late first reading** (`publishedAt`). A video read for the first time partway
  *     through the series — ingested late, caught up, or cut short by the job's
