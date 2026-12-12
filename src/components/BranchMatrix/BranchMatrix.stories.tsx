@@ -122,6 +122,31 @@ export const English: Story = {
   },
 };
 
+/** Boundary (#362): a single collab across branches reads "1 collab", not "1 collabs". */
+export const EnglishOneCollab: Story = {
+  args: {
+    labels: en.collabView.crossBranch,
+    locale: 'en',
+    matrixByYear: buildBranchMatrixByYear(HOLOLIVE_DATASET.talents, [
+      {
+        id: 'one-collab',
+        title: 'One collab',
+        hostId: 'pekora',
+        startedAt: '2025-03-01T12:00:00Z',
+        durationMin: 60,
+        kind: 'collab',
+        participantIds: ['pekora', 'mori-calliope'],
+        tags: [],
+      },
+    ]),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('matrix-headline')).toHaveTextContent(
+      /^JP and EN were in 1 collab together\./,
+    );
+  },
+};
+
 /** Stored while DEV_IS was a branch, and not recomputed yet: it keeps its own axes. */
 export const StoredBeforeDevIsMerged: Story = {
   args: { matrixByYear: STORED_BEFORE_MERGE },

@@ -36,7 +36,16 @@ describe('<SongCard />', () => {
 
   it('handles a song only one talent has sung — the boundary of a "cover lineage"', () => {
     render(<SongCard song={songRef('solo', 'Solo Song')} versionCount={1} singerCount={1} />);
-    expect(screen.getByText('1 versions · 1 singers')).toBeInTheDocument();
+    expect(screen.getByText('1 version · 1 singer')).toBeInTheDocument();
+  });
+
+  it('uses the singular for one and the plural for zero and two (#362)', () => {
+    const { rerender } = render(
+      <SongCard song={songRef('a', 'A')} versionCount={2} singerCount={1} />,
+    );
+    expect(screen.getByText('2 versions · 1 singer')).toBeInTheDocument();
+    rerender(<SongCard song={songRef('a', 'A')} versionCount={0} singerCount={0} />);
+    expect(screen.getByText('0 versions · 0 singers')).toBeInTheDocument();
   });
 
   it('carries no view count and no rank — it states reach, not standing', () => {

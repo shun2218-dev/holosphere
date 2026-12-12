@@ -118,6 +118,7 @@
     "crossBranch": {
       "heading": "Collabs across branches",
       "headline": "{first} and {second} were in {count} collabs together.",
+      "headlineOne": "{first} and {second} were in {count} collab together.",
       "rest": "{first} and {second}: {count}",
       "restSeparator": ", ",
       "restEnd": ".",
@@ -275,6 +276,7 @@
           "milestone": "Next milestone"
         },
         "yearCount": "{count} videos",
+        "yearCountOne": "1 video",
         "hostChannel": "on {name}'s channel",
         "hubOriginal": "This song's page ({count} videos)",
         "hubOther": "Other videos of this song ({count})",
@@ -666,7 +668,11 @@
     "collabStreams": "Collabs",
     "graphAria": "Hololive collaboration network — {count} talents",
     "openTalent": "Open {name}’s page",
-    "nodeAria": "{name} — {degree} collaborators across {streams} collabs"
+    "nodeAria": "{name} — {degree} across {streams}",
+    "collaboratorCountOne": "1 collaborator",
+    "collaboratorCountOther": "{count} collaborators",
+    "collabCountOne": "1 collab",
+    "collabCountOther": "{count} collabs"
   },
   "tag": {
     "heading": "#{tag}",
@@ -714,8 +720,11 @@
     "title": "Songs",
     "intro": "Every song the roster has sung, most widely covered first.",
     "versions": "{count} versions",
+    "versionsOne": "1 version",
     "singers": "{count} singers",
+    "singersOne": "1 singer",
     "countLine": "{count} songs",
+    "countLineOne": "1 song",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
     "backToMusic": "Back to Music"
   },
@@ -853,6 +862,7 @@
       "fewer": " {percent} fewer than a week earlier",
       "same": " About the same as a week earlier",
       "chartAria": "Daily view gain at each of {count} readings, {start} to {end}",
+      "chartAriaOne": "Daily view gain at one reading, on {start}",
       "caption": "{count} readings from {start} to {end}. Each bar is the total daily gain in views of the videos we track.",
       "empty": "Not enough readings yet. The bars appear after the next updates.",
       "captionOne": "One reading, on {start}: the total daily gain in views of the videos we track.",
@@ -878,7 +888,9 @@
       "hourTickPc": "{hour}",
       "cell": "{day} {hour}",
       "countUnit": " streams",
+      "countUnitOne": " stream",
       "readout": "{day} {hour} · {count} streams",
+      "readoutOne": "{day} {hour} · 1 stream",
       "caption": "Japan time. Darker means more streams. Select a square, or move with the arrow keys, for its count.",
       "captionPhone": "Japan time. On phones, hours go down and days go across.",
       "asOf": " Data as of {date}.",

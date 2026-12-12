@@ -82,6 +82,29 @@ describe('<CollaborationGraph />', () => {
     expect(screen.getByRole('group', { name: /コラボネットワーク/ })).toBeInTheDocument();
   });
 
+  it('says one collaborator and one collab in the singular, and more in the plural (#362)', () => {
+    const counted = (degree: number, sessionCount: number) => ({
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.id === 'pekora' ? { ...node, degree, sessionCount } : node,
+      ),
+    });
+    const { rerender } = render(<CollaborationGraph graph={counted(1, 1)} />);
+    expect(screen.getByTestId('graph-node-pekora')).toHaveAttribute(
+      'aria-label',
+      'Usada Pekora — 1 collaborator across 1 collab',
+    );
+    rerender(<CollaborationGraph graph={counted(2, 0)} />);
+    expect(screen.getByTestId('graph-node-pekora')).toHaveAttribute(
+      'aria-label',
+      'Usada Pekora — 2 collaborators across 0 collabs',
+    );
+    rerender(<CollaborationGraph graph={counted(1, 1)} labels={ja.collaborationGraph} />);
+    expect(screen.getByTestId('graph-node-pekora').getAttribute('aria-label')).toMatch(
+      /コラボ相手1名・コラボ1回$/,
+    );
+  });
+
   it('has no filter of its own: no checkboxes, chips or show-all buttons (#418)', () => {
     render(<CollaborationGraph graph={graph} />);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
