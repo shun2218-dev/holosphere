@@ -313,6 +313,10 @@ export const talentMilestones = pgTable(
  *   - `'branch_matrix'`   — cross-branch collaboration counts, all-time + per year (#190).
  *   - `'airtime_leaderboard'` — hosted stream count + live-minutes per talent id (#190).
  *                           Ids and totals only: names/colors are resolved per request.
+ *   - `'collab_graph'`, `'collab_share'`, `'collab_egos'` — the collab view's whole-roster
+ *                           graph, share of collabs and each talent's partners (#490). Ids and
+ *                           counts only, versioned (`domain/collab/collab-snapshot.ts`). Read
+ *                           only by the collab view, so the dashboards' read leaves them out.
  *
  * The last three replaced per-request derivations over the whole `streams` table
  * (`buildCategoryTrends` / `buildBranchMatrixByYear` / `buildAirtimeLeaderboard`), which a

@@ -31,7 +31,9 @@
  *                             `'comebacks'` (older dormant streams surging again, #123), and
  *                             `'music_rankings'` (songs — never talents — by 7-/30-day view growth +
  *                             newest arrivals, #158) — the velocity/growth ones read from separate
- *                             windowed `video_stats_history` queries, not the keyset scan.
+ *                             windowed `video_stats_history` queries, not the keyset scan —
+ *                             plus the collab view's `'collab_graph'`, `'collab_share'` and
+ *                             `'collab_egos'` (#490), from the keyset scan.
  *
  *   1. SELECT talents             — the roster ids.
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
@@ -86,6 +88,14 @@ import {
   videoStats,
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
+import {
+  accumulateCollabSnapshot,
+  COLLAB_EGOS_KEY,
+  COLLAB_GRAPH_KEY,
+  COLLAB_SHARE_KEY,
+  createCollabSnapshotAccumulator,
+  finalizeCollabSnapshot,
+} from '@/domain/collab/collab-snapshot';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildGrowthSeries, type GrowthSample, shouldStoreGrowth } from '@/domain/talent/growth';
 import type { StreamKind } from '@/domain/types';
@@ -1133,6 +1143,9 @@ async function main(): Promise<void> {
     ];
     const branchMatrix = createBranchMatrixAccumulator(roster);
     const airtime = createAirtimeAccumulator();
+    // The collab view's numbers (#490): the share folds per stream; the graph and the
+    // partners keep only the streams with two or more people on them.
+    const collab = createCollabSnapshotAccumulator();
     counts.streamsScanned = await scanStreams(db, (rows) => {
       for (const row of rows) {
         // Dashboard rollups first, and outside the roster guard below: the request-time
@@ -1152,6 +1165,16 @@ async function main(): Promise<void> {
         for (const acc of categoryTrends) accumulateCategoryTrends(acc, dashboardStream);
         accumulateBranchMatrix(branchMatrix, dashboardStream);
         accumulateAirtime(airtime, dashboardStream);
+        accumulateCollabSnapshot(collab, {
+          id: row.id,
+          title: row.title,
+          hostId: row.hostId,
+          startedAt: row.startedAt.toISOString(),
+          durationMin: row.durationMin,
+          kind: row.kind,
+          participantIds: row.participantIds,
+          tags: row.tags,
+        });
 
         if (!rosterIds.has(row.hostId)) continue; // host not in roster (shouldn't happen via FK)
 
@@ -1197,6 +1220,7 @@ async function main(): Promise<void> {
     });
 
     console.log(`Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s).`);
+    const collabSnapshots = finalizeCollabSnapshot(collab, roster);
 
     console.log('Refreshing talent_milestones (most-viewed + Nth-game per talent)…');
 
@@ -1485,7 +1509,7 @@ async function main(): Promise<void> {
     counts.musicNewArrivals = musicRankings.newArrivals.length;
 
     console.log(
-      'Refreshing analytics_snapshots (tag engagement + activity heatmap + category trends + branch matrix + airtime + now rising + fandom pulse + comebacks + predictions + music rankings)…',
+      'Refreshing analytics_snapshots (tag engagement + activity heatmap + category trends + branch matrix + airtime + now rising + fandom pulse + comebacks + predictions + music rankings + collab view)…',
     );
 
     // UPSERT each curated snapshot on the `key` PK — one current row per key, so a
@@ -1521,6 +1545,10 @@ async function main(): Promise<void> {
       { key: COMEBACKS_KEY, payload: comebacks },
       { key: PREDICTIONS_KEY, payload: predictions },
       { key: MUSIC_RANKINGS_KEY, payload: musicRankings },
+      // The collab view (#490). Read only by it, never by the dashboards.
+      { key: COLLAB_GRAPH_KEY, payload: { ...collabSnapshots.graph } },
+      { key: COLLAB_SHARE_KEY, payload: { ...collabSnapshots.share } },
+      { key: COLLAB_EGOS_KEY, payload: { ...collabSnapshots.egos } },
     ];
     for (const snapshot of snapshots) {
       try {

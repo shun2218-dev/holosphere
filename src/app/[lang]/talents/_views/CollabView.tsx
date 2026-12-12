@@ -6,7 +6,6 @@ import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/Colla
 import { CollabShare } from '@/components/CollabShare/CollabShare';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import {
-  type CollabEgoData,
   getBranchMatrix,
   getCollabEgo,
   getCollaborationGraph,
@@ -14,6 +13,7 @@ import {
   getTalents,
 } from '@/db/queries';
 import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
+import type { CollabEgoData } from '@/domain/collab/collab-snapshot';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
@@ -54,10 +54,11 @@ export interface CollabViewProps {
  * Lived at `/orbit` until the OOUI restructure; `/orbit` now 308s to
  * `/talents?view=collab` (`docs/OOUI_MODEL.md` §3.1).
  *
- * Every number comes from cached reads built from the whole dataset — the graph, the
- * collab share and the chosen talent's partners, each its own `use cache` entry (#490),
- * so a request doesn't walk ~97k streams again — and the nightly `branch_matrix`
- * snapshot. Nothing is fetched from YouTube. Client components
+ * Every number comes from the nightly analytics job's snapshots: the graph, the collab
+ * share and the chosen talent's partners (#490, `domain/collab/collab-snapshot.ts`), and
+ * `branch_matrix`. Before the job has written them for today's roster, the reads build
+ * the same numbers from the whole dataset instead (`src/db/queries.ts`). Nothing is
+ * fetched from YouTube. Client components
  * receive small aggregates only, never the stream rows: props to a client component
  * are serialized into the page, and at ~70k streams the raw rows once made it ~26MB.
  */

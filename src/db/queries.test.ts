@@ -21,6 +21,7 @@ const dbMock = vi.hoisted(() => ({
   talentReplayFindFirst: vi.fn(),
   talentGrowthFindFirst: vi.fn(),
   analyticsSnapshotsFindMany: vi.fn(),
+  analyticsSnapshotsFindFirst: vi.fn(),
   selectFrom: vi.fn(),
   select: vi.fn(),
 }));
@@ -37,7 +38,10 @@ vi.mock('@/db/client', () => ({
       videoStatsHistory: { findMany: dbMock.videoStatsHistoryFindMany },
       talentReplay: { findFirst: dbMock.talentReplayFindFirst },
       talentGrowth: { findFirst: dbMock.talentGrowthFindFirst },
-      analyticsSnapshots: { findMany: dbMock.analyticsSnapshotsFindMany },
+      analyticsSnapshots: {
+        findMany: dbMock.analyticsSnapshotsFindMany,
+        findFirst: dbMock.analyticsSnapshotsFindFirst,
+      },
     },
   },
 }));
@@ -50,6 +54,12 @@ vi.mock('@/domain/talent/talent-profile', async (importOriginal) => {
 
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildCollabShare } from '@/domain/collab/collab-share';
+import {
+  accumulateCollabSnapshot,
+  COLLAB_SNAPSHOT_VERSION,
+  createCollabSnapshotAccumulator,
+  finalizeCollabSnapshot,
+} from '@/domain/collab/collab-snapshot';
 import { buildCollaborationGraph } from '@/domain/graph-build';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import { localizeTalentNames } from '@/i18n/talent-name';
@@ -140,88 +150,142 @@ describe('getDataset', () => {
   });
 });
 
-describe('the collab view aggregates (#490)', () => {
-  // The sample dataset as database rows, so the cached reads build from what
-  // `getDataset()` returns, as `CollabView` did before they were cached.
-  function serveDataset() {
-    dbMock.talentsFindMany.mockResolvedValue(
-      HOLOLIVE_DATASET.talents.map((talent) => ({
-        ...talent,
-        nameJp: talent.nameJp ?? null,
-        youtubeChannelId: talent.youtubeChannelId ?? null,
-      })),
-    );
-    dbMock.streamsFindMany.mockResolvedValue(
-      HOLOLIVE_DATASET.streams.map((stream) => ({
+describe('the collab view reads (#490)', () => {
+  const talentRows = HOLOLIVE_DATASET.talents.map((talent) => ({
+    ...talent,
+    nameJp: talent.nameJp ?? null,
+    youtubeChannelId: talent.youtubeChannelId ?? null,
+  }));
+  const streamRows = HOLOLIVE_DATASET.streams.map((stream) => ({
+    ...stream,
+    startedAt: new Date(stream.startedAt),
+    participants: stream.participantIds.map((talentId) => ({ talentId })),
+  }));
+
+  /** The rows the nightly job writes for the sample dataset, as stored (JSON). */
+  function jobSnapshots(): Record<string, unknown> {
+    const acc = createCollabSnapshotAccumulator();
+    for (const stream of HOLOLIVE_DATASET.streams) {
+      // The job reads `started_at` as a Date and writes `toISOString()`, as the page does.
+      accumulateCollabSnapshot(acc, {
         ...stream,
-        startedAt: new Date(stream.startedAt),
-        participants: stream.participantIds.map((talentId) => ({ talentId })),
-      })),
-    );
+        startedAt: new Date(stream.startedAt).toISOString(),
+      });
+    }
+    const built = JSON.parse(JSON.stringify(finalizeCollabSnapshot(acc, HOLOLIVE_DATASET.talents)));
+    return { collab_graph: built.graph, collab_share: built.share, collab_egos: built.egos };
+  }
+
+  /** The sample dataset as database rows, and these snapshot rows (by key). */
+  function serve(snapshots: Record<string, unknown>) {
+    dbMock.talentsFindMany.mockResolvedValue(talentRows);
+    dbMock.streamsFindMany.mockResolvedValue(streamRows);
+    dbMock.analyticsSnapshotsFindFirst.mockImplementation(async ({ where }: { where: SQL }) => {
+      const [key] = new PgDialect().sqlToQuery(where).params as string[];
+      return key in snapshots ? { key, payload: snapshots[key] } : undefined;
+    });
   }
 
   /** What the view built from per request before #490: the same read, localized. */
   async function uncachedInputs(locale: 'en' | 'ja') {
+    serve({});
     const { talents: roster, streams } = await getDataset();
+    vi.clearAllMocks();
     return { talents: localizeTalentNames(roster, locale), streams };
   }
 
   /** A cached value comes back through serialization: compare what survives it. */
   const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-  it.each(['en', 'ja'] as const)('builds the same whole-roster graph (%s)', async (locale) => {
-    serveDataset();
-    const { talents, streams } = await uncachedInputs(locale);
-    vi.clearAllMocks();
-    serveDataset();
-    const graph = await getCollaborationGraph(locale);
+  const outdated = () =>
+    Object.fromEntries(
+      Object.entries(jobSnapshots()).map(([key, payload]) => [
+        key,
+        { ...(payload as object), version: COLLAB_SNAPSHOT_VERSION - 1 },
+      ]),
+    );
 
-    expect(graph.edges.length).toBeGreaterThan(0);
-    expect(roundTrip(graph)).toEqual(buildCollaborationGraph(talents, streams));
-    expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams');
-    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+  describe.each([
+    ['from the nightly snapshots', jobSnapshots, false],
+    ['from the whole dataset before the job has run', () => ({}), true],
+    ['from the whole dataset when the snapshots are an older version', outdated, true],
+  ] as const)('%s', (_, snapshots, readsStreams) => {
+    it.each(['en', 'ja'] as const)('builds the same whole-roster graph (%s)', async (locale) => {
+      const { talents, streams } = await uncachedInputs(locale);
+      serve(snapshots());
+      const graph = await getCollaborationGraph(locale);
+
+      expect(graph.edges.length).toBeGreaterThan(0);
+      expect(roundTrip(graph)).toEqual(buildCollaborationGraph(talents, streams));
+      expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(readsStreams ? 1 : 0);
+      expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'talents', 'streams');
+      expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+    });
+
+    it('builds the same collab share', async () => {
+      const { streams } = await uncachedInputs('ja');
+      serve(snapshots());
+      const share = await getCollabShare();
+
+      expect(share.years.length).toBeGreaterThan(0);
+      expect(roundTrip(share)).toEqual(buildCollabShare(streams));
+      expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(readsStreams ? 1 : 0);
+      // Its own tag and life first (then the fallback's inner `getStreams()` read's).
+      expect(cache.cacheTag.mock.calls[0]).toEqual(['analytics', 'streams']);
+      expect(cache.cacheLife.mock.calls[0]).toEqual(['hours']);
+    });
+
+    it.each([
+      'en',
+      'ja',
+    ] as const)('gives every talent the same partners and counts as their profile (%s)', async (locale) => {
+      const { talents, streams } = await uncachedInputs(locale);
+      serve(snapshots());
+      let withPartners = 0;
+      for (const talent of talents) {
+        const profile = buildTalentProfile(talent, talents, streams, {
+          collaboratorsLimit: Number.POSITIVE_INFINITY,
+        });
+        const ego = await getCollabEgo(talent.id, locale);
+        expect(roundTrip(ego)).toEqual({
+          // The fields the map uses (`CollabView`'s `egoProps`).
+          collaborators: profile.collaborators.map(({ talentId, name, color, sessions }) => ({
+            talentId,
+            name,
+            color,
+            sessions,
+          })),
+          guestAppearanceCount: profile.guestAppearanceCount,
+          hostedStreamCount: profile.hostedStreamCount,
+        });
+        if (profile.collaborators.length > 0) withPartners += 1;
+      }
+      expect(withPartners).toBeGreaterThan(1);
+      if (!readsStreams) expect(dbMock.streamsFindMany).not.toHaveBeenCalled();
+      expect(cache.cacheTag).toHaveBeenCalledWith(
+        'analytics',
+        'talents',
+        'streams',
+        'talent:pekora',
+      );
+    });
+
+    it('is null for an id that is not in the roster', async () => {
+      serve(snapshots());
+      await expect(getCollabEgo('nobody', 'ja')).resolves.toBeNull();
+    });
   });
 
-  it('builds the same collab share', async () => {
-    serveDataset();
-    const { streams } = await uncachedInputs('ja');
-    vi.clearAllMocks();
-    serveDataset();
-    const share = await getCollabShare();
-
-    expect(share.years.length).toBeGreaterThan(0);
-    expect(roundTrip(share)).toEqual(buildCollabShare(streams));
-    // Its own tag and life, then the inner `getStreams()` read's.
-    expect(cache.cacheTag.mock.calls).toEqual([['streams'], ['streams']]);
-    expect(cache.cacheLife.mock.calls).toEqual([['hours'], ['hours']]);
-  });
-
-  it.each([
-    'en',
-    'ja',
-  ] as const)('gives every talent the same partners and counts as their profile (%s)', async (locale) => {
-    serveDataset();
-    const { talents, streams } = await uncachedInputs(locale);
-    let withPartners = 0;
-    for (const talent of talents) {
-      const profile = buildTalentProfile(talent, talents, streams, {
-        collaboratorsLimit: Number.POSITIVE_INFINITY,
-      });
-      const ego = await getCollabEgo(talent.id, locale);
-      expect(roundTrip(ego)).toEqual({
-        collaborators: profile.collaborators,
-        guestAppearanceCount: profile.guestAppearanceCount,
-        hostedStreamCount: profile.hostedStreamCount,
-      });
-      if (profile.collaborators.length > 0) withPartners += 1;
-    }
-    expect(withPartners).toBeGreaterThan(1);
-    expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams', 'talent:pekora');
-  });
-
-  it('is null for an id that is not in the roster', async () => {
-    serveDataset();
-    await expect(getCollabEgo('nobody', 'ja')).resolves.toBeNull();
+  it('builds from the whole dataset when a talent joined after the snapshots', async () => {
+    const snapshots = jobSnapshots();
+    serve(snapshots);
+    dbMock.talentsFindMany.mockResolvedValue([
+      ...talentRows,
+      { ...talentRows[0], id: 'newcomer', name: 'Newcomer' },
+    ]);
+    const graph = await getCollaborationGraph('en');
+    expect(graph.nodes.map((node) => node.id)).toContain('newcomer');
+    expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -846,13 +910,13 @@ describe('getTalentMomentVideos', () => {
 });
 
 describe('getAnalyticsSnapshots', () => {
-  it("does not read the metrics sweep's run log (#412)", async () => {
+  it("does not read the metrics sweep's run log (#412) or the collab view's rows (#490)", async () => {
     dbMock.analyticsSnapshotsFindMany.mockResolvedValue([]);
     await getAnalyticsSnapshots();
     const [options] = dbMock.analyticsSnapshotsFindMany.mock.calls[0] as [{ where: SQL }];
     const { sql, params } = new PgDialect().sqlToQuery(options.where);
-    expect(sql).toBe('"analytics_snapshots"."key" <> $1');
-    expect(params).toEqual(['metrics_sweeps']);
+    expect(sql).toBe('"analytics_snapshots"."key" not in ($1, $2, $3, $4)');
+    expect(params).toEqual(['metrics_sweeps', 'collab_graph', 'collab_share', 'collab_egos']);
   });
 });
 

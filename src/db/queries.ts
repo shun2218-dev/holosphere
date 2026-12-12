@@ -10,8 +10,8 @@ import {
   inArray,
   isNotNull,
   max,
-  ne,
   not,
+  notInArray,
   or,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -19,6 +19,19 @@ import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { buildCollabShare, type CollabShare } from '@/domain/collab/collab-share';
+import {
+  COLLAB_EGOS_KEY,
+  COLLAB_GRAPH_KEY,
+  COLLAB_SHARE_KEY,
+  COLLAB_SNAPSHOT_KEYS,
+  type CollabEgoData,
+  egoFromProfile,
+  egoFromSnapshot,
+  graphFromSnapshot,
+  parseCollabEgosPayload,
+  parseCollabGraphPayload,
+  parseCollabSharePayload,
+} from '@/domain/collab/collab-snapshot';
 import type { CollaborationGraph } from '@/domain/graph';
 import { buildCollaborationGraph } from '@/domain/graph-build';
 import type { SongGains } from '@/domain/song/song-growth';
@@ -35,11 +48,7 @@ import {
   type PairData,
   type TalentPair,
 } from '@/domain/talent/talent-pair';
-import {
-  buildTalentProfile,
-  type Collaborator,
-  type TalentProfile,
-} from '@/domain/talent/talent-profile';
+import { buildTalentProfile, type TalentProfile } from '@/domain/talent/talent-profile';
 import type { FandomDataset, Stream, Talent } from '@/domain/types';
 import { MUSIC_SLICE_CATEGORIES, type MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
@@ -157,44 +166,58 @@ export async function getDataset(): Promise<FandomDataset> {
 }
 
 /*
- * The collab view's aggregates (#490). Each is built from the whole dataset, which
- * took the page seconds per request: the cached dataset is read back (~97k streams)
- * and the builders walk every stream again. Cached here, a request reads only the
- * small result. The tags and life are the dataset's own (`getTalents`/`getStreams`),
- * so ingestion's `revalidateTag(STREAMS_TAG)` refreshes these too. Names are localized
- * inside, so the locale is part of the key where a name is in the result.
+ * The collab view's numbers (#490). The page used to build them from the whole dataset
+ * (~97k streams) on every request, and on Vercel the cached dataset read is effectively
+ * never reused, so each visit read the whole `streams` table again (5-7 seconds). The
+ * nightly analytics job now prebuilds them into three small `analytics_snapshots` rows
+ * (`domain/collab/collab-snapshot.ts`); these read those rows and the roster only.
+ *
+ * Until a row of the current version exists for today's roster (right after a deploy,
+ * before the next nightly run, or after a talent joins), each falls back to building from
+ * the whole dataset as before, so the page never breaks; the numbers are the same either
+ * way (`collab-snapshot.test.ts`). Tagged with `ANALYTICS_TAG` for the nightly refresh and
+ * with the dataset's tags for the fallback. Names are localized inside, so the locale is
+ * part of the key where a name is in the result.
  */
+
+/** One collab snapshot row's payload, or undefined when the job hasn't written it. */
+async function readCollabSnapshot(key: string): Promise<unknown> {
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, key),
+  });
+  return row?.payload;
+}
 
 /** The whole-roster collaboration graph, with display names for `locale`. */
 export async function getCollaborationGraph(locale: Locale): Promise<CollaborationGraph> {
   'use cache';
   cacheLife('hours');
-  cacheTag(TALENTS_TAG, STREAMS_TAG);
+  cacheTag(ANALYTICS_TAG, TALENTS_TAG, STREAMS_TAG);
 
-  const { talents: roster, streams: streamList } = await getDataset();
-  return buildCollaborationGraph(localizeTalentNames(roster, locale), streamList);
+  const [roster, payload] = await Promise.all([getTalents(), readCollabSnapshot(COLLAB_GRAPH_KEY)]);
+  const talents = localizeTalentNames(roster, locale);
+  const snapshot = parseCollabGraphPayload(payload);
+  const fromSnapshot = snapshot ? graphFromSnapshot(snapshot, talents) : null;
+  if (fromSnapshot) return fromSnapshot;
+
+  const { streams: streamList } = await getDataset();
+  return buildCollaborationGraph(talents, streamList);
 }
 
 /** Each year's share of collabs (no names, so one entry for every locale). */
 export async function getCollabShare(): Promise<CollabShare> {
   'use cache';
   cacheLife('hours');
-  cacheTag(STREAMS_TAG);
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG);
 
+  const snapshot = parseCollabSharePayload(await readCollabSnapshot(COLLAB_SHARE_KEY));
+  if (snapshot) return snapshot.share;
   return buildCollabShare(await getStreams());
 }
 
-/** What the collab view's map shows of one talent, from {@link buildTalentProfile}. */
-export interface CollabEgoData {
-  /** Every partner, most sessions first, with names for the locale. Not cut to the map's eight. */
-  collaborators: Collaborator[];
-  guestAppearanceCount: number;
-  hostedStreamCount: number;
-}
-
 /**
- * One talent's partners for the collab view's map, read from the whole dataset with
- * the whole roster, as the view did before (#490). Null when the id isn't in the roster.
+ * One talent's partners for the collab view's map, with names for `locale`, as
+ * `buildTalentProfile` gives them for the whole roster. Null when the id isn't on it.
  */
 export async function getCollabEgo(
   talentId: string,
@@ -202,20 +225,21 @@ export async function getCollabEgo(
 ): Promise<CollabEgoData | null> {
   'use cache';
   cacheLife('hours');
-  cacheTag(TALENTS_TAG, STREAMS_TAG, talentTag(talentId));
+  cacheTag(ANALYTICS_TAG, TALENTS_TAG, STREAMS_TAG, talentTag(talentId));
 
-  const { talents: roster, streams: streamList } = await getDataset();
+  const [roster, payload] = await Promise.all([getTalents(), readCollabSnapshot(COLLAB_EGOS_KEY)]);
   const localized = localizeTalentNames(roster, locale);
+  const snapshot = parseCollabEgosPayload(payload);
+  const fromSnapshot = snapshot ? egoFromSnapshot(snapshot, talentId, localized) : null;
+  if (fromSnapshot) return fromSnapshot;
+
   const talent = localized.find((candidate) => candidate.id === talentId);
   if (!talent) return null;
+  const { streams: streamList } = await getDataset();
   const profile = buildTalentProfile(talent, localized, streamList, {
     collaboratorsLimit: Number.POSITIVE_INFINITY,
   });
-  return {
-    collaborators: profile.collaborators,
-    guestAppearanceCount: profile.guestAppearanceCount,
-    hostedStreamCount: profile.hostedStreamCount,
-  };
+  return egoFromProfile(profile);
 }
 
 /** Everything the `/talents/[talentId]` page needs, already derived and small. */
@@ -419,8 +443,10 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
   cacheTag(ANALYTICS_TAG);
 
   // Not the metrics sweep's run log (#412): no board reads it, and it grows with every run.
+  // Nor the collab view's snapshots (#490): only that view reads them, and they are the
+  // biggest rows (the whole-roster graph, every talent's partners).
   const rows = await db.query.analyticsSnapshots.findMany({
-    where: ne(analyticsSnapshots.key, METRICS_SWEEPS_KEY),
+    where: notInArray(analyticsSnapshots.key, [METRICS_SWEEPS_KEY, ...COLLAB_SNAPSHOT_KEYS]),
   });
   return toAnalyticsSnapshots(rows);
 }

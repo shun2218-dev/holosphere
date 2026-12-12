@@ -14,6 +14,7 @@ vi.mock('@/db/queries', async () => {
   const { buildCollaborationGraph } = await import('@/domain/graph-build');
   const { localizeTalentNames } = await import('@/i18n/talent-name');
   const { buildTalentProfile } = await import('@/domain/talent/talent-profile');
+  const { egoFromProfile } = await import('@/domain/collab/collab-snapshot');
   return {
     getTalents: async () => HOLOLIVE_DATASET.talents,
     getBranchMatrix: async () => ({ matrixByYear: null, computedAt: null }),
@@ -32,11 +33,7 @@ vi.mock('@/db/queries', async () => {
       const profile = buildTalentProfile(talent, talents, HOLOLIVE_DATASET.streams, {
         collaboratorsLimit: Number.POSITIVE_INFINITY,
       });
-      return {
-        collaborators: profile.collaborators,
-        guestAppearanceCount: profile.guestAppearanceCount,
-        hostedStreamCount: profile.hostedStreamCount,
-      };
+      return egoFromProfile(profile);
     },
   };
 });
