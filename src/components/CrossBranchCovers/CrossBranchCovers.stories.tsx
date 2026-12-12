@@ -96,8 +96,9 @@ export const EdgeCases: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('4 versions');
-    await expect(canvas.getByTestId('cross-branch-EN')).toBeVisible();
+    await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('Videos: 4');
+    // One video reads "Videos: 1", with no plural to get wrong (#362).
+    await expect(canvas.getByTestId('cross-branch-EN')).toHaveTextContent('Videos: 1');
   },
 };
 

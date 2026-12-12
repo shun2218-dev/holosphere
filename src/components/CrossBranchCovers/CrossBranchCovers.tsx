@@ -45,7 +45,7 @@ export const DEFAULT_LABELS: CrossBranchLabels = {
   heading: 'Sung across branches',
   sub: 'This song has travelled beyond one branch — here is who has carried it, branch by branch.',
   listAria: 'Singers by hololive branch',
-  versions: '{count} versions',
+  versions: 'Videos: {count}',
 };
 
 export function CrossBranchCovers({

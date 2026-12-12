@@ -180,7 +180,10 @@ export function talentSongView(
       : batchByYear(list.items, start, ROWS_PER_LOAD).map(({ year, items, total }) => ({
           key: String(year),
           heading: format.year(year),
-          count: fillTemplate(l.yearCount, { count: format.number(total) }),
+          count:
+            total === 1
+              ? l.yearCountOne
+              : fillTemplate(l.yearCount, { count: format.number(total) }),
           rows: items.map((video) => rowOf(video, true)),
         }));
 

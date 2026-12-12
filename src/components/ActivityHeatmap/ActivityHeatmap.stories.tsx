@@ -140,6 +140,25 @@ export const SingleStream: Story = {
   },
 };
 
+/** Boundary (#362): one stream in English reads "1 stream", in the readout and the day's total. */
+export const SingleStreamInEnglish: Story = {
+  args: {
+    heatmap: grid((weekday, hour) => (weekday === 2 && hour === 20 ? 1 : 0)),
+    computedAt: null,
+    labels: en.activity.heatmap,
+    locale: 'en',
+    timeZone: null,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.hover(canvas.getAllByTestId('heatmap-cell-2-20')[0]);
+    await expect(canvas.getByTestId('heatmap-readout')).toHaveTextContent(
+      /^Wednesday 20:00 · 1 stream$/,
+    );
+    await expect(canvas.getByTestId('heatmap-total-2')).toHaveTextContent(/1\s?stream$/);
+  },
+};
+
 /** No streams yet. */
 export const Empty: Story = {
   args: { heatmap: grid(() => 0) },
