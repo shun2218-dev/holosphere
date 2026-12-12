@@ -32,8 +32,8 @@
  *                             `'music_rankings'` (songs — never talents — by 7-/30-day view growth +
  *                             newest arrivals, #158) — the velocity/growth ones read from separate
  *                             windowed `video_stats_history` queries, not the keyset scan —
- *                             plus the collab view's `'collab_graph'`, `'collab_share'` and
- *                             `'collab_egos'` (#490), from the keyset scan.
+ *                             plus the collab view's `'collab_suggestions'` (#491), `'collab_share'`
+ *                             and `'collab_egos'` (#490), from the keyset scan.
  *
  *   1. SELECT talents             — the roster ids.
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
@@ -91,8 +91,8 @@ import { ANALYTICS_TAG } from '@/db/tags';
 import {
   accumulateCollabSnapshot,
   COLLAB_EGOS_KEY,
-  COLLAB_GRAPH_KEY,
   COLLAB_SHARE_KEY,
+  COLLAB_SUGGESTIONS_KEY,
   createCollabSnapshotAccumulator,
   finalizeCollabSnapshot,
 } from '@/domain/collab/collab-snapshot';
@@ -1143,8 +1143,8 @@ async function main(): Promise<void> {
     ];
     const branchMatrix = createBranchMatrixAccumulator(roster);
     const airtime = createAirtimeAccumulator();
-    // The collab view's numbers (#490): the share folds per stream; the graph and the
-    // partners keep only the streams with two or more people on them.
+    // The collab view's numbers (#490): the share folds per stream; the suggestions (#491)
+    // and the partners keep only the streams with two or more people on them.
     const collab = createCollabSnapshotAccumulator();
     counts.streamsScanned = await scanStreams(db, (rows) => {
       for (const row of rows) {
@@ -1220,7 +1220,8 @@ async function main(): Promise<void> {
     });
 
     console.log(`Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s).`);
-    const collabSnapshots = finalizeCollabSnapshot(collab, roster);
+    // The suggestions look back 30 days from the newest stream scanned (not after now).
+    const collabSnapshots = finalizeCollabSnapshot(collab, roster, new Date());
 
     console.log('Refreshing talent_milestones (most-viewed + Nth-game per talent)…');
 
@@ -1563,10 +1564,10 @@ async function main(): Promise<void> {
     }
 
     // The collab view's three rows (#490), read only by it. In one transaction, so the page
-    // never reads tonight's graph beside last night's partners: all three land, or none
+    // never reads tonight's suggestions beside last night's partners: all three land, or none
     // do and it keeps last night's (or builds from the whole dataset).
     const collabRows = [
-      { key: COLLAB_GRAPH_KEY, payload: { ...collabSnapshots.graph } },
+      { key: COLLAB_SUGGESTIONS_KEY, payload: { ...collabSnapshots.suggestions } },
       { key: COLLAB_SHARE_KEY, payload: { ...collabSnapshots.share } },
       { key: COLLAB_EGOS_KEY, payload: { ...collabSnapshots.egos } },
     ];

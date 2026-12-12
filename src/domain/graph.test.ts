@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { neighborsOf } from './graph';
 import { buildCollaborationGraph } from './graph-build';
 import type { Stream, Talent } from './types';
 
@@ -133,22 +132,5 @@ describe('buildCollaborationGraph', () => {
     const g = buildCollaborationGraph(talents, [collab('s1', ['a', 'ghost', 'phantom'])]);
     expect(g.edges).toHaveLength(0);
     expect(g.nodes.find((n) => n.id === 'a')!.sessionCount).toBe(0);
-  });
-});
-
-describe('neighborsOf', () => {
-  it('returns collaborators regardless of edge direction', () => {
-    const g = buildCollaborationGraph(talents, [
-      collab('s1', ['a', 'b']),
-      collab('s2', ['c', 'a']),
-    ]);
-    expect(neighborsOf(g, 'a')).toEqual(new Set(['b', 'c']));
-    expect(neighborsOf(g, 'b')).toEqual(new Set(['a']));
-    expect(neighborsOf(g, 'c')).toEqual(new Set(['a']));
-  });
-
-  it('returns an empty set for an isolated talent', () => {
-    const g = buildCollaborationGraph(talents, []);
-    expect(neighborsOf(g, 'a')).toEqual(new Set());
   });
 });

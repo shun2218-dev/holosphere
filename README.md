@@ -34,8 +34,8 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 
 主なドメインモジュール:
 
-- `graph.ts` — `buildCollaborationGraph(talents, streams)` → 向きのない重み付きグラフ。
-- `layout.ts` — `computeOrbitalLayout(graph)` → 毎回同じになる、同心円上の位置。
+- `graph-build.ts` — `buildCollaborationGraph(talents, streams)` → 向きのない重み付きグラフ。
+- `collab/collab-suggestions.ts` — 誰も選んでいないときに出す、この30日でコラボが多い8人（#491）。
 - `collab/ego-map.ts` — `buildEgoMap` → 1人のタレントの相手を、その周りに並べる（#418）。
 - `collab/collab-share.ts` — `buildCollabShare` → 年ごとのコラボ配信の割合。
 - `heatmap.ts` — `buildActivityHeatmap` → 曜日 × 時間帯の表（日本時間）。

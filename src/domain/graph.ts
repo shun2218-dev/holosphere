@@ -1,7 +1,8 @@
 /**
- * The collaboration graph's shape, and the helpers the client view uses on it.
- * Building it (`graph-build.ts`) reads the collab-count rule and its tag lists, so it
- * lives apart: the `'use client'` `CollaborationGraph` imports only this module.
+ * The collaboration graph's shape. Building it (`graph-build.ts`) reads the collab-count
+ * rule and its tag lists, so it lives apart. The collab view no longer draws the whole
+ * graph (#491); its node counts are who the view suggests (`collab-suggestions.ts`), and
+ * its edges pin the ego map's counts (`ego-map.test.ts`).
  */
 import type { GenerationId } from './types';
 
@@ -33,31 +34,4 @@ export interface GraphEdge {
 export interface CollaborationGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-}
-
-/**
- * Restrict a graph to a set of visible talent ids: keep only those nodes and the
- * edges whose *both* endpoints are visible. Node stats (`degree`/`sessionCount`)
- * are left untouched — they describe each talent's full collaboration history,
- * not the visible subset, so the details card stays accurate while hidden.
- */
-export function filterGraph(
-  graph: CollaborationGraph,
-  visibleIds: ReadonlySet<string>,
-): CollaborationGraph {
-  const nodes = graph.nodes.filter((node) => visibleIds.has(node.id));
-  const edges = graph.edges.filter(
-    (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
-  );
-  return { nodes, edges };
-}
-
-/** Ids of the talents that share at least one collab session with `talentId`. */
-export function neighborsOf(graph: CollaborationGraph, talentId: string): Set<string> {
-  const result = new Set<string>();
-  for (const edge of graph.edges) {
-    if (edge.source === talentId) result.add(edge.target);
-    else if (edge.target === talentId) result.add(edge.source);
-  }
-  return result;
 }

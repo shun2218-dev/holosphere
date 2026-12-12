@@ -400,12 +400,13 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                 {sentenceGap(locale)}
               </>
             ) : null}
+            {/* Back to nobody chosen, to choose again (#491). */}
             <Link
               href={talentViewHref(locale, 'collab')}
               className={cn(LINK, 'text-ink')}
-              data-testid="collab-ego-whole-map"
+              data-testid="collab-ego-reselect"
             >
-              {labels.wholeMap}
+              {labels.reselect}
             </Link>
           </p>
         </div>
