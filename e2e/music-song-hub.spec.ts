@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { songKeyFromTag } from '../src/domain/song/song-key';
+import { songHubHref } from '../src/domain/song/song-url';
+
 /**
  * Smoke journeys for the song hub `/music/songs/[songKey]` (epic #153, issue
  * #156). Like `music.spec.ts`, e2e stays a thin smoke layer — the grouping /
@@ -33,8 +36,10 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
   // NOT covered here: a path containing an invalid percent sequence (e.g.
   // `/songs/%E0%A4%A` — even double-encoded) is rejected by the framework
   // ("failed to decode param" → 500) *before* any page code runs — the same
-  // pre-existing behavior as `/talents/%E0%A4%A`. `tagFromSongKey`'s
-  // malformed-decode branch is pinned by its unit tests instead.
+  // pre-existing behavior as `/talents/%E0%A4%A`. So is an encoded `%` on its own,
+  // which is why `songHubHref` writes it as `~25` and the proxy moves old `%25`
+  // links (#352). `tagFromSongKey`'s malformed-decode branch is pinned by its unit
+  // tests instead.
   test('a key that canonicalizes to nothing (hyphens only) not-founds', async ({ page }) => {
     // `songKeyFromTag('---')` → '' → tagFromSongKey → null → notFound().
     await page.goto('/en/music/songs/---');
@@ -66,5 +71,25 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
   test('sort/toggle params never resurrect an unknown key', async ({ page }) => {
     await page.goto('/en/music/songs/zz-no-such-song-hub-e2e?sort=views&shorts=include&karaoke=1');
     await expectNotFound(page);
+  });
+
+  // A `%`, `~` or `.` in the name (#352). The demo dataset has no such song, so the
+  // page is a 404; what matters is that Next routes the link to it (a `%25` in the
+  // path was a 500 before the page ran). The populated page is in `page.test.tsx`.
+  for (const name of ['100% Love', '50%2F50', '~25', 'ハッピー~', '.', '..']) {
+    test(`routes the link to a song named ${name}`, async ({ page }) => {
+      const path = songHubHref('ja', songKeyFromTag(name));
+      expect(path).not.toContain('%25');
+      await page.goto(path);
+      await expectNotFound(page, 'ページが見つかりません');
+    });
+  }
+
+  test('moves an old link with an encoded % to its new address', async ({ request }) => {
+    const response = await request.get('/ja/music/songs/100%25-love?sort=views', {
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toMatch(/\/ja\/music\/songs\/100~25-love\?sort=views$/);
   });
 });

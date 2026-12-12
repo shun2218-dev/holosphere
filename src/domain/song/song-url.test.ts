@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { parseSongHubSearchParams, songHubHref } from './song-url';
 
 describe('songHubHref', () => {
+  it('writes a % in the key as ~25, never as an encoded %25 (#352)', () => {
+    expect(songHubHref('ja', '100%-love', { sort: 'views' })).toBe(
+      '/ja/music/songs/100~25-love?sort=views',
+    );
+  });
+
   it('locale-prefixes and percent-encodes the song key', () => {
     expect(songHubHref('ja', 'フォニイ')).toBe(
       '/ja/music/songs/%E3%83%95%E3%82%A9%E3%83%8B%E3%82%A4',

@@ -21,7 +21,7 @@ import { getMusicCatalog, getTalents } from '@/db/queries';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
-import { songKeyFromTag, tagFromSongKey } from '@/domain/song/song-key';
+import { songKeyFromTag, songKeySegment, tagFromSongKey } from '@/domain/song/song-key';
 import { pioneerOf } from '@/domain/song/song-lineage';
 import { pickSongArt } from '@/domain/song/song-stage';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
@@ -145,7 +145,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     locale,
     // Canonical uses the *canonical* key, so spelling/width variants of the
     // same song all point search engines at one URL.
-    path: `/music/songs/${encodeURIComponent(key)}`,
+    path: `/music/songs/${songKeySegment(key)}`,
     title: hub.displayName,
     description: songDescription(dict, hub, locale),
     image: { url: ogImage, alt: fullTitle(hub.displayName) },

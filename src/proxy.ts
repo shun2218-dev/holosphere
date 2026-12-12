@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { songKeySegment } from '@/domain/song/song-key';
 import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from '@/i18n/config';
 import { isStorybookAuthorized, STORYBOOK_BASIC_AUTH_REALM } from '@/security/storybook-auth';
 
@@ -28,6 +29,13 @@ const LOCALE_COOKIE = 'NEXT_LOCALE';
  * exactly as it arrived.
  */
 const LEGACY_TALENT_MUSIC = /^\/([a-z]{2})\/music\/talents\/([^/]+)\/?$/;
+
+/**
+ * `/{lang}/music/songs/{key}` whose key has an encoded `%` (`%25`): the address
+ * songs with a `%` in their name had before #352. Next answers it with a 500
+ * before the page runs, so it is moved to the `~25` form here.
+ */
+const SONG_WITH_ENCODED_PERCENT = /^\/([a-z]{2})\/music\/songs\/([^/]*%25[^/]*)$/;
 
 /**
  * Pick the best supported locale from an `Accept-Language` header. A tiny
@@ -101,7 +109,26 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(request.nextUrl, 308);
   }
 
-  // 3. Locale routing. Already locale-prefixed (`/en`, `/ja/talents`, …)? Pass through.
+  // 3. A song link from before #352 with an encoded `%`. Next can't route it (it
+  //    decodes the segment twice and fails on the lone `%`), so it never reaches
+  //    the page; the new address is the same key written with `~25`.
+  const songWithPercent = SONG_WITH_ENCODED_PERCENT.exec(pathname);
+  if (songWithPercent) {
+    const [, lang, rawKey] = songWithPercent;
+    // The old link is a plain `encodeURIComponent`, where a `~` is itself.
+    let key: string | null = null;
+    try {
+      key = decodeURIComponent(rawKey);
+    } catch {
+      // Malformed: left to Next, as before.
+    }
+    if (key !== null) {
+      request.nextUrl.pathname = `/${lang}/music/songs/${songKeySegment(key)}`;
+      return NextResponse.redirect(request.nextUrl, 308);
+    }
+  }
+
+  // 4. Locale routing. Already locale-prefixed (`/en`, `/ja/talents`, …)? Pass through.
   const hasLocale = LOCALES.some(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );
