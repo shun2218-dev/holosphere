@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import type { TalentMilestone } from '@/db/mappers';
+import type { TalentDirection } from '@/domain/talent/direction';
 import type { GrowthPoint } from '@/domain/talent/growth';
 import type { MomentVideo } from '@/domain/talent/moments';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
@@ -30,6 +31,8 @@ const data = vi.hoisted(() => ({
   points: [] as GrowthPoint[],
   /** The rollup's latest reading. */
   latestCapturedAt: '2026-12-02T03:00:00Z',
+  /** 配信の傾向; null leaves the section out. */
+  direction: null as TalentDirection | null,
 }));
 
 // No videos unless a test adds some: only the top of the page and the empty state.
@@ -40,7 +43,7 @@ vi.mock('@/db/queries', async () => {
     getTalentPageData: async (talentId: string) => {
       const talent = TALENTS.find(({ id }) => id === talentId);
       return talent
-        ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: null }
+        ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: data.direction }
         : null;
     },
     // The real picking, over the videos a test gives.
@@ -84,6 +87,7 @@ afterEach(() => {
   data.music = [];
   data.points = [];
   data.latestCapturedAt = '2026-12-02T03:00:00Z';
+  data.direction = null;
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -124,11 +128,86 @@ it.each([
   expect(await penlightOf(lang, id)).toBeUndefined();
 });
 
+/** The sentence under the name (#445), as text. */
+const introOf = (html: string) =>
+  /data-testid="talent-intro"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1].replace(/<[^>]+>/g, '');
+
 it.each([
-  ['ja', 'achichi-mela', 'アソビ★まわり隊！</a><br/>2026年9月24日デビュー'],
-  ['en', 'hyakuto-kyoko', 'ASOBI★MAWARI-TAI!</a><br/>Debuted September 25, 2026'],
-])("/%s/talents/%s works without videos, with the unit's name in that language", async (lang, id, facts) => {
-  expect(await htmlOf(lang, id)).toContain(facts);
+  [
+    'ja',
+    'achichi-mela',
+    'Achichi Melaは、hololive JP のアソビ★まわり隊！のタレントで、2026年9月24日にデビューしました。',
+  ],
+  [
+    'en',
+    'hyakuto-kyoko',
+    'Hyakuto Kyoko is a member of hololive JP’s ASOBI★MAWARI-TAI! who debuted on September 25, 2026.',
+  ],
+])("/%s/talents/%s works without videos, with the unit's name in that language", async (lang, id, intro) => {
+  // No videos, no partner: only who they are.
+  expect(introOf(await htmlOf(lang, id))).toBe(intro);
+});
+
+/** One collab with Miko, and 配信の傾向 up to 2026: games first, then song and dance. */
+const withDirection = (host: string, music: number) => {
+  data.streams = [
+    {
+      id: 'v1',
+      title: 'Minecraft',
+      hostId: host,
+      participantIds: [host, 'miko'],
+      startedAt: '2026-10-20T12:00:00Z',
+      durationMin: 120,
+      kind: 'collab',
+      tags: ['Minecraft'],
+    },
+  ];
+  data.direction = {
+    years: [2024, 2025, 2026],
+    latestAt: '2026-10-20T12:00:00Z',
+    rows: [
+      { group: 'music', shares: [30, 32, music], max: 34 },
+      { group: 'game', shares: [40, 41, 42.64], max: 42.64 },
+      { group: 'chatting', shares: [20, 18, 12], max: 20 },
+    ],
+    highest: null,
+  };
+};
+
+it('says what they stream most and who with, with the numbers the page shows (#445)', async () => {
+  withDirection('hoshimachi-suisei', 34);
+  const html = await htmlOf('ja', 'hoshimachi-suisei');
+  const intro = introOf(html) ?? '';
+  // The chart's own figures for the year it shows…
+  const shareOf = (group: string) =>
+    new RegExp(
+      `data-testid="direction-${group}"[\\s\\S]*?tracking-\\[-0\\.04em\\][^>]*>([\\d.]+)<`,
+    ).exec(html)?.[1];
+  expect(shareOf('game')).toBe('42.6');
+  expect(shareOf('music')).toBe('34.0');
+  // …and the first of よく一緒に配信する.
+  const count = /data-testid="summary-collaborator-miko"[\s\S]*?tabular-nums">([^<]+)</.exec(
+    html,
+  )?.[1];
+  expect(count).toBe('1回');
+  expect(intro).toBe(
+    `Hoshimachi Suiseiは、hololive JP の0期生のタレントで、2018年3月22日にデビューしました。2026年の動画はゲーム（${shareOf('game')}%）と歌と踊り（${shareOf('music')}%）が多く、よく一緒に配信してきたのはSakura Miko（${count}）です。`,
+  );
+});
+
+it('names one kind when the second is under 15%, in English too (#445)', async () => {
+  withDirection('hoshimachi-suisei', 14.9);
+  const intro = introOf(await htmlOf('en', 'hoshimachi-suisei'));
+  expect(intro).toBe(
+    'Hoshimachi Suisei is a member of hololive JP’s Gen 0 who debuted on March 22, 2018. The largest share of their videos in 2026 is games (42.6%), and they have streamed most often with Sakura Miko (1 collab).',
+  );
+});
+
+it('says 「デビューしてからの」 for someone who debuted in the chart’s year (#445)', async () => {
+  withDirection('achichi-mela', 34);
+  expect(introOf(await htmlOf('ja', 'achichi-mela'))).toContain(
+    'デビューしてからの動画はゲーム（42.6%）と歌と踊り（34.0%）が多く',
+  );
 });
 
 it.each([

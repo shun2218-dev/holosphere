@@ -129,6 +129,17 @@ export interface PairVideo {
 }
 
 /**
+ * The year with the most sessions, the earliest on a tie: the 年ごとの回数 chart's
+ * 「いちばん多いのは…」 and the page's summary (#445). Undefined with no years.
+ */
+export function peakYear(years: readonly PairYear[]): PairYear | undefined {
+  return years.reduce<PairYear | undefined>(
+    (best, y) => (best === undefined || y.count > best.count ? y : best),
+    undefined,
+  );
+}
+
+/**
  * Everything the page shows for a pair, read once per pair: the numbers, the sessions
  * (each its videos oldest first) and the Shorts (newest first).
  */

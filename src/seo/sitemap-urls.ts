@@ -81,12 +81,30 @@ export interface SitemapInput {
   siteUrl: string;
   /** Talent ids (kebab-case handles) → `/talents/<id>` pages. */
   talentIds: readonly string[];
-  /** Talents on at least one music video → their `/talents/<id>/music` page. */
+  /** Talents with something on their music page ({@link talentsWithMusic}) → `/talents/<id>/music`. */
   talentMusicIds?: readonly string[];
   /** Every song with a page, most covered first → `/music/songs/<key>`. */
   songKeys?: readonly string[];
   /** When home, `/music` and `/music/songs` last changed: the nightly song rollup. */
   musicUpdatedAt?: string | null;
+}
+
+/**
+ * The talents whose music page has something on it, in roster order: those on a
+ * music-catalog video, and those with only karaoke streams (歌枠), which the catalog
+ * leaves out but their music page lists (#428, #454). Only a talent the catalog
+ * misses is asked `hasKaraoke`, so the karaoke read runs for a few talents, not
+ * the whole roster.
+ */
+export async function talentsWithMusic(
+  talentIds: readonly string[],
+  onCatalog: ReadonlySet<string>,
+  hasKaraoke: (talentId: string) => Promise<boolean>,
+): Promise<string[]> {
+  const listed = await Promise.all(
+    talentIds.map(async (id) => onCatalog.has(id) || (await hasKaraoke(id))),
+  );
+  return talentIds.filter((_, index) => listed[index]);
 }
 
 export function buildSitemapEntries({

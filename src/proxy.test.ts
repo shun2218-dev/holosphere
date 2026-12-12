@@ -142,6 +142,34 @@ describe('proxy — matcher', () => {
     }
   });
 
+  it('skips llms.txt, matched exactly (#454)', () => {
+    expect(runs('/llms.txt')).toBe(false);
+    for (const url of ['/llmsXtxt', '/llms.txt.bak', '/llms.txtx', '/llms.txt/foo']) {
+      expect(runs(url)).toBe(true);
+    }
+  });
+
+  it('skips the web manifest and its icons, matched exactly (#454)', () => {
+    for (const url of [
+      '/manifest.webmanifest',
+      '/icon-192.png',
+      '/icon-512.png',
+      '/icon-maskable-512.png',
+    ]) {
+      expect(runs(url)).toBe(false);
+    }
+    for (const url of [
+      '/manifestXwebmanifest',
+      '/manifest.webmanifest.bak',
+      '/manifest.webmanifest/foo',
+      '/icon-192Xpng',
+      '/icon-512.png-old',
+      '/icon-maskable-512.pngx',
+    ]) {
+      expect(runs(url)).toBe(true);
+    }
+  });
+
   it('still runs on the pages', () => {
     for (const url of ['/', '/ja', '/ja/talents', '/xx']) expect(runs(url)).toBe(true);
   });

@@ -225,6 +225,7 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
           shorts={shorts}
           allShorts={asked.allShorts && data.shorts.length > PAIR_SHORTS_PREVIEW}
           labels={dict.talent.pair}
+          summaryLabels={dict.summary.pair}
           locale={locale}
         />
       </PageContainer>

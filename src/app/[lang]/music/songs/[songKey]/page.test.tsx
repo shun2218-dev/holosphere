@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
+import { renderToReadableStream } from 'react-dom/server.edge';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
@@ -24,10 +26,42 @@ const video: MusicVideo = {
   commentCount: null,
 };
 
+const catalog = vi.hoisted(() => ({ empty: false, more: [] as MusicVideo[] }));
+
 vi.mock('@/db/queries', () => ({
   getTalents: async () => TALENTS,
-  getMusicCatalog: async () => ({ videos: [video], statsAsOf: null }),
+  getMusicCatalog: async () => ({
+    videos: catalog.empty ? [] : [video, ...catalog.more],
+    statsAsOf: null,
+  }),
 }));
+
+afterEach(() => {
+  catalog.more = [];
+});
+
+/** The whole page's HTML in `lang`, without React's comments between pieces of text. */
+const htmlFor = async (lang: string, songKey: string) => {
+  const page = await SongHubPage({
+    params: Promise.resolve({ lang, songKey }),
+    searchParams: Promise.resolve({}),
+  });
+  const stream = await renderToReadableStream(page);
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll('<!-- -->', '');
+};
+
+/** The sentence under the title (#445), as text. */
+const summaryOf = (html: string) =>
+  /data-testid="song-hub-summary"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1].replace(/<[^>]+>/g, '');
+
+/** A card's date and views, as the list shows them. */
+const cardOf = (html: string, id: string) => {
+  const match = new RegExp(
+    `<span class="block">([^<]+)</span><span[^>]*data-testid="song-video-views-${id}"[^>]*>[\\s\\S]*?<span class="sr-only">[^<]*</span>([^<]+)</span>`,
+  ).exec(html);
+  return { date: match?.[1], views: match?.[2] };
+};
 
 const pageFor = (songKey: string) =>
   SongHubPage({
@@ -59,4 +93,75 @@ it('prerenders only a placeholder that is never a song', async () => {
   await expect(pageFor(params[0].songKey)).rejects.toMatchObject({
     digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
   });
+});
+
+// The streamed part draws the hub the page found, and never looks it up again: a
+// second lookup could miss the song if the catalog changed in between, and a
+// `notFound()` under `<Suspense>` is a 404 page with a 200 status (#454).
+it('draws the hub it checked, even if the catalog loses the song meanwhile', async () => {
+  const page = (await pageFor(encodeURIComponent('フォニイ'))) as ReactElement<{
+    children: ReactElement<Record<string, unknown>>;
+  }>;
+  const content = page.props.children;
+  catalog.empty = true;
+  try {
+    const render = content.type as (props: Record<string, unknown>) => Promise<unknown>;
+    await expect(render(content.props)).resolves.toBeTruthy();
+  } finally {
+    catalog.empty = false;
+  }
+});
+
+it('says what the song has, with the numbers of its buttons and cards (#445)', async () => {
+  catalog.more = [
+    {
+      ...video,
+      id: 'v2',
+      hostId: 'miko',
+      participantIds: ['miko', 'hoshimachi-suisei'],
+      startedAt: '2024-05-01T00:00:00Z',
+      viewCount: 2_500_000,
+    },
+    { ...video, id: 'v3', hostId: 'pekora', startedAt: '2025-02-01T00:00:00Z', viewCount: 10 },
+  ];
+  const html = await htmlFor('ja', encodeURIComponent('フォニイ'));
+  const first = cardOf(html, 'v1');
+  const top = cardOf(html, 'v2');
+  expect(first.date).toBe('2024年1月1日');
+  expect(top.views).toBe('250万');
+  // The kind's button.
+  expect(html).toContain('>歌ってみた 3<');
+  expect(summaryOf(html)).toBe(
+    `フォニイには、ホロライブの3人による動画が3本あり、すべて歌ってみたです。最初に投稿したのは兎田ぺこら（${first.date}）で、いちばん見られているのはさくらみこの動画（${top.views}回）です。`,
+  );
+});
+
+it('says when the first video is also the most viewed, and what most of them are (#445)', async () => {
+  catalog.more = [
+    { ...video, id: 'v2', tags: ['original', 'フォニイ'], viewCount: 10 },
+    { ...video, id: 'v3', tags: ['cover', 'フォニイ'], viewCount: 20 },
+    { ...video, id: 'v4', tags: ['original', 'フォニイ'], viewCount: 5 },
+  ].map((entry, index) => ({ ...entry, startedAt: `2025-0${index + 1}-01T00:00:00Z` }));
+  const summary = summaryOf(await htmlFor('en', encodeURIComponent('フォニイ')));
+  // 2 of 4 are covers and 2 originals: the tie goes to the button order (originals).
+  expect(summary).toBe(
+    'フォニイ has 4 videos by 1 hololive talent, and 2 of them are originals. The first was posted by Usada Pekora (Jan 1, 2024), and it is also the most viewed (1,000 views).',
+  );
+});
+
+it('names no most-viewed video while any count is unknown (it could be the largest)', async () => {
+  catalog.more = [
+    { ...video, id: 'v2', tags: ['cover', 'フォニイ'], viewCount: 10 },
+    { ...video, id: 'v3', tags: ['cover', 'フォニイ'], viewCount: null },
+  ].map((entry, index) => ({ ...entry, startedAt: `2025-0${index + 1}-01T00:00:00Z` }));
+  const summary = summaryOf(await htmlFor('en', encodeURIComponent('フォニイ')));
+  expect(summary).toMatch(/The first was posted by Usada Pekora \(Jan 1, 2024\)\.$/);
+  expect(summary).not.toContain('most viewed');
+});
+
+it('says a song with one video in its own words, without its views (#445)', async () => {
+  const html = await htmlFor('ja', encodeURIComponent('フォニイ'));
+  expect(summaryOf(html)).toBe(
+    'HoloSphere にあるフォニイの動画は、まだ兎田ぺこらが2024年1月1日に公開した歌ってみたの1本だけです。',
+  );
 });

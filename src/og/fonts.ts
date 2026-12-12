@@ -1,57 +1,87 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 /**
- * Shared Google-Font loader for the `next/og` (Satori) images — the milestone
- * card (`/api/og/milestone`) and the root share card both subset the same family
- * so the chrome never falls back to a Latin-only face on Japanese glyphs.
+ * The font of the song card (`/api/og/song`) and the milestone card
+ * (`/api/og/milestone`): Noto Sans JP, Regular and Bold, shipped whole in
+ * `src/og/noto-sans-jp/` (#454).
  *
- * Satori's built-in font is Latin-only, so any card that may render CJK (talent
- * names) needs a real CJK face. We fetch a *subsetted* Noto Sans JP — only the
- * glyphs a given card uses — and degrade gracefully to the built-in font on any
- * failure rather than erroring. Kept free of `next/og` so it stays a plain async
- * helper usable from any image route.
+ * These cards draw text from the URL (a song title, a talent's name), so the font
+ * must hold any character a title may have. That rules out the root card's approach
+ * (`card-fonts.ts`), which subsets the font to the card's fixed words. Until #454
+ * the cards asked Google Fonts for a subset on every request; with `/api/og/` open
+ * to crawlers (#441), every crawler hit waited on Google, and a failed fetch drew
+ * the Japanese title as empty boxes.
+ *
+ * Now the cards read their font from disk. The cost is size: about 5.7 MB per
+ * weight, 11.4 MB in all, in the repository and in each card's function. Each file
+ * covers about 16,700 characters: JIS X 0208 (both kanji levels, kana, Latin, Greek,
+ * Cyrillic) except `≒`, and much beyond (`fonts.test.ts` checks this). A character
+ * outside the font, such as Hangul, an emoji or that `≒`, falls to `next/og`'s own
+ * fallback, which fetches a font for it from Google or jsDelivr at request time
+ * (and for `≒` that fetch fails, so it draws as an empty box and logs "Failed to
+ * load dynamic font"). That is the library's behaviour, not ours, and only for
+ * those characters.
+ *
+ * The files are loaded once per server instance and the same array is handed back
+ * every time: Satori keeps the parsed fonts keyed on that array, so a 5.7 MB font
+ * is parsed once, not on every card. The files are unmodified, under the SIL Open
+ * Font License 1.1 (`src/og/noto-sans-jp/OFL.txt`, `README.md`);
+ * `scripts/brand/fetch-og-fonts.ts` downloads them again.
  */
 
-/** The family every OG card renders in. Noto Sans JP also covers Latin glyphs. */
+/** The family every dynamic OG card renders in. Noto Sans JP also covers Latin glyphs. */
 export const OG_FONT_FAMILY = 'Noto Sans JP';
+
+export const OG_FONT_WEIGHTS = [400, 700] as const;
+export type OgFontWeight = (typeof OG_FONT_WEIGHTS)[number];
+
+export const OG_FONT_FILES: Record<OgFontWeight, string> = {
+  400: 'NotoSansJP-Regular.ttf',
+  700: 'NotoSansJP-Bold.ttf',
+};
+
+/** Where the files are, from the project root. */
+export const OG_FONT_DIR = join('src', 'og', 'noto-sans-jp');
 
 export interface LoadedFont {
   name: string;
-  data: ArrayBuffer;
-  weight: 400 | 700;
+  data: Buffer;
+  weight: OgFontWeight;
   style: 'normal';
 }
 
-/**
- * Fetch a single weight of {@link OG_FONT_FAMILY}, subsetted to `text`. Google's
- * CSS API returns a `truetype` URL when the request carries no modern browser
- * User-Agent (Node `fetch` sends none), which is exactly the format Satori wants.
- * Returns `null` on any failure so callers can fall back to the built-in font.
- */
-export async function loadGoogleFont(weight: 400 | 700, text: string): Promise<LoadedFont | null> {
+let loading: Promise<LoadedFont[] | undefined> | null = null;
+
+async function readOgFonts(): Promise<LoadedFont[] | undefined> {
   try {
-    const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(
-      OG_FONT_FAMILY,
-    )}:wght@${weight}&text=${encodeURIComponent(text)}`;
-    const cssRes = await fetch(cssUrl);
-    if (!cssRes.ok) return null;
-    const css = await cssRes.text();
-    const match = css.match(/src:\s*url\(([^)]+)\)\s*format\(['"]?(?:truetype|opentype)['"]?\)/);
-    const fontUrl = match?.[1];
-    if (!fontUrl) return null;
-    const fontRes = await fetch(fontUrl);
-    if (!fontRes.ok) return null;
-    return { name: OG_FONT_FAMILY, data: await fontRes.arrayBuffer(), weight, style: 'normal' };
-  } catch {
-    return null;
+    // Each path is written out in full so the deploy's file tracing ships the files.
+    const [regular, bold] = await Promise.all([
+      readFile(join(process.cwd(), 'src/og/noto-sans-jp/NotoSansJP-Regular.ttf')),
+      readFile(join(process.cwd(), 'src/og/noto-sans-jp/NotoSansJP-Bold.ttf')),
+    ]);
+    const font = (data: Buffer, weight: OgFontWeight): LoadedFont => ({
+      name: OG_FONT_FAMILY,
+      data,
+      weight,
+      style: 'normal',
+    });
+    return [font(regular, 400), font(bold, 700)];
+  } catch (error) {
+    // Never fail a card on its font: draw it in the built-in one, and try again next time.
+    console.error('[og/fonts] could not read the card fonts', error);
+    loading = null;
+    return undefined;
   }
 }
 
 /**
- * Load the regular + bold weights subsetted to `text`, dropping any that fail.
- * Returns `undefined` when none load, so it can be spread straight into
- * `ImageResponse` options (which expects `fonts` omitted, not an empty array).
+ * The Regular and Bold weights, ready for `ImageResponse`'s `fonts`. Returns
+ * `undefined` if the files can't be read, so it can be spread straight into the
+ * options (which expect `fonts` omitted, not an empty array) and the card still
+ * draws.
  */
-export async function loadOgFonts(text: string): Promise<LoadedFont[] | undefined> {
-  const loaded = await Promise.all([loadGoogleFont(400, text), loadGoogleFont(700, text)]);
-  const fonts = loaded.filter((font): font is LoadedFont => font !== null);
-  return fonts.length > 0 ? fonts : undefined;
+export function loadOgFonts(): Promise<LoadedFont[] | undefined> {
+  loading ??= readOgFonts();
+  return loading;
 }

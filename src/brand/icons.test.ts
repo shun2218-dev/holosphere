@@ -26,4 +26,13 @@ describe('app icons', () => {
     const png = read('src/app/apple-icon.png');
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
   });
+
+  // The web manifest's maskable icon (#454): a mask may cut anything outside the
+  // middle 80% circle, so the navy reaches every edge and the mark stays inside.
+  it('the maskable icon is full bleed; the other manifest icon is rounded', () => {
+    const maskable = read('src/brand/icons/icon-maskable-512.svg').toString('utf8');
+    expect(maskable).toContain('<rect width="512" height="512" fill="#0b1226"/>');
+    const rounded = read('src/brand/icons/icon-512.svg').toString('utf8');
+    expect(rounded).toContain('<rect width="512" height="512" rx="96" fill="#0b1226"/>');
+  });
 });

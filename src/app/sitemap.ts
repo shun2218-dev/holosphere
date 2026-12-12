@@ -1,11 +1,16 @@
 import type { MetadataRoute } from 'next';
 
-import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import {
+  getMusicCatalog,
+  getMusicRankings,
+  getTalentKaraokeVideos,
+  getTalents,
+} from '@/db/queries';
 import { groupSongs, songKeysByCoverage } from '@/domain/song/song-tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildSongTagStoplist } from '@/domain/video/music';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
-import { buildSitemapEntries } from '@/seo/sitemap-urls';
+import { buildSitemapEntries, talentsWithMusic } from '@/seo/sitemap-urls';
 import { getSiteUrl } from '@/site';
 
 /**
@@ -14,9 +19,13 @@ import { getSiteUrl } from '@/site';
  * alternates (see {@link buildSitemapEntries}).
  *
  * Every read is one the pages already make, from the same hourly `use cache`
- * entries: the roster, the music catalog and the one-row song rankings, for the
- * date. No new query and no fetching on the request path. The route itself is
- * cached by Next (it touches no request-time API).
+ * entries: the roster, the music catalog, the one-row song rankings for the date,
+ * and, for a talent on no catalog video, the karaoke streams their music page
+ * reads (`getTalentKaraokeVideos`), so a talent with only 歌枠 has their music page
+ * listed too (#454). That adds up to two cached database reads per talent the
+ * catalog misses (the whole roster on an empty catalog), and no fetching from
+ * YouTube on the request path. The route
+ * itself is cached by Next (it touches no request-time API).
  *
  * The songs come from today's catalog, grouped the way the song page finds its
  * song (same stoplist, same spellings), not from the nightly song list: a song
@@ -40,11 +49,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     seriesTags: KNOWN_SERIES.map((series) => series.canonical),
   });
   const songs = groupSongs(catalog.videos, stoplist, canonicalTagForSongKey);
-  const onMusic = new Set(catalog.videos.flatMap((video) => video.participantIds));
+  const talentIds = talents.map((talent) => talent.id);
+  const onCatalog = new Set(catalog.videos.flatMap((video) => video.participantIds));
+  const talentMusicIds = await talentsWithMusic(
+    talentIds,
+    onCatalog,
+    async (id) => (await getTalentKaraokeVideos(id)).length > 0,
+  );
   return buildSitemapEntries({
     siteUrl: getSiteUrl(),
-    talentIds: talents.map((talent) => talent.id),
-    talentMusicIds: talents.map((talent) => talent.id).filter((id) => onMusic.has(id)),
+    talentIds,
+    talentMusicIds,
     songKeys: songKeysByCoverage(songs),
     musicUpdatedAt: rankings.computedAt,
   });

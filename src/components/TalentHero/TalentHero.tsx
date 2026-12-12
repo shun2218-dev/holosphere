@@ -3,28 +3,21 @@ import { Fragment, type ReactNode } from 'react';
 
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
+import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import type { Summary } from '@/domain/summary/summary';
 import type { ArtworkCrop } from '@/domain/video/artwork';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
 
 export interface TalentHeroProps {
   name: string;
-  /** The branch is an object you can open. */
-  branch: { label: string; href: string };
   /**
-   * The unit inside the branch, without the branch: "Gen 3", "Justice". Shown after
-   * the branch link with a space, so the line reads "EN Justice", the same as
-   * `affiliationLabel` elsewhere (#431).
+   * Who they are, in a sentence or two (#445): their branch and unit (links, as
+   * before), their debut, what they mostly stream and who with
+   * (`buildTalentSummary`).
    */
-  unit: string;
-  /**
-   * The rest of their unit or generation on `/talents` (#427). With it, the unit is a
-   * link, like the branch.
-   */
-  unitHref?: string | null;
-  /** Already formatted: "Debuted August 1, 2018". */
-  debut: string;
+  intro: Summary;
   /**
    * Already formatted, with the fes.: "Official penlight: Pink (hololive 7th fes.)".
    * Null when there is no official colour.
@@ -78,10 +71,7 @@ const BUTTON =
  */
 export function TalentHero({
   name,
-  branch,
-  unit,
-  unitHref = null,
-  debut,
+  intro,
   penlight,
   celebration = null,
   celebrationLocal = null,
@@ -117,27 +107,9 @@ export function TalentHero({
               </Fragment>
             ))}
           </h1>
-          <p className="mt-4 text-lg leading-[1.7]">
-            <Link
-              href={branch.href}
-              data-testid="talent-branch-link"
-              className="underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {branch.label}
-            </Link>{' '}
-            {unitHref ? (
-              <Link
-                href={unitHref}
-                data-testid="talent-unit-link"
-                className="underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                {unit}
-              </Link>
-            ) : (
-              unit
-            )}
-            <br />
-            {debut}
+          {/* 16px on a phone, 18px from lg, at most 34em wide (HU-talent boards). */}
+          <p data-testid="talent-intro" className="mt-4 max-w-[34em] leading-[1.7] lg:text-lg">
+            <SummaryText summary={intro} />
           </p>
           {penlight ? (
             <p

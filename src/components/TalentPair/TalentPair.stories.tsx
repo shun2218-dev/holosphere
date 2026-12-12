@@ -225,7 +225,10 @@ function view(
   pair: PairOfTalents,
   query: { host?: PairHost | null; sort?: PairSort; page?: number; allShorts?: boolean } = {},
   locale: Locale = 'ja',
-): Omit<TalentPairProps, 'first' | 'second' | 'importedThrough' | 'labels' | 'locale'> {
+): Omit<
+  TalentPairProps,
+  'first' | 'second' | 'importedThrough' | 'labels' | 'summaryLabels' | 'locale'
+> {
   const data = buildPairData(facts, pair);
   const small = isSmallPair(data.summary);
   const host = small ? null : (query.host ?? null);
@@ -263,6 +266,7 @@ const meta = {
     ...view(STREAMS, SUISEI_MIKO_PAIR),
     importedThrough: '2026-12-04T10:00:00Z',
     labels: ja.talent.pair,
+    summaryLabels: ja.summary.pair,
     locale: 'ja' as const,
   },
   decorators: [
@@ -293,8 +297,13 @@ export const Populated: Story = {
       '星街すいせい と さくらみこ',
     );
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画338回');
+    // When, how many and the busiest year, under their names (#445)…
+    await expect(canvas.getByTestId('pair-summary')).toHaveTextContent(
+      '星街すいせいとさくらみこは、2019年7月から2026年11月までに、338回同じ企画に出ています。いちばん多かったのは2024年の100回です。',
+    );
+    // …so the period is no longer in the note.
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。2019年7月から2026年11月まで。動画は2026年12月4日まで取り込み済み。',
+      /^動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。動画は2026年12月4日まで取り込み済み。$/,
     );
     // Every year's number over its bar; the most and the latest stand out.
     await expect(canvas.getByTestId('pair-years-peak')).toHaveTextContent(
@@ -534,8 +543,11 @@ export const SmallPair: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画2回');
+    await expect(canvas.getByTestId('pair-summary')).toHaveTextContent(
+      '熱千めらと夏色まつりは、2026年12月に2回同じ企画に出ています。',
+    );
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '動画は2本。2026年12月。動画は2026年12月4日まで取り込み済み。',
+      /^動画は2本。動画は2026年12月4日まで取り込み済み。$/,
     );
     await expect(canvas.getByTestId('pair-first-day')).toHaveTextContent(
       'はじめて一緒に出たのは 2026年12月2日',
@@ -641,6 +653,8 @@ export const OnlyShorts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画0回');
+    // No collab: no sentence.
+    await expect(canvas.queryByTestId('pair-summary')).toBeNull();
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
       '動画は1本（うち Shorts 1本）。',
     );
@@ -745,6 +759,7 @@ const IN_ENGLISH = {
   first: ENGLISH.first,
   second: ENGLISH.second,
   labels: en.talent.pair,
+  summaryLabels: en.summary.pair,
   locale: 'en',
 } satisfies Partial<TalentPairProps>;
 
@@ -756,8 +771,11 @@ export const English: Story = {
       'Hoshimachi Suisei and Sakura Miko',
     );
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('Collabs together338');
+    await expect(canvas.getByTestId('pair-summary')).toHaveTextContent(
+      'Hoshimachi Suisei and Sakura Miko were in 338 collabs together from July 2019 to November 2026. The most in one year was 100 in 2024.',
+    );
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. From July 2019 to November 2026. Videos imported',
+      '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. Videos imported',
     );
     await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.3M views');
     await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(

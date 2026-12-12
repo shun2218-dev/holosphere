@@ -11,6 +11,37 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-12
+
+### Added
+
+- **Site footer with the unofficial-site note** (#445, #458). Every page (ja/en) ends
+  with a server-rendered footer: the logo, the note that HoloSphere is an unofficial fan
+  site not affiliated with COVER Corporation or hololive production, links and the
+  language switch. The JSON-LD and llms.txt wording match it.
+- **Summary sentences under the heading** (#445, #458) on talent, song, talent-music,
+  pair, branch and home pages, built from the same values the page shows (shares
+  compared as displayed, a 15% floor, 「いちばん」 only when strictly largest). Talents
+  whose streaming ended get neutral wording that fits both 卒業 and 配信活動終了.
+- **Web manifest** (#454, #456): `display: "browser"`, 192/512/maskable icons.
+
+### Changed
+
+- **OG song and milestone cards use a bundled Noto Sans JP** (#454, #456) instead of
+  fetching Google Fonts on each request.
+- **Song hub resolves the song once before streaming** (#454, #456), so an unknown song
+  is a real 404; the sitemap now lists karaoke-only talents' music pages; the proxy
+  lets `llms.txt`, the manifest and the new icons through.
+
+### Fixed
+
+- **Pages rendered twice / hidden without JavaScript** (#459, #460). React Fizz outlined
+  completed boundaries once a prerendered shell passed 12,800 bytes, and Next's PPR
+  resume reused their `S:n` ids. A `postinstall`/`prebuild` script
+  (`scripts/patch-next-chunk-size.mjs`) raises the default `progressiveChunkSize` in
+  Next's app-page runtimes to 1 MiB and fails loudly if the pattern is not found; an e2e
+  guard checks for duplicate ids and the no-JS nav.
+
 ## [1.26.0] - 2026-12-05
 
 ### Added
@@ -1982,7 +2013,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.26.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/shun2218-dev/holosphere/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.26.0
 [1.25.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.25.0
 [1.24.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.24.0

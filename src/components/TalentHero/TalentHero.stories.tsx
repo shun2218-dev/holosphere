@@ -4,11 +4,15 @@ import { expect, within } from 'storybook/test';
 import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
+import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { buildTalentSummary, type TalentSummaryInput } from '@/domain/summary/talent-summary';
+import type { TalentDirection } from '@/domain/talent/direction';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { affiliationParts } from '@/i18n/affiliation-label';
 import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { CelebrationLocalTime } from './CelebrationLocalTime';
 import { TalentHero } from './TalentHero';
@@ -17,15 +21,78 @@ import { TalentHero } from './TalentHero';
 const themeOf = (name: string) =>
   talentTheme(TALENTS.find((talent) => [talent.nameJp, talent.name].includes(name))?.color ?? '');
 
+const ENDED_IDS = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
+
+/**
+ * The sentence under the name, as the talent page builds it (#445): the roster's
+ * branch, unit and debut, whether their activity ended, and what the page passes
+ * for the rest.
+ */
+const introOf = (
+  lang: 'ja' | 'en',
+  id: string,
+  more: Partial<Pick<TalentSummaryInput, 'direction' | 'partner'>> = {},
+) => {
+  const talent = TALENTS.find((entry) => entry.id === id);
+  if (!talent) throw new Error(`No talent ${id}`);
+  const { branch, unit } = affiliationParts(talent.generation, lang);
+  return buildTalentSummary(
+    {
+      name: lang === 'ja' ? (talent.nameJp ?? talent.name) : talent.name,
+      branch: { label: `hololive ${branch}`, href: `/${lang}/branches/${branch.toLowerCase()}` },
+      unit: { label: unit, href: `/${lang}/talents?group=${talent.generation}` },
+      debut: new Intl.DateTimeFormat(lang, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(talent.debutDate)),
+      debutYear: Number(talent.debutDate.slice(0, 4)),
+      direction: null,
+      partner: null,
+      ended: ENDED_IDS.has(id),
+      ...more,
+    },
+    (lang === 'ja' ? ja : en).summary.talent,
+    lang,
+  );
+};
+
+/** 配信の傾向 for three years, the last up to 3 December: games, then song and dance. */
+const DIRECTION: TalentDirection = {
+  years: [2024, 2025, 2026],
+  latestAt: '2026-12-03T12:00:00Z',
+  rows: [
+    { group: 'music', shares: [20, 30, 34.0], max: 34 },
+    { group: 'game', shares: [50, 45, 42.6], max: 50 },
+    { group: 'chatting', shares: [20, 15, 13.4], max: 20 },
+    { group: 'other', shares: [10, 10, 10], max: 10 },
+  ],
+  highest: null,
+};
+
+/** A newcomer's: most of it games, the rest too small to name. */
+const NEWCOMER_DIRECTION: TalentDirection = {
+  years: [2026],
+  latestAt: '2026-12-03T12:00:00Z',
+  rows: [
+    { group: 'game', shares: [50], max: 50 },
+    { group: 'music', shares: [10], max: 10 },
+    { group: 'chatting', shares: [9.9], max: 9.9 },
+  ],
+  highest: null,
+};
+
 const meta = {
   title: 'Talent/TalentHero',
   component: TalentHero,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
     name: 'さくらみこ',
-    branch: { label: 'JP', href: '/ja/branches/jp' },
-    unit: '0期生',
-    debut: '2018年8月1日デビュー',
+    intro: introOf('ja', 'miko', {
+      direction: DIRECTION,
+      partner: { name: '星街すいせい', sessions: 120 },
+    }),
     penlight: '公式ペンライト: ライトピンク（hololive\u00a07th\u00a0fes.）',
     back: { label: 'タレント一覧に戻る', href: '/ja/talents' },
     songs: { label: '歌った曲を見る', href: '/ja/talents/miko/music' },
@@ -63,6 +130,18 @@ export const Populated: Story = {
       '/ja/talents/miko/music',
     );
     await expect(canvas.getByTestId('talent-hero-art').children).toHaveLength(2);
+    // Who she is, with the branch and unit as links (#445).
+    await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
+      'さくらみこは、hololive JP の0期生のタレントで、2018年8月1日にデビューしました。2026年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信してきたのは星街すいせい（120回）です。',
+    );
+    await expect(canvas.getByTestId('talent-branch-link')).toHaveAttribute(
+      'href',
+      '/ja/branches/jp',
+    );
+    await expect(canvas.getByTestId('talent-unit-link')).toHaveAttribute(
+      'href',
+      '/ja/talents?group=gen0',
+    );
     // Plain text in the page's muted colour, never in the penlight's.
     const penlight = canvas.getByTestId('talent-penlight');
     await expect(penlight).toHaveTextContent('公式ペンライト: ライトピンク（hololive 7th fes.）');
@@ -98,16 +177,14 @@ export const LongName: Story = {
 export const NoPenlight: Story = {
   args: {
     name: '九十九佐命',
-    branch: { label: 'EN', href: '/ja/branches/en' },
-    unit: 'Promise',
-    debut: '2021年8月23日デビュー',
+    intro: introOf('ja', 'tsukumo-sana'),
     penlight: null,
     songs: { label: '歌った曲を見る', href: '/ja/talents/tsukumo-sana/music' },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('talent-penlight')).toBeNull();
-    const facts = canvas.getByText(/デビュー/);
+    const facts = canvas.getByTestId('talent-intro');
     await expect(facts.nextElementSibling).toBe(
       canvas.getByTestId('talent-songs-link').parentElement,
     );
@@ -118,10 +195,72 @@ export const NoPenlight: Story = {
 export const OlderFes: Story = {
   args: {
     name: '湊あくあ',
-    unit: '2期生',
-    debut: '2018年8月8日デビュー',
+    intro: introOf('ja', 'minato-aqua'),
     penlight: '公式ペンライト: ライトピンク（hololive\u00a05th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
+  },
+};
+
+/** 配信の傾向 up to their last year with videos. */
+const GRADUATE_DIRECTION: TalentDirection = {
+  years: [2022, 2023, 2024],
+  latestAt: '2024-08-28T00:00:00Z',
+  rows: [
+    { group: 'music', shares: [20, 22, 25.4], max: 25.4 },
+    { group: 'game', shares: [60, 58, 51.2], max: 60 },
+    { group: 'chatting', shares: [10, 12, 15.1], max: 15.1 },
+    { group: 'shorts', shares: [5, 5, 5], max: 5 },
+    { group: 'other', shares: [5, 3, 3.3], max: 5 },
+  ],
+  highest: null,
+};
+
+/**
+ * Someone who graduated (#445 review): the sentence is in the past, and doesn't say
+ * they are a member now. The page shows no end date, so neither does it.
+ */
+export const Graduate: Story = {
+  args: {
+    name: '湊あくあ',
+    intro: introOf('ja', 'minato-aqua', {
+      direction: GRADUATE_DIRECTION,
+      partner: { name: '紫咲シオン', sessions: 212 },
+    }),
+    songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
+  },
+  play: async ({ canvasElement }) => {
+    const intro = within(canvasElement).getByTestId('talent-intro');
+    await expect(intro).toHaveTextContent(
+      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は配信をしていません。2024年の動画はゲーム（51.2%）と歌と踊り（25.4%）が多く、よく一緒に配信していたのは紫咲シオン（212回）です。',
+    );
+    await expect(intro).not.toHaveTextContent('のタレントで');
+  },
+};
+
+/** The same, in English. */
+export const GraduateInEnglish: Story = {
+  args: {
+    name: 'Minato Aqua',
+    intro: introOf('en', 'minato-aqua', {
+      direction: GRADUATE_DIRECTION,
+      partner: { name: 'Murasaki Shion', sessions: 212 },
+    }),
+    songs: { label: 'See their songs', href: '/en/talents/minato-aqua/music' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
+      'Minato Aqua debuted on August 8, 2018 with hololive JP’s Gen 2 and is no longer streaming. Many of their videos in 2024 were games (51.2%) or song and dance (25.4%), and they streamed most often with Murasaki Shion (212 collabs).',
+    );
+  },
+};
+
+/** On the narrowest phone: nothing is cut off. */
+export const GraduateOnAPhone: Story = {
+  ...Graduate,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const hero = within(canvasElement).getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
   },
 };
 
@@ -150,8 +289,7 @@ export const LongPenlightOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: {
     name: '風真いろは',
-    unit: 'holoX',
-    debut: '2021年11月30日デビュー',
+    intro: introOf('ja', 'kazama-iroha'),
     penlight: '公式ペンライト: ライトグリーン（hololive\u00a07th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/kazama-iroha/music' },
   },
@@ -176,9 +314,7 @@ export const LongPenlightInEnglish: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: {
     name: 'Aki Rosenthal',
-    branch: { label: 'JP', href: '/en/branches/jp' },
-    unit: 'Gen 1',
-    debut: 'Debuted June 1, 2018',
+    intro: introOf('en', 'aki-rosenthal'),
     penlight: 'Official penlight: Light green (hololive\u00a07th\u00a0fes.)',
     back: { label: 'Back to talents', href: '/en/talents' },
     songs: { label: 'See their songs', href: '/en/talents/aki-rosenthal/music' },
@@ -190,16 +326,16 @@ export const LongPenlightInEnglish: Story = {
 export const NewTalent: Story = {
   args: {
     name: '熱千めら',
-    unit: affiliationParts('asobimawaritai', 'ja').unit,
-    debut: '2026年9月24日デビュー',
+    intro: introOf('ja', 'achichi-mela'),
     penlight: null,
     songs: null,
     art: [],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('talent-branch-link').parentElement).toHaveTextContent(
-      'JP アソビ★まわり隊！2026年9月24日デビュー',
+    // No videos yet: only who she is.
+    await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
+      '熱千めらは、hololive JP のアソビ★まわり隊！のタレントで、2026年9月24日にデビューしました。',
     );
     // Her roster colour.
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveStyle({
@@ -220,9 +356,11 @@ export const NewTalentSingingInKaraoke: Story = {
   globals: { viewport: { value: 'mobile2' } },
   args: {
     name: '熱千めら',
-    unit: affiliationParts('asobimawaritai', 'ja').unit,
-    unitHref: '/ja/talents?group=asobimawaritai',
-    debut: '2026年9月24日デビュー',
+    // Debuted this year: 「デビューしてからの動画は」, and one kind only (#445).
+    intro: introOf('ja', 'achichi-mela', {
+      direction: NEWCOMER_DIRECTION,
+      partner: { name: '百灯キョーコ', sessions: 7 },
+    }),
     penlight: null,
     celebration: '次のお祝い　誕生日、4月16日（あと133日）',
     songs: { label: '歌枠を見る（2本）', href: '#songs' },
@@ -251,6 +389,9 @@ export const NewTalentSingingInKaraoke: Story = {
       'href',
       '/ja/talents?group=asobimawaritai',
     );
+    await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
+      'デビューしてからの動画はゲームがいちばん多く（50.0%）、よく一緒に配信してきたのは百灯キョーコ（7回）です。',
+    );
     await expect(canvas.getByTestId('talent-songs-link')).toHaveAttribute('href', '#songs');
     await expect(canvas.getByTestId('talent-songs-link')).toHaveTextContent('歌枠を見る（2本）');
     await expect(canvas.getByTestId('talent-stat-row-note')).toBeVisible();
@@ -262,7 +403,7 @@ export const NewTalentSingingInKaraoke: Story = {
 /** The longest generation name in Japanese, on the narrowest phone. */
 export const LongGenerationOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
-  args: { ...NewTalent.args, name: '百灯キョーコ', debut: '2026年9月25日デビュー' },
+  args: { ...NewTalent.args, name: '百灯キョーコ', intro: introOf('ja', 'hyakuto-kyoko') },
   play: async ({ canvasElement }) => {
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero).toHaveTextContent('アソビ★まわり隊！');
@@ -276,9 +417,7 @@ export const LongGenerationInEnglish: Story = {
   args: {
     ...NewTalent.args,
     name: 'Suzuna Tsuzuri',
-    branch: { label: 'JP', href: '/en/branches/jp' },
-    unit: affiliationParts('asobimawaritai', 'en').unit,
-    debut: 'Debuted September 25, 2026',
+    intro: introOf('en', 'suzuna-tsuzuri'),
     back: { label: 'Back to talents', href: '/en/talents' },
   },
   play: async ({ canvasElement }) => {
@@ -289,26 +428,58 @@ export const LongGenerationInEnglish: Story = {
 };
 
 /**
- * An EN talent in English: the branch is said once, "EN Justice", not
- * "EN, EN Justice" (#431). The branch is still the link.
+ * The long English case (HU-talent boards): an EN talent, the branch and unit as
+ * links, two kinds and her partner. The branch is said once, inside "hololive EN".
  */
-export const EnglishBranchSaidOnce: Story = {
+export const EnglishLongIntro: Story = {
   args: {
     name: 'Elizabeth Rose Bloodflame',
-    branch: { label: affiliationParts('en_justice', 'en').branch, href: '/en/branches/en' },
-    unit: affiliationParts('en_justice', 'en').unit,
-    debut: 'Debuted June 22, 2024',
-    penlight: null,
+    intro: introOf('en', 'elizabeth-rose-bloodflame', {
+      direction: DIRECTION,
+      partner: { name: 'Gigi Murin', sessions: 147 },
+    }),
+    penlight: 'Official penlight: Red (hololive 7th fes.)',
     back: { label: 'Back to talents', href: '/en/talents' },
     songs: { label: 'See their songs', href: '/en/talents/elizabeth-rose-bloodflame/music' },
     art: [],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const link = canvas.getByTestId('talent-branch-link');
-    await expect(link).toHaveTextContent('EN');
-    await expect(link.parentElement).toHaveTextContent('EN JusticeDebuted June 22, 2024');
-    await expect(link.parentElement?.textContent?.match(/EN/g)).toHaveLength(1);
+    const intro = canvas.getByTestId('talent-intro');
+    await expect(intro).toHaveTextContent(
+      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they have streamed most often with Gigi Murin (147 collabs).',
+    );
+    await expect(canvas.getByTestId('talent-branch-link')).toHaveTextContent('hololive EN');
+    await expect(intro.textContent?.match(/EN/g)).toHaveLength(1);
+  },
+};
+
+/** The same, on the narrowest phone: names, dates and counts stay whole, nothing overflows. */
+export const EnglishLongIntroOnAPhone: Story = {
+  ...EnglishLongIntro,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const hero = canvas.getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+    for (const text of ['June 22, 2024.', 'Gigi Murin (147 collabs).']) {
+      const part = [...canvas.getByTestId('talent-intro').querySelectorAll('span')].find(
+        (span) => span.textContent === text,
+      );
+      await expect(part?.getClientRects()).toHaveLength(1);
+    }
+  },
+};
+
+/** No partner and one kind only: the second sentence ends after the kind. */
+export const NoPartner: Story = {
+  args: {
+    intro: introOf('ja', 'miko', { direction: NEWCOMER_DIRECTION }),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
+      /2018年8月1日にデビューしました。2026年の動画はゲームがいちばん多いです（50\.0%）。$/,
+    );
   },
 };
 
@@ -407,8 +578,7 @@ const SOPIA = TALENT_PICTURES.find((picture) => picture.talentId === 'sorashina-
 export const NewTalentWithPortrait: Story = {
   args: {
     name: '宙科そぴあ',
-    unit: affiliationParts('asobimawaritai', 'ja').unit,
-    debut: '2026年9月24日デビュー',
+    intro: introOf('ja', 'sorashina-sopia'),
     penlight: null,
     celebration: '次のお祝い　誕生日、6月13日（あと192日）',
     songs: null,
@@ -441,9 +611,7 @@ export const NewTalentOnAPhone: Story = {
 /** The English page as the server sends it (HT-pc). */
 const ENGLISH_CELEBRATION = {
   name: 'Usada Pekora',
-  branch: { label: 'hololive JP', href: '/en/branches/jp' },
-  unit: 'Gen 3',
-  debut: 'Debuted July 17, 2019',
+  intro: introOf('en', 'pekora'),
   penlight: 'Official penlight: Light blue (hololive 7th fes.)',
   celebration: 'Next celebration: birthday, January 12 in Japan (in 39 days)',
   back: { label: 'Back to talents', href: '/en/talents' },

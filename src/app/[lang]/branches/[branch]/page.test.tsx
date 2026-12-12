@@ -1,16 +1,20 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest';
+import { renderToReadableStream } from 'react-dom/server.edge';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { TALENTS } from '@/data/hololive';
+import type { Talent } from '@/domain/types';
 
 import BranchPage, { generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
 
-const reads = vi.hoisted(() => ({ count: 0 }));
+const reads = vi.hoisted(() => ({ count: 0, roster: [] as Talent[] }));
 
 vi.mock('@/db/queries', () => ({
   getTalents: async () => {
     reads.count += 1;
-    return [];
+    return reads.roster;
   },
   getStreams: async () => {
     reads.count += 1;
@@ -18,7 +22,25 @@ vi.mock('@/db/queries', () => ({
   },
 }));
 
-const pageFor = (branch: string) => BranchPage({ params: Promise.resolve({ lang: 'en', branch }) });
+const pageFor = (branch: string, lang = 'en') =>
+  BranchPage({ params: Promise.resolve({ lang, branch }) });
+
+afterEach(() => {
+  reads.roster = [];
+});
+
+/** The page's HTML, without React's comments between pieces of text. */
+const htmlFor = async (branch: string, lang: string) => {
+  const stream = await renderToReadableStream(await pageFor(branch, lang));
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll('<!-- -->', '');
+};
+
+/** The sentence under the name (#445), as text. */
+const summaryOf = (html: string) =>
+  /data-testid="branch-summary"[^>]*>([\s\S]*?)<\/span><\/p>/
+    .exec(html)?.[1]
+    .replace(/<[^>]+>/g, '');
 
 // The page itself throws, not a part of it under `<Suspense>`: only then is the
 // status a real 404 (#284).
@@ -38,4 +60,24 @@ it('lets every branch it prerenders through', async () => {
     await expect(pageFor(branch)).resolves.toBeTruthy();
   }
   expect(reads.count).toBe(0);
+});
+
+it('says how many are active in how many groups, with the members number (#445)', async () => {
+  reads.roster = TALENTS;
+  const html = await htmlFor('jp', 'ja');
+  const members = /data-testid="branch-stat-members">([^<]+)</.exec(html)?.[1];
+  // Each group in the list once, as the list labels them.
+  const groups = new Set([...html.matchAll(/>JP ([^<]+)<\/span>/g)].map((match) => match[1])).size;
+  expect(summaryOf(html)).toBe(
+    `hololive JP には、0期生から2026年デビューのアソビ★まわり隊！まで、${groups}のグループに${members}人のタレントが活動しています。`,
+  );
+});
+
+it('says one group in its own words, in English, and keeps the old line with nobody (#445)', async () => {
+  reads.roster = TALENTS.filter((talent) => talent.generation === 'en_justice');
+  const html = await htmlFor('en', 'en');
+  const members = /data-testid="branch-stat-members">([^<]+)</.exec(html)?.[1];
+  expect(summaryOf(html)).toBe(`hololive EN has ${members} active talents in Justice.`);
+  reads.roster = [];
+  expect(await htmlFor('id', 'en')).not.toContain('data-testid="branch-summary"');
 });

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { cacheLife, cacheTag } from 'next/cache';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -16,8 +15,9 @@ import {
 import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
+import { SummaryText } from '@/components/ui/SummaryText';
+import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
-import { MUSIC_TAG, STREAMS_TAG, TALENTS_TAG } from '@/db/tags';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
@@ -27,6 +27,7 @@ import { pickSongArt } from '@/domain/song/song-stage';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
 import { listSongVideos, SONG_KINDS } from '@/domain/song/song-videos';
 import { buildSongWall, WALL_ART_COUNT } from '@/domain/song/song-wall';
+import { buildSongSummary } from '@/domain/summary/song-summary';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
@@ -43,11 +44,21 @@ import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
   params: Promise<{ lang: string; songKey: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+interface ResolvedSongHub {
+  key: string;
+  /** The key as requested — differs from `key` when the URL used an alias spelling. */
+  requestedKey: string;
+  hub: SongHub;
+  roster: Awaited<ReturnType<typeof getTalents>>;
+  statsAsOf: string | null;
 }
 
 /**
@@ -58,14 +69,7 @@ interface PageProps {
  * reads as the catalog, so calling this from both the page body and
  * `generateMetadata` adds no extra DB cost.
  */
-async function resolveSongHub(rawSongKey: string): Promise<{
-  key: string;
-  /** The key as requested — differs from `key` when the URL used an alias spelling. */
-  requestedKey: string;
-  hub: SongHub;
-  roster: Awaited<ReturnType<typeof getTalents>>;
-  statsAsOf: string | null;
-} | null> {
+async function resolveSongHub(rawSongKey: string): Promise<ResolvedSongHub | null> {
   const requestedKey = tagFromSongKey(rawSongKey);
   if (!requestedKey) return null;
   // Alias-aware resolution (#200): a key derived from a known alias spelling
@@ -104,18 +108,6 @@ function talentsText(dict: Dictionary, count: number, locale: Locale): string {
   const sh = dict.music.songHub;
   if (count === 1) return sh.talentCountOne;
   return fillTemplate(sh.talentCountOther, { count: new Intl.NumberFormat(locale).format(count) });
-}
-
-/**
- * Whether a raw `[songKey]` segment has a hub. The page asks this before it
- * streams anything, so an unknown key is a real 404 (#284). Cached on its own,
- * so the check is one small entry per key rather than a pass over the catalog.
- */
-async function songHubExists(rawSongKey: string): Promise<boolean> {
-  'use cache';
-  cacheLife('hours');
-  cacheTag(STREAMS_TAG, MUSIC_TAG, TALENTS_TAG);
-  return (await resolveSongHub(rawSongKey)) !== null;
 }
 
 /** Never a song: a key of hyphens only normalizes to nothing, before any read. */
@@ -187,14 +179,17 @@ function songOgImagePath(title: string, videos: number, talents: number, locale:
  * reads as the catalog, and everything else is pure `src/domain` derivation —
  * no per-request DB query, no YouTube API call, ever.
  *
- * Rendering: an unknown key is checked before the `<Suspense>` boundary, so it
- * gets a real 404 status (#284). Once the response streams, the status is
- * fixed at 200. The rest, which reads `searchParams`, streams in under
- * `<Suspense>`.
+ * Rendering: the hub is resolved once, before the `<Suspense>` boundary, so an
+ * unknown key gets a real 404 status (#284): once the response streams, the
+ * status is fixed at 200. The streamed part, which reads `searchParams`, is
+ * handed that same hub and never looks it up again (#454). A second lookup
+ * could disagree with the first if the catalog changed in between, and its
+ * `notFound()` would then be a 404 page with a 200 status.
  */
 export default async function SongHubPage({ params, searchParams }: PageProps) {
   const { songKey } = await params;
-  if (!(await songHubExists(songKey))) notFound();
+  const resolved = await resolveSongHub(songKey);
+  if (!resolved) notFound();
   return (
     <Suspense
       fallback={
@@ -213,20 +208,21 @@ export default async function SongHubPage({ params, searchParams }: PageProps) {
         </PageContainer>
       }
     >
-      <SongHubContent params={params} searchParams={searchParams} />
+      <SongHubContent params={params} searchParams={searchParams} resolved={resolved} />
     </Suspense>
   );
 }
 
-async function SongHubContent({ params, searchParams }: PageProps) {
-  const { lang, songKey } = await params;
+/** The streamed part of the page, drawn from the hub the page resolved. */
+async function SongHubContent({
+  params,
+  searchParams,
+  resolved,
+}: PageProps & { resolved: ResolvedSongHub }) {
+  const { lang } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const sh = dict.music.songHub;
-
-  const resolved = await resolveSongHub(songKey);
-  // Checked before streaming. This only matters if the catalog changed in between.
-  if (!resolved) notFound();
   const { key, requestedKey, hub, roster, statsAsOf } = resolved;
 
   const view = parseSongHubSearchParams(await searchParams);
@@ -248,6 +244,21 @@ async function SongHubContent({ params, searchParams }: PageProps) {
 
   // Facts about the whole song: the filters and the order never change them.
   const first = pioneerOf(group);
+  // The whole song's numbers, as the buttons, the first video's card and the views
+  // order show them (#445).
+  const summary = buildSongSummary(
+    hub.displayName,
+    group,
+    hub.talentCount,
+    dict.summary.song,
+    {
+      number: (value) => number.format(value),
+      date: (iso) => formatMusicDate(iso, locale),
+      views: (value) => formatCount(value, locale),
+      name: nameOf,
+    },
+    locale,
+  );
   const art = pickSongArt(group, WALL_ART_COUNT);
 
   // Request-time "today" for the anniversary badges — derived in this
@@ -363,30 +374,21 @@ async function SongHubContent({ params, searchParams }: PageProps) {
           >
             {hub.displayName}
           </h1>
-          <p className="mt-5 text-lg tabular-nums" data-testid="song-hub-summary">
-            {fillTemplate(dict.music.results.songSummary, {
-              talents: number.format(hub.talentCount),
-              videos: number.format(group.length),
-            })}
+          {/* What the page holds, in place of the counts (#445): 16px on a phone, 18px from
+            lg, at most 30em wide. */}
+          <p className="mt-5 max-w-[30em] leading-[1.7] lg:text-lg" data-testid="song-hub-summary">
+            <SummaryText summary={summary} />
           </p>
           {first ? (
-            <>
-              <p className="text-muted">
-                {fillTemplate(sh.first, {
-                  name: nameOf(first.hostId),
-                  year: new Date(first.startedAt).getUTCFullYear(),
-                })}
-              </p>
-              <a
-                href={`https://www.youtube.com/watch?v=${first.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="song-watch-first"
-                className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
-              >
-                {sh.watchFirst}
-              </a>
-            </>
+            <a
+              href={`https://www.youtube.com/watch?v=${first.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="song-watch-first"
+              className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+            >
+              {sh.watchFirst}
+            </a>
           ) : null}
         </header>
         <div className="w-full shrink-0 lg:w-[60%]">

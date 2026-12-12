@@ -2,7 +2,7 @@
   "meta": {
     "rootTitle": "HoloSphere — ホロライブのファンダムデータを可視化",
     "rootDescription": "ホロライブの歌ってみた・オリジナル曲を、曲名やタレント名から探せる非公式ファンサイト。いま再生数が伸びている曲や、タレントごとの配信とコラボのデータも見られます。",
-    "siteDisclaimer": "HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字は YouTube の公開データを定期的に集計したものです。",
+    "siteDisclaimer": "HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字は YouTube の公開データを毎日集計したものです。",
     "orbitTitle": "コラボレーションオービット",
     "orbitDescription": "ホロライブのタレントが、誰とよく一緒に配信しているか。1人を真ん中にした図と、ブランチを越えたコラボ、年ごとのコラボの割合。",
     "analyticsTitle": "アクティビティ",
@@ -215,7 +215,6 @@
       "footer": {
         "caveat": "このページは曲名タグで動画をグルーピングしています。表記ゆれにより、同じ曲が別ページに分かれる場合があります。「最初」はHoloSphereにある動画の中での最初です。配信とプレミア公開は始まった日時、それ以外は公開された日時で並べています。"
       },
-      "first": "最初の投稿は{name}、{year}年",
       "watchFirst": "最初の動画を見る",
       "videos": {
         "headingChrono": "投稿された順に見る",
@@ -237,7 +236,6 @@
       "backToTalent": "{name}",
       "title": "{name}の歌",
       "countUnit": "本",
-      "kinds": "オリジナル曲 {originals}・歌ってみた {covers}",
       "note": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。",
       "steps": {
         "heading": "歌のあゆみ",
@@ -521,8 +519,6 @@
       "and": "と",
       "countLabel": "一緒に出た企画",
       "countUnit": "回",
-      "period": "{from}から{to}まで。",
-      "periodOne": "{month}。",
       "countNote": "動画は{videos}（うち Shorts {shorts}）。",
       "countNoteNoShorts": "動画は{videos}。",
       "mergedNote": "同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。",
@@ -901,6 +897,114 @@
       "streamsOther": "{count}本",
       "separator": "・",
       "empty": "まだ配信時間の記録がありません。"
+    }
+  },
+  "footer": {
+    "linksAria": "おもなページ"
+  },
+  "summary": {
+    "talent": {
+      "intro": "{name}は、{branch} の{before}{unit}{after}のタレントで、[{date}]にデビューしました。",
+      "year": "[{year}年]の動画は",
+      "sinceDebut": "デビューしてからの動画は",
+      "twoWithPartner": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多く、よく一緒に配信してきたのは[{partner}（{count}）]です。",
+      "oneLargestWithPartner": "{period}{a}がいちばん多く[（{aShare}）]、よく一緒に配信してきたのは[{partner}（{count}）]です。",
+      "oneWithPartner": "{period}[{a}（{aShare}）]が多く、よく一緒に配信してきたのは[{partner}（{count}）]です。",
+      "two": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多いです。",
+      "oneLargest": "{period}{a}がいちばん多いです[（{aShare}）]。",
+      "one": "{period}[{a}（{aShare}）]が多いです。",
+      "partner": "よく一緒に配信してきたのは[{partner}（{count}）]です。",
+      "ended": {
+        "intro": "{name}は、[{date}]に{branch} の{before}{unit}{after}としてデビューし、現在は配信をしていません。",
+        "twoWithPartner": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多く、よく一緒に配信していたのは[{partner}（{count}）]です。",
+        "oneLargestWithPartner": "{period}{a}がいちばん多く[（{aShare}）]、よく一緒に配信していたのは[{partner}（{count}）]です。",
+        "oneWithPartner": "{period}[{a}（{aShare}）]が多く、よく一緒に配信していたのは[{partner}（{count}）]です。",
+        "two": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多かったです。",
+        "oneLargest": "{period}{a}がいちばん多かったです[（{aShare}）]。",
+        "one": "{period}[{a}（{aShare}）]が多かったです。",
+        "partner": "よく一緒に配信していたのは[{partner}（{count}）]です。"
+      },
+      "partnerCount": {
+        "one": "1回",
+        "other": "{count}回"
+      },
+      "groups": {
+        "music": "歌と踊り",
+        "game": "ゲーム",
+        "chatting": "雑談"
+      }
+    },
+    "song": {
+      "many": "{song}には、ホロライブの{talents}による動画が[{videos}本]あります。",
+      "manyKind": "{song}には、ホロライブの{talents}による動画が[{videos}本]あり、そのうち[{kindCount}本]が{kind}です。",
+      "manyAll": "{song}には、ホロライブの{talents}による動画が[{videos}本]あり、すべて{kind}です。",
+      "talents": {
+        "one": "1人",
+        "other": "{count}人"
+      },
+      "firstIsTop": "最初に投稿したのは{name}[（{date}）]で、その動画がいちばん見られています[（{views}回）]。",
+      "first": "最初に投稿したのは{name}[（{date}）]です。",
+      "firstAndTop": "最初に投稿したのは{name}[（{date}）]で、いちばん見られているのは{top}の動画[（{views}回）]です。",
+      "single": "HoloSphere にある{song}の動画は、まだ{name}が{date}に公開した{kind}の1本だけです。",
+      "kinds": {
+        "original": "オリジナル曲",
+        "cover": "歌ってみた",
+        "dance": "踊ってみた"
+      },
+      "kindsOne": {
+        "original": "オリジナル曲",
+        "cover": "歌ってみた",
+        "dance": "踊ってみた"
+      }
+    },
+    "talentMusic": {
+      "equal": "{name}の歌は、オリジナル曲と歌ってみたが[{each}本]ずつ。",
+      "both": "{name}の歌は、オリジナル曲が{originals}、歌ってみたが{covers}です。",
+      "allOriginals": "{name}の歌は、[{count}本]すべてオリジナル曲です。",
+      "allCovers": "{name}の歌は、[{count}本]すべて歌ってみたです。",
+      "oneSong": "{name}の歌は、いまのところ{kind}の1本です。",
+      "originals": {
+        "one": "1本",
+        "other": "{count}本"
+      },
+      "covers": {
+        "one": "1本",
+        "other": "{count}本"
+      },
+      "yearAllOriginals": "[{year}年]に出た[{count}本]は、すべてオリジナル曲です。",
+      "yearAllCovers": "[{year}年]に出た[{count}本]は、すべて歌ってみたです。",
+      "yearOne": "[{year}年]に出た1本は{kind}です。",
+      "yearBoth": "[{year}年]に出た[{count}本]は、オリジナル曲が{originals}、歌ってみたが{covers}です。",
+      "kinds": {
+        "original": "オリジナル曲",
+        "cover": "歌ってみた"
+      }
+    },
+    "pair": {
+      "range": "{a}と{b}は、[{from}]から[{to}]までに、{total}同じ企画に出ています。",
+      "rangeOne": "{a}と{b}は、[{month}]に{total}同じ企画に出ています。",
+      "total": {
+        "one": "1回",
+        "other": "{count}回"
+      },
+      "peak": "いちばん多かったのは[{year}年の{count}回]です。"
+    },
+    "branch": {
+      "range": "hololive {branch} には、{first}から[{year}年デビュー]の{last}まで、{groups}に{count}が活動しています。",
+      "spread": "hololive {branch} には、{groups}に{count}が活動しています。",
+      "one": "hololive {branch} には、{first}の{count}が活動しています。",
+      "groups": {
+        "one": "1つのグループ",
+        "other": "{count}のグループ"
+      },
+      "count": {
+        "one": "1人のタレント",
+        "other": "{count}人のタレント"
+      }
+    },
+    "home": {
+      "one": "ホロライブのタレントが歌ってきた[1曲]を、曲名とタレント名から探せます。",
+      "other": "ホロライブのタレントが歌ってきた[{count}曲]を、曲名とタレント名から探せます。"
     }
   }
 }
