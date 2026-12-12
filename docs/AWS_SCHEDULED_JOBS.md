@@ -24,7 +24,8 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
->   AWS. Keep that workflow off until #314 is settled. The AWS catch-up job doesn't include
+>   AWS. Keep that workflow off. Settling #314 doesn't approve catch-up: it still needs the
+>   owner's approval first. The AWS catch-up job doesn't include
 >   this check, but incremental ingest has its own alarm on AWS.
 >
 > **Where each job runs (2026-12-04):** metrics, analytics and incremental ingest have
@@ -106,7 +107,8 @@ options.
 - CloudWatch emails only when an alarm **starts**. A no-success alarm won't email again
   until the job succeeds and then stops succeeding. The queue alarm won't email again
   until the queue has been emptied.
-- **The weekly jobs have no no-success alarm yet.** An hourly window like the others would
+- **The weekly jobs (catch-up, normalize tags) have no no-success alarm yet.** Neither
+  is approved: everything below applies only after the owner approves one. An hourly window like the others would
   have to be longer than a week, and CloudWatch's limit is 7 days. Before turning one on,
   add an alarm that checks a whole calendar week: `WallClockWindow`, UTC, a period of
   604,800 seconds and one evaluation period. It checks Monday to Sunday, so it would report
@@ -1968,7 +1970,9 @@ which its header explains. **The workflow doesn't check `youtubeFailed`**, so it
 succeed when YouTube fails. It can also succeed after up to four lost responses or
 unreadable RSS feeds, or when no feed has any videos. With the new site, invalid feeds
 give a 502, so they count toward its limit of five failed polls too. That is another
-reason to leave it off. If you change a job's schedule, command or limits, update its
-workflow and the template together. Job names, secrets and roles must also match between
+reason to leave it off. If you change a job's limits or messages, update the workflow
+file too, but **never edit a disabled workflow's `cron` line**: that can turn it back on
+(see above). Incremental ingest runs only on AWS; change its schedule in the template
+only. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

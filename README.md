@@ -406,8 +406,9 @@ These are for the GitHub workflows. AWS keeps its secrets in SSM Parameter Store
 
 The poll endpoint only sees each channel's latest ~15 RSS items, so an upload
 burst or a long-pending premiere can age out of the window before it finishes.
-[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) reconciles such gaps
-**weekly** by re-running the existing backfill CLI over every channel's full
+[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) is meant to reconcile such
+gaps **weekly** (it is **disabled** on GitHub and AWS and not approved to run; see
+above) by re-running the existing backfill CLI over every channel's full
 history (`seed-historical.ts --all`, no `--force`): the dedup gate skips every
 already-ingested row (no Gemini cost) and only true gaps are re-attempted.
 
