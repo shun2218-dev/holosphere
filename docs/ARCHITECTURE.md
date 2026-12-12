@@ -464,9 +464,12 @@ Two more facts that make this clean:
 > `src/scripts/refresh-metrics.ts`). It also records channel totals, and visits the videos
 > that have gone longest without an update first. Growth over time is in separate tables,
 > `video_stats_history` and `channel_stats_history`, which get a row the first time a
-> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. The script estimates about 90k
-> videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
-> below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
+> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. Each run reads every
+> video in `streams` (no filter) in batches of 50, at 1 unit per batch, plus 1 unit per
+> 50 registered channels. Every run measured from 2026-11-29 to 2026-12-02 used **1,939
+> units**: 1,937 for 96,830 videos (96,830 ÷ 50, rounded up) and 2 for the channels. Its
+> two runs a day use about **3,878** of the 10,000. The cost grows with the number of
+> videos, so the 10k-video example below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
 >
 > **Where it runs (#322).** Metrics and analytics run on AWS (EventBridge Scheduler → one
 > CodeBuild project per job): metrics since 2026-12-02 01:23 JST and analytics since
