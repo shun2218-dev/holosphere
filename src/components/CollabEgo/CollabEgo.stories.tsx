@@ -407,6 +407,51 @@ export const EnglishPhone: Story = {
     await expect(canvas.getByTestId('collab-ego-note').textContent).toMatch(
       /collabs\. See everyone$/,
     );
+    await namesClearOfAvatars(canvasElement);
+    await fitsTheScreen();
+  },
+};
+
+const NEARLY_EQUAL_EN = egoFixture(
+  TALENTS,
+  'hoshimachi-suisei',
+  [
+    ['miko', 300],
+    ['fubuki', 299],
+    ['towa', 298],
+    ['noel', 297],
+    ['oozora-subaru', 296],
+    ['omaru-polka', 295],
+    ['watame', 294],
+    ['nekomata-okayu', 293],
+  ],
+  'en',
+);
+
+/**
+ * Names in capitals are wider than the same letters in lower case ("FUWAMOCO"): eight
+ * near-equal counts, every name a short word in capitals, on the narrowest phone in
+ * English. Every
+ * name still clears every アバター and every other name (#422).
+ */
+export const UppercaseNamesPhone: Story = {
+  args: {
+    ...NEARLY_EQUAL_EN,
+    map: {
+      ...NEARLY_EQUAL_EN.map,
+      // Short enough not to be cut at 6em: "SAKURA", "SHIRAKAMI", "TOKOYAMI", …
+      partners: NEARLY_EQUAL_EN.map.partners.map((p) => ({
+        ...p,
+        name: p.name.split(' ')[0].toUpperCase(),
+      })),
+    },
+    labels: en.collabView.ego,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await labelsClear(canvasElement);
+    await namesClearOfAvatars(canvasElement);
     await fitsTheScreen();
   },
 };

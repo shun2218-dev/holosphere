@@ -10,9 +10,11 @@ import { EGO_BOX, EGO_CENTRE } from '@/domain/collab/ego-map';
  * stays centred, so the map looks the same wherever nothing collides.
  *
  * The check is done once, in the map's units, for the narrowest phone
- * ({@link NARROWEST_MAP_PX}): there a name is widest compared with the map. On a
- * wider phone every name box is smaller, around the same anchor, so a placement
- * that is clear at 320px is clear there too. From `sm` up the names stay centred:
+ * ({@link NARROWEST_MAP_PX}): there a name is widest compared with the map. Each
+ * name's box is checked from the アバター's edge, gap included, so on a wider phone
+ * — where the name, its line and the 2px gap are all smaller in map units — the
+ * real box lies inside the checked one (sideways it shrinks towards the same
+ * anchor), and a placement that is clear at 320px is clear there too. From `sm` up the names stay centred:
  * the map is larger and the アバター smaller compared with it (`CollabEgo.tsx`).
  */
 
@@ -61,14 +63,24 @@ const overlapArea = (a: Box, b: Box): number =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+/** Full-width characters (kana, kanji, 「・」, full-width forms): 1em. */
+const FULL_WIDTH = /[\u3000-\u9fff\uff00-\uffef]/u;
+/** The widest Latin letters, about 0.92–0.94em in the site's font. */
+const WIDEST = /[MWmw]/;
+/** Capitals and digits, up to about 0.74em. */
+const WIDE = /[A-Z0-9]/;
+
 /**
- * About how wide a name is, in em: a full-width character (kana, kanji, 「・」) is 1,
- * anything else about 0.6. Cut at {@link NAME_MAX_EM}, as the name is.
+ * About how wide a name is, in em, never less than it is: a full-width character is
+ * 1, M and W 0.95, other capitals and digits 0.75, anything else 0.62 (lower-case
+ * letters are up to about 0.61em). Too wide only moves a name that was clear; too
+ * narrow could leave one touching a neighbour. Cut at {@link NAME_MAX_EM}, as the
+ * name is.
  */
 export function nameEm(name: string): number {
   let em = 0;
   for (const char of name) {
-    em += /[　-鿿＀-￯]/u.test(char) ? 1 : 0.6;
+    em += FULL_WIDTH.test(char) ? 1 : WIDEST.test(char) ? 0.95 : WIDE.test(char) ? 0.75 : 0.62;
   }
   return Math.min(em, NAME_MAX_EM);
 }
@@ -102,12 +114,14 @@ export function placePhoneLabels(partners: readonly PhoneLabelInput[]): PhoneLab
     const side = labelSide(p.y);
     const width = units(nameEm(p.name) * NAME_PX);
     const half = (p.size * PHONE_AVATAR_SCALE) / 2;
-    const top = side === 'above' ? p.y - half - gap - height : p.y + half + gap;
+    // From the アバター's edge: the gap shrinks on a wider phone, moving the name in.
+    const reach = gap + height;
+    const top = side === 'above' ? p.y - half - reach : p.y + half;
     const outward = p.x >= EGO_CENTRE ? 1 : -1;
     const others = avatars.filter((_, i) => i !== index + 1);
     const boxAt = (shift: number): Box => {
       const left = p.x - width / 2 + shift * width;
-      return { left, right: left + width, top, bottom: top + height };
+      return { left, right: left + width, top, bottom: top + reach };
     };
     const cost = (box: Box): number =>
       [...others, ...placed].reduce((sum, other) => sum + overlapArea(box, other), 0) +

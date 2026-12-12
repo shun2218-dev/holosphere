@@ -22,10 +22,17 @@ const place = (centre: string, partners: readonly (readonly [string, number])[])
 };
 
 describe('nameEm', () => {
-  it('counts full-width characters as 1em and others as about 0.6em, cut at 6em', () => {
+  it('counts full-width characters as 1em, cut at 6em', () => {
     expect(nameEm('さくらみこ')).toBe(5);
     expect(nameEm('アキ・ローゼンタール')).toBe(6);
-    expect(nameEm('Miko')).toBeCloseTo(2.4);
+  });
+
+  it('never counts Latin letters narrower than they are: capitals and M/W wider', () => {
+    expect(nameEm('Miko')).toBeCloseTo(0.95 + 3 * 0.62);
+    expect(nameEm('IRyS')).toBeCloseTo(3 * 0.75 + 0.62);
+    // An all-capitals name is wider than the same name in lower case.
+    expect(nameEm('FUWAMOCO')).toBeGreaterThan(nameEm('fuwamoco'));
+    expect(nameEm('FUWA')).toBeCloseTo(3 * 0.75 + 0.95);
   });
 });
 
