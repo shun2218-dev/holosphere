@@ -13,6 +13,8 @@ import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 
+import { labelSide, placePhoneLabels } from './phone-labels';
+
 export type CollabEgoLabels = Dictionary['collabView']['ego'];
 
 export interface EgoPerson {
@@ -65,9 +67,6 @@ const ring = (color: string, width: number): CSSProperties => ({
   boxShadow: `0 0 0 2px var(--color-page), 0 0 0 ${2 + width}px ${color}`,
 });
 
-/** Where a partner's name goes: away from the middle, so it never covers it. */
-const labelSide = (p: EgoPartner): 'above' | 'below' => (p.y < EGO_CENTRE ? 'above' : 'below');
-
 const LABEL_PLACE = {
   // On sm and up, the count's 44px link below the pill already leaves the gap.
   above: 'bottom-full mb-0.5 sm:mb-0',
@@ -98,6 +97,8 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
   const count = (value: number) => `${number.format(value)}${labels.countUnit}`;
   const headingId = 'collab-ego-heading';
   const { partners } = map;
+  // On a phone, a name that would reach over the next アバター slides sideways (#422).
+  const phoneLabels = placePhoneLabels(partners);
   const pairLabel = (partner: EgoPerson, sessions: number) =>
     fillTemplate(sessions === 1 ? labels.pairLinkOne : labels.pairLink, {
       name: centre.name,
@@ -224,8 +225,9 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               </span>
             ))}
 
-            {partners.map((p) => {
+            {partners.map((p, index) => {
               const recentre = talentCollabHref(locale, p.id, centre.id);
+              const { shift } = phoneLabels[index];
               return (
                 <div
                   key={p.talentId}
@@ -250,13 +252,21 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                     </span>
                   </Link>
                   {/* Below the avatar in the lower half, above it in the upper half:
-                    never towards the middle, so near-equal partners can't cover it. */}
+                    never towards the middle, so near-equal partners can't cover it. On
+                    a phone, slid sideways where it would cover the next avatar. */}
                   <span
                     className={cn(
                       'absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-0.5',
-                      LABEL_PLACE[labelSide(p)],
+                      LABEL_PLACE[labelSide(p.y)],
+                      shift !== 0 && 'max-sm:translate-x-(--label-x)',
                     )}
-                    data-label-side={labelSide(p)}
+                    style={
+                      shift !== 0
+                        ? ({ '--label-x': `${Math.round((shift - 0.5) * 100)}%` } as CSSProperties)
+                        : undefined
+                    }
+                    data-label-side={labelSide(p.y)}
+                    data-label-shift={shift}
                   >
                     {/* The name puts them in the middle too; the avatar's link says so. */}
                     <Link
