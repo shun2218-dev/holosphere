@@ -225,6 +225,30 @@ describe('applyMusicCategoryGuards (#280)', () => {
       applyMusicCategoryGuards(['cover', 'フォニイ'], { title: 'フォニイ', durationMin: 4 }),
     ).toEqual(['cover', 'フォニイ']);
   });
+
+  it('matches music categories whatever their case, as normalizeTags will store them (#356)', () => {
+    // A 95-minute video with no release signal: `Cover` must not slip past and become `cover`.
+    expect(applyMusicCategoryGuards(['Cover'], { title: '【雑談】', durationMin: 95 })).toEqual([
+      'other',
+    ]);
+    expect(
+      applyMusicCategoryGuards([' ORIGINAL ', 'Dance', 'Chatting', 'SUPER DUPER'], {
+        title: '【雑談】',
+        durationMin: 95,
+      }),
+    ).toEqual(['Chatting', 'SUPER DUPER']);
+    // The fragment guard too.
+    expect(
+      applyMusicCategoryGuards(['COVER', 'Shorts'], {
+        title: 'サビだけ歌ってみた',
+        durationMin: 1,
+      }),
+    ).toEqual(['Shorts']);
+    // A kept release keeps its tags exactly as given.
+    expect(
+      applyMusicCategoryGuards(['Cover', 'フォニイ'], { title: 'フォニイ', durationMin: 4 }),
+    ).toEqual(['Cover', 'フォニイ']);
+  });
 });
 
 describe('MUSIC_SLICE_CATEGORIES (#189)', () => {

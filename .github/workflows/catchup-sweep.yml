@@ -14,6 +14,7 @@
 #   secrets.YOUTUBE_API_KEY    — YouTube Data API key
 #   secrets.GEMINI_API_KEY     — Gemini API key
 #   secrets.PROD_POSTGRES_URL  — production Postgres connection string
+#   vars.GEMINI_MODEL          — optional; must match Vercel's GEMINI_MODEL (#356)
 name: Catch-up sweep
 
 on:
@@ -57,6 +58,12 @@ jobs:
           # The CLI reads POSTGRES_URL; .env.local does not exist in CI, so the
           # dotenv load is a no-op and these env vars are what it sees.
           POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
+          # Use the same model as incremental ingest (#356). That job's videos are read by
+          # the site, which takes GEMINI_MODEL from Vercel's production settings. If that
+          # is set, set the repository variable GEMINI_MODEL to the same value. Unset or
+          # empty here means the shared default in src/ingestion/extract.ts, which is
+          # what the site uses when Vercel doesn't set it either.
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: npx tsx src/scripts/seed-historical.ts --all
 
   # Liveness (R7): if the 20-minute scheduler has silently stopped — e.g. GitHub

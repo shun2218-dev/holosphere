@@ -16,6 +16,7 @@
 
 import { normalizeTags, STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { musicKindOf } from '@/domain/video/music';
+import { resolveGeminiModel } from '@/ingestion/extract';
 
 // --------------------------------------------------------------------------
 // Candidate population (Tier 1 signals)
@@ -368,4 +369,28 @@ export function selectPlannedWrites(
   }
 
   return { writes, excluded, skipped };
+}
+
+/** Where {@link pickRepairModel} found the model name. */
+export type RepairModelSource = '--model' | 'env file' | 'shell' | 'default';
+
+/**
+ * The Gemini model for a repair run (#356). `--env` picks the target environment, so its
+ * `GEMINI_MODEL` comes before the shell's: a run against production uses the model set
+ * for production. `--model` still wins. A blank value is skipped, as in
+ * `resolveGeminiModel`.
+ */
+export function pickRepairModel(names: { cli?: string; envFile?: string; shell?: string }): {
+  model: string;
+  source: RepairModelSource;
+} {
+  const ordered: Array<[RepairModelSource, string | undefined]> = [
+    ['--model', names.cli],
+    ['env file', names.envFile],
+    ['shell', names.shell],
+  ];
+  for (const [source, name] of ordered) {
+    if (name?.trim()) return { model: resolveGeminiModel(name), source };
+  }
+  return { model: resolveGeminiModel(), source: 'default' };
 }

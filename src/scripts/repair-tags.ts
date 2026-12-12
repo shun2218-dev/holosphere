@@ -26,8 +26,8 @@
  *   - Idempotent: re-running re-extracts, but an already-repaired row plans as
  *     `unchanged`/`music-kept-conservative` and is not rewritten.
  *   - Gemini hard-cap 429s abort the sweep early (quota guard, as in
- *     seed-historical). Nothing here limits spending: `--max-calls` limits
- *     candidate rows, not Gemini requests (#356).
+ *     seed-historical). `--max-calls` caps the Gemini HTTP requests themselves,
+ *     block-ladder attempts and HTTP retries included (#356).
  *   - A row is skipped, counted in `geminiFailed` and left unchanged if its answer
  *     is unusable. That includes an empty participant list, even if its tags are
  *     usable, because extraction checks both lists.
@@ -35,7 +35,7 @@
  * Usage:
  *   npx tsx src/scripts/repair-tags.ts [options]
  *
- *   --env <file>        Env file with POSTGRES_URL + GEMINI_API_KEY
+ *   --env <file>        Env file with POSTGRES_URL + GEMINI_API_KEY (+ optional GEMINI_MODEL)
  *                       (default .env.local; use .env.production for prod).
  *   --tier <1|2|3|dance>  Candidate population (default 1):
  *                         1 = music slice ∪ title song-release signal ∪
@@ -50,10 +50,12 @@
  *   --ids <a,b,c>       Only these stream ids (overrides --tier; spot checks).
  *   --limit <n>         Only the first N candidates (smoke-testing).
  *   --concurrency <n>   Parallel Gemini calls (default 4).
- *   --model <name>      Gemini model (default: env GEMINI_MODEL or the shared default).
- *   --max-calls <n>     Process at most N candidate rows. NOT a limit on Gemini
- *                       requests or spending: one row can use up to 4 prompt
- *                       attempts, each with HTTP retries (#356).
+ *   --model <name>      Gemini model (default: GEMINI_MODEL from the --env file,
+ *                       then from the shell, then the shared default; #356).
+ *   --max-calls <n>     Send at most N Gemini HTTP requests in total, counting
+ *                       every prompt attempt and every HTTP retry (#356). Once
+ *                       they are spent, the sweep stops; rows not finished are
+ *                       left unchanged and are not in the plan.
  *   --apply-plan <file> Replay an AUDITED plan file instead of re-classifying:
  *                       writes exactly the rows that plan marked `apply`, with
  *                       zero Gemini calls. This is what makes the audit binding
@@ -73,13 +75,15 @@ import {
   DEFAULT_GEMINI_MODEL,
   type ExtractedMetadata,
   extractStreamMetadata,
-  resolveGeminiModel,
+  GeminiCallBudget,
+  GeminiCallBudgetExceededError,
 } from '@/ingestion/extract';
 import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 
 import { describe, urlFromEnvFile } from './_db-env';
 import {
   MUSIC_SELF_TAGS,
+  pickRepairModel,
   planTagRepair,
   type RepairDecision,
   selectPlannedWrites,
@@ -97,10 +101,11 @@ DRY-RUN by default; --apply to write (tags AND raw_tags, one transaction).
   --ids <a,b,c>       Only these stream ids (overrides --tier).
   --limit <n>         Only the first N candidates (smoke-testing).
   --concurrency <n>   Parallel Gemini calls (default 4).
-  --model <name>      Gemini model (default: env GEMINI_MODEL or ${DEFAULT_GEMINI_MODEL}).
-  --max-calls <n>     Process at most N candidate rows. NOT a limit on Gemini
-                      requests or spending: one row can use up to 4 prompt
-                      attempts, each with HTTP retries (#356).
+  --model <name>      Gemini model (default: GEMINI_MODEL from the --env file,
+                      then from the shell, then ${DEFAULT_GEMINI_MODEL}).
+  --max-calls <n>     Send at most N Gemini HTTP requests in total, prompt
+                      attempts and HTTP retries included (#356). The sweep
+                      stops when they are spent.
   --apply-plan <file> Replay an audited plan file (no Gemini calls; see header).
   --exclude-ids <a,b> Ids to drop from the replay (the audit's veto list).
   --apply             Actually write. Omit for a dry run (the default).
@@ -218,10 +223,15 @@ function parseArgs(argv: string[]): CliOptions {
 
 /** Read one key from the operator env file (process.env is left untouched). */
 function keyFromEnvFile(path: string, key: string): string {
-  const env = parse(readFileSync(path));
-  const value = env[key]?.trim();
+  const value = optionalKeyFromEnvFile(path, key);
   if (!value) throw new Error(`No ${key} found in "${path}"`);
   return value;
+}
+
+/** Like {@link keyFromEnvFile}, but a missing or blank key is `undefined`. */
+function optionalKeyFromEnvFile(path: string, key: string): string | undefined {
+  const env = parse(readFileSync(path));
+  return env[key]?.trim() || undefined;
 }
 
 interface CandidateRow {
@@ -333,10 +343,18 @@ async function main(): Promise<void> {
   }
   const url = urlFromEnvFile(options.env, true);
   const geminiApiKey = keyFromEnvFile(options.env, 'GEMINI_API_KEY');
-  const model = resolveGeminiModel(options.model, process.env.GEMINI_MODEL);
+  const { model, source: modelSource } = pickRepairModel({
+    cli: options.model,
+    envFile: optionalKeyFromEnvFile(options.env, 'GEMINI_MODEL'),
+    shell: process.env.GEMINI_MODEL,
+  });
+  const budget =
+    options.maxCalls === undefined ? undefined : new GeminiCallBudget(options.maxCalls);
 
   console.log(
-    `Target: ${describe(url)}  (${options.env})  tier ${options.tier}, model "${model}"` +
+    `Target: ${describe(url)}  (${options.env})  tier ${options.tier}, ` +
+      `model "${model}" (from ${modelSource})` +
+      `${budget ? `, at most ${budget.limit} Gemini requests` : ''}` +
       `${options.apply ? '  [APPLY]' : '  [dry run]'}`,
   );
 
@@ -391,10 +409,6 @@ async function main(): Promise<void> {
       params,
     );
     console.log(`Candidates: ${candidates.length}`);
-    if (options.maxCalls !== undefined && candidates.length > options.maxCalls) {
-      console.log(`(--max-calls ${options.maxCalls} — truncating the candidate list)`);
-      candidates.length = options.maxCalls;
-    }
 
     // ---- Re-extract + plan.
     const decisions: RepairDecision[] = [];
@@ -410,9 +424,20 @@ async function main(): Promise<void> {
           { title: row.title, description: row.description ?? '', durationMin: row.duration_min },
           row.host_id,
           roster,
-          { apiKey: geminiApiKey, model },
+          { apiKey: geminiApiKey, model, budget },
         );
       } catch (error) {
+        if (error instanceof GeminiCallBudgetExceededError) {
+          // Not a Gemini failure: this row just ran out of requests. Stop taking rows.
+          if (!aborted) {
+            aborted = true;
+            console.error(
+              `\n[stop] --max-calls ${error.limit}: the Gemini request limit is reached. ` +
+                'Planning stops here; the audit file covers the rows finished so far.',
+            );
+          }
+          return;
+        }
         counts.geminiFailed += 1;
         if (
           error instanceof HttpError &&
@@ -451,9 +476,12 @@ async function main(): Promise<void> {
     const planPath = `tag-repair-plan.${stamp}.json`;
     writeFileSync(planPath, JSON.stringify({ summary, decisions }, null, 2));
 
+    const notFinished = candidates.length - counts.extracted - counts.geminiFailed;
     console.log(
       `\nExtracted ${counts.extracted}/${candidates.length} ` +
-        `(geminiFailed=${counts.geminiFailed}, quotaExhausted=${counts.quotaExhausted}).`,
+        `(geminiFailed=${counts.geminiFailed}, quotaExhausted=${counts.quotaExhausted}, ` +
+        `notFinished=${notFinished}` +
+        `${budget ? `, geminiRequests=${budget.used}/${budget.limit}` : ''}).`,
     );
     if (counts.quotaExhausted > 0) {
       console.log(`  Hard cap: ${describeHardCap(hardCapReason ?? 'unknown')}.`);

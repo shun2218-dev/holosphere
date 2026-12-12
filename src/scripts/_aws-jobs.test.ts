@@ -1275,3 +1275,24 @@ esac
     expect(output).not.toContain('OK');
   });
 });
+
+/**
+ * The GitHub catch-up sweep runs seed-historical, which reads GEMINI_MODEL from its
+ * environment. Without it, the sweep could use a different model from incremental
+ * ingest whenever the site's GEMINI_MODEL is set (#356).
+ */
+describe('catchup-sweep.yml', () => {
+  const workflow = readFileSync(
+    path.join(process.cwd(), '.github/workflows/catchup-sweep.yml'),
+    'utf8',
+  );
+  const sweepStep =
+    workflow.match(/- name: Reconcile every channel's full history[\s\S]*?\n {8}run: .*\n/)?.[0] ??
+    '';
+
+  it('passes GEMINI_MODEL from a repository variable to seed-historical', () => {
+    expect(sweepStep).toContain('npx tsx src/scripts/seed-historical.ts --all');
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions syntax, not JavaScript.
+    expect(sweepStep).toContain('GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}');
+  });
+});
