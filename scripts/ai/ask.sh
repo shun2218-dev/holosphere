@@ -51,25 +51,59 @@ fi
 if [ "${DIRTY:-0}" = 1 ]; then
     git -C "$repo" diff HEAD | git -C "$work/repo" apply --allow-empty
 fi
+# link_in <root> <rel>: print the first part of <root>/<rel> that is a symlink.
+# A link anywhere on the path, not only at its end, can lead outside <root>.
+link_in() {
+    local path=$1 part
+    local IFS=/
+    for part in $2; do
+        path="$path/$part"
+        if [ -L "$path" ]; then echo "$path"; return; fi
+    done
+}
 set -f # INCLUDE is a space-separated list of plain paths, never a pattern
 for p in ${INCLUDE:-}; do
     case "/$p/" in
-    //*|*/../*|*/.env*|*/.git/*) echo "INCLUDE refused: $p" >&2; exit 2 ;;
+    //*|*/../*|*/./*|*/.env*|*/.git/*) echo "INCLUDE refused: $p" >&2; exit 2 ;;
     esac
     # a folder or link may still carry a secret in
-    if [ -L "$repo/$p" ] || [ -n "$(find "$repo/$p" \( -name '.env*' -o -type l \) -print -quit)" ]; then
-        echo "INCLUDE refused (.env file or symlink): $p" >&2; exit 2
+    if [ -n "$(link_in "$repo" "$p")" ] || [ ! -e "$repo/$p" ] ||
+        [ -n "$(find "$repo/$p" \( -name '.env*' -o -type l \) -print -quit)" ]; then
+        echo "INCLUDE refused (missing, .env file or symlink): $p" >&2; exit 2
     fi
-    mkdir -p "$work/repo/$(dirname "$p")"
-    cp -R "$repo/$p" "$work/repo/$p"
+    # REV may have a link where the live tree has a folder; copying through it
+    # would write outside the clone
+    if [ -n "$(link_in "$work/repo" "$p")" ] ||
+        { [ -e "$work/repo/$p" ] && [ -n "$(find "$work/repo/$p" -type l -print -quit)" ]; }; then
+        echo "INCLUDE refused (symlink in the clone at $rev): $p" >&2; exit 2
+    fi
+    if [ -d "$repo/$p" ]; then
+        # copy the contents, so a folder the clone already has is not nested in itself
+        mkdir -p "$work/repo/$p"
+        cp -R "$repo/$p/." "$work/repo/$p"
+    else
+        mkdir -p "$work/repo/$(dirname "$p")"
+        cp "$repo/$p" "$work/repo/$p"
+    fi
 done
 set +f
-git -C "$work/repo" status --porcelain >"$work/before"
+
+# snapshot: print the tree id of the clone's files as they are now. It goes
+# through a separate index, so it moves neither HEAD nor the index the tool
+# sees, and still counts files the tool stages or commits. Read mode adds
+# ignored files too, so a write to one of them is noticed as well.
+snapshot() {
+    local index="$work/snapshot.index" force=()
+    [ "$mode" = read ] && force=(-f)
+    rm -f "$index"
+    (cd "$work/repo" && GIT_INDEX_FILE="$index" git add -A ${force[@]+"${force[@]}"} . &&
+        GIT_INDEX_FILE="$index" git write-tree)
+}
 
 if [ "$mode" = write ]; then
     rules="You may edit files in this checkout. Do not commit and do not run long jobs. You may run python3 for a compile check or a small synthetic test. Finish with a short summary of what you changed and why."
 else
-    rules="Read-only: do not create or modify any file. Allowed shell commands: grep, rg, cat, head, tail, sed -n, wc, ls, find, git log, git show, git diff, git status. Do not run python."
+    rules="Read-only: do not create or modify any file. Allowed shell commands: grep, rg, cat, head, tail, sed -n (never sed -i), wc, ls, find (never -delete, -exec, -execdir, -ok or -fprint), git log, git show, git diff, git status. Do not run python."
 fi
 brief=""
 [ -f "$repo/scripts/ai/brief.md" ] && brief="$(cat "$repo/scripts/ai/brief.md")"
@@ -84,6 +118,10 @@ fi
 prompt="$preamble
 
 $(cat "$prompt_file")"
+
+# Compare with the clone as the tool found it, so the patch and the read-only
+# check cover only what the tool changed, not what DIRTY or INCLUDE put there
+before=$(snapshot)
 
 cd "$work/repo"
 start=$(date +%s)
@@ -125,12 +163,17 @@ if [ "$status" -ne 0 ] || [ ! -s "$out" ]; then
     exit 3
 fi
 
-# Gemini has no read-only sandbox (its allow list includes find and sed), so check
-if [ "$mode" = read ] && ! git status --porcelain | cmp -s - "$work/before"; then
-    echo "warning: $tool changed files in the clone during a read-only run" >&2
+after=$(snapshot)
+# Gemini has no read-only sandbox, and its allow list includes find and sed,
+# which can write (find -delete / -exec, sed -i), so check. This compares file
+# contents, so it also sees a change to a file DIRTY had already changed; it
+# cannot see a write outside the clone.
+if [ "$mode" = read ] && [ "$before" != "$after" ]; then
+    echo "warning: $tool changed files in the clone during a read-only run:" >&2
+    git diff --stat "$before" "$after" >&2
 fi
 if [ "$mode" = write ]; then
-    git add -A -N . && git diff >"$out.patch"
+    git diff --binary "$before" "$after" >"$out.patch"
     echo "patch:  $out.patch ($(grep -c '^+[^+]' "$out.patch" || true) added lines)"
 fi
 echo "answer: $out"
