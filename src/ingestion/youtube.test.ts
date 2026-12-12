@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from './retry';
+
 import {
   channelRssUrl,
+  classifyYouTubeError,
   fetchChannelRssVideoIds,
   fetchChannelStats,
   fetchVideoDetails,
@@ -9,6 +12,10 @@ import {
   isoDurationToMinutes,
   listPlaylistVideoIds,
   parseChannelFeed,
+  parseRetryAfter,
+  YOUTUBE_MAX_RETRY_AFTER_MS,
+  YouTubeApiError,
+  youtubeLimitOf,
 } from './youtube';
 
 // The shape follows Google's push notification example and the fields that public
@@ -1305,5 +1312,343 @@ describe('listPlaylistVideoIds (pagination + early stop)', () => {
     });
     expect(ids).toEqual(['a1', 'a2', 'b1', 'b2']);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('YouTube 403/429 handling (#326)', () => {
+  const NOW = Date.parse('2026-12-12T00:00:00Z');
+  const googleError = (code: number, reason: string) =>
+    JSON.stringify({ error: { code, message: 'made up', errors: [{ reason, domain: 'x' }] } });
+  const failure = (status: number, body: string, retryAfter?: string) => ({
+    ok: false,
+    status,
+    statusText: 'error',
+    headers: new Headers(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }),
+    text: async () => body,
+  });
+  const stats = { ok: true, json: async () => ({ items: [{ id: 'v0', statistics: {} }] }) };
+
+  describe('parseRetryAfter', () => {
+    it.each([
+      ['seconds', '7', 7000],
+      ['zero seconds', '0', 0],
+      ['spaces around seconds', ' 3 ', 3000],
+      ['an HTTP date', 'Sat, 12 Dec 2026 00:00:20 GMT', 20_000],
+      ['an HTTP date in the past', 'Fri, 11 Dec 2026 23:59:00 GMT', 0],
+    ])('reads %s', (_, value, ms) => {
+      expect(parseRetryAfter(value, NOW)).toBe(ms);
+    });
+
+    it.each([
+      ['missing', null],
+      ['empty', ''],
+      ['negative', '-5'],
+      ['a fraction', '1.5'],
+      ['not a date', 'soon'],
+    ])('ignores a value that is %s', (_, value) => {
+      expect(parseRetryAfter(value, NOW)).toBeUndefined();
+    });
+  });
+
+  describe('classifyYouTubeError', () => {
+    it.each([
+      [403, 'quotaExceeded'],
+      [429, 'quotaExceeded'],
+      [403, 'dailyLimitExceeded'],
+      [403, 'dailyLimitExceededUnreg'],
+    ])('fails a %i %s straight away, even with a short Retry-After', (status, reason) => {
+      expect(classifyYouTubeError(status, googleError(status, reason), '1', NOW)).toEqual({
+        retryable: false,
+        limit: 'daily-quota',
+      });
+    });
+
+    it('lets a quota reason win over a rate-limit reason in the same body', () => {
+      const body = JSON.stringify({
+        error: { errors: [{ reason: 'rateLimitExceeded' }, { reason: 'quotaExceeded' }] },
+      });
+      expect(classifyYouTubeError(429, body, '1', NOW)).toMatchObject({
+        retryable: false,
+        limit: 'daily-quota',
+      });
+    });
+
+    it('reads reasons from the newer `details` list too', () => {
+      const quota = JSON.stringify({ error: { details: [{ reason: 'quotaExceeded' }] } });
+      expect(classifyYouTubeError(429, quota, undefined, NOW).limit).toBe('daily-quota');
+      const rate = JSON.stringify({ error: { details: [{ reason: 'rateLimitExceeded' }] } });
+      expect(classifyYouTubeError(403, rate, undefined, NOW)).toEqual({
+        retryable: true,
+        limit: 'rate-limit',
+        retryAfterMs: undefined,
+      });
+    });
+
+    it.each([
+      [429, 'rateLimitExceeded'],
+      [403, 'rateLimitExceeded'],
+      [403, 'userRateLimitExceeded'],
+      [429, 'somethingNew'],
+    ])('retries a %i %s after its Retry-After', (status, reason) => {
+      expect(classifyYouTubeError(status, googleError(status, reason), '5', NOW)).toEqual({
+        retryable: true,
+        limit: 'rate-limit',
+        retryAfterMs: 5000,
+      });
+    });
+
+    it('retries a 429 whose body is not JSON, unless it names the quota', () => {
+      expect(classifyYouTubeError(429, 'Too Many Requests', null, NOW).retryable).toBe(true);
+      expect(classifyYouTubeError(429, 'quotaExceeded', null, NOW).retryable).toBe(false);
+    });
+
+    it('fails a rate limit that asks for a wait over the cap', () => {
+      expect(YOUTUBE_MAX_RETRY_AFTER_MS).toBe(30_000);
+      expect(classifyYouTubeError(429, '', '30', NOW).retryable).toBe(true);
+      expect(classifyYouTubeError(429, '', '31', NOW)).toEqual({
+        retryable: false,
+        limit: 'rate-limit',
+        retryAfterMs: 31_000,
+      });
+      expect(classifyYouTubeError(429, '', 'Sat, 12 Dec 2026 01:00:00 GMT', NOW).retryable).toBe(
+        false,
+      );
+    });
+
+    it.each([
+      [403, googleError(403, 'forbidden')],
+      [403, googleError(403, 'accessNotConfigured')],
+      [403, ''],
+      [400, googleError(400, 'badRequest')],
+      [404, ''],
+    ])('fails a %i that is not a limit straight away', (status, body) => {
+      expect(classifyYouTubeError(status, body, '1', NOW)).toEqual({ retryable: false });
+    });
+
+    it('retries a 5xx', () => {
+      expect(classifyYouTubeError(503, '', null, NOW)).toEqual({ retryable: true });
+    });
+
+    it.each([
+      ['a message', { error: { message: 'quotaExceeded' } }],
+      ['an empty reasons list', { error: { errors: [], message: 'dailyLimitExceeded' } }],
+      [
+        'reasons that are not strings',
+        { error: { errors: [{ reason: 1 }], status: 'quotaExceeded' } },
+      ],
+    ])('searches the body when the JSON has no reasons: %s', (_, json) => {
+      expect(classifyYouTubeError(429, JSON.stringify(json), '1', NOW)).toEqual({
+        retryable: false,
+        limit: 'daily-quota',
+      });
+    });
+
+    it('reads a quota reason past the part of the body the message quotes', () => {
+      const body = JSON.stringify({
+        error: {
+          message: `Daily Limit Exceeded. ${'x'.repeat(400)}`,
+          errors: [{ reason: 'dailyLimitExceeded' }],
+        },
+      });
+      expect(classifyYouTubeError(403, body, null, NOW).limit).toBe('daily-quota');
+    });
+  });
+
+  describe('youtubeLimitOf', () => {
+    it('reads the kind of limit from the error, not from its message', () => {
+      expect(
+        youtubeLimitOf(new YouTubeApiError(403, 'Daily Limit Exceeded', false, 'daily-quota')),
+      ).toBe('daily-quota');
+      expect(youtubeLimitOf(new YouTubeApiError(429, 'slow down', true, 'rate-limit'))).toBe(
+        'rate-limit',
+      );
+      // Words in the message alone don't make it a limit.
+      expect(youtubeLimitOf(new YouTubeApiError(403, 'quotaExceeded rateLimit', false))).toBeNull();
+      expect(youtubeLimitOf(new HttpError(429, 'quotaExceeded'))).toBeNull();
+      expect(youtubeLimitOf(new Error('quotaExceeded'))).toBeNull();
+    });
+  });
+
+  describe('through the client', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('waits for a Retry-After in seconds before trying again', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(failure(429, googleError(429, 'rateLimitExceeded'), '10'))
+        .mockResolvedValueOnce(stats);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoStats(['v0'], 'key');
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1); // not before the server said so
+      await vi.advanceTimersByTimeAsync(251); // plus at most 250 ms of jitter
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(await pending).toEqual([
+        { id: 'v0', viewCount: null, likeCount: null, commentCount: null },
+      ]);
+    });
+
+    it('waits until an HTTP-date Retry-After', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          failure(403, googleError(403, 'userRateLimitExceeded'), 'Sat, 12 Dec 2026 00:00:04 GMT'),
+        )
+        .mockResolvedValueOnce(stats);
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoStats(['v0'], 'key');
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(251);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await expect(pending).resolves.toHaveLength(1);
+    });
+
+    it('retries a 429 without Retry-After with the usual growing waits, then gives up', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(failure(429, googleError(429, 'rateLimitExceeded')));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const outcome = fetchVideoStats(['v0'], 'key').catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+
+      const error = await outcome;
+      expect(error).toBeInstanceOf(YouTubeApiError);
+      expect(error).toMatchObject({ status: 429, limit: 'rate-limit', retryable: true });
+      expect(fetchMock).toHaveBeenCalledTimes(5); // the first try + withRetry's 4 retries
+    });
+
+    it.each([
+      ['403 quotaExceeded', () => failure(403, googleError(403, 'quotaExceeded'), '1')],
+      ['429 quotaExceeded', () => failure(429, googleError(429, 'quotaExceeded'), '1')],
+      ['429 dailyLimitExceeded', () => failure(429, googleError(429, 'dailyLimitExceeded'))],
+      ['429 with a Retry-After over the cap', () => failure(429, '', '3600')],
+      ['403 forbidden', () => failure(403, googleError(403, 'forbidden'))],
+      [
+        '429 whose JSON only names the quota in its message',
+        () => failure(429, JSON.stringify({ error: { message: 'quotaExceeded' } }), '1'),
+      ],
+    ])('sends nothing more after a %s', async (_, respond) => {
+      const fetchMock = vi.fn().mockImplementation(async () => respond());
+      vi.stubGlobal('fetch', fetchMock);
+
+      const outcome = fetchVideoStats(['v0'], 'key').catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+
+      expect(await outcome).toMatchObject({ retryable: false });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(console.warn).not.toHaveBeenCalledWith(expect.stringContaining('[retry]'));
+    });
+
+    it('stops at the time limit (#323), even inside a Retry-After wait', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(async () => failure(429, googleError(429, 'rateLimitExceeded'), '20'));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const done = vi.fn();
+      fetchVideoDetails(['v0', 'v1'], 'key', { timeoutMs: 30_000 }).then(done);
+      // Tries at 0 and ~20 s; the next would be at ~40 s, past the limit.
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(done).toHaveBeenCalledWith({ videos: [], failedCount: 2 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.each([
+      ['fetchVideoStats', fetchVideoStats],
+      ['fetchChannelStats', fetchChannelStats],
+    ])('%s sends no retry once stopRetrying aborts during a Retry-After wait', async (_, call) => {
+      // Another worker found the quota spent while this one waits out a rate limit.
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(async () => failure(429, googleError(429, 'rateLimitExceeded'), '20'));
+      vi.stubGlobal('fetch', fetchMock);
+      const stop = new AbortController();
+
+      const outcome = call(['v0'], 'key', { stopRetrying: stop.signal }).catch(
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      stop.abort();
+
+      // The wait ends at once with the last error, and no timer is left.
+      expect(await outcome).toMatchObject({ status: 429, limit: 'rate-limit' });
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.runAllTimersAsync();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a request already sent finish when stopRetrying aborts, without a retry', async () => {
+      let respond: (value: unknown) => void = () => {};
+      const fetchMock = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((resolve) => (respond = resolve)));
+      vi.stubGlobal('fetch', fetchMock);
+      const stop = new AbortController();
+
+      const pending = fetchVideoStats(['v0'], 'key', { stopRetrying: stop.signal });
+      await vi.advanceTimersByTimeAsync(0);
+      stop.abort();
+      // The request isn't cancelled: its response is used.
+      expect(fetchMock.mock.calls[0][1]?.signal).toBeUndefined();
+      respond(stats);
+
+      await expect(pending).resolves.toHaveLength(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing at all when stopRetrying aborted before a failed try', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(async () => failure(429, googleError(429, 'rateLimitExceeded'), '1'));
+      vi.stubGlobal('fetch', fetchMock);
+      const stop = new AbortController();
+      stop.abort();
+
+      const outcome = fetchVideoStats(['v0'], 'key', { stopRetrying: stop.signal }).catch(
+        (error: unknown) => error,
+      );
+      await vi.runAllTimersAsync();
+
+      // The first try still goes: callers check the stop before they start a batch.
+      expect(await outcome).toMatchObject({ status: 429 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('still succeeds when a rate limit clears within the time limit', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(failure(429, googleError(429, 'rateLimitExceeded'), '2'))
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            items: [{ id: 'v0', snippet: { title: 'T' }, contentDetails: { duration: 'PT1M' } }],
+          }),
+        });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = fetchVideoDetails(['v0'], 'key', { timeoutMs: 30_000 });
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      const { videos, failedCount } = await pending;
+      expect(videos.map((video) => video.id)).toEqual(['v0']);
+      expect(failedCount).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });
