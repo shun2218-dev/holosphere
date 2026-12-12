@@ -5,11 +5,13 @@ import {
   closeComment,
   closeReleasedIssues,
   closingIssueNumbers,
+  isPublished,
   issuesToClose,
   mergeCommits,
   parseArgs,
   previousRelease,
   releaseUrl,
+  stripInlineCode,
   verifyMergedPr,
 } from './close-released-issues.mjs';
 
@@ -100,52 +102,103 @@ describe('closingIssueNumbers', () => {
   });
 });
 
+describe('stripInlineCode', () => {
+  it('closes a span only at a backtick run of the same length', () => {
+    expect(stripInlineCode('a ``x ` Closes #1`` b')).toBe('a   b');
+    expect(stripInlineCode('a `x`` Closes #1` b')).toBe('a   b');
+  });
+
+  it('keeps an opening run with no matching closing run as text', () => {
+    expect(stripInlineCode('a `` Closes #1 ` b')).toBe('a `` Closes #1 ` b');
+    expect(stripInlineCode('``` Closes #2')).toBe('``` Closes #2');
+  });
+
+  it('removes several spans', () => {
+    expect(stripInlineCode('`a` Closes #3 `b`')).toBe('  Closes #3  ');
+  });
+});
+
+describe('closingIssueNumbers with CommonMark code', () => {
+  it('ignores indented code blocks after a blank line, with spaces or a tab', () => {
+    const text = [
+      'Closes #1',
+      '',
+      '    gh pr create --body "Closes #123"',
+      '',
+      '    fixes #124',
+      '\tresolves #125',
+      'Fixes #2',
+    ].join('\n');
+    expect(closingIssueNumbers(text, REPO)).toEqual([1, 2]);
+  });
+
+  it('reads an indented line that continues a paragraph', () => {
+    expect(closingIssueNumbers('Some text\n    Closes #3', REPO)).toEqual([3]);
+  });
+
+  it('reads text outside a span that a different-length run does not close', () => {
+    expect(closingIssueNumbers('`` a ` b `` Closes #4', REPO)).toEqual([4]);
+    expect(closingIssueNumbers('`a`` Closes #5`', REPO)).toEqual([]);
+  });
+});
+
 describe('mergeCommits', () => {
-  it('reads PR merge commits with their parents and skips other merges', () => {
+  it('groups every merge commit by PR and skips other merges', () => {
     expect(
       mergeCommits([
-        'aaa p1 p2\tMerge pull request #461 from shun2218-dev/release/v1.27.0',
-        "bbb p3 p4\tMerge remote-tracking branch 'origin/develop' into feature/x",
-        'ccc p5 p6\tMerge pull request #458 from shun2218-dev/feature/aio-summary-footer',
-        'ddd p7 p8\tMerge pull request #461 from shun2218-dev/release/v1.27.0',
-        'eee p9 p10\tfix: Merge pull request #1 from somewhere',
+        'aaa\tMerge pull request #461 from shun2218-dev/release/v1.27.0',
+        "bbb\tMerge remote-tracking branch 'origin/develop' into feature/x",
+        'ccc\tMerge pull request #458 from shun2218-dev/feature/aio-summary-footer',
+        'ddd\tMerge pull request #461 from someone/forged',
+        'aaa\tMerge pull request #461 from shun2218-dev/release/v1.27.0',
+        'eee\tfix: Merge pull request #1 from somewhere',
         '',
       ]),
     ).toEqual([
-      { number: 461, sha: 'aaa', parents: ['p1', 'p2'] },
-      { number: 458, sha: 'ccc', parents: ['p5', 'p6'] },
+      { number: 461, shas: ['aaa', 'ddd'] },
+      { number: 458, shas: ['ccc'] },
     ]);
   });
 });
 
 describe('verifyMergedPr', () => {
-  const commit = { number: 458, sha: 'merge', parents: ['base', 'head'] };
-
-  it('trusts a merged PR whose merge commit is this commit', () => {
-    expect(verifyMergedPr({ merged: true, merge_commit_sha: 'merge' }, commit)).toEqual({
+  it('trusts a merged PR whose merge commit is one of the commits', () => {
+    expect(verifyMergedPr({ merged: true, merge_commit_sha: 'real' }, ['forged', 'real'])).toEqual({
       ok: true,
     });
   });
 
-  it("trusts a merged PR whose head is this commit's second parent", () => {
-    expect(
-      verifyMergedPr({ merged: true, merge_commit_sha: 'other', head: { sha: 'head' } }, commit),
-    ).toEqual({ ok: true });
-  });
-
   it('does not trust an unmerged PR', () => {
-    expect(verifyMergedPr({ merged: false, merge_commit_sha: 'merge' }, commit)).toMatchObject({
+    expect(verifyMergedPr({ merged: false, merge_commit_sha: 'real' }, ['real'])).toMatchObject({
       ok: false,
       reason: 'not merged on GitHub',
     });
   });
 
   it('does not trust a PR merged by another commit', () => {
-    const result = verifyMergedPr(
-      { merged: true, merge_commit_sha: 'other', head: { sha: 'base' } },
-      commit,
-    );
-    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('other') });
+    const result = verifyMergedPr({ merged: true, merge_commit_sha: 'other' }, ['a', 'b']);
+    expect(result).toMatchObject({ ok: false, reason: 'merged by other, not by a, b' });
+  });
+
+  it('does not trust a PR without a merge commit', () => {
+    expect(verifyMergedPr({ merged: true, merge_commit_sha: null }, ['a'])).toMatchObject({
+      ok: false,
+    });
+  });
+});
+
+describe('isPublished', () => {
+  const releases = [
+    { tag_name: 'v1.27.0', draft: false, prerelease: false },
+    { tag_name: 'v1.28.0', draft: true, prerelease: false },
+    { tag_name: 'v1.28.1', draft: false, prerelease: true },
+  ];
+
+  it('needs a non-draft release for the tag', () => {
+    expect(isPublished(releases, 'v1.27.0')).toBe(true);
+    expect(isPublished(releases, 'v1.28.1')).toBe(true);
+    expect(isPublished(releases, 'v1.28.0')).toBe(false);
+    expect(isPublished(releases, 'v1.29.0')).toBe(false);
   });
 });
 
@@ -258,7 +311,7 @@ describe('closeReleasedIssues', () => {
     };
     return { deps, log, closedWith };
   }
-  const commit = (number: number) => ({ number, sha: `m${number}`, parents: ['a', 'b'] });
+  const commit = (number: number) => ({ number, shas: [`m${number}`] });
   const pr = (number: number, body: string): Pr => ({
     merged: true,
     merge_commit_sha: `m${number}`,
@@ -294,7 +347,7 @@ describe('closeReleasedIssues', () => {
     ]);
     expect(log).toEqual([
       expect.stringMatching(/^error PR #12: .*HTTP 502/),
-      expect.stringMatching(/^skip PR #13: merged by elsewhere, not m13/),
+      'skip PR #13: merged by elsewhere, not by m13',
       'closed #1 (open one) ← #10',
       'skip #2 (done) ← #10: already closed',
       'skip #3 ← #10: not found',
@@ -315,6 +368,24 @@ describe('closeReleasedIssues', () => {
     );
     expect(result).toEqual({ closed: [], wouldClose: [1], unexpectedErrors: 0 });
     expect(closedWith).toEqual([]);
+    expect(log).toEqual(['would close #1 (open) ← #10']);
+  });
+
+  it('ships a PR when any of its merge commits is the real one', () => {
+    const { deps, log } = setup(
+      { 10: pr(10, 'Fixes #1') },
+      { 1: { title: 'open', state: 'open' } },
+    );
+    const result = closeReleasedIssues(
+      {
+        repo: REPO,
+        tag: 'v1.27.0',
+        commits: [{ number: 10, shas: ['forged', 'm10'] }],
+        dryRun: true,
+      },
+      deps,
+    );
+    expect(result.wouldClose).toEqual([1]);
     expect(log).toEqual(['would close #1 (open) ← #10']);
   });
 

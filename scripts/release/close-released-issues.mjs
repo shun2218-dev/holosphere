@@ -20,8 +20,9 @@
  *
  * Only merge commits ("Merge pull request #N from …") count, because this repository
  * merges PRs with merge commits. A squash-merged PR would be missed. A PR is trusted only
- * when GitHub says it is merged by that very commit, so a hand-written merge subject
- * cannot close anything.
+ * when GitHub says it is merged by that very commit (`merge_commit_sha`), so a
+ * hand-written merge subject cannot close anything. Closing (not a dry run) also needs a
+ * published, non-draft release for the tag.
  *
  * One issue or PR that cannot be read is logged and skipped; the run goes on, and exits
  * non-zero at the end only when an unexpected API error happened.
@@ -82,77 +83,138 @@ export function previousRelease(releases, tag) {
 }
 
 /**
- * @typedef {{ number: number, sha: string, parents: string[] }} MergeCommit
+ * Whether `tag` has a published (non-draft) release.
+ * @param {Release[]} releases
+ * @param {string} tag
+ */
+export function isPublished(releases, tag) {
+  return releases.some((r) => r.tag_name === tag && !r.draft);
+}
+
+/**
+ * @typedef {{ number: number, shas: string[] }} MergedPr
  */
 
 /**
- * PR merge commits from `git log --merges --format='%H %P%x09%s'` lines
- * ("<sha> <parent> <parent>\tMerge pull request #N from owner/branch"). Other merges
- * (e.g. "Merge remote-tracking branch …") are ignored. A PR seen twice keeps its first
- * (newest) commit.
+ * PR merge commits from `git log --merges --format='%H%x09%s'` lines
+ * ("<sha>\tMerge pull request #N from owner/branch"), grouped by PR number in the order
+ * first seen. Every commit that names a PR is kept, so a forged or repeated subject cannot
+ * hide the real merge. Other merges ("Merge remote-tracking branch …") are ignored.
  * @param {string[]} lines
- * @returns {MergeCommit[]}
+ * @returns {MergedPr[]}
  */
 export function mergeCommits(lines) {
-  /** @type {Map<number, MergeCommit>} */
+  /** @type {Map<number, MergedPr>} */
   const byPr = new Map();
   for (const line of lines) {
     const tab = line.indexOf('\t');
     if (tab < 0) continue;
-    const [sha, ...parents] = line.slice(0, tab).trim().split(/\s+/);
+    const sha = line.slice(0, tab).trim();
     const match = /^Merge pull request #(\d+) from /.exec(line.slice(tab + 1));
     if (!match || !sha) continue;
     const number = Number(match[1]);
-    if (!byPr.has(number)) byPr.set(number, { number, sha, parents });
+    const entry = byPr.get(number) ?? { number, shas: [] };
+    if (!entry.shas.includes(sha)) entry.shas.push(sha);
+    byPr.set(number, entry);
   }
   return [...byPr.values()];
 }
 
 /**
- * Whether GitHub's PR record matches the merge commit we found: the PR is merged, and
- * either GitHub's merge commit is this commit, or the PR's head is this commit's second
- * parent (the branch that was merged in).
- * @param {{ merged?: boolean, merge_commit_sha?: string | null, head?: { sha?: string } }} pr
- * @param {MergeCommit} commit
+ * Whether GitHub's PR record matches one of the merge commits found in the range: the PR
+ * is merged and GitHub's `merge_commit_sha` is one of `shas`.
+ * @param {{ merged?: boolean, merge_commit_sha?: string | null }} pr
+ * @param {string[]} shas
  * @returns {{ ok: true } | { ok: false, reason: string }}
  */
-export function verifyMergedPr(pr, commit) {
+export function verifyMergedPr(pr, shas) {
   if (pr.merged !== true) return { ok: false, reason: 'not merged on GitHub' };
-  if (pr.merge_commit_sha && pr.merge_commit_sha === commit.sha) return { ok: true };
-  if (pr.head?.sha && commit.parents[1] === pr.head.sha) return { ok: true };
+  if (pr.merge_commit_sha && shas.includes(pr.merge_commit_sha)) return { ok: true };
   return {
     ok: false,
-    reason: `merged by ${pr.merge_commit_sha ?? 'unknown'}, not ${commit.sha}`,
+    reason: `merged by ${pr.merge_commit_sha ?? 'unknown'}, not by ${shas.join(', ')}`,
   };
 }
 
 /**
+ * Remove inline code spans, following CommonMark: a span opened by a run of N backticks
+ * closes only at the next run of exactly N backticks. A run with no closing run is plain
+ * text.
+ * @param {string} text
+ */
+export function stripInlineCode(text) {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] !== '`') {
+      out += text[i++];
+      continue;
+    }
+    let end = i;
+    while (text[end] === '`') end++;
+    const size = end - i;
+    let close = -1;
+    for (let j = end; j < text.length; ) {
+      if (text[j] !== '`') {
+        j++;
+        continue;
+      }
+      let k = j;
+      while (text[k] === '`') k++;
+      if (k - j === size) {
+        close = j;
+        break;
+      }
+      j = k;
+    }
+    if (close < 0) {
+      out += text.slice(i, end);
+      i = end;
+    } else {
+      out += ' ';
+      i = close + size;
+    }
+  }
+  return out;
+}
+
+/**
  * Remove the parts of a Markdown text that only show or quote a reference: fenced code
- * blocks, inline code spans, quoted lines and HTML comments. "Use `Closes #123`" in a PR
- * body then closes nothing.
+ * blocks, indented code blocks (4 spaces or a tab, after a blank line), inline code spans,
+ * quoted lines and HTML comments. "Use `Closes #123`" in a PR body then closes nothing.
  * @param {string} text
  */
 export function stripNonProse(text) {
   const lines = [];
   /** @type {string | null} */
   let fence = null;
+  let indented = false;
+  let previousBlank = true;
   for (const line of text.split(/\r?\n/)) {
+    const blank = line.trim() === '';
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
     if (fence) {
       if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
+      previousBlank = false;
       continue;
     }
     if (marker) {
       fence = marker[1];
+      indented = false;
+      previousBlank = false;
       continue;
     }
+    // An indented code block cannot interrupt a paragraph, so it starts after a blank line.
+    if (!blank && /^(?: {4}| {0,3}\t)/.test(line) && (previousBlank || indented)) {
+      indented = true;
+      continue;
+    }
+    if (!blank) indented = false;
+    previousBlank = blank;
     if (/^\s*>/.test(line)) continue;
     lines.push(line);
   }
-  return lines
-    .join('\n')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/(`+)[\s\S]*?\1/g, ' ');
+  return stripInlineCode(lines.join('\n').replace(/<!--[\s\S]*?-->/g, ' '));
 }
 
 // A GitHub closing keyword, then `#n` or `owner/repo#n`. The lookbehind keeps it from
@@ -244,7 +306,6 @@ export function isMissing(error) {
  * @typedef {{
  *   merged?: boolean,
  *   merge_commit_sha?: string | null,
- *   head?: { sha?: string },
  *   title?: string,
  *   body?: string | null,
  * }} PullRecord
@@ -260,7 +321,7 @@ export function isMissing(error) {
 /**
  * The whole run, with GitHub behind `deps` so it can be tested. Never throws for one PR or
  * issue: each failure is logged and skipped.
- * @param {{ repo: string, tag: string, commits: MergeCommit[], dryRun: boolean }} input
+ * @param {{ repo: string, tag: string, commits: MergedPr[], dryRun: boolean }} input
  * @param {Deps} deps
  * @returns {{ closed: number[], wouldClose: number[], unexpectedErrors: number }}
  */
@@ -287,7 +348,7 @@ export function closeReleasedIssues({ repo, tag, commits, dryRun }, deps) {
       failed(`PR #${commit.number}`, error);
       continue;
     }
-    const verdict = verifyMergedPr(pr, commit);
+    const verdict = verifyMergedPr(pr, commit.shas);
     if (!verdict.ok) {
       deps.log(`skip PR #${commit.number}: ${verdict.reason}`);
       continue;
@@ -396,12 +457,16 @@ function main() {
 
   const tags = run('git', ['tag', '--list', 'v*']).split('\n').filter(Boolean);
   if (!tags.includes(args.tag)) throw new Error(`tag ${args.tag} not found (fetch the tags?)`);
-  const previous = args.previous ?? previousRelease(listReleases(repo), args.tag);
+  const releases = listReleases(repo);
+  if (!args.dryRun && !isPublished(releases, args.tag)) {
+    throw new Error(`${args.tag} has no published release; closing needs one (try --dry-run)`);
+  }
+  const previous = args.previous ?? previousRelease(releases, args.tag);
   if (!previous) throw new Error(`no published release before ${args.tag}; pass --previous`);
   if (!tags.includes(previous)) throw new Error(`tag ${previous} not found`);
 
   const commits = mergeCommits(
-    run('git', ['log', '--merges', '--format=%H %P%x09%s', `${previous}..${args.tag}`]).split('\n'),
+    run('git', ['log', '--merges', '--format=%H%x09%s', `${previous}..${args.tag}`]).split('\n'),
   );
   console.log(`${repo} ${previous}..${args.tag}: ${commits.length} merged PR(s)`);
 
