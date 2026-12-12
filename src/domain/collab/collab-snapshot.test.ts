@@ -251,6 +251,13 @@ describe('when the page does not use a snapshot', () => {
     expect(
       parseCollabSharePayload({ ...v, metric: 'collab_share', share: { years: 3 } }),
     ).toBeNull();
+    const share = (latest: unknown) =>
+      parseCollabSharePayload({ ...v, metric: 'collab_share', share: { years: [], latest } });
+    expect(share('invalid')).toBeNull();
+    expect(share(undefined)).toBeNull();
+    expect(share(20261201)).toBeNull();
+    expect(share(null)).not.toBeNull();
+    expect(share(asOf)).not.toBeNull();
     expect(parseCollabEgosPayload({ ...v, metric: 'collab_egos', talents: [] })).toBeNull();
     expect(
       parseCollabEgosPayload({
