@@ -341,7 +341,7 @@ also gives `buildGrowthSeries` three more inputs:
   measured but who has fewer than two points still gets a row, with this date and no gain.
 
 The music rising boards (`music_rankings`, 7 and 30 days) pass the same three inputs
-(#411): each version's publish time (`streams.started_at`), the same sweep days, and one
+(#411): each version's publish time (`streams.started_at`), the sweep days, and one
 board-wide `measuredAt` (the latest `video_stats.fetched_at` over the music slice). So every
 song's windows end on the same last sweep day, the board's "today": a song the sweep stopped
 reading gains 0 there rather than showing the weeks it was last read. Their history read
@@ -354,6 +354,16 @@ the opening of the 30-day window; and no row after it is read, so a sweep runnin
 the job reads cannot give some songs a later day than others (its day is also added to the
 sweep days, so every song's windows end on it). Before #411, a version first seen inside
 the scan added its whole count to the song's gain on that day.
+
+The sweep days here are not per talent: the days a complete run finished on (and, before
+the run log starts, the days with any `channel_stats_history` row). From the log's first
+day the boards also pass `sweepDaysOnlyFrom` (#412): a day with only a stopped run is no
+point for any song, whether or not its versions have rows that day, and the day of
+`measuredAt` is added only when a complete run finished on it, so with a stopped last run
+every song's windows end on the last complete run's day. A version published inside a
+window counts every view it has when the song has an older version (whose readings give
+the series a day before it went up); a song's only version has no such day, so its gain
+runs from its first reading, not from zero.
 
 Known limits, not fixed by #393:
 

@@ -1416,7 +1416,7 @@ async function main(): Promise<void> {
 
     // 「この7日」 per music video (#432): the latest reading against the newest history row from
     // before the 7 days, kept only when that row is a real record of the day (`_song-gains.ts`,
-    // with the same sweep days as the growth rollup). A wholesale DELETE+INSERT in one transaction,
+    // with the site-wide sweep days: complete runs, not per talent). A wholesale DELETE+INSERT in one transaction,
     // like `music_songs`: a video that lost its gain must not keep last night's. Derived only from
     // `video_stats` + `video_stats_history` — zero YouTube API.
     try {
@@ -1450,8 +1450,8 @@ async function main(): Promise<void> {
     // (carry-forward endpoints, reusing the desktop growth geometry) plus the newest arrivals, with
     // the observation-start metadata for the "since tracking began" note. Its own scoped history
     // slice — the per-song reads, not the keyset scan — mirrored on the windowed boards above.
-    // The same corrections as the talent growth (#411): each version's publish time (on the
-    // song's refs) and the days the sweep ran, up to when it last measured the music slice — the
+    // The talent growth's corrections (#411, #412): each version's publish time (on the song's
+    // refs) and the site-wide days a complete run finished on (not a talent's own), up to when it last measured the music slice — the
     // boards' "today", the same for every song. That measurement is read once, before the
     // history, and is the history's cutoff too: a sweep running meanwhile can't add a day.
     let musicMeasuredAt: string | null = null;
@@ -1472,6 +1472,8 @@ async function main(): Promise<void> {
       nowIso: musicNowIso,
       sweepDays,
       measuredAt: musicMeasuredAt,
+      // From the run log's first day, only complete runs' days are points (#412).
+      sweepDaysOnlyFrom: sweep.loggedFrom,
     });
     counts.musicRising7d = musicRankings.rising7d.length;
     counts.musicRising30d = musicRankings.rising30d.length;

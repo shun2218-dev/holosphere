@@ -14,8 +14,10 @@
  * read, while the day it started on (a run across midnight) has only part of its readings.
  */
 
-/** `analytics_snapshots.key` of the run log. No page reads it. */
-export const METRICS_SWEEPS_KEY = 'metrics_sweeps';
+import { METRICS_SWEEPS_KEY } from '@/db/schema';
+
+/** `analytics_snapshots.key` of the run log (defined beside the table). No page reads it. */
+export { METRICS_SWEEPS_KEY };
 
 /**
  * How long a run stays in the log (days). Longer than the growth rollup's look-back (120 days)

@@ -10,6 +10,7 @@ import {
   inArray,
   isNotNull,
   max,
+  ne,
   not,
   or,
 } from 'drizzle-orm';
@@ -72,6 +73,7 @@ import {
 } from './mappers';
 import {
   analyticsSnapshots,
+  METRICS_SWEEPS_KEY,
   musicSongs,
   musicVideoGains,
   streamParticipants,
@@ -347,7 +349,10 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
   cacheLife('hours');
   cacheTag(ANALYTICS_TAG);
 
-  const rows = await db.query.analyticsSnapshots.findMany();
+  // Not the metrics sweep's run log (#412): no board reads it, and it grows with every run.
+  const rows = await db.query.analyticsSnapshots.findMany({
+    where: ne(analyticsSnapshots.key, METRICS_SWEEPS_KEY),
+  });
   return toAnalyticsSnapshots(rows);
 }
 
