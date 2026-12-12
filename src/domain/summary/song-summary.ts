@@ -74,7 +74,9 @@ export function buildSongSummary(
   // The first of the views order, named only when every count is known: a hidden or
   // missing count could be the largest, so "most viewed" would be a guess.
   const top = sortLineage(videos, 'views')[0];
-  const allKnown = videos.every((video) => video.viewCount !== null && video.viewCount !== undefined);
+  const allKnown = videos.every(
+    (video) => video.viewCount !== null && video.viewCount !== undefined,
+  );
   const topViews = allKnown ? (top?.viewCount ?? null) : null;
   const firstValues = { name: format.name(first.hostId), date: format.date(first.startedAt) };
   const tail =
