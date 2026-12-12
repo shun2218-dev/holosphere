@@ -21,10 +21,14 @@
  *      growth plus the newest arrivals, with the observation-start metadata for the "since tracking
  *      began" note. **Only *songs* are ranked, never talents** (no-shaming guardrail G3). Growth is
  *      the **carry-forward endpoint** delta of each song's aggregate view series — reusing
- *      `src/domain/growth.buildGrowthSeries` verbatim rather than re-deriving carry-forward, so the
+ *      `src/domain/talent/growth.buildGrowthSeries` verbatim rather than re-deriving carry-forward, so the
  *      per-(video, UTC-day) dedupe that absorbs intra-sweep timestamp drift is the *same* geometry
  *      the desktop growth charts draw (and the day-bucketing means there is no equal-timestamp bucket
- *      hazard to cluster around).
+ *      hazard to cluster around). It also gets the same corrections as the talent growth (#411,
+ *      #393): each version's publish time, so a video read for the first time partway through adds
+ *      no jump while a new one still counts from zero; and the days the sweep ran up to its latest
+ *      measurement, so every window ends on the board's "today" (not on the song's last change or
+ *      last reading) and starts on a measured day.
  *
  * **Truthful data (the load-bearing rule).** A hidden/absent view count is `null`, never `0`. A song
  * whose videos all hide their view count has `totalViews: null` (unknown), never a fabricated `0`; a
@@ -54,6 +58,11 @@ export interface MusicSongVideo {
   tags: string[];
   /** Latest `video_stats.view_count`; `null` when hidden/absent or not yet swept. */
   viewCount: number | null;
+  /**
+   * When it was last measured (`video_stats.fetched_at`, ISO-8601); `null` when not yet swept. Read
+   * by the rising boards only (#411), never stored in the song's refs.
+   */
+  fetchedAt?: string | null;
 }
 
 /** One video reference stored in a song's bounded `videos` JSONB (lean, chronological). */
@@ -279,6 +288,60 @@ export interface MusicRankingsInput {
   observationStart: string | null;
   /** Reference "now" (ISO) for the new-arrival window — the job's wall-clock, kept out of the module. */
   nowIso: string;
+  /**
+   * UTC days (`YYYY-MM-DD`) the metrics sweep ran, changed or not (#411, as the talent growth's
+   * `sweepDays`): each one from a song's first reading on is a reading of every version.
+   */
+  sweepDays?: readonly string[];
+  /**
+   * When the sweep last measured the music slice (`max(video_stats.fetched_at)`, ISO-8601): the
+   * boards' "today" and the cutoff of the history they read (#411). Every song's windows end on its
+   * UTC day, whether or not its own videos were read then, so a song the sweep stopped reading
+   * (made private, removed) gains 0 in this week's window instead of showing the gain of the weeks
+   * it was last read. A reading after it (a sweep still running when the job read) is ignored, so
+   * no song's windows end on a later day than the others'.
+   */
+  measuredAt?: string | null;
+}
+
+/**
+ * Days of history the rising boards read before their cutoff. Covers the widest window (30 days,
+ * which opens at the start of the UTC day 30 days before the cutoff's day) with slack.
+ */
+export const MUSIC_HISTORY_ACTIVE_DAYS = 35;
+/**
+ * How far before the {@link MUSIC_HISTORY_ACTIVE_DAYS} scan the boards look for each music video's
+ * starting row (#411). Bounds that lookup to a range of the `(video_id, captured_at)` PK index; a
+ * video with no row in it is treated like one first read inside the scan (its count is carried
+ * back, so it adds nothing). 90 days covers the 2026-10-25 → 11-29 sweep outage with room to spare.
+ */
+export const MUSIC_HISTORY_BASE_DAYS = 90;
+
+/** The time bounds of the rising boards' history read (ISO-8601). */
+export interface MusicHistoryBounds {
+  /** No row captured after this is read: the boards' {@link MusicRankingsInput.measuredAt}. */
+  cutoff: string;
+  /** Every row from here to `cutoff` is read. */
+  since: string;
+  /** Each video's last row with a view count from here to `since` is its starting row. */
+  baseSince: string;
+}
+
+/**
+ * The history read's bounds, anchored to the sweep's last measurement rather than to the job's
+ * clock (#411): when the sweep has been off for days, a scan counted back from "now" would start
+ * after the 30-day window opens, and the window would start from an older row than it should.
+ * Without a measurement (nothing swept yet), `nowIso` is the cutoff.
+ */
+export function musicHistoryBounds(measuredAt: string | null, nowIso: string): MusicHistoryBounds {
+  const measuredMs = measuredAt === null ? Number.NaN : Date.parse(measuredAt);
+  const cutoffMs = Number.isFinite(measuredMs) ? measuredMs : Date.parse(nowIso);
+  const sinceMs = cutoffMs - MUSIC_HISTORY_ACTIVE_DAYS * MS_PER_DAY;
+  return {
+    cutoff: new Date(cutoffMs).toISOString(),
+    since: new Date(sinceMs).toISOString(),
+    baseSince: new Date(sinceMs - MUSIC_HISTORY_BASE_DAYS * MS_PER_DAY).toISOString(),
+  };
 }
 
 export interface MusicRankingsOptions {
@@ -294,23 +357,61 @@ export const DEFAULT_TOP_N = 20;
 export const DEFAULT_NEW_ARRIVAL_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
 
+/** What every song's window growth reads besides its own samples. */
+interface GrowthContext {
+  samplesByVideo: ReadonlyMap<string, readonly GrowthSample[]>;
+  /** The sweep days, plus the measurement's own day. */
+  sweepDays: readonly string[] | undefined;
+  measuredAt: string | null;
+  /** `measuredAt` in ms; readings after it are ignored. NaN without one. */
+  cutoffMs: number;
+}
+
+/** The context every song shares: the measurement's day is a sweep day, so every series ends on it. */
+function growthContext(input: MusicRankingsInput): GrowthContext {
+  const measuredAt = input.measuredAt ?? null;
+  const cutoffMs = measuredAt === null ? Number.NaN : Date.parse(measuredAt);
+  let sweepDays = input.sweepDays;
+  if (Number.isFinite(cutoffMs)) {
+    sweepDays = [...(sweepDays ?? []), new Date(cutoffMs).toISOString().slice(0, 10)];
+  }
+  return { samplesByVideo: input.samplesByVideo, sweepDays, measuredAt, cutoffMs };
+}
+
 /** The window growth of one song's aggregate view series (carry-forward endpoints via growth.ts). */
 function windowGrowth(
   song: MusicSong,
-  samplesByVideo: ReadonlyMap<string, readonly GrowthSample[]>,
+  context: GrowthContext,
   windowDays: number,
 ): MusicRankingEntry | null {
+  const { samplesByVideo, sweepDays, measuredAt, cutoffMs } = context;
   const samples: GrowthSample[] = [];
+  const publishedAt = new Map<string, string>();
   for (const ref of song.videos) {
     const videoSamples = samplesByVideo.get(ref.videoId);
-    if (videoSamples) samples.push(...videoSamples);
+    if (!videoSamples) continue;
+    for (const sample of videoSamples) {
+      // After the cutoff: a sweep still running when the job read (#411). Not this board's data.
+      if (Number.isFinite(cutoffMs) && Date.parse(sample.capturedAt) > cutoffMs) continue;
+      samples.push(sample);
+    }
+    publishedAt.set(ref.videoId, ref.startedAt);
   }
   if (samples.length === 0) return null;
 
   // Reuse the desktop growth geometry verbatim: per-(video, day) dedupe + carry-forward aggregate,
   // then `viewsGained` is the window's endpoint delta. A short/hidden history yields hasData:false
-  // or a null/≤0 gain, which we drop — no fabricated momentum.
-  const series = buildGrowthSeries(samples, { windowDays });
+  // or a null/≤0 gain, which we drop — no fabricated momentum. With the publish times (#411), a
+  // version read for the first time inside the window (ingested late, or its earlier rows outside
+  // the job's scan) adds nothing, while one published inside it still counts every view it has.
+  // With the sweep days and the board-wide `measuredAt`, every song's series runs to the same last
+  // sweep day, and a version not read inside the window carries its count, so it adds 0.
+  const series = buildGrowthSeries(samples, {
+    windowDays,
+    publishedAt,
+    sweepDays,
+    measuredAt,
+  });
   if (!series.hasData || series.viewsGained === null || series.viewsGained <= 0) return null;
 
   return {
@@ -326,12 +427,12 @@ function windowGrowth(
 /** Rank songs by a window's view growth, descending; ties broken by key for determinism. Top-N. */
 function rankWindow(
   songs: readonly MusicSong[],
-  samplesByVideo: ReadonlyMap<string, readonly GrowthSample[]>,
+  context: GrowthContext,
   windowDays: number,
   topN: number,
 ): MusicRankingEntry[] {
   return songs
-    .map((song) => windowGrowth(song, samplesByVideo, windowDays))
+    .map((song) => windowGrowth(song, context, windowDays))
     .filter((entry): entry is MusicRankingEntry => entry !== null)
     .sort((a, b) => b.viewsGained - a.viewsGained || a.songKey.localeCompare(b.songKey))
     .slice(0, topN);
@@ -349,7 +450,8 @@ export function buildMusicRankings(
 ): MusicRankingsPayload {
   const topN = options.topN ?? DEFAULT_TOP_N;
   const newArrivalWindowDays = options.newArrivalWindowDays ?? DEFAULT_NEW_ARRIVAL_DAYS;
-  const { songs, samplesByVideo, observationStart, nowIso } = input;
+  const { songs, observationStart, nowIso } = input;
+  const context = growthContext(input);
 
   // New arrivals: songs whose earliest upload falls within the recency window. Independent of
   // history — the earliest ref's `startedAt` (refs are chrono-sorted, so [0] is the debut).
@@ -376,8 +478,8 @@ export function buildMusicRankings(
   return {
     metric: 'music_rankings',
     observationStart,
-    rising7d: rankWindow(songs, samplesByVideo, 7, topN),
-    rising30d: rankWindow(songs, samplesByVideo, 30, topN),
+    rising7d: rankWindow(songs, context, 7, topN),
+    rising30d: rankWindow(songs, context, 30, topN),
     newArrivals: newArrivals.slice(0, topN),
     topN,
     newArrivalWindowDays,

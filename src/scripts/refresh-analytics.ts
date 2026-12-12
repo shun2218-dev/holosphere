@@ -127,7 +127,15 @@ import {
   finalizeMilestones,
   type MilestoneAccumulator,
 } from './_milestones';
-import { buildMusicRankings, groupMusicSongs, type MusicSongVideo } from './_music';
+import {
+  buildMusicRankings,
+  groupMusicSongs,
+  MUSIC_HISTORY_ACTIVE_DAYS,
+  MUSIC_HISTORY_BASE_DAYS,
+  type MusicHistoryBounds,
+  type MusicSongVideo,
+  musicHistoryBounds,
+} from './_music';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
@@ -235,20 +243,6 @@ const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
 const GROWTH_LOOKBACK_DAYS = 120;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
-/**
- * Recency window (days) for the music rising boards' history scan. Comfortably covers the widest
- * ranking window (30 days) plus slack for the carry-forward endpoint to reach back before the
- * window edge. The observation-start metadata is computed separately (unwindowed), so this only
- * bounds the *growth* scan, not the "since tracking began" note.
- */
-const MUSIC_HISTORY_ACTIVE_DAYS = 35;
-/**
- * Most-recent history rows fetched per music video for the rising boards. Generous relative to the
- * twice-daily cadence over {@link MUSIC_HISTORY_ACTIVE_DAYS} (delta-on-change keeps real counts far
- * lower), and `buildGrowthSeries` dedupes to one reading per UTC day regardless. Capped per video so
- * one prolific song can't blow up memory, mirroring the windowed boards' per-video `row_number` cap.
- */
-const MUSIC_HISTORY_ROWS_PER_VIDEO = 150;
 /** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
 const MUSIC_SONGS_INSERT_CHUNK = 500;
 /** Rows per INSERT chunk when rebuilding `music_video_gains` (4 columns each). */
@@ -833,6 +827,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
         startedAt: streams.startedAt,
         tags: streams.tags,
         viewCount: videoStats.viewCount,
+        fetchedAt: videoStats.fetchedAt,
       })
       .from(streams)
       .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
@@ -860,6 +855,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
     startedAt: row.startedAt.toISOString(),
     tags: row.tags,
     viewCount: row.viewCount,
+    fetchedAt: row.fetchedAt === null ? null : row.fetchedAt.toISOString(),
   }));
 }
 
@@ -876,31 +872,64 @@ type RawMusicHistoryRow = {
 };
 
 /**
- * Fetch the music slice's last {@link MUSIC_HISTORY_ROWS_PER_VIDEO} history rows per video within
- * {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per video into {@link GrowthSample} lists for the rising
- * boards ({@link buildMusicRankings} → `buildGrowthSeries`). Same bounded shape as the other windowed
- * boards — a per-video `row_number` cap on the `(video_id, captured_at)` PK index — but scoped to the
- * music slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
+ * Fetch every history row of the music slice within {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per
+ * video into {@link GrowthSample} lists for the rising boards ({@link buildMusicRankings} →
+ * `buildGrowthSeries`). No per-video row cap (#411): a cap could drop the reading that opens a
+ * window, and the series would then carry an older row over it and count too much. The days bound
+ * it instead: a row is written only when a count changed, at most once per sweep, so at two sweeps a
+ * day a video has at most ~70 rows here. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
  * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
  * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
+ *
+ * Each video also gets its last row with a view count from the {@link MUSIC_HISTORY_BASE_DAYS} days
+ * before those (#411, as the talent growth's #393 read), so a video whose count did not change for a
+ * while still starts from a real total. Both ranges count back from `bounds.cutoff`, the sweep's
+ * last measurement, not from now ({@link musicHistoryBounds}), and no row after it is read: a
+ * sweep still running cannot add a day only some songs have. One `LATERAL … LIMIT 1` per music video: a backward range
+ * scan of the `(video_id, captured_at)` PK index between the two bounds, which stops at the first
+ * row with a view count — normally the first row it reads (a hidden view count is rare). At most it
+ * reads that video's rows of those 90 days (~180 at two sweeps a day), and it returns one row.
  */
-async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
+async function fetchMusicHistoryInputs(
+  db: Db,
+  bounds: MusicHistoryBounds,
+): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
     WITH music AS (
       SELECT id FROM streams WHERE tags && ARRAY['cover','original','dance']::text[]
     ),
-    ranked AS (
-      SELECT
-        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+    bound AS (
+      SELECT ${bounds.cutoff}::timestamptz AS cutoff, ${bounds.since}::timestamptz AS since,
+             ${bounds.baseSince}::timestamptz AS base_since
+    ),
+    recent AS (
+      SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
       FROM video_stats_history h
       JOIN music m ON m.id = h.video_id
-      WHERE h.captured_at >= now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day')
+      CROSS JOIN bound b
+      WHERE h.captured_at >= b.since AND h.captured_at <= b.cutoff
+    ),
+    base AS (
+      SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count
+      FROM music m
+      CROSS JOIN bound b
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = m.id
+          AND h.captured_at < b.since
+          AND h.captured_at >= b.base_since
+          AND h.view_count IS NOT NULL
+        ORDER BY h.captured_at DESC
+        LIMIT 1
+      ) p
     )
-    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
-    FROM ranked r
-    WHERE r.rn <= ${MUSIC_HISTORY_ROWS_PER_VIDEO}
-    ORDER BY r.video_id, r.captured_at ASC
+    SELECT video_id, captured_at, view_count, like_count, comment_count FROM (
+      SELECT video_id, captured_at, view_count, like_count, comment_count FROM recent
+      UNION ALL
+      SELECT video_id, captured_at, view_count, like_count, comment_count FROM base
+    ) rows
+    ORDER BY video_id, captured_at ASC
   `);
 
   const byVideo = new Map<string, GrowthSample[]>();
@@ -1421,15 +1450,28 @@ async function main(): Promise<void> {
     // (carry-forward endpoints, reusing the desktop growth geometry) plus the newest arrivals, with
     // the observation-start metadata for the "since tracking began" note. Its own scoped history
     // slice — the per-song reads, not the keyset scan — mirrored on the windowed boards above.
+    // The same corrections as the talent growth (#411): each version's publish time (on the
+    // song's refs) and the days the sweep ran, up to when it last measured the music slice — the
+    // boards' "today", the same for every song. That measurement is read once, before the
+    // history, and is the history's cutoff too: a sweep running meanwhile can't add a day.
+    let musicMeasuredAt: string | null = null;
+    for (const video of musicVideos) {
+      if (video.fetchedAt && (musicMeasuredAt === null || video.fetchedAt > musicMeasuredAt)) {
+        musicMeasuredAt = video.fetchedAt;
+      }
+    }
+    const musicNowIso = new Date().toISOString();
     const [musicSamplesByVideo, musicObservationStart] = await Promise.all([
-      fetchMusicHistoryInputs(db),
+      fetchMusicHistoryInputs(db, musicHistoryBounds(musicMeasuredAt, musicNowIso)),
       fetchMusicObservationStart(db),
     ]);
     const musicRankings = buildMusicRankings({
       songs,
       samplesByVideo: musicSamplesByVideo,
       observationStart: musicObservationStart,
-      nowIso: new Date().toISOString(),
+      nowIso: musicNowIso,
+      sweepDays,
+      measuredAt: musicMeasuredAt,
     });
     counts.musicRising7d = musicRankings.rising7d.length;
     counts.musicRising30d = musicRankings.rising30d.length;
