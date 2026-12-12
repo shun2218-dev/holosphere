@@ -564,8 +564,8 @@ export const tagAliases = pgTable(
  * the PRIMARY KEY, and the upsert adds 1 to `attempts` atomically. Overlapping
  * poll runs don't lose a failure, but each one counts, so this isn't idempotent.
  * Once `attempts` reaches the quarantine threshold (`@/ingestion/quarantine`), the
- * poll endpoint skips the id. Before then, it only retries the video if the answer
- * check passes (`@/ingestion/answer-check`). The manual-override script
+ * poll endpoint and `seed-historical.ts` skip the id. Before then, they only retry
+ * the video if the answer check passes (`@/ingestion/answer-check`). The manual-override script
  * (`src/scripts/ingest-video-override.ts`) is the escape hatch, but it saves the
  * host as the only participant.
  *
