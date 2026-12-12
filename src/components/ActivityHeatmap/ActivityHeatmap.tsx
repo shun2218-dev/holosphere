@@ -86,7 +86,9 @@ export function exampleHour(
 
 /**
  * The PC axis as before #431: on `/ja`, and on `/en` for a viewer on Japan's clock or
- * without JavaScript. A viewer with another clock gets every 3 hours under its column.
+ * without JavaScript. Each label sits at the left edge of its hour's column, in the
+ * same 24-column grid as the squares (#450). A viewer with another clock gets every 3
+ * hours under its column.
  */
 const PC_TICKS_JAPAN = [0, 6, 12, 18, 23];
 /**
@@ -447,11 +449,17 @@ export function ActivityHeatmap({
         <div
           aria-hidden="true"
           className={cn('mt-1 grid gap-3', PC_COLUMNS[locale], reserve && forJapan)}
+          data-testid="heatmap-axis-pc"
         >
           <span />
-          <span className="flex justify-between text-muted text-xs">
+          <span
+            className="grid grid-cols-24 gap-[3px] text-muted text-xs"
+            data-testid="heatmap-axis-pc-hours"
+          >
             {PC_TICKS_JAPAN.map((hour) => (
-              <span key={hour}>{fillTemplate(labels.hourTick, { hour })}</span>
+              <span key={hour} style={{ gridColumnStart: hour + 1 }} className="whitespace-nowrap">
+                {fillTemplate(labels.hourTick, { hour })}
+              </span>
             ))}
           </span>
           <span />
