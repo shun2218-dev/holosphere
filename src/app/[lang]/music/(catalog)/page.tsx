@@ -46,6 +46,7 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -79,9 +80,6 @@ const MAX_VISIBLE_SINGERS = 3;
 const SONG_MATCHES = 6;
 const SONG_MATCH_ART = 5;
 const TALENT_MATCHES = 8;
-
-const formatCompact = (value: number, locale: Locale): string =>
-  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
 /** The day in Japan, like the cards (#309). */
 const formatMusicDay = (iso: string, locale: Locale): string =>
@@ -315,7 +313,7 @@ async function MusicCatalog({
       href: songHubHref(locale, entry.songKey),
       metricIcon: 'caret-up',
       metric: fillTemplate(dict.music.rising.viewsGained, {
-        count: formatCompact(entry.viewsGained, locale),
+        count: formatCount(entry.viewsGained, locale),
       }),
     }));
   const risingSince = rankings?.observationStart

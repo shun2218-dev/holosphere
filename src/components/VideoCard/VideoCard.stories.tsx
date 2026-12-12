@@ -111,6 +111,8 @@ export const EdgeCases: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('video-card-kind-edge0001')).toHaveTextContent('Original song');
+    // The site's length format (#378): hours and minutes, `formatDuration`.
+    await expect(canvas.getByText('1h 15m')).toBeInTheDocument();
     // A single video sharing the key has no "other covers" to see.
     await expect(canvas.queryByTestId('video-card-hub-edge0001')).not.toBeInTheDocument();
   },
@@ -171,6 +173,9 @@ export const Localized: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('video-card-kind-jacard01')).toHaveTextContent('歌ってみた');
+    // Japanese length and count (#378): 「4分」, 「123万」, no decimal from 100万.
+    await expect(canvas.getByText('4分')).toBeInTheDocument();
+    await expect(canvas.getByTestId('video-card-views-jacard01')).toHaveTextContent('123万');
     await expect(canvas.getByTestId('video-card-hub-jacard01')).toHaveTextContent(
       '他のカバーを見る (5)',
     );
@@ -178,6 +183,38 @@ export const Localized: Story = {
       'href',
       '/ja/music/songs/%E3%83%95%E3%82%A9%E3%83%8B%E3%82%A4',
     );
+  },
+};
+
+/**
+ * Under 1万 views, the whole number with a separator, never a decimal (#378); a
+ * long stream's length in Japanese, 「1時間15分」.
+ */
+export const UnderTenThousandViewsLocalized: Story = {
+  args: {
+    locale: 'ja',
+    labels: ja.music.card,
+    video: { ...COVER, id: 'jasmall1', viewCount: 9_999, durationMin: 75 },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('video-card-views-jasmall1')).toHaveTextContent('9,999');
+    await expect(canvas.getByText('1時間15分')).toBeInTheDocument();
+  },
+};
+
+/**
+ * English under 10,000 views (#378): 「1,234」, not 「1.2K」 — the widest count the
+ * stat row can now get. It stays on the card at 320px.
+ */
+export const UnderTenThousandViewsOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { video: { ...COVER, id: 'ensmall1', viewCount: 1_234, durationMin: 75 } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('video-card-views-ensmall1')).toHaveTextContent('1,234');
+    const card = canvas.getByTestId('video-card-ensmall1');
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
   },
 };
 

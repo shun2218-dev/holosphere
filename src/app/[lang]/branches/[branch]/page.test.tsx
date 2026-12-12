@@ -3,13 +3,13 @@ import { renderToReadableStream } from 'react-dom/server.edge';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
-import type { Talent } from '@/domain/types';
+import type { Stream, Talent } from '@/domain/types';
 
 import BranchPage, { generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
 
-const reads = vi.hoisted(() => ({ count: 0, roster: [] as Talent[] }));
+const reads = vi.hoisted(() => ({ count: 0, roster: [] as Talent[], streams: [] as Stream[] }));
 
 vi.mock('@/db/queries', () => ({
   getTalents: async () => {
@@ -18,7 +18,7 @@ vi.mock('@/db/queries', () => ({
   },
   getStreams: async () => {
     reads.count += 1;
-    return [];
+    return reads.streams;
   },
 }));
 
@@ -27,6 +27,7 @@ const pageFor = (branch: string, lang = 'en') =>
 
 afterEach(() => {
   reads.roster = [];
+  reads.streams = [];
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -80,4 +81,16 @@ it('says one group in its own words, in English, and keeps the old line with nob
   expect(summaryOf(html)).toBe(`hololive EN has ${members} active talents in Justice.`);
   reads.roster = [];
   expect(await htmlFor('id', 'en')).not.toContain('data-testid="branch-summary"');
+});
+
+it('writes the total airtime in the page language, in whole hours when large (#378, #457)', async () => {
+  reads.roster = TALENTS;
+  const host = TALENTS.find((talent) => talent.generation === 'en_justice');
+  // 159815h 41m, the total that ran out of its card on a phone.
+  reads.streams = [{ hostId: host?.id, durationMin: 9_588_941 } as Stream];
+  const airtime = (html: string) => /data-testid="branch-stat-airtime">([^<]+)</.exec(html)?.[1];
+  expect(airtime(await htmlFor('en', 'ja'))).toBe('159,816時間');
+  expect(airtime(await htmlFor('en', 'en'))).toBe('159,816h');
+  reads.streams = [{ hostId: host?.id, durationMin: 3508 } as Stream];
+  expect(airtime(await htmlFor('en', 'ja'))).toBe('58時間28分');
 });
