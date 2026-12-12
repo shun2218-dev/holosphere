@@ -22,7 +22,10 @@
  * merges PRs with merge commits. A squash-merged PR would be missed. A PR is trusted only
  * when GitHub says it is merged by that very commit (`merge_commit_sha`), so a
  * hand-written merge subject cannot close anything. Closing (not a dry run) also needs a
- * published, non-draft release for the tag.
+ * published, non-draft release for the tag. A PR reverted in the same range (a
+ * 'Revert "Merge pull request #N …"' commit, or a merged "Revert …" PR whose body says
+ * "Reverts #N") is skipped. Closing keywords count only at the start of a line; see
+ * closingIssueNumbers.
  *
  * One issue or PR that cannot be read is logged and skipped; the run goes on, and exits
  * non-zero at the end only when an unexpected API error happened.
@@ -96,7 +99,7 @@ export function isPublished(releases, tag) {
  */
 
 /**
- * PR merge commits from `git log --merges --format='%H%x09%s'` lines
+ * PR merge commits from `git log --format='%H%x09%s'` lines
  * ("<sha>\tMerge pull request #N from owner/branch"), grouped by PR number in the order
  * first seen. Every commit that names a PR is kept, so a forged or repeated subject cannot
  * hide the real merge. Other merges ("Merge remote-tracking branch …") are ignored.
@@ -136,106 +139,86 @@ export function verifyMergedPr(pr, shas) {
   };
 }
 
-/**
- * Remove inline code spans, following CommonMark: a span opened by a run of N backticks
- * closes only at the next run of exactly N backticks. A run with no closing run is plain
- * text.
- * @param {string} text
- */
-export function stripInlineCode(text) {
-  let out = '';
-  let i = 0;
-  while (i < text.length) {
-    if (text[i] !== '`') {
-      out += text[i++];
-      continue;
-    }
-    let end = i;
-    while (text[end] === '`') end++;
-    const size = end - i;
-    let close = -1;
-    for (let j = end; j < text.length; ) {
-      if (text[j] !== '`') {
-        j++;
-        continue;
-      }
-      let k = j;
-      while (text[k] === '`') k++;
-      if (k - j === size) {
-        close = j;
-        break;
-      }
-      j = k;
-    }
-    if (close < 0) {
-      out += text.slice(i, end);
-      i = end;
-    } else {
-      out += ' ';
-      i = close + size;
-    }
-  }
-  return out;
-}
+// A GitHub closing keyword and its reference (`#n` or `owner/repo#n`).
+const KEYWORD_REF = String.raw`(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+\/[\w.-]+))?#(\d+)(?![\w-])`;
+// The line must start with one: at most 3 spaces, then an optional list marker.
+const LINE_START = new RegExp(String.raw`^ {0,3}(?:[-*+]\s+|\d+[.)]\s+)?${KEYWORD_REF}`, 'i');
+// More keywords right after it on the same line: "Closes #1, fixes #2".
+const CHAINED = new RegExp(String.raw`^\s*[,;]?\s*(?:and\s+)?${KEYWORD_REF}`, 'i');
+// A fence opener or closer, also right after a list marker ("- ```bash").
+const FENCE = /^ {0,3}(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}|~{3,})/;
 
 /**
- * Remove the parts of a Markdown text that only show or quote a reference: fenced code
- * blocks, indented code blocks (4 spaces or a tab, after a blank line), inline code spans,
- * quoted lines and HTML comments. "Use `Closes #123`" in a PR body then closes nothing.
- * @param {string} text
- */
-export function stripNonProse(text) {
-  const lines = [];
-  /** @type {string | null} */
-  let fence = null;
-  let indented = false;
-  let previousBlank = true;
-  for (const line of text.split(/\r?\n/)) {
-    const blank = line.trim() === '';
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fence) {
-      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
-      previousBlank = false;
-      continue;
-    }
-    if (marker) {
-      fence = marker[1];
-      indented = false;
-      previousBlank = false;
-      continue;
-    }
-    // An indented code block cannot interrupt a paragraph, so it starts after a blank line.
-    if (!blank && /^(?: {4}| {0,3}\t)/.test(line) && (previousBlank || indented)) {
-      indented = true;
-      continue;
-    }
-    if (!blank) indented = false;
-    previousBlank = blank;
-    if (/^\s*>/.test(line)) continue;
-    lines.push(line);
-  }
-  return stripInlineCode(lines.join('\n').replace(/<!--[\s\S]*?-->/g, ' '));
-}
-
-// A GitHub closing keyword, then `#n` or `owner/repo#n`. The lookbehind keeps it from
-// matching inside a word ("prefixes #3"); the lookahead keeps `#12abc` from reading as #12.
-const CLOSING_PATTERN =
-  /(?<![\w-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+\/[\w.-]+))?#(\d+)(?![\w-])/gi;
-
-/**
- * Issue numbers that `text` closes in `repo` ("owner/name"), using GitHub's closing
- * keywords. References to another repository, mentions without a keyword ("Part of #1",
- * "Refs #2", "#3"), and anything in code or a quote are not closed. Sorted, no duplicates.
+ * Issue numbers that `text` closes in `repo` ("owner/name").
+ *
+ * Deliberately simpler than GitHub: a closing keyword counts only when it **starts a
+ * line** (at most 3 spaces of indentation and an optional list marker), and further
+ * keywords may follow it on that line ("Closes #1, fixes #2"). Lines inside a fenced code
+ * block, lines indented 4+ spaces or with a tab, quoted lines and HTML comments never
+ * count, nor do references to another repository or mentions without a keyword ("Part of
+ * #1", "Refs #2"). Our PR bodies always put `Closes #n` on its own line, so this is
+ * enough, and a keyword shown in prose ("Use `Closes #123`") cannot close anything.
+ * Sorted, without duplicates.
  * @param {string} text
  * @param {string} repo
  * @returns {number[]}
  */
 export function closingIssueNumbers(text, repo) {
   const numbers = new Set();
-  for (const match of stripNonProse(text).matchAll(CLOSING_PATTERN)) {
-    const [, otherRepo, number] = match;
-    if (otherRepo && otherRepo.toLowerCase() !== repo.toLowerCase()) continue;
+  /** @param {string | undefined} otherRepo @param {string} number */
+  const add = (otherRepo, number) => {
+    if (otherRepo && otherRepo.toLowerCase() !== repo.toLowerCase()) return;
     numbers.add(Number(number));
+  };
+  /** @type {string | null} */
+  let fence = null;
+  for (const line of text.replace(/<!--[\s\S]*?-->/g, ' ').split(/\r?\n/)) {
+    const marker = FENCE.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
+      continue;
+    }
+    if (marker) {
+      fence = marker[1];
+      continue;
+    }
+    let rest = line;
+    for (let match = LINE_START.exec(rest); match; match = CHAINED.exec(rest)) {
+      add(match[1], match[2]);
+      rest = rest.slice(match[0].length);
+    }
+  }
+  return [...numbers].sort((a, b) => a - b);
+}
+
+/**
+ * PR numbers that a commit in the range reverts, from commit subjects
+ * ('Revert "Merge pull request #N from …"').
+ * @param {string[]} subjects
+ * @returns {number[]}
+ */
+export function revertedBySubject(subjects) {
+  const numbers = new Set();
+  for (const subject of subjects) {
+    const match = /^Revert "Merge pull request #(\d+) /.exec(subject);
+    if (match) numbers.add(Number(match[1]));
+  }
+  return [...numbers].sort((a, b) => a - b);
+}
+
+/**
+ * PR numbers that a revert PR reverts: its title starts with "Revert" and its body names
+ * the PR ("Reverts owner/repo#N", as GitHub's revert button writes, or "Reverts #N").
+ * @param {{ title: string, body: string | null }} pr
+ * @param {string} repo
+ * @returns {number[]}
+ */
+export function revertedByPr(pr, repo) {
+  if (!/^revert\b/i.test(pr.title)) return [];
+  const numbers = new Set();
+  for (const match of (pr.body ?? '').matchAll(/\breverts?\s+(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/gi)) {
+    if (match[1] && match[1].toLowerCase() !== repo.toLowerCase()) continue;
+    numbers.add(Number(match[2]));
   }
   return [...numbers].sort((a, b) => a - b);
 }
@@ -321,11 +304,18 @@ export function isMissing(error) {
 /**
  * The whole run, with GitHub behind `deps` so it can be tested. Never throws for one PR or
  * issue: each failure is logged and skipped.
- * @param {{ repo: string, tag: string, commits: MergedPr[], dryRun: boolean }} input
+ * `revertedBy` lists the PRs that a revert commit in the range names (revertedBySubject).
+ * @param {{
+ *   repo: string,
+ *   tag: string,
+ *   commits: MergedPr[],
+ *   revertedBy?: number[],
+ *   dryRun: boolean,
+ * }} input
  * @param {Deps} deps
  * @returns {{ closed: number[], wouldClose: number[], unexpectedErrors: number }}
  */
-export function closeReleasedIssues({ repo, tag, commits, dryRun }, deps) {
+export function closeReleasedIssues({ repo, tag, commits, revertedBy = [], dryRun }, deps) {
   let unexpectedErrors = 0;
   /** @param {string} what @param {unknown} error */
   const failed = (what, error) => {
@@ -356,12 +346,25 @@ export function closeReleasedIssues({ repo, tag, commits, dryRun }, deps) {
     prs.push({ number: commit.number, title: pr.title ?? '', body: pr.body ?? null });
   }
 
+  // A PR reverted in the same range did not ship.
+  /** @type {Map<number, string>} */
+  const reverted = new Map(revertedBy.map((n) => [n, 'a revert commit']));
+  for (const pr of prs) {
+    for (const n of revertedByPr(pr, repo))
+      if (!reverted.has(n)) reverted.set(n, `PR #${pr.number}`);
+  }
+  const shipped = prs.filter((pr) => {
+    const by = reverted.get(pr.number);
+    if (by) deps.log(`skip PR #${pr.number}: reverted by ${by}`);
+    return !by;
+  });
+
   const url = releaseUrl(repo, tag);
   /** @type {number[]} */
   const closed = [];
   /** @type {number[]} */
   const wouldClose = [];
-  for (const [number, closers] of issuesToClose(prs, repo)) {
+  for (const [number, closers] of issuesToClose(shipped, repo)) {
     const by = closers.map((n) => `#${n}`).join(', ');
     try {
       const issue = deps.getIssue(number);
@@ -465,13 +468,15 @@ function main() {
   if (!previous) throw new Error(`no published release before ${args.tag}; pass --previous`);
   if (!tags.includes(previous)) throw new Error(`tag ${previous} not found`);
 
-  const commits = mergeCommits(
-    run('git', ['log', '--merges', '--format=%H%x09%s', `${previous}..${args.tag}`]).split('\n'),
-  );
+  // Every commit, not only merges: a revert commit is an ordinary commit. A non-merge
+  // commit with a forged "Merge pull request" subject fails verifyMergedPr.
+  const lines = run('git', ['log', '--format=%H%x09%s', `${previous}..${args.tag}`]).split('\n');
+  const commits = mergeCommits(lines);
+  const revertedBy = revertedBySubject(lines.map((line) => line.slice(line.indexOf('\t') + 1)));
   console.log(`${repo} ${previous}..${args.tag}: ${commits.length} merged PR(s)`);
 
   const result = closeReleasedIssues(
-    { repo, tag: args.tag, commits, dryRun: args.dryRun },
+    { repo, tag: args.tag, commits, revertedBy, dryRun: args.dryRun },
     {
       getPr: (number) => ghApi(`repos/${repo}/pulls/${number}`),
       getIssue: (number) => ghApi(`repos/${repo}/issues/${number}`),

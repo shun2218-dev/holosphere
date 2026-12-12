@@ -11,7 +11,8 @@ import {
   parseArgs,
   previousRelease,
   releaseUrl,
-  stripInlineCode,
+  revertedByPr,
+  revertedBySubject,
   verifyMergedPr,
 } from './close-released-issues.mjs';
 
@@ -102,43 +103,74 @@ describe('closingIssueNumbers', () => {
   });
 });
 
-describe('stripInlineCode', () => {
-  it('closes a span only at a backtick run of the same length', () => {
-    expect(stripInlineCode('a ``x ` Closes #1`` b')).toBe('a   b');
-    expect(stripInlineCode('a `x`` Closes #1` b')).toBe('a   b');
+describe('closingIssueNumbers: only at the start of a line', () => {
+  it('reads a keyword after up to 3 spaces and an optional list marker', () => {
+    const text = ['Closes #1', '   fixes #2', '- Resolves #3', '* closes #4', '1. Fixes #5'].join(
+      '\n',
+    );
+    expect(closingIssueNumbers(text, REPO)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('keeps an opening run with no matching closing run as text', () => {
-    expect(stripInlineCode('a `` Closes #1 ` b')).toBe('a `` Closes #1 ` b');
-    expect(stripInlineCode('``` Closes #2')).toBe('``` Closes #2');
+  it('ignores a keyword in the middle of a line', () => {
+    expect(closingIssueNumbers('This PR closes #1\nSee also: fixes #2', REPO)).toEqual([]);
   });
 
-  it('removes several spans', () => {
-    expect(stripInlineCode('`a` Closes #3 `b`')).toBe('  Closes #3  ');
-  });
-});
-
-describe('closingIssueNumbers with CommonMark code', () => {
-  it('ignores indented code blocks after a blank line, with spaces or a tab', () => {
+  it('ignores any line indented 4+ spaces or with a tab, whatever comes before', () => {
     const text = [
       'Closes #1',
       '',
-      '    gh pr create --body "Closes #123"',
-      '',
       '    fixes #124',
+      'Some text',
+      '    Closes #3',
       '\tresolves #125',
-      'Fixes #2',
     ].join('\n');
-    expect(closingIssueNumbers(text, REPO)).toEqual([1, 2]);
+    expect(closingIssueNumbers(text, REPO)).toEqual([1]);
   });
 
-  it('reads an indented line that continues a paragraph', () => {
-    expect(closingIssueNumbers('Some text\n    Closes #3', REPO)).toEqual([3]);
+  it('ignores an indented line right under a heading (Codex case)', () => {
+    expect(closingIssueNumbers('## How to link\n    Closes #123', REPO)).toEqual([]);
   });
 
-  it('reads text outside a span that a different-length run does not close', () => {
-    expect(closingIssueNumbers('`` a ` b `` Closes #4', REPO)).toEqual([4]);
-    expect(closingIssueNumbers('`a`` Closes #5`', REPO)).toEqual([]);
+  it('treats a fence after a list marker as a fence (Codex case)', () => {
+    const text = [
+      '- ```bash',
+      '  Closes #123',
+      '  ```',
+      'Closes #1',
+      '* ~~~',
+      'fixes #5',
+      '~~~',
+    ].join('\n');
+    expect(closingIssueNumbers(text, REPO)).toEqual([1]);
+  });
+
+  it('ignores a keyword shown inside inline code at the start of a line', () => {
+    expect(closingIssueNumbers('`Closes #123` closes the issue on merge', REPO)).toEqual([]);
+  });
+});
+
+describe('reverts', () => {
+  it('reads PRs reverted by a revert commit', () => {
+    expect(
+      revertedBySubject([
+        'Revert "Merge pull request #458 from shun2218-dev/feature/x"',
+        'Merge pull request #460 from shun2218-dev/fix/y',
+        'Revert "fix: something"',
+      ]),
+    ).toEqual([458]);
+  });
+
+  it('reads PRs reverted by a revert PR', () => {
+    expect(
+      revertedByPr(
+        { title: 'Revert "feat: footer"', body: 'Reverts shun2218-dev/holosphere#458' },
+        REPO,
+      ),
+    ).toEqual([458]);
+    expect(
+      revertedByPr({ title: 'Revert footer', body: 'Reverts #12\nReverts a/b#13' }, REPO),
+    ).toEqual([12]);
+    expect(revertedByPr({ title: 'fix: footer', body: 'Reverts #458' }, REPO)).toEqual([]);
   });
 });
 
@@ -387,6 +419,38 @@ describe('closeReleasedIssues', () => {
     );
     expect(result.wouldClose).toEqual([1]);
     expect(log).toEqual(['would close #1 (open) ← #10']);
+  });
+
+  it('skips a PR reverted by a revert commit or a revert PR in the range (Codex case)', () => {
+    const { deps, log } = setup(
+      {
+        10: pr(10, 'Fixes #1'),
+        11: pr(11, 'Fixes #2'),
+        12: { ...pr(12, 'Reverts shun2218-dev/holosphere#11'), title: 'Revert "PR 11"' },
+        13: pr(13, 'Fixes #3'),
+      },
+      {
+        1: { title: 'one', state: 'open' },
+        2: { title: 'two', state: 'open' },
+        3: { title: 'three', state: 'open' },
+      },
+    );
+    const result = closeReleasedIssues(
+      {
+        repo: REPO,
+        tag: 'v1.27.0',
+        commits: [10, 11, 12, 13].map(commit),
+        revertedBy: [10],
+        dryRun: true,
+      },
+      deps,
+    );
+    expect(result.wouldClose).toEqual([3]);
+    expect(log).toEqual([
+      'skip PR #10: reverted by a revert commit',
+      'skip PR #11: reverted by PR #12',
+      'would close #3 (three) ← #13',
+    ]);
   });
 
   it('counts a missing PR as skipped, not as an error', () => {
