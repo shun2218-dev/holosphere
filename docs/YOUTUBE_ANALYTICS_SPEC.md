@@ -89,7 +89,7 @@ needed** (no `search.list`, no RSS for metrics).
 | **Engagement Density** | A, B | scoped cache (per-talent), no storage | 1 |
 | **View Velocity** (growth/day) | B | from `video_stats_history` | 2 |
 | **Collaboration Synergy** (per-talent) | A, B | scoped cache (per-talent) | 2 |
-| **Title-term frequencies** | A, B | nightly job → `talent_terms` | 1–2 |
+| **Title-term frequencies** | A, B | ~~nightly job → `talent_terms`~~ retired (#394) | 1–2 |
 | **Milestones / personal bests** | A, B | nightly job → `talent_milestones` | 2 |
 | **Collaboration Synergy** (pairwise) | B | nightly job → aggregates | 3 |
 | **Curated macro associations** | B | nightly job → snapshot | 3 |
@@ -154,6 +154,10 @@ collaboration-graph edge weight (Persona B). Guard against tiny-sample noise (re
 a minimum shared-stream count before publishing a pair's synergy).
 
 ### 3.4 Title-term frequencies (Phase 1–2)
+
+> **Retired (#394).** The word cloud that read `talent_terms` was removed in #388, and the
+> nightly job no longer builds the table. This section records the original design. The
+> table stays until a later release drops it (expand → contract, `WORKFLOW_RULES.md` §3.5).
 
 Zero API cost — titles are already in `streams.title`. The hard part is **multi-language
 segmentation** (EN / ID / JA roster).
@@ -257,6 +261,8 @@ export const videoStatsHistory = pgTable('video_stats_history', {
   ~30 days to daily granularity. Not needed at launch.
 
 ### 4.3 `talent_terms` — title-term frequencies (Phase 1–2)
+
+> **Retired (#394)** — no longer written or read; see §3.4.
 
 ```ts
 // illustrative
@@ -371,7 +377,7 @@ sees fresh counts.
 | --- | --- |
 | Schedule | `cron: '30 0 * * *'` (nightly at 00:30 — 30 min after the 00:00 metrics sweep, so it reads fresh counts) + `workflow_dispatch` |
 | Step | `npx tsx src/scripts/refresh-analytics.ts` |
-| Work | term extraction → `talent_terms`; (P2) milestones → `talent_milestones`; (P3) macro associations + pairwise synergy → `analytics_snapshots` |
+| Work | (P2) milestones → `talent_milestones`; (P3) macro associations + pairwise synergy → `analytics_snapshots` |
 | API | **none** (titles + metrics already in DB) |
 | Concurrency | `group: refresh-analytics`, `cancel-in-progress: false` |
 
