@@ -41,8 +41,9 @@ process via a separate API" the team flagged.
 **Design constraint already satisfied by the existing code:**
 - **Idempotent.** Upsert is keyed on the YouTube video id; re-running is safe.
 - **Dedup gate.** A video already in the DB never re-pays Gemini.
-- **Cache-correct.** A successful ingest expires `STREAMS_TAG`, so the dashboard
-  reflects new data on the next request without a rebuild.
+- **Cache-correct.** A successful ingest marks `STREAMS_TAG` stale (`'max'` since
+  #310), so the dashboard reflects new data without a rebuild: the next visit starts
+  the refresh, and the visit after it shows the new data.
 - **Bounded.** 12 videos/call keeps each invocation well under any serverless
   time limit.
 

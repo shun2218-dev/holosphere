@@ -765,6 +765,10 @@ GitHub's runs, so GitHub has to be off first:
 3. run the job once on AWS and check it;
 4. turn the AWS schedule on (§8).
 
+When you check a page in step 3, load it twice and judge by the second response. The
+job marks the cache stale with `revalidateTag(…, 'max')` (#310), so the first hit on each
+page may still return the previous page and only starts the refresh.
+
 Start soon after a run has finished, and at least 15 minutes from any scheduled time
 (§1). Until step 4, neither schedule is on, so a scheduled run in that time is missed.
 These steps are for metrics. For analytics, use `refresh-analytics.yml`,

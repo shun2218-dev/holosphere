@@ -32,7 +32,8 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    at a time. **Never leave both schedules on for the same job.** A job needs the
    operator's approval before its first AWS run, including a test. Then keep this order:
    turn its GitHub workflow off, wait until GitHub has no unfinished run, run it once on
-   AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
+   AWS and check it (load each page twice and judge by the second response: the first
+   hit may still be the stale page, #310), then turn its AWS schedule on. Metrics and analytics are approved.
    Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
    are live and the Gemini model change (#349) is done. That includes its test run. Its AWS schedule must also stay off until the fixes for #325
    and #355 are live. Once `main` has #355's script, its test run must also wait until
