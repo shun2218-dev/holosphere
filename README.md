@@ -123,7 +123,8 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 - `src/domain/song/song-tags.ts` は、タグがどの曲を指すかを決めます。ページと毎晩の
   ジョブは、別の表記のリストを渡します（`canonicalTagForSongKey`）。
 - ホームと `/music` の伸びている曲の表は、毎晩作る `music_rankings` のスナップショットを
-  読みます。`/music` では、検索中はこの2つの表を出しません。
+  読みます。`/music` を検索している間は、`/music` の「伸びている曲」と「歌い継がれた曲」の
+  2つの表を出しません（ホームは検索の影響を受けません）。
 - タレント自身のページの曲は、タレントごとの読み込み `getTalentMusic()` から来ます。
 
 ページ:
