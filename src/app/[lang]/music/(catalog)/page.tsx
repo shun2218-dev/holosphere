@@ -16,8 +16,7 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { collectSongHub } from '@/domain/song/song-hub';
-import { pioneerOf } from '@/domain/song/song-lineage';
+import { collectSongHub, firstPostOf, hubVideos } from '@/domain/song/song-hub';
 import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { pickSongArt } from '@/domain/song/song-stage';
@@ -203,9 +202,9 @@ async function MusicCatalog({
   });
   const [topMatch, ...otherMatches] = songMatches;
   let songMatch: SongMatchData | null = null;
-  const songVideos = topMatch ? [...topMatch.hub.originals, ...topMatch.hub.covers] : [];
-  // The same choice as the song page, also when videos share a time.
-  const firstVideo = pioneerOf(songVideos);
+  const songVideos = topMatch ? hubVideos(topMatch.hub) : [];
+  // The same choice as the song page, also when videos share a time (#313).
+  const firstVideo = topMatch ? firstPostOf(topMatch.hub) : null;
   if (topMatch && firstVideo) {
     const { key, hub } = topMatch;
     const firstHost = talentsById.get(firstVideo.hostId);
