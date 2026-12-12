@@ -433,7 +433,7 @@ describe('buildMusicRankings — videos first read late (#411, #364)', () => {
       at('b', '2026-10-25T03:00:00Z', 500_000),
       at('b', '2026-12-01T03:00:00Z', 500_100),
     ];
-    // The sweep did not run from 10/26 to 11/28: the window starts on 11/29, with 10/25's count.
+    // B's 12/1 reading counts from its 10/25 row, carried to the window's first day (11/29).
     const { rising7d } = rank({ a: OLD, b: OLD }, samples, {
       sweepDays: [
         ...daysBetween('2026-10-20', '2026-10-25'),

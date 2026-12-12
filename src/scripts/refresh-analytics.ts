@@ -846,8 +846,8 @@ type RawMusicHistoryRow = {
  * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
  * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
  *
- * Each video also gets its last row from before those days (#411, as the talent growth's #393
- * read), so a video whose count did not change for a while still starts from a real total: without
+ * Each video also gets its last row with a view count from before those days (#411, as the talent
+ * growth's #393 read), so a video whose count did not change for a while still starts from a real total: without
  * it, a video first seen inside the scan would add its whole count to the song on that day. One
  * `LATERAL … LIMIT 1` per music video, a backward scan of the PK index, so the extra cost is at
  * most one row per video.
@@ -876,7 +876,7 @@ async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample
       CROSS JOIN LATERAL (
         SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
         FROM video_stats_history h
-        WHERE h.video_id = m.id AND h.captured_at < b.since
+        WHERE h.video_id = m.id AND h.captured_at < b.since AND h.view_count IS NOT NULL
         ORDER BY h.captured_at DESC
         LIMIT 1
       ) p
