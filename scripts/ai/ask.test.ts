@@ -351,6 +351,43 @@ describe('ask.sh INCLUDE links', () => {
     expect(r.patch).toContain(' untracked\n+edited\n');
   });
 
+  it('refuses INCLUDE paths that differ from .env* or .git only in case', () => {
+    write('.env.local', 'SECRET=1\n');
+    for (const inc of ['.ENV.local', 'sub/.Env.local', '.GIT/config', '.Git']) {
+      const r = ask('codex', { INCLUDE: inc });
+      expect(r.status, inc).toBe(2);
+      expect(r.stderr, inc).toContain('INCLUDE refused');
+    }
+  });
+
+  it('refuses a folder holding a .ENV file', () => {
+    write('dir/.ENV.local', 'SECRET=1\n');
+    expect(ask('codex', { INCLUDE: 'dir' }).status).toBe(2);
+  });
+
+  it('stops without a patch when the tool renames an ignored INCLUDE file', () => {
+    write('ignored/x.local', 'c1\n');
+    const r = ask('codex', {
+      MODE: 'write',
+      INCLUDE: 'ignored/x.local',
+      STUB_ACTION: 'mv ignored/x.local ignored/y.local',
+    });
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain('ignored/x.local');
+    expect(r.patch).toBeNull();
+  });
+
+  it('stops without a patch when the tool deletes a file of an ignored INCLUDE folder', () => {
+    write('ignored/x.local', 'c1\n');
+    const r = ask('codex', {
+      MODE: 'write',
+      INCLUDE: 'ignored',
+      STUB_ACTION: 'rm ignored/x.local',
+    });
+    expect(r.status).toBe(4);
+    expect(r.patch).toBeNull();
+  });
+
   it('still refuses .. after a leading ./', () => {
     const r = ask('codex', { INCLUDE: './../repo/a.txt' });
     expect(r.status).toBe(2);
