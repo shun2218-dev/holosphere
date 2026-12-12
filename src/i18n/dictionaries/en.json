@@ -923,7 +923,7 @@
       "one": "Many of their videos {period} are [{a} ({aShare})].",
       "partner": "They stream most often with [{partner} ({count})].",
       "ended": {
-        "intro": "{name} was a member of {branch}’s {unit} who debuted on [{date}] and has since ended their activity.",
+        "intro": "{name} debuted on [{date}] with {branch}’s {unit} and is no longer streaming.",
         "twoWithPartner": "Many of their videos {period} were [{a} ({aShare})] or [{b} ({bShare})], and they streamed most often with [{partner} ({count})].",
         "oneLargestWithPartner": "The largest share of their videos {period} was [{a} ({aShare})], and they streamed most often with [{partner} ({count})].",
         "oneWithPartner": "Many of their videos {period} were [{a} ({aShare})], and they streamed most often with [{partner} ({count})].",

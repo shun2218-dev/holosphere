@@ -231,7 +231,7 @@ export const Graduate: Story = {
   play: async ({ canvasElement }) => {
     const intro = within(canvasElement).getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
-      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は活動を終えています。2024年の動画はゲーム（51.2%）と歌と踊り（25.4%）が多く、よく一緒に配信していたのは紫咲シオン（212回）です。',
+      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は配信をしていません。2024年の動画はゲーム（51.2%）と歌と踊り（25.4%）が多く、よく一緒に配信していたのは紫咲シオン（212回）です。',
     );
     await expect(intro).not.toHaveTextContent('のタレントで');
   },
@@ -249,7 +249,7 @@ export const GraduateInEnglish: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
-      'Minato Aqua was a member of hololive JP’s Gen 2 who debuted on August 8, 2018 and has since ended their activity. Many of their videos in 2024 were games (51.2%) or song and dance (25.4%), and they streamed most often with Murasaki Shion (212 collabs).',
+      'Minato Aqua debuted on August 8, 2018 with hololive JP’s Gen 2 and is no longer streaming. Many of their videos in 2024 were games (51.2%) or song and dance (25.4%), and they streamed most often with Murasaki Shion (212 collabs).',
     );
   },
 };

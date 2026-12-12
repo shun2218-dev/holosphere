@@ -126,7 +126,7 @@ describe('buildTalentSummary', () => {
         ...more,
       });
     expect(text(graduate())).toBe(
-      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は活動を終えています。2024年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信していたのは紫咲シオン（80回）です。',
+      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は配信をしていません。2024年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信していたのは紫咲シオン（80回）です。',
     );
     expect(
       text(
@@ -138,7 +138,7 @@ describe('buildTalentSummary', () => {
         'en',
       ),
     ).toBe(
-      'Minato Aqua was a member of hololive JP’s Gen 2 who debuted on August 8, 2018 and has since ended their activity. Many of their videos in 2024 were games (42.6%) or song and dance (34.0%), and they streamed most often with 紫咲シオン (80 collabs).',
+      'Minato Aqua debuted on August 8, 2018 with hololive JP’s Gen 2 and is no longer streaming. Many of their videos in 2024 were games (42.6%) or song and dance (34.0%), and they streamed most often with 紫咲シオン (80 collabs).',
     );
     // Never 「のタレントで」 / "is a member": they aren't one now.
     expect(text(graduate())).not.toContain('のタレントで');
