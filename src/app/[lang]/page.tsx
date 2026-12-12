@@ -77,10 +77,6 @@ export default async function Home({ params }: PageParams) {
   ]);
   const t = dict.home;
   const number = new Intl.NumberFormat(locale);
-  const compact = new Intl.NumberFormat(locale, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  });
 
   // The same stoplist as the catalog and the song pages. It is composed here
   // because the domain layer never imports ingestion code.
@@ -142,7 +138,7 @@ export default async function Home({ params }: PageParams) {
       songKey: entry.songKey,
       title: entry.displayName,
       href: songHubHref(locale, entry.songKey),
-      gain: fillTemplate(t.gain, { count: compact.format(entry.viewsGained) }),
+      gain: fillTemplate(t.gain, { count: formatCount(entry.viewsGained, locale) }),
     }));
   const risingNote = rankings.computedAt
     ? fillTemplate(t.risingNote, {

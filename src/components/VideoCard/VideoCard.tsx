@@ -14,7 +14,7 @@ import type { MusicDisplayKind } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatMinutes } from '@/utils/format';
+import { formatCount, formatDuration } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -99,12 +99,6 @@ export const KIND_BADGE: Record<MusicDisplayKind, string> = {
   original: 'bg-inset text-ink',
   dance: 'bg-inset text-ink',
 };
-
-function formatCount(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
-}
 
 /**
  * Locale-formatted upload date — shared with the lineage cards (issue #156). The
@@ -215,7 +209,7 @@ export function VideoCard({
         <p className="flex flex-wrap gap-x-2.5 tabular-nums">
           <span data-testid={`video-card-kind-${video.id}`}>{labels[video.kind]}</span>
           <span>{formatMusicDate(video.startedAt, locale)}</span>
-          <span>{formatMinutes(video.durationMin)}</span>
+          <span>{formatDuration(video.durationMin, locale)}</span>
           <MusicStat
             label={labels.views}
             value={video.viewCount}

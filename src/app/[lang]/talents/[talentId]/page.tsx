@@ -109,11 +109,7 @@ interface PageParams {
  */
 function milestoneValueText(m: TalentMilestone, locale: Locale, viewsLabel: string): string | null {
   if (m.kind !== 'most_viewed_stream' || m.value == null) return null;
-  const count = new Intl.NumberFormat(locale, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(m.value);
-  return `${count} ${viewsLabel}`;
+  return `${formatCount(m.value, locale)} ${viewsLabel}`;
 }
 
 /** Relative path to the dynamic OG image for one milestone (`metadataBase` resolves it). */
