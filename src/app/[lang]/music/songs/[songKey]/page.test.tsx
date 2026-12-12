@@ -140,7 +140,7 @@ it('says when the first video is also the most viewed, and what most of them are
   catalog.more = [
     { ...video, id: 'v2', tags: ['original', 'フォニイ'], viewCount: 10 },
     { ...video, id: 'v3', tags: ['cover', 'フォニイ'], viewCount: 20 },
-    { ...video, id: 'v4', tags: ['original', 'フォニイ'], viewCount: null },
+    { ...video, id: 'v4', tags: ['original', 'フォニイ'], viewCount: 5 },
   ].map((entry, index) => ({ ...entry, startedAt: `2025-0${index + 1}-01T00:00:00Z` }));
   const summary = summaryOf(await htmlFor('en', encodeURIComponent('フォニイ')));
   // 2 of 4 are covers and 2 originals: the tie goes to the button order (originals).
@@ -149,9 +149,19 @@ it('says when the first video is also the most viewed, and what most of them are
   );
 });
 
+it('names no most-viewed video while any count is unknown (it could be the largest)', async () => {
+  catalog.more = [
+    { ...video, id: 'v2', tags: ['cover', 'フォニイ'], viewCount: 10 },
+    { ...video, id: 'v3', tags: ['cover', 'フォニイ'], viewCount: null },
+  ].map((entry, index) => ({ ...entry, startedAt: `2025-0${index + 1}-01T00:00:00Z` }));
+  const summary = summaryOf(await htmlFor('en', encodeURIComponent('フォニイ')));
+  expect(summary).toMatch(/The first was posted by Usada Pekora \(Jan 1, 2024\)\.$/);
+  expect(summary).not.toContain('most viewed');
+});
+
 it('says a song with one video in its own words, without its views (#445)', async () => {
   const html = await htmlFor('ja', encodeURIComponent('フォニイ'));
   expect(summaryOf(html)).toBe(
-    'フォニイは、兎田ぺこらが2024年1月1日に公開した歌ってみたです。HoloSphere にある動画は、まだこの1本だけです。',
+    'HoloSphere にあるフォニイの動画は、まだ兎田ぺこらが2024年1月1日に公開した歌ってみたの1本だけです。',
   );
 });
