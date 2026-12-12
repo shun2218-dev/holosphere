@@ -10,6 +10,7 @@
     "includes": [
       "src/**",
       "e2e/**",
+      "scripts/patch-next-chunk-size*",
       ".storybook/**",
       "*.ts",
       "*.mts",
