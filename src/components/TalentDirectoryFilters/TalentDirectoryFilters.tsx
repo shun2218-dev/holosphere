@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { Icon } from '@/components/ui/Icon';
 import type { TalentDirectoryFilter } from '@/domain/talent/talent-directory';
 import { talentHiddenFormParams, talentsHref } from '@/domain/talent/talent-url';
@@ -10,7 +11,8 @@ import { cn } from '@/utils/cn';
 
 /**
  * The `/talents` directory's controls (epic #222, issue #224): a name search and
- * the branch chips. A Server Component with no client code of its own: the search
+ * the branch chips. A Server Component with no client code of its own (only the
+ * ring a pressed chip shows while its page loads, #490): the search
  * is a plain `GET` form and every chip is a real `<Link>`, so the URL stays the
  * single source of truth and back/forward and shared links just work. Same
  * grammar and the same trade-offs as the music catalog's controls.
@@ -57,8 +59,9 @@ export const DEFAULT_LABELS: TalentDirectoryFiltersLabels = {
   onlyEndedOther: 'No active talents match. {count} in Graduated or no longer active',
 };
 
+/** `relative` places the pending ring just after the label, in the gap (#490). */
 const LINK =
-  'inline-flex min-h-11 min-w-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+  'relative inline-flex min-h-11 min-w-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
 const branchClass = (active: boolean) =>
   cn(LINK, active ? 'text-accent underline decoration-1 underline-offset-8' : 'text-ink');
@@ -123,6 +126,7 @@ export function TalentDirectoryFilters({
           className={branchClass(!filter.branch)}
         >
           {withCount(labels.allBranches, total)}
+          <LinkPendingRing />
         </Link>
 
         {BRANCHES.map((branch) => {
@@ -138,6 +142,7 @@ export function TalentDirectoryFilters({
             >
               {withCount(BRANCH_LABELS[branch], counts[branch])}
               {active && <span className="sr-only"> — {labels.selectedHint}</span>}
+              <LinkPendingRing />
             </Link>
           );
         })}
@@ -150,6 +155,7 @@ export function TalentDirectoryFilters({
             className={cn(LINK, 'text-muted')}
           >
             {labels.clearAll}
+            <LinkPendingRing />
           </Link>
         ) : null}
       </nav>

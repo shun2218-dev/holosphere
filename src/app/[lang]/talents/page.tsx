@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
@@ -11,6 +10,10 @@ import {
   TALENT_GUTTER,
   TalentSection,
 } from '@/components/TalentSection/TalentSection';
+import {
+  TalentViewSwitch,
+  TalentViewSwitchFallback,
+} from '@/components/TalentViewSwitch/TalentViewSwitch';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -23,12 +26,7 @@ import {
   groupTalentsIntoSections,
 } from '@/domain/talent/talent-directory';
 import { parseTalentSearchParams, talentPath, talentsHref } from '@/domain/talent/talent-url';
-import {
-  parseTalentView,
-  TALENT_VIEWS,
-  type TalentView,
-  talentViewHref,
-} from '@/domain/talent/talent-view';
+import { parseTalentView, type TalentView } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
@@ -121,8 +119,9 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
 
   return (
     <main className="flex w-full flex-1 flex-col text-ink">
-      <div className="mx-auto w-full max-w-[1280px] px-5 pt-1.5 md:px-10 md:pt-7">
-        <Suspense fallback={<ViewSwitchFallback dict={dict} />}>
+      {/* Stays bright while the view under it loads (#490). */}
+      <div className="mx-auto w-full max-w-[1280px] px-5 pt-1.5 md:px-10 md:pt-7" data-nav-keep="">
+        <Suspense fallback={<TalentViewSwitchFallback labels={{ views: dict.talents.views }} />}>
           <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
         </Suspense>
       </div>
@@ -142,7 +141,13 @@ interface ViewProps {
 
 async function SelectedViewSwitch({ locale, dict, searchParams }: ViewProps) {
   const { view } = await searchParams;
-  return <ViewSwitch locale={locale} dict={dict} active={parseTalentView(view)} />;
+  return (
+    <TalentViewSwitch
+      locale={locale}
+      labels={{ views: dict.talents.views, aria: dict.talents.viewSwitchAria }}
+      active={parseTalentView(view)}
+    />
+  );
 }
 
 async function SelectedView({ locale, dict, searchParams }: ViewProps) {
@@ -198,63 +203,6 @@ function DirectoryFallback() {
         ))}
       </div>
     </div>
-  );
-}
-
-const VIEW_SWITCH = 'flex flex-wrap gap-x-6';
-
-/** The padding makes 「一覧」 wide enough to tap, without widening the gaps. */
-const VIEW_LINK = '-mx-1.5 inline-flex min-h-11 min-w-11 items-center justify-center px-1.5';
-
-/**
- * The prerendered picker: it looks the same as the real one, but has no links. The
- * real one replaces it when it streams in, so a link with keyboard focus would lose
- * it. It's hidden from screen readers, which get the real one.
- */
-function ViewSwitchFallback({ dict }: { dict: Dictionary }) {
-  return (
-    <div aria-hidden="true" className={VIEW_SWITCH}>
-      {TALENT_VIEWS.map((view) => (
-        <span key={view} className={VIEW_LINK}>
-          {dict.talents.views[view]}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** The presentation picker: `<Link>`s, so each view has a URL to share. */
-function ViewSwitch({
-  locale,
-  dict,
-  active,
-}: {
-  locale: Locale;
-  dict: Dictionary;
-  active: TalentView;
-}) {
-  return (
-    <nav
-      aria-label={dict.talents.viewSwitchAria}
-      className={VIEW_SWITCH}
-      data-testid="talent-view-switch"
-    >
-      {TALENT_VIEWS.map((view) => (
-        <Link
-          key={view}
-          href={talentViewHref(locale, view)}
-          aria-current={view === active ? 'true' : undefined}
-          data-testid={`talent-view-${view}`}
-          className={cn(
-            VIEW_LINK,
-            'hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus',
-            view === active && 'text-accent underline decoration-1 underline-offset-8',
-          )}
-        >
-          {dict.talents.views[view]}
-        </Link>
-      ))}
-    </nav>
   );
 }
 

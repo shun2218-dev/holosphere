@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
+import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentDirectoryFilters } from './TalentDirectoryFilters';
@@ -108,4 +109,27 @@ export const OnlyEndedMatchMany: Story = {
       'No active talents match. 12 in Graduated or no longer active',
     );
   },
+};
+
+/**
+ * Pressed (#490): a branch chip spins just after its label while its list loads,
+ * without moving the other chips.
+ */
+export const PendingChip: Story = {
+  args: { lang: 'ja', locale: 'ja' as const, labels: ja.talents.filters },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chip = canvas.getByTestId('talent-branch-EN');
+    const before = canvas.getByTestId('talent-branch-ID').getBoundingClientRect().left;
+    showLinkPending(chip);
+    const ring = chip.querySelector('[data-link-pending-ring]') as HTMLElement;
+    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    await expect(canvas.getByTestId('talent-branch-ID').getBoundingClientRect().left).toBe(before);
+  },
+};
+
+/** The same on a phone, where the chips are closer together. */
+export const PendingChipPhone: Story = {
+  ...PendingChip,
+  globals: { viewport: { value: 'mobile1' } },
 };

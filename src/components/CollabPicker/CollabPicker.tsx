@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { Icon } from '@/components/ui/Icon';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
@@ -256,7 +257,7 @@ export function CollabPicker({
                   className="group relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus md:gap-1.5"
                 >
                   <span
-                    className="block size-[52px] rounded-full md:size-14"
+                    className="relative block size-[52px] rounded-full md:size-14"
                     style={
                       selected
                         ? {
@@ -266,6 +267,8 @@ export function CollabPicker({
                     }
                   >
                     <TalentAvatar picture={talent.picture} color={talent.color} size="fill" />
+                    {/* While this person's map loads (#490). */}
+                    <LinkPendingRing placement="corner" />
                   </span>
                   <span
                     className="block max-w-full truncate text-[10px] leading-[1.3] group-hover:underline md:text-[11px]"
