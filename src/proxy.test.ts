@@ -86,6 +86,27 @@ describe('proxy — locale routing is unchanged', () => {
   });
 });
 
+describe('a song link with an encoded % from before #352', () => {
+  it('308s to the ~25 address, which Next can route', () => {
+    const res = proxy(request('/ja/music/songs/100%25-love?sort=views'));
+    expect(res?.status).toBe(308);
+    expect(res?.headers.get('location')).toBe(
+      'http://localhost/ja/music/songs/100~25-love?sort=views',
+    );
+  });
+
+  it('reads a ~ in the old link as itself', () => {
+    const res = proxy(request('/en/music/songs/~25%25'));
+    expect(res?.headers.get('location')).toBe('http://localhost/en/music/songs/~7E25~25');
+  });
+
+  it('leaves every other song link alone', () => {
+    expect(proxy(request('/ja/music/songs/100~25-love'))).toBeUndefined();
+    expect(proxy(request('/ja/music/songs/%E3%83%95%E3%82%A9%E3%83%8B%E3%82%A4'))).toBeUndefined();
+    expect(proxy(request('/ja/music/songs/a~b'))).toBeUndefined();
+  });
+});
+
 describe('retired /{lang}/music/talents/{id}', () => {
   it('308s to the talent’s music sub-view at the HTTP level', () => {
     const res = proxy(request('/en/music/talents/sora'));
