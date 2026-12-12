@@ -13,10 +13,17 @@ const meta = {
   component: InfoTooltip,
   parameters: { layout: 'centered' },
   decorators: [
-    (Story) => (
+    (Story, { parameters }) => (
       // Generous room so the absolutely-positioned card (w-72,
       // rendered below the trigger) has space to appear during play tests.
-      <div style={{ padding: 24, minHeight: 200, width: 'min(360px, calc(100vw - 32px))' }}>
+      // `atRightEdge` pushes the trigger to the right edge of the screen instead.
+      <div
+        style={
+          parameters.atRightEdge
+            ? { display: 'flex', justifyContent: 'flex-end', padding: 16, minHeight: 260 }
+            : { padding: 24, minHeight: 200, width: 'min(360px, calc(100vw - 32px))' }
+        }
+      >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span>Engagement density</span>
           <Story />
@@ -136,5 +143,25 @@ export const Localized: Story = {
     const canvas = within(canvasElement);
     // The localized label is the button's accessible name.
     await expect(canvas.getByRole('button', { name: '記念日バッジについて' })).toBeInTheDocument();
+  },
+};
+
+/**
+ * Edge case (#361): the trigger sits at the right edge of the screen, as the ⓘ
+ * beside a card heading can on a 320–390px phone. Starting at the trigger, the
+ * w-72 card would run off the screen; it is moved left, and is at most the
+ * viewport less a 16px gutter, so it stays inside the screen at every width.
+ */
+export const AtRightEdge: Story = {
+  parameters: { layout: 'fullscreen', atRightEdge: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('button', { name: 'About engagement density' }).focus();
+    const tooltip = await canvas.findByRole('tooltip');
+    await expect(tooltip).toBeVisible();
+    const box = tooltip.getBoundingClientRect();
+    const viewport = document.documentElement.clientWidth;
+    await expect(box.left).toBeGreaterThanOrEqual(16 - 0.5);
+    await expect(box.right).toBeLessThanOrEqual(viewport - 16 + 0.5);
   },
 };
