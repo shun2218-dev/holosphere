@@ -172,6 +172,29 @@ describe('ask.sh write mode patch', () => {
     expect(r.patch).toContain('deleted file mode');
   });
 
+  it('keeps the edit to an ignored INCLUDE file', () => {
+    write('ignored/conf.txt', 'c1\n');
+    const r = ask('codex', {
+      MODE: 'write',
+      INCLUDE: 'ignored/conf.txt',
+      STUB_ACTION: 'echo c2 >>ignored/conf.txt',
+    });
+    expect(r.status).toBe(0);
+    expect(patched(r.patch)).toEqual(['ignored/conf.txt']);
+    expect(r.patch).toContain(' c1\n+c2\n');
+  });
+
+  it('does not add an ignored INCLUDE file when the tool drops the ignore rule', () => {
+    write('ignored/conf.txt', 'c1\n');
+    const r = ask('codex', {
+      MODE: 'write',
+      INCLUDE: 'ignored',
+      STUB_ACTION: ': >.gitignore',
+    });
+    expect(r.status).toBe(0);
+    expect(patched(r.patch)).toEqual(['.gitignore']);
+  });
+
   it('copies an INCLUDE folder the clone already has into it, not under it', () => {
     write('a-dir/new.md', 'untracked\n');
     write('a-dir/tracked.md', 'tracked\n');
@@ -209,6 +232,15 @@ describe('ask.sh read mode check', () => {
     expect(r.status).toBe(0);
     expect(r.stderr).toContain("changed the clone's index, HEAD or branches");
     expect(r.stderr).not.toContain('changed files');
+  });
+
+  it('warns when the tool moves HEAD onto a branch at the same commit', () => {
+    const r = ask('gemini', {
+      STUB_ACTION:
+        'git checkout -q "$(git for-each-ref --format="%(refname:short)" refs/heads | head -1)"',
+    });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("changed the clone's index, HEAD or branches");
   });
 
   it('stays quiet when the tool only reads', () => {
@@ -305,5 +337,23 @@ describe('ask.sh INCLUDE links', () => {
   it('refuses a missing path', () => {
     const r = ask('codex', { INCLUDE: 'nope.md' });
     expect(r.status).toBe(2);
+  });
+
+  it('accepts a leading ./ and repeated slashes', () => {
+    write('notes/todo.md', 'untracked\n');
+    const r = ask('codex', {
+      MODE: 'write',
+      INCLUDE: './notes//todo.md',
+      STUB_ACTION: 'echo edited >>notes/todo.md',
+    });
+    expect(r.status).toBe(0);
+    expect(patched(r.patch)).toEqual(['notes/todo.md']);
+    expect(r.patch).toContain(' untracked\n+edited\n');
+  });
+
+  it('still refuses .. after a leading ./', () => {
+    const r = ask('codex', { INCLUDE: './../repo/a.txt' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('INCLUDE refused');
   });
 });

@@ -48,8 +48,12 @@ if [ -n "${BASE:-}" ]; then
     # the clone has the live repo's branches only as origin/*; give the review a local one
     git -C "$work/repo" branch -f "$BASE" "$(git -C "$repo" rev-parse "$BASE")"
 fi
+# paths DIRTY or INCLUDE put in the clone; the snapshots keep them even when
+# they are ignored, so a change to one is neither lost nor shown as new
+forced=()
 if [ "${DIRTY:-0}" = 1 ]; then
     git -C "$repo" diff HEAD | git -C "$work/repo" apply --allow-empty
+    while IFS= read -r -d '' f; do forced+=("$f"); done < <(git -C "$repo" diff HEAD --name-only -z)
 fi
 # link_in <root> <rel>: print the first part of <root>/<rel> that is a symlink.
 # A link anywhere on the path, not only at its end, can lead outside <root>.
@@ -63,8 +67,13 @@ link_in() {
 }
 set -f # INCLUDE is a space-separated list of plain paths, never a pattern
 for p in ${INCLUDE:-}; do
+    case "$p" in /*) echo "INCLUDE refused: $p" >&2; exit 2 ;; esac
+    # ./a//b/ -> a/b
+    raw=$p
+    p=$(printf '/%s/' "$p" | sed -e 's#//*#/#g' -e :a -e 's#/\./#/#' -e ta)
+    p=${p#/}; p=${p%/}
     case "/$p/" in
-    //*|*/../*|*/./*|*/.env*|*/.git/*) echo "INCLUDE refused: $p" >&2; exit 2 ;;
+    //|*/../*|*/.env*|*/.git/*) echo "INCLUDE refused: $raw" >&2; exit 2 ;;
     esac
     # a folder or link may still carry a secret in
     if [ -n "$(link_in "$repo" "$p")" ] || [ ! -e "$repo/$p" ] ||
@@ -100,6 +109,7 @@ for p in ${INCLUDE:-}; do
         mkdir -p "$work/repo/$(dirname "$p")"
         cp "$repo/$p" "$work/repo/$p"
     fi
+    forced+=("$p")
 done
 set +f
 
@@ -107,20 +117,35 @@ set +f
 # goes through a separate index, so it moves neither HEAD nor the index the
 # tool sees, and still counts files the tool stages or commits. It starts from
 # <base>, so a file already there stays in even when the tool adds it to
-# .gitignore, and is never shown as deleted unless it is gone. Read mode adds
-# new ignored files too, so a write to one of them is noticed as well.
+# .gitignore, and is never shown as deleted unless it is gone. Ignored files
+# DIRTY or INCLUDE put there are added too. Read mode adds every new ignored
+# file, so a write to one of them is noticed as well.
 snapshot() {
-    local index="$work/snapshot.index" force=()
+    local index="$work/snapshot.index" force=() f
     [ "$mode" = read ] && force=(-f)
     rm -f "$index"
-    (cd "$work/repo" && GIT_INDEX_FILE="$index" git read-tree "$1" &&
-        GIT_INDEX_FILE="$index" git add -A ${force[@]+"${force[@]}"} . &&
-        GIT_INDEX_FILE="$index" git write-tree)
+    (
+        set -e # a command substitution does not inherit it
+        cd "$work/repo"
+        export GIT_INDEX_FILE="$index"
+        git read-tree "$1"
+        git add -A ${force[@]+"${force[@]}"} .
+        for f in ${forced[@]+"${forced[@]}"}; do
+            if [ -e "$f" ]; then git add -A -f -- "$f"; fi
+        done
+        git write-tree
+    )
 }
-# git_state: HEAD, the branches and what is staged in the clone's own index.
-# Staging changes no file, so the snapshots cannot see it.
+# git_state: HEAD (and the branch it is on), the branches and what is staged
+# in the clone's own index. Staging changes no file, so the snapshots cannot
+# see it.
 git_state() {
-    (cd "$work/repo" && { git rev-parse HEAD; git for-each-ref; git ls-files -s; } | git hash-object --stdin)
+    (cd "$work/repo" && {
+        git rev-parse HEAD
+        git symbolic-ref -q HEAD || echo detached
+        git for-each-ref
+        git ls-files -s
+    } | git hash-object --stdin)
 }
 
 if [ "$mode" = write ]; then
