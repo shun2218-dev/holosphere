@@ -39,7 +39,12 @@ export interface CollaborationGraphLabels {
   collaborators: string;
   collabStreams: string;
   graphAria: string;
+  /** `{degree}` and `{streams}` take the counts below, singular or plural. */
   nodeAria: string;
+  collaboratorCountOne: string;
+  collaboratorCountOther: string;
+  collabCountOne: string;
+  collabCountOther: string;
   /** Drill-in link for the selected talent; `{name}` is their display name. */
   openTalent: string;
 }
@@ -52,7 +57,11 @@ const DEFAULT_LABELS: CollaborationGraphLabels = {
   collaborators: 'Collaborators',
   collabStreams: 'Collabs',
   graphAria: 'Hololive collaboration network — {count} talents',
-  nodeAria: '{name} — {degree} collaborators across {streams} collabs',
+  nodeAria: '{name} — {degree} across {streams}',
+  collaboratorCountOne: '1 collaborator',
+  collaboratorCountOther: '{count} collaborators',
+  collabCountOne: '1 collab',
+  collabCountOther: '{count} collabs',
   openTalent: 'Open {name}’s page',
 };
 
@@ -221,8 +230,14 @@ export function CollaborationGraph({
                     aria-pressed={selected}
                     aria-label={fill(labels.nodeAria, {
                       name: node.label,
-                      degree: node.degree,
-                      streams: node.sessionCount,
+                      degree:
+                        node.degree === 1
+                          ? labels.collaboratorCountOne
+                          : fill(labels.collaboratorCountOther, { count: node.degree }),
+                      streams:
+                        node.sessionCount === 1
+                          ? labels.collabCountOne
+                          : fill(labels.collabCountOther, { count: node.sessionCount }),
                     })}
                     data-testid={`graph-node-${node.id}`}
                     transform={`translate(${svgCoord(node.x)} ${svgCoord(node.y)})`}
