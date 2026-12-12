@@ -313,13 +313,28 @@ also gives `buildGrowthSeries` three more inputs:
   publish day, because all of those views came after it went up. If that video was read
   late (ingest was off when it went up), its views up to the first reading all land on
   the publish day's week: the total is right, the week is approximate.
-- **The days the sweep ran**: UTC days with any `video_stats_history` row in the last 120
-  days, roster-wide. A full sweep reads ~90k videos and some always change, so a day with
-  no row at all is a day it did not run. Each such day from the talent's first reading on
-  is a point, so a quiet talent measured daily is not 記録なし; a day the sweep did not run
-  (2026-10-25 → 11-29) still has no point and stays 記録なし. A sweep that stopped partway
-  still counts as a run. No day after the talent's `measuredAt` day is added, so a sweep
+- **The days the sweep measured this talent** (#412, #415). At the end of every run,
+  `refresh-metrics.ts` records it in a run log: one `analytics_snapshots` row,
+  `metrics_sweeps` (`src/scripts/_sweep-log.ts`; no new table, no migration; no page reads
+  it, and `copy-local-to-prod.ts` does not copy it). Each run has its start and finish
+  time, whether it was **complete** (it tried every video: no quota/rate stop, no
+  `MAX_BATCHES` cap) and the talents it did **not measure**: a batch with one of their
+  videos failed (API or database), or none of their videos came back (all private or
+  removed). A run counts for the UTC day it finished on. A day is a sweep day for a talent
+  when a complete run that measured them finished on it. Each such day from the talent's
+  first reading on is a point, so a quiet talent measured daily is not 記録なし; a day the
+  sweep did not run (2026-10-25 → 11-29) still has no point and stays 記録なし. From the
+  first day of the log on, a day with readings but no such run is **no point either**
+  (`sweepDaysOnlyFrom`): its readings count on the next measured day, so a sweep that
+  stopped partway does not carry the videos it did not read as unchanged (#412), and a
+  week in which the talent's only video was private is 記録なし, not 0 (#415). Before the
+  log starts, a day with any `channel_stats_history` row counts, for everyone: every run
+  sweeps the channels first and their totals always change, so it is the same "it ran"
+  evidence the days with any `video_stats_history` row gave before (#393), from a table
+  of ~50 rows a run instead of a scan of the video history. That read stops once the log
+  covers the 120 days. No day after the talent's `measuredAt` day is added, so a sweep
   still running when the job reads does not add a flat point for videos it has not read.
+  The music boards and the song gains (not per talent) use the days with a complete run.
 - **When their videos were last measured**: `max(video_stats.fetched_at)` over their videos,
   stored as `measuredAt`. The page's 「再生数は…に更新」 uses it, falling back to the latest
   change (`latestCapturedAt`) for rows written before #393. A talent whose videos were
@@ -329,11 +344,19 @@ The music boards call the same builder without these inputs and are unchanged.
 
 Known limits, not fixed by #393:
 
-- **A sweep that stopped partway looks like a full one.** Any history row makes the day a
-  sweep day for everyone. A failed AWS run fails the job and sends an alert; telling the two
-  apart in the data needs a "sweep finished" marker, which is a separate issue.
+- **Before the run log starts** (runs from before #412), a sweep that stopped partway still
+  looks like a full one, and a day is a sweep day for every talent. This ages out of the
+  120 days.
+- **A talent with some videos unread** by a run is measured only when every batch holding
+  their videos was answered; a video that the API leaves out (private, removed) does not
+  count against them, so one of several videos made private for a week is still carried
+  as unchanged.
 - **A video published on a day the sweep did not run** has no point on its publish day, so
   its first count lands on the next measured day, which can be in the next week.
+- **How the per-talent read stays bounded** (#415): three range scans of the
+  `(video_id, captured_at)` PK per video — the newest 200 rows (`LIMIT`), the rows of the
+  last 120 days, and the last row before them — instead of two window functions over every
+  row of the talent's videos. A video's older rows are never read.
 - **Before the last 120 days** only the 200-row cap applies. If the sweep has not run for
   more than about 30 days, the 90-day window reaches back past that and a busy video's
   oldest in-window readings can again be cut.

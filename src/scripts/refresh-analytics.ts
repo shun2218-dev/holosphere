@@ -132,6 +132,7 @@ import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-ri
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
 import { buildSongGains, GAIN_WINDOW_DAYS, type SongGainInput } from './_song-gains';
+import { buildSweepDays, METRICS_SWEEPS_KEY, parseSweepRuns, type SweepDays } from './_sweep-log';
 import type { VelocitySample } from './_velocity';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
@@ -615,6 +616,12 @@ interface TalentHistory {
  * Only the capped rows go to the replay, so its frames are unchanged. Counts arrive as int8 text
  * and are coerced; a hidden like/comment stays `null`. Rows arrive grouped by `video_id`
  * (ORDER BY `video_id, captured_at`), so consecutive rows fold into one video's ascending list.
+ *
+ * Each of the three is its own range scan of the `(video_id, captured_at)` PK index per video
+ * (#415): the newest rows (`LIMIT`), the rows since the bound, and the one row before it. So a
+ * video's rows older than all three are never read, and the read does not grow with the whole
+ * history (before #415, two window functions ran over every row of every video first). A row
+ * picked by more than one is returned once, kept for the replay when the cap picked it.
  */
 async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHistory> {
   const result = await db.execute<RawReplayRow & { in_cap: boolean }>(sql`
@@ -624,24 +631,44 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHisto
     bound AS (
       SELECT now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day') AS since
     ),
-    ranked AS (
-      SELECT
-        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-        h.captured_at >= b.since AS recent,
-        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn,
-        row_number() OVER (
-          PARTITION BY h.video_id, h.captured_at >= b.since ORDER BY h.captured_at DESC
-        ) AS rn_side
-      FROM video_stats_history h
-      JOIN videos v ON v.id = h.video_id
+    picked AS (
+      SELECT c.video_id, c.captured_at, c.view_count, c.like_count, c.comment_count,
+             true AS in_cap
+      FROM videos v
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = v.id
+        ORDER BY h.captured_at DESC
+        LIMIT ${TALENT_HISTORY_ROWS_PER_VIDEO}
+      ) c
+      UNION ALL
+      SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+             false AS in_cap
+      FROM videos v
       CROSS JOIN bound b
+      JOIN video_stats_history h ON h.video_id = v.id AND h.captured_at >= b.since
+      UNION ALL
+      SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count,
+             false AS in_cap
+      FROM videos v
+      CROSS JOIN bound b
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = v.id AND h.captured_at < b.since
+        ORDER BY h.captured_at DESC
+        LIMIT 1
+      ) p
     )
     SELECT
       r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
-      v.started_at, r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO} AS in_cap
-    FROM ranked r
+      v.started_at, bool_or(r.in_cap) AS in_cap
+    FROM picked r
     JOIN videos v ON v.id = r.video_id
-    WHERE r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO} OR r.recent OR r.rn_side = 1
+    GROUP BY
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
+      v.started_at
     ORDER BY r.video_id, r.captured_at ASC
   `);
 
@@ -671,23 +698,36 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHisto
 }
 
 /**
- * The UTC days (`YYYY-MM-DD`) in the last {@link GROWTH_LOOKBACK_DAYS} days on which the metrics
- * sweep ran (#393): days with at least one `video_stats_history` row for any video. The sweep
- * writes a row only when a count changed, so one talent's rows cannot say whether a quiet day was
- * measured; but a sweep reads the whole catalogue (~90k videos), and some of them change every
- * time it runs, so a day without a single row is a day it did not run (e.g. 2026-10-25 → 11-29,
- * when the scheduled sweep had no runs). It cannot tell a sweep stopped partway from a full one.
+ * The days the metrics sweep measured (#393, #412, #415), from its run log (`_sweep-log.ts`): a
+ * day counts when a run that reached every video finished on it, and for a talent only when that
+ * run also read their videos. One small row.
  *
- * Read once per run. `captured_at` is not indexed on its own, so this scans the table, like the
- * boards' `active` CTEs; the result is at most {@link GROWTH_LOOKBACK_DAYS} short strings.
+ * Before the log starts (runs from before #412 have no record), the days come from the older
+ * evidence: a day with any `channel_stats_history` row in the last {@link GROWTH_LOOKBACK_DAYS}
+ * days. Every run sweeps the channels first and their totals change on every run, so it is the
+ * same "the sweep ran" signal the days with any `video_stats_history` row gave before (#393), and
+ * it cannot tell a run stopped partway from a full one either; but that table holds ~50 rows a
+ * run, so this read stays small, unlike a scan of the video history (no index starts with
+ * `captured_at`). It is skipped once the log covers the whole look-back.
  */
-async function fetchSweepDays(db: Db): Promise<string[]> {
-  const result = await db.execute<{ day: string }>(sql`
+async function fetchSweepDays(db: Db): Promise<SweepDays> {
+  const [logRow] = await db
+    .select({ payload: analyticsSnapshots.payload })
+    .from(analyticsSnapshots)
+    .where(eq(analyticsSnapshots.key, METRICS_SWEEPS_KEY));
+  const runs = parseSweepRuns(logRow?.payload);
+  const since = new Date(Date.now() - GROWTH_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const logged = buildSweepDays(runs, []);
+  if (logged.loggedFrom !== null && logged.loggedFrom <= since) return logged;
+  const legacy = await db.execute<{ day: string }>(sql`
     SELECT DISTINCT to_char(captured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
-    FROM video_stats_history
+    FROM channel_stats_history
     WHERE captured_at >= now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day')
   `);
-  return result.rows.map((row) => row.day);
+  return buildSweepDays(
+    runs,
+    legacy.rows.map((row) => row.day),
+  );
 }
 
 /**
@@ -1217,8 +1257,13 @@ async function main(): Promise<void> {
     // The growth series also gets (#393): each video's publish time, so a video read for the first
     // time partway through (late ingest, catch-up, the per-video row cap) adds no jump while a new
     // video still counts from zero; the days the sweep ran, so a quiet but measured day is a
-    // reading rather than a gap; and when the talent's videos were last measured.
-    const sweepDays = await fetchSweepDays(db);
+    // reading rather than a gap; and when the talent's videos were last measured. The days are
+    // the talent's own (#415): a finished sweep that could not read their videos is no day for
+    // them. From the day the sweep log starts, a day with readings but no such sweep (one that
+    // stopped partway, #412) is no point either.
+    const sweep = await fetchSweepDays(db);
+    // Not per talent: the music boards and the song gains (#411, #432).
+    const sweepDays = sweep.siteDays;
     const measuredAtByTalent = await fetchMeasuredAtByTalent(db);
     for (const talentId of rosterIds) {
       try {
@@ -1238,7 +1283,8 @@ async function main(): Promise<void> {
 
         const series = buildGrowthSeries(history.growth, {
           publishedAt: history.publishedAt,
-          sweepDays,
+          sweepDays: sweep.daysFor(talentId),
+          sweepDaysOnlyFrom: sweep.loggedFrom,
           measuredAt: measuredAtByTalent.get(talentId) ?? null,
         });
         // Written with fewer than two points too, when their videos were measured: the page

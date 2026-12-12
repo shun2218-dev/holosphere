@@ -18,6 +18,18 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   keywords) in the PRs the release ships, with a comment linking the PR and the
   release. GitHub does not do this for PRs merged into `develop`.
 
+### Fixed
+
+- **A talent's growth counts a day only when the sweep finished and read their videos**
+  (#412, #415). The metrics sweep now records each run in a log (an `analytics_snapshots`
+  row, `metrics_sweeps`; no migration): whether it reached every video, and the talents
+  whose videos it could not read. A day on which the sweep stopped partway is no longer a
+  point of the growth series (its readings count on the next measured day), and a week in
+  which a talent's videos could not be read is 記録なし instead of 0. Days before the log
+  starts keep the old rule, from the channel history instead of a scan of the video
+  history. The per-talent history read is three index range scans per video instead of
+  two window functions over the whole history.
+
 ### Removed
 
 - The nightly analytics job no longer builds `talent_terms`, and `copy-local-to-prod.ts`
