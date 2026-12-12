@@ -20,6 +20,7 @@ const dbMock = vi.hoisted(() => ({
   videoStatsHistoryFindMany: vi.fn(),
   talentReplayFindFirst: vi.fn(),
   talentGrowthFindFirst: vi.fn(),
+  analyticsSnapshotsFindMany: vi.fn(),
   selectFrom: vi.fn(),
   select: vi.fn(),
 }));
@@ -36,6 +37,7 @@ vi.mock('@/db/client', () => ({
       videoStatsHistory: { findMany: dbMock.videoStatsHistoryFindMany },
       talentReplay: { findFirst: dbMock.talentReplayFindFirst },
       talentGrowth: { findFirst: dbMock.talentGrowthFindFirst },
+      analyticsSnapshots: { findMany: dbMock.analyticsSnapshotsFindMany },
     },
   },
 }));
@@ -49,6 +51,7 @@ vi.mock('@/domain/talent/talent-profile', async (importOriginal) => {
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 
 import {
+  getAnalyticsSnapshots,
   getDataset,
   getLatestStreamDate,
   getStreams,
@@ -747,6 +750,17 @@ describe('getTalentMomentVideos', () => {
   it('asks the database nothing when no video is named', async () => {
     await expect(getTalentMomentVideos('newcomer', [])).resolves.toEqual([]);
     expect(dbMock.select).not.toHaveBeenCalled();
+  });
+});
+
+describe('getAnalyticsSnapshots', () => {
+  it("does not read the metrics sweep's run log (#412)", async () => {
+    dbMock.analyticsSnapshotsFindMany.mockResolvedValue([]);
+    await getAnalyticsSnapshots();
+    const [options] = dbMock.analyticsSnapshotsFindMany.mock.calls[0] as [{ where: SQL }];
+    const { sql, params } = new PgDialect().sqlToQuery(options.where);
+    expect(sql).toBe('"analytics_snapshots"."key" <> $1');
+    expect(params).toEqual(['metrics_sweeps']);
   });
 });
 

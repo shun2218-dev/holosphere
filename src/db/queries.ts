@@ -10,6 +10,7 @@ import {
   inArray,
   isNotNull,
   max,
+  ne,
   not,
   or,
 } from 'drizzle-orm';
@@ -72,6 +73,7 @@ import {
 } from './mappers';
 import {
   analyticsSnapshots,
+  METRICS_SWEEPS_KEY,
   musicSongs,
   musicVideoGains,
   streamParticipants,
@@ -347,7 +349,10 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
   cacheLife('hours');
   cacheTag(ANALYTICS_TAG);
 
-  const rows = await db.query.analyticsSnapshots.findMany();
+  // Not the metrics sweep's run log (#412): no board reads it, and it grows with every run.
+  const rows = await db.query.analyticsSnapshots.findMany({
+    where: ne(analyticsSnapshots.key, METRICS_SWEEPS_KEY),
+  });
   return toAnalyticsSnapshots(rows);
 }
 
@@ -544,7 +549,7 @@ export async function getDevotionIndex(talentId: string): Promise<DevotionIndexV
  * A tiny, per-talent scoped read of the precomputed rollup — never a per-request downsample over
  * `video_stats_history` (ARCHITECTURE §3). Tagged with the precise `talentTag(id)` and the coarse
  * `ANALYTICS_TAG` so the nightly job's post-rollup cache-bust (`POST /api/revalidate-analytics`,
- * #114, which busts `ANALYTICS_TAG`) invalidates exactly this read on the next request — the
+ * #114, which marks `ANALYTICS_TAG` stale) refreshes exactly this read from the next visit on — the
  * invalidation story #133 asks for, with no new infra. The payload is already bounded + strict
  * (frame timestamps reconstructed client-side from the bounds), so only the small story crosses the
  * RSC boundary, never raw history. Returns the empty view — `racers`/`chapters` empty — when the
