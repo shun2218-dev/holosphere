@@ -169,17 +169,21 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByTestId('talent-mate-hyakuto-kyoko')).toHaveCount(0);
   });
 
-  test('the affiliation is 「JP 3期生」 in Japanese and "JP Gen 3" in English (#399, #431)', async ({
+  test('the affiliation is 「hololive JP の3期生」 in Japanese and "hololive JP’s Gen 3" in English (#399, #431, #445)', async ({
     page,
   }) => {
     await page.goto('/ja/talents/pekora');
     const hero = page.getByTestId('talent-hero');
-    await expect(hero).toContainText('JP 3期生');
+    // The branch and the unit are in the sentence under the name (#445).
+    await expect(page.getByTestId('talent-branch-link')).toHaveText('hololive JP');
+    await expect(page.getByTestId('talent-unit-link')).toHaveText('3期生');
+    await expect(page.getByTestId('talent-intro')).toContainText('hololive JP の3期生のタレント');
     // The hero and the collaborators: video titles may say anything.
     await expect(hero).not.toContainText(/\bGen \d|Gamers/);
     await expect(page.locator('section#collab')).not.toContainText(/\bGen \d|Gamers/);
 
     await page.goto('/en/talents/pekora');
-    await expect(page.getByTestId('talent-hero')).toContainText('JP Gen 3');
+    await expect(page.getByTestId('talent-unit-link')).toHaveText('Gen 3');
+    await expect(page.getByTestId('talent-intro')).toContainText('a member of hololive JP’s Gen 3');
   });
 });

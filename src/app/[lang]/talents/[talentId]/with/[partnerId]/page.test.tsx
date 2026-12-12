@@ -244,3 +244,32 @@ it('shows every collab when the filter asked for has none', async () => {
     /data-testid="pair-filter-all"[^>]*aria-current="true"|aria-current="true"[^>]*data-testid="pair-filter-all"/,
   );
 });
+
+/** The sentence under their names (#445), as text. */
+const pairSummaryOf = (html: string) =>
+  /data-testid="pair-summary"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1].replace(/<[^>]+>/g, '');
+
+it('says when, how many and their busiest year, with the big number and the chart’s peak (#445)', async () => {
+  data.facts = [...FOUR, fact('v5', 'miko', '2026-10-02T12:00:00Z', 5)];
+  const { html } = await htmlOf('ja', 'miko', 'hoshimachi-suisei');
+  const total = /一緒に出た企画<span[^>]*>([^<]+)<\/span>回/.exec(html)?.[1];
+  const peak = /data-testid="pair-years-peak"[^>]*>([^<]+)</.exec(html)?.[1];
+  expect(total).toBe('5');
+  expect(peak).toBe('いちばん多いのは2026年の2回');
+  expect(pairSummaryOf(html)).toBe(
+    `さくらみこと星街すいせいは、2023年5月から2026年10月までに、${total}回同じ企画に出ています。いちばん多かったのは2026年の2回です。`,
+  );
+  // The period moved to the sentence, out of the note.
+  expect(/data-testid="pair-count-note"[^>]*>([^<]*)</.exec(html)?.[1]).not.toContain('から');
+});
+
+it('says it in English, with no busiest year for one year, and nothing without a collab (#445)', async () => {
+  data.facts = [fact('v1', 'miko', '2026-09-02T12:00:00Z')];
+  const { html } = await htmlOf('en', 'miko', 'hoshimachi-suisei');
+  expect(pairSummaryOf(html)).toBe(
+    'Sakura Miko and Hoshimachi Suisei were in 1 collab together in September 2026.',
+  );
+  data.facts = [];
+  const empty = await htmlOf('ja', 'miko', 'hoshimachi-suisei');
+  expect(empty.html).not.toContain('data-testid="pair-summary"');
+});

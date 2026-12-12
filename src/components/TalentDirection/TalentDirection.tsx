@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import type { TalentDirection as Direction } from '@/domain/talent/direction';
+import { type TalentDirection as Direction, sharePercent } from '@/domain/talent/direction';
 import type { Locale } from '@/i18n/config';
 import { joinSentences, sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
@@ -26,10 +26,7 @@ export function TalentDirection({ direction, locale, labels, activityHref }: Tal
   if (!direction) return null;
   const { years, latestAt, rows, highest } = direction;
   const latestYear = years[years.length - 1];
-  const percent = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
+  const percent = sharePercent(locale);
   // Only a few years stay narrow, with the labels still under their bars.
   const maxWidth = years.length * 37;
   const hasGap = rows.some((row) => row.shares.includes(null));

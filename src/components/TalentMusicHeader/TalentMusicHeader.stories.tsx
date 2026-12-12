@@ -5,12 +5,50 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { buildTalentMusicSummary } from '@/domain/summary/talent-music-summary';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import type { MusicVideo } from '@/domain/video/music';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentMusicHeader } from './TalentMusicHeader';
 
 const colorOf = (id: string) => TALENTS.find((talent) => talent.id === id)?.color ?? '';
+
+/** One of their songs: an original or a cover, on a day (noon in Japan). */
+const song = (id: string, day: string, original: boolean): MusicVideo => ({
+  id,
+  title: id,
+  hostId: 'hoshimachi-suisei',
+  participantIds: ['hoshimachi-suisei'],
+  startedAt: `${day}T03:00:00Z`,
+  durationMin: 4,
+  kind: 'solo',
+  tags: [original ? 'original' : 'cover'],
+  viewCount: 1000,
+  likeCount: null,
+  commentCount: null,
+});
+
+/** `count` songs, newest first: `originals` of them originals, the newest `recent` in 2026. */
+const songs = (count: number, originals: number, recent: number) =>
+  Array.from({ length: count }, (_, index) =>
+    song(
+      `s${index}`,
+      index < recent ? '2026-06-01' : '2024-06-01',
+      // The newest ones are the originals, so 2026's are all originals.
+      index < originals,
+    ),
+  );
+
+const summaryOf = (name: string, list: MusicVideo[], lang: 'ja' | 'en' = 'ja') =>
+  buildTalentMusicSummary(
+    name,
+    list,
+    (lang === 'ja' ? ja : en).summary.talentMusic,
+    (value) => new Intl.NumberFormat(lang).format(value),
+    lang,
+  );
 
 const meta = {
   title: 'Talent/TalentMusicHeader',
@@ -20,7 +58,7 @@ const meta = {
     title: '星街すいせいの歌',
     back: { label: '星街すいせい', href: '/ja/talents/hoshimachi-suisei' },
     count: { value: '92', unit: '本' },
-    kinds: 'オリジナル曲 46・歌ってみた 46',
+    summary: summaryOf('星街すいせい', songs(92, 46, 8)),
     note: ja.music.talent.note,
     art: ['2Z6f4XNNOls', 'kPqmld3_lSs', 'M1GYqy0tHV0', 'di9NZ6ja_mE'],
   },
@@ -51,6 +89,35 @@ export const Populated: Story = {
       '/ja/talents/hoshimachi-suisei',
     );
     await expect(canvas.getByTestId('talent-music-art').children).toHaveLength(4);
+    // The kinds in a sentence (#445), without the most viewed song.
+    await expect(canvas.getByTestId('talent-music-summary')).toHaveTextContent(
+      '星街すいせいの歌は、オリジナル曲と歌ってみたが46本ずつ。2026年に出た8本は、すべてオリジナル曲です。',
+    );
+  },
+};
+
+/** In English, with more covers than originals and both kinds in the newest year. */
+export const English: Story = {
+  args: {
+    title: 'Hoshimachi Suisei’s songs',
+    back: { label: 'Hoshimachi Suisei', href: '/en/talents/hoshimachi-suisei' },
+    count: { value: '30', unit: 'songs' },
+    summary: summaryOf('Hoshimachi Suisei', songs(30, 4, 6), 'en'),
+    note: en.music.talent.note,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-music-summary')).toHaveTextContent(
+      'Hoshimachi Suisei has 4 originals and 26 covers. In 2026, they released 4 originals and 2 covers.',
+    );
+  },
+};
+
+/** The narrowest phone: the sentence wraps between its parts, and nothing overflows. */
+export const OnANarrowPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const header = within(canvasElement).getByTestId('talent-music-header');
+    await expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   },
 };
 
@@ -59,7 +126,10 @@ export const OneSongLongName: Story = {
   args: {
     title: 'ラオーラ・パンテーラ・ジ・アンブレイカブル・ウルトラロングネームの歌',
     count: { value: '1', unit: '本' },
-    kinds: 'オリジナル曲 1・歌ってみた 0',
+    summary: summaryOf(
+      'ラオーラ・パンテーラ・ジ・アンブレイカブル・ウルトラロングネーム',
+      songs(1, 1, 1),
+    ),
     art: ['UpEPkPg8YP4'],
   },
 };
@@ -71,7 +141,7 @@ export const Empty: Story = {
     title: '宙科そぴあの歌',
     back: { label: '宙科そぴあ', href: '/ja/talents/sorashina-sopia' },
     count: null,
-    kinds: null,
+    summary: null,
     note: null,
     art: [],
     portrait: TALENT_PICTURES.find((p) => p.talentId === 'sorashina-sopia') ?? null,
@@ -79,6 +149,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('talent-music-counts')).toBeNull();
+    await expect(canvas.queryByTestId('talent-music-summary')).toBeNull();
     await expect(canvas.getByTestId('talent-music-portrait')).toBeVisible();
   },
 };

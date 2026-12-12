@@ -106,9 +106,9 @@ const calendar =
 const hero: Draw = (timeZone) => (
   <TalentHero
     name="Sakura Miko"
-    branch={{ label: 'JP', href: '/en/branches/jp' }}
-    unit="Gen 0"
-    debut="Debuted August 1, 2018"
+    intro={[
+      { text: 'Sakura Miko is a member of hololive JP’s Gen 0 who debuted on August 1, 2018.' },
+    ]}
     penlight="Official penlight: Light pink (hololive 7th fes.)"
     celebration="Next celebration: Birthday, Mar 5 in Japan (in 90 days)"
     celebrationLocal={
