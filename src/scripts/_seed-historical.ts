@@ -9,9 +9,16 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { upsertStreamTx } from '@/db/ingest-core';
 import { type schema, streams } from '@/db/schema';
+import { checkAnswers } from '@/ingestion/answer-check';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import { type ExtractedMetadata, extractStreamMetadata } from '@/ingestion/extract';
-import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
+import { clearFailure, readFailureAttempts, recordFailure } from '@/ingestion/failure-markers';
+import {
+  isExtractionContentFailure,
+  isQuarantined,
+  isQuotaExhausted,
+} from '@/ingestion/quarantine';
+import { describeHardCap, type HardCapReason, hardCapReasonOf } from '@/ingestion/retry';
 import {
   fetchVideoDetails,
   listPlaylistVideoIds,
@@ -42,6 +49,8 @@ export interface Counts {
   upserted: number;
   skippedExisting: number;
   skippedPreGemini: number;
+  /** New videos with too many recorded content failures (`@/ingestion/quarantine`). */
+  skippedQuarantined: number;
   /**
    * New videos whose details we couldn't get, because their `videos.list` batch
    * failed after its retries (#324). Videos missing from a successful response, such
@@ -54,8 +63,12 @@ export interface Counts {
    * can't be found. Nobody knows which videos they missed (#324).
    */
   channelsFailed: number;
+  /** Real videos only. A failed answer check isn't counted here. */
   geminiFailed: number;
+  /** Answer checks that failed for any reason (#376). Each one stops the sweep. */
+  answerChecksFailed: number;
   invalid: number;
+  /** Streams or failure markers that couldn't be saved. */
   dbFailed: number;
   /** Gemini 429s with no `retryAfterMs` — i.e. a hard cap (daily quota/billing). */
   quotaExhausted: number;
@@ -69,9 +82,11 @@ export function newCounts(): Counts {
     upserted: 0,
     skippedExisting: 0,
     skippedPreGemini: 0,
+    skippedQuarantined: 0,
     youtubeFailed: 0,
     channelsFailed: 0,
     geminiFailed: 0,
+    answerChecksFailed: 0,
     invalid: 0,
     dbFailed: 0,
     quotaExhausted: 0,
@@ -99,8 +114,35 @@ export interface BackfillContext {
   limit: number | undefined;
   options: CliOptions;
   counts: Counts;
-  /** Flipped to true once Gemini hard-caps us (quota or credits) — stops the sweep. */
-  aborted: boolean;
+  /**
+   * Why the sweep stopped early, or `null` while it goes on: Gemini hard-capped us
+   * (quota or credits), an answer check failed, or a failure marker couldn't be saved.
+   */
+  abortReason: string | null;
+}
+
+/** Stop the whole sweep. The first reason wins. Videos already saved stay saved. */
+function abort(ctx: BackfillContext, reason: string): void {
+  if (ctx.abortReason !== null) return;
+  ctx.abortReason = reason;
+  console.error(
+    `\n[abort] ${reason}. Stopping; the dedup gate resumes from what is already saved.`,
+  );
+}
+
+/** Count a hard-cap Gemini 429, and stop the sweep once there are too many. */
+function noteQuota(error: unknown, ctx: BackfillContext): void {
+  if (!isQuotaExhausted(error)) return;
+  const { counts } = ctx;
+  counts.quotaExhausted += 1;
+  // First diagnosis wins — a later `unknown` must not overwrite a specific one.
+  counts.hardCapReason ??= hardCapReasonOf(error);
+  if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD) {
+    abort(
+      ctx,
+      `${counts.quotaExhausted} hard-cap Gemini 429s — ${describeHardCap(counts.hardCapReason ?? 'unknown')}`,
+    );
+  }
 }
 
 export const message = (error: unknown): string =>
@@ -170,10 +212,16 @@ export async function processChannel(
   ctx: BackfillContext,
 ): Promise<void> {
   const { db, roster, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts } = ctx;
-  if (ctx.aborted) return;
+  if (ctx.abortReason !== null) return;
 
   const { uploadsPlaylistId, channelTitle } = await resolveChannel(channel, youtubeApiKey);
   const hostId = resolveHost(explicitHost, channelTitle, roster);
+  // Markers keep the raw channel id (UC…). `--channel` can be an @handle, so then
+  // take it from the uploads playlist id, which is the same id with "UU" for "UC".
+  const channelId =
+    /^UC[\w-]{22}$/.test(channel) || !uploadsPlaylistId.startsWith('UU')
+      ? channel
+      : `UC${uploadsPlaylistId.slice(2)}`;
   console.log(`\nChannel: ${channelTitle}  →  host: ${hostId}`);
 
   // Quota saver: stop paging the uploads playlist as soon as a whole page is
@@ -222,22 +270,75 @@ export async function processChannel(
     return;
   }
 
-  console.log(`  ${videoIds.length} found, ${fresh.length} new. Hydrating details…`);
+  // Quarantine gate, as in the poll endpoint (#376): skip videos whose extraction
+  // keeps failing on content. Others with markers are retried only if the answer
+  // check passes.
+  const failureAttempts = await readFailureAttempts(db, fresh);
+  const eligible = fresh.filter((id) => !isQuarantined(failureAttempts.get(id) ?? 0));
+  counts.skippedQuarantined += fresh.length - eligible.length;
+  if (eligible.length === 0) {
+    console.log(`  ${videoIds.length} found, ${fresh.length} new, all quarantined.`);
+    return;
+  }
+
+  console.log(
+    `  ${videoIds.length} found, ${fresh.length} new, ${eligible.length} not quarantined. ` +
+      'Hydrating details…',
+  );
   // A failed batch doesn't stop the others, so the videos we did get are still
   // handled and saved. The failed ones are counted, and fail the run (#324).
-  const { videos, failedCount } = await fetchVideoDetails(fresh, youtubeApiKey);
-  counts.fetched += videos.length;
+  const { videos: hydrated, failedCount } = await fetchVideoDetails(eligible, youtubeApiKey);
+  counts.fetched += hydrated.length;
   counts.youtubeFailed += failedCount;
   if (failedCount > 0) {
     console.warn(`  ! videos.list failed for ${failedCount} new video(s) — they were skipped`);
   }
+  // Videos without a marker go first, so they are done before a failed check can stop
+  // the sweep. The sort is stable, so each group keeps its order.
+  const videos = hydrated.toSorted(
+    (a, b) => Number(failureAttempts.has(a.id)) - Number(failureAttempts.has(b.id)),
+  );
+
+  const geminiOptions = { apiKey: geminiApiKey, model: options.model };
+
+  // The answer check runs at most once per channel, like once per poll request, and
+  // the result is reused. Sharing the promise keeps parallel workers to one check.
+  let answerCheck: Promise<boolean> | undefined;
+  const answersAreUsable = (): Promise<boolean> => {
+    answerCheck ??= checkAnswers(hostId, roster, geminiOptions).then(
+      () => true,
+      (error: unknown) => {
+        counts.answerChecksFailed += 1;
+        noteQuota(error, ctx);
+        abort(ctx, `the Gemini answer check failed for ${hostId} — ${message(error)}`);
+        return false;
+      },
+    );
+    return answerCheck;
+  };
+
+  /** Add 1 to a video's failure count, and return whether that was saved. */
+  const markFailure = async (videoId: string, error: unknown): Promise<boolean> => {
+    if (options.dryRun) {
+      console.log(`  [dry] would add a failure marker for ${videoId}`);
+      return true;
+    }
+    try {
+      await recordFailure(db, videoId, channelId, message(error));
+      return true;
+    } catch (markError) {
+      counts.dbFailed += 1;
+      abort(ctx, `could not save the failure marker for ${videoId} — ${message(markError)}`);
+      return false;
+    }
+  };
 
   // Process one hydrated video: extract → validate → upsert, updating counters.
   // Safe to call concurrently — counter writes are atomic in single-threaded JS,
   // and each upsert runs in its own transaction on its own pooled connection.
   const processVideo = async (video: VideoDetails): Promise<void> => {
     // Once aborted, drain the in-flight pool immediately without more API calls.
-    if (ctx.aborted) return;
+    if (ctx.abortReason !== null) return;
 
     // Zero-duration items are live/upcoming/unparseable — not finished streams.
     if (video.durationMin <= 0 || !video.startedAt) {
@@ -245,30 +346,26 @@ export async function processChannel(
       return;
     }
 
+    // Never retry a video that failed before without a passing check (#355, #376).
+    if (failureAttempts.has(video.id) && !(await answersAreUsable())) return;
+    // Another worker may have stopped the sweep while this one waited for the check.
+    if (ctx.abortReason !== null) return;
+
     let meta: ExtractedMetadata;
     try {
-      meta = await extractStreamMetadata(video, hostId, roster, {
-        apiKey: geminiApiKey,
-        model: options.model,
-      });
+      meta = await extractStreamMetadata(video, hostId, roster, geminiOptions);
     } catch (error) {
       counts.geminiFailed += 1;
       // A 429 with no server-advised delay is a hard cap (daily quota / billing).
       // Once enough pile up, stop the whole sweep instead of burning the rest.
-      if (error instanceof HttpError && error.status === 429 && error.retryAfterMs === undefined) {
-        counts.quotaExhausted += 1;
-        // First diagnosis wins — a later `unknown` must not overwrite a specific one.
-        counts.hardCapReason ??= hardCapReasonOf(error);
-        if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !ctx.aborted) {
-          ctx.aborted = true;
-          console.error(
-            `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — ` +
-              `${describeHardCap(counts.hardCapReason ?? 'unknown')}. ` +
-              'Stopping; the dedup gate resumes from what is already saved.',
-          );
-        }
-      }
+      noteQuota(error, ctx);
       console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
+      // Only a content-level failure counts toward quarantine. Save it before the
+      // check. If it can't be saved, or the check fails, the sweep stops: more tries
+      // might not be limited, or could count against good videos (#355, #376).
+      if (isExtractionContentFailure(error) && (await markFailure(video.id, error))) {
+        await answersAreUsable();
+      }
       return;
     }
 
@@ -310,6 +407,19 @@ export async function processChannel(
     } catch (error) {
       counts.dbFailed += 1;
       console.warn(`  ! skip ${video.id}: DB write failed — ${message(error)}`);
+      return;
+    }
+
+    // The video recovered — retire its marker. Best-effort, as in the poll endpoint:
+    // a leftover row is inert, since the saved stream wins the dedup gate.
+    if (failureAttempts.has(video.id)) {
+      try {
+        await clearFailure(db, video.id);
+      } catch (clearError) {
+        console.warn(
+          `  ! could not clear the failure marker for ${video.id} — ${message(clearError)}`,
+        );
+      }
     }
   };
 
@@ -319,6 +429,7 @@ export async function processChannel(
     await runPool(videos, options.concurrency, processVideo);
   } else {
     for (let i = 0; i < videos.length; i += 1) {
+      if (ctx.abortReason !== null) break;
       if (i > 0 && options.delayMs > 0) await sleep(options.delayMs);
       await processVideo(videos[i]);
     }
@@ -334,7 +445,7 @@ export async function sweep(
   ctx: BackfillContext,
 ): Promise<void> {
   for (const target of targets) {
-    if (ctx.aborted) break;
+    if (ctx.abortReason !== null) break;
     try {
       await processChannel(target.channel, target.host, ctx);
     } catch (error) {
@@ -353,10 +464,19 @@ export async function sweep(
 export interface Limits {
   /** `MAX_YOUTUBE_FAILED`: new videos whose `videos.list` call failed. */
   youtubeFailed: number;
+  /** `MAX_GEMINI_FAILED`: videos whose extraction failed. */
+  geminiFailed: number;
+  /** `MAX_QUOTA_EXHAUSTED`: hard-cap Gemini 429s, answer checks included. */
+  quotaExhausted: number;
+  /** `MAX_DB_FAILED`: streams or failure markers that couldn't be saved. */
+  dbFailed: number;
 }
 
 const LIMIT_DEFAULTS: Record<keyof Limits, [envName: string, fallback: number]> = {
   youtubeFailed: ['MAX_YOUTUBE_FAILED', 1],
+  geminiFailed: ['MAX_GEMINI_FAILED', 10],
+  quotaExhausted: ['MAX_QUOTA_EXHAUSTED', 1],
+  dbFailed: ['MAX_DB_FAILED', 1],
 };
 
 /** Read the limits from the env. Throws if one isn't a whole number. */
@@ -391,18 +511,46 @@ export function runFailures(counts: Counts, limits: Limits): string[] {
         'see the warnings above',
     );
   }
+  if (counts.geminiFailed >= limits.geminiFailed) {
+    failures.push(
+      `geminiFailed=${counts.geminiFailed} breached the threshold (${limits.geminiFailed})`,
+    );
+  }
+  if (counts.quotaExhausted >= limits.quotaExhausted) {
+    // Keep the wording in step with `describeHardCap` and the incremental ingest (#276).
+    const reason = counts.hardCapReason ?? 'unknown';
+    failures.push(
+      `quotaExhausted=${counts.quotaExhausted} (${reason}) — ${describeHardCap(reason)}`,
+    );
+  }
+  if (counts.dbFailed >= limits.dbFailed) {
+    failures.push(`dbFailed=${counts.dbFailed} breached the threshold (${limits.dbFailed})`);
+  }
+  if (counts.answerChecksFailed > 0) {
+    failures.push(
+      `${counts.answerChecksFailed} Gemini answer check(s) failed, so the sweep stopped; ` +
+        'see the log for the cause, such as a changed answer format, a quota or a network error',
+    );
+  }
+  // Two is the smallest number that can't be just one bad video (#355).
+  if (counts.geminiFailed >= 2 && counts.upserted + counts.invalid === 0) {
+    failures.push(
+      `no video was saved or invalid, and ${counts.geminiFailed} failed in Gemini; ` +
+        'see the warnings above for the cause',
+    );
+  }
   return failures;
 }
 
 /** The last line of the log: every count, and whether the sweep stopped early. */
-export function summaryLine(counts: Counts): string {
-  const wasAborted = counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD;
+export function summaryLine(counts: Counts, abortReason: string | null): string {
   return (
-    `${wasAborted ? `ABORTED — ${describeHardCap(counts.hardCapReason ?? 'unknown')}. ` : 'Done. '}` +
+    `${abortReason !== null ? `ABORTED — ${abortReason}. ` : 'Done. '}` +
     `fetched=${counts.fetched} upserted=${counts.upserted} ` +
-    `skippedExisting=${counts.skippedExisting} skippedPreGemini=${counts.skippedPreGemini} ` +
+    `skippedExisting=${counts.skippedExisting} skippedQuarantined=${counts.skippedQuarantined} ` +
+    `skippedPreGemini=${counts.skippedPreGemini} ` +
     `youtubeFailed=${counts.youtubeFailed} channelsFailed=${counts.channelsFailed} ` +
-    `geminiFailed=${counts.geminiFailed} quotaExhausted=${counts.quotaExhausted} ` +
-    `invalid=${counts.invalid} dbFailed=${counts.dbFailed}`
+    `geminiFailed=${counts.geminiFailed} answerChecksFailed=${counts.answerChecksFailed} ` +
+    `quotaExhausted=${counts.quotaExhausted} invalid=${counts.invalid} dbFailed=${counts.dbFailed}`
   );
 }

@@ -35,10 +35,18 @@
  * Required env (.env.local): YOUTUBE_API_KEY, GEMINI_API_KEY, POSTGRES_URL.
  * Set ENV_FILE=.env.production to load a different env file (e.g. to target prod).
  *
+ * Like the poll endpoint, it skips quarantined videos, records blocked, empty and
+ * unusable answers in `ingestion_failures`, and checks Gemini's answers before it
+ * retries a video with a marker, and after such a failure (#376). If a marker can't
+ * be saved, or a check fails, the whole sweep stops.
+ *
  * Exit code: 1 when the run failed, even if it saved videos (saved ones stay saved,
- * so running it again is safe). It fails when `videos.list` failed for
- * MAX_YOUTUBE_FAILED (default 1) new videos, or when any channel failed (#324). The
- * limit has the same name and default as in `scripts/jobs/incremental-ingest.sh`.
+ * so running it again is safe). It fails when a count reaches its limit:
+ * MAX_YOUTUBE_FAILED=1 (#324), MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1 and
+ * MAX_DB_FAILED=1, with the same names and defaults as
+ * `scripts/jobs/incremental-ingest.sh`. It also fails when any channel failed, when
+ * an answer check failed, and when 2 or more videos failed in Gemini but none was
+ * saved or invalid (#376).
  */
 import { config } from 'dotenv';
 import { sql } from 'drizzle-orm';
@@ -110,8 +118,13 @@ const HELP = `Backfill YouTube channels' historical streams into Postgres.
   Required env (.env.local): YOUTUBE_API_KEY, GEMINI_API_KEY, POSTGRES_URL.
   Env file: defaults to .env.local; set ENV_FILE=.env.production to override.
 
-  Exits with 1 when videos.list failed for MAX_YOUTUBE_FAILED (default 1) new videos,
-  or when any channel failed. Videos saved before that stay saved.
+  Skips quarantined videos and records unusable answers, like the poll endpoint. Stops
+  the sweep if an answer check fails or a failure marker can't be saved.
+
+  Exits with 1 when a count reaches its limit (MAX_YOUTUBE_FAILED=1,
+  MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1, MAX_DB_FAILED=1), when any channel or
+  answer check failed, or when 2+ videos failed in Gemini and none was saved or
+  invalid. Videos saved before that stay saved.
 `;
 
 function parseArgs(argv: string[]): CliOptions {
@@ -229,6 +242,7 @@ async function main(): Promise<string[]> {
   const db = drizzle(pool, { schema });
 
   const counts = newCounts();
+  let abortReason: string | null = null;
 
   try {
     // The roster is our FK universe: hosts and participants must exist in it.
@@ -255,7 +269,7 @@ async function main(): Promise<string[]> {
       limit,
       options,
       counts,
-      aborted: false,
+      abortReason: null,
     };
 
     // Targets: one explicit channel, or every talent that has a channel registered.
@@ -298,11 +312,12 @@ async function main(): Promise<string[]> {
     );
 
     await sweep(targets, ctx);
+    abortReason = ctx.abortReason;
   } finally {
     await pool.end();
   }
 
-  console.log(`\n${summaryLine(counts)}`);
+  console.log(`\n${summaryLine(counts, abortReason)}`);
   return runFailures(counts, limits);
 }
 
