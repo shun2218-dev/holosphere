@@ -310,30 +310,30 @@ export async function processChannel(
   const geminiOptions = { apiKey: geminiApiKey, model: options.model };
 
   // While a marker is being saved or the answers are being checked, no worker may
-  // start another Gemini extraction (#376). `hold` adds a step to the gate before its
-  // first await, so a worker that reaches `waitForGate` later always sees it.
+  // start another Gemini extraction (#376). `hold` replaces the gate in the same
+  // synchronous step that starts the write or the check, so a worker that looks at
+  // the gate later always sees it.
   let gate: Promise<unknown> = Promise.resolve();
   const hold = <T>(step: Promise<T>): Promise<T> => {
     gate = Promise.allSettled([gate, step]);
     return step;
-  };
-  const waitForGate = async (): Promise<void> => {
-    let current: Promise<unknown>;
-    do {
-      current = gate;
-      await current;
-    } while (current !== gate);
   };
 
   // The answer check runs at most once per channel, like once per poll request, and
   // the result is reused. Sharing the promise keeps parallel workers to one check.
   // A check never starts once the sweep has stopped.
   let answerCheck: Promise<boolean> | undefined;
+  /** The check's result once it has finished, so that it can be read without an await. */
+  let answersPassed: boolean | undefined;
   const answersAreUsable = (): Promise<boolean> => {
     if (answerCheck === undefined && ctx.abortReason !== null) return Promise.resolve(false);
     answerCheck ??= checkAnswers(hostId, roster, geminiOptions).then(
-      () => true,
+      () => {
+        answersPassed = true;
+        return true;
+      },
       (error: unknown) => {
+        answersPassed = false;
         counts.answerChecksFailed += 1;
         noteQuota(error, ctx);
         abort(ctx, `the Gemini answer check failed for ${hostId} — ${message(error)}`);
@@ -372,16 +372,22 @@ export async function processChannel(
       return;
     }
 
-    // Wait for any marker write or check in progress, which can stop the sweep.
-    await waitForGate();
-    if (ctx.abortReason !== null) return;
-    // Never retry a video that failed before without a passing check (#355, #376).
-    if (failureAttempts.has(video.id) && !(await hold(answersAreUsable()))) return;
-    // While this one waited for the check, another worker may have started a marker
-    // write, which can still stop the sweep. Wait for the gate again, and start the
-    // extraction straight after, with no await between, so nothing can slip in.
-    await waitForGate();
-    if (ctx.abortReason !== null) return;
+    // Wait until no marker write or check is in progress, since either can stop the
+    // sweep. The last look at the gate, the look at the abort and the call to Gemini
+    // below all run in one synchronous step after the final await, so another
+    // worker's failure can't start between them. Don't move any of them into a helper
+    // or add an await between them.
+    for (;;) {
+      const current = gate;
+      await current;
+      if (current !== gate) continue;
+      if (ctx.abortReason !== null) return;
+      // Never retry a video that failed before without a passing check (#355, #376).
+      if (!failureAttempts.has(video.id) || answersPassed === true) break;
+      if (answersPassed === false) return;
+      // Start or join the check, then look at the gate again.
+      await hold(answersAreUsable());
+    }
 
     let meta: ExtractedMetadata;
     try {

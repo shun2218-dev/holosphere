@@ -614,6 +614,49 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     expect(ctx.abortReason).toContain('could not save the failure marker for vid-1');
   });
 
+  // Another worker's answer can be found unusable at any microtask while this one
+  // wakes up after the check. Try each delay, so that one lands in every gap between
+  // the last look at the gate and the call to Gemini.
+  it.each(
+    Array.from({ length: 25 }, (_, ticks) => ticks),
+  )('starts no extraction after another worker began saving a marker (%i ticks)', async (ticks) => {
+    // Worker A sends vid-1 and waits for its answer. Worker B saves vid-2, then
+    // claims vid-3, which has a marker, and checks the answers.
+    state.markers.set('vid-3', 1);
+    let releaseCheck = () => {};
+    const checkPending = new Promise<void>((resolve) => {
+      releaseCheck = resolve;
+    });
+    const log: string[] = [];
+    vi.spyOn(console, 'warn').mockImplementation((text: unknown) => {
+      // Logged in the same step that starts vid-1's marker write.
+      if (String(text).includes('skip vid-1')) log.push('vid-1 failed');
+    });
+    h.extract.mockImplementation(async (input: ExtractInput & { id?: string }) => {
+      log.push(input === ANSWER_CHECK_VIDEO ? 'check' : `extract ${input.id}`);
+      if (input === ANSWER_CHECK_VIDEO) await checkPending;
+      if (input.id === 'vid-1') {
+        await checkPending;
+        for (let i = 0; i < ticks; i += 1) await null;
+        throw new UnusableAnswerError('Gemini returned an incomplete answer');
+      }
+      return { participantIds: ['flare'], tags: ['game'] };
+    });
+    state.insertError = new Error('connection reset');
+    const ctx = makeContext({ concurrency: 2 });
+    const run = processChannel(CHANNEL, 'flare', ctx);
+
+    await vi.waitFor(() => expect(log).toContain('check'));
+    releaseCheck();
+    await run;
+
+    // vid-3 may have been sent before vid-1 failed, but never after.
+    const failedAt = log.indexOf('vid-1 failed');
+    expect(failedAt).toBeGreaterThan(-1);
+    expect(log.slice(failedAt)).not.toContain('extract vid-3');
+    expect(ctx.abortReason).toContain('could not save the failure marker for vid-1');
+  });
+
   it('never starts a check after the sweep stopped', async () => {
     // vid-3 has a marker, so it needs a check, but vid-1's marker can't be saved first.
     state.markers.set('vid-3', 1);
