@@ -109,7 +109,7 @@ export function BranchMatrix({
   const [lead, ...rest] = bridges(matrix);
   const period = year === 'all' ? labels.allTime : fillTemplate(labels.year, { year });
   const [before, after] = lead
-    ? fillAround(labels.headline, 'count', {
+    ? fillAround(lead.count === 1 ? labels.headlineOne : labels.headline, 'count', {
         first: labelOf(lead.first),
         second: labelOf(lead.second),
       })

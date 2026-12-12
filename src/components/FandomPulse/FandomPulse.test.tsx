@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { FandomPulsePoint } from '@/domain/analytics';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { FandomPulse } from './FandomPulse';
@@ -72,6 +73,19 @@ describe('<FandomPulse />', () => {
     );
     renderIt(halves);
     expect(screen.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
+  });
+
+  it('names one reading in the singular, in the chart’s label too (#362)', () => {
+    render(
+      <FandomPulse
+        points={[point('2026-12-03T21:00:00Z', 1_000_000)]}
+        labels={en.activity.pulse}
+        locale="en"
+      />,
+    );
+    const label = screen.getByTestId('fandom-pulse-bars').getAttribute('aria-label') ?? '';
+    expect(label).toMatch(/^Daily view gain at one reading, on /);
+    expect(label).not.toMatch(/readings/);
   });
 
   it('says so when there are no readings', () => {

@@ -177,7 +177,7 @@ export function ActivityHeatmap({
   const hourLabel = (hour: number) => fillTemplate(labels.hour, { hour });
   const dayLong = (weekday: number) => labels.weekdaysLong[weekday];
   const readout = (cell: HeatmapCell) =>
-    fillTemplate(labels.readout, {
+    fillTemplate(cell.streamCount === 1 ? labels.readoutOne : labels.readout, {
       day: dayLong(cell.weekday),
       hour: hourLabel(cell.hour),
       count: number.format(cell.streamCount),
@@ -435,7 +435,9 @@ export function ActivityHeatmap({
               >
                 <VisuallyHidden>{labels.totalPrefix}</VisuallyHidden>
                 {number.format(summary.weekdayTotals[weekday])}
-                <span className="text-muted text-xs">{labels.countUnit}</span>
+                <span className="text-muted text-xs">
+                  {summary.weekdayTotals[weekday] === 1 ? labels.countUnitOne : labels.countUnit}
+                </span>
               </span>
             </div>
           ))}

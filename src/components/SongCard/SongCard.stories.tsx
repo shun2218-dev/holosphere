@@ -46,6 +46,22 @@ export const SingleVersion: Story = {
     versionCount: 1,
     singerCount: 1,
   },
+  play: async ({ canvasElement }) => {
+    // One of each is singular in English (#362).
+    await expect(within(canvasElement).getByText('1 version · 1 singer')).toBeInTheDocument();
+  },
+};
+
+/** Boundary (#362): two versions by one talent — plural and singular side by side. */
+export const TwoVersionsOneSinger: Story = {
+  args: {
+    song: songRef('two-takes', 'Two takes', '/en/music/songs/two-takes'),
+    versionCount: 2,
+    singerCount: 1,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('2 versions · 1 singer')).toBeInTheDocument();
+  },
 };
 
 /** No href: plain content rather than a dead link. */
