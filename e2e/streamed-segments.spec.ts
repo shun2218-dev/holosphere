@@ -21,7 +21,8 @@ const ROUTES = [
   '/en/branches/jp',
 ];
 
-const SEGMENT_ID = /\bid="(S:\d+)"/g;
+// Fizz writes segment ids in base 16 (S:9, S:a, …, S:1f).
+const SEGMENT_ID = /\bid="(S:[0-9a-f]+)"/g;
 const HIDDEN_SEGMENT = '<div hidden id="S:';
 const NAV = 'data-testid="nav-music"';
 

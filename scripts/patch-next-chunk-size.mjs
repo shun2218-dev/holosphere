@@ -21,7 +21,10 @@
  * same `S:n` ids again: the page's content shows up twice in the DOM, and without
  * JavaScript an outlined boundary (e.g. the nav on /ja/tags) stays `hidden`.
  *
- * Fix: make the default 1 MiB, so prerendered shells never cross the threshold. The
+ * Fix: make the default 1 MiB, so prerendered shells never cross the threshold. A
+ * shell over 1 MiB would still hit the bug; no page is near that today (the largest
+ * prerendered shells are tens of KB), and the e2e guard in streamed-segments.spec.ts
+ * would catch it. The
  * value travels to the resume through the postponed state (look for
  * `"progressiveChunkSize":1048576` in `.next/server/app/**\/*.meta` after a build).
  *
