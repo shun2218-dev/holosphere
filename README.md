@@ -167,6 +167,14 @@ npm run db:migrate     # Apply migrations
 npm run db:seed        # Seed the DB from the fixture
 ```
 
+`npm install` / `npm ci` (and `npm run build`, via `prebuild`) run
+`scripts/patch-next-chunk-size.mjs`, which raises React Fizz's default
+`progressiveChunkSize` inside Next's app-page runtimes to 1 MiB. Without it, a
+prerendered shell over 12,800 bytes makes the PPR resume reuse `S:n` ids, so content
+shows up twice or stays hidden without JavaScript (#459). The script fails the install
+if the pattern isn't found exactly once per file, e.g. after a Next upgrade: then
+re-check the bug against the new Next before updating the script.
+
 ## Linting & formatting
 
 [Biome](https://biomejs.dev) is the linter/formatter (config in
