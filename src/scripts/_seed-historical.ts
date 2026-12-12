@@ -377,7 +377,10 @@ export async function processChannel(
     if (ctx.abortReason !== null) return;
     // Never retry a video that failed before without a passing check (#355, #376).
     if (failureAttempts.has(video.id) && !(await hold(answersAreUsable()))) return;
-    // Another worker may have stopped the sweep while this one waited for the check.
+    // While this one waited for the check, another worker may have started a marker
+    // write, which can still stop the sweep. Wait for the gate again, and start the
+    // extraction straight after, with no await between, so nothing can slip in.
+    await waitForGate();
     if (ctx.abortReason !== null) return;
 
     let meta: ExtractedMetadata;

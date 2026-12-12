@@ -51,6 +51,10 @@ const state = {
   markerDeletes: [] as string[],
   /** Make the next marker writes fail with this error. */
   insertError: null as Error | null,
+  /** While set, marker writes wait for this before they answer. */
+  insertWait: null as Promise<void> | null,
+  /** How many marker writes have started. */
+  insertsStarted: 0,
   /** Make the marker reads fail with this error. */
   readError: null as Error | null,
   unexpected: [] as string[],
@@ -82,6 +86,8 @@ async function runQuery(sql: string, params: unknown[]): Promise<{ rows: unknown
     };
   }
   if (sql === MARKER_WRITE) {
+    state.insertsStarted += 1;
+    if (state.insertWait) await state.insertWait;
     if (state.insertError) throw state.insertError;
     state.markerWrites.push(params);
     const id = String(params[0]);
@@ -148,6 +154,8 @@ beforeEach(() => {
   state.markerWrites = [];
   state.markerDeletes = [];
   state.insertError = null;
+  state.insertWait = null;
+  state.insertsStarted = 0;
   state.readError = null;
   state.unexpected = [];
 
@@ -560,6 +568,50 @@ describe('processChannel — quarantine and the answer check (#376)', () => {
     await run;
     expect(geminiCalls().toSorted()).toEqual(['check', 'vid-1', 'vid-2', 'vid-3', 'vid-4']);
     expect(ctx.abortReason).toBeNull();
+  });
+
+  it('waits for a marker write that started during its check before extracting', async () => {
+    // Worker A sends vid-1, worker B sends vid-2. B then claims vid-3, which has a
+    // marker, and checks the answers while vid-1 is still with Gemini.
+    state.markers.set('vid-3', 1);
+    let releaseVid1 = () => {};
+    const vid1Wait = new Promise<void>((resolve) => {
+      releaseVid1 = resolve;
+    });
+    let releaseCheck = () => {};
+    const checkPending = new Promise<void>((resolve) => {
+      releaseCheck = resolve;
+    });
+    h.extract.mockImplementation(async (input: ExtractInput & { id?: string }) => {
+      if (input === ANSWER_CHECK_VIDEO) await checkPending;
+      if (input.id === 'vid-1') {
+        await vid1Wait;
+        throw new UnusableAnswerError('Gemini returned an incomplete answer');
+      }
+      return { participantIds: ['flare'], tags: ['game'] };
+    });
+    let releaseInsert = () => {};
+    state.insertWait = new Promise((resolve) => {
+      releaseInsert = resolve;
+    });
+    state.insertError = new Error('connection reset');
+    const ctx = makeContext({ concurrency: 2 });
+    const run = processChannel(CHANNEL, 'flare', ctx);
+
+    await vi.waitFor(() => expect(geminiCalls()).toEqual(['vid-1', 'vid-2', 'check']));
+    // vid-1's answer is unusable, and its marker write starts during the check.
+    releaseVid1();
+    await vi.waitFor(() => expect(state.insertsStarted).toBe(1));
+    // The check passes while the write is still pending: vid-3 must not be sent.
+    releaseCheck();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(geminiCalls()).not.toContain('vid-3');
+
+    // The write fails, so the sweep stops before vid-3 is sent.
+    releaseInsert();
+    await run;
+    expect(geminiCalls()).toEqual(['vid-1', 'vid-2', 'check']);
+    expect(ctx.abortReason).toContain('could not save the failure marker for vid-1');
   });
 
   it('never starts a check after the sweep stopped', async () => {
