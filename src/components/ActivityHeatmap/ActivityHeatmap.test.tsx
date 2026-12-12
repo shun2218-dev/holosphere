@@ -28,6 +28,34 @@ const renderIt = (heatmap: ActivityHeatmapData, computedAt: string | null = null
     />,
   );
 
+/**
+ * A PC hour row lines up with the squares (#450): the same outer columns as a weekday
+ * row, the same 24-column grid and gap as the squares, and each label starting at its
+ * hour's column.
+ */
+const expectUnderColumns = (hours: HTMLElement, expected: [hour: number, text: string][]) => {
+  const squares = screen.getAllByTestId('heatmap-cell-0-0')[0].parentElement as HTMLElement;
+  const weekdayRow = squares.parentElement as HTMLElement;
+  const axisRow = hours.parentElement as HTMLElement;
+  for (const name of ['grid', 'grid-cols-24', 'gap-[3px]']) {
+    expect(squares).toHaveClass(name);
+    expect(hours).toHaveClass(name);
+  }
+  expect(hours).not.toHaveClass('flex', 'justify-between');
+  const outer = [...weekdayRow.classList].filter((name) => name.startsWith('grid-cols-'));
+  expect(outer).toHaveLength(1);
+  expect(axisRow).toHaveClass('grid', outer[0]);
+  // The same space between the columns as a weekday row (gap-3).
+  expect(weekdayRow).toHaveClass('gap-3');
+  expect(axisRow.classList.contains('gap-3') || axisRow.classList.contains('gap-x-3')).toBe(true);
+  // The middle of the three columns (on /en the other-clock axis has two rows of three).
+  expect([...axisRow.children].indexOf(hours) % 3).toBe(1);
+  const labels = [...hours.children].filter((label) => label.textContent !== '') as HTMLElement[];
+  expect(
+    labels.map((label) => [Number(label.style.gridColumnStart) - 1, label.textContent]),
+  ).toEqual(expected);
+};
+
 describe('<ActivityHeatmap />', () => {
   it('says the busiest weekday and the hour that is busiest on every day', () => {
     renderIt(grid((weekday, hour) => (hour === 22 ? 10 + weekday : 1)));
@@ -170,6 +198,30 @@ describe('<ActivityHeatmap />', () => {
       expect(screen.getByTestId('heatmap-local-axis-pc')).toHaveTextContent(
         /^‹10a‹1p‹4p‹7p‹10p1a4a7a8a$/,
       );
+      // Both rows of the other-clock axis line up with the squares too (#449, #450).
+      const local = screen.getByTestId('heatmap-local-axis-pc');
+      expectUnderColumns(local.parentElement?.children[1] as HTMLElement, [
+        [0, '0'],
+        [3, '3'],
+        [6, '6'],
+        [9, '9'],
+        [12, '12'],
+        [15, '15'],
+        [18, '18'],
+        [21, '21'],
+        [22, '22'],
+      ]);
+      expectUnderColumns(local, [
+        [0, '‹10a'],
+        [3, '‹1p'],
+        [6, '‹4p'],
+        [9, '‹7p'],
+        [12, '‹10p'],
+        [15, '1a'],
+        [18, '4a'],
+        [21, '7a'],
+        [22, '8a'],
+      ]);
       expect(screen.getByTestId('heatmap-local-hour-0')).toHaveTextContent(/^10\sAM ‹$/);
       expect(screen.getByTestId('heatmap-local-hour-22')).toHaveTextContent(/^8\sAM$/);
       expect(screen.getByTestId('heatmap-local-hour-1')).toBeEmptyDOMElement();
@@ -182,7 +234,7 @@ describe('<ActivityHeatmap />', () => {
         /^Saturday 22:00 · 15 streams · Saturday 8\sAM for you$/,
       );
       expect(screen.getAllByTestId('heatmap-cell-0-6')[0]).toHaveAccessibleName(
-        /^Monday 6:00 · 1 streams · Sunday 4\sPM for you$/,
+        /^Monday 6:00 · 1 stream · Sunday 4\sPM for you$/,
       );
     });
 
@@ -286,10 +338,15 @@ describe('<ActivityHeatmap />', () => {
         'hidden',
         'viewer-other:grid',
       );
-      // The axis before #431 is the one shown.
-      expect(screen.getByTestId('heatmap-grid-pc').nextElementSibling).toHaveClass(
-        'viewer-other:hidden',
-      );
+      // The axis before #431 is the one shown, each hour over its column (#450).
+      expect(screen.getByTestId('heatmap-axis-pc')).toHaveClass('viewer-other:hidden');
+      expectUnderColumns(screen.getByTestId('heatmap-axis-pc-hours'), [
+        [0, '0:00'],
+        [6, '6:00'],
+        [12, '12:00'],
+        [18, '18:00'],
+        [23, '23:00'],
+      ]);
       // Square names stay Japan's only.
       expect(screen.getAllByTestId('heatmap-cell-5-22')[0]).toHaveAccessibleName(
         'Saturday 22:00 · 15 streams',
@@ -324,9 +381,15 @@ describe('<ActivityHeatmap />', () => {
       expect(screen.queryByTestId('heatmap-headline-local')).not.toBeInTheDocument();
       expect(screen.queryByTestId('heatmap-local-caption')).not.toBeInTheDocument();
       expect(screen.queryByTestId('heatmap-local-hour-0')).not.toBeInTheDocument();
-      // The PC hours as before #431: five labels spread across the width.
-      const axis = screen.getByTestId('heatmap-grid-pc').nextElementSibling;
-      expect(axis?.querySelector('.justify-between')).toHaveTextContent('0時6時12時18時23時');
+      // The PC hours as before #431, each over its own column (#450).
+      expect(screen.getByTestId('heatmap-axis-pc')).not.toHaveClass('viewer-other:hidden');
+      expectUnderColumns(screen.getByTestId('heatmap-axis-pc-hours'), [
+        [0, '0時'],
+        [6, '6時'],
+        [12, '12時'],
+        [18, '18時'],
+        [23, '23時'],
+      ]);
     });
   });
 

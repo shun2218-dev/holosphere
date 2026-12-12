@@ -1,6 +1,6 @@
 # Scheduled jobs on AWS — operator guide
 
-_Status: both stacks were created on 2026-12-01 with every schedule off. Metrics has run on AWS since 2026-12-02 01:23 JST, and analytics since 13:24 JST that day; the other three schedules are off. #322 has the current state · Audience: the operator · Last updated: 2026-12-02_
+_Status: both stacks were created on 2026-12-01 with every schedule off. Metrics has run on AWS since 2026-12-02 01:23 JST, analytics since 13:24 JST that day, and incremental ingest since 2026-12-04 (every 2 hours); catch-up's and normalize tags' schedules are off. #322 has the current state · Audience: the operator · Last updated: 2026-12-12_
 
 This guide covers setting up the scheduled data jobs on AWS, moving them there one
 at a time, and undoing it. There are two CloudFormation stacks:
@@ -24,14 +24,16 @@ The rules for YouTube calls still apply ([`YOUTUBE_API_RULES.md`](./YOUTUBE_API_
 > - **Catch-up and normalize tags aren't approved.** Keep them off.
 > - **GitHub's catch-up workflow also checks that incremental ingest is running (#314).**
 >   It only looks at GitHub's runs, so it would report a false failure once ingest runs on
->   AWS. Keep that workflow off until #314 is settled. The AWS catch-up job doesn't include
+>   AWS. Keep that workflow off. Settling #314 doesn't approve catch-up: it still needs the
+>   owner's approval first. The AWS catch-up job doesn't include
 >   this check, but incremental ingest has its own alarm on AWS.
 >
-> **Where each job runs (2026-12-02):** metrics and analytics have moved to AWS, and
-> their GitHub workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled.
-> Metrics' first scheduled AWS run (00:00 UTC) succeeded. Incremental ingest, catch-up
-> and normalize tags are disabled on GitHub, and their AWS schedules are `DISABLED`.
-> Ingest still waits for the conditions above.
+> **Where each job runs (2026-12-04):** metrics, analytics and incremental ingest have
+> moved to AWS, and their GitHub workflows (`refresh-metrics.yml`, `refresh-analytics.yml`,
+> `incremental-ingest.yml`) are disabled. Ingest's AWS schedule (`cron(0 0/2 * * ? *)`
+> UTC) was turned on 2026-12-04 with the owner's approval, after a successful test run;
+> its first scheduled run succeeded. Catch-up and normalize tags are disabled on GitHub,
+> and their AWS schedules are `DISABLED`.
 >
 > Until a job is moved, GitHub Actions is still where it runs, if its workflow is on.
 > Never leave both on for the same job. **Turn the GitHub workflow off before the first
@@ -105,7 +107,8 @@ options.
 - CloudWatch emails only when an alarm **starts**. A no-success alarm won't email again
   until the job succeeds and then stops succeeding. The queue alarm won't email again
   until the queue has been emptied.
-- **The weekly jobs have no no-success alarm yet.** An hourly window like the others would
+- **The weekly jobs (catch-up, normalize tags) have no no-success alarm yet.** Neither
+  is approved: everything below applies only after the owner approves one. An hourly window like the others would
   have to be longer than a week, and CloudWatch's limit is 7 days. Before turning one on,
   add an alarm that checks a whole calendar week: `WallClockWindow`, UTC, a period of
   604,800 seconds and one evaluation period. It checks Monday to Sunday, so it would report
@@ -749,8 +752,10 @@ incremental ingest, the fixes for #308 and #323 must both be live, and the Gemin
 change (#349) must be done first. **Once `main` has #355's script, the test run must also
 wait until the site with #355 is live in production.** Its schedule (§8) always waits for both
 #325 and #355. Metrics also
-uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
-the 10,000 units, so don't repeat the test more than needed.
+uses YouTube quota: 1 unit for every 50 videos and 1 for every 50 channels. Each run from
+2026-11-29 to 2026-12-02 (three on GitHub, one AWS test) used **1,939 units**: 1,937 for
+96,830 videos and 2 for the channels. Its two daily runs use about 3,878 of the 10,000
+units, and the number grows with the videos, so don't repeat the test more than needed.
 
 **Keep this order for every job.** CodeBuild's limit of one build at a time doesn't count
 GitHub's runs, so GitHub has to be off first:
@@ -759,6 +764,10 @@ GitHub's runs, so GitHub has to be off first:
 2. wait until GitHub has no unfinished run;
 3. run the job once on AWS and check it;
 4. turn the AWS schedule on (§8).
+
+When you check a page in step 3, load it twice and judge by the second response. The
+job marks the cache stale with `revalidateTag(…, 'max')` (#310), so the first hit on each
+page may still return the previous page and only starts the refresh.
 
 Start soon after a run has finished, and at least 15 minutes from any scheduled time
 (§1). Until step 4, neither schedule is on, so a scheduled run in that time is missed.
@@ -1110,8 +1119,11 @@ build can succeed even when some of them fail. It allows 4 polls that failed bef
 including retries. That isn't an exact cutoff: a complete response that arrives slightly
 late may still be used, and no failure is hidden. **Even one fails
 the job**, because a video can drop out of the RSS feed before the next run. The site
-retries 5xx, network and parsing errors in that time. **It doesn't retry 403
-or 429**, so one short rate limit can fail a run. Deleted or private videos that are just
+retries 5xx, network and parsing errors in that time, and short rate limits (a 429, or
+a 403 `rateLimitExceeded`) after their `Retry-After` (#326). **It doesn't retry a spent
+daily quota** (403 or 429 `quotaExceeded`), other 403s, or a rate limit that asks for a
+wait over 30 seconds. A rate limit that lasts past the 30 seconds still fails the run.
+See [`YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md) §4. Deleted or private videos that are just
 missing from a successful response don't count. The site's logs show the cause, such as
 the daily quota or the API key. The job also fails if a
 response doesn't include the count, so **it can't succeed with a version of the site from
@@ -1258,7 +1270,10 @@ recorded, and requests for its channel don't overlap. They don't include checks.
   5. With at most `k` at once for a channel, a video can have up to `5 + (k − 1)` tries,
   if every failure is recorded. **Overlap alone may not fail the job.** It can happen
   after a manual call, or if the site keeps working after the script stops waiting.
-  `seed-historical` doesn't use the markers or the check.
+  Since #376, `seed-historical` uses the same markers and check, with the same
+  quarantine limit. If markers can't be read or saved, or a check fails, it stops the
+  whole sweep, not just the channel. While a marker is being saved or a check is
+  running, it sends no other video to Gemini, even with `--concurrency`.
 
 **If every answer becomes unusable,** each channel request tries at most one new video
 before its check fails. Videos with markers then wait. A good video that was new when the
@@ -1336,7 +1351,7 @@ comes from reading `seed-historical.ts --all`, not from a run:
   every 50 missing videos (each rounded up), before retries. With about 77 channels and
   90,000 videos (the repository's own estimates), that is **about 2,000 units, plus the
   missing videos**. Uploads that were never saved add more. If metrics uses the same
-  Google Cloud project, its 3,600 or so units a day count toward the same 10,000. So
+  Google Cloud project, its 3,878 or so units a day (§7) count toward the same 10,000. So
   does ingest: at most 1 unit per channel per run, or about 900 a day, before retries.
 - **Gemini quota:** usually one request for each missing video, and none for videos
   already saved. Blocked prompts and temporary errors add requests. After 30 errors that
@@ -1346,9 +1361,15 @@ comes from reading `seed-historical.ts --all`, not from a run:
   Gemini request and the save. In 300 minutes, it could handle **fewer than 12,000
   videos** even if everything else took no time, so expect far fewer. If time runs out,
   the next run continues with what's missing, but reads every upload list again.
-- **A successful build doesn't mean the gaps are filled.** The script also exits with 0
-  after skipping videos or channels, or stopping because of Gemini's quota. Check its
-  last line for `ABORTED` and the failure counts, and the whole log for `failed`.
+- **A successful build doesn't mean the gaps are filled.** The script exits with 1 when
+  a count reaches the same limits as incremental ingest: `MAX_YOUTUBE_FAILED=1` (#324),
+  `MAX_GEMINI_FAILED=10`, `MAX_QUOTA_EXHAUSTED=1` and `MAX_DB_FAILED=1`. It also exits
+  with 1 if the sweep stopped early (`ABORTED`, for any reason), if any channel failed,
+  if an answer check failed, or if 2 or more videos failed
+  in Gemini and none was saved or `invalid` (#376). Videos saved before that stay saved.
+  It skips quarantined videos (`skippedQuarantined`), and up to 9 Gemini failures can
+  still pass. Check its last line for `ABORTED` and the failure counts, and the whole
+  log for `failed`.
 
 Before asking for approval, count the missing videos by comparing each channel's uploads
 with the database, without calling Gemini. `--dry-run` isn't suitable: it skips saving,
@@ -1967,7 +1988,9 @@ which its header explains. **The workflow doesn't check `youtubeFailed`**, so it
 succeed when YouTube fails. It can also succeed after up to four lost responses or
 unreadable RSS feeds, or when no feed has any videos. With the new site, invalid feeds
 give a 502, so they count toward its limit of five failed polls too. That is another
-reason to leave it off. If you change a job's schedule, command or limits, update its
-workflow and the template together. Job names, secrets and roles must also match between
+reason to leave it off. If you change a job's limits or messages, update the workflow
+file too, but **never edit a disabled workflow's `cron` line**: that can turn it back on
+(see above). Incremental ingest runs only on AWS; change its schedule in the template
+only. Job names, secrets and roles must also match between
 `admin.yaml` and `scheduled-jobs.yaml`, and `npm test` checks this. A longer interval,
 retry time, queue time or time limit also needs a longer alarm window.

@@ -6,6 +6,7 @@ import {
 } from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import { songHubHref } from '@/domain/song/song-url';
 import { musicTalentPath } from '@/domain/talent/talent-url';
@@ -13,7 +14,7 @@ import type { MusicDisplayKind } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatMinutes } from '@/utils/format';
+import { formatCount, formatDuration } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -99,18 +100,16 @@ export const KIND_BADGE: Record<MusicDisplayKind, string> = {
   dance: 'bg-inset text-ink',
 };
 
-function formatCount(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
-}
-
-/** Locale-formatted upload date — shared with the lineage cards (issue #156). */
+/**
+ * Locale-formatted upload date — shared with the lineage cards (issue #156). The
+ * date in Japan, like the rest of the site, whatever the server's zone (#309).
+ */
 export function formatMusicDate(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: JAPAN_TIME_ZONE,
   }).format(new Date(iso));
 }
 
@@ -210,7 +209,7 @@ export function VideoCard({
         <p className="flex flex-wrap gap-x-2.5 tabular-nums">
           <span data-testid={`video-card-kind-${video.id}`}>{labels[video.kind]}</span>
           <span>{formatMusicDate(video.startedAt, locale)}</span>
-          <span>{formatMinutes(video.durationMin)}</span>
+          <span>{formatDuration(video.durationMin, locale)}</span>
           <MusicStat
             label={labels.views}
             value={video.viewCount}

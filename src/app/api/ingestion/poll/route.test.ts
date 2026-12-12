@@ -312,7 +312,7 @@ describe('POST /api/ingestion/poll — quarantine gate', () => {
     expect(summary.ingested).toBe(1);
     // …and a success retires the stale marker.
     expect(h.state.failureDeletes).toBe(1);
-    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', 'max');
   });
 
   it('a video that is both ingested and marked counts as existing, not quarantined', async () => {
@@ -353,7 +353,7 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
 
     expect(summary).toMatchObject({ youtubeFailed: 2, processed: 1, ingested: 1 });
-    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', 'max');
   });
 
   it('reports 0 when a video is only missing from a successful response', async () => {
@@ -912,6 +912,20 @@ describe('POST /api/ingestion/poll — answer check (#355)', () => {
     expect(h.state.failureUpserts[0]).toEqual(['vid-bad', CHANNEL, reason, reason]);
   });
 
+  it('saves the same values on a later failure of a video that has a marker (#358)', async () => {
+    h.fetchRss.mockResolvedValue(['vid-marked']);
+    mark(['vid-marked'], 2);
+    setGemini((id) => (id === CHECK ? undefined : new HttpError(422, 'Gemini \0HTTP 422 \0body')));
+
+    expect(await poll()).toMatchObject({ geminiFailed: 1, answerCheck: 'ok', dbFailed: 0 });
+
+    // The video, the request's channel, and the reason without NUL for both the
+    // insert and the update. `afterEach` checks the statement itself.
+    const reason = 'Gemini HTTP 422 body';
+    expect(h.state.failureUpserts).toEqual([['vid-marked', CHANNEL, reason, reason]]);
+    expect(h.state.failureRows).toEqual([{ videoId: 'vid-marked', attempts: 3 }]);
+  });
+
   it.each([
     ['the check fails', null, 'failed'],
     ['a marker cannot be saved', new Error('connection lost'), 'not-needed'],
@@ -926,7 +940,7 @@ describe('POST /api/ingestion/poll — answer check (#355)', () => {
       answerCheck,
       deferred: 1,
     });
-    expect(h.revalidateTag.mock.calls).toEqual([['streams', { expire: 0 }]]);
+    expect(h.revalidateTag.mock.calls).toEqual([['streams', 'max']]);
   });
 
   it.each([

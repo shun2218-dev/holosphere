@@ -3,8 +3,8 @@
  *
  * Extracted as pure functions — no database, no I/O — so the null/zero-safe density,
  * the median, the min-sample gating, and the timezone-aware bucketing are unit-tested
- * in isolation (see `_associations.test.ts`), exactly like `_terms.ts`,
- * `_milestones.ts`, and `_metrics-delta.ts`. The nightly analytics job
+ * in isolation (see `_associations.test.ts`), exactly like `_milestones.ts` and
+ * `_metrics-delta.ts`. The nightly analytics job
  * (`refresh-analytics.ts`) feeds each scanned stream through the accumulators during
  * its single keyset scan, then calls the `finalize*` functions once to build the
  * keyed JSONB payloads it UPSERTs into `analytics_snapshots`.
@@ -24,6 +24,8 @@
  * count is coerced to a real 0): a stream whose density is undefined is excluded from
  * both numerator and denominator, never read as 0 (spec §3.1).
  */
+
+import { canonicalizeTag } from '@/ingestion/tags';
 
 // --------------------------------------------------------------------------
 // Engagement density (spec §3.1) + median
@@ -90,9 +92,13 @@ export function createTagEngagementAccumulator(): TagEngagementAccumulator {
   return { densitiesByTag: new Map() };
 }
 
-/** NFKC-normalize a tag so width/compatibility variants collapse (matches `_milestones`). */
+/**
+ * Fold a tag to its canonical spelling: NFKC (width/compatibility variants collapse) plus the
+ * curated synonym seed, so rows written before an alias existed (`テトリス99`) count under the
+ * canonical tag (`Tetris 99`) without rewriting them (#383). Matches `_milestones`.
+ */
 function normalizeTag(tag: string): string {
-  return tag.normalize('NFKC');
+  return canonicalizeTag(tag);
 }
 
 /**

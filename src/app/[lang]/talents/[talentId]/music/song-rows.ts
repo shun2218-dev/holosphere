@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import type { SongGroupView, SongRowView } from '@/components/TalentSongList/TalentSongList';
 import {
   getMusicCatalog,
@@ -7,6 +9,7 @@ import {
   getTalentSongGains,
   getTalents,
 } from '@/db/queries';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
@@ -36,17 +39,21 @@ import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-/** Formatters for one locale. Dates are in Japan time, like the talent page. */
+/**
+ * Formatters for one locale. Dates are in Japan time, like the talent page, and
+ * the year headings are the Japan years the rows are grouped by (`japanYearOf`, #309).
+ */
 export function formatters(locale: Locale) {
   const date = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'Asia/Tokyo' });
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: JAPAN_TIME_ZONE });
   const full = date({ year: 'numeric', month: 'long', day: 'numeric' });
   const day = date({ month: 'short', day: 'numeric' });
-  const year = new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' });
+  const year = date({ year: 'numeric' });
   const number = new Intl.NumberFormat(locale);
   return {
     fullDate: (iso: string) => full.format(new Date(iso)),
     day: (iso: string) => day.format(new Date(iso)),
+    // Midsummer of that year: the same year in any zone.
     year: (value: number) => year.format(Date.UTC(value, 6, 1)),
     number: (value: number) => number.format(value),
   };
@@ -67,9 +74,12 @@ export interface TalentMusicData {
 /**
  * Everything the page and its rows endpoint read, all from `use cache` queries.
  * Null for an id that isn't on the roster, so an unknown id never reaches the
- * per-talent read.
+ * per-talent read. React `cache()` makes the page body and `generateMetadata`
+ * share one result per request (#310), so the catalog is split once, not twice.
  */
-export async function getTalentMusicData(talentId: string): Promise<TalentMusicData | null> {
+export const getTalentMusicData = cache(async function getTalentMusicData(
+  talentId: string,
+): Promise<TalentMusicData | null> {
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
   const talent = roster.find((entry) => entry.id === talentId);
   if (!talent) return null;
@@ -79,7 +89,7 @@ export async function getTalentMusicData(talentId: string): Promise<TalentMusicD
   ]);
   const videos = talentMusicVideos(catalog.videos, karaoke, talentId);
   return { catalog, roster, talent, videos, tabs: splitMusicTabs(videos), gains };
-}
+});
 
 export interface TalentSongView {
   state: TalentMusicState;
@@ -180,7 +190,10 @@ export function talentSongView(
       : batchByYear(list.items, start, ROWS_PER_LOAD).map(({ year, items, total }) => ({
           key: String(year),
           heading: format.year(year),
-          count: fillTemplate(l.yearCount, { count: format.number(total) }),
+          count:
+            total === 1
+              ? l.yearCountOne
+              : fillTemplate(l.yearCount, { count: format.number(total) }),
           rows: items.map((video) => rowOf(video, true)),
         }));
 

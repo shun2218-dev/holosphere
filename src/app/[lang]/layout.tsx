@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import { SiteFooter } from '@/components/SiteFooter/SiteFooter';
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
+import { TalentThemeGuard } from '@/components/TalentTheme/TalentTheme';
 import { VIEWER_ZONE_SCRIPT } from '@/domain/viewer-time';
 import { isLocale, LOCALES, localeAlternates } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -164,6 +165,10 @@ export default async function RootLayout({
             </header>
           }
         >
+          {/* Switches off a talent's colours left by a page someone left before React
+              hydrated it (#305). It reads the path too, and is in the nav's Suspense:
+              a click on the nav hydrates that whole boundary first, guard included. */}
+          <TalentThemeGuard />
           <SiteNav lang={lang} labels={dict.nav} />
         </Suspense>
         {children}

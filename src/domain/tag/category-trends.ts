@@ -7,7 +7,7 @@
  * stack height of a bucket equals its stream count, so a stream is never
  * double-counted across bands.
  *
- * Pure and deterministic — bucketing is UTC (`../buckets.ts`), so
+ * Pure and deterministic — bucketing is by the Japan calendar (`../buckets.ts`), so
  * results don't drift with the runner's timezone. Streams with an unparseable
  * `startedAt` are skipped; buckets come back sorted ascending and empty
  * intervals are omitted (the chart shows observed activity, not a dense axis).
@@ -105,7 +105,7 @@ export function primaryCategory(stream: Pick<Stream, 'tags'>): StreamCategory {
 export interface CategoryTrendBucket<C extends TrendCategory = StreamCategory> {
   /** Sortable bucket key, e.g. "2024-03" (month) or "2024" (year). */
   key: string;
-  /** ISO date of the bucket start (UTC). */
+  /** The bucket's first Japan calendar date, at 00:00 UTC (`../buckets.ts`). */
   start: string;
   /** Total streams in the bucket (== sum of `counts`). */
   total: number;

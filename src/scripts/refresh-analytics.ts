@@ -1,14 +1,12 @@
 /**
- * Derived-analytics sweep — title-term frequencies + milestones + macro associations
- * (Phase 1–3).
+ * Derived-analytics sweep — milestones + devotion + replay + growth + music + macro
+ * associations (Phase 1–3).
  *
  * From a single keyset scan of `streams` (plus a few separate windowed `video_stats_history`
  * queries and a scoped scan of the music slice) it derives several rollups and writes them to seven
- * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2; music: epic
+ * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.5/§4.4, §3.6/§4.5, all §5.2; music: epic
  * #153 / issue #158):
  *
- *   - `talent_terms`        — per talent, the top-{@link TOP_N} most frequent title
- *                             words, with a detected language bucket.
  *   - `talent_milestones`   — per talent, celebratory personal bests: the most-viewed
  *                             stream and the highest "Nth stream of a game".
  *   - `talent_devotion`     — per talent, the view-weighted warmth/conversation engagement
@@ -35,24 +33,21 @@
  *                             newest arrivals, #158) — the velocity/growth ones read from separate
  *                             windowed `video_stats_history` queries, not the keyset scan.
  *
- *   1. SELECT talents             — id + generation (→ branch → Latin language).
+ *   1. SELECT talents             — the roster ids.
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
  *                                   `video_stats` for the view/like/comment counts);
- *                                   only the per-talent term *counts* + milestone
- *                                   *state* and the (bounded) association accumulators
- *                                   are retained, never the raw titles or whole list.
- *   3. accumulate                 — term counts via `Intl.Segmenter` (`_terms.ts`);
- *                                   milestone state via `_milestones.ts`; tag-density
+ *                                   only the per-talent milestone/devotion *state* and
+ *                                   the (bounded) association accumulators are
+ *                                   retained, never the raw titles or whole list.
+ *   3. accumulate                 — milestone state via `_milestones.ts`; tag-density
  *                                   and day/hour buckets via `_associations.ts`.
- *   4a. tx per talent: rebuild    — DELETE+INSERT the talent's `talent_terms` rows in
- *                                   one transaction; then UPSERT its `talent_milestones`
- *                                   on the (talent_id, kind) PK.
+ *   4a. per talent: UPSERT        — its `talent_milestones` on the (talent_id, kind) PK.
  *   4b. UPSERT snapshots          — finalize the macro associations and UPSERT each on
  *                                   the `analytics_snapshots.key` PK. All writes are
  *                                   idempotent, so the job is safe to re-run/overlap.
  *   5. revalidate (best-effort)   — once every write lands, POST the deployed app's
  *                                   `/api/revalidate-analytics` so the dashboards bust
- *                                   `ANALYTICS_TAG` on the next request (#114); a local run
+ *                                   `ANALYTICS_TAG` from the next visit on (#114); a local run
  *                                   or a failed ping is logged and skipped, never fatal.
  *
  * **Zero YouTube API calls** — titles, tags, and counts are already in the DB; this
@@ -62,7 +57,7 @@
  * Like `src/scripts/refresh-metrics.ts`, this is a standalone Node script: it builds
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
  * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic lives
- * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_devotion`,
+ * in the unit-tested `./_milestones`, `./_associations`, `./_devotion`,
  * `./_now-rising`, `./_fandom-pulse`, `./_comeback`, `./_prediction`, `./_replay`, and `./_music`
  * modules.
  *
@@ -88,13 +83,12 @@ import {
   talentMilestones,
   talentReplay,
   talents,
-  talentTerms,
   videoStats,
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildGrowthSeries, type GrowthSample, shouldStoreGrowth } from '@/domain/talent/growth';
-import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
+import type { StreamKind } from '@/domain/types';
 import { buildSongTagStoplist, MUSIC_SLICE_CATEGORIES } from '@/domain/video/music';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 
@@ -133,19 +127,25 @@ import {
   finalizeMilestones,
   type MilestoneAccumulator,
 } from './_milestones';
-import { buildMusicRankings, groupMusicSongs, type MusicSongVideo } from './_music';
+import {
+  buildMusicRankings,
+  groupMusicSongs,
+  MUSIC_HISTORY_ACTIVE_DAYS,
+  MUSIC_HISTORY_BASE_DAYS,
+  type MusicHistoryBounds,
+  type MusicSongVideo,
+  musicHistoryBounds,
+} from './_music';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
 import { buildSongGains, GAIN_WINDOW_DAYS, type SongGainInput } from './_song-gains';
-import { accumulateTerms, type LatinLang, type TermCount, topTerms } from './_terms';
+import { buildSweepDays, METRICS_SWEEPS_KEY, parseSweepRuns, type SweepDays } from './_sweep-log';
 import type { VelocitySample } from './_velocity';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
-/** Terms kept per talent (spec §4.3: "top-~50 terms per talent"). */
-const TOP_N = 50;
 /** Rows per keyset page when scanning streams — bounds memory, table-size-agnostic. */
 const SCAN_CHUNK = 1000;
 /**
@@ -243,20 +243,6 @@ const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
 const GROWTH_LOOKBACK_DAYS = 120;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
-/**
- * Recency window (days) for the music rising boards' history scan. Comfortably covers the widest
- * ranking window (30 days) plus slack for the carry-forward endpoint to reach back before the
- * window edge. The observation-start metadata is computed separately (unwindowed), so this only
- * bounds the *growth* scan, not the "since tracking began" note.
- */
-const MUSIC_HISTORY_ACTIVE_DAYS = 35;
-/**
- * Most-recent history rows fetched per music video for the rising boards. Generous relative to the
- * twice-daily cadence over {@link MUSIC_HISTORY_ACTIVE_DAYS} (delta-on-change keeps real counts far
- * lower), and `buildGrowthSeries` dedupes to one reading per UTC day regardless. Capped per video so
- * one prolific song can't blow up memory, mirroring the windowed boards' per-video `row_number` cap.
- */
-const MUSIC_HISTORY_ROWS_PER_VIDEO = 150;
 /** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
 const MUSIC_SONGS_INSERT_CHUNK = 500;
 /** Rows per INSERT chunk when rebuilding `music_video_gains` (4 columns each). */
@@ -279,27 +265,13 @@ function threshold(name: string, fallback: number): number {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
-/**
- * Which language Latin-script terms are labelled as. A single token cannot be told
- * apart EN-vs-ID, but the *hosting talent's* hololive branch can: ID branch → 'id',
- * everything else (JP / EN) → 'en'. Japanese-script terms are always 'ja'
- * regardless of branch (decided by script in `_terms.ts`).
- */
-function latinLangFor(generation: GenerationId): LatinLang {
-  return GENERATION_BRANCH[generation] === 'ID' ? 'id' : 'en';
-}
-
 type Db = ReturnType<typeof drizzle<typeof schema>>;
 
 interface Counts {
-  /** Talents in the roster (each gets its term set rebuilt). */
+  /** Talents in the roster. */
   talents: number;
   /** Stream rows scanned. */
   streamsScanned: number;
-  /** Talents that ended up with ≥1 kept term. */
-  talentsWithTerms: number;
-  /** Total `talent_terms` rows written. */
-  termsWritten: number;
   /** Talents that ended up with ≥1 milestone. */
   talentsWithMilestones: number;
   /** Total `talent_milestones` rows UPSERTed. */
@@ -638,6 +610,12 @@ interface TalentHistory {
  * Only the capped rows go to the replay, so its frames are unchanged. Counts arrive as int8 text
  * and are coerced; a hidden like/comment stays `null`. Rows arrive grouped by `video_id`
  * (ORDER BY `video_id, captured_at`), so consecutive rows fold into one video's ascending list.
+ *
+ * Each of the three is its own range scan of the `(video_id, captured_at)` PK index per video
+ * (#415): the newest rows (`LIMIT`), the rows since the bound, and the one row before it. So a
+ * video's rows older than all three are never read, and the read does not grow with the whole
+ * history (before #415, two window functions ran over every row of every video first). A row
+ * picked by more than one is returned once, kept for the replay when the cap picked it.
  */
 async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHistory> {
   const result = await db.execute<RawReplayRow & { in_cap: boolean }>(sql`
@@ -647,24 +625,44 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHisto
     bound AS (
       SELECT now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day') AS since
     ),
-    ranked AS (
-      SELECT
-        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-        h.captured_at >= b.since AS recent,
-        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn,
-        row_number() OVER (
-          PARTITION BY h.video_id, h.captured_at >= b.since ORDER BY h.captured_at DESC
-        ) AS rn_side
-      FROM video_stats_history h
-      JOIN videos v ON v.id = h.video_id
+    picked AS (
+      SELECT c.video_id, c.captured_at, c.view_count, c.like_count, c.comment_count,
+             true AS in_cap
+      FROM videos v
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = v.id
+        ORDER BY h.captured_at DESC
+        LIMIT ${TALENT_HISTORY_ROWS_PER_VIDEO}
+      ) c
+      UNION ALL
+      SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
+             false AS in_cap
+      FROM videos v
       CROSS JOIN bound b
+      JOIN video_stats_history h ON h.video_id = v.id AND h.captured_at >= b.since
+      UNION ALL
+      SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count,
+             false AS in_cap
+      FROM videos v
+      CROSS JOIN bound b
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = v.id AND h.captured_at < b.since
+        ORDER BY h.captured_at DESC
+        LIMIT 1
+      ) p
     )
     SELECT
       r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
-      v.started_at, r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO} AS in_cap
-    FROM ranked r
+      v.started_at, bool_or(r.in_cap) AS in_cap
+    FROM picked r
     JOIN videos v ON v.id = r.video_id
-    WHERE r.rn <= ${TALENT_HISTORY_ROWS_PER_VIDEO} OR r.recent OR r.rn_side = 1
+    GROUP BY
+      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
+      v.started_at
     ORDER BY r.video_id, r.captured_at ASC
   `);
 
@@ -685,7 +683,12 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHisto
     if (!row.in_cap) continue;
     let video = replay.get(row.video_id);
     if (!video) {
-      video = { videoId: row.video_id, title: row.title, samples: [] };
+      video = {
+        videoId: row.video_id,
+        title: row.title,
+        samples: [],
+        publishedAt: publishedAt.get(row.video_id) ?? null,
+      };
       replay.set(row.video_id, video);
     }
     video.samples.push(sample);
@@ -694,23 +697,36 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHisto
 }
 
 /**
- * The UTC days (`YYYY-MM-DD`) in the last {@link GROWTH_LOOKBACK_DAYS} days on which the metrics
- * sweep ran (#393): days with at least one `video_stats_history` row for any video. The sweep
- * writes a row only when a count changed, so one talent's rows cannot say whether a quiet day was
- * measured; but a sweep reads the whole catalogue (~90k videos), and some of them change every
- * time it runs, so a day without a single row is a day it did not run (e.g. 2026-10-25 → 11-29,
- * when the scheduled sweep had no runs). It cannot tell a sweep stopped partway from a full one.
+ * The days the metrics sweep measured (#393, #412, #415), from its run log (`_sweep-log.ts`): a
+ * day counts when a run that reached every video finished on it, and for a talent only when that
+ * run also read their videos. One small row.
  *
- * Read once per run. `captured_at` is not indexed on its own, so this scans the table, like the
- * boards' `active` CTEs; the result is at most {@link GROWTH_LOOKBACK_DAYS} short strings.
+ * Before the log starts (runs from before #412 have no record), the days come from the older
+ * evidence: a day with any `channel_stats_history` row in the last {@link GROWTH_LOOKBACK_DAYS}
+ * days. Every run sweeps the channels first and their totals change on every run, so it is the
+ * same "the sweep ran" signal the days with any `video_stats_history` row gave before (#393), and
+ * it cannot tell a run stopped partway from a full one either; but that table holds ~50 rows a
+ * run, so this read stays small, unlike a scan of the video history (no index starts with
+ * `captured_at`). It is skipped once the log covers the whole look-back.
  */
-async function fetchSweepDays(db: Db): Promise<string[]> {
-  const result = await db.execute<{ day: string }>(sql`
+async function fetchSweepDays(db: Db): Promise<SweepDays> {
+  const [logRow] = await db
+    .select({ payload: analyticsSnapshots.payload })
+    .from(analyticsSnapshots)
+    .where(eq(analyticsSnapshots.key, METRICS_SWEEPS_KEY));
+  const runs = parseSweepRuns(logRow?.payload);
+  const since = new Date(Date.now() - GROWTH_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const logged = buildSweepDays(runs, []);
+  if (logged.loggedFrom !== null && logged.loggedFrom <= since) return logged;
+  const legacy = await db.execute<{ day: string }>(sql`
     SELECT DISTINCT to_char(captured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
-    FROM video_stats_history
+    FROM channel_stats_history
     WHERE captured_at >= now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day')
   `);
-  return result.rows.map((row) => row.day);
+  return buildSweepDays(
+    runs,
+    legacy.rows.map((row) => row.day),
+  );
 }
 
 /**
@@ -816,6 +832,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
         startedAt: streams.startedAt,
         tags: streams.tags,
         viewCount: videoStats.viewCount,
+        fetchedAt: videoStats.fetchedAt,
       })
       .from(streams)
       .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
@@ -843,6 +860,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
     startedAt: row.startedAt.toISOString(),
     tags: row.tags,
     viewCount: row.viewCount,
+    fetchedAt: row.fetchedAt === null ? null : row.fetchedAt.toISOString(),
   }));
 }
 
@@ -859,31 +877,64 @@ type RawMusicHistoryRow = {
 };
 
 /**
- * Fetch the music slice's last {@link MUSIC_HISTORY_ROWS_PER_VIDEO} history rows per video within
- * {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per video into {@link GrowthSample} lists for the rising
- * boards ({@link buildMusicRankings} → `buildGrowthSeries`). Same bounded shape as the other windowed
- * boards — a per-video `row_number` cap on the `(video_id, captured_at)` PK index — but scoped to the
- * music slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
+ * Fetch every history row of the music slice within {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per
+ * video into {@link GrowthSample} lists for the rising boards ({@link buildMusicRankings} →
+ * `buildGrowthSeries`). No per-video row cap (#411): a cap could drop the reading that opens a
+ * window, and the series would then carry an older row over it and count too much. The days bound
+ * it instead: a row is written only when a count changed, at most once per sweep, so at two sweeps a
+ * day a video has at most ~70 rows here. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
  * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
  * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
+ *
+ * Each video also gets its last row with a view count from the {@link MUSIC_HISTORY_BASE_DAYS} days
+ * before those (#411, as the talent growth's #393 read), so a video whose count did not change for a
+ * while still starts from a real total. Both ranges count back from `bounds.cutoff`, the sweep's
+ * last measurement, not from now ({@link musicHistoryBounds}), and no row after it is read: a
+ * sweep still running cannot add a day only some songs have. One `LATERAL … LIMIT 1` per music video: a backward range
+ * scan of the `(video_id, captured_at)` PK index between the two bounds, which stops at the first
+ * row with a view count — normally the first row it reads (a hidden view count is rare). At most it
+ * reads that video's rows of those 90 days (~180 at two sweeps a day), and it returns one row.
  */
-async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
+async function fetchMusicHistoryInputs(
+  db: Db,
+  bounds: MusicHistoryBounds,
+): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
     WITH music AS (
       SELECT id FROM streams WHERE tags && ARRAY['cover','original','dance']::text[]
     ),
-    ranked AS (
-      SELECT
-        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+    bound AS (
+      SELECT ${bounds.cutoff}::timestamptz AS cutoff, ${bounds.since}::timestamptz AS since,
+             ${bounds.baseSince}::timestamptz AS base_since
+    ),
+    recent AS (
+      SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
       FROM video_stats_history h
       JOIN music m ON m.id = h.video_id
-      WHERE h.captured_at >= now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day')
+      CROSS JOIN bound b
+      WHERE h.captured_at >= b.since AND h.captured_at <= b.cutoff
+    ),
+    base AS (
+      SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count
+      FROM music m
+      CROSS JOIN bound b
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = m.id
+          AND h.captured_at < b.since
+          AND h.captured_at >= b.base_since
+          AND h.view_count IS NOT NULL
+        ORDER BY h.captured_at DESC
+        LIMIT 1
+      ) p
     )
-    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
-    FROM ranked r
-    WHERE r.rn <= ${MUSIC_HISTORY_ROWS_PER_VIDEO}
-    ORDER BY r.video_id, r.captured_at ASC
+    SELECT video_id, captured_at, view_count, like_count, comment_count FROM (
+      SELECT video_id, captured_at, view_count, like_count, comment_count FROM recent
+      UNION ALL
+      SELECT video_id, captured_at, view_count, like_count, comment_count FROM base
+    ) rows
+    ORDER BY video_id, captured_at ASC
   `);
 
   const byVideo = new Map<string, GrowthSample[]>();
@@ -976,7 +1027,7 @@ async function fetchMusicObservationStart(db: Db): Promise<string | null> {
 
 /**
  * Best-effort cache bust (#114): ping the deployed app's revalidation Route Handler so the
- * dashboard reflects tonight's rollups on the next request rather than waiting out the full
+ * dashboard reflects tonight's rollups from the next visit on rather than waiting out the full
  * `cacheLife('hours')` ISR window. `revalidateTag` is a Next.js server primitive that
  * cannot run from this bare Node script (no request context — see
  * `docs/.../revalidateTag.md`), so we POST to a Bearer-authed route that calls it
@@ -1008,7 +1059,7 @@ async function revalidateAnalyticsCache(): Promise<void> {
       );
       return;
     }
-    console.log(`Cache revalidated (${ANALYTICS_TAG}) — dashboards refresh on the next request.`);
+    console.log(`Cache marked stale (${ANALYTICS_TAG}) — the next visit starts the refresh.`);
   } catch (error) {
     console.warn(
       `! cache revalidation request failed — ${message(error)} (ISR window is the fallback)`,
@@ -1026,8 +1077,6 @@ async function main(): Promise<void> {
   const counts: Counts = {
     talents: 0,
     streamsScanned: 0,
-    talentsWithTerms: 0,
-    termsWritten: 0,
     talentsWithMilestones: 0,
     milestonesWritten: 0,
     devotionWritten: 0,
@@ -1047,9 +1096,8 @@ async function main(): Promise<void> {
   };
 
   try {
-    // Preload the roster: id → Latin language (from branch). Every talent is
-    // rebuilt — including those whose streams all vanished — so stale terms are
-    // cleared rather than left dangling.
+    // Preload the roster. The per-talent stages below visit every roster talent, and
+    // the scan skips streams whose host is not on it.
     const roster = await db
       .select({
         id: talents.id,
@@ -1063,14 +1111,12 @@ async function main(): Promise<void> {
       console.log('No talents in the DB — nothing to refresh.');
       return;
     }
-    const latinLangById = new Map(roster.map((t) => [t.id, latinLangFor(t.generation)]));
+    const rosterIds = new Set(roster.map((t) => t.id));
 
-    // Single scan, three derivations: per-talent term counts (counts only — titles are
-    // never all held in memory) and per-talent milestone state (only the running
-    // best-viewed stream + the major-game stream refs, never the whole stream list),
-    // plus the whole-dataset macro associations (per-tag densities + a 7×24 grid —
-    // both bounded, never the whole stream list).
-    const termsByTalent = new Map<string, Map<string, TermCount>>();
+    // Single scan, several derivations: per-talent milestone state (only the running
+    // best-viewed stream + the major-game stream refs, never the whole stream list) and
+    // devotion state, plus the whole-dataset macro associations (per-tag densities + a
+    // 7×24 grid — both bounded, never the whole stream list).
     const milestonesByTalent = new Map<string, MilestoneAccumulator>();
     const devotionByTalent = new Map<string, DevotionAccumulator>();
     const tagEngagement = createTagEngagementAccumulator();
@@ -1107,15 +1153,7 @@ async function main(): Promise<void> {
         accumulateBranchMatrix(branchMatrix, dashboardStream);
         accumulateAirtime(airtime, dashboardStream);
 
-        const latinLang = latinLangById.get(row.hostId);
-        if (latinLang === undefined) continue; // host not in roster (shouldn't happen via FK)
-
-        let talentCounts = termsByTalent.get(row.hostId);
-        if (!talentCounts) {
-          talentCounts = new Map();
-          termsByTalent.set(row.hostId, talentCounts);
-        }
-        accumulateTerms(talentCounts, row.title, latinLang);
+        if (!rosterIds.has(row.hostId)) continue; // host not in roster (shouldn't happen via FK)
 
         let milestoneAcc = milestonesByTalent.get(row.hostId);
         if (!milestoneAcc) {
@@ -1158,36 +1196,7 @@ async function main(): Promise<void> {
       }
     });
 
-    console.log(
-      `Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s); ` +
-        `rebuilding talent_terms (top-${TOP_N} per talent)…`,
-    );
-
-    // Rebuild each talent's terms in its own transaction (delete-then-insert). Per
-    // talent so one bad row never abandons the whole sweep; idempotent on re-run.
-    for (const talentId of latinLangById.keys()) {
-      const talentCounts = termsByTalent.get(talentId);
-      const rows = (talentCounts ? topTerms(talentCounts, TOP_N) : []).map((t) => ({
-        talentId,
-        term: t.term,
-        lang: t.lang,
-        count: t.count,
-      }));
-
-      try {
-        await db.transaction(async (tx) => {
-          await tx.delete(talentTerms).where(eq(talentTerms.talentId, talentId));
-          if (rows.length > 0) await tx.insert(talentTerms).values(rows);
-        });
-        if (rows.length > 0) {
-          counts.talentsWithTerms += 1;
-          counts.termsWritten += rows.length;
-        }
-      } catch (error) {
-        counts.dbFailed += 1;
-        console.warn(`! rebuild failed for talent ${talentId} — ${message(error)}`);
-      }
-    }
+    console.log(`Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s).`);
 
     console.log('Refreshing talent_milestones (most-viewed + Nth-game per talent)…');
 
@@ -1282,10 +1291,15 @@ async function main(): Promise<void> {
     // The growth series also gets (#393): each video's publish time, so a video read for the first
     // time partway through (late ingest, catch-up, the per-video row cap) adds no jump while a new
     // video still counts from zero; the days the sweep ran, so a quiet but measured day is a
-    // reading rather than a gap; and when the talent's videos were last measured.
-    const sweepDays = await fetchSweepDays(db);
+    // reading rather than a gap; and when the talent's videos were last measured. The days are
+    // the talent's own (#415): a finished sweep that could not read their videos is no day for
+    // them. From the day the sweep log starts, a day with readings but no such sweep (one that
+    // stopped partway, #412) is no point either.
+    const sweep = await fetchSweepDays(db);
+    // Not per talent: the music boards and the song gains (#411, #432).
+    const sweepDays = sweep.siteDays;
     const measuredAtByTalent = await fetchMeasuredAtByTalent(db);
-    for (const talentId of latinLangById.keys()) {
+    for (const talentId of rosterIds) {
       try {
         const history = await fetchTalentHistory(db, talentId);
 
@@ -1303,7 +1317,8 @@ async function main(): Promise<void> {
 
         const series = buildGrowthSeries(history.growth, {
           publishedAt: history.publishedAt,
-          sweepDays,
+          sweepDays: sweep.daysFor(talentId),
+          sweepDaysOnlyFrom: sweep.loggedFrom,
           measuredAt: measuredAtByTalent.get(talentId) ?? null,
         });
         // Written with fewer than two points too, when their videos were measured: the page
@@ -1406,7 +1421,7 @@ async function main(): Promise<void> {
 
     // 「この7日」 per music video (#432): the latest reading against the newest history row from
     // before the 7 days, kept only when that row is a real record of the day (`_song-gains.ts`,
-    // with the same sweep days as the growth rollup). A wholesale DELETE+INSERT in one transaction,
+    // with the site-wide sweep days: complete runs, not per talent). A wholesale DELETE+INSERT in one transaction,
     // like `music_songs`: a video that lost its gain must not keep last night's. Derived only from
     // `video_stats` + `video_stats_history` — zero YouTube API.
     try {
@@ -1440,15 +1455,30 @@ async function main(): Promise<void> {
     // (carry-forward endpoints, reusing the desktop growth geometry) plus the newest arrivals, with
     // the observation-start metadata for the "since tracking began" note. Its own scoped history
     // slice — the per-song reads, not the keyset scan — mirrored on the windowed boards above.
+    // The talent growth's corrections (#411, #412): each version's publish time (on the song's
+    // refs) and the site-wide days a complete run finished on (not a talent's own), up to when it last measured the music slice — the
+    // boards' "today", the same for every song. That measurement is read once, before the
+    // history, and is the history's cutoff too: a sweep running meanwhile can't add a day.
+    let musicMeasuredAt: string | null = null;
+    for (const video of musicVideos) {
+      if (video.fetchedAt && (musicMeasuredAt === null || video.fetchedAt > musicMeasuredAt)) {
+        musicMeasuredAt = video.fetchedAt;
+      }
+    }
+    const musicNowIso = new Date().toISOString();
     const [musicSamplesByVideo, musicObservationStart] = await Promise.all([
-      fetchMusicHistoryInputs(db),
+      fetchMusicHistoryInputs(db, musicHistoryBounds(musicMeasuredAt, musicNowIso)),
       fetchMusicObservationStart(db),
     ]);
     const musicRankings = buildMusicRankings({
       songs,
       samplesByVideo: musicSamplesByVideo,
       observationStart: musicObservationStart,
-      nowIso: new Date().toISOString(),
+      nowIso: musicNowIso,
+      sweepDays,
+      measuredAt: musicMeasuredAt,
+      // From the run log's first day, only complete runs' days are points (#412).
+      sweepDaysOnlyFrom: sweep.loggedFrom,
     });
     counts.musicRising7d = musicRankings.rising7d.length;
     counts.musicRising30d = musicRankings.rising30d.length;
@@ -1512,13 +1542,12 @@ async function main(): Promise<void> {
   }
 
   // After every UPSERT has landed, ask the deployed app to bust the analytics cache so the
-  // dashboards reflect tonight's rollups on the next request (#114). Best-effort: it never
+  // dashboards reflect tonight's rollups from the next visit on (#114). Best-effort: it never
   // throws, so it cannot fail a job whose writes already succeeded.
   await revalidateAnalyticsCache();
 
   console.log(
     `\nDone. talents=${counts.talents} streamsScanned=${counts.streamsScanned} ` +
-      `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
       `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
       `replayWritten=${counts.replayWritten} growthWritten=${counts.growthWritten} ` +

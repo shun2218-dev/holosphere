@@ -3,7 +3,7 @@
  *
  * Extracted as pure functions — no database, no I/O — so the threshold selection,
  * deterministic tie-breaks, and null-safe view handling are unit-tested in isolation
- * (see `_milestones.test.ts`), exactly like `_terms.ts` / `_metrics-delta.ts`. The
+ * (see `_milestones.test.ts`), exactly like `_metrics-delta.ts`. The
  * nightly analytics job (`refresh-analytics.ts`) feeds each talent's hosted streams
  * through {@link accumulateMilestoneStream} during its single keyset scan, then calls
  * {@link finalizeMilestones} once per talent to produce the rows it UPSERTs.
@@ -22,6 +22,7 @@
  */
 
 import { MAJOR_GAME_TAGS } from '@/domain/tag/game-tags';
+import { canonicalizeTag } from '@/ingestion/tags';
 
 /** `talent_milestones.kind` for the most-viewed-stream personal best. */
 export const MOST_VIEWED_STREAM = 'most_viewed_stream';
@@ -84,9 +85,13 @@ export function createAccumulator(): MilestoneAccumulator {
   return { gameStreams: new Map() };
 }
 
-/** NFKC-normalize a tag for allowlist comparison (matches how the set is stored). */
+/**
+ * Normalize a tag for allowlist comparison (matches how the set is stored): NFKC plus the
+ * curated synonym seed, so a row written before an alias existed (`マイクラ`) still counts
+ * toward its game (`Minecraft`) without rewriting the database (#383).
+ */
 export function normalizeTag(tag: string): string {
-  return tag.normalize('NFKC');
+  return canonicalizeTag(tag);
 }
 
 /** The largest threshold ≤ `count`, or `null` if `count` is below the smallest. */

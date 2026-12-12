@@ -11,6 +11,8 @@
       "src/**",
       "e2e/**",
       "scripts/patch-next-chunk-size*",
+      "scripts/release/**",
+      "scripts/ai/*.test.ts",
       ".storybook/**",
       "*.ts",
       "*.mts",

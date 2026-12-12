@@ -13,8 +13,8 @@
  *     gate skips anything the copy already landed.
  *
  * Tables are copied in FK order (talents → streams → video_stats_history →
- * talent_terms → talent_milestones → stream_participants → tag_aliases →
- * ingestion_failures → analytics_snapshots). Participants and video_stats_history
+ * talent_milestones → stream_participants → tag_aliases → ingestion_failures →
+ * analytics_snapshots). Participants and video_stats_history
  * use ON CONFLICT DO NOTHING (composite PKs whose rows are immutable once written;
  * existing rows are kept); everything else DO UPDATE. Nothing is ever deleted from
  * the target — this is an additive UPSERT, so only the INSERT order matters (parents
@@ -51,11 +51,11 @@ import {
   tagAliases,
   talentMilestones,
   talents,
-  talentTerms,
   videoStatsHistory,
 } from '@/db/schema';
 
 import { describe, urlFromEnvFile } from './_db-env';
+import { METRICS_SWEEPS_KEY } from './_sweep-log';
 
 const HELP = `Copy the local database's ingested data into production (UPSERT, re-runnable).
 
@@ -170,9 +170,8 @@ async function main(): Promise<void> {
       aliasRows,
       failureRows,
       historyRowsAll,
-      termRows,
       milestoneRowsAll,
-      snapshotRows,
+      snapshotRowsAll,
     ] = await Promise.all([
       source.select().from(talents),
       source.select().from(streams),
@@ -180,7 +179,6 @@ async function main(): Promise<void> {
       source.select().from(tagAliases),
       source.select().from(ingestionFailures),
       source.select().from(videoStatsHistory),
-      source.select().from(talentTerms),
       source.select().from(talentMilestones),
       source.select().from(analyticsSnapshots),
     ]);
@@ -198,9 +196,12 @@ async function main(): Promise<void> {
     // FK-child tables keyed on a stream id: a row pointing at a stream we are NOT
     // copying (an excluded fixture stream) would violate the FK on INSERT. Drop such
     // history rows; for milestones keep the celebration but null its (nullable,
-    // ON DELETE SET NULL) stream link. talent_terms/analytics_snapshots need no such
-    // filter — they key only on talents (all copied) or on nothing.
+    // ON DELETE SET NULL) stream link. analytics_snapshots needs no such filter — it
+    // keys on nothing.
     const historyRows = historyRowsAll.filter((row) => copiedStreamIds.has(row.videoId));
+    // The metrics sweep's run log (#412) records the runs against *this* database. The local
+    // one would overwrite production's record of which days its sweep measured.
+    const snapshotRows = snapshotRowsAll.filter((row) => row.key !== METRICS_SWEEPS_KEY);
     const milestoneRows = milestoneRowsAll.map((row) =>
       row.streamId !== null && !copiedStreamIds.has(row.streamId)
         ? { ...row, streamId: null }
@@ -216,7 +217,7 @@ async function main(): Promise<void> {
         `${failureRows.length} ingestion failures,\n` +
         `      ${historyRows.length} video_stats_history` +
         `${excludedHistory > 0 ? ` (${excludedHistory} excluded)` : ''}, ` +
-        `${termRows.length} talent_terms, ${milestoneRows.length} talent_milestones, ` +
+        `${milestoneRows.length} talent_milestones, ` +
         `${snapshotRows.length} analytics_snapshots.`,
     );
 
@@ -285,19 +286,6 @@ async function main(): Promise<void> {
       // Append-only time-series: a given (video_id, captured_at) snapshot is
       // immutable, so keep whatever the target already has and only add what is missing.
       await target.insert(videoStatsHistory).values(batch).onConflictDoNothing();
-    });
-
-    await copyBatched('talent_terms', termRows, async (batch) => {
-      await target
-        .insert(talentTerms)
-        .values(batch)
-        .onConflictDoUpdate({
-          target: [talentTerms.talentId, talentTerms.term],
-          set: {
-            lang: excluded(talentTerms.lang),
-            count: excluded(talentTerms.count),
-          },
-        });
     });
 
     await copyBatched('talent_milestones', milestoneRows, async (batch) => {
@@ -372,7 +360,6 @@ async function main(): Promise<void> {
       ['talents', talents],
       ['streams', streams],
       ['video_stats_history', videoStatsHistory],
-      ['talent_terms', talentTerms],
       ['talent_milestones', talentMilestones],
       ['stream_participants', streamParticipants],
       ['tag_aliases', tagAliases],

@@ -29,13 +29,13 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | Layer | Location | Responsibility |
 | --- | --- | --- |
 | **Pure domain** | `src/domain/*` | Framework-free derivations (such as graph, timeline, talent profile and theme, song grouping and search). No I/O. |
-| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema. Core: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. Metrics: `video_stats`, `video_stats_history`, `channel_stats_history`. Built by the nightly job: `talent_terms`, `talent_milestones`, `talent_devotion`, `talent_replay`, `talent_growth`, `music_songs`, `analytics_snapshots`. |
+| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema. Core: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. Metrics: `video_stats`, `video_stats_history`, `channel_stats_history`. Built by the nightly job: `talent_milestones`, `talent_devotion`, `talent_replay`, `talent_growth`, `music_songs`, `analytics_snapshots`. `talent_terms` is no longer written or read (#394) and stays only until a later release drops it. |
 | **Cached read layer** | `src/db/queries.ts` | The `use cache` reads: the roster, all streams, the music catalog, per-talent reads and nightly rollups. `getDataset()` just combines `getTalents()` and `getStreams()`. |
 | **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
-| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead; the other three jobs are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead, and incremental ingest has run there every 2 hours since 2026-12-04; catch-up and normalize tags are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
 Key configuration facts:
 
@@ -58,7 +58,7 @@ Key configuration facts:
   `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
   `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
-  "Updating talents in the database" in the [README](../README.md).
+  "データベースのタレントを更新する" in the [README](../README.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 
@@ -83,14 +83,14 @@ GET /en/talents/pekora
           │    getTalentMusic(id)             the songs and pictures to show
           │    getTalentRecentStreams(id)     a picture for someone without music
           └─ further down, each in its own <Suspense>:
-               recent videos, replay, milestones, terms, growth, devotion, most-loved video
+               recent videos, replay, milestones, growth, devotion, most-loved video
 ```
 
 Every read above is a `use cache` read in `src/db/queries.ts` (`cacheLife('hours')`), and all
 but the roster are per talent. `getTalentPageData()`, `getTalentMusic()` and
 `getTalentRecentStreams()` read `streams`, so ingestion's `STREAMS_TAG` covers them.
 `getTalentMusic()` returns only that talent's songs, but the database may check every music
-video to find them. Replay, milestones, terms, growth and devotion each read a nightly
+video to find them. Replay, milestones, growth and devotion each read a nightly
 table. `getTalentPageData()` caches finished results, not stream rows. It reads the streams
 the talent hosted, then only the other streams they took part in, so it never reads a stream
 twice. It leaves out titles and descriptions, which nothing it builds uses (#289).
@@ -313,27 +313,78 @@ also gives `buildGrowthSeries` three more inputs:
   publish day, because all of those views came after it went up. If that video was read
   late (ingest was off when it went up), its views up to the first reading all land on
   the publish day's week: the total is right, the week is approximate.
-- **The days the sweep ran**: UTC days with any `video_stats_history` row in the last 120
-  days, roster-wide. A full sweep reads ~90k videos and some always change, so a day with
-  no row at all is a day it did not run. Each such day from the talent's first reading on
-  is a point, so a quiet talent measured daily is not 記録なし; a day the sweep did not run
-  (2026-10-25 → 11-29) still has no point and stays 記録なし. A sweep that stopped partway
-  still counts as a run. No day after the talent's `measuredAt` day is added, so a sweep
+- **The days the sweep measured this talent** (#412, #415). At the end of every run,
+  `refresh-metrics.ts` records it in a run log: one `analytics_snapshots` row,
+  `metrics_sweeps` (`src/scripts/_sweep-log.ts`; no new table, no migration; no page reads
+  it, and `copy-local-to-prod.ts` does not copy it). Each run has its start and finish
+  time, whether it was **complete** (it tried every video: no quota/rate stop, no
+  `MAX_BATCHES` cap) and the talents it did **not measure**: a batch with one of their
+  videos failed (API or database), or none of their videos came back (all private or
+  removed). A run counts for the UTC day it finished on. A day is a sweep day for a talent
+  when a complete run that measured them finished on it. Each such day from the talent's
+  first reading on is a point, so a quiet talent measured daily is not 記録なし; a day the
+  sweep did not run (2026-10-25 → 11-29) still has no point and stays 記録なし. From the
+  first day of the log on, a day with readings but no such run is **no point either**
+  (`sweepDaysOnlyFrom`): its readings count on the next measured day, so a sweep that
+  stopped partway does not carry the videos it did not read as unchanged (#412), and a
+  week in which the talent's only video was private is 記録なし, not 0 (#415). Before the
+  log starts, a day with any `channel_stats_history` row counts, for everyone: every run
+  sweeps the channels first and their totals always change, so it is the same "it ran"
+  evidence the days with any `video_stats_history` row gave before (#393), from a table
+  of ~50 rows a run instead of a scan of the video history. That read stops once the log
+  covers the 120 days. No day after the talent's `measuredAt` day is added, so a sweep
   still running when the job reads does not add a flat point for videos it has not read.
+  The music boards and the song gains (not per talent) use the days with a complete run.
 - **When their videos were last measured**: `max(video_stats.fetched_at)` over their videos,
   stored as `measuredAt`. The page's 「再生数は…に更新」 uses it, falling back to the latest
   change (`latestCapturedAt`) for rows written before #393. A talent whose videos were
   measured but who has fewer than two points still gets a row, with this date and no gain.
 
-The music boards call the same builder without these inputs and are unchanged.
+The music rising boards (`music_rankings`, 7 and 30 days) pass the same three inputs
+(#411): each version's publish time (`streams.started_at`), the sweep days, and one
+board-wide `measuredAt` (the latest `video_stats.fetched_at` over the music slice). So every
+song's windows end on the same last sweep day, the board's "today": a song the sweep stopped
+reading gains 0 there rather than showing the weeks it was last read. Their history read
+keeps every row of the 35-day scan (no per-video cap, which could drop the reading that
+opens a window), plus each music video's last row with a view count from the 90 days before
+it (a `LATERAL … LIMIT 1` range scan of the PK index), so a video whose count did not change
+for a while starts from a real total. Both ranges count back from that `measuredAt`, not
+from the job's clock, so a sweep that has been off for days does not move the scan past
+the opening of the 30-day window; and no row after it is read, so a sweep running while
+the job reads cannot give some songs a later day than others (its day is also added to the
+sweep days, so every song's windows end on it). Before #411, a version first seen inside
+the scan added its whole count to the song's gain on that day.
+
+The sweep days here are not per talent: the days a complete run finished on (and, before
+the run log starts, the days with any `channel_stats_history` row). From the log's first
+day the boards also pass `sweepDaysOnlyFrom` (#412): a day with only a stopped run is no
+point for any song, whether or not its versions have rows that day, and the day of
+`measuredAt` is added only when a complete run finished on it, so with a stopped last run
+every song's windows end on the last complete run's day. A version published inside a
+window counts every view it has when the song has an older version (whose readings give
+the series a day before it went up); a song's only version has no such day, so its gain
+runs from its first reading, not from zero.
 
 Known limits, not fixed by #393:
 
-- **A sweep that stopped partway looks like a full one.** Any history row makes the day a
-  sweep day for everyone. A failed AWS run fails the job and sends an alert; telling the two
-  apart in the data needs a "sweep finished" marker, which is a separate issue.
+- **Before the run log starts** (runs from before #412), a sweep that stopped partway still
+  looks like a full one, and a day is a sweep day for every talent. This ages out of the
+  120 days.
+- **A talent with some videos unread** by a run is measured only when every batch holding
+  their videos was answered; a video that the API leaves out (private, removed) does not
+  count against them, so one of several videos made private for a week is still carried
+  as unchanged.
+- **A day with a complete run and a later partial one** is a measured day, and its point
+  takes each video's latest reading of the day, some from the partial run. The readings
+  are real; the rest of that run's gain shows on the next day.
+- **The music boards and the song gains** use the days with a complete run, not per talent,
+  so a complete run with a few failed batches still counts there.
 - **A video published on a day the sweep did not run** has no point on its publish day, so
   its first count lands on the next measured day, which can be in the next week.
+- **How the per-talent read stays bounded** (#415): three range scans of the
+  `(video_id, captured_at)` PK per video — the newest 200 rows (`LIMIT`), the rows of the
+  last 120 days, and the last row before them — instead of two window functions over every
+  row of the talent's videos. A video's older rows are never read.
 - **Before the last 120 days** only the 200-row cap applies. If the sweep has not run for
   more than about 30 days, the 90-day window reaches back past that and a busy video's
   oldest in-window readings can again be cut.
@@ -464,14 +515,17 @@ Two more facts that make this clean:
 > `src/scripts/refresh-metrics.ts`). It also records channel totals, and visits the videos
 > that have gone longest without an update first. Growth over time is in separate tables,
 > `video_stats_history` and `channel_stats_history`, which get a row the first time a
-> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. The script estimates about 90k
-> videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
-> below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
+> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. Each run reads every
+> video in `streams` (no filter) in batches of 50, at 1 unit per batch, plus 1 unit per
+> 50 registered channels. Every run measured from 2026-11-29 to 2026-12-02 used **1,939
+> units**: 1,937 for 96,830 videos (96,830 ÷ 50, rounded up) and 2 for the channels. Its
+> two runs a day use about **3,878** of the 10,000. The cost grows with the number of
+> videos, so the 10k-video example below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
 >
 > **Where it runs (#322).** Metrics and analytics run on AWS (EventBridge Scheduler → one
 > CodeBuild project per job): metrics since 2026-12-02 01:23 JST and analytics since
-> 13:24 JST that day. All five GitHub workflows are disabled, and the other three jobs'
-> AWS schedules are off. Its two stacks were created on 2026-12-01 (#322 has the current
+> 13:24 JST that day; incremental ingest since 2026-12-04 (every 2 hours). All five GitHub
+> workflows are disabled, and catch-up's and normalize tags' AWS schedules are off. Its two stacks were created on 2026-12-01 (#322 has the current
 > state). AWS takes over one job at a time. Metrics and analytics are approved for it, and so is
 > incremental ingest once the fixes for #308 and #323 are live and the Gemini model change
 > (#349) is done. Its schedule also waits for the fixes for #325 and #355. Once `main` has

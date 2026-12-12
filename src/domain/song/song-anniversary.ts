@@ -9,8 +9,8 @@
  *
  *   - **Post anniversary.** Lights on the exact calendar day a video turns N
  *     years old (N ≥ 1) — the day before and the day after stay dark. The
- *     comparison is in **UTC**, matching how the lineage's year dividers read
- *     `startedAt` (`song-lineage.ts` `yearOf`). A Feb-29 upload therefore only
+ *     comparison is by the **Japan** calendar, matching the date the card
+ *     shows (`formatMusicDate`, #309). A Feb-29 upload therefore only
  *     celebrates on leap years; that is deliberate and pinned by tests rather
  *     than silently shifted to Feb-28/Mar-1.
  *   - **View milestone.** The single **highest** round view threshold a video
@@ -19,6 +19,7 @@
  *     count is never treated as zero (hard gate G8).
  */
 
+import { japanCalendar } from '../japan-year';
 import type { MusicVideo } from '../video/music';
 
 /**
@@ -36,8 +37,8 @@ export type AnniversaryBadge =
   | { kind: 'anniversary'; years: number }
   | { kind: 'view_milestone'; threshold: number };
 
-/** `MM-DD` in UTC — the calendar-day key an anniversary matches on. */
-const utcMonthDay = (date: Date): string => {
+/** `MM-DD` of a Japan calendar date (`japanCalendar`) — the day an anniversary matches on. */
+const monthDay = (date: Date): string => {
   const month = `${date.getUTCMonth() + 1}`.padStart(2, '0');
   const day = `${date.getUTCDate()}`.padStart(2, '0');
   return `${month}-${day}`;
@@ -45,16 +46,17 @@ const utcMonthDay = (date: Date): string => {
 
 /**
  * The post-anniversary badge for `startedAt` relative to `now`, or `null`. The
- * badge lights only on the exact UTC calendar day the video turns N ≥ 1 years
+ * badge lights only on the exact day, in Japan, the video turns N ≥ 1 years
  * old.
  */
 export function anniversaryBadgeOf(startedAt: string, now: Date): AnniversaryBadge | null {
-  const started = new Date(startedAt);
+  const started = japanCalendar(Date.parse(startedAt));
   if (Number.isNaN(started.getTime())) return null;
+  const today = japanCalendar(now.getTime());
 
-  const years = now.getUTCFullYear() - started.getUTCFullYear();
+  const years = today.getUTCFullYear() - started.getUTCFullYear();
   if (years < 1) return null;
-  if (utcMonthDay(started) !== utcMonthDay(now)) return null;
+  if (monthDay(started) !== monthDay(today)) return null;
   return { kind: 'anniversary', years };
 }
 

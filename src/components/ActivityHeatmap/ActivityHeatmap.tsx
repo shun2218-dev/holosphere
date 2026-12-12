@@ -86,7 +86,9 @@ export function exampleHour(
 
 /**
  * The PC axis as before #431: on `/ja`, and on `/en` for a viewer on Japan's clock or
- * without JavaScript. A viewer with another clock gets every 3 hours under its column.
+ * without JavaScript. Each label sits at the left edge of its hour's column, in the
+ * same 24-column grid as the squares (#450). A viewer with another clock gets every 3
+ * hours under its column.
  */
 const PC_TICKS_JAPAN = [0, 6, 12, 18, 23];
 /**
@@ -177,7 +179,7 @@ export function ActivityHeatmap({
   const hourLabel = (hour: number) => fillTemplate(labels.hour, { hour });
   const dayLong = (weekday: number) => labels.weekdaysLong[weekday];
   const readout = (cell: HeatmapCell) =>
-    fillTemplate(labels.readout, {
+    fillTemplate(cell.streamCount === 1 ? labels.readoutOne : labels.readout, {
       day: dayLong(cell.weekday),
       hour: hourLabel(cell.hour),
       count: number.format(cell.streamCount),
@@ -435,7 +437,9 @@ export function ActivityHeatmap({
               >
                 <VisuallyHidden>{labels.totalPrefix}</VisuallyHidden>
                 {number.format(summary.weekdayTotals[weekday])}
-                <span className="text-muted text-xs">{labels.countUnit}</span>
+                <span className="text-muted text-xs">
+                  {summary.weekdayTotals[weekday] === 1 ? labels.countUnitOne : labels.countUnit}
+                </span>
               </span>
             </div>
           ))}
@@ -445,11 +449,17 @@ export function ActivityHeatmap({
         <div
           aria-hidden="true"
           className={cn('mt-1 grid gap-3', PC_COLUMNS[locale], reserve && forJapan)}
+          data-testid="heatmap-axis-pc"
         >
           <span />
-          <span className="flex justify-between text-muted text-xs">
+          <span
+            className="grid grid-cols-24 gap-[3px] text-muted text-xs"
+            data-testid="heatmap-axis-pc-hours"
+          >
             {PC_TICKS_JAPAN.map((hour) => (
-              <span key={hour}>{fillTemplate(labels.hourTick, { hour })}</span>
+              <span key={hour} style={{ gridColumnStart: hour + 1 }} className="whitespace-nowrap">
+                {fillTemplate(labels.hourTick, { hour })}
+              </span>
             ))}
           </span>
           <span />

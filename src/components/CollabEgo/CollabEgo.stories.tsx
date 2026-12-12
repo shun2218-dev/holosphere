@@ -46,6 +46,28 @@ const labelsClear = async (canvasElement: HTMLElement) => {
   }
 };
 
+/**
+ * On the narrowest phone, no partner's name box touches any アバター — its own,
+ * a neighbour's or the one in the middle — nor another name (#422).
+ */
+const namesClearOfAvatars = async (canvasElement: HTMLElement) => {
+  await expect(window.innerWidth).toBe(320);
+  const canvas = within(canvasElement);
+  const avatars = [
+    canvas.getByTestId('collab-ego-centre'),
+    ...canvasElement.querySelectorAll('[data-testid^="collab-ego-partner-"]'),
+  ].map((avatar) => avatar.getBoundingClientRect());
+  const names = [...canvasElement.querySelectorAll('[data-label-side]')].map((label) =>
+    label.getBoundingClientRect(),
+  );
+  await expect(names.length).toBe(avatars.length - 1);
+  for (const [index, name] of names.entries()) {
+    await expect(name.width).toBeGreaterThan(0);
+    for (const avatar of avatars) await expect(overlaps(name, avatar)).toBe(false);
+    for (const other of names.slice(index + 1)) await expect(overlaps(name, other)).toBe(false);
+  }
+};
+
 /** No part of the page is wider than the screen. */
 const fitsTheScreen = async () => {
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
@@ -173,6 +195,7 @@ export const Phone: Story = {
     await expect(rows.getByTestId('collab-ego-row-noel')).toBeVisible();
     await expect(rows.getByTestId('collab-ego-row-watame')).not.toBeVisible();
     await labelsClear(canvasElement);
+    await namesClearOfAvatars(canvasElement);
     await userEvent.click(canvas.getByText('8人すべて'));
     const more = within(canvas.getByTestId('collab-ego-more'));
     await expect(more.getByTestId('collab-ego-more-row-watame')).toBeVisible();
@@ -230,6 +253,10 @@ export const LongNames: Story = {
 export const LongNamesPhone: Story = {
   ...LongNames,
   globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await namesClearOfAvatars(canvasElement);
+    await fitsTheScreen();
+  },
 };
 
 /** Ten at most: rings at 10 and 5, never four or five crowded rings. */
@@ -275,7 +302,8 @@ export const MaxHundred: Story = {
 
 /**
  * Eight near-equal counts on the narrowest phone: all eight sit on one ring, so the
- * names in the upper half go above their avatars, clear of the one in the middle.
+ * names in the upper half go above their avatars, clear of the one in the middle,
+ * and a name that would reach over the next アバター slides sideways (#422).
  */
 export const NearlyEqualPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
@@ -291,6 +319,36 @@ export const NearlyEqualPhone: Story = {
   ]),
   play: async ({ canvasElement }) => {
     await labelsClear(canvasElement);
+    await namesClearOfAvatars(canvasElement);
+    // Only the names that would touch a neighbour move.
+    const moved = [...canvasElement.querySelectorAll('[data-label-shift]')].filter(
+      (label) => label.getAttribute('data-label-shift') !== '0',
+    );
+    await expect(moved.length).toBeGreaterThan(0);
+    await expect(moved.length).toBeLessThan(8);
+    await fitsTheScreen();
+  },
+};
+
+/**
+ * The most crowded the map gets: eight near-equal counts, all with long names, on the
+ * narrowest phone. Every name still clears every アバター and every other name.
+ */
+export const CrowdedLongNamesPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: egoFixture(TALENTS, 'laplus', [
+    ['aki-rosenthal', 300],
+    ['hakos-baelz', 299],
+    ['ceres-fauna', 298],
+    ['ouro-kronii', 297],
+    ['sakamata-chloe', 296],
+    ['hakui-koyori', 295],
+    ['kazama-iroha', 294],
+    ['takane-lui', 293],
+  ]),
+  play: async ({ canvasElement }) => {
+    await labelsClear(canvasElement);
+    await namesClearOfAvatars(canvasElement);
     await fitsTheScreen();
   },
 };
@@ -349,6 +407,51 @@ export const EnglishPhone: Story = {
     await expect(canvas.getByTestId('collab-ego-note').textContent).toMatch(
       /collabs\. See everyone$/,
     );
+    await namesClearOfAvatars(canvasElement);
+    await fitsTheScreen();
+  },
+};
+
+const NEARLY_EQUAL_EN = egoFixture(
+  TALENTS,
+  'hoshimachi-suisei',
+  [
+    ['miko', 300],
+    ['fubuki', 299],
+    ['towa', 298],
+    ['noel', 297],
+    ['oozora-subaru', 296],
+    ['omaru-polka', 295],
+    ['watame', 294],
+    ['nekomata-okayu', 293],
+  ],
+  'en',
+);
+
+/**
+ * Names in capitals are wider than the same letters in lower case ("FUWAMOCO"): eight
+ * near-equal counts, every name a short word in capitals, on the narrowest phone in
+ * English. Every
+ * name still clears every アバター and every other name (#422).
+ */
+export const UppercaseNamesPhone: Story = {
+  args: {
+    ...NEARLY_EQUAL_EN,
+    map: {
+      ...NEARLY_EQUAL_EN.map,
+      // Short enough not to be cut at 6em: "SAKURA", "SHIRAKAMI", "TOKOYAMI", …
+      partners: NEARLY_EQUAL_EN.map.partners.map((p) => ({
+        ...p,
+        name: p.name.split(' ')[0].toUpperCase(),
+      })),
+    },
+    labels: en.collabView.ego,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await labelsClear(canvasElement);
+    await namesClearOfAvatars(canvasElement);
     await fitsTheScreen();
   },
 };

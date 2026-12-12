@@ -62,9 +62,21 @@ export const Populated: Story = {
   },
 };
 
+/** A fourth song with its own pictures, for the narrowest stage. */
+const FOURTH: SongStageItem = {
+  songKey: 'fourth',
+  title: '4曲目',
+  href: '/ja/music/songs/d',
+  meta: '12本、9人',
+  art: [
+    { videoId: 'lGQDHKzLznE', vertical: false },
+    { videoId: '2Z6f4XNNOls', vertical: false },
+  ],
+};
+
 /** The narrowest window with strips. The open song still shows all its pictures. */
 export const NarrowestStage: Story = {
-  args: { songs: [...SONGS, { ...SONGS[0], songKey: 'fourth', title: '4曲目' }] },
+  args: { songs: [...SONGS, FOURTH] },
   parameters: {
     viewport: {
       options: { stage: { name: 'Stage', styles: { width: '1024px', height: '800px' } } },
@@ -82,6 +94,34 @@ export const Tablet: Story = {
     },
   },
   globals: { viewport: { value: 'tablet', isRotated: false } },
+};
+
+/**
+ * A medley tagged with two songs can be the first picture of both (#374). Each
+ * song still fades the background to its own place in the list.
+ */
+export const SharedFirstPicture: Story = {
+  args: {
+    songs: [
+      SONGS[0],
+      {
+        songKey: 'medley',
+        title: '同じメドレーから始まる曲',
+        href: '/ja/music/songs/e',
+        meta: '8本、5人',
+        art: [SONGS[0].art[0], { videoId: 'lGQDHKzLznE', vertical: false }],
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const items = within(canvasElement).getAllByRole('listitem');
+    within(items[1]).getByRole('link').focus();
+    await waitFor(() => expect(items[1]).toHaveAttribute('data-open', 'true'));
+    const layers = Array.from(within(canvasElement).getByTestId('backdrop').children);
+    await expect(layers).toHaveLength(2);
+    await expect(layers[0]).toHaveClass('opacity-0');
+    await expect(layers[1]).not.toHaveClass('opacity-0');
+  },
 };
 
 /** One song, one landscape picture. */

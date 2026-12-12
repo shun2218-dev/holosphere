@@ -1,3 +1,5 @@
+import { normalizeTagKey, synonymKeysOf } from '@/ingestion/tags';
+
 import type { Stream, Talent } from '../types';
 import { isShorts } from '../video/music';
 
@@ -75,10 +77,13 @@ export function buildTagView(
 ): TagView {
   const limit = options.limit ?? DEFAULT_LIMIT;
   const wanted = normalizeTagName(tag);
+  // Other spellings of the same tag (#383): `/tags/Tetris 99` also lists videos stored as
+  // `テトリス99` before the alias existed. Empty for a tag with no synonyms.
+  const synonymKeys = synonymKeysOf(tag);
+  const matches = (t: string): boolean =>
+    normalizeTagName(t) === wanted || (synonymKeys.size > 0 && synonymKeys.has(normalizeTagKey(t)));
 
-  const matching = streams.filter((stream) =>
-    stream.tags.some((t) => normalizeTagName(t) === wanted),
-  );
+  const matching = streams.filter((stream) => stream.tags.some(matches));
 
   const countByTalent = new Map<string, number>();
   for (const stream of matching) {

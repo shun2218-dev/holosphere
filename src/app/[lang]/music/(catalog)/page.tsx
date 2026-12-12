@@ -14,10 +14,10 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { collectSongHub } from '@/domain/song/song-hub';
-import { pioneerOf } from '@/domain/song/song-lineage';
+import { collectSongHub, firstPostOf, hubVideos } from '@/domain/song/song-hub';
 import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { pickSongArt } from '@/domain/song/song-stage';
@@ -46,6 +46,7 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -80,13 +81,14 @@ const SONG_MATCHES = 6;
 const SONG_MATCH_ART = 5;
 const TALENT_MATCHES = 8;
 
-const formatCompact = (value: number, locale: Locale): string =>
-  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
-
+/** The day in Japan, like the cards (#309). */
 const formatMusicDay = (iso: string, locale: Locale): string =>
-  new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(
-    new Date(iso),
-  );
+  new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: JAPAN_TIME_ZONE,
+  }).format(new Date(iso));
 
 /**
  * `/music` — the catalog page (epic #153, issue #155). The URL is the single
@@ -203,9 +205,9 @@ async function MusicCatalog({
   });
   const [topMatch, ...otherMatches] = songMatches;
   let songMatch: SongMatchData | null = null;
-  const songVideos = topMatch ? [...topMatch.hub.originals, ...topMatch.hub.covers] : [];
-  // The same choice as the song page, also when videos share a time.
-  const firstVideo = pioneerOf(songVideos);
+  const songVideos = topMatch ? hubVideos(topMatch.hub) : [];
+  // The same choice as the song page, also when videos share a time (#313).
+  const firstVideo = topMatch ? firstPostOf(topMatch.hub) : null;
   if (topMatch && firstVideo) {
     const { key, hub } = topMatch;
     const firstHost = talentsById.get(firstVideo.hostId);
@@ -292,6 +294,7 @@ async function MusicCatalog({
           year: 'numeric',
           month: 'short',
           day: 'numeric',
+          timeZone: JAPAN_TIME_ZONE,
         }).format(new Date(catalog.statsAsOf)),
       })
     : null;
@@ -310,7 +313,7 @@ async function MusicCatalog({
       href: songHubHref(locale, entry.songKey),
       metricIcon: 'caret-up',
       metric: fillTemplate(dict.music.rising.viewsGained, {
-        count: formatCompact(entry.viewsGained, locale),
+        count: formatCount(entry.viewsGained, locale),
       }),
     }));
   const risingSince = rankings?.observationStart

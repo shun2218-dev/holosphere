@@ -11,8 +11,11 @@
  * (host or guest). Airtime is credited to hosted streams only, matching the
  * leaderboard's host-only convention so the two views agree.
  */
+import { canonicalizeTag } from '@/ingestion/tags';
+
 import { type CollabCount, countCollab } from '../collab/collab-sessions';
 import { primaryCategory } from '../tag/category-trends';
+import { isFormatTag } from '../tag/format-tags';
 import { isStreamCategory, type StreamCategory } from '../tag/tags';
 import {
   type BranchId,
@@ -70,7 +73,10 @@ export interface TalentProfile {
   lastStreamAt: string | null;
   /** Category mix over hosted streams, sorted by count desc. */
   categories: CategoryCount[];
-  /** Most-streamed specific sub-tags over hosted streams. */
+  /**
+   * Most-streamed specific sub-tags over hosted streams: games and topics. Format
+   * tags such as 「初見」 and 「同時視聴」 are left out (`tag/format-tags.ts`).
+   */
   topGames: TopGame[];
   /**
    * Most-frequent collaborators across all appearances, by sessions. Someone with only
@@ -154,10 +160,17 @@ export function buildTalentProfile(
       categoryMap.set(category, { category, count: 1, minutes });
     }
 
-    for (const tag of stream.tags) {
+    // Two spellings of one game (`Tetris 99` / `テトリス99`) count as one (#383): rows
+    // written before an alias existed keep their old spelling, so fold them here. A video
+    // carrying both counts once.
+    const games = new Set<string>();
+    for (const raw of stream.tags) {
+      const tag = canonicalizeTag(raw);
       if (isStreamCategory(tag)) continue; // categories are summarised separately
-      gameMap.set(tag, (gameMap.get(tag) ?? 0) + 1);
+      if (isFormatTag(tag)) continue; // 「初見」「同時視聴」: how, not what (#380)
+      games.add(tag);
     }
+    for (const tag of games) gameMap.set(tag, (gameMap.get(tag) ?? 0) + 1);
   }
 
   const categories = Array.from(categoryMap.values()).sort(

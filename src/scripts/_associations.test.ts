@@ -117,26 +117,45 @@ describe('finalizeTagEngagement', () => {
     const acc = createTagEngagementAccumulator();
     accumulateTagEngagement(
       acc,
-      stream({ tags: ['Apex', 'Apex'], viewCount: 100, likeCount: 5, commentCount: 0 }),
+      stream({ tags: ['Valorant', 'Valorant'], viewCount: 100, likeCount: 5, commentCount: 0 }),
     );
     expect(finalizeTagEngagement(acc, 1).tags).toEqual([
-      { tag: 'Apex', medianDensity: 0.05, sampleSize: 1 },
+      { tag: 'Valorant', medianDensity: 0.05, sampleSize: 1 },
     ]);
   });
 
   it('NFKC-folds tag spelling variants into one bucket', () => {
     const acc = createTagEngagementAccumulator();
-    // Full-width "Ａｐｅｘ" folds to ASCII "Apex" → same bucket, sampleSize 2.
+    // Full-width "Ｖａｌｏｒａｎｔ" folds to ASCII "Valorant" → same bucket, sampleSize 2.
     accumulateTagEngagement(
       acc,
-      stream({ tags: ['Apex'], viewCount: 100, likeCount: 10, commentCount: 0 }),
+      stream({ tags: ['Valorant'], viewCount: 100, likeCount: 10, commentCount: 0 }),
     );
     accumulateTagEngagement(
       acc,
-      stream({ tags: ['Ａｐｅｘ'], viewCount: 100, likeCount: 10, commentCount: 0 }),
+      stream({ tags: ['Ｖａｌｏｒａｎｔ'], viewCount: 100, likeCount: 10, commentCount: 0 }),
     );
     expect(finalizeTagEngagement(acc, 1).tags).toEqual([
-      { tag: 'Apex', medianDensity: 0.1, sampleSize: 2 },
+      { tag: 'Valorant', medianDensity: 0.1, sampleSize: 2 },
+    ]);
+  });
+
+  it('folds synonym spellings stored before the alias existed into the canonical tag (#383)', () => {
+    const acc = createTagEngagementAccumulator();
+    for (const tags of [
+      ['Tetris 99'],
+      ['テトリス99'],
+      ['Tetris 99', 'テトリス99'],
+      ['Tetris Effect'],
+    ]) {
+      accumulateTagEngagement(
+        acc,
+        stream({ tags, viewCount: 100, likeCount: 10, commentCount: 0 }),
+      );
+    }
+    expect(finalizeTagEngagement(acc, 1).tags).toEqual([
+      { tag: 'Tetris 99', medianDensity: 0.1, sampleSize: 3 },
+      { tag: 'Tetris Effect', medianDensity: 0.1, sampleSize: 1 },
     ]);
   });
 

@@ -1,16 +1,17 @@
 import 'server-only';
 
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { revalidateTag } from 'next/cache';
 
 import { db } from '@/db/client';
 import { ingestStream } from '@/db/ingest';
-import { ingestionFailures, streams, talents } from '@/db/schema';
+import { streams, talents } from '@/db/schema';
 import { STREAMS_TAG } from '@/db/tags';
 import { checkAnswers } from '@/ingestion/answer-check';
 import { isIngestAuthorized } from '@/ingestion/auth';
 import { buildStreamCandidate } from '@/ingestion/candidate';
 import { extractStreamMetadata } from '@/ingestion/extract';
+import { clearFailure, readFailureAttempts, recordFailure } from '@/ingestion/failure-markers';
 import {
   isExtractionContentFailure,
   isQuarantined,
@@ -184,14 +185,7 @@ export async function POST(request: Request): Promise<Response> {
   // Quarantine gate (R6): a video whose extraction keeps content-failing must not
   // be re-polled forever. Videos with fewer failures are still retried, but only if
   // the answer check passes (#355).
-  const failureRows =
-    candidateIds.length === 0
-      ? []
-      : await db
-          .select({ videoId: ingestionFailures.videoId, attempts: ingestionFailures.attempts })
-          .from(ingestionFailures)
-          .where(inArray(ingestionFailures.videoId, candidateIds));
-  const failureAttempts = new Map(failureRows.map((r) => [r.videoId, r.attempts]));
+  const failureAttempts = await readFailureAttempts(db, candidateIds);
 
   const freshAll = candidateIds.filter((id) => !existing.has(id));
   // Videos without a marker go first, so ones with markers can't take all the slots.
@@ -282,23 +276,9 @@ export async function POST(request: Request): Promise<Response> {
   };
 
   /** Add 1 to a video's failure count, and return whether that was saved. */
-  const recordFailure = async (videoId: string, error: unknown): Promise<boolean> => {
-    // Postgres text can't contain NUL, so one would make this write fail every time.
-    const reason = message(error).replaceAll('\0', '');
+  const markFailure = async (videoId: string, error: unknown): Promise<boolean> => {
     try {
-      // The database does the adding, so overlapping requests don't lose a failure.
-      // Each request adds 1, so this isn't idempotent.
-      await db
-        .insert(ingestionFailures)
-        .values({ videoId, channelId: body.channelId, reason })
-        .onConflictDoUpdate({
-          target: ingestionFailures.videoId,
-          set: {
-            attempts: sql`${ingestionFailures.attempts} + 1`,
-            reason,
-            lastSeen: sql`now()`,
-          },
-        });
+      await recordFailure(db, videoId, body.channelId, message(error));
       return true;
     } catch (markError) {
       summary.dbFailed += 1;
@@ -338,7 +318,7 @@ export async function POST(request: Request): Promise<Response> {
       // against good videos (#355).
       if (
         isExtractionContentFailure(error) &&
-        !((await recordFailure(video.id, error)) && (await answersAreUsable()))
+        !((await markFailure(video.id, error)) && (await answersAreUsable()))
       ) {
         summary.deferred += finished.length - index - 1;
         break;
@@ -378,7 +358,7 @@ export async function POST(request: Request): Promise<Response> {
     // Best-effort: a leftover row is inert, since the existing-row dedup wins.
     if (failureAttempts.has(video.id)) {
       try {
-        await db.delete(ingestionFailures).where(eq(ingestionFailures.videoId, video.id));
+        await clearFailure(db, video.id);
       } catch (clearError) {
         console.error(
           `[ingestion/poll] could not clear the failure marker for ${video.id}`,
@@ -388,8 +368,10 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  // Expire the dashboard's streams cache so new data shows on the next request.
-  if (summary.ingested > 0) revalidateTag(STREAMS_TAG, { expire: 0 });
+  // Mark the streams cache stale so new videos show from the next visit on. `'max'`
+  // (the bundled guide's recommendation, #310): that visit gets the page at once and
+  // starts the refresh, instead of waiting for it.
+  if (summary.ingested > 0) revalidateTag(STREAMS_TAG, 'max');
 
   return Response.json(summary);
 }

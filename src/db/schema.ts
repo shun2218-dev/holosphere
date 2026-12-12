@@ -212,23 +212,16 @@ export const channelStatsHistory = pgTable(
 
 /**
  * Per-talent title-term frequencies (Phase 1–2 of the Analytics Data Pipeline,
- * see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4 / §4.3). The nightly analytics job
- * (`src/scripts/refresh-analytics.ts`) segments every hosted stream's title —
- * NFKC-normalized, `Intl.Segmenter` for spaceless Japanese, word boundaries for
- * EN/ID — and stores each talent's top-~50 terms with their counts. **Zero
- * YouTube API cost**: titles are already in `streams.title`.
+ * see `docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4 / §4.3).
  *
- * Rebuilt per talent each run (delete-then-insert within a transaction), so the
- * job is idempotent and safe to re-run. The table is small (top-~50 terms ×
- * roster ≈ low thousands of rows), and a separate table from `streams` keeps the
- * hot `getStreams()` read lean. Consumed by a *separate* frontend epic (animated
- * word cloud); it produces nothing on the request path.
+ * **No longer written or read (#394).** The word cloud that read it was removed in
+ * #388, and the nightly job (`src/scripts/refresh-analytics.ts`) stopped rebuilding
+ * it. The table is kept only because dropping it is a destructive change: it goes in
+ * a later release, expand → contract (`docs/WORKFLOW_RULES.md` §3.5). Whatever rows
+ * production still holds are the last run's and go stale.
  *
- * `term` is the NFKC-normalized surface form (Latin lower-cased), so spelling/width
- * variants collapse and the composite PK `(talent_id, term)` makes each talent's
- * term set unique. `lang` is the detected script bucket — `'ja' | 'en' | 'id' |
- * 'other'` — used by the consumer to group/render; it is plain text (not a pgEnum)
- * because the bucket set is a rendering detail of the job, not a domain invariant.
+ * `term` was the NFKC-normalized surface form (Latin lower-cased) and `lang` the
+ * script bucket (`'ja' | 'en' | 'id' | 'other'`).
  */
 export const talentTerms = pgTable(
   'talent_terms',
@@ -343,6 +336,12 @@ export const analyticsSnapshots = pgTable('analytics_snapshots', {
 });
 
 /**
+ * The `analytics_snapshots` key of the metrics sweep's run log (#412, `src/scripts/_sweep-log.ts`).
+ * Written by `refresh-metrics.ts`, read by the nightly job; no page reads it.
+ */
+export const METRICS_SWEEPS_KEY = 'metrics_sweeps';
+
+/**
  * Per-talent "Devotion Index" (愛され度) rollup (issue #112, planning
  * `docs/planning/dashboard_roadmap_phase3.md` §4 issue #3). The nightly analytics job
  * (`src/scripts/refresh-analytics.ts`) folds every hosted stream's latest `video_stats`
@@ -353,7 +352,7 @@ export const analyticsSnapshots = pgTable('analytics_snapshots', {
  *
  * A **per-talent table** (one row per talent, `talent_id` PK) rather than an
  * `analytics_snapshots` key, so the scoped read (`getDevotionIndex`) is cached + invalidated
- * by the precise `talentTag(id)`, exactly like `talent_milestones` / `talent_terms`.
+ * by the precise `talentTag(id)`, exactly like `talent_milestones`.
  *
  * **NULL-safe (spec §3.1).** A hidden like/comment count is excluded from its ratio
  * entirely, so `warmth` / `conversation` are **nullable** — `null` means "no upload exposed
@@ -565,8 +564,8 @@ export const tagAliases = pgTable(
  * the PRIMARY KEY, and the upsert adds 1 to `attempts` atomically. Overlapping
  * poll runs don't lose a failure, but each one counts, so this isn't idempotent.
  * Once `attempts` reaches the quarantine threshold (`@/ingestion/quarantine`), the
- * poll endpoint skips the id. Before then, it only retries the video if the answer
- * check passes (`@/ingestion/answer-check`). The manual-override script
+ * poll endpoint and `seed-historical.ts` skip the id. Before then, they only retry
+ * the video if the answer check passes (`@/ingestion/answer-check`). The manual-override script
  * (`src/scripts/ingest-video-override.ts`) is the escape hatch, but it saves the
  * host as the only participant.
  *

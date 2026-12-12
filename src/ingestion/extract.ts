@@ -16,7 +16,7 @@ import { MAX_TAGS, STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { applyMusicCategoryGuards, SONG_RELEASE_MAX_DURATION_MIN } from '@/domain/video/music';
 
 import { UnusableAnswerError } from './quarantine';
-import { classifyHardCap, HttpError, withRetry } from './retry';
+import { classifyHardCap, HttpError, isRetryableError, withRetry } from './retry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -316,9 +316,47 @@ export function parseExtractedMetadata(text: string): ExtractedMetadata {
   };
 }
 
+/** Thrown instead of sending a Gemini request once a {@link GeminiCallBudget} is spent. */
+export class GeminiCallBudgetExceededError extends Error {
+  constructor(readonly limit: number) {
+    super(`The Gemini request limit (${limit}) is reached`);
+    this.name = 'GeminiCallBudgetExceededError';
+  }
+}
+
+/**
+ * A cap on HTTP requests to Gemini, shared by every extraction that is given it (#356).
+ * Every request counts: each rung of the block ladder and each HTTP retry. A request
+ * takes its place before it is sent, so parallel extractions can't go over the limit
+ * together. Once it is spent, the next request throws
+ * {@link GeminiCallBudgetExceededError} instead, and that error is never retried.
+ */
+export class GeminiCallBudget {
+  #used = 0;
+
+  constructor(readonly limit: number) {
+    if (!Number.isInteger(limit) || limit < 0) {
+      throw new RangeError(`A Gemini request limit must be a whole number ≥ 0, not ${limit}`);
+    }
+  }
+
+  /** Requests sent so far. */
+  get used(): number {
+    return this.#used;
+  }
+
+  /** Count one request, or throw if the limit is already reached. */
+  take(): void {
+    if (this.#used >= this.limit) throw new GeminiCallBudgetExceededError(this.limit);
+    this.#used += 1;
+  }
+}
+
 export interface ExtractOptions {
   apiKey: string;
   model?: string;
+  /** Counts every request, retries included, and stops at its limit. */
+  budget?: GeminiCallBudget;
 }
 
 /**
@@ -334,6 +372,7 @@ async function requestExtraction(
   promptText: string,
   apiKey: string,
   model: string,
+  budget: GeminiCallBudget | undefined,
 ): Promise<GeminiResponse | null> {
   const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`;
   const requestBody = JSON.stringify({
@@ -354,6 +393,7 @@ async function requestExtraction(
   // of re-spending on a doomed prompt.
   return withRetry(
     async () => {
+      budget?.take();
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -394,7 +434,14 @@ async function requestExtraction(
     },
     // Rate limits (429) can persist for tens of seconds on a busy quota, so give
     // Gemini more attempts and a higher ceiling than the default.
-    { label: 'gemini', retries: 8, maxMs: 90_000 },
+    {
+      label: 'gemini',
+      retries: 8,
+      maxMs: 90_000,
+      // A spent budget stays spent: waiting and trying again can't help.
+      isRetryable: (error) =>
+        !(error instanceof GeminiCallBudgetExceededError) && isRetryableError(error),
+    },
   );
 }
 
@@ -446,12 +493,15 @@ const BLOCK_PLAIN_RETRIES = 2;
  * boilerplate is the usual trigger, not the title), then `BLOCK_PLAIN_RETRIES`
  * plain re-sends, because the block is non-deterministic. The thrown error names
  * the block reason so the failure is diagnosable downstream.
+ *
+ * With `budget`, every request counts against it, and a spent budget throws
+ * {@link GeminiCallBudgetExceededError} before the next request is sent.
  */
 export async function extractStreamMetadata(
   video: ExtractInput,
   hostId: string,
   roster: Map<string, string>,
-  { apiKey, model }: ExtractOptions,
+  { apiKey, model, budget }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
   const modelName = resolveGeminiModel(model);
   const fullPrompt = buildExtractionPrompt(video, hostId, roster);
@@ -460,7 +510,7 @@ export async function extractStreamMetadata(
 
   let blockReason: string | undefined;
   for (const prompt of attempts) {
-    const answer = readAnswer(await requestExtraction(prompt, apiKey, modelName));
+    const answer = readAnswer(await requestExtraction(prompt, apiKey, modelName, budget));
     if ('blocked' in answer) {
       blockReason = answer.blocked;
       continue; // blocked — fall through to the next rung

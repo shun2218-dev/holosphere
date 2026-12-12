@@ -41,6 +41,10 @@
  * importing the `server-only` `@/db/client`, so it runs under tsx in CI. It reuses
  * the shared YouTube client + retry helper (no second client).
  *
+ * At the end of every run it records the run in the sweep log (`_sweep-log.ts`, #412/#415):
+ * whether it reached every video, and the talents whose videos it could not read. The nightly
+ * growth rollup counts a day as measured for a talent only from that record.
+ *
  * Usage:   npx tsx src/scripts/refresh-metrics.ts
  * Env:     YOUTUBE_API_KEY, POSTGRES_URL  (loaded from .env.local for local runs;
  *          provided directly by the scheduled job: on AWS since 2026-12-02, from
@@ -56,6 +60,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
 import {
+  analyticsSnapshots,
   channelStatsHistory,
   schema,
   streams,
@@ -63,7 +68,6 @@ import {
   videoStats,
   videoStatsHistory,
 } from '@/db/schema';
-import { HttpError } from '@/ingestion/retry';
 import {
   type ChannelStats,
   fetchChannelStats,
@@ -73,6 +77,15 @@ import {
 
 import { channelStatsChanged } from './_channel-metrics-delta';
 import { statsChanged } from './_metrics-delta';
+import { runBatches } from './_metrics-sweep';
+import {
+  appendSweepRun,
+  METRICS_SWEEPS_KEY,
+  parseSweepRuns,
+  type SweepRun,
+  type SweepVideo,
+  unmeasuredHostsOf,
+} from './_sweep-log';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
@@ -125,18 +138,6 @@ function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
-}
-
-/**
- * A hard YouTube quota / rate stop — daily quota exhausted (403 `quotaExceeded`)
- * or a hard-cap 429. The shared retry helper already fails fast on these (they are
- * non-retryable), so when one surfaces here it means "stop hitting the API today",
- * not "retry": we abort the rest of the sweep rather than hammer a doomed quota.
- */
-function isQuotaError(error: unknown): boolean {
-  if (!(error instanceof HttpError)) return false;
-  if (error.status === 429) return true;
-  return error.status === 403 && /quota|rateLimit/i.test(error.message);
 }
 
 interface Counts {
@@ -341,7 +342,11 @@ async function persistChannelBatch(db: Db, stats: ChannelStats[]): Promise<numbe
  * a DB rejection is counted. The aggregated counts fold into the run-wide threshold
  * breach so a channel-pass failure fails the job too (fail visibly — API_RULES §6).
  */
-async function sweepChannels(db: Db, apiKey: string): Promise<ChannelSweepCounts> {
+async function sweepChannels(
+  db: Db,
+  apiKey: string,
+  stop: AbortController,
+): Promise<ChannelSweepCounts> {
   const counts = emptyChannelCounts();
 
   // Channel ids live on the roster, not on streams: `streams.host_id` is a talent
@@ -369,41 +374,64 @@ async function sweepChannels(db: Db, apiKey: string): Promise<ChannelSweepCounts
       `(channels.list?part=statistics, ≤${BATCH_SIZE} ids/call, ${batches.length} quota unit(s)).`,
   );
 
-  for (const batch of batches) {
-    counts.batches += 1;
-
-    let stats: ChannelStats[];
-    try {
-      stats = await fetchChannelStats(batch, apiKey);
-    } catch (error) {
-      // A hard quota/rate stop means the day's quota is gone — abort the channel pass.
-      if (isQuotaError(error)) {
-        counts.quotaExhausted += 1;
-        console.error(
-          `[abort] hard quota/rate stop on a channel batch of ${batch.length} — ${message(error)}. ` +
-            'Stopping the channel pass; the next run resumes cleanly.',
-        );
-        break;
+  // One at a time. A hard quota/rate stop aborts `stop`, which also keeps the video
+  // pass from starting (#326).
+  await runBatches<string[], ChannelStats[]>({
+    batches,
+    concurrency: 1,
+    stop,
+    fetchBatch: (batch, stopRetrying) => fetchChannelStats(batch, apiKey, { stopRetrying }),
+    onResult: async (batch, stats) => {
+      // Reconcile by id: ids absent from the response are channels that no longer resolve.
+      counts.fetched += stats.length;
+      counts.missing += batch.length - stats.length;
+      if (stats.length === 0) return;
+      try {
+        counts.historyInserted += await persistChannelBatch(db, stats);
+      } catch (error) {
+        counts.dbFailed += 1;
+        console.warn(`! channel persist failed for a batch of ${stats.length} — ${message(error)}`);
       }
-      counts.httpFailed += 1;
-      console.warn(`! channels.list failed for a batch of ${batch.length} — ${message(error)}`);
-      continue;
-    }
-
-    // Reconcile by id: ids absent from the response are channels that no longer resolve.
-    counts.fetched += stats.length;
-    counts.missing += batch.length - stats.length;
-    if (stats.length === 0) continue;
-
-    try {
-      counts.historyInserted += await persistChannelBatch(db, stats);
-    } catch (error) {
-      counts.dbFailed += 1;
-      console.warn(`! channel persist failed for a batch of ${stats.length} — ${message(error)}`);
-    }
-  }
+    },
+    counts,
+    label: 'channels.list',
+    size: (batch) => batch.length,
+  });
 
   return counts;
+}
+
+/**
+ * Add this run to the sweep log (#412, #415), one `analytics_snapshots` row. Read and written in
+ * one transaction with the row locked, so two runs that end together both keep their record. The
+ * row is created empty first when it is missing, so there is always a row to lock.
+ */
+async function recordSweepRun(db: Db, run: SweepRun): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(analyticsSnapshots)
+      .values({ key: METRICS_SWEEPS_KEY, payload: { metric: 'metrics_sweeps', runs: [] } })
+      .onConflictDoNothing();
+    const [row] = await tx
+      .select({ payload: analyticsSnapshots.payload })
+      .from(analyticsSnapshots)
+      .where(eq(analyticsSnapshots.key, METRICS_SWEEPS_KEY))
+      .for('update');
+    const stored = (row?.payload as { runs?: unknown } | undefined)?.runs;
+    const kept = parseSweepRuns(row?.payload).length;
+    if (Array.isArray(stored) && stored.length !== kept) {
+      // Not expected: only this script writes the row. Say so rather than drop runs quietly.
+      console.warn(`! sweep log: ${stored.length - kept} malformed run(s) dropped`);
+    }
+    const payload = appendSweepRun(row?.payload, run, new Date(run.finishedAt));
+    await tx
+      .insert(analyticsSnapshots)
+      .values({ key: METRICS_SWEEPS_KEY, payload: { ...payload } })
+      .onConflictDoUpdate({
+        target: analyticsSnapshots.key,
+        set: { payload: sql`excluded.payload`, computedAt: sql`now()` },
+      });
+  });
 }
 
 async function main(): Promise<void> {
@@ -433,12 +461,21 @@ async function main(): Promise<void> {
   };
   // Channel-pass counts, populated below and folded into the run-wide summary + breach.
   let channelCounts = emptyChannelCounts();
+  // For the sweep log (#412, #415).
+  const startedAt = new Date();
+  /** Logged at the end; failing to log counts as a DB failure, so the job fails visibly. */
+  let logFailed = false;
 
   try {
     // Channel pass first (issue #125): one cheap `channels.list` unit per ≤50 channels.
     // Running it before the large per-video sweep guarantees the channel history row
     // lands even on a day the video sweep later exhausts the daily quota.
-    channelCounts = await sweepChannels(db, apiKey);
+    // Shared by both passes: a hard quota/rate stop in either ends the whole run (#326).
+    const stop = new AbortController();
+    channelCounts = await sweepChannels(db, apiKey, stop);
+    if (stop.signal.aborted) {
+      console.error('[abort] the channel pass hit a quota/rate stop — skipping the video pass.');
+    }
 
     // Process by *staleness*: never-refreshed videos first (no `video_stats` row yet),
     // then oldest `fetched_at`. This guarantees forward progress — if a run is capped
@@ -447,13 +484,15 @@ async function main(): Promise<void> {
     // than the head being re-processed forever. Tie-break by id for a stable order
     // within equal staleness. (Cross-run order now intentionally shifts as `fetched_at`
     // advances, so two capped runs no longer hit an identical slice.)
-    const ids = (
-      await db
-        .select({ id: streams.id })
-        .from(streams)
-        .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
-        .orderBy(sql`${videoStats.fetchedAt} asc nulls first`, asc(streams.id))
-    ).map((r) => r.id);
+    const videos: SweepVideo[] = await db
+      .select({ id: streams.id, hostId: streams.hostId })
+      .from(streams)
+      .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
+      .orderBy(sql`${videoStats.fetchedAt} asc nulls first`, asc(streams.id));
+    const ids = videos.map((v) => v.id);
+    // Ids whose batch was answered and saved, and ids that came back (#412, #415).
+    const settled = new Set<string>();
+    const read = new Set<string>();
     // No early return on an empty roster: the channel pass above may still have done
     // work, and an empty id list makes the video pass below a natural no-op (zero
     // batches ⇒ zero workers), so the run still reports + breach-checks both passes.
@@ -467,62 +506,61 @@ async function main(): Promise<void> {
         '.',
     );
 
-    // Bounded-concurrency worker pool. Workers pull batches off a shared cursor until
-    // it drains (or a hard quota stop aborts the sweep). Count mutations are safe: JS
-    // is single-threaded, so each worker's increments run to completion between awaits
-    // without interleaving, and claiming a batch (`cursor += 1`) has no await between
-    // the read and the bump. Staleness ordering means the stalest batches are claimed
-    // first, so a partial run refreshes the most-overdue videos.
-    let cursor = 0;
-    let aborted = false;
-
-    const worker = async (): Promise<void> => {
-      while (!aborted) {
-        const index = cursor;
-        cursor += 1;
-        if (index >= batches.length) return;
-        const batch = batches[index];
-        counts.batches += 1;
-
-        let stats: VideoStats[];
-        try {
-          stats = await fetchVideoStats(batch, apiKey);
-        } catch (error) {
-          // A hard quota/rate stop means the day's quota is gone — abort the sweep:
-          // set the shared flag so no worker claims another batch. In-flight batches
-          // finish; the UPSERT is idempotent so the next run resumes cleanly.
-          if (isQuotaError(error)) {
-            counts.quotaExhausted += 1;
-            aborted = true;
-            console.error(
-              `[abort] hard quota/rate stop on a batch of ${batch.length} — ${message(error)}. ` +
-                'Stopping; the UPSERT is idempotent so the next run resumes cleanly.',
-            );
-            return;
-          }
-          counts.httpFailed += 1;
-          console.warn(`! videos.list failed for a batch of ${batch.length} — ${message(error)}`);
-          continue;
-        }
-
+    // Bounded-concurrency worker pool (`runBatches`). Staleness ordering means the
+    // stalest batches are claimed first, so a partial run refreshes the most-overdue
+    // videos. A hard quota/rate stop aborts `stop`: no worker claims another batch or
+    // sends another retry, even one waiting out a `Retry-After` (#326). Requests
+    // already sent finish; the UPSERT is idempotent so the next run resumes cleanly.
+    await runBatches<string[], VideoStats[]>({
+      batches,
+      concurrency,
+      stop,
+      fetchBatch: (batch, stopRetrying) => fetchVideoStats(batch, apiKey, { stopRetrying }),
+      onResult: async (batch, stats) => {
         // Reconcile by id: ids absent from the response are deleted/private videos.
         counts.fetched += stats.length;
         counts.missing += batch.length - stats.length;
-        if (stats.length === 0) continue;
-
+        const settle = () => {
+          for (const id of batch) settled.add(id);
+          for (const s of stats) read.add(s.id);
+        };
+        if (stats.length === 0) {
+          settle();
+          return;
+        }
         try {
           counts.historyInserted += await persistBatch(db, stats);
           counts.upserted += stats.length;
+          settle();
         } catch (error) {
           counts.dbFailed += 1;
           console.warn(`! persist failed for a batch of ${stats.length} — ${message(error)}`);
         }
-      }
-    };
+      },
+      counts,
+      label: 'videos.list',
+      size: (batch) => batch.length,
+    });
 
-    await Promise.all(
-      Array.from({ length: Math.min(concurrency, batches.length) }, () => worker()),
-    );
+    // Record the run (#412, #415). Complete only when it tried every video: no quota/rate stop
+    // (in either pass) and no `MAX_BATCHES` cap. A run that was not complete measures no one.
+    const complete = !stop.signal.aborted && batches.length === allBatches.length;
+    const run: SweepRun = {
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date().toISOString(),
+      complete,
+      unmeasuredHosts: complete ? unmeasuredHostsOf(videos, settled, read) : [],
+    };
+    try {
+      await recordSweepRun(db, run);
+      console.log(
+        `Sweep log: complete=${run.complete} unmeasuredHosts=${run.unmeasuredHosts.length}` +
+          (run.unmeasuredHosts.length > 0 ? ` (${run.unmeasuredHosts.join(', ')})` : ''),
+      );
+    } catch (error) {
+      logFailed = true;
+      console.warn(`! sweep log write failed — ${message(error)}`);
+    }
   } finally {
     await pool.end();
   }
@@ -544,7 +582,7 @@ async function main(): Promise<void> {
   // Both passes share the same daily quota and alert budget, so the failure counters are
   // summed: a hard stop or DB rejection in *either* pass trips the same threshold.
   const quotaExhausted = counts.quotaExhausted + channelCounts.quotaExhausted;
-  const dbFailed = counts.dbFailed + channelCounts.dbFailed;
+  const dbFailed = counts.dbFailed + channelCounts.dbFailed + (logFailed ? 1 : 0);
   const httpFailed = counts.httpFailed + channelCounts.httpFailed;
   const breaches: string[] = [];
   if (quotaExhausted >= maxQuotaExhausted) {

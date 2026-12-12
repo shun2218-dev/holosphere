@@ -9,25 +9,40 @@ import {
 } from './song-anniversary';
 
 describe('anniversaryBadgeOf', () => {
+  // 18:00 on 15 June 2021 in Japan.
   const started = '2021-06-15T09:00:00.000Z';
 
-  it('lights on the exact UTC calendar day the video turns N years old', () => {
+  it('lights on the exact day, in Japan, the video turns N years old', () => {
     expect(anniversaryBadgeOf(started, new Date('2024-06-15T00:00:00.000Z'))).toEqual({
       kind: 'anniversary',
       years: 3,
     });
   });
 
-  it('stays dark the day before and the day after', () => {
-    expect(anniversaryBadgeOf(started, new Date('2024-06-14T23:59:59.000Z'))).toBeNull();
-    expect(anniversaryBadgeOf(started, new Date('2024-06-16T00:00:00.000Z'))).toBeNull();
+  it('stays dark the day before and the day after, in Japan', () => {
+    // 23:59:59 on 14 June and 00:00 on 16 June in Japan.
+    expect(anniversaryBadgeOf(started, new Date('2024-06-14T14:59:59.000Z'))).toBeNull();
+    expect(anniversaryBadgeOf(started, new Date('2024-06-15T15:00:00.000Z'))).toBeNull();
   });
 
-  it('lights regardless of the time of day on the anniversary', () => {
-    expect(anniversaryBadgeOf(started, new Date('2024-06-15T23:30:00.000Z'))).toEqual({
+  it('lights all day long in Japan, from midnight to midnight', () => {
+    // 00:00 and 23:59 on 15 June in Japan, though still 14 June in UTC at first.
+    for (const now of ['2024-06-14T15:00:00.000Z', '2024-06-15T14:59:00.000Z']) {
+      expect(anniversaryBadgeOf(started, new Date(now))).toEqual({
+        kind: 'anniversary',
+        years: 3,
+      });
+    }
+  });
+
+  it('counts a video posted just after midnight in Japan on its Japan day (#309)', () => {
+    // 00:30 on 1 January 2021 in Japan; still New Year's Eve 2020 in UTC.
+    const newYear = '2020-12-31T15:30:00.000Z';
+    expect(anniversaryBadgeOf(newYear, new Date('2024-01-01T03:00:00.000Z'))).toEqual({
       kind: 'anniversary',
       years: 3,
     });
+    expect(anniversaryBadgeOf(newYear, new Date('2023-12-31T12:00:00.000Z'))).toBeNull();
   });
 
   it('never lights before the first anniversary (same year, or under a year)', () => {

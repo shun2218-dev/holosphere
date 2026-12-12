@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Stream, Talent } from '@/domain/types';
 
-import TagPage from './page';
+import TagPage, { generateMetadata } from './page';
 
 const data = vi.hoisted(() => ({ streams: [] as Stream[], talents: [] as Talent[] }));
 
@@ -71,5 +71,21 @@ describe('a tag’s page', () => {
     const { summary, heading } = await show('ja');
     expect(summary).toBe('2本の配信、配信者2人');
     expect(heading).toBeUndefined();
+  });
+});
+
+describe('a tag’s canonical link (#383)', () => {
+  const canonicalOf = async (tag: string) => {
+    const meta = await generateMetadata({ params: Promise.resolve({ lang: 'ja', tag }) });
+    return String(meta.alternates?.canonical);
+  };
+
+  it('names the canonical spelling for another spelling of a known tag', async () => {
+    expect(await canonicalOf(encodeURIComponent('テトリス99'))).toContain('/ja/tags/Tetris%2099');
+    expect(await canonicalOf('Tetris%2099')).toContain('/ja/tags/Tetris%2099');
+  });
+
+  it('keeps a tag outside the synonym seed as it is', async () => {
+    expect(await canonicalOf('Tetris%20Effect')).toContain('/ja/tags/Tetris%20Effect');
   });
 });

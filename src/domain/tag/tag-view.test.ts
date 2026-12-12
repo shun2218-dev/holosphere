@@ -140,4 +140,40 @@ describe('buildTagView', () => {
   it('handles an empty dataset', () => {
     expect(buildTagView([], [], 'minecraft').streamCount).toBe(0);
   });
+
+  describe('other spellings of the same tag (#383)', () => {
+    const games = [
+      stream('t1', 'early', '2024-01-01T00:00:00Z', ['Tetris 99']),
+      stream('t2', 'late', '2024-02-01T00:00:00Z', ['テトリス99']),
+      stream('t3', 'late', '2024-03-01T00:00:00Z', ['Tetris 99', 'テトリス99']),
+      stream('t4', 'late', '2024-04-01T00:00:00Z', ['Tetris Effect']),
+      stream('c1', 'early', '2024-01-01T00:00:00Z', ['Corpse Party (2021)']),
+      stream('c2', 'early', '2024-02-01T00:00:00Z', ['Corpse Party']),
+      stream('c3', 'early', '2024-03-01T00:00:00Z', ['Corpse Party 2']),
+    ];
+
+    it('lists both spellings on either spelling’s page, a video with both once', () => {
+      for (const tag of ['Tetris 99', 'テトリス99', 'tetris99']) {
+        const view = buildTagView(games, roster, tag);
+        expect(view.recent.map((s) => s.id)).toEqual(['t3', 't2', 't1']);
+        expect(view.talents).toEqual([
+          { talentId: 'early', streamCount: 1 },
+          { talentId: 'late', streamCount: 2 },
+        ]);
+      }
+    });
+
+    it('folds the curated year variant but not a numbered sequel', () => {
+      expect(buildTagView(games, roster, 'Corpse Party').recent.map((s) => s.id)).toEqual([
+        'c2',
+        'c1',
+      ]);
+      expect(buildTagView(games, roster, 'Corpse Party 2').recent.map((s) => s.id)).toEqual(['c3']);
+    });
+
+    it('keeps a tag without synonyms to its exact (case/width-folded) spelling', () => {
+      expect(buildTagView(games, roster, 'Tetris Effect').recent.map((s) => s.id)).toEqual(['t4']);
+      expect(buildTagView(games, roster, 'TetrisEffect').streamCount).toBe(0);
+    });
+  });
 });

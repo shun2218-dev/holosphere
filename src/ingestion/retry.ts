@@ -119,6 +119,13 @@ export interface RetryOptions {
    * Pass the same signal to `fetch` so that the request is cancelled too.
    */
   signal?: AbortSignal;
+  /**
+   * Send no more tries once this aborts, but let the try in progress finish. A wait
+   * between tries ends at once, and the last try's error is thrown. For work that
+   * shares a quota: when one caller finds the quota spent, the others stop retrying
+   * without losing a response that is already on its way (#326).
+   */
+  stopRetrying?: AbortSignal;
 }
 
 /** Settle like `promise`, but reject with the signal's reason if it aborts first. */
@@ -152,7 +159,10 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
     label = 'request',
     isRetryable = isRetryableError,
     signal,
+    stopRetrying,
   } = opts;
+  const waitSignal =
+    signal && stopRetrying ? AbortSignal.any([signal, stopRetrying]) : (signal ?? stopRetrying);
 
   let attempt = 0;
   for (;;) {
@@ -160,7 +170,9 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
     try {
       return await untilAborted(fn(), signal);
     } catch (error) {
-      if (signal?.aborted || attempt >= retries || !isRetryable(error)) throw error;
+      if (signal?.aborted || stopRetrying?.aborted || attempt >= retries || !isRetryable(error)) {
+        throw error;
+      }
       // Honour a server-advised delay (e.g. a 429 `retryDelay`) when present —
       // it reflects the real window to wait — otherwise exponential backoff.
       const advised = error instanceof HttpError ? error.retryAfterMs : undefined;
@@ -170,7 +182,13 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
       console.warn(
         `[retry] ${label}: attempt ${attempt + 1}/${retries + 1} failed, retrying in ${Math.round(wait)}ms — ${detail}`,
       );
-      await waitFor(wait, signal);
+      try {
+        await waitFor(wait, waitSignal);
+      } catch (waitError) {
+        // `signal` wins: its reason is what callers of a time limit expect.
+        if (stopRetrying?.aborted && !signal?.aborted) throw error;
+        throw waitError;
+      }
       attempt += 1;
     }
   }

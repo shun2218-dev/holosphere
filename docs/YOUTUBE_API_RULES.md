@@ -1,6 +1,6 @@
 # YouTube Data API — Rules for Agents
 
-_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-12-02_
+_Status: normative · Audience: every contributor, human and AI agent · Last updated: 2026-12-12_
 
 > **These rules are mandatory.** They exist to keep HoloSphere strictly within the
 > YouTube Data API v3 quota and to keep all external fetching off the request path.
@@ -32,13 +32,16 @@ existing client [`src/ingestion/youtube.ts`](../src/ingestion/youtube.ts).
    at a time. **Never leave both schedules on for the same job.** A job needs the
    operator's approval before its first AWS run, including a test. Then keep this order:
    turn its GitHub workflow off, wait until GitHub has no unfinished run, run it once on
-   AWS and check it, then turn its AWS schedule on. Metrics and analytics are approved.
+   AWS and check it (load each page twice and judge by the second response: the first
+   hit may still be the stale page, #310), then turn its AWS schedule on. Metrics and analytics are approved.
    Incremental ingest is too, but only on AWS, and only once the fixes for #308 and #323
    are live and the Gemini model change (#349) is done. That includes its test run. Its AWS schedule must also stay off until the fixes for #325
    and #355 are live. Once `main` has #355's script, its test run must also wait until
    the site with #355 is live in production. Catch-up and normalize tags aren't approved.
-   As of 2026-12-02, metrics and analytics run on AWS, and their GitHub workflows are
-   disabled. The other three jobs are off on both GitHub and AWS.
+   As of 2026-12-04, metrics, analytics and incremental ingest run on AWS, and their
+   GitHub workflows are disabled (ingest's AWS schedule was turned on 2026-12-04 with the
+   owner's approval, every 2 hours). Catch-up and normalize tags are off on both GitHub
+   and AWS.
 
 ---
 
@@ -126,10 +129,29 @@ When writing any code that calls the YouTube API:
    do not hand-roll a second YouTube client. It already implements batching, retry, and
    RSS.
 3. **Use the shared retry helper.** [`src/ingestion/retry.ts`](../src/ingestion/retry.ts)
-   (`withRetry`, `HttpError`, `isRetryableError`). Today the YouTube client retries 5xx
-   responses, network errors and malformed JSON, with increasing waits. **It doesn't read
-   `Retry-After`, and fails straight away on a 403 or any 429** (do not hammer). #326
-   covers changing this. Unlike the API calls, RSS reads also retry a 404 and an invalid feed.
+   (`withRetry`, `HttpError`, `isRetryableError`). The YouTube client
+   (`classifyYouTubeError` in `youtube.ts`) decides a 403 or 429 by the `reason` in the
+   error body (#326):
+   - **Spent quota** — `quotaExceeded`, `dailyLimitExceeded` or `dailyLimitExceededUnreg`,
+     on a 403 or 429: **fails straight away** (do not hammer). It only comes back at
+     midnight Pacific. This wins if the body also names a rate limit.
+   - **Short-term rate limit** — `rateLimitExceeded` or `userRateLimitExceeded` on a 403
+     or 429, or any other 429: **retried**, up to 4 times. Each wait is the `Retry-After`
+     header (seconds or an HTTP date) when there is one, else the usual growing waits.
+     A `Retry-After` over **30 seconds** (`YOUTUBE_MAX_RETRY_AFTER_MS`) fails straight away.
+   - **Any other 403** (a bad key, a disabled API) and other 4xx: fail straight away.
+
+   Besides the listed reasons, the whole body is searched for these names, so a quota
+   name in the message also means a spent quota. Callers decide by the error's `limit`
+   (`youtubeLimitOf`), never by searching its message. The metrics sweep shares one
+   stop across its channel and video passes, and passes it as `stopRetrying`: once any
+   call finds the quota spent, no batch is started and no retry is sent, even one
+   waiting out a `Retry-After`. Requests already sent finish and are counted.
+
+   5xx responses, network errors and malformed JSON are retried with increasing waits.
+   A caller's time limit (such as the poll's 30 seconds for `videos.list`, #323) covers
+   every retry and wait, including a `Retry-After` wait. RSS reads aren't API calls: they
+   also retry a 404 and an invalid feed, and don't retry a 403 or 429.
 4. **Key management.** The API key is `YOUTUBE_API_KEY`, supplied as a **GitHub Actions
    secret** (or, for AWS jobs, an **SSM SecureString**) and `.env.local` for local scripts. Never hardcode it; never expose
    it to the client bundle (`server-only` boundary).

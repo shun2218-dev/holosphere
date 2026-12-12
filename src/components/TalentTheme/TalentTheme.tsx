@@ -1,6 +1,7 @@
 'use client';
 
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'next/navigation';
+import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 import type { TalentTheme as Theme } from '@/domain/talent/talent-theme';
 
@@ -78,11 +79,62 @@ export function TalentTheme({ theme, gradient = null, children }: TalentThemePro
   return (
     <>
       {theme ? (
-        <style ref={onlyWhileShown} media={media} data-testid="talent-theme">
+        // `TalentThemeGuard` may switch the server's one off before React hydrates it.
+        <style
+          ref={onlyWhileShown}
+          media={media}
+          data-talent-theme=""
+          data-testid="talent-theme"
+          suppressHydrationWarning
+        >
           {cssOf(theme, gradient)}
         </style>
       ) : null}
       {children}
     </>
   );
+}
+
+/**
+ * The path the document was loaded at, so the page whose `<style>` came in the
+ * server's HTML. Read when this module first runs, before anyone can leave the page.
+ */
+const loadedAt = typeof window === 'undefined' ? null : window.location.pathname;
+
+/** The server's `<style>`s the guard switched off, to switch on again on coming back. */
+const switchedOff = new WeakSet<HTMLStyleElement>();
+
+/**
+ * Switches off a talent's colours left over from a page that was left before React
+ * hydrated it (#305).
+ *
+ * The server's `<style>` is on from the first paint, and stays on while React hydrates
+ * it. Its page switches it off when Next hides the page, but only once React has
+ * hydrated it, and someone can leave before then. A `<style>` without `media` has never
+ * been touched by React, so it is the server's one, and while the document is at
+ * another path it doesn't belong to the page shown. A `<style>` React has touched is
+ * left to its own page.
+ *
+ * It is in the root layout, so it is on every page, and it runs before the browser
+ * paints the page Next has just shown.
+ */
+export function TalentThemeGuard() {
+  const pathname = usePathname();
+  useLayoutEffect(() => {
+    // `pathname` says when to look. The document's own path is what is compared with
+    // the one it loaded at, so both are written the same way.
+    const atLoadedPage = pathname !== null && window.location.pathname === loadedAt;
+    for (const style of document.querySelectorAll<HTMLStyleElement>('style[data-talent-theme]')) {
+      if (atLoadedPage) {
+        // Back on the page it came with, which React may not have hydrated yet.
+        // Without `media` again, as the server sent it, so leaving again before
+        // hydration switches it off again.
+        if (switchedOff.delete(style)) style.removeAttribute('media');
+      } else if (!style.hasAttribute('media')) {
+        switchedOff.add(style);
+        style.media = 'not all';
+      }
+    }
+  }, [pathname]);
+  return null;
 }

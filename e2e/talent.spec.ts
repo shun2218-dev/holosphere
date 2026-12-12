@@ -52,13 +52,17 @@ test.describe('Talent Detail — the frame (#385)', () => {
     // The seeded DB carries no milestones or replay: the moments list (#387) says so in one line.
     const moments = page.locator('section#moments');
     await expect(moments.getByTestId('talent-moments-empty')).toBeVisible();
-    await expect(page.locator('section#games').getByTestId('top-game-minecraft')).toBeVisible();
+    // The seed tags `minecraft` in lower case; the games list shows the synonym seed's
+    // spelling, `Minecraft`, and links to that tag's page (#383).
+    await expect(page.locator('section#games').getByTestId('top-game-Minecraft')).toHaveText(
+      /^Minecraft/,
+    );
 
     // #388: recent videos as pictures, games and collaborators as plain links.
     await expect(page.locator('section#recent').getByTestId('recent-videos')).toBeVisible();
-    await expect(page.getByTestId('top-game-minecraft')).toHaveAttribute(
+    await expect(page.getByTestId('top-game-Minecraft')).toHaveAttribute(
       'href',
-      /^\/en\/tags\/minecraft$/i,
+      '/en/tags/Minecraft',
     );
     // Each collaborator links to the streams the two were both in (#400).
     await expect(page.locator('section#collab').getByTestId('collaborator-marine')).toHaveAttribute(

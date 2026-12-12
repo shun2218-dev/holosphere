@@ -145,6 +145,14 @@ describe('nth-game-stream milestone', () => {
     expect(ng?.value).toBe(10);
   });
 
+  it('counts a game stored under an older spelling toward the canonical game (#383)', () => {
+    // 6 × 「マイクラ」 + 4 × Minecraft, written before / after the alias → the 10th stream.
+    const streams = [...gameStreams('マイクラ', 6, 'a'), ...gameStreams('Minecraft', 4, 'b')];
+    const ng = computeMilestones(streams).find((m) => m.kind === NTH_GAME_STREAM);
+    expect(ng?.value).toBe(10);
+    expect(ng?.label).toBe('10th Minecraft stream');
+  });
+
   it('picks the highest-threshold game as the single headline (Apex 300 > Minecraft 100)', () => {
     const ng = computeMilestones([
       ...gameStreams('Minecraft', 120, 'm'),

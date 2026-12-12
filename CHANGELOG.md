@@ -11,6 +11,93 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-12
+
+### Added
+
+- **Released Issues close themselves** (#464). Publishing a GitHub Release runs a
+  workflow that closes the open Issues named by `Closes #n` (and the other closing
+  keywords) in the PRs the release ships, with a comment linking the PR and the
+  release. GitHub does not do this for PRs merged into `develop`.
+- **Variant tag URLs redirect to the canonical tag** (#383, #484). `/tags/テトリス99`,
+  `/tags/minecraft` and the other spellings in the tag alias map return a 308 to the
+  canonical tag (query kept), and the tag page's canonical link uses it.
+
+### Changed
+
+- **Numbers are written the same way everywhere** (#378, #457, #481). Counts use the shared
+  `formatCount` (separators below 1万/10K, then 万・億 or K/M), durations the shared
+  `formatDuration` (ja 「1時間15分」, en `1h 15m`); `formatMinutes` and the local 万/億
+  helpers are gone. The branch page's three totals stack below `lg` like the member cards,
+  so 「159,816時間」 fits at 320px.
+- **Jobs mark caches stale instead of expiring them** (#310, #482). `revalidateTag` after
+  ingest and analytics uses `'max'`: the first visit to each page after a job gets the
+  previous page and starts the refresh; the next visit is fresh. Smoke checks after a job
+  load each page twice (WORKFLOW_RULES §3.6). `resolveSongHub` and `getTalentMusicData`
+  run once per request (React `cache()`, #438).
+- **「盛り上がった動画」 compares against a calmer baseline** (#381, #484). The first 7 days
+  after publishing are left out of the baseline and the candidates, the floor is 5
+  comments/day, a moment needs 25/day, and the ratio stops at 100×. Stored ratios update
+  on the next analytics run.
+- **Game and topic tags fold their spellings** (#383, #484): テトリス99 → Tetris 99 and
+  Corpse Party (2021) → Corpse Party at ingest; pages and nightly counts fold existing rows
+  through the alias map without rewriting them.
+- **Dates and years follow Japan time** (#309, #474) on talent pages, the heatmap and the
+  `/tags` trends (the trends snapshot switches on the next nightly run).
+- **README is in Japanese** (#351, #466); the metrics quota numbers match a real sweep
+  (1,939 units, about 3,878 a day, #363). The docs say ingest has run on AWS every 2 hours
+  since 2026-12-04 (#322, #463).
+
+### Fixed
+
+- **YouTube 429s honour Retry-After** (#326, #468, #471). A quota error stops the sweep for
+  every worker sharing it; a short rate limit waits as told. The metrics sweep is shared
+  code (`_metrics-sweep.ts`).
+- **Catch-up (`seed-historical`) quarantines unusable Gemini answers and fails visibly**
+  (#324, #376, #472): failure markers, a check before trusting an answer, exit 1 on any
+  abort, and no new extraction while a check or marker write is pending.
+- **A `%` in a song name no longer breaks its page** (#352, #469). Song URLs encode `%` as
+  `~25`; the old `%25` form 308s to it.
+- **Song search and the song page agree on the first post** (#313, #358, #470); SongStage
+  story keys are unique (#374).
+- **English singulars, the Replay font and leftover emoji/colours** (#362, #380, #473);
+  hosted watch-party and members-only tags no longer show as games.
+- **Gemini repair runs stop at `--max-calls`**, take the model from the env file, and
+  compare music guard tags without case (#356, #476).
+- **`ask.sh` patches hold only the AI's changes** (#311, #477, #485, #486); INCLUDE refuses
+  `.git`/`.env*` in any letter case and links on the copied path.
+- **PC heatmap hour labels sit over their columns** (#450, #478).
+- **The info tooltip stays on screen on phones**, pinch-zoom included (#361, #479).
+- **Collab map names no longer touch アバター at 320px** (#422, #480).
+- **Leaving a talent page before it hydrates no longer leaves its colour behind** (#305, #487).
+- **A talent's growth counts a day only when the sweep finished and read their videos**
+  (#412, #415). The metrics sweep now records each run in a log (an `analytics_snapshots`
+  row, `metrics_sweeps`; no migration): whether it reached every video, and the talents
+  whose videos it could not read. A day on which the sweep stopped partway is no longer a
+  point of the growth series (its readings count on the next measured day), and a week in
+  which a talent's videos could not be read is 記録なし instead of 0. Days before the log
+  starts keep the old rule, from the channel history instead of a scan of the video
+  history. The per-talent history read is three index range scans per video instead of
+  two window functions over the whole history.
+- **Music rising boards no longer count a video's old views as growth** (#411, #364). A
+  version first seen partway through the 7- or 30-day series (ingested late, or its earlier
+  rows outside the job's 35-day scan) added its whole view count to the song's gain. The
+  boards now use the talent growth's corrections (#393): publish times and the days the
+  sweep ran (the site-wide days, not a talent's own; from the run log, #412).
+  Every song's windows end on the sweep's latest day, so a song no longer read shows no
+  gain instead of an old one. The history read keeps every row of its 35 days (no per-video
+  cap) and each video's last row from the 90 days before, both counted back from the sweep's
+  last measurement rather than from the job's run, and ignores rows written after that
+  measurement. A version published inside the window counts every view it has when the
+  song has an older version; a song's only version counts from its first reading.
+
+### Removed
+
+- The nightly analytics job no longer builds `talent_terms`, and `copy-local-to-prod.ts`
+  no longer copies it: no page has read it since the word cloud was removed (#388). The
+  title-term code (`src/scripts/_terms.ts` and its tests) is gone. The table itself stays
+  and can be dropped in a later release, expand → contract (#394).
+
 ## [1.27.0] - 2026-12-12
 
 ### Added
@@ -2013,7 +2100,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.27.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/shun2218-dev/holosphere/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/shun2218-dev/holosphere/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.26.0
 [1.25.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.25.0
