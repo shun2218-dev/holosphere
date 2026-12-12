@@ -312,7 +312,7 @@ describe('POST /api/ingestion/poll — quarantine gate', () => {
     expect(summary.ingested).toBe(1);
     // …and a success retires the stale marker.
     expect(h.state.failureDeletes).toBe(1);
-    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', 'max');
   });
 
   it('a video that is both ingested and marked counts as existing, not quarantined', async () => {
@@ -353,7 +353,7 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
     const summary = await (await POST(makeRequest({ channelId: CHANNEL }))).json();
 
     expect(summary).toMatchObject({ youtubeFailed: 2, processed: 1, ingested: 1 });
-    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', 'max');
   });
 
   it('reports 0 when a video is only missing from a successful response', async () => {
@@ -940,7 +940,7 @@ describe('POST /api/ingestion/poll — answer check (#355)', () => {
       answerCheck,
       deferred: 1,
     });
-    expect(h.revalidateTag.mock.calls).toEqual([['streams', { expire: 0 }]]);
+    expect(h.revalidateTag.mock.calls).toEqual([['streams', 'max']]);
   });
 
   it.each([

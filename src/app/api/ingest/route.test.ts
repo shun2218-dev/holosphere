@@ -107,7 +107,7 @@ describe('POST /api/ingest — success', () => {
     expect(h.ingestStream).toHaveBeenCalledWith(
       expect.objectContaining({ id: 's-100', kind: 'collab' }),
     );
-    expect(h.revalidateTag).toHaveBeenCalledWith('streams', { expire: 0 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('streams', 'max');
   });
 
   it('does not revalidate the cache if persistence fails, and never leaks error internals (500)', async () => {

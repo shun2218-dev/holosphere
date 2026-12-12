@@ -388,8 +388,10 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  // Expire the dashboard's streams cache so new data shows on the next request.
-  if (summary.ingested > 0) revalidateTag(STREAMS_TAG, { expire: 0 });
+  // Mark the streams cache stale so new videos show from the next visit on. `'max'`
+  // (the bundled guide's recommendation, #310): that visit gets the page at once and
+  // starts the refresh, instead of waiting for it.
+  if (summary.ingested > 0) revalidateTag(STREAMS_TAG, 'max');
 
   return Response.json(summary);
 }

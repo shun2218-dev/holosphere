@@ -84,8 +84,8 @@ spec are tagged **→ R#** (requirement number from §4).
 
 ### 🎨 Frontend Engineer
 - The read path must be untouched. The poll already calls
-  `revalidateTag(STREAMS_TAG, { expire: 0 })` on ingest, which is exactly what
-  Cache Components needs — verify nothing in the dashboard caches around it.
+  `revalidateTag(STREAMS_TAG, 'max')` on ingest (it was `{ expire: 0 }` until
+  #310), which is exactly what Cache Components needs — verify nothing in the dashboard caches around it.
 - Nice-to-have: a **"data last updated"** signal (e.g. `MAX(updated_at)` or the
   last successful run timestamp) so the UI can show freshness and we can
   eyeball that the scheduler is alive. Low priority, but cheap. **→ R7**

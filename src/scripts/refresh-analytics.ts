@@ -953,7 +953,7 @@ async function fetchMusicObservationStart(db: Db): Promise<string | null> {
 
 /**
  * Best-effort cache bust (#114): ping the deployed app's revalidation Route Handler so the
- * dashboard reflects tonight's rollups on the next request rather than waiting out the full
+ * dashboard reflects tonight's rollups from the next visit on rather than waiting out the full
  * `cacheLife('hours')` ISR window. `revalidateTag` is a Next.js server primitive that
  * cannot run from this bare Node script (no request context — see
  * `docs/.../revalidateTag.md`), so we POST to a Bearer-authed route that calls it
