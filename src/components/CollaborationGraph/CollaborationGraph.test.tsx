@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { neighborsOf } from '@/domain/graph';
 import { buildCollaborationGraph } from '@/domain/graph-build';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -27,6 +28,35 @@ describe('<CollaborationGraph />', () => {
 
     fireEvent.mouseLeave(pekora);
     expect(korone.style.opacity).toBe('1'); // restored
+  });
+
+  it('sets the lines’ colour and opacity once, and only a dimmed line its own (#490)', () => {
+    const { container } = render(<CollaborationGraph graph={graph} />);
+    const paths = Array.from(
+      container.querySelectorAll<SVGPathElement>('[data-testid="collaboration-graph"] path'),
+    );
+    const group = paths[0].parentElement;
+    expect(paths).toHaveLength(graph.edges.length);
+    expect(group).toHaveAttribute('stroke', 'currentColor');
+    expect(group).toHaveAttribute('stroke-opacity', '0.12');
+    // At rest every line inherits both.
+    for (const path of paths) {
+      expect(path).not.toHaveAttribute('stroke');
+      expect(path).not.toHaveAttribute('stroke-opacity');
+    }
+
+    fireEvent.mouseEnter(screen.getByTestId('graph-node-pekora'));
+    // Lit: pekora and their partners. A line with an end outside that is dimmed.
+    const lit = new Set(['pekora', ...neighborsOf(graph, 'pekora')]);
+    const lines = graph.edges.map((edge, index) => ({
+      dimmed: !lit.has(edge.source) || !lit.has(edge.target),
+      opacity: paths[index].getAttribute('stroke-opacity'),
+    }));
+    expect(lines.some((line) => line.dimmed)).toBe(true);
+    expect(lines.some((line) => !line.dimmed)).toBe(true);
+    for (const line of lines) {
+      expect(line.opacity).toBe(line.dimmed ? '0.03' : null);
+    }
   });
 
   it('toggles aria-pressed selection on click', () => {

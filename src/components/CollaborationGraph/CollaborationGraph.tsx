@@ -25,6 +25,11 @@ import type { Locale } from '@/i18n/config';
  */
 const svgCoord = (n: number): string => n.toFixed(2);
 
+/** A line's opacity: faint, so the dots read first and a crowd of lines stays a haze. */
+const EDGE_OPACITY = 0.12;
+/** A line away from the hovered or selected talent. */
+const DIMMED_EDGE_OPACITY = 0.03;
+
 /**
  * Localizable strings for the graph's chrome. `graphAria`/`nodeAria` are
  * templates with `{count}`/`{name}`/`{degree}`/`{streams}` tokens filled at
@@ -199,19 +204,20 @@ export function CollaborationGraph({
               ))}
             </g>
 
-            {/* Collaboration edges — decorative, non-focusable. */}
+            {/* Collaboration edges — decorative, non-focusable. The colour and the usual opacity are set once here and inherited: the
+              whole roster has thousands of lines, and the same two attributes on each
+              made the page ~130KB bigger (#490). A dimmed line sets its own opacity,
+              which replaces the inherited one (stroke-opacity doesn't multiply). */}
             {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative SVG group with no focusable descendants; the <svg> is role="group", so the edges must stay hidden from AT. */}
-            <g fill="none" aria-hidden="true">
+            <g fill="none" aria-hidden="true" stroke="currentColor" strokeOpacity={EDGE_OPACITY}>
               {positioned.edges.map((edge) => {
                 const dimmed = isDimmed(edge.source) || isDimmed(edge.target);
                 return (
                   <path
                     key={`${edge.source}-${edge.target}`}
                     d={`M ${svgCoord(edge.x1)} ${svgCoord(edge.y1)} Q ${svgCoord(edge.cx)} ${svgCoord(edge.cy)} ${svgCoord(edge.x2)} ${svgCoord(edge.y2)}`}
-                    stroke="currentColor"
                     strokeWidth={Math.min(1 + edge.weight, 6)}
-                    // Faint, so the dots read first and a crowd of lines stays a haze.
-                    strokeOpacity={dimmed ? 0.03 : 0.12}
+                    strokeOpacity={dimmed ? DIMMED_EDGE_OPACITY : undefined}
                   />
                 );
               })}
