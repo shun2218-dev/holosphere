@@ -3,7 +3,7 @@
  *
  * Extracted as pure functions — no database, no I/O — so the threshold selection,
  * deterministic tie-breaks, and null-safe view handling are unit-tested in isolation
- * (see `_milestones.test.ts`), exactly like `_terms.ts` / `_metrics-delta.ts`. The
+ * (see `_milestones.test.ts`), exactly like `_metrics-delta.ts`. The
  * nightly analytics job (`refresh-analytics.ts`) feeds each talent's hosted streams
  * through {@link accumulateMilestoneStream} during its single keyset scan, then calls
  * {@link finalizeMilestones} once per talent to produce the rows it UPSERTs.

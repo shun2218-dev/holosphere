@@ -56,7 +56,7 @@ undone it locally, with the SQL saved from the LOCAL run. Never run production's
 undo SQL there. If you don't have the local SQL, or it stops, don't copy.
 
 The site doesn't show changes straight away, and the same is true after an undo.
-See "Updating talents in the database" in README.md. It also explains why your
+See "データベースのタレントを更新する" in README.md. It also explains why your
 local database must match before you use copy-local-to-prod.ts.
 `;
 

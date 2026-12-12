@@ -29,7 +29,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | Layer | Location | Responsibility |
 | --- | --- | --- |
 | **Pure domain** | `src/domain/*` | Framework-free derivations (such as graph, timeline, talent profile and theme, song grouping and search). No I/O. |
-| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema. Core: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. Metrics: `video_stats`, `video_stats_history`, `channel_stats_history`. Built by the nightly job: `talent_terms`, `talent_milestones`, `talent_devotion`, `talent_replay`, `talent_growth`, `music_songs`, `analytics_snapshots`. |
+| **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema. Core: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. Metrics: `video_stats`, `video_stats_history`, `channel_stats_history`. Built by the nightly job: `talent_milestones`, `talent_devotion`, `talent_replay`, `talent_growth`, `music_songs`, `analytics_snapshots`. `talent_terms` is no longer written or read (#394) and stays only until a later release drops it. |
 | **Cached read layer** | `src/db/queries.ts` | The `use cache` reads: the roster, all streams, the music catalog, per-talent reads and nightly rollups. `getDataset()` just combines `getTalents()` and `getStreams()`. |
 | **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
@@ -58,7 +58,7 @@ Key configuration facts:
   `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
   `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
-  "Updating talents in the database" in the [README](../README.md).
+  "データベースのタレントを更新する" in the [README](../README.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 
@@ -83,14 +83,14 @@ GET /en/talents/pekora
           │    getTalentMusic(id)             the songs and pictures to show
           │    getTalentRecentStreams(id)     a picture for someone without music
           └─ further down, each in its own <Suspense>:
-               recent videos, replay, milestones, terms, growth, devotion, most-loved video
+               recent videos, replay, milestones, growth, devotion, most-loved video
 ```
 
 Every read above is a `use cache` read in `src/db/queries.ts` (`cacheLife('hours')`), and all
 but the roster are per talent. `getTalentPageData()`, `getTalentMusic()` and
 `getTalentRecentStreams()` read `streams`, so ingestion's `STREAMS_TAG` covers them.
 `getTalentMusic()` returns only that talent's songs, but the database may check every music
-video to find them. Replay, milestones, terms, growth and devotion each read a nightly
+video to find them. Replay, milestones, growth and devotion each read a nightly
 table. `getTalentPageData()` caches finished results, not stream rows. It reads the streams
 the talent hosted, then only the other streams they took part in, so it never reads a stream
 twice. It leaves out titles and descriptions, which nothing it builds uses (#289).
@@ -464,9 +464,12 @@ Two more facts that make this clean:
 > `src/scripts/refresh-metrics.ts`). It also records channel totals, and visits the videos
 > that have gone longest without an update first. Growth over time is in separate tables,
 > `video_stats_history` and `channel_stats_history`, which get a row the first time a
-> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. The script estimates about 90k
-> videos, or about 1,806 units per video sweep (3.6k a day), so the 10k-video example
-> below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
+> video or channel is read, then only when a count changes; `video_stats` still holds the latest counts. Each run reads every
+> video in `streams` (no filter) in batches of 50, at 1 unit per batch, plus 1 unit per
+> 50 registered channels. Every run measured from 2026-11-29 to 2026-12-02 used **1,939
+> units**: 1,937 for 96,830 videos (96,830 ÷ 50, rounded up) and 2 for the channels. Its
+> two runs a day use about **3,878** of the 10,000. The cost grows with the number of
+> videos, so the 10k-video example below is out of date. The job has no revalidate hook, and no liveness check on GitHub.
 >
 > **Where it runs (#322).** Metrics and analytics run on AWS (EventBridge Scheduler → one
 > CodeBuild project per job): metrics since 2026-12-02 01:23 JST and analytics since

@@ -39,7 +39,10 @@ export function Backdrop({ art, active = 0, tone = 'site' }: BackdropProps) {
     >
       {art.map((item, index) => (
         <div
-          key={item.videoId}
+          // `active` is a position, and two entries can be the same video: a
+          // medley tagged with two songs can open both on the home page (#374).
+          // biome-ignore lint/suspicious/noArrayIndexKey: the list is positional.
+          key={index}
           className={cn(
             'absolute inset-0 isolate transition-opacity duration-[600ms] ease-linear motion-reduce:transition-none',
             index !== active && 'opacity-0',

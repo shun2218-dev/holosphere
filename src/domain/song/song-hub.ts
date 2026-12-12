@@ -23,7 +23,7 @@
  */
 
 import { type MusicVideo, musicKindOf } from '../video/music';
-import { chronoCompare } from './song-lineage';
+import { chronoCompare, pioneerOf } from './song-lineage';
 import { type CanonicalTag, songsOf } from './song-tags';
 
 /** One song's hub: every catalog version plus the derived header facts. */
@@ -101,4 +101,17 @@ export function collectSongHub(
   }
 
   return { displayName, originals, covers, talentCount: talents.size };
+}
+
+/** Every version of the song, originals first: what its page and search both count. */
+export function hubVideos(hub: SongHub): MusicVideo[] {
+  return [...hub.originals, ...hub.covers];
+}
+
+/**
+ * The song's first post: the video search names and the song page links. Both
+ * call this, so they agree even when two videos share a time (#313).
+ */
+export function firstPostOf(hub: SongHub): MusicVideo | null {
+  return pioneerOf(hubVideos(hub));
 }

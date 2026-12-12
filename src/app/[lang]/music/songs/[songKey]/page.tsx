@@ -20,9 +20,8 @@ import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
+import { collectSongHub, firstPostOf, hubVideos, type SongHub } from '@/domain/song/song-hub';
 import { songKeyFromTag, songKeySegment, tagFromSongKey } from '@/domain/song/song-key';
-import { pioneerOf } from '@/domain/song/song-lineage';
 import { pickSongArt } from '@/domain/song/song-stage';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
 import { listSongVideos, SONG_KINDS } from '@/domain/song/song-videos';
@@ -234,7 +233,7 @@ async function SongHubContent({
     permanentRedirect(songHubHref(locale, key, view));
   }
 
-  const group = [...hub.originals, ...hub.covers];
+  const group = hubVideos(hub);
   const number = new Intl.NumberFormat(locale);
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
   const nameOf = (id: string): string => {
@@ -243,7 +242,8 @@ async function SongHubContent({
   };
 
   // Facts about the whole song: the filters and the order never change them.
-  const first = pioneerOf(group);
+  // The same choice as search, also when videos share a time (#313).
+  const first = firstPostOf(hub);
   // The whole song's numbers, as the buttons, the first video's card and the views
   // order show them (#445).
   const summary = buildSongSummary(
