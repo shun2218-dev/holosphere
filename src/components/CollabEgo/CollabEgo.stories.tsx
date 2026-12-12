@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
 import { TALENTS } from '@/data/hololive';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -117,6 +118,10 @@ export const Populated: Story = {
       await expect(name && overlap(box, name)).toBe(false);
       await expect(avatar && overlap(box, avatar)).toBe(false);
     }
+    // 「選び直す」 goes back to nobody chosen (#491).
+    const reselect = canvas.getByTestId('collab-ego-reselect');
+    await expect(reselect).toHaveTextContent('選び直す');
+    await expect(reselect).toHaveAttribute('href', '/ja/talents?view=collab');
     await fitsTheScreen();
   },
 };
@@ -392,7 +397,7 @@ export const English: Story = {
 /**
  * In English on a phone: the line under the name has the affiliation and how
  * often they were on others' streams (`profilePhone`), and the note has a space
- * before "See everyone" (#431).
+ * before "Choose someone else" (#431, #491).
  */
 export const EnglishPhone: Story = {
   ...English,
@@ -401,11 +406,11 @@ export const EnglishPhone: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("JP Gen 0 · On other people's streams: 1,101")).toBeVisible();
     await expect(canvas.queryByText('JP Gen 0')).not.toBeVisible();
-    // The phone's note, then a space before "See everyone".
+    // The phone's note, then a space before "Choose someone else".
     await expect(canvas.getByText(en.collabView.ego.notePhone)).toBeVisible();
     await expect(canvas.getByText(en.collabView.ego.note)).not.toBeVisible();
     await expect(canvas.getByTestId('collab-ego-note').textContent).toMatch(
-      /collabs\. See everyone$/,
+      /collabs\. Choose someone else$/,
     );
     await namesClearOfAvatars(canvasElement);
     await fitsTheScreen();
@@ -454,4 +459,24 @@ export const UppercaseNamesPhone: Story = {
     await namesClearOfAvatars(canvasElement);
     await fitsTheScreen();
   },
+};
+
+/**
+ * Pressed (#490): the partner someone chose spins at their アバター's corner while
+ * the map with them in the middle loads.
+ */
+export const PendingPartner: Story = {
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByTestId('collab-ego-partner-miko');
+    showLinkPending(link);
+    const ring = link.querySelector('[data-link-pending-ring]') as HTMLElement;
+    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    await fitsTheScreen();
+  },
+};
+
+/** The same on a phone, where the アバター are smaller. */
+export const PendingPartnerPhone: Story = {
+  ...PendingPartner,
+  globals: { viewport: { value: 'mobile1' } },
 };

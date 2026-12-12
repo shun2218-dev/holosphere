@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { useCollabBranch } from '@/components/CollabBranch/CollabBranch';
-
+import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { Icon } from '@/components/ui/Icon';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
@@ -40,8 +39,16 @@ export interface CollabPickerProps {
   initialQuery?: string;
   /** `?all=1`: 「すべてを出す」 followed without JavaScript. */
   initialExpanded?: boolean;
-  /** 「1人を選ぶと、…」, between the search and the branches. */
-  intro: string;
+  /**
+   * 「1人を選ぶと、…」, between the search and the branches. Left out beside the empty
+   * map (#491), whose heading says it.
+   */
+  intro?: string;
+  /**
+   * Beside the empty map on a PC (#491): a smaller search box, and five avatars to a row
+   * (four rows before 「すべてを出す」). A phone and a tablet are the same either way.
+   */
+  compact?: boolean;
   labels: CollabPickerLabels;
   locale: Locale;
   className?: string;
@@ -50,6 +57,8 @@ export interface CollabPickerProps {
 /** Ten to a row from `md`, sixteen from `lg`: two rows of each before 「すべてを出す」. */
 const TWO_ROWS_MD = 20;
 const TWO_ROWS_LG = 32;
+/** {@link CollabPickerProps.compact} on `lg`: five to a row, four rows. */
+const COMPACT_ROWS_LG = 20;
 
 const FOCUS =
   'hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
@@ -70,8 +79,7 @@ const MORE = `mt-2 hidden min-h-11 items-center text-sm underline decoration-1 u
  * Without JavaScript the search is a `GET` form: the page reads `?q=` back as
  * `initialQuery`, so it narrows the list all the same.
  *
- * Inside a `CollabBranchProvider` the branch tabs are shared, so they also filter
- * the whole-roster graph below; outside one they keep their own state.
+ * The branch tabs only narrow the avatars here, so they are this component's state.
  */
 export function CollabPicker({
   talents,
@@ -79,15 +87,13 @@ export function CollabPicker({
   initialQuery = '',
   initialExpanded = false,
   intro,
+  compact = false,
   labels,
   locale,
   className,
 }: CollabPickerProps) {
   const [query, setQuery] = useState(initialQuery);
-  const shared = useCollabBranch();
-  const [ownBranch, setOwnBranch] = useState<BranchId | null>(null);
-  const branch = shared ? shared.branch : ownBranch;
-  const setBranch = shared ? shared.setBranch : setOwnBranch;
+  const [branch, setBranch] = useState<BranchId | null>(null);
   const [expanded, setExpanded] = useState(initialExpanded);
   const listRef = useRef<HTMLUListElement>(null);
   const tier = useBreakpoint();
@@ -99,9 +105,11 @@ export function CollabPicker({
   // two rows is shown too — derived, not state, because choosing someone on the map
   // keeps this component and only changes `selectedId`. Two rows are 20 on `md` and
   // 32 on `lg`: the 21st–32nd only add a row on `md`; from the 33rd, everyone shows.
+  // Compact, `lg` shows 20 too, so from the 21st everyone shows.
+  const lgRows = compact ? COMPACT_ROWS_LG : TWO_ROWS_LG;
   const selectedIndex = shown.findIndex((talent) => talent.id === selectedId);
-  const selectedFar = selectedIndex >= TWO_ROWS_LG;
-  const mdRows = selectedIndex >= TWO_ROWS_MD && !selectedFar ? TWO_ROWS_LG : TWO_ROWS_MD;
+  const selectedFar = selectedIndex >= lgRows;
+  const mdRows = selectedIndex >= TWO_ROWS_MD && !selectedFar ? lgRows : TWO_ROWS_MD;
   const collapsed = !expanded && !query.trim() && !selectedFar;
 
   // Following a partner on the map changes only `selectedId`. If the search or the
@@ -115,7 +123,7 @@ export function CollabPicker({
     if (!chosen) return;
     if (!matchesTalentQuery(chosen, query)) setQuery('');
     if (branch && chosen.branch !== branch) setBranch(null);
-  }, [selectedId, talents, query, branch, setBranch]);
+  }, [selectedId, talents, query, branch]);
 
   // On a phone the avatars scroll sideways: bring the chosen one to the middle, so
   // the person in the middle of the map is also in view here. Only sideways — the
@@ -138,7 +146,7 @@ export function CollabPicker({
   // PC until 「すべてを出す」.
   const visible = !collapsed
     ? shown.length
-    : Math.min(shown.length, tier === 'lg' ? TWO_ROWS_LG : tier === 'md' ? mdRows : shown.length);
+    : Math.min(shown.length, tier === 'lg' ? lgRows : tier === 'md' ? mdRows : shown.length);
   // Without JavaScript 「すべてを出す」 is a link to `?all=1`; with it, the list opens here.
   const here = selectedId ? talentCollabHref(locale, selectedId) : talentViewHref(locale, 'collab');
   const withCount = (label: string, count: number) =>
@@ -168,7 +176,10 @@ export function CollabPicker({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={labels.searchPlaceholder}
           autoComplete="off"
-          className="min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-1.5 font-light text-[36px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:pb-2.5 md:text-[64px] md:leading-[1.15]"
+          className={cn(
+            'min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-1.5 font-light text-[36px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:pb-2.5 md:text-[64px] md:leading-[1.15]',
+            compact && 'lg:pb-1.5 lg:text-[36px] lg:leading-[1.3]',
+          )}
           data-testid="collab-picker-input"
         />
         <button
@@ -180,12 +191,15 @@ export function CollabPicker({
         </button>
       </form>
 
-      <p className="mt-2.5 text-muted text-sm md:mt-3.5 md:text-[15px]">{intro}</p>
+      {intro ? <p className="mt-2.5 text-muted text-sm md:mt-3.5 md:text-[15px]">{intro}</p> : null}
 
       <div
         role="group"
         aria-label={labels.branchGroup}
-        className="mt-2 flex flex-wrap gap-x-5 text-[15px] tabular-nums md:mt-4 md:gap-x-7 md:text-base"
+        className={cn(
+          'mt-2 flex flex-wrap gap-x-5 text-[15px] tabular-nums md:mt-4 md:gap-x-7 md:text-base',
+          compact && 'lg:gap-x-5',
+        )}
       >
         {([null, ...BRANCHES] as const).map((option) => {
           const active = option === branch;
@@ -218,7 +232,10 @@ export function CollabPicker({
           id="collab-picker-list"
           ref={listRef}
           aria-label={labels.listAria}
-          className="-mr-5 mt-4 flex gap-3 overflow-x-auto pr-5 pb-1 md:mr-0 md:grid md:grid-cols-10 md:gap-x-2 md:gap-y-[18px] md:overflow-visible md:pr-0 md:pb-0 lg:grid-cols-16"
+          className={cn(
+            '-mr-5 mt-4 flex gap-3 overflow-x-auto pr-5 pb-1 md:mr-0 md:grid md:grid-cols-10 md:gap-x-2 md:gap-y-[18px] md:overflow-visible md:pr-0 md:pb-0',
+            compact ? 'lg:grid-cols-5 lg:gap-x-3' : 'lg:grid-cols-16',
+          )}
           data-testid="collab-picker-list"
         >
           {shown.map((talent, index) => {
@@ -229,8 +246,8 @@ export function CollabPicker({
                 data-talent-id={talent.id}
                 className={cn(
                   'flex w-14 shrink-0 md:w-auto',
-                  collapsed && index >= TWO_ROWS_LG && 'md:hidden',
-                  collapsed && index >= mdRows && index < TWO_ROWS_LG && 'md:hidden lg:flex',
+                  collapsed && index >= lgRows && 'md:hidden',
+                  collapsed && index >= mdRows && index < lgRows && 'md:hidden lg:flex',
                 )}
               >
                 <Link
@@ -240,7 +257,7 @@ export function CollabPicker({
                   className="group relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus md:gap-1.5"
                 >
                   <span
-                    className="block size-[52px] rounded-full md:size-14"
+                    className="relative block size-[52px] rounded-full md:size-14"
                     style={
                       selected
                         ? {
@@ -250,6 +267,8 @@ export function CollabPicker({
                     }
                   >
                     <TalentAvatar picture={talent.picture} color={talent.color} size="fill" />
+                    {/* While this person's map loads (#490). */}
+                    <LinkPendingRing placement="corner" />
                   </span>
                   <span
                     className="block max-w-full truncate text-[10px] leading-[1.3] group-hover:underline md:text-[11px]"
@@ -290,7 +309,7 @@ export function CollabPicker({
             setExpanded(true);
           }}
           aria-controls="collab-picker-list"
-          className={cn(MORE, shown.length <= TWO_ROWS_LG && 'lg:hidden')}
+          className={cn(MORE, shown.length <= lgRows && 'lg:hidden')}
           data-testid="collab-picker-show-all"
         >
           {fillTemplate(labels.showAll, { count: number.format(shown.length) })}
@@ -304,7 +323,7 @@ export function CollabPicker({
             setExpanded(false);
           }}
           aria-controls="collab-picker-list"
-          className={cn(MORE, shown.length <= TWO_ROWS_LG && 'lg:hidden')}
+          className={cn(MORE, shown.length <= lgRows && 'lg:hidden')}
           data-testid="collab-picker-show-fewer"
         >
           {labels.showFewer}

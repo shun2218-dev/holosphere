@@ -103,3 +103,130 @@ table.sr-only caption {
   overflow: hidden;
   white-space: nowrap;
 }
+
+/*
+ * Feedback while a client-side navigation loads (#490). The bar along the top of the
+ * window (`NavProgress`): 3px of the accent with a soft glow, below the notch. It
+ * fades in only once `navProgress` says the navigation has taken 0.1s, and out when
+ * the new page commits. `overflow-x: clip` keeps the running part inside the window
+ * and lets the glow fall below the line.
+ */
+.nav-progress {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 3px;
+  overflow-x: clip;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease,
+    visibility 0s linear 200ms;
+}
+
+.nav-progress:is([data-state="shown"], [data-state="finishing"]) {
+  visibility: visible;
+  transition: opacity 200ms ease;
+}
+
+.nav-progress[data-state="shown"] {
+  opacity: 1;
+}
+
+.nav-progress > span {
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: var(--hs-accent);
+  box-shadow: 0 0 10px var(--hs-accent);
+  transform: translateX(-100%);
+}
+
+.nav-progress:is([data-state="shown"], [data-state="finishing"]) > span {
+  animation: hs-nav-run 1.5s ease-in-out infinite;
+}
+
+@keyframes hs-nav-run {
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/*
+ * The link someone pressed: a ring 3px after its label (`LinkPendingRing`), after
+ * 0.1s. A link with padding after its label says how much in `--link-pad-end`.
+ */
+.link-pending-ring {
+  position: absolute;
+  top: calc(50% - 5px);
+  left: calc(100% - var(--link-pad-end, 0px) + 3px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--hs-accent);
+  border-right-color: transparent;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* On an avatar's top right corner, on the page's colour so it shows on any picture. */
+.link-pending-ring-corner {
+  top: -2px;
+  left: auto;
+  right: -2px;
+  width: 16px;
+  height: 16px;
+  background: var(--hs-page);
+  box-shadow: 0 0 0 2px var(--hs-page);
+}
+
+.link-pending-ring[data-pending] {
+  visibility: visible;
+  animation:
+    hs-pending-in 150ms ease 100ms forwards,
+    hs-pending-spin 0.8s linear infinite;
+}
+
+@keyframes hs-pending-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hs-pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The page being left dims, but not the nav, or what is marked to stay (the view tabs). */
+html[data-nav-pending] main > :not([data-nav-keep]) {
+  opacity: 0.55;
+  transition: opacity 200ms ease;
+}
+
+/* A still line and a still ring: they still say the page is on its way. */
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress > span {
+    width: 100%;
+    transform: none;
+  }
+
+  .nav-progress:is([data-state="shown"], [data-state="finishing"]) > span {
+    animation: none;
+  }
+
+  /* A whole ring: a still, open one reads as the letter "C". */
+  .link-pending-ring[data-pending] {
+    border-right-color: var(--hs-accent);
+    animation: hs-pending-in 150ms ease 100ms forwards;
+  }
+
+  html[data-nav-pending] main > :not([data-nav-keep]) {
+    transition: none;
+  }
+}

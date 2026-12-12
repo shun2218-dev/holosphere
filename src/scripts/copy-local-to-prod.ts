@@ -53,6 +53,7 @@ import {
   talents,
   videoStatsHistory,
 } from '@/db/schema';
+import { COLLAB_SNAPSHOT_KEYS } from '@/domain/collab/collab-snapshot';
 
 import { describe, urlFromEnvFile } from './_db-env';
 import { METRICS_SWEEPS_KEY } from './_sweep-log';
@@ -200,8 +201,12 @@ async function main(): Promise<void> {
     // keys on nothing.
     const historyRows = historyRowsAll.filter((row) => copiedStreamIds.has(row.videoId));
     // The metrics sweep's run log (#412) records the runs against *this* database. The local
-    // one would overwrite production's record of which days its sweep measured.
-    const snapshotRows = snapshotRowsAll.filter((row) => row.key !== METRICS_SWEEPS_KEY);
+    // one would overwrite production's record of which days its sweep measured. The collab
+    // view's snapshots (#490) are skipped too: they are built for the database's own roster
+    // and streams, and production's nightly job builds its own.
+    const snapshotRows = snapshotRowsAll.filter(
+      (row) => row.key !== METRICS_SWEEPS_KEY && !COLLAB_SNAPSHOT_KEYS.includes(row.key),
+    );
     const milestoneRows = milestoneRowsAll.map((row) =>
       row.streamId !== null && !copiedStreamIds.has(row.streamId)
         ? { ...row, streamId: null }

@@ -10,14 +10,35 @@ import {
   inArray,
   isNotNull,
   max,
-  ne,
   not,
+  notInArray,
   or,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
+import { buildCollabShare, type CollabShare } from '@/domain/collab/collab-share';
+import {
+  COLLAB_EGOS_KEY,
+  COLLAB_SHARE_KEY,
+  COLLAB_SNAPSHOT_KEYS,
+  COLLAB_SUGGESTIONS_KEY,
+  type CollabEgoData,
+  egoFromProfile,
+  egoFromSnapshot,
+  parseCollabEgosPayload,
+  parseCollabSharePayload,
+  parseCollabSuggestionsPayload,
+  suggestionsFromSnapshot,
+} from '@/domain/collab/collab-snapshot';
+import {
+  buildCollabActivity,
+  type CollabSuggestion,
+  latestStreamStart,
+  rankCollabSuggestions,
+  suggestionWindowEnd,
+} from '@/domain/collab/collab-suggestions';
 import type { SongGains } from '@/domain/song/song-growth';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
@@ -147,6 +168,99 @@ export async function getStreams(): Promise<Stream[]> {
 export async function getDataset(): Promise<FandomDataset> {
   const [talentList, streamList] = await Promise.all([getTalents(), getStreams()]);
   return { talents: talentList, streams: streamList };
+}
+
+/*
+ * The collab view's numbers (#490). The page used to build them from the whole dataset
+ * (~97k streams) on every request, and on Vercel the cached dataset read is effectively
+ * never reused, so each visit read the whole `streams` table again (5-7 seconds). The
+ * nightly analytics job now prebuilds them into three small `analytics_snapshots` rows
+ * (`domain/collab/collab-snapshot.ts`); these read those rows and the roster only.
+ *
+ * Until a row of the current version exists for today's roster (right after a deploy,
+ * before the next nightly run, or after a talent joins), each falls back to building from
+ * the whole dataset as before, so the page never breaks; the numbers are the same either
+ * way (`collab-snapshot.test.ts`). Tagged with `ANALYTICS_TAG` for the nightly refresh and
+ * with the dataset's tags for the fallback. Names are localized inside, so the locale is
+ * part of the key where a name is in the result.
+ */
+
+/** One collab snapshot row's payload, or undefined when the job hasn't written it. */
+async function readCollabSnapshot(key: string): Promise<unknown> {
+  const row = await db.query.analyticsSnapshots.findFirst({
+    where: eq(analyticsSnapshots.key, key),
+  });
+  return row?.payload;
+}
+
+/**
+ * Who the collab view suggests before anyone is chosen (#491): up to eight ids with the
+ * most collabs in the last 30 days (`collab-suggestions.ts`). Ids and counts only, so one
+ * entry for every locale. The window ends at the data's frontier (the newest stream, the
+ * date of the page's 「取り込み済み」 note), as of the job's run or, built here, this
+ * entry. No age cut-off: like the other snapshots it is as of the last run, and its
+ * window never runs past the data it was built from, so nothing here depends on how long
+ * this cached entry lives. The view shows them in roster order (§6.1).
+ */
+export async function getCollabSuggestions(): Promise<CollabSuggestion[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, TALENTS_TAG, STREAMS_TAG);
+
+  const [roster, payload] = await Promise.all([
+    getTalents(),
+    readCollabSnapshot(COLLAB_SUGGESTIONS_KEY),
+  ]);
+  const snapshot = parseCollabSuggestionsPayload(payload);
+  const fromSnapshot = snapshot ? suggestionsFromSnapshot(snapshot, roster) : null;
+  if (fromSnapshot) return fromSnapshot;
+
+  const { streams: streamList } = await getDataset();
+  // A row for another roster (someone joined since the job) still says where the job's
+  // window ended: keep that end, the same night as the share's 「取り込み済み」 date, so a
+  // collab after it can't put someone on the page.
+  const end = snapshot
+    ? new Date(snapshot.windowEnd)
+    : suggestionWindowEnd(latestStreamStart(streamList), new Date());
+  return rankCollabSuggestions(buildCollabActivity(roster, streamList, end));
+}
+
+/** Each year's share of collabs (no names, so one entry for every locale). */
+export async function getCollabShare(): Promise<CollabShare> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, STREAMS_TAG);
+
+  const snapshot = parseCollabSharePayload(await readCollabSnapshot(COLLAB_SHARE_KEY));
+  if (snapshot) return snapshot.share;
+  return buildCollabShare(await getStreams());
+}
+
+/**
+ * One talent's partners for the collab view's map, with names for `locale`, as
+ * `buildTalentProfile` gives them for the whole roster. Null when the id isn't on it.
+ */
+export async function getCollabEgo(
+  talentId: string,
+  locale: Locale,
+): Promise<CollabEgoData | null> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(ANALYTICS_TAG, TALENTS_TAG, STREAMS_TAG, talentTag(talentId));
+
+  const [roster, payload] = await Promise.all([getTalents(), readCollabSnapshot(COLLAB_EGOS_KEY)]);
+  const localized = localizeTalentNames(roster, locale);
+  const snapshot = parseCollabEgosPayload(payload);
+  const fromSnapshot = snapshot ? egoFromSnapshot(snapshot, talentId, localized) : null;
+  if (fromSnapshot) return fromSnapshot;
+
+  const talent = localized.find((candidate) => candidate.id === talentId);
+  if (!talent) return null;
+  const { streams: streamList } = await getDataset();
+  const profile = buildTalentProfile(talent, localized, streamList, {
+    collaboratorsLimit: Number.POSITIVE_INFINITY,
+  });
+  return egoFromProfile(profile);
 }
 
 /** Everything the `/talents/[talentId]` page needs, already derived and small. */
@@ -350,8 +464,10 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
   cacheTag(ANALYTICS_TAG);
 
   // Not the metrics sweep's run log (#412): no board reads it, and it grows with every run.
+  // Nor the collab view's snapshots (#490): only that view reads them, and they are the
+  // biggest rows (every talent's partners).
   const rows = await db.query.analyticsSnapshots.findMany({
-    where: ne(analyticsSnapshots.key, METRICS_SWEEPS_KEY),
+    where: notInArray(analyticsSnapshots.key, [METRICS_SWEEPS_KEY, ...COLLAB_SNAPSHOT_KEYS]),
   });
   return toAnalyticsSnapshots(rows);
 }

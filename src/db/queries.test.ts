@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `queries.ts` is part of the server graph and uses Cache Components APIs.
 // Mock the boundaries so the data-mapping logic can be tested in plain Node.
@@ -21,6 +21,7 @@ const dbMock = vi.hoisted(() => ({
   talentReplayFindFirst: vi.fn(),
   talentGrowthFindFirst: vi.fn(),
   analyticsSnapshotsFindMany: vi.fn(),
+  analyticsSnapshotsFindFirst: vi.fn(),
   selectFrom: vi.fn(),
   select: vi.fn(),
 }));
@@ -37,7 +38,10 @@ vi.mock('@/db/client', () => ({
       videoStatsHistory: { findMany: dbMock.videoStatsHistoryFindMany },
       talentReplay: { findFirst: dbMock.talentReplayFindFirst },
       talentGrowth: { findFirst: dbMock.talentGrowthFindFirst },
-      analyticsSnapshots: { findMany: dbMock.analyticsSnapshotsFindMany },
+      analyticsSnapshots: {
+        findMany: dbMock.analyticsSnapshotsFindMany,
+        findFirst: dbMock.analyticsSnapshotsFindFirst,
+      },
     },
   },
 }));
@@ -48,10 +52,28 @@ vi.mock('@/domain/talent/talent-profile', async (importOriginal) => {
   return { ...actual, buildTalentProfile: vi.fn(actual.buildTalentProfile) };
 });
 
+import { HOLOLIVE_DATASET } from '@/data/hololive';
+import { buildCollabShare } from '@/domain/collab/collab-share';
+import {
+  accumulateCollabSnapshot,
+  COLLAB_SNAPSHOT_VERSION,
+  createCollabSnapshotAccumulator,
+  finalizeCollabSnapshot,
+} from '@/domain/collab/collab-snapshot';
+import {
+  buildCollabActivity,
+  latestStreamStart,
+  rankCollabSuggestions,
+  suggestionWindowEnd,
+} from '@/domain/collab/collab-suggestions';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
+import { localizeTalentNames } from '@/i18n/talent-name';
 
 import {
   getAnalyticsSnapshots,
+  getCollabEgo,
+  getCollabShare,
+  getCollabSuggestions,
   getDataset,
   getLatestStreamDate,
   getStreams,
@@ -130,6 +152,201 @@ describe('getDataset', () => {
     dbMock.streamsFindMany.mockResolvedValue([]);
 
     await expect(getDataset()).resolves.toEqual({ talents: [], streams: [] });
+  });
+});
+
+describe('the collab view reads (#490)', () => {
+  const talentRows = HOLOLIVE_DATASET.talents.map((talent) => ({
+    ...talent,
+    nameJp: talent.nameJp ?? null,
+    youtubeChannelId: talent.youtubeChannelId ?? null,
+  }));
+  const streamRows = HOLOLIVE_DATASET.streams.map((stream) => ({
+    ...stream,
+    startedAt: new Date(stream.startedAt),
+    participants: stream.participantIds.map((talentId) => ({ talentId })),
+  }));
+
+  /**
+   * "Now" for these reads, and when the job counted: the sample's newest stream, so its
+   * last 30 days have collabs.
+   */
+  const NOW = new Date(
+    Math.max(...HOLOLIVE_DATASET.streams.map((stream) => Date.parse(stream.startedAt))),
+  );
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The rows the nightly job writes for the sample dataset, as stored (JSON). */
+  function jobSnapshots(ranAt: Date = NOW): Record<string, unknown> {
+    const acc = createCollabSnapshotAccumulator();
+    for (const stream of HOLOLIVE_DATASET.streams) {
+      // The job reads `started_at` as a Date and writes `toISOString()`, as the page does.
+      accumulateCollabSnapshot(acc, {
+        ...stream,
+        startedAt: new Date(stream.startedAt).toISOString(),
+      });
+    }
+    const built = JSON.parse(
+      JSON.stringify(finalizeCollabSnapshot(acc, HOLOLIVE_DATASET.talents, ranAt)),
+    );
+    return {
+      collab_suggestions: built.suggestions,
+      collab_share: built.share,
+      collab_egos: built.egos,
+    };
+  }
+
+  /** The sample dataset as database rows, and these snapshot rows (by key). */
+  function serve(snapshots: Record<string, unknown>) {
+    dbMock.talentsFindMany.mockResolvedValue(talentRows);
+    dbMock.streamsFindMany.mockResolvedValue(streamRows);
+    dbMock.analyticsSnapshotsFindFirst.mockImplementation(async ({ where }: { where: SQL }) => {
+      const [key] = new PgDialect().sqlToQuery(where).params as string[];
+      return key in snapshots ? { key, payload: snapshots[key] } : undefined;
+    });
+  }
+
+  /** What the view built from per request before #490: the same read, localized. */
+  async function uncachedInputs(locale: 'en' | 'ja') {
+    serve({});
+    const { talents: roster, streams } = await getDataset();
+    vi.clearAllMocks();
+    return { talents: localizeTalentNames(roster, locale), streams };
+  }
+
+  /** A cached value comes back through serialization: compare what survives it. */
+  const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+  const outdated = () =>
+    Object.fromEntries(
+      Object.entries(jobSnapshots()).map(([key, payload]) => [
+        key,
+        { ...(payload as object), version: COLLAB_SNAPSHOT_VERSION - 1 },
+      ]),
+    );
+
+  describe.each([
+    ['from the nightly snapshots', jobSnapshots, false],
+    ['from the whole dataset before the job has run', () => ({}), true],
+    ['from the whole dataset when the snapshots are an older version', outdated, true],
+  ] as const)('%s', (_, snapshots, readsStreams) => {
+    it('suggests the same people (#491)', async () => {
+      const { talents, streams } = await uncachedInputs('ja');
+      serve(snapshots());
+      const suggestions = await getCollabSuggestions();
+
+      // The window ends at the newest stream (the 「取り込み済み」 date), not at now.
+      const end = suggestionWindowEnd(latestStreamStart(streams), NOW);
+      const live = rankCollabSuggestions(buildCollabActivity(talents, streams, end));
+      expect(live.length).toBeGreaterThan(0);
+      expect(roundTrip(suggestions)).toEqual(live);
+      expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(readsStreams ? 1 : 0);
+      expect(cache.cacheTag.mock.calls[0]).toEqual(['analytics', 'talents', 'streams']);
+      expect(cache.cacheLife.mock.calls[0]).toEqual(['hours']);
+    });
+
+    it('builds the same collab share', async () => {
+      const { streams } = await uncachedInputs('ja');
+      serve(snapshots());
+      const share = await getCollabShare();
+
+      expect(share.years.length).toBeGreaterThan(0);
+      expect(roundTrip(share)).toEqual(buildCollabShare(streams));
+      expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(readsStreams ? 1 : 0);
+      // Its own tag and life first (then the fallback's inner `getStreams()` read's).
+      expect(cache.cacheTag.mock.calls[0]).toEqual(['analytics', 'streams']);
+      expect(cache.cacheLife.mock.calls[0]).toEqual(['hours']);
+    });
+
+    it.each([
+      'en',
+      'ja',
+    ] as const)('gives every talent the same partners and counts as their profile (%s)', async (locale) => {
+      const { talents, streams } = await uncachedInputs(locale);
+      serve(snapshots());
+      let withPartners = 0;
+      for (const talent of talents) {
+        const profile = buildTalentProfile(talent, talents, streams, {
+          collaboratorsLimit: Number.POSITIVE_INFINITY,
+        });
+        const ego = await getCollabEgo(talent.id, locale);
+        expect(roundTrip(ego)).toEqual({
+          // The fields the map uses (`CollabView`'s `egoProps`).
+          collaborators: profile.collaborators.map(({ talentId, name, color, sessions }) => ({
+            talentId,
+            name,
+            color,
+            sessions,
+          })),
+          guestAppearanceCount: profile.guestAppearanceCount,
+          hostedStreamCount: profile.hostedStreamCount,
+        });
+        if (profile.collaborators.length > 0) withPartners += 1;
+      }
+      expect(withPartners).toBeGreaterThan(1);
+      if (!readsStreams) expect(dbMock.streamsFindMany).not.toHaveBeenCalled();
+      expect(cache.cacheTag).toHaveBeenCalledWith(
+        'analytics',
+        'talents',
+        'streams',
+        'talent:pekora',
+      );
+    });
+
+    it('is null for an id that is not in the roster', async () => {
+      serve(snapshots());
+      await expect(getCollabEgo('nobody', 'ja')).resolves.toBeNull();
+    });
+  });
+
+  it('builds from the whole dataset when a talent joined after the snapshots', async () => {
+    const snapshots = jobSnapshots();
+    serve(snapshots);
+    dbMock.talentsFindMany.mockResolvedValue([
+      ...talentRows,
+      { ...talentRows[0], id: 'newcomer', name: 'Newcomer' },
+    ]);
+    await getCollabSuggestions();
+    expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the job's window end when it builds for a new roster", async () => {
+    // The share snapshot (and its 「取り込み済み」 date) is still last night's: a collab
+    // after that night must not decide who is suggested.
+    const snapshots = jobSnapshots();
+    const jobEnd = new Date(NOW.getTime() - 20 * 24 * 60 * 60 * 1000);
+    const suggestionsRow = snapshots.collab_suggestions as Record<string, unknown>;
+    snapshots.collab_suggestions = { ...suggestionsRow, windowEnd: jobEnd.toISOString() };
+    const withNewcomer = [...talentRows, { ...talentRows[0], id: 'newcomer', name: 'Newcomer' }];
+    serve(snapshots);
+    dbMock.talentsFindMany.mockResolvedValue(withNewcomer);
+    const { talents: roster, streams } = await getDataset();
+    vi.clearAllMocks();
+    serve(snapshots);
+    dbMock.talentsFindMany.mockResolvedValue(withNewcomer);
+
+    const suggestions = await getCollabSuggestions();
+
+    const atJobEnd = rankCollabSuggestions(buildCollabActivity(roster, streams, jobEnd));
+    const atNewest = rankCollabSuggestions(
+      buildCollabActivity(roster, streams, suggestionWindowEnd(latestStreamStart(streams), NOW)),
+    );
+    expect(atJobEnd).not.toEqual(atNewest);
+    expect(roundTrip(suggestions)).toEqual(atJobEnd);
+  });
+
+  it('keeps the suggestions the job counted days ago: they are as of its newest stream', async () => {
+    // No age cutoff: the window ends at the data the job saw, like the 「取り込み済み」 note.
+    serve(jobSnapshots(new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000)));
+    await getCollabSuggestions();
+    expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(0);
   });
 });
 
@@ -754,13 +971,20 @@ describe('getTalentMomentVideos', () => {
 });
 
 describe('getAnalyticsSnapshots', () => {
-  it("does not read the metrics sweep's run log (#412)", async () => {
+  it("does not read the metrics sweep's run log (#412) or the collab view's rows (#490)", async () => {
     dbMock.analyticsSnapshotsFindMany.mockResolvedValue([]);
     await getAnalyticsSnapshots();
     const [options] = dbMock.analyticsSnapshotsFindMany.mock.calls[0] as [{ where: SQL }];
     const { sql, params } = new PgDialect().sqlToQuery(options.where);
-    expect(sql).toBe('"analytics_snapshots"."key" <> $1');
-    expect(params).toEqual(['metrics_sweeps']);
+    expect(sql).toBe('"analytics_snapshots"."key" not in ($1, $2, $3, $4, $5)');
+    // `collab_graph` too: a row left from before #491 stays out.
+    expect(params).toEqual([
+      'metrics_sweeps',
+      'collab_suggestions',
+      'collab_share',
+      'collab_egos',
+      'collab_graph',
+    ]);
   });
 });
 

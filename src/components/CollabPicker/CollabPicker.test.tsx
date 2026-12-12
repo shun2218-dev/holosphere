@@ -1,7 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { CollabBranchProvider, useCollabBranch } from '@/components/CollabBranch/CollabBranch';
 import { TALENTS } from '@/data/hololive';
 import { GENERATION_BRANCH } from '@/domain/types';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -137,29 +136,20 @@ describe('<CollabPicker />', () => {
     expect(screen.getByTestId('collab-picker-show-all')).toBeInTheDocument();
   });
 
-  it('shares the branch with the graph inside a CollabBranchProvider', async () => {
-    const user = userEvent.setup();
-    let seen: string | null = 'unset';
-    function Probe() {
-      seen = useCollabBranch()?.branch ?? null;
-      return null;
-    }
+  it('beside the empty map, shows five to a row and four rows on a PC, with no intro (#491)', () => {
     render(
-      <CollabBranchProvider>
-        <CollabPicker
-          talents={talents}
-          selectedId={null}
-          intro={ja.collabView.intro}
-          labels={labels}
-          locale="ja"
-        />
-        <Probe />
-      </CollabBranchProvider>,
+      <CollabPicker talents={talents} selectedId={null} compact labels={labels} locale="ja" />,
     );
-    expect(seen).toBeNull();
-    await user.click(screen.getByTestId('collab-picker-branch-EN'));
-    expect(seen).toBe('EN');
-    expect(screen.getByTestId('collab-picker-branch-EN')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(ja.collabView.intro)).not.toBeInTheDocument();
+    const list = screen.getByTestId('collab-picker-list');
+    expect(list.className).toMatch(/lg:grid-cols-5/);
+    expect(list.className).not.toMatch(/lg:grid-cols-16/);
+    const items = within(list).getAllByRole('listitem');
+    // The 21st on are behind 「すべてを出す」 on a PC as well as a tablet.
+    expect(items[19].className).not.toMatch(/md:hidden/);
+    expect(items[20].className).toMatch(/md:hidden/);
+    expect(items[20].className).not.toMatch(/lg:flex/);
+    expect(screen.getByTestId('collab-picker-show-all').className).not.toMatch(/lg:hidden/);
   });
 
   it('announces how many are shown after a search', async () => {

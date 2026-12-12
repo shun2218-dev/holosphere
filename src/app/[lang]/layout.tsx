@@ -3,6 +3,7 @@ import { IBM_Plex_Sans_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { NavCommitSignal, NavProgress } from '@/components/NavProgress/NavProgress';
 import { SiteFooter } from '@/components/SiteFooter/SiteFooter';
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
@@ -148,6 +149,14 @@ export default async function RootLayout({
       </head>
       <body className="relative isolate flex min-h-full flex-col">
         <JsonLd data={siteJsonLd} />
+        {/* The bar at the top while a page loads (#490). It reads no request data, so it
+            is in the shell and hydrates with it, before any link can be clicked. The
+            signal that ends it reads the query, so it has a boundary of its own, which
+            renders nothing while it waits. */}
+        <NavProgress />
+        <Suspense fallback={null}>
+          <NavCommitSignal />
+        </Suspense>
         {/* SiteNav reads `usePathname()` — request-time data. Routes prerendered
             with concrete params resolve it at build time, but a route whose
             params are only known at request time prerenders a fallback shell,

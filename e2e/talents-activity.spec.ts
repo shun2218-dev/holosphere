@@ -69,7 +69,7 @@ test.describe('Talents — activity view', () => {
   }) => {
     await page.getByTestId('talent-view-collab').click();
     await expect(page).toHaveURL(/\/en\/talents\?view=collab$/);
-    await expect(page.getByTestId('collaboration-graph')).toBeVisible();
+    await expect(page.getByTestId('collab-entry')).toBeVisible();
 
     // The default presentation serializes to the BARE collection path.
     await page.getByTestId('talent-view-roster').click();

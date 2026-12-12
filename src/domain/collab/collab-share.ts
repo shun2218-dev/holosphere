@@ -33,36 +33,53 @@ export interface CollabShare {
   latest: string | null;
 }
 
-/**
- * Count each year's streams and collabs. Takes only the two fields it reads, so a
- * whole `Stream` or a `StreamFacts` both fit.
- */
-export function buildCollabShare(
-  streams: readonly { startedAt: string; kind: StreamKind }[],
-): CollabShare {
-  const byYear = new Map<number, { streams: number; collabs: number }>();
-  let latest: string | null = null;
-  let latestMs = Number.NEGATIVE_INFINITY;
+/** The running counts behind {@link CollabShare}: fold streams in one at a time (#490). */
+export interface CollabShareAccumulator {
+  byYear: Map<number, { streams: number; collabs: number }>;
+  latest: string | null;
+  latestMs: number;
+}
 
-  for (const stream of streams) {
-    const ms = Date.parse(stream.startedAt);
-    if (Number.isNaN(ms)) continue;
-    const year = japanYear(ms);
-    const counts = byYear.get(year) ?? { streams: 0, collabs: 0 };
-    counts.streams += 1;
-    if (stream.kind === 'collab') counts.collabs += 1;
-    byYear.set(year, counts);
-    if (ms > latestMs) {
-      latestMs = ms;
-      latest = stream.startedAt;
-    }
+export function createCollabShareAccumulator(): CollabShareAccumulator {
+  return { byYear: new Map(), latest: null, latestMs: Number.NEGATIVE_INFINITY };
+}
+
+/** Fold one stream in. Streams with an unreadable `startedAt` are skipped. */
+export function accumulateCollabShare(
+  acc: CollabShareAccumulator,
+  stream: { startedAt: string; kind: StreamKind },
+): void {
+  const ms = Date.parse(stream.startedAt);
+  if (Number.isNaN(ms)) return;
+  const year = japanYear(ms);
+  const counts = acc.byYear.get(year) ?? { streams: 0, collabs: 0 };
+  counts.streams += 1;
+  if (stream.kind === 'collab') counts.collabs += 1;
+  acc.byYear.set(year, counts);
+  if (ms > acc.latestMs) {
+    acc.latestMs = ms;
+    acc.latest = stream.startedAt;
   }
+}
 
-  const years = Array.from(byYear, ([year, counts]) => ({
+export function finalizeCollabShare(acc: CollabShareAccumulator): CollabShare {
+  const years = Array.from(acc.byYear, ([year, counts]) => ({
     year,
     ...counts,
     share: counts.collabs / counts.streams,
   })).sort((a, b) => a.year - b.year);
+  return { years, latest: acc.latest };
+}
 
-  return { years, latest };
+/**
+ * Count each year's streams and collabs. Takes only the two fields it reads, so a
+ * whole `Stream` or a `StreamFacts` both fit. The nightly job folds the same way, one
+ * stream at a time (`collab-snapshot.ts`).
+ */
+export function buildCollabShare(
+  streams: readonly { startedAt: string; kind: StreamKind }[],
+): CollabShare {
+  const acc = createCollabShareAccumulator();
+  for (const stream of streams) accumulateCollabShare(acc, stream);
+  return finalizeCollabShare(acc);
 }
