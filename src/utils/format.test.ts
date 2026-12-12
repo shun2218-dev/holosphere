@@ -1,23 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatCount, formatDuration, formatMinutes, formatPeriod } from './format';
-
-describe('formatMinutes', () => {
-  it('renders sub-hour durations as minutes', () => {
-    expect(formatMinutes(0)).toBe('0m');
-    expect(formatMinutes(45)).toBe('45m');
-  });
-
-  it('renders whole hours without a minutes part', () => {
-    expect(formatMinutes(60)).toBe('1h');
-    expect(formatMinutes(120)).toBe('2h');
-  });
-
-  it('renders hours and minutes together', () => {
-    expect(formatMinutes(90)).toBe('1h 30m');
-    expect(formatMinutes(125)).toBe('2h 5m');
-  });
-});
+import { formatCount, formatDuration, formatPeriod } from './format';
 
 describe('formatCount', () => {
   it('writes counts below 10,000 as whole numbers with separators', () => {
@@ -63,6 +46,8 @@ describe('formatDuration', () => {
     [5999, '99時間59分', '99h 59m'],
     [6000, '100時間', '100h'],
     [192_629, '3,210時間', '3,210h'],
+    // A branch's total airtime (#457), once shown as 「159815h 41m」.
+    [9_588_941, '159,816時間', '159,816h'],
   ])('writes %d minutes as %s and %s', (minutes, ja, en) => {
     expect(formatDuration(minutes, 'ja')).toBe(ja);
     expect(formatDuration(minutes, 'en')).toBe(en);
