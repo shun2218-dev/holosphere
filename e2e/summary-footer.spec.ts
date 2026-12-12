@@ -68,7 +68,7 @@ test.describe('Footer and summaries', () => {
   for (const path of ['/ja/talents/pekora/music', '/en/music/songs', '/ja/branches/jp']) {
     test(`${path} streams each part under its own id`, async ({ request }) => {
       const html = await (await request.get(path)).text();
-      const ids = [...html.matchAll(/\bid="(S:\d+)"/g)].map((match) => match[1]);
+      const ids = [...html.matchAll(/\bid="(S:[0-9a-f]+)"/g)].map((match) => match[1]);
       expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
     });
   }

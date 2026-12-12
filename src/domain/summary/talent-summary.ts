@@ -106,8 +106,12 @@ export function buildTalentSummary(
   return joinSummaries(locale, intro, second);
 }
 
-/** A share as the chart writes it: one decimal. */
-const shown = (share: number) => Math.round(share * 10) / 10;
+/**
+ * A share as the chart writes it: one decimal, rounded by the same `Intl` formatter
+ * (`Math.round(x * 10) / 10` disagrees with it on some x.x5 floats, e.g. 283/2000).
+ */
+const SHOWN = sharePercent('en');
+const shown = (share: number) => Number(SHOWN.format(share));
 
 /**
  * The one or two kinds the sentence names, from the chart's last year: the largest of
