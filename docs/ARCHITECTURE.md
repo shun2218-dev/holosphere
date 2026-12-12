@@ -351,6 +351,11 @@ Known limits, not fixed by #393:
   their videos was answered; a video that the API leaves out (private, removed) does not
   count against them, so one of several videos made private for a week is still carried
   as unchanged.
+- **A day with a complete run and a later partial one** is a measured day, and its point
+  takes each video's latest reading of the day, some from the partial run. The readings
+  are real; the rest of that run's gain shows on the next day.
+- **The music boards and the song gains** use the days with a complete run, not per talent,
+  so a complete run with a few failed batches still counts there.
 - **A video published on a day the sweep did not run** has no point on its publish day, so
   its first count lands on the next measured day, which can be in the next week.
 - **How the per-talent read stays bounded** (#415): three range scans of the

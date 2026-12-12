@@ -81,6 +81,7 @@ import { runBatches } from './_metrics-sweep';
 import {
   appendSweepRun,
   METRICS_SWEEPS_KEY,
+  parseSweepRuns,
   type SweepRun,
   type SweepVideo,
   unmeasuredHostsOf,
@@ -402,15 +403,26 @@ async function sweepChannels(
 
 /**
  * Add this run to the sweep log (#412, #415), one `analytics_snapshots` row. Read and written in
- * one transaction with the row locked, so two runs that end together both keep their record.
+ * one transaction with the row locked, so two runs that end together both keep their record. The
+ * row is created empty first when it is missing, so there is always a row to lock.
  */
 async function recordSweepRun(db: Db, run: SweepRun): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx
+      .insert(analyticsSnapshots)
+      .values({ key: METRICS_SWEEPS_KEY, payload: { metric: 'metrics_sweeps', runs: [] } })
+      .onConflictDoNothing();
     const [row] = await tx
       .select({ payload: analyticsSnapshots.payload })
       .from(analyticsSnapshots)
       .where(eq(analyticsSnapshots.key, METRICS_SWEEPS_KEY))
       .for('update');
+    const stored = (row?.payload as { runs?: unknown } | undefined)?.runs;
+    const kept = parseSweepRuns(row?.payload).length;
+    if (Array.isArray(stored) && stored.length !== kept) {
+      // Not expected: only this script writes the row. Say so rather than drop runs quietly.
+      console.warn(`! sweep log: ${stored.length - kept} malformed run(s) dropped`);
+    }
     const payload = appendSweepRun(row?.payload, run, new Date(run.finishedAt));
     await tx
       .insert(analyticsSnapshots)
