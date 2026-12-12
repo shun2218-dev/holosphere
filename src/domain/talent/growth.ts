@@ -26,8 +26,8 @@
  *      Null when either endpoint is unknown, so gaps break the line rather than
  *      reading as a cliff to zero.
  *
- * Two opt-in corrections for the per-talent rollup (#393), off unless their option
- * is given (the music boards call this without them):
+ * Three opt-in corrections, off unless their option is given. The per-talent rollup
+ * (#393) and the music rising boards (#411) both pass them:
  *
  *   - **Late first reading** (`publishedAt`). A video read for the first time partway
  *     through the series — ingested late, caught up, or cut short by the job's
@@ -44,6 +44,12 @@
  *     day from the talent's first reading on gets a point (every count carried
  *     forward, which is what an unchanged count is). A day the sweep did not run
  *     still gets no point, so the weekly bars still show it as 記録なし.
+ *   - **Only measured days** (`sweepDaysOnlyFrom`, #412/#415). With `sweepDays` from the
+ *     sweep's run log, a day from this one on is a point only when it is a sweep day. A
+ *     day with readings but no finished sweep that measured this talent (a sweep that
+ *     stopped partway, or one that could not read their videos) is no point: its
+ *     readings show on the next measured day, so the videos it did not read are not
+ *     carried as unchanged, and a week without a measured day is 記録なし, not 0.
  *
  * The series is framed **only against the talent's own history** — never compared
  * across talents (no-shaming guardrail, principle 1). Days are bucketed in **UTC**
@@ -120,6 +126,12 @@ export interface GrowthSeriesOptions {
   sweepDays?: Iterable<string>;
   /** When the talent's videos were last measured (ISO-8601), e.g. `max(video_stats.fetched_at)`. */
   measuredAt?: string | null;
+  /**
+   * UTC day (`YYYY-MM-DD`) from which only `sweepDays` are points (#412, #415): a day with
+   * readings that is not a sweep day is left out, and its readings count on the next point.
+   * Before it (or without it), every day with a reading is a point, as before.
+   */
+  sweepDaysOnlyFrom?: string | null;
 }
 
 const DEFAULT_VELOCITY_WINDOW_DAYS = 7;
@@ -293,12 +305,31 @@ export function buildGrowthSeries(
     options.measuredAt != null && Number.isFinite(Date.parse(options.measuredAt))
       ? new Date(options.measuredAt).toISOString().slice(0, 10)
       : null;
+  const measured = new Set<string>();
   for (const day of options.sweepDays ?? []) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < firstDay) continue;
     if (measuredDay !== null && day > measuredDay) continue;
+    measured.add(day);
     allDays.add(day);
   }
+  // From `sweepDaysOnlyFrom` on, a day with readings but no sweep that measured this talent is
+  // no point (#412, #415). The pointer below still reads its records on the next point.
+  const onlyFrom = options.sweepDaysOnlyFrom;
+  if (onlyFrom != null && /^\d{4}-\d{2}-\d{2}$/.test(onlyFrom)) {
+    for (const day of [...allDays]) {
+      if (day >= onlyFrom && !measured.has(day)) allDays.delete(day);
+    }
+  }
   const sortedDays = [...allDays].sort();
+  if (sortedDays.length === 0) {
+    // Every reading is on a day no finished sweep measured: nothing to draw yet.
+    return {
+      ...emptySeries(velocityWindowDays),
+      videoCount: perVideo.size,
+      latestCapturedAt: latestCapturedAt || null,
+      measuredAt: laterOf(options.measuredAt ?? null, latestCapturedAt || null),
+    };
+  }
 
   // 4. Carry-forward aggregation. A per-video pointer advances as the global day
   //    grows; each metric keeps its last *known* (non-null) value, so an

@@ -59,6 +59,6 @@ describe('POST /api/revalidate-analytics — revalidation', () => {
     await expect(res.json()).resolves.toEqual({ ok: true, tag: 'analytics' });
     // Exactly one tag, never STREAMS/TALENTS — no over-invalidation of unrelated caches.
     expect(h.revalidateTag).toHaveBeenCalledTimes(1);
-    expect(h.revalidateTag).toHaveBeenCalledWith('analytics', { expire: 0 });
+    expect(h.revalidateTag).toHaveBeenCalledWith('analytics', 'max');
   });
 });

@@ -218,7 +218,7 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
     expect(steps).toEqual([10, 10, 10, 10, 610, 110, 110]);
   });
 
-  it('still jumps without publish times (the music boards keep the old behaviour)', () => {
+  it('still jumps without publish times', () => {
     const samples = [
       ...dailySamples('v1', START, 10, (d) => 10_000 + d * 100),
       ...dailySamples('v2', START, 10, () => 1_000_000, 5),
@@ -507,5 +507,75 @@ describe('buildGrowthSeries — measured days (#393)', () => {
     );
     expect(buildGrowthSeries(samples).measuredAt).toBe('2026-11-21T06:00:00Z');
     expect(buildGrowthSeries([]).measuredAt).toBeNull();
+  });
+});
+
+describe('buildGrowthSeries — only measured days (#412, #415)', () => {
+  const START = '2026-09-01';
+
+  it('leaves out a day a sweep stopped partway, so no unread video is carried as unchanged', () => {
+    // Two videos gain 100 a day. On day 7 the sweep stopped partway: it read v1, not v2.
+    const samples = [
+      ...dailySamples('v1', START, 15, (d) => 1_000 + d * 100),
+      ...dailySamples('v2', START, 15, (d) => 5_000 + d * 100).filter((_, d) => d !== 7),
+    ];
+    const sweepDays = daysFrom(START, 15).filter((_, d) => d !== 7);
+
+    // Before #412 day 7 was a point: v1 as of day 7, v2 carried from day 6.
+    const before = buildGrowthSeries(samples, { sweepDays });
+    expect(before.points.find((p) => p.date === dayAfter(START, 7))?.views).toBe(1_700 + 5_600);
+
+    const series = buildGrowthSeries(samples, { sweepDays, sweepDaysOnlyFrom: START });
+    expect(series.points.map((p) => p.date)).toEqual(sweepDays);
+    // Day 8 has both videos as of day 8; day 7's reading of v1 is counted there.
+    expect(series.points.find((p) => p.date === dayAfter(START, 8))?.views).toBe(1_800 + 5_800);
+    expect(series.viewsGained).toBe(2_800);
+  });
+
+  it("makes a week the sweep could not read a talent's only video 記録なし, not 0 (#415)", () => {
+    // The talent's only video was private on days 8–19: no rows, and the (complete) sweeps
+    // of those days did not measure this talent. Other channels kept the days sweep days.
+    const samples = [
+      ...dailySamples('v1', START, 8, (d) => 1_000 + d * 10),
+      ...dailySamples('v1', START, 29, (d) => 1_000 + d * 10, 20),
+    ];
+    const siteDays = daysFrom(START, 29);
+    const ownDays = siteDays.filter((_, d) => d < 8 || d > 19);
+
+    // With the site-wide days, a private week reads as a gain of 0, and the next one as a surge…
+    const siteWide = buildGrowthSeries(samples, { sweepDays: siteDays });
+    expect(buildViewGains(siteWide.points)?.weeks.map((w) => w.views)).toEqual([70, 0, 140, 70]);
+
+    // …with the talent's own days, they have no record.
+    const series = buildGrowthSeries(samples, {
+      sweepDays: ownDays,
+      sweepDaysOnlyFrom: START,
+    });
+    expect(series.points.map((p) => p.date)).toEqual(ownDays);
+    expect(buildViewGains(series.points)?.weeks.map((w) => w.views)).toEqual([70, null, null, 70]);
+  });
+
+  it('keeps every day with readings before the log starts', () => {
+    const samples = dailySamples('v1', START, 6, (d) => 100 + d);
+    const series = buildGrowthSeries(samples, {
+      sweepDays: [dayAfter(START, 4), dayAfter(START, 5)],
+      sweepDaysOnlyFrom: dayAfter(START, 4),
+    });
+    expect(series.points).toHaveLength(6);
+  });
+
+  it('has nothing to draw when no reading is on a measured day, but keeps when it was measured', () => {
+    const series = buildGrowthSeries(
+      dailySamples('v1', START, 3, (d) => 100 + d),
+      {
+        sweepDays: [],
+        sweepDaysOnlyFrom: START,
+        measuredAt: `${dayAfter(START, 2)}T06:00:00Z`,
+      },
+    );
+    expect(series.points).toEqual([]);
+    expect(series.hasData).toBe(false);
+    expect(series.videoCount).toBe(1);
+    expect(series.measuredAt).toBe(`${dayAfter(START, 2)}T06:00:00Z`);
   });
 });
