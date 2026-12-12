@@ -11,6 +11,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **Released Issues close themselves** (#464). Publishing a GitHub Release runs a
+  workflow that closes the open Issues named by `Closes #n` (and the other closing
+  keywords) in the PRs the release ships, with a comment linking the PR and the
+  release. GitHub does not do this for PRs merged into `develop`.
+
 ## [1.27.0] - 2026-12-12
 
 ### Added

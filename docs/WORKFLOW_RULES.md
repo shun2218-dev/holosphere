@@ -100,8 +100,10 @@ git switch -c feature/<short-description>   # or fix/… or chore/…
 ### 2.2 Pull Request & closing keywords
 
 Open the PR with the `gh` CLI and include a **closing keyword** so the linked
-Issue closes automatically on merge. Use `Closes #123` (or `Fixes #123` /
-`Resolves #123`) in the PR body, and ideally in a commit message too:
+Issue gets closed. Use `Closes #123` (or `Fixes #123` / `Resolves #123`) in the PR
+body, and ideally in a commit message too. The default branch is `main`, so GitHub
+does not close the Issue when the PR merges into `develop`; it is closed when the
+release that ships the PR is published (§3.7):
 
 ```bash
 gh pr create \
@@ -306,6 +308,19 @@ gh release create vX.Y.Z \
   --notes "<release notes — typically the CHANGELOG section for this version>"
 ```
 
+Publishing the release runs `.github/workflows/close-released-issues.yml`. It reads
+the PRs merged since the previous tag (`Merge pull request #N` commits), takes the
+closing keywords (`close`/`fix`/`resolve` and their forms, `#n` or
+`shun2218-dev/holosphere#n`) from each PR's title and body, and closes every Issue
+still open with a comment naming the release and the PR. `Part of #n` and `Refs #n`
+close nothing, and neither do references to other repositories. To check or re-run
+it by hand, start the workflow with the tag (it defaults to a dry run), or run
+`node scripts/release/close-released-issues.mjs --tag vX.Y.Z --dry-run`.
+
+After the workflow finishes, **still look at the open Issues** (`gh issue list`):
+an Issue whose PR forgot the closing keyword, or was squash-merged, stays open and
+must be closed by hand.
+
 ### 3.8 Sync `develop` and clean up
 
 - Open a PR to merge the release branch **back into `develop`**, so the version bump
@@ -337,4 +352,5 @@ git branch -d <merged-branch>              # delete local
 - [ ] Release: production smoke-checked after deploy (new surfaces load; raw `curl -I` for new/retired routes)
 - [ ] Release: derived tables populated (generating script run once, or next cron run awaited — stated in the notes)
 - [ ] Tag pushed and GitHub Release published
+- [ ] Release: `close-released-issues` workflow succeeded, and no shipped Issue is left open
 - [ ] `develop` re-synced and merged branches deleted

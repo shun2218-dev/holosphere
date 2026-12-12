@@ -538,7 +538,12 @@ fire from it, and the AWS jobs run its latest commit. Releases go through a rele
    (a browser follows redirects, so it cannot tell you a 308 came back as a 200).
    Derived tables filled by a nightly job are empty until that job runs.
 6. Tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes come
-   from the changelog section.
+   from the changelog section. Publishing it runs
+   `.github/workflows/close-released-issues.yml`, which closes the Issues that the
+   released PRs name with a closing keyword (`Closes #n`). GitHub does not close
+   them when a PR merges into `develop`, because the default branch is `main`.
+   Afterwards, still check `gh issue list` for a shipped Issue left open (a PR
+   without the keyword) and close it by hand.
 7. After confirming production is healthy, PR the release branch back into
    `develop` so the version bump and changelog land there too.
 
