@@ -240,6 +240,14 @@ const MUSIC_CATEGORY_SET: ReadonlySet<string> = new Set([...MUSIC_SLICE_CATEGORI
 const STREAM_CATEGORY_SET: ReadonlySet<string> = new Set(STREAM_CATEGORIES);
 
 /**
+ * Compare a tag the way `normalizeTags` will store it: trimmed and lower-cased. The guards
+ * run on Gemini's raw tags, before that normalisation, so a `Cover` must count as `cover`
+ * here — otherwise it slips past the guard and is stored as `cover` anyway (#356).
+ */
+const categoryKey = (tag: string): string => tag.trim().toLowerCase();
+const isMusicCategoryTag = (tag: string): boolean => MUSIC_CATEGORY_SET.has(categoryKey(tag));
+
+/**
  * Deterministic backstop for the LLM classifier (#218): a video longer than
  * {@link SONG_RELEASE_MAX_DURATION_MIN} whose title does NOT self-announce a
  * release cannot be a `cover`/`original`/`dance` — the classifier latches onto song
@@ -257,7 +265,7 @@ export function stripImplausibleMusicCategories(
   tags: readonly string[],
   video: { title: string; durationMin: number },
 ): string[] {
-  if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
+  if (!tags.some(isMusicCategoryTag)) return [...tags];
   if (video.durationMin <= SONG_RELEASE_MAX_DURATION_MIN) return [...tags];
   if (hasTitleReleaseSignal(video.title)) return [...tags];
 
@@ -281,8 +289,8 @@ const FRAGMENT_TITLE_MARKER = /サビだけ|サビのみ/;
 
 /** Drop the music categories, keeping the tag set valid (`other` when nothing remains). */
 function stripMusicCategories(tags: readonly string[]): string[] {
-  const stripped = tags.filter((tag) => !MUSIC_CATEGORY_SET.has(tag));
-  if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(tag))) stripped.push('other');
+  const stripped = tags.filter((tag) => !isMusicCategoryTag(tag));
+  if (!stripped.some((tag) => STREAM_CATEGORY_SET.has(categoryKey(tag)))) stripped.push('other');
   return stripped;
 }
 
@@ -303,7 +311,7 @@ export function stripFragmentMusicCategories(
   tags: readonly string[],
   video: { title: string },
 ): string[] {
-  if (!tags.some((tag) => MUSIC_CATEGORY_SET.has(tag))) return [...tags];
+  if (!tags.some(isMusicCategoryTag)) return [...tags];
   if (!FRAGMENT_TITLE_MARKER.test(video.title)) return [...tags];
   return stripMusicCategories(tags);
 }
