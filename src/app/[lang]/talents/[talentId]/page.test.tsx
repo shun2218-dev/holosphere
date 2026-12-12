@@ -191,7 +191,7 @@ it('says what they stream most and who with, with the numbers the page shows (#4
   )?.[1];
   expect(count).toBe('1回');
   expect(intro).toBe(
-    `Hoshimachi Suiseiは、hololive JP の0期生のタレントで、2018年3月22日にデビューしました。2026年の動画はゲーム（${shareOf('game')}%）と歌と踊り（${shareOf('music')}%）が多く、よく一緒に配信しているのはSakura Miko（${count}）です。`,
+    `Hoshimachi Suiseiは、hololive JP の0期生のタレントで、2018年3月22日にデビューしました。2026年の動画はゲーム（${shareOf('game')}%）と歌と踊り（${shareOf('music')}%）が多く、よく一緒に配信してきたのはSakura Miko（${count}）です。`,
   );
 });
 
@@ -199,7 +199,7 @@ it('names one kind when the second is under 15%, in English too (#445)', async (
   withDirection('hoshimachi-suisei', 14.9);
   const intro = introOf(await htmlOf('en', 'hoshimachi-suisei'));
   expect(intro).toBe(
-    'Hoshimachi Suisei is a member of hololive JP’s Gen 0 who debuted on March 22, 2018. The largest share of their videos in 2026 is games (42.6%), and they stream most often with Sakura Miko (1 collab).',
+    'Hoshimachi Suisei is a member of hololive JP’s Gen 0 who debuted on March 22, 2018. The largest share of their videos in 2026 is games (42.6%), and they have streamed most often with Sakura Miko (1 collab).',
   );
 });
 

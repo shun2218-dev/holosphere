@@ -109,7 +109,7 @@ export const SongWithOneVideo: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('summary')).toHaveTextContent(
-      '星をみる少女は、星街すいせいが2026年6月29日に公開したオリジナル曲です。HoloSphere にある動画は、まだこの1本だけです。',
+      'HoloSphere にある星をみる少女の動画は、まだ星街すいせいが2026年6月29日に公開したオリジナル曲の1本だけです。',
     );
   },
 };

@@ -132,7 +132,7 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('talent-hero-art').children).toHaveLength(2);
     // Who she is, with the branch and unit as links (#445).
     await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
-      'さくらみこは、hololive JP の0期生のタレントで、2018年8月1日にデビューしました。2026年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信しているのは星街すいせい（120回）です。',
+      'さくらみこは、hololive JP の0期生のタレントで、2018年8月1日にデビューしました。2026年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信してきたのは星街すいせい（120回）です。',
     );
     await expect(canvas.getByTestId('talent-branch-link')).toHaveAttribute(
       'href',
@@ -390,7 +390,7 @@ export const NewTalentSingingInKaraoke: Story = {
       '/ja/talents?group=asobimawaritai',
     );
     await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
-      'デビューしてからの動画はゲームがいちばん多く（50.0%）、よく一緒に配信しているのは百灯キョーコ（7回）です。',
+      'デビューしてからの動画はゲームがいちばん多く（50.0%）、よく一緒に配信してきたのは百灯キョーコ（7回）です。',
     );
     await expect(canvas.getByTestId('talent-songs-link')).toHaveAttribute('href', '#songs');
     await expect(canvas.getByTestId('talent-songs-link')).toHaveTextContent('歌枠を見る（2本）');
@@ -447,7 +447,7 @@ export const EnglishLongIntro: Story = {
     const canvas = within(canvasElement);
     const intro = canvas.getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
-      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
+      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they have streamed most often with Gigi Murin (147 collabs).',
     );
     await expect(canvas.getByTestId('talent-branch-link')).toHaveTextContent('hololive EN');
     await expect(intro.textContent?.match(/EN/g)).toHaveLength(1);

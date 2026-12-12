@@ -85,7 +85,7 @@ describe('buildTalentSummary', () => {
 
   it('says who they are, their two main kinds and their partner (HU-talent)', () => {
     expect(text(talent())).toBe(
-      'エリザベス・ローズ・ブラッドフレイムは、hololive EN の Justice のタレントで、2024年6月22日にデビューしました。2026年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信しているのはジジ・ムリン（147回）です。',
+      'エリザベス・ローズ・ブラッドフレイムは、hololive EN の Justice のタレントで、2024年6月22日にデビューしました。2026年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信してきたのはジジ・ムリン（147回）です。',
     );
   });
 
@@ -108,7 +108,7 @@ describe('buildTalentSummary', () => {
         'en',
       ),
     ).toBe(
-      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they stream most often with Gigi Murin (147 collabs).',
+      'Elizabeth Rose Bloodflame is a member of hololive EN’s Justice who debuted on June 22, 2024. Many of their videos in 2026 are games (42.6%) or song and dance (34.0%), and they have streamed most often with Gigi Murin (147 collabs).',
     );
   });
 
@@ -180,7 +180,7 @@ describe('buildTalentSummary', () => {
         }),
       ),
     ).toBe(
-      '熱千めらは、hololive JP のアソビ★まわり隊！のタレントで、2026年9月24日にデビューしました。デビューしてからの動画はゲームがいちばん多く（50.0%）、よく一緒に配信しているのは百灯キョーコ（7回）です。',
+      '熱千めらは、hololive JP のアソビ★まわり隊！のタレントで、2026年9月24日にデビューしました。デビューしてからの動画はゲームがいちばん多く（50.0%）、よく一緒に配信してきたのは百灯キョーコ（7回）です。',
     );
   });
 
@@ -189,11 +189,11 @@ describe('buildTalentSummary', () => {
       /2026年の動画はゲーム（42\.6%）と歌と踊り（34\.0%）が多いです。$/,
     );
     expect(text(talent({ direction: null }))).toMatch(
-      /デビューしました。よく一緒に配信しているのはジジ・ムリン（147回）です。$/,
+      /デビューしました。よく一緒に配信してきたのはジジ・ムリン（147回）です。$/,
     );
     expect(text(talent({ direction: null, partner: null }))).toMatch(/デビューしました。$/);
     expect(text(talent({ direction: null, partner: { name: 'A', sessions: 1 } }), 'en')).toMatch(
-      /They stream most often with A \(1 collab\)\.$/,
+      /They have streamed most often with A \(1 collab\)\.$/,
     );
   });
 
@@ -253,10 +253,10 @@ describe('buildTalentSummary', () => {
     expect(text(oneKind(rows(45)))).toMatch(/2026年の動画は雑談（35\.0%）が多いです。$/);
     expect(text(oneKind(rows(35)))).not.toContain('いちばん');
     expect(text({ ...oneKind(rows(45)), partner: { name: 'A', sessions: 2 } }, 'en')).toMatch(
-      /Many of their videos in 2026 are chatting \(35\.0%\), and they stream most often with A \(2 collabs\)\.$/,
+      /Many of their videos in 2026 are chatting \(35\.0%\), and they have streamed most often with A \(2 collabs\)\.$/,
     );
     expect(text({ ...oneKind(rows(45)), partner: { name: 'A', sessions: 2 } })).toMatch(
-      /2026年の動画は雑談（35\.0%）が多く、よく一緒に配信しているのはA（2回）です。$/,
+      /2026年の動画は雑談（35\.0%）が多く、よく一緒に配信してきたのはA（2回）です。$/,
     );
   });
 
@@ -286,7 +286,7 @@ describe('buildTalentSummary', () => {
     // No 「ゲーム（3.0%）が多い」: the sentence ends after the debut, or names only the partner.
     expect(text(oneKind(rows))).toMatch(/デビューしました。$/);
     expect(text({ ...oneKind(rows), partner: { name: 'A', sessions: 2 } }, 'en')).toMatch(
-      /debuted on 2024年6月22日\. They stream most often with A \(2 collabs\)\.$/,
+      /debuted on 2024年6月22日\. They have streamed most often with A \(2 collabs\)\.$/,
     );
     // 「14.96%」 is shown as 「15.0%」, so it is named.
     const close = rows.map((row) => (row.group === 'game' ? { ...row, shares: [14.96] } : row));
@@ -370,7 +370,7 @@ describe('buildSongSummary', () => {
 
   it('says a single video in its own words, in English too', () => {
     expect(text([video('a', { tags: ['original'] })], 1)).toBe(
-      'ビビデバは、星街すいせいが2024-03-22に公開したオリジナル曲です。HoloSphere にある動画は、まだこの1本だけです。',
+      'HoloSphere にあるビビデバの動画は、まだ星街すいせいが2024-03-22に公開したオリジナル曲の1本だけです。',
     );
     expect(
       summaryText(
@@ -384,7 +384,7 @@ describe('buildSongSummary', () => {
         ),
       ),
     ).toBe(
-      'Bibbidiba is a cover posted by Hoshimachi Suisei on 2024-03-22. It is the only video of it on HoloSphere so far.',
+      'HoloSphere has one video of Bibbidiba so far: a cover posted by Hoshimachi Suisei on 2024-03-22.',
     );
   });
 
@@ -392,7 +392,7 @@ describe('buildSongSummary', () => {
     expect(text([])).toBe('');
     const [title] = buildSongSummary('ビビデバ', [video('a')], 1, ja.summary.song, format, 'ja');
     // A wrapping value is plain text, one part with the words around it.
-    expect(title).toEqual({ text: 'ビビデバは、', nowrap: false });
+    expect(title).toEqual({ text: 'HoloSphere にあるビビデバの動画は、まだ' });
   });
 });
 
