@@ -108,28 +108,29 @@ export function youtubeLimitOf(error: unknown): YouTubeLimit | null {
 
 /**
  * The `reason` values in a Google API error body:
- * `{"error": {"errors": [{"reason": "quotaExceeded"}], "details": [{"reason": …}]}}`.
- * When there are none (the body isn't JSON, or has no reasons), the whole body is
- * searched for the known reasons as words instead, such as
- * `{"error": {"message": "quotaExceeded"}}`.
+ * `{"error": {"errors": [{"reason": "quotaExceeded"}], "details": [{"reason": …}]}}`,
+ * plus every known reason that appears as a word anywhere in the body, such as
+ * `{"error": {"message": "quotaExceeded"}}` or a body that isn't JSON. Any sign of a
+ * spent quota then counts, even next to a rate-limit reason.
  */
 export function youtubeErrorReasons(body: string): string[] {
+  const reasons: string[] = [];
   try {
     const error = (JSON.parse(body) as { error?: unknown } | null)?.error;
     if (error && typeof error === 'object') {
       const { errors, details } = error as { errors?: unknown; details?: unknown };
-      const reasons = [errors, details]
-        .flatMap((list) => (Array.isArray(list) ? list : []))
-        .map((entry) => (entry as { reason?: unknown } | null)?.reason)
-        .filter((reason): reason is string => typeof reason === 'string');
-      if (reasons.length > 0) return reasons;
+      for (const entry of [errors, details].flatMap((list) => (Array.isArray(list) ? list : []))) {
+        const reason = (entry as { reason?: unknown } | null)?.reason;
+        if (typeof reason === 'string') reasons.push(reason);
+      }
     }
   } catch {
-    // Not JSON: fall through to the word search.
+    // Not JSON: only the word search below.
   }
-  return [...QUOTA_REASONS, ...RATE_LIMIT_REASONS].filter((reason) =>
-    new RegExp(`\\b${reason}\\b`).test(body),
-  );
+  for (const known of [...QUOTA_REASONS, ...RATE_LIMIT_REASONS]) {
+    if (!reasons.includes(known) && new RegExp(`\\b${known}\\b`).test(body)) reasons.push(known);
+  }
+  return reasons;
 }
 
 /**
