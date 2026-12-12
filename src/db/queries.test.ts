@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `queries.ts` is part of the server graph and uses Cache Components APIs.
 // Mock the boundaries so the data-mapping logic can be tested in plain Node.
@@ -60,15 +60,15 @@ import {
   createCollabSnapshotAccumulator,
   finalizeCollabSnapshot,
 } from '@/domain/collab/collab-snapshot';
-import { buildCollaborationGraph } from '@/domain/graph-build';
+import { buildCollabActivity, rankCollabSuggestions } from '@/domain/collab/collab-suggestions';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
 import {
   getAnalyticsSnapshots,
   getCollabEgo,
-  getCollaborationGraph,
   getCollabShare,
+  getCollabSuggestions,
   getDataset,
   getLatestStreamDate,
   getStreams,
@@ -162,8 +162,24 @@ describe('the collab view reads (#490)', () => {
     participants: stream.participantIds.map((talentId) => ({ talentId })),
   }));
 
+  /**
+   * "Now" for these reads, and when the job counted: the sample's newest stream, so its
+   * last 30 days have collabs.
+   */
+  const NOW = new Date(
+    Math.max(...HOLOLIVE_DATASET.streams.map((stream) => Date.parse(stream.startedAt))),
+  );
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   /** The rows the nightly job writes for the sample dataset, as stored (JSON). */
-  function jobSnapshots(): Record<string, unknown> {
+  function jobSnapshots(ranAt: Date = NOW): Record<string, unknown> {
     const acc = createCollabSnapshotAccumulator();
     for (const stream of HOLOLIVE_DATASET.streams) {
       // The job reads `started_at` as a Date and writes `toISOString()`, as the page does.
@@ -172,8 +188,14 @@ describe('the collab view reads (#490)', () => {
         startedAt: new Date(stream.startedAt).toISOString(),
       });
     }
-    const built = JSON.parse(JSON.stringify(finalizeCollabSnapshot(acc, HOLOLIVE_DATASET.talents)));
-    return { collab_graph: built.graph, collab_share: built.share, collab_egos: built.egos };
+    const built = JSON.parse(
+      JSON.stringify(finalizeCollabSnapshot(acc, HOLOLIVE_DATASET.talents, ranAt)),
+    );
+    return {
+      collab_suggestions: built.suggestions,
+      collab_share: built.share,
+      collab_egos: built.egos,
+    };
   }
 
   /** The sample dataset as database rows, and these snapshot rows (by key). */
@@ -210,16 +232,17 @@ describe('the collab view reads (#490)', () => {
     ['from the whole dataset before the job has run', () => ({}), true],
     ['from the whole dataset when the snapshots are an older version', outdated, true],
   ] as const)('%s', (_, snapshots, readsStreams) => {
-    it.each(['en', 'ja'] as const)('builds the same whole-roster graph (%s)', async (locale) => {
-      const { talents, streams } = await uncachedInputs(locale);
+    it('suggests the same people (#491)', async () => {
+      const { talents, streams } = await uncachedInputs('ja');
       serve(snapshots());
-      const graph = await getCollaborationGraph(locale);
+      const suggestions = await getCollabSuggestions();
 
-      expect(graph.edges.length).toBeGreaterThan(0);
-      expect(roundTrip(graph)).toEqual(buildCollaborationGraph(talents, streams));
+      const live = rankCollabSuggestions(buildCollabActivity(talents, streams, NOW));
+      expect(live.length).toBeGreaterThan(0);
+      expect(roundTrip(suggestions)).toEqual(live);
       expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(readsStreams ? 1 : 0);
-      expect(cache.cacheTag).toHaveBeenCalledWith('analytics', 'talents', 'streams');
-      expect(cache.cacheLife).toHaveBeenCalledWith('hours');
+      expect(cache.cacheTag.mock.calls[0]).toEqual(['analytics', 'talents', 'streams']);
+      expect(cache.cacheLife.mock.calls[0]).toEqual(['hours']);
     });
 
     it('builds the same collab share', async () => {
@@ -283,8 +306,13 @@ describe('the collab view reads (#490)', () => {
       ...talentRows,
       { ...talentRows[0], id: 'newcomer', name: 'Newcomer' },
     ]);
-    const graph = await getCollaborationGraph('en');
-    expect(graph.nodes.map((node) => node.id)).toContain('newcomer');
+    await getCollabSuggestions();
+    expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the suggestions from the whole dataset when the job last counted days ago', async () => {
+    serve(jobSnapshots(new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000)));
+    await getCollabSuggestions();
     expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
   });
 });
@@ -915,8 +943,15 @@ describe('getAnalyticsSnapshots', () => {
     await getAnalyticsSnapshots();
     const [options] = dbMock.analyticsSnapshotsFindMany.mock.calls[0] as [{ where: SQL }];
     const { sql, params } = new PgDialect().sqlToQuery(options.where);
-    expect(sql).toBe('"analytics_snapshots"."key" not in ($1, $2, $3, $4)');
-    expect(params).toEqual(['metrics_sweeps', 'collab_graph', 'collab_share', 'collab_egos']);
+    expect(sql).toBe('"analytics_snapshots"."key" not in ($1, $2, $3, $4, $5)');
+    // `collab_graph` too: a row left from before #491 stays out.
+    expect(params).toEqual([
+      'metrics_sweeps',
+      'collab_suggestions',
+      'collab_share',
+      'collab_egos',
+      'collab_graph',
+    ]);
   });
 });
 

@@ -34,70 +34,26 @@ cares that the data now comes from Postgres rather than a fixture.
 
 ---
 
-## Collaboration Orbit
+## Collaboration Orbit (removed, #491)
 
-An orbital map of who collaborates with whom. Component:
-[`CollaborationGraph.tsx`](../src/components/CollaborationGraph/CollaborationGraph.tsx).
+The whole-roster orbital map (`CollaborationGraph`, `computeOrbitalLayout`) was removed
+in #491: its lines piled up into a white mass that said little. The graph's builder,
+`buildCollaborationGraph` ([`src/domain/graph-build.ts`](../src/domain/graph-build.ts)),
+stays: its per-talent `sessionCount` is how the collab view picks whom to suggest
+(`src/domain/collab/collab-suggestions.ts`), and its edges pin the ego map's counts
+(`ego-map.test.ts`).
 
-### 1. Building the graph — `buildCollaborationGraph(talents, streams)`
+## Nobody chosen yet (#491, design B-1)
 
-[`src/domain/graph.ts`](../src/domain/graph.ts) folds streams into an undirected,
-weighted graph:
-
-- **Only `collab` streams contribute edges**; `solo` streams are ignored.
-- Within a stream, participant ids are **de-duplicated**, and ids that don't
-  resolve to a known talent are **skipped** (defensive against dirty data — one
-  bad row can't blank the UI). A stream with `< 2` known participants is dropped.
-- For every unordered pair of co-participants, an **edge** is recorded. Its
-  **`weight`** = the number of distinct streams the two shared.
-- Per node: **`degree`** = count of distinct collaborators; **`streamCount`** =
-  number of collab streams the talent appeared in.
-- Output is deterministic: nodes follow `talents` order; edges are sorted by
-  `(source, target)` with `source < target` normalized.
-
-`neighborsOf(graph, id)` returns the set of a talent's direct collaborators (used
-for hover highlighting).
-
-### 2. Positioning — `computeOrbitalLayout(graph, options?)`
-
-[`src/domain/layout.ts`](../src/domain/layout.ts) turns the graph into SVG
-coordinates. **Pure, no randomness, no time** — same input ⇒ same picture:
-
-- Talents are grouped onto **concentric rings by debut generation** (inner ring =
-  earliest generation). Only generations that actually appear get a ring.
-- Within a ring, nodes are spaced evenly by angle, ordered by id; alternate rings
-  get an angular offset so neighbours don't align radially (purely visual).
-- **Node marker radius scales with `streamCount`** (between `minNodeRadius` and
-  `maxNodeRadius`).
-- Each edge becomes a **quadratic-bézier arc** bowed toward the center.
-
-### 3. Rendering & interaction
-
-`CollaborationGraph` is a Client Component (it owns hover/selection state). It:
-
-- Renders orbit guide rings, edges, and talent nodes as SVG.
-- Tracks `hoveredId ?? selectedId` as the **active** talent. While active, the
-  talent and its neighbours stay lit; everyone else dims to `opacity: 0.25`.
-- Clicking a node toggles selection and calls `onSelect?.(id | null)`.
-- Has no filter of its own (#418): an optional `branch` prop shows only that
-  branch. In the collab view, the picker's branch tabs set it through
-  `CollabBranchProvider` (`src/components/CollabBranch/`). Lines are faint
-  (`strokeOpacity` 0.12), and one sentence under the graph says what the rings,
-  dots and lines mean.
-- Shows an **explainer / details card** (`data-testid="graph-info-card"`):
-  - **No active talent** → a "what is this" blurb + legend (ring = generation,
-    dot size = collab streams, line thickness = shared streams).
-  - **Active talent** → that talent's name, generation, collaborator count, and
-    collab-stream count.
-
-  The card is `aria-hidden` (the same data is already in each node's
-  `aria-label`) and `pointer-events-none` so it never intercepts node clicks.
-
-**Accessibility:** the `<svg>` is `role="group"` (not `img`, which would prune
-the interactive children) with an accessible name; each node is a
-`role="button"` with an `aria-label` like
-`"Usada Pekora — 4 collaborators across 4 streams"`, focusable and operable by
-keyboard (Enter/Space toggles selection).
+`/talents?view=collab` with no `?talent=`: the frame of the map below (same rings and
+size) with an empty dashed middle that asks who goes there, and round it, with no lines,
+the eight people with the most collabs in the last 30 days (up to the newest collab
+imported). Each is a link that puts them in the middle. The picker sits beside the map on
+a PC and below it on a phone. Component:
+[`CollabEntry.tsx`](../src/components/CollabEntry/CollabEntry.tsx); places from
+`entryPlaces` in [`src/domain/collab/ego-map.ts`](../src/domain/collab/ego-map.ts). The
+eight come from the nightly `collab_suggestions` snapshot, or from the whole dataset when
+that row is missing, older than three days or for another roster.
 
 ---
 

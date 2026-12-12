@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
-import { buildCollaborationGraph } from '../graph-build';
 import { buildTalentProfile } from '../talent/talent-profile';
 import type { Stream, StreamKind } from '../types';
 import { buildCollabShare } from './collab-share';
@@ -15,11 +14,13 @@ import {
   egoFromProfile,
   egoFromSnapshot,
   finalizeCollabSnapshot,
-  graphFromSnapshot,
   parseCollabEgosPayload,
-  parseCollabGraphPayload,
   parseCollabSharePayload,
+  parseCollabSuggestionsPayload,
+  SUGGESTIONS_MAX_AGE_DAYS,
+  suggestionsFromSnapshot,
 } from './collab-snapshot';
+import { buildCollabActivity, rankCollabSuggestions, SUGGESTION_LIMIT } from './collab-suggestions';
 
 const roster = HOLOLIVE_DATASET.talents;
 
@@ -86,13 +87,17 @@ const asRead = (stream: Stream): Stream => ({
   participantIds: Array.from(new Set(stream.participantIds)).sort((a, b) => a.localeCompare(b)),
 });
 
+/** The newest stream's start: the job's "now", so the last 30 days have collabs in them. */
+const lastStart = (streams: readonly Stream[]) =>
+  new Date(Math.max(...streams.map((stream) => Date.parse(stream.startedAt))));
+
 /** The job's side: fold every stream (in the scan's id order), then a JSON round trip, as stored. */
-function snapshotOf(streams: readonly Stream[]): CollabSnapshots {
+function snapshotOf(streams: readonly Stream[], now = lastStart(streams)): CollabSnapshots {
   const acc = createCollabSnapshotAccumulator();
   for (const stream of [...streams].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     accumulateCollabSnapshot(acc, { ...stream, startedAt: asIso(stream.startedAt) });
   }
-  return JSON.parse(JSON.stringify(finalizeCollabSnapshot(acc, roster)));
+  return JSON.parse(JSON.stringify(finalizeCollabSnapshot(acc, roster, now)));
 }
 
 describe.each([
@@ -103,20 +108,26 @@ describe.each([
   const streams = raw
     .map(asRead)
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
-  const snapshot = snapshotOf(raw);
-  const graph = parseCollabGraphPayload(snapshot.graph);
+  const now = lastStart(raw);
+  const snapshot = snapshotOf(raw, now);
+  const suggestions = parseCollabSuggestionsPayload(snapshot.suggestions);
   const share = parseCollabSharePayload(snapshot.share);
   const egos = parseCollabEgosPayload(snapshot.egos);
 
   it('has collabs to compare', () => {
-    expect(graph?.edges.length).toBeGreaterThan(0);
+    expect(suggestions && Object.values(suggestions.talents).some((c) => c.recent > 0)).toBe(true);
   });
 
-  it.each(['en', 'ja'] as const)('the whole-roster graph (%s)', (locale) => {
-    const talents = localizeTalentNames(roster, locale);
-    expect(graph && graphFromSnapshot(graph, talents)).toEqual(
-      buildCollaborationGraph(talents, streams),
-    );
+  it('every talent’s collabs, in the last 30 days and all time (#491)', () => {
+    expect(suggestions?.asOf).toBe(now.toISOString());
+    expect(suggestions?.talents).toEqual(buildCollabActivity(roster, streams, now));
+  });
+
+  it('who to suggest (#491)', () => {
+    const live = rankCollabSuggestions(buildCollabActivity(roster, streams, now));
+    expect(live.length).toBeGreaterThan(0);
+    expect(live.length).toBeLessThanOrEqual(SUGGESTION_LIMIT);
+    expect(suggestions && suggestionsFromSnapshot(suggestions, roster, now)).toEqual(live);
   });
 
   it('the share of collabs', () => {
@@ -165,23 +176,58 @@ describe('when the page does not use a snapshot', () => {
 
   it('ignores another version, another metric, or nothing at all', () => {
     expect(
-      parseCollabGraphPayload({ ...snapshot.graph, version: COLLAB_SNAPSHOT_VERSION + 1 }),
+      parseCollabSuggestionsPayload({
+        ...snapshot.suggestions,
+        version: COLLAB_SNAPSHOT_VERSION + 1,
+      }),
     ).toBeNull();
-    expect(parseCollabGraphPayload(snapshot.share)).toBeNull();
+    expect(parseCollabSuggestionsPayload(snapshot.share)).toBeNull();
+    // The whole-roster graph's row from before #491.
+    expect(
+      parseCollabSuggestionsPayload({
+        metric: 'collab_graph',
+        version: COLLAB_SNAPSHOT_VERSION,
+        nodes: [],
+        edges: [],
+      }),
+    ).toBeNull();
     expect(parseCollabSharePayload(undefined)).toBeNull();
     expect(parseCollabEgosPayload('collab_egos')).toBeNull();
   });
 
   it('ignores one built for another roster: a talent joined, or left', () => {
-    const graph = parseCollabGraphPayload(snapshot.graph);
+    const suggestions = parseCollabSuggestionsPayload(snapshot.suggestions);
     const egos = parseCollabEgosPayload(snapshot.egos);
-    if (!graph || !egos) throw new Error('expected current payloads');
+    if (!suggestions || !egos) throw new Error('expected current payloads');
     const joined = [...talents, { ...talents[0], id: 'newcomer' }];
     const left = talents.slice(1);
-    expect(graphFromSnapshot(graph, joined)).toBeNull();
-    expect(graphFromSnapshot(graph, left)).toBeNull();
+    const now = new Date(suggestions.asOf);
+    expect(suggestionsFromSnapshot(suggestions, joined, now)).toBeNull();
+    expect(suggestionsFromSnapshot(suggestions, left, now)).toBeNull();
     expect(egoFromSnapshot(egos, talents[1].id, joined)).toBeNull();
     expect(egoFromSnapshot(egos, talents[1].id, left)).toBeNull();
+  });
+
+  it('ignores suggestions counted more than three days ago: the job has stopped', () => {
+    const suggestions = parseCollabSuggestionsPayload(snapshot.suggestions);
+    if (!suggestions) throw new Error('expected a current payload');
+    const asOf = Date.parse(suggestions.asOf);
+    const day = 24 * 60 * 60 * 1000;
+    // A night missed still counts.
+    expect(
+      suggestionsFromSnapshot(
+        suggestions,
+        talents,
+        new Date(asOf + SUGGESTIONS_MAX_AGE_DAYS * day),
+      ),
+    ).not.toBeNull();
+    expect(
+      suggestionsFromSnapshot(
+        suggestions,
+        talents,
+        new Date(asOf + SUGGESTIONS_MAX_AGE_DAYS * day + 1),
+      ),
+    ).toBeNull();
   });
 
   it('has no partners for an id it does not know', () => {
@@ -191,10 +237,14 @@ describe('when the page does not use a snapshot', () => {
 
   it('ignores a damaged row of the current version, so the page builds it instead', () => {
     const v = { version: COLLAB_SNAPSHOT_VERSION };
-    expect(parseCollabGraphPayload({ ...v, metric: 'collab_graph', nodes: [] })).toBeNull();
-    expect(
-      parseCollabGraphPayload({ ...v, metric: 'collab_graph', nodes: {}, edges: [] }),
-    ).toBeNull();
+    const asOf = '2026-12-01T00:00:00.000Z';
+    const suggestion = (talents: unknown, at: unknown = asOf) =>
+      parseCollabSuggestionsPayload({ ...v, metric: 'collab_suggestions', asOf: at, talents });
+    expect(suggestion([])).toBeNull();
+    expect(suggestion({ pekora: { recent: 1 } })).toBeNull();
+    expect(suggestion({ pekora: { recent: 1, total: 2 } }, 'yesterday')).toBeNull();
+    expect(suggestion({ pekora: { recent: 1, total: 2 } }, 20261201)).toBeNull();
+    expect(suggestion({ pekora: { recent: 1, total: 2 } })).not.toBeNull();
     expect(parseCollabSharePayload({ ...v, metric: 'collab_share', share: null })).toBeNull();
     expect(
       parseCollabSharePayload({ ...v, metric: 'collab_share', share: { years: 3 } }),
@@ -207,7 +257,7 @@ describe('when the page does not use a snapshot', () => {
         talents: { pekora: { hostedStreamCount: 1, guestAppearanceCount: 0, partners: [] } },
       }),
     ).toBeNull();
-    expect(parseCollabGraphPayload(snapshot.graph)).not.toBeNull();
+    expect(parseCollabSuggestionsPayload(snapshot.suggestions)).not.toBeNull();
     expect(parseCollabSharePayload(snapshot.share)).not.toBeNull();
     expect(parseCollabEgosPayload(snapshot.egos)).not.toBeNull();
   });
@@ -240,7 +290,9 @@ describe('two partners with the same sessions and the same name', () => {
     );
     const acc = createCollabSnapshotAccumulator();
     for (const s of streams) accumulateCollabSnapshot(acc, s);
-    const stored = JSON.parse(JSON.stringify(finalizeCollabSnapshot(acc, twins).egos));
+    const stored = JSON.parse(
+      JSON.stringify(finalizeCollabSnapshot(acc, twins, new Date('2024-01-02T00:00:00Z')).egos),
+    );
     const egos = parseCollabEgosPayload(stored);
     const fromSnapshot = egos && egoFromSnapshot(egos, centre.id, twins);
 

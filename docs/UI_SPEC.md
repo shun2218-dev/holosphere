@@ -613,8 +613,7 @@ says 配信, not 回.
 
 **On the server only.** The rule reads the tag pipeline's lists (`@/ingestion/tags`),
 which must not reach the browser. The modules that call it are kept apart from the ones
-client components import: the graph's builder is `graph-build.ts` (the client
-`CollaborationGraph` imports only `graph.ts`), and the pair page's numbers are
+client components import: the graph's builder is `graph-build.ts`, and the pair page's numbers are
 `talent/pair-summary.ts` (client code reaches `talent-pair.ts` through
 `talent-url.ts`). `collab/client-bundle.test.ts` walks the value imports of every
 `'use client'` file and fails if one reaches the rule or the lists.

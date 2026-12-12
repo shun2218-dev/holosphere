@@ -81,13 +81,17 @@ test.describe('Retired routes', () => {
 });
 
 test.describe('Collab view (#418)', () => {
-  test('with nobody chosen: the picker, the whole map and the two sections', async ({ page }) => {
+  test('with nobody chosen: the empty middle, the picker and the two sections', async ({
+    page,
+  }) => {
     // Visit the locale-prefixed path directly so the suite doesn't depend on
     // Accept-Language negotiation in the proxy.
     await page.goto('/en/talents?view=collab');
     await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+    await expect(page.getByTestId('collab-entry-centre')).toBeVisible();
     await expect(page.getByTestId('collab-picker')).toBeVisible();
-    await expect(page.getByTestId('collaboration-graph')).toBeVisible();
+    // No whole-roster graph any more (#491).
+    await expect(page.getByTestId('collaboration-graph')).toHaveCount(0);
     await expect(page.getByTestId('collab-ego')).toHaveCount(0);
     await expect(page.getByTestId('branch-matrix')).toBeVisible();
     await expect(page.getByTestId('collab-share')).toBeVisible();
@@ -95,12 +99,27 @@ test.describe('Collab view (#418)', () => {
     await expect(page.getByTestId('stream-timeline')).toHaveCount(0);
   });
 
-  test('selecting a talent in the whole map toggles aria-pressed', async ({ page }) => {
-    await page.goto('/en/talents?view=collab');
-    const node = page.getByTestId('graph-node-pekora');
-    await expect(node).toHaveAttribute('aria-pressed', 'false');
-    await node.click();
-    await expect(node).toHaveAttribute('aria-pressed', 'true');
+  test('a suggestion round the empty middle becomes the middle, and 「選び直す」 comes back (#491)', async ({
+    page,
+  }) => {
+    await page.goto('/ja/talents?view=collab');
+    await expect(page.getByTestId('collab-entry-centre')).toHaveText(/誰を中心に\s*しますか/);
+    await expect(page.getByTestId('collab-entry-caption')).toHaveText('この30日でコラボが多い人');
+    // The seed's last 30 days of collabs: eight people, Pekora (four) first.
+    const suggestions = page.locator('[data-testid^="collab-entry-suggestion-"]');
+    await expect(suggestions).toHaveCount(8);
+    await expect(suggestions.first()).toHaveAttribute(
+      'data-testid',
+      'collab-entry-suggestion-pekora',
+    );
+    await page.getByTestId('collab-entry-suggestion-pekora').click();
+    await expect(page).toHaveURL(/\/ja\/talents\?view=collab&talent=pekora$/);
+    await expect(page.getByTestId('collab-ego-name')).toHaveText('兎田ぺこら');
+    await expect(page.getByTestId('collab-entry')).toHaveCount(0);
+    await page.getByTestId('collab-ego-reselect').click();
+    await expect(page).toHaveURL(/\/ja\/talents\?view=collab$/);
+    await expect(page.getByTestId('collab-entry-centre')).toBeVisible();
+    await expect(page.getByTestId('collab-ego')).toHaveCount(0);
   });
 
   test('choosing a talent puts them in the middle, and a partner moves there', async ({ page }) => {
@@ -152,7 +171,7 @@ test.describe('Collab view (#418)', () => {
     const response = await page.goto('/en/talents?view=collab&talent=no-such-talent');
     expect(response?.status()).toBe(200);
     await expect(page.getByTestId('collab-ego')).toHaveCount(0);
-    await expect(page.getByTestId('collaboration-graph')).toBeVisible();
+    await expect(page.getByTestId('collab-entry')).toBeVisible();
   });
 
   test('the search narrows the avatars', async ({ page }) => {

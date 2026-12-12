@@ -1,27 +1,27 @@
 /**
  * The collab view's numbers, prebuilt by the nightly analytics job (#490).
  *
- * The collab view used to build the whole-roster graph, the share of collabs and the
- * chosen talent's partners from every stream (~97k) on each request. On Vercel the
- * cached whole-dataset read is effectively never reused, so each visit read the whole
- * table again (5–7 seconds). The job now folds every stream it scans into these three
- * `analytics_snapshots` rows, and the page reads only them.
+ * The collab view used to build its numbers from every stream (~97k) on each request.
+ * On Vercel the cached whole-dataset read is effectively never reused, so each visit read
+ * the whole table again (5–7 seconds). The job now folds every stream it scans into these
+ * three `analytics_snapshots` rows, and the page reads only them: who to suggest before
+ * anyone is chosen (#491), the share of collabs, and the chosen talent's partners.
  *
  * **Same numbers.** Nothing is counted here: the job keeps the streams that can matter
  * (two or more people on them) and runs the page's own builders on them
- * (`buildCollaborationGraph`, `buildTalentProfile`), and the share and the two
+ * (`buildCollabActivity`, `buildTalentProfile`), and the share and the two
  * appearance counts are plain folds. The rows hold ids and counts only. Names, colours
  * and branches come from the roster when the page reads them, in the reader's locale,
  * and the partners are put in order then, because the order breaks ties by the
  * localized name. `collab-snapshot.test.ts` checks the result against the live builders.
  *
  * **When the page uses them.** Only when the payload's `version` is
- * {@link COLLAB_SNAPSHOT_VERSION} and it was built for exactly today's roster. Otherwise
- * (right after a deploy, before the next nightly run, or after a talent joins) the
- * readers return null and the page builds from the whole dataset as before.
+ * {@link COLLAB_SNAPSHOT_VERSION} and it was built for exactly today's roster, and, for the
+ * suggestions, which look back from the moment the job ran, when that was at most
+ * {@link SUGGESTIONS_MAX_AGE_DAYS} days ago. Otherwise (right after a deploy, before the
+ * next nightly run, after a talent joins, or when the job has stopped) the readers return
+ * null and the page builds from the whole dataset as before.
  */
-import type { CollaborationGraph as Graph, GraphEdge } from '../graph';
-import { buildCollaborationGraph } from '../graph-build';
 import { buildTalentProfile, type Collaborator } from '../talent/talent-profile';
 import type { GenerationId, StreamFacts, Talent } from '../types';
 import {
@@ -31,11 +31,23 @@ import {
   createCollabShareAccumulator,
   finalizeCollabShare,
 } from './collab-share';
+import {
+  buildCollabActivity,
+  type CollabActivity,
+  type CollabSuggestion,
+  rankCollabSuggestions,
+} from './collab-suggestions';
 
 /** Raise when a payload's shape changes: rows of another version are not read. */
 export const COLLAB_SNAPSHOT_VERSION = 1;
 
-/** `analytics_snapshots.key` of the whole-roster graph's counts. */
+/** `analytics_snapshots.key` of every talent's collabs, recent and all time (#491). */
+export const COLLAB_SUGGESTIONS_KEY = 'collab_suggestions';
+/**
+ * `analytics_snapshots.key` of the whole-roster graph, which the view no longer shows
+ * (#491). Nothing writes or reads it; it stays in {@link COLLAB_SNAPSHOT_KEYS} so a row
+ * left from before is still kept out of the dashboards' read and the copy to production.
+ */
 export const COLLAB_GRAPH_KEY = 'collab_graph';
 /** `analytics_snapshots.key` of each year's share of collabs. */
 export const COLLAB_SHARE_KEY = 'collab_share';
@@ -43,29 +55,30 @@ export const COLLAB_SHARE_KEY = 'collab_share';
 export const COLLAB_EGOS_KEY = 'collab_egos';
 
 /**
- * The three keys. Only the collab view reads them, so the dashboards' whole-table read
+ * The keys. Only the collab view reads them, so the dashboards' whole-table read
  * leaves them out, and copying a local database to production skips them: they describe
  * the database they were built from, and production's job rebuilds its own.
  */
 export const COLLAB_SNAPSHOT_KEYS: readonly string[] = [
-  COLLAB_GRAPH_KEY,
+  COLLAB_SUGGESTIONS_KEY,
   COLLAB_SHARE_KEY,
   COLLAB_EGOS_KEY,
+  COLLAB_GRAPH_KEY,
 ];
 
-/** A graph node without what the roster supplies (label, colour, generation). */
-export interface CollabGraphNodeCounts {
-  id: string;
-  degree: number;
-  sessionCount: number;
-}
+/**
+ * The suggestions are worked out from these when the row is at most this old: a night
+ * the job missed only moves the window by a day. Older, they come from the whole dataset.
+ */
+export const SUGGESTIONS_MAX_AGE_DAYS = 3;
 
-export interface CollabGraphPayload {
-  metric: 'collab_graph';
+export interface CollabSuggestionsPayload {
+  metric: 'collab_suggestions';
   version: typeof COLLAB_SNAPSHOT_VERSION;
-  /** One per talent on the roster the job read, in no particular order. */
-  nodes: CollabGraphNodeCounts[];
-  edges: GraphEdge[];
+  /** When the job counted (ISO): no window ends after it. How old the row is. */
+  asOf: string;
+  /** Keyed by talent id: one per talent on the roster the job read. */
+  talents: Record<string, CollabActivity>;
 }
 
 export interface CollabSharePayload {
@@ -203,18 +216,21 @@ function stubTalents(roster: readonly CollabRosterMember[]): Talent[] {
 }
 
 export interface CollabSnapshots {
-  graph: CollabGraphPayload;
+  suggestions: CollabSuggestionsPayload;
   share: CollabSharePayload;
   egos: CollabEgosPayload;
 }
 
-/** Run the page's builders on the kept streams, and keep only ids and counts. */
+/**
+ * Run the page's builders on the kept streams, and keep only ids and counts. `now` is when
+ * the job runs: the suggestions' window ends at the newest collab not after it.
+ */
 export function finalizeCollabSnapshot(
   acc: CollabSnapshotAccumulator,
   roster: readonly CollabRosterMember[],
+  now: Date,
 ): CollabSnapshots {
   const talents = stubTalents(roster);
-  const graph = buildCollaborationGraph(talents, acc.shared);
 
   // Each talent's streams, so a profile walks only theirs (it skips the rest anyway).
   const streamsOf = new Map<string, StreamFacts[]>();
@@ -241,11 +257,11 @@ export function finalizeCollabSnapshot(
   }
 
   return {
-    graph: {
-      metric: 'collab_graph',
+    suggestions: {
+      metric: 'collab_suggestions',
       version: COLLAB_SNAPSHOT_VERSION,
-      nodes: graph.nodes.map(({ id, degree, sessionCount }) => ({ id, degree, sessionCount })),
-      edges: graph.edges,
+      asOf: now.toISOString(),
+      talents: buildCollabActivity(talents, acc.shared, now),
     },
     share: {
       metric: 'collab_share',
@@ -278,11 +294,18 @@ function current<T>(
   return shape(payload) ? (payload as T) : null;
 }
 
-export const parseCollabGraphPayload = (payload: unknown) =>
-  current<CollabGraphPayload>(
+export const parseCollabSuggestionsPayload = (payload: unknown) =>
+  current<CollabSuggestionsPayload>(
     payload,
-    'collab_graph',
-    (p) => Array.isArray(p.nodes) && Array.isArray(p.edges),
+    'collab_suggestions',
+    (p) =>
+      typeof p.asOf === 'string' &&
+      !Number.isNaN(Date.parse(p.asOf)) &&
+      isRecord(p.talents) &&
+      Object.values(p.talents).every(
+        (counts) =>
+          isRecord(counts) && typeof counts.recent === 'number' && typeof counts.total === 'number',
+      ),
   );
 export const parseCollabSharePayload = (payload: unknown) =>
   current<CollabSharePayload>(
@@ -305,39 +328,26 @@ export const parseCollabEgosPayload = (payload: unknown) =>
       ),
   );
 
-function sameIds(ids: readonly string[], talents: readonly Talent[]): boolean {
+function sameIds(ids: readonly string[], talents: readonly Pick<Talent, 'id'>[]): boolean {
   if (ids.length !== talents.length) return false;
   const known = new Set(ids);
   return talents.every((talent) => known.has(talent.id));
 }
 
 /**
- * The whole-roster graph for these (localized) talents, as `buildCollaborationGraph`
- * gives it. Null when the snapshot was built for another roster.
+ * Who to suggest, as `rankCollabSuggestions(buildCollabActivity(…))` gives it for these
+ * talents. Null when the snapshot was built for another roster, or more than
+ * {@link SUGGESTIONS_MAX_AGE_DAYS} days before `now`.
  */
-export function graphFromSnapshot(
-  payload: CollabGraphPayload,
-  talents: readonly Talent[],
-): Graph | null {
-  if (
-    !sameIds(
-      payload.nodes.map((node) => node.id),
-      talents,
-    )
-  )
-    return null;
-  const counts = new Map(payload.nodes.map((node) => [node.id, node]));
-  return {
-    nodes: talents.map((talent) => ({
-      id: talent.id,
-      label: talent.name,
-      generation: talent.generation,
-      color: talent.color,
-      degree: counts.get(talent.id)?.degree ?? 0,
-      sessionCount: counts.get(talent.id)?.sessionCount ?? 0,
-    })),
-    edges: payload.edges,
-  };
+export function suggestionsFromSnapshot(
+  payload: CollabSuggestionsPayload,
+  talents: readonly Pick<Talent, 'id'>[],
+  now: Date,
+): CollabSuggestion[] | null {
+  if (!sameIds(Object.keys(payload.talents), talents)) return null;
+  const age = now.getTime() - Date.parse(payload.asOf);
+  if (age > SUGGESTIONS_MAX_AGE_DAYS * 24 * 60 * 60 * 1000) return null;
+  return rankCollabSuggestions(payload.talents);
 }
 
 /**

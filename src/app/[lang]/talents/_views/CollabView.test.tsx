@@ -7,11 +7,17 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { CollabView } from './CollabView';
 
 const egoMode = vi.hoisted(() => ({ missing: false }));
+/** What `getCollabSuggestions` returns: the sample dataset's last 30 days, or set here. */
+const suggestionMode = vi.hoisted(() => ({
+  list: null as null | { talentId: string; recent: number; total: number }[],
+}));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/db/queries', async () => {
   const { buildCollabShare } = await import('@/domain/collab/collab-share');
-  const { buildCollaborationGraph } = await import('@/domain/graph-build');
+  const { buildCollabActivity, rankCollabSuggestions } = await import(
+    '@/domain/collab/collab-suggestions'
+  );
   const { localizeTalentNames } = await import('@/i18n/talent-name');
   const { buildTalentProfile } = await import('@/domain/talent/talent-profile');
   const { egoFromProfile } = await import('@/domain/collab/collab-snapshot');
@@ -19,10 +25,11 @@ vi.mock('@/db/queries', async () => {
     getTalents: async () => HOLOLIVE_DATASET.talents,
     getBranchMatrix: async () => ({ matrixByYear: null, computedAt: null }),
     getCollabShare: async () => buildCollabShare(HOLOLIVE_DATASET.streams),
-    getCollaborationGraph: async (locale: 'en' | 'ja') =>
-      buildCollaborationGraph(
-        localizeTalentNames(HOLOLIVE_DATASET.talents, locale),
-        HOLOLIVE_DATASET.streams,
+    // As the live path builds it: the sample's last 30 days of collabs.
+    getCollabSuggestions: async () =>
+      suggestionMode.list ??
+      rankCollabSuggestions(
+        buildCollabActivity(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams, new Date()),
       ),
     // As the cached read builds it (`queries.test.ts` compares that to the profile).
     getCollabEgo: async (talentId: string, locale: 'en' | 'ja') => {
@@ -45,24 +52,67 @@ const htmlOf = async (props: Parameters<typeof CollabView>[0]) => {
   return (await new Response(html).text()).replaceAll('<!-- -->', '');
 };
 
-it('shows the chosen talent with their partners, and not the whole graph (#490)', async () => {
+it('shows the chosen talent with their partners, and not the empty map (#490)', async () => {
   const html = await htmlOf({ locale: 'en', talent: 'pekora', from: 'marine' });
   expect(html).toContain('data-testid="collab-ego"');
   expect(html).toContain('data-testid="collab-ego-partner-marine"');
-  expect(html).not.toContain('data-testid="collab-whole-map"');
+  expect(html).not.toContain('data-testid="collab-entry"');
+  // 「選び直す」 goes back to nobody chosen (#491).
+  expect(html).toMatch(/data-testid="collab-ego-reselect"[^>]*>Choose someone else</);
 });
 
-it('shows the whole graph when nobody is chosen', async () => {
-  const html = await htmlOf({ locale: 'en' });
-  expect(html).toContain('data-testid="collab-whole-map"');
+it('with nobody chosen, shows the empty middle, the suggestions and the picker (#491)', async () => {
+  const html = await htmlOf({ locale: 'ja' });
+  expect(html).toContain('data-testid="collab-entry"');
+  expect(html).toContain('data-testid="collab-entry-centre"');
+  expect(html).toContain('この30日でコラボが多い人');
+  expect(html).toContain('data-testid="collab-picker"');
   expect(html).not.toContain('data-testid="collab-ego"');
+  // No whole-roster graph any more.
+  expect(html).not.toContain('graph-node-');
+  const suggested = [...html.matchAll(/data-testid="collab-entry-suggestion-([^"]+)"/g)];
+  // The sample's last 30 days: Pekora, with four, first.
+  expect(suggested.map((match) => match[1])).toHaveLength(8);
+  expect(suggested[0][1]).toBe('pekora');
+  // Each one is the picker's own link.
+  expect(html).toContain(`href="/ja/talents?view=collab&amp;talent=${suggested[0][1]}"`);
 });
 
-it('falls back to the whole graph while the cached partners don’t know the talent yet', async () => {
+it('shows them in order, with names for the locale', async () => {
+  suggestionMode.list = [
+    { talentId: 'marine', recent: 9, total: 10 },
+    { talentId: 'pekora', recent: 3, total: 40 },
+  ];
+  try {
+    const html = await htmlOf({ locale: 'en' });
+    const ids = [...html.matchAll(/data-testid="collab-entry-suggestion-([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(ids).toEqual(['marine', 'pekora']);
+    expect(html).toContain('Houshou Marine, 9 collabs in the last 30 days.');
+  } finally {
+    suggestionMode.list = null;
+  }
+});
+
+it('with nobody to suggest, shows only the empty middle and the picker', async () => {
+  suggestionMode.list = [];
+  try {
+    const html = await htmlOf({ locale: 'ja' });
+    expect(html).toContain('data-testid="collab-entry-centre"');
+    expect(html).not.toContain('data-testid="collab-entry-caption"');
+    expect(html).not.toContain('data-testid="collab-entry-suggestion-');
+    expect(html).toContain('data-testid="collab-picker"');
+  } finally {
+    suggestionMode.list = null;
+  }
+});
+
+it('shows the empty map while the cached partners don’t know the talent yet', async () => {
   egoMode.missing = true;
   try {
     const html = await htmlOf({ locale: 'en', talent: 'pekora' });
-    expect(html).toContain('data-testid="collab-whole-map"');
+    expect(html).toContain('data-testid="collab-entry"');
     expect(html).not.toContain('data-testid="collab-ego"');
   } finally {
     egoMode.missing = false;

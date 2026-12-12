@@ -10,8 +10,7 @@
  * Pages mostly run it per request (outside any `use cache` scope), so the cached
  * dataset read stays shared across locales. A cached read whose result holds names
  * runs it inside instead and takes the locale as an argument, so the locale is in
- * its key (`getTalentPageData`, the collab view's `getCollaborationGraph` and
- * `getCollabEgo`).
+ * its key (`getTalentPageData`, the collab view's `getCollabEgo`).
  */
 import type { Talent } from '@/domain/types';
 import { fillTemplate } from '@/utils/template';

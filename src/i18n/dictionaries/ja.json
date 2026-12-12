@@ -107,11 +107,17 @@
       "fromAnd": "と",
       "fromPair": "2人の配信を見る",
       "fromBack": "{name}に戻る",
-      "wholeMap": "全員の図で見る",
+      "reselect": "選び直す",
       "noPartners": "{name}がほかの人と一緒に出た配信は、まだ見つかっていません。"
     },
-    "wholeMapHeading": "みんなのコラボの図",
-    "wholeMapPrompt": "1人選ぶと、その人中心の図になります。",
+    "entry": {
+      "heading": "誰を中心にしますか",
+      "sub": "選ぶと、その人とよく一緒に配信する人がまわりに並びます。",
+      "centre": "誰を中心に\nしますか",
+      "caption": "この30日でコラボが多い人",
+      "suggestionLink": "{name}、この30日のコラボ{count}回。{name}を真ん中にする",
+      "suggestionLinkOne": "{name}、この30日のコラボ1回。{name}を真ん中にする"
+    },
     "estimateNote": "配信のタイトルと説明から読み取った出演者なので、実際と違うことがあります。",
     "countNote": "回数は企画の数です。同じ企画を何人かがそれぞれのチャンネルで配信したときは1回に数え、ショートは数えていません。",
     "importedVideos": "動画は{date}まで取り込み済み。",
@@ -659,20 +665,6 @@
     "namesNote": "タレント名だと分かっているタグは除いています。",
     "dataAsOf": "{date}時点",
     "separator": "、"
-  },
-  "collaborationGraph": {
-    "empty": "このブランチにはタレントがいません。",
-    "legend": "輪はデビューの世代、点はコラボが多いほど大きく、線は一緒に出た企画が多いほど太く描いています。同じ企画を別々のチャンネルで配信したものは1回、ショートは数えていません。",
-    "generation": "世代",
-    "collaborators": "コラボ相手",
-    "collabStreams": "コラボの回数",
-    "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
-    "openTalent": "{name} のページを開く",
-    "nodeAria": "{name} — コラボ相手{degree}・コラボ{streams}",
-    "collaboratorCountOne": "1名",
-    "collaboratorCountOther": "{count}名",
-    "collabCountOne": "1回",
-    "collabCountOther": "{count}回"
   },
   "tag": {
     "heading": "#{tag}",

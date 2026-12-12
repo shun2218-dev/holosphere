@@ -4,7 +4,16 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 
 import { buildCollaborationGraph } from '../graph-build';
 import { buildTalentProfile } from '../talent/talent-profile';
-import { buildEgoMap, EGO_BOX, EGO_PARTNER_LIMIT, parseEgoTalent, ringStep } from './ego-map';
+import {
+  buildEgoMap,
+  EGO_BOX,
+  EGO_PARTNER_LIMIT,
+  ENTRY_RADIUS,
+  ENTRY_RINGS,
+  entryPlaces,
+  parseEgoTalent,
+  ringStep,
+} from './ego-map';
 
 const partner = (talentId: string, sessions: number) => ({ talentId, sessions });
 
@@ -87,6 +96,35 @@ describe('buildEgoMap', () => {
     const { partners, rings } = buildEgoMap([partner('a', 1)]);
     expect(partners).toHaveLength(1);
     expect(rings).toEqual([{ count: 1, radius: partners[0].distance }]);
+  });
+});
+
+describe('entryPlaces (#491)', () => {
+  it('puts eight evenly round one ring, the first straight up, clockwise', () => {
+    const places = entryPlaces(8);
+    expect(places).toHaveLength(8);
+    expect(places[0]).toEqual({ x: EGO_BOX / 2, y: EGO_BOX / 2 - ENTRY_RADIUS });
+    // The second is up and to the right; the fifth straight down.
+    expect(places[1].x).toBeGreaterThan(EGO_BOX / 2);
+    expect(places[1].y).toBeLessThan(EGO_BOX / 2);
+    expect(places[4].x).toBeCloseTo(EGO_BOX / 2);
+    expect(places[4].y).toBeCloseTo(EGO_BOX / 2 + ENTRY_RADIUS);
+    for (const place of places) {
+      expect(Math.hypot(place.x - EGO_BOX / 2, place.y - EGO_BOX / 2)).toBeCloseTo(ENTRY_RADIUS, 1);
+    }
+  });
+
+  it('spreads fewer the same way, and nobody gives no places', () => {
+    expect(entryPlaces(1)).toEqual([{ x: EGO_BOX / 2, y: EGO_BOX / 2 - ENTRY_RADIUS }]);
+    const three = entryPlaces(3);
+    expect(three[1].y).toBeCloseTo(three[2].y);
+    expect(three[1].x + three[2].x).toBeCloseTo(EGO_BOX);
+    expect(entryPlaces(0)).toEqual([]);
+  });
+
+  it('keeps the ring between the outer two of the frame', () => {
+    expect(ENTRY_RADIUS).toBeLessThan(ENTRY_RINGS[0]);
+    expect(ENTRY_RADIUS).toBeGreaterThan(ENTRY_RINGS[1]);
   });
 });
 

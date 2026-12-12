@@ -188,3 +188,38 @@ export function parseEgoTalent(
 
 /** The centre of the map, for the component. */
 export const EGO_CENTRE = CENTRE;
+
+// ---------------------------------------------------------------------------
+// Nobody chosen yet (#491, design B-1)
+// ---------------------------------------------------------------------------
+
+/**
+ * The rings of the map with nobody in the middle: the same frame as a chosen talent's
+ * (the outermost at the farthest a partner can be, the innermost at the nearest), with
+ * no counts on them, since nobody's collabs are being measured.
+ */
+export const ENTRY_RINGS: readonly number[] = [FARTHEST, 312, 224];
+
+/** The ring the suggested people sit on: between the outer two. */
+export const ENTRY_RADIUS = 344;
+
+export interface EntryPlace {
+  /** The centre of their avatar. */
+  x: number;
+  y: number;
+}
+
+/**
+ * Where each of `count` suggested people goes: evenly round {@link ENTRY_RADIUS}, the
+ * first straight up and the rest clockwise in order, so the one with the most collabs is
+ * at the top. No lines and no distances: being nearer means nothing here.
+ */
+export function entryPlaces(count: number): EntryPlace[] {
+  return Array.from({ length: Math.max(0, count) }, (_, index) => {
+    const radians = ((UP + (index * 360) / count) * Math.PI) / 180;
+    return {
+      x: round(CENTRE + ENTRY_RADIUS * Math.cos(radians)),
+      y: round(CENTRE + ENTRY_RADIUS * Math.sin(radians)),
+    };
+  });
+}

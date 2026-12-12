@@ -91,16 +91,15 @@ describe('<CollabEgo />', () => {
     }
   });
 
-  it('links to the talent’s page and back to everyone', () => {
+  it('links to the talent’s page and back to choosing someone (#491)', () => {
     renderEgo();
     expect(screen.getByTestId('collab-ego-talent-page')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei',
     );
-    expect(screen.getByTestId('collab-ego-whole-map')).toHaveAttribute(
-      'href',
-      '/ja/talents?view=collab',
-    );
+    const reselect = screen.getByTestId('collab-ego-reselect');
+    expect(reselect).toHaveAttribute('href', '/ja/talents?view=collab');
+    expect(reselect).toHaveTextContent('選び直す');
   });
 
   it('says so when nobody streamed with them', () => {
@@ -117,7 +116,7 @@ describe('<CollabEgo />', () => {
     expect(screen.queryByText(ja.collabView.ego.note, { exact: false })).not.toBeInTheDocument();
     expect(screen.getByTestId('collab-ego-map')).not.toHaveAttribute('aria-label');
     expect(screen.getByTestId('collab-ego-map')).not.toHaveAttribute('role');
-    expect(screen.getByTestId('collab-ego-whole-map')).toBeInTheDocument();
+    expect(screen.getByTestId('collab-ego-reselect')).toBeInTheDocument();
   });
 
   it('draws each line in the partner’s colour and the glow in the centre’s', () => {

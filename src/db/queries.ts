@@ -21,19 +21,22 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { buildCollabShare, type CollabShare } from '@/domain/collab/collab-share';
 import {
   COLLAB_EGOS_KEY,
-  COLLAB_GRAPH_KEY,
   COLLAB_SHARE_KEY,
   COLLAB_SNAPSHOT_KEYS,
+  COLLAB_SUGGESTIONS_KEY,
   type CollabEgoData,
   egoFromProfile,
   egoFromSnapshot,
-  graphFromSnapshot,
   parseCollabEgosPayload,
-  parseCollabGraphPayload,
   parseCollabSharePayload,
+  parseCollabSuggestionsPayload,
+  suggestionsFromSnapshot,
 } from '@/domain/collab/collab-snapshot';
-import type { CollaborationGraph } from '@/domain/graph';
-import { buildCollaborationGraph } from '@/domain/graph-build';
+import {
+  buildCollabActivity,
+  type CollabSuggestion,
+  rankCollabSuggestions,
+} from '@/domain/collab/collab-suggestions';
 import type { SongGains } from '@/domain/song/song-growth';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
@@ -188,20 +191,28 @@ async function readCollabSnapshot(key: string): Promise<unknown> {
   return row?.payload;
 }
 
-/** The whole-roster collaboration graph, with display names for `locale`. */
-export async function getCollaborationGraph(locale: Locale): Promise<CollaborationGraph> {
+/**
+ * Who the collab view suggests before anyone is chosen (#491): up to eight ids with the
+ * most collabs in the last 30 days, most first (`collab-suggestions.ts`). Ids and counts
+ * only, so one entry for every locale. The window ends at the newest collab video
+ * (`suggestionWindowEnd`) as of when the job ran, or, built here, when this entry was filled.
+ */
+export async function getCollabSuggestions(): Promise<CollabSuggestion[]> {
   'use cache';
   cacheLife('hours');
   cacheTag(ANALYTICS_TAG, TALENTS_TAG, STREAMS_TAG);
 
-  const [roster, payload] = await Promise.all([getTalents(), readCollabSnapshot(COLLAB_GRAPH_KEY)]);
-  const talents = localizeTalentNames(roster, locale);
-  const snapshot = parseCollabGraphPayload(payload);
-  const fromSnapshot = snapshot ? graphFromSnapshot(snapshot, talents) : null;
+  const now = new Date();
+  const [roster, payload] = await Promise.all([
+    getTalents(),
+    readCollabSnapshot(COLLAB_SUGGESTIONS_KEY),
+  ]);
+  const snapshot = parseCollabSuggestionsPayload(payload);
+  const fromSnapshot = snapshot ? suggestionsFromSnapshot(snapshot, roster, now) : null;
   if (fromSnapshot) return fromSnapshot;
 
   const { streams: streamList } = await getDataset();
-  return buildCollaborationGraph(talents, streamList);
+  return rankCollabSuggestions(buildCollabActivity(roster, streamList, now));
 }
 
 /** Each year's share of collabs (no names, so one entry for every locale). */
@@ -444,7 +455,7 @@ export async function getAnalyticsSnapshots(): Promise<AnalyticsSnapshotsView> {
 
   // Not the metrics sweep's run log (#412): no board reads it, and it grows with every run.
   // Nor the collab view's snapshots (#490): only that view reads them, and they are the
-  // biggest rows (the whole-roster graph, every talent's partners).
+  // biggest rows (every talent's partners).
   const rows = await db.query.analyticsSnapshots.findMany({
     where: notInArray(analyticsSnapshots.key, [METRICS_SWEEPS_KEY, ...COLLAB_SNAPSHOT_KEYS]),
   });

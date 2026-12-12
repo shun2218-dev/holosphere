@@ -68,10 +68,8 @@ describe('the client bundle', () => {
     USE_CLIENT.test(readFileSync(file, 'utf-8')),
   );
 
-  it('has client files to check, the collaboration graph among them', () => {
-    expect(clientFiles).toContain(
-      path.join(SRC, 'components/CollaborationGraph/CollaborationGraph.tsx'),
-    );
+  it('has client files to check, the collab picker among them', () => {
+    expect(clientFiles).toContain(path.join(SRC, 'components/CollabPicker/CollabPicker.tsx'));
   });
 
   it("never imports the collab-count rule or the tag pipeline's lists", () => {
