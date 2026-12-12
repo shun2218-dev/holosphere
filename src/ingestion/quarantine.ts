@@ -3,8 +3,9 @@
  *
  * A video whose Gemini extraction fails at the CONTENT level (a blocked, empty or
  * unusable answer) stays out of the database, so the dedup gate re-attempts it on
- * every poll. The poll endpoint records each such failure in `ingestion_failures`,
- * one row per video, and skips ids that have reached the threshold below. Adding 1
+ * every poll. The poll endpoint and `seed-historical.ts` record each such failure in
+ * `ingestion_failures` (see `./failure-markers`), one row per video, and skip ids
+ * that have reached the threshold below. Adding 1
  * is atomic, so overlapping runs never lose a failure. It isn't idempotent: each
  * failure counts, so overlapping runs can also go past the threshold. A later
  * success clears the marker.
@@ -16,7 +17,7 @@
  *
  * Content failures can also hit every video, such as when Google changes the
  * answer format. So before it retries a marked video, and after a content failure,
- * the poll endpoint checks that an ordinary video still gets a usable answer (see
+ * both check that an ordinary video still gets a usable answer (see
  * `./answer-check`, #355). If only some answers are bad, that check can still pass,
  * and good videos can be quarantined.
  *
@@ -29,9 +30,9 @@ import { HttpError } from './retry';
  * Recorded content failures before a video is quarantined. If every failure is
  * recorded and runs don't overlap, a video that only has content failures gets 5
  * tries. Each try uses at most 4 prompts (see `extractStreamMetadata`), and each
- * prompt at most 9 HTTP requests: 20 prompts and 180 requests in total. Checks,
- * tries that aren't recorded and `seed-historical` are extra, so this isn't a cost
- * limit.
+ * prompt at most 9 HTTP requests: 20 prompts and 180 requests in total. Checks and
+ * tries that aren't recorded are extra, so this isn't a cost limit. Since #376,
+ * `seed-historical` tries count toward the same limit.
  */
 export const QUARANTINE_AFTER_ATTEMPTS = 5;
 
