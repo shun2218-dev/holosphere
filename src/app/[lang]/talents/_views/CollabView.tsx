@@ -84,10 +84,10 @@ export async function CollabView({
   const fromId = parseEgoTalent(fromParam, new Set(byId.keys()));
   const from = fromId && fromId !== selectedId ? byId.get(fromId) : undefined;
   // Only the one the page shows: the chosen talent's partners, or the whole roster's graph.
-  const [ego, graph] = await Promise.all([
-    selected ? getCollabEgo(selected.id, locale) : null,
-    selected ? null : getCollaborationGraph(locale),
-  ]);
+  // The two cached reads refresh apart, so for a moment after a talent joins, their
+  // entry may not know them yet: show the whole graph then, not an empty space.
+  const ego = selected ? await getCollabEgo(selected.id, locale) : null;
+  const graph = ego ? null : await getCollaborationGraph(locale);
 
   const pickerTalents: PickerTalent[] = roster.map((talent) => ({
     id: talent.id,

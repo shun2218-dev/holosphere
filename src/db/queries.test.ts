@@ -172,21 +172,28 @@ describe('the collab view aggregates (#490)', () => {
   it.each(['en', 'ja'] as const)('builds the same whole-roster graph (%s)', async (locale) => {
     serveDataset();
     const { talents, streams } = await uncachedInputs(locale);
+    vi.clearAllMocks();
+    serveDataset();
     const graph = await getCollaborationGraph(locale);
 
     expect(graph.edges.length).toBeGreaterThan(0);
     expect(roundTrip(graph)).toEqual(buildCollaborationGraph(talents, streams));
     expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams');
+    expect(cache.cacheLife).toHaveBeenCalledWith('hours');
   });
 
   it('builds the same collab share', async () => {
     serveDataset();
     const { streams } = await uncachedInputs('ja');
+    vi.clearAllMocks();
+    serveDataset();
     const share = await getCollabShare();
 
     expect(share.years.length).toBeGreaterThan(0);
     expect(roundTrip(share)).toEqual(buildCollabShare(streams));
-    expect(cache.cacheTag).toHaveBeenCalledWith('streams');
+    // Its own tag and life, then the inner `getStreams()` read's.
+    expect(cache.cacheTag.mock.calls).toEqual([['streams'], ['streams']]);
+    expect(cache.cacheLife.mock.calls).toEqual([['hours'], ['hours']]);
   });
 
   it.each([
