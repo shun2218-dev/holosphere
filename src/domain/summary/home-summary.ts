@@ -2,12 +2,16 @@ import { type SummaryPart, summaryOf } from './summary';
 
 /**
  * The home page's one sentence (#445, HU-pages-sp), under the number links: what
- * you can search, with the すべての曲 link's own count. Empty with no songs yet.
+ * you can search, with the すべての曲 link's own count ("1 song", "{count} songs").
+ * Empty with no songs yet.
  */
 export function buildHomeSummary(
-  template: string,
+  templates: { one: string; other: string },
   songCount: number,
   number: (value: number) => string,
 ): SummaryPart[] {
-  return songCount > 0 ? summaryOf(template, { count: number(songCount) }) : [];
+  if (songCount <= 0) return [];
+  return summaryOf(songCount === 1 ? templates.one : templates.other, {
+    count: number(songCount),
+  });
 }

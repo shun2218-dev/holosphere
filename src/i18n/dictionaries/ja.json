@@ -914,6 +914,16 @@
       "oneLargest": "{period}{a}がいちばん多いです[（{aShare}）]。",
       "one": "{period}[{a}（{aShare}）]が多いです。",
       "partner": "よく一緒に配信しているのは[{partner}（{count}）]です。",
+      "ended": {
+        "intro": "{name}は、[{date}]に{branch} の{before}{unit}{after}としてデビューし、現在は活動を終えています。",
+        "twoWithPartner": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多く、よく一緒に配信していたのは[{partner}（{count}）]です。",
+        "oneLargestWithPartner": "{period}{a}がいちばん多く[（{aShare}）]、よく一緒に配信していたのは[{partner}（{count}）]です。",
+        "oneWithPartner": "{period}[{a}（{aShare}）]が多く、よく一緒に配信していたのは[{partner}（{count}）]です。",
+        "two": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多かったです。",
+        "oneLargest": "{period}{a}がいちばん多かったです[（{aShare}）]。",
+        "one": "{period}[{a}（{aShare}）]が多かったです。",
+        "partner": "よく一緒に配信していたのは[{partner}（{count}）]です。"
+      },
       "partnerCount": {
         "one": "1回",
         "other": "{count}回"
@@ -934,7 +944,7 @@
       },
       "firstIsTop": "最初に投稿したのは{name}[（{date}）]で、その動画がいちばん見られています[（{views}回）]。",
       "first": "最初に投稿したのは{name}[（{date}）]です。",
-      "top": "いちばん見られているのは{name}の動画[（{views}回）]です。",
+      "firstAndTop": "最初に投稿したのは{name}[（{date}）]で、いちばん見られているのは{top}の動画[（{views}回）]です。",
       "single": "{song}は、{name}が{date}に公開した{kind}です。HoloSphere にある動画は、まだこの1本だけです。",
       "kinds": {
         "original": "オリジナル曲",
@@ -992,6 +1002,9 @@
         "other": "{count}人のタレント"
       }
     },
-    "home": "ホロライブのタレントが歌ってきた[{count}曲]を、曲名とタレント名から探せます。"
+    "home": {
+      "one": "ホロライブのタレントが歌ってきた[1曲]を、曲名とタレント名から探せます。",
+      "other": "ホロライブのタレントが歌ってきた[{count}曲]を、曲名とタレント名から探せます。"
+    }
   }
 }

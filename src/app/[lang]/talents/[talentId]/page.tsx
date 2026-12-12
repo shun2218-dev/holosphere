@@ -434,6 +434,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         partner: profile.collaborators[0]
           ? { name: profile.collaborators[0].name, sessions: profile.collaborators[0].sessions }
           : null,
+        // In the past for someone who graduated or ended their activities.
+        ended: ENDED_IDS.has(talentId),
       },
       dict.summary.talent,
       locale,

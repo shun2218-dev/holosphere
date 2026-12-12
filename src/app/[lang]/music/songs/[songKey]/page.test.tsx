@@ -132,7 +132,7 @@ it('says what the song has, with the numbers of its buttons and cards (#445)', a
   // The kind's button.
   expect(html).toContain('>歌ってみた 3<');
   expect(summaryOf(html)).toBe(
-    `フォニイには、ホロライブの3人による動画が3本あり、すべて歌ってみたです。最初に投稿したのは兎田ぺこら（${first.date}）です。いちばん見られているのはさくらみこの動画（${top.views}回）です。`,
+    `フォニイには、ホロライブの3人による動画が3本あり、すべて歌ってみたです。最初に投稿したのは兎田ぺこら（${first.date}）で、いちばん見られているのはさくらみこの動画（${top.views}回）です。`,
   );
 });
 

@@ -25,6 +25,12 @@ export interface TalentSummaryInput {
   direction: TalentDirection | null;
   /** First of よく一緒に配信する: who, and how many collabs. Null when nobody. */
   partner: { name: string; sessions: number } | null;
+  /**
+   * They graduated or ended their activities (`ENDED_ACTIVITIES`): the sentence is
+   * in the past, and doesn't say they are a member now. The page shows no end date,
+   * so neither does the sentence.
+   */
+  ended?: boolean;
 }
 
 /**
@@ -32,13 +38,15 @@ export interface TalentSummaryInput {
  * what most of their videos were in the chart's last year, and who they stream with
  * most. It doesn't repeat the numbers right under it (views, streams, appearances).
  * The shares are the 配信の傾向 chart's, written the same way; the partner and count
- * are the first of よく一緒に配信する.
+ * are the first of よく一緒に配信する. For someone whose activity ended, the chart's
+ * last year is their last one with videos, so its clause is in the past too.
  */
 export function buildTalentSummary(
   input: TalentSummaryInput,
-  labels: TalentSummaryLabels,
+  allLabels: TalentSummaryLabels,
   locale: Locale,
 ): SummaryPart[] {
+  const labels = input.ended ? { ...allLabels, ...allLabels.ended } : allLabels;
   const number = new Intl.NumberFormat(locale);
   const intro = summaryOf(labels.intro, {
     name: input.name,

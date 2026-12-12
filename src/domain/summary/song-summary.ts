@@ -80,10 +80,11 @@ export function buildSongSummary(
       ? summaryOf(labels.first, firstValues)
       : top.id === first.id
         ? summaryOf(labels.firstIsTop, { ...firstValues, views: format.views(topViews) })
-        : joinSummaries(
-            locale,
-            summaryOf(labels.first, firstValues),
-            summaryOf(labels.top, { name: format.name(top.hostId), views: format.views(topViews) }),
-          );
+        : // One sentence, so the summary is never more than two.
+          summaryOf(labels.firstAndTop, {
+            ...firstValues,
+            top: format.name(top.hostId),
+            views: format.views(topViews),
+          });
   return joinSummaries(locale, head, tail);
 }

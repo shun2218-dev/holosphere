@@ -922,6 +922,16 @@
       "oneLargest": "The largest share of their videos {period} is [{a} ({aShare})].",
       "one": "Many of their videos {period} are [{a} ({aShare})].",
       "partner": "They stream most often with [{partner} ({count})].",
+      "ended": {
+        "intro": "{name} was a member of {branch}’s {unit} who debuted on [{date}] and has since ended their activity.",
+        "twoWithPartner": "Many of their videos {period} were [{a} ({aShare})] or [{b} ({bShare})], and they streamed most often with [{partner} ({count})].",
+        "oneLargestWithPartner": "The largest share of their videos {period} was [{a} ({aShare})], and they streamed most often with [{partner} ({count})].",
+        "oneWithPartner": "Many of their videos {period} were [{a} ({aShare})], and they streamed most often with [{partner} ({count})].",
+        "two": "Many of their videos {period} were [{a} ({aShare})] or [{b} ({bShare})].",
+        "oneLargest": "The largest share of their videos {period} was [{a} ({aShare})].",
+        "one": "Many of their videos {period} were [{a} ({aShare})].",
+        "partner": "They streamed most often with [{partner} ({count})]."
+      },
       "partnerCount": {
         "one": "1 collab",
         "other": "{count} collabs"
@@ -942,7 +952,7 @@
       },
       "firstIsTop": "The first was posted by {name} [({date})], and it is also the most viewed [({views} views)].",
       "first": "The first was posted by {name} [({date})].",
-      "top": "The most viewed is {name}’s [({views} views)].",
+      "firstAndTop": "The first was posted by {name} [({date})], and the most viewed is {top}’s [({views} views)].",
       "single": "{song} is {kind} posted by {name} on {date}. It is the only video of it on HoloSphere so far.",
       "kinds": {
         "original": "originals",
@@ -1000,6 +1010,9 @@
         "other": "{count} active talents"
       }
     },
-    "home": "Search the [{count} songs] hololive talents have sung, by song title or talent name."
+    "home": {
+      "one": "Search the [1 song] hololive talents have sung, by song title or talent name.",
+      "other": "Search the [{count} songs] hololive talents have sung, by song title or talent name."
+    }
   }
 }

@@ -112,6 +112,52 @@ describe('buildTalentSummary', () => {
     );
   });
 
+  it('says it in the past for someone whose activity ended, with no end date', () => {
+    const graduate = (more: Partial<TalentSummaryInput> = {}) =>
+      talent({
+        name: '湊あくあ',
+        branch: { label: 'hololive JP', href: '/ja/branches/jp' },
+        unit: { label: '2期生', href: '/ja/talents?group=jp_gen2' },
+        debut: '2018年8月8日',
+        debutYear: 2018,
+        direction: { ...DIRECTION, years: [2023, 2024] },
+        partner: { name: '紫咲シオン', sessions: 80 },
+        ended: true,
+        ...more,
+      });
+    expect(text(graduate())).toBe(
+      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は活動を終えています。2024年の動画はゲーム（42.6%）と歌と踊り（34.0%）が多く、よく一緒に配信していたのは紫咲シオン（80回）です。',
+    );
+    expect(
+      text(
+        graduate({
+          name: 'Minato Aqua',
+          unit: { label: 'Gen 2', href: null },
+          debut: 'August 8, 2018',
+        }),
+        'en',
+      ),
+    ).toBe(
+      'Minato Aqua was a member of hololive JP’s Gen 2 who debuted on August 8, 2018 and has since ended their activity. Many of their videos in 2024 were games (42.6%) or song and dance (34.0%), and they streamed most often with 紫咲シオン (80 collabs).',
+    );
+    // Never 「のタレントで」 / "is a member": they aren't one now.
+    expect(text(graduate())).not.toContain('のタレントで');
+    expect(text(graduate({ direction: null, partner: null }), 'en')).not.toContain('is a member');
+    // One kind, and the partner alone, in the past too.
+    const one = graduate({
+      direction: {
+        ...DIRECTION,
+        years: [2024],
+        rows: [{ group: 'game', shares: [60], max: 60 }],
+      },
+      partner: null,
+    });
+    expect(text(one)).toMatch(/2024年の動画はゲームがいちばん多かったです（60\.0%）。$/);
+    expect(text(graduate({ direction: null }), 'en')).toMatch(
+      /They streamed most often with 紫咲シオン \(80 collabs\)\.$/,
+    );
+  });
+
   it('says 「デビューしてからの」 for someone who debuted in the chart’s year, with one kind under 15%', () => {
     const direction: TalentDirection = {
       ...DIRECTION,
@@ -296,8 +342,24 @@ describe('buildSongSummary', () => {
       video('c', { tags: ['dance'], title: '踊ってみた', startedAt: '2025-02-01T00:00:00Z' }),
     ];
     expect(text(videos)).toBe(
-      'ビビデバには、ホロライブの2人による動画が3本あります。最初に投稿したのは星街すいせい（2024-03-22）です。いちばん見られているのはさくらみこの動画（5000回）です。',
+      'ビビデバには、ホロライブの2人による動画が3本あります。最初に投稿したのは星街すいせい（2024-03-22）で、いちばん見られているのはさくらみこの動画（5000回）です。',
     );
+    // Two sentences at most, in English too: the first and the most viewed are one.
+    const english = summaryText(
+      buildSongSummary(
+        'Bibbidiba',
+        videos,
+        2,
+        en.summary.song,
+        { ...format, name: (id) => (id === 'miko' ? 'Sakura Miko' : 'Hoshimachi Suisei') },
+        'en',
+      ),
+    );
+    expect(english).toBe(
+      'Bibbidiba has 3 videos by 2 hololive talents. The first was posted by Hoshimachi Suisei (2024-03-22), and the most viewed is Sakura Miko’s (5000 views).',
+    );
+    expect(english.match(/\.(\s|$)/g)).toHaveLength(2);
+    expect(text(videos).match(/。/g)).toHaveLength(2);
   });
 
   it('says nothing about views when every count is hidden', () => {
@@ -498,5 +560,17 @@ describe('buildHomeSummary', () => {
       'ホロライブのタレントが歌ってきた2,949曲を、曲名とタレント名から探せます。',
     );
     expect(buildHomeSummary(en.summary.home, 0, number('en'))).toEqual([]);
+  });
+
+  it('says "1 song", not "1 songs", in English', () => {
+    expect(summaryText(buildHomeSummary(en.summary.home, 1, number('en')))).toBe(
+      'Search the 1 song hololive talents have sung, by song title or talent name.',
+    );
+    expect(summaryText(buildHomeSummary(en.summary.home, 2949, number('en')))).toBe(
+      'Search the 2,949 songs hololive talents have sung, by song title or talent name.',
+    );
+    expect(summaryText(buildHomeSummary(ja.summary.home, 1, number('ja')))).toBe(
+      'ホロライブのタレントが歌ってきた1曲を、曲名とタレント名から探せます。',
+    );
   });
 });

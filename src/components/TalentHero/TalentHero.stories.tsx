@@ -4,6 +4,7 @@ import { expect, within } from 'storybook/test';
 import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
+import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { buildTalentSummary, type TalentSummaryInput } from '@/domain/summary/talent-summary';
@@ -20,9 +21,12 @@ import { TalentHero } from './TalentHero';
 const themeOf = (name: string) =>
   talentTheme(TALENTS.find((talent) => [talent.nameJp, talent.name].includes(name))?.color ?? '');
 
+const ENDED_IDS = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
+
 /**
  * The sentence under the name, as the talent page builds it (#445): the roster's
- * branch, unit and debut, and what the page passes for the rest.
+ * branch, unit and debut, whether their activity ended, and what the page passes
+ * for the rest.
  */
 const introOf = (
   lang: 'ja' | 'en',
@@ -46,6 +50,7 @@ const introOf = (
       debutYear: Number(talent.debutDate.slice(0, 4)),
       direction: null,
       partner: null,
+      ended: ENDED_IDS.has(id),
       ...more,
     },
     (lang === 'ja' ? ja : en).summary.talent,
@@ -193,6 +198,69 @@ export const OlderFes: Story = {
     intro: introOf('ja', 'minato-aqua'),
     penlight: '公式ペンライト: ライトピンク（hololive\u00a05th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
+  },
+};
+
+/** 配信の傾向 up to their last year with videos. */
+const GRADUATE_DIRECTION: TalentDirection = {
+  years: [2022, 2023, 2024],
+  latestAt: '2024-08-28T00:00:00Z',
+  rows: [
+    { group: 'music', shares: [20, 22, 25.4], max: 25.4 },
+    { group: 'game', shares: [60, 58, 51.2], max: 60 },
+    { group: 'chatting', shares: [10, 12, 15.1], max: 15.1 },
+    { group: 'shorts', shares: [5, 5, 5], max: 5 },
+    { group: 'other', shares: [5, 3, 3.3], max: 5 },
+  ],
+  highest: null,
+};
+
+/**
+ * Someone who graduated (#445 review): the sentence is in the past, and doesn't say
+ * they are a member now. The page shows no end date, so neither does it.
+ */
+export const Graduate: Story = {
+  args: {
+    name: '湊あくあ',
+    intro: introOf('ja', 'minato-aqua', {
+      direction: GRADUATE_DIRECTION,
+      partner: { name: '紫咲シオン', sessions: 212 },
+    }),
+    songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
+  },
+  play: async ({ canvasElement }) => {
+    const intro = within(canvasElement).getByTestId('talent-intro');
+    await expect(intro).toHaveTextContent(
+      '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は活動を終えています。2024年の動画はゲーム（51.2%）と歌と踊り（25.4%）が多く、よく一緒に配信していたのは紫咲シオン（212回）です。',
+    );
+    await expect(intro).not.toHaveTextContent('のタレントで');
+  },
+};
+
+/** The same, in English. */
+export const GraduateInEnglish: Story = {
+  args: {
+    name: 'Minato Aqua',
+    intro: introOf('en', 'minato-aqua', {
+      direction: GRADUATE_DIRECTION,
+      partner: { name: 'Murasaki Shion', sessions: 212 },
+    }),
+    songs: { label: 'See their songs', href: '/en/talents/minato-aqua/music' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
+      'Minato Aqua was a member of hololive JP’s Gen 2 who debuted on August 8, 2018 and has since ended their activity. Many of their videos in 2024 were games (51.2%) or song and dance (25.4%), and they streamed most often with Murasaki Shion (212 collabs).',
+    );
+  },
+};
+
+/** On the narrowest phone: nothing is cut off. */
+export const GraduateOnAPhone: Story = {
+  ...Graduate,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const hero = within(canvasElement).getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
   },
 };
 
