@@ -8,8 +8,8 @@ export type TalentSummaryLabels = Dictionary['summary']['talent'];
 
 /** The kinds the summary may name: the clear ones, not Shorts or "other". */
 const NAMED: readonly DirectionGroup[] = ['music', 'game', 'chatting'];
-/** The second kind is named only from this share on (percent, as the chart shows it). */
-export const SECOND_KIND_MIN = 15;
+/** A kind is named only from this share on (percent, as the chart shows it). */
+export const KIND_MIN = 15;
 
 export interface TalentSummaryInput {
   name: string;
@@ -111,9 +111,10 @@ const shown = (share: number) => Math.round(share * 10) / 10;
 
 /**
  * The one or two kinds the sentence names, from the chart's last year: the largest of
- * 歌と踊り, ゲーム and 雑談, and the next only from {@link SECOND_KIND_MIN}% as shown.
- * `largest` is whether the first is larger than every other row, Shorts and その他
- * included, so 「いちばん」 never contradicts the chart.
+ * 歌と踊り, ゲーム and 雑談, and the next, each only from {@link KIND_MIN}% as shown
+ * (so never 「ゲーム（3.0%）が多い」 when Shorts are most of them). `largest` is
+ * whether the first, as shown, is larger than every other row as shown, Shorts and
+ * その他 included, so 「いちばん」 never contradicts the chart; a tie doesn't count.
  */
 export function topKinds(direction: TalentDirection | null): {
   kinds: { group: DirectionGroup; share: number }[];
@@ -126,12 +127,12 @@ export function topKinds(direction: TalentDirection | null): {
     .map((row) => ({ group: row.group, share: last(row) }))
     .filter((kind) => kind.share > 0)
     .sort((x, y) => y.share - x.share);
-  const kinds = sorted.filter(
-    (kind, index) => index === 0 || (index === 1 && shown(kind.share) >= SECOND_KIND_MIN),
-  );
+  const kinds = sorted.filter((kind, index) => index < 2 && shown(kind.share) >= KIND_MIN);
   const first = kinds[0];
   const largest =
     first !== undefined &&
-    direction.rows.every((row) => row.group === first.group || last(row) < first.share);
+    direction.rows.every(
+      (row) => row.group === first.group || shown(last(row)) < shown(first.share),
+    );
   return { kinds, largest };
 }

@@ -213,6 +213,39 @@ describe('buildTalentSummary', () => {
       /2026年の動画は雑談（35\.0%）が多く、よく一緒に配信しているのはA（2回）です。$/,
     );
   });
+
+  it('compares the shares as the chart shows them: a tie there is no 「いちばん」', () => {
+    const rows = (other: number): TalentDirection['rows'] => [
+      { group: 'game', shares: [35.04], max: 35.04 },
+      { group: 'other', shares: [other], max: other },
+    ];
+    // Both are 「35.0%」 on the chart.
+    expect(topKinds({ ...DIRECTION, years: [2026], rows: rows(34.96) }).largest).toBe(false);
+    expect(text(oneKind(rows(34.96)))).toMatch(/2026年の動画はゲーム（35\.0%）が多いです。$/);
+    // 「35.0%」 against 「34.9%」.
+    expect(topKinds({ ...DIRECTION, years: [2026], rows: rows(34.94) }).largest).toBe(true);
+  });
+
+  it('names no kind when even the largest is under 15% as shown, as when Shorts are most', () => {
+    const rows: TalentDirection['rows'] = [
+      { group: 'game', shares: [3], max: 3 },
+      { group: 'music', shares: [2], max: 2 },
+      { group: 'shorts', shares: [90], max: 90 },
+      { group: 'other', shares: [5], max: 5 },
+    ];
+    expect(topKinds({ ...DIRECTION, years: [2026], rows })).toEqual({
+      kinds: [],
+      largest: false,
+    });
+    // No 「ゲーム（3.0%）が多い」: the sentence ends after the debut, or names only the partner.
+    expect(text(oneKind(rows))).toMatch(/デビューしました。$/);
+    expect(text({ ...oneKind(rows), partner: { name: 'A', sessions: 2 } }, 'en')).toMatch(
+      /debuted on 2024年6月22日\. They stream most often with A \(2 collabs\)\.$/,
+    );
+    // 「14.96%」 is shown as 「15.0%」, so it is named.
+    const close = rows.map((row) => (row.group === 'game' ? { ...row, shares: [14.96] } : row));
+    expect(text(oneKind(close))).toMatch(/2026年の動画はゲーム（15\.0%）が多いです。$/);
+  });
 });
 
 const video = (id: string, more: Partial<MusicVideo> = {}): MusicVideo => ({

@@ -3,7 +3,7 @@ import { IBM_Plex_Sans_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { HydratedSiteFooter } from '@/components/SiteFooter/SiteFooter';
+import { SiteFooter } from '@/components/SiteFooter/SiteFooter';
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { SiteNav } from '@/components/SiteNav/SiteNav';
 import { VIEWER_ZONE_SCRIPT } from '@/domain/viewer-time';
@@ -167,9 +167,9 @@ export default async function RootLayout({
           <SiteNav lang={lang} labels={dict.nav} />
         </Suspense>
         {children}
-        {/* Drawn after hydration, outside the prerendered shell: see
-            HydratedSiteFooter for why. */}
-        <HydratedSiteFooter lang={lang} labels={footerLabels} />
+        {/* On the server, so every page's HTML says the site is unofficial. Only its
+            language switch reads the path, in a Suspense boundary of its own. */}
+        <SiteFooter lang={lang} labels={footerLabels} />
       </body>
     </html>
   );

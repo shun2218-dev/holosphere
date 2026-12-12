@@ -44,22 +44,32 @@ test.describe('Footer and summaries', () => {
     }
   });
 
-  // React gives each streamed part an id (`<div hidden id="S:3">`). When the
-  // prerendered shell and the streamed rest used the same one, pages showed their
-  // content twice and the nav stayed hidden without JavaScript (#445).
-  for (const path of ['/en', '/en/music', '/ja/talents?branch=jp', '/ja/talents/pekora']) {
+  // The line that says the site is unofficial is in the server's HTML, so it is
+  // there without JavaScript (#445).
+  test.describe('with JavaScript disabled', () => {
+    test.use({ javaScriptEnabled: false });
+    for (const [path, text] of [
+      ['/ja/talents/pekora', 'HoloSphere はファンが作った非公式サイトです。'],
+      ['/ja/tags', 'HoloSphere はファンが作った非公式サイトです。'],
+      ['/ja', 'HoloSphere はファンが作った非公式サイトです。'],
+      ['/en', 'HoloSphere is an unofficial fan site'],
+    ]) {
+      test(`${path} says the site is unofficial`, async ({ page }) => {
+        await page.goto(path);
+        const note = page.getByRole('contentinfo').getByTestId('site-disclaimer');
+        await expect(note).toBeVisible();
+        await expect(note).toContainText(text);
+      });
+    }
+  });
+
+  // The pages with a sentence that #459's guard (streamed-segments.spec) doesn't
+  // visit: each streamed part (`<div hidden id="S:n">`) has its own id.
+  for (const path of ['/ja/talents/pekora/music', '/en/music/songs', '/ja/branches/jp']) {
     test(`${path} streams each part under its own id`, async ({ request }) => {
       const html = await (await request.get(path)).text();
-      const ids = [...html.matchAll(/<div hidden id="(S:\d+)"/g)].map((match) => match[1]);
+      const ids = [...html.matchAll(/\bid="(S:\d+)"/g)].map((match) => match[1]);
       expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
     });
   }
-
-  test.describe('with JavaScript disabled', () => {
-    test.use({ javaScriptEnabled: false });
-    test('the nav is shown on a page with streamed parts', async ({ page }) => {
-      await page.goto('/ja/talents?branch=jp');
-      await expect(page.getByTestId('nav-music')).toBeVisible();
-    });
-  });
 });

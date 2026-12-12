@@ -1,14 +1,11 @@
-'use client';
-
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { type MouseEvent, type SyntheticEvent, useSyncExternalStore } from 'react';
+import { Suspense } from 'react';
 
-import { LocaleSwitch } from '@/components/SiteNav/LocaleSwitch';
 import { Logo } from '@/components/ui/Logo';
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
+import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
-import { withLocale } from '@/utils/locale-path';
+
+import { FooterLocaleSwitchAt, LiveFooterLocaleSwitch } from './FooterLocaleSwitch';
 
 export interface SiteFooterLabels {
   /** 「HoloSphere はファンが作った非公式サイトです。…」: `meta.siteDisclaimer`. */
@@ -40,23 +37,11 @@ export interface SiteFooterProps {
   lang?: Locale;
   labels?: SiteFooterLabels;
   /**
-   * The page's path, for the language switch's links. Left out on the site, where
-   * the links say the other language's home until they are used, and then go to the
-   * same page in that language (see {@link SiteFooter}).
+   * The page's path, for the language switch. Left out on the site, where the
+   * switch reads it from the router (see {@link SiteFooter}).
    */
   pathname?: string;
 }
-
-/** The same page in `locale`, from the address bar: path, query and section. */
-const samePageIn = (locale: Locale) =>
-  withLocale(window.location.pathname, locale) + window.location.search + window.location.hash;
-
-/** The language link an event came from, if any. */
-const languageLink = (event: SyntheticEvent) => {
-  const link = (event.target as Element | null)?.closest?.('a[hreflang]');
-  const locale = link?.getAttribute('hreflang');
-  return link instanceof HTMLAnchorElement && locale && isLocale(locale) ? { link, locale } : null;
-};
 
 const LINK =
   'flex min-h-11 items-center rounded-control transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none';
@@ -68,39 +53,23 @@ const LINK =
  * to the bottom; one rule above it. On a phone it is one column, and at 320px the
  * language switch moves to its own line rather than overlap the links.
  *
- * Without `pathname` (on the site), the language links point at the other
- * language's home, and take the address bar's path when they are pointed at,
- * focused or clicked: no `usePathname()`, so no Suspense boundary. The site renders
- * it through {@link HydratedSiteFooter}.
+ * A server component, so the line that says the site is unofficial is in every
+ * page's HTML. Only the language switch reads the path: on a route whose params
+ * are known at build time the prerendered page has its real links; on one whose
+ * params are only known at request time, the shell has the other language's home
+ * until the streamed rest brings them.
  */
 export function SiteFooter({
   lang = DEFAULT_LOCALE,
   labels = DEFAULT_LABELS,
   pathname,
 }: SiteFooterProps) {
-  const router = useRouter();
-  const known = pathname !== undefined;
-  // Before a new tab or a copied link can use the href, make it this page's.
-  const retarget = (event: SyntheticEvent) => {
-    const found = languageLink(event);
-    if (!known && found) found.link.href = samePageIn(found.locale);
-  };
-  const go = (event: MouseEvent) => {
-    const found = languageLink(event);
-    if (known || !found) return;
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      found.link.href = samePageIn(found.locale);
-      return;
-    }
-    // Before the link's own navigation: the switch still saves the choice.
-    event.preventDefault();
-    router.push(samePageIn(found.locale));
-  };
   const links = [
     { id: 'music', href: `/${lang}/music`, label: labels.music },
     { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
     { id: 'tags', href: `/${lang}/tags`, label: labels.tags },
   ];
+  const switchProps = { lang, label: labels.language };
   return (
     <footer data-testid="site-footer" className="mt-10 border-line border-t md:mt-12">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-5 pt-7 pb-10 md:flex-row md:items-start md:justify-between md:gap-10 md:px-10 md:pt-8 md:pb-12">
@@ -137,39 +106,15 @@ export function SiteFooter({
               ))}
             </ul>
           </nav>
-          {/* The links inside are what is used; this only fixes where they go. */}
-          <div
-            onPointerOverCapture={retarget}
-            onFocusCapture={retarget}
-            onTouchStartCapture={retarget}
-            onClickCapture={go}
-          >
-            <LocaleSwitch lang={lang} pathname={pathname ?? `/${lang}`} label={labels.language} />
-          </div>
+          {pathname !== undefined ? (
+            <FooterLocaleSwitchAt {...switchProps} pathname={pathname} />
+          ) : (
+            <Suspense fallback={<FooterLocaleSwitchAt {...switchProps} pathname={`/${lang}`} />}>
+              <LiveFooterLocaleSwitch {...switchProps} />
+            </Suspense>
+          )}
         </div>
       </div>
     </footer>
   );
-}
-
-const subscribe = () => () => {};
-
-/**
- * {@link SiteFooter} on the site: drawn in the browser once the page has hydrated,
- * so it adds nothing to the prerendered HTML.
- *
- * Why (#445): React outlines a finished Suspense boundary of the prerendered shell
- * once the shell passes 12,800 bytes, counting everything outside a boundary first,
- * and Next's resume then gives a streamed part the same id (`S:n`). A footer in the
- * shell pushed most pages past that line before the nav's boundary: the page's
- * content appeared twice, and the nav stayed hidden without JavaScript. The
- * disclaimer is still in every page's HTML, in the JSON-LD's publisher description.
- */
-export function HydratedSiteFooter(props: Omit<SiteFooterProps, 'pathname'>) {
-  const hydrated = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-  return hydrated ? <SiteFooter {...props} /> : null;
 }
