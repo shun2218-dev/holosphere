@@ -128,10 +128,12 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 /**
- * A hard YouTube quota / rate stop — daily quota exhausted (403 `quotaExceeded`)
- * or a hard-cap 429. The shared retry helper already fails fast on these (they are
- * non-retryable), so when one surfaces here it means "stop hitting the API today",
- * not "retry": we abort the rest of the sweep rather than hammer a doomed quota.
+ * A hard YouTube quota / rate stop — daily quota exhausted (403/429 `quotaExceeded`),
+ * or a rate limit (429, 403 `rateLimitExceeded`). The client fails fast on a spent
+ * quota, and retries a rate limit after its `Retry-After` (#326), so a rate limit
+ * only surfaces here once those retries have run out or it asked for a wait over
+ * 30 seconds. Either way it means "stop hitting the API", not "retry": we abort the
+ * rest of the sweep rather than hammer a doomed quota.
  */
 function isQuotaError(error: unknown): boolean {
   if (!(error instanceof HttpError)) return false;

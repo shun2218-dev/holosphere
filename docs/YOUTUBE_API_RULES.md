@@ -128,10 +128,22 @@ When writing any code that calls the YouTube API:
    do not hand-roll a second YouTube client. It already implements batching, retry, and
    RSS.
 3. **Use the shared retry helper.** [`src/ingestion/retry.ts`](../src/ingestion/retry.ts)
-   (`withRetry`, `HttpError`, `isRetryableError`). Today the YouTube client retries 5xx
-   responses, network errors and malformed JSON, with increasing waits. **It doesn't read
-   `Retry-After`, and fails straight away on a 403 or any 429** (do not hammer). #326
-   covers changing this. Unlike the API calls, RSS reads also retry a 404 and an invalid feed.
+   (`withRetry`, `HttpError`, `isRetryableError`). The YouTube client
+   (`classifyYouTubeError` in `youtube.ts`) decides a 403 or 429 by the `reason` in the
+   error body (#326):
+   - **Spent quota** — `quotaExceeded`, `dailyLimitExceeded` or `dailyLimitExceededUnreg`,
+     on a 403 or 429: **fails straight away** (do not hammer). It only comes back at
+     midnight Pacific. This wins if the body also names a rate limit.
+   - **Short-term rate limit** — `rateLimitExceeded` or `userRateLimitExceeded` on a 403
+     or 429, or any other 429: **retried**, up to 4 times. Each wait is the `Retry-After`
+     header (seconds or an HTTP date) when there is one, else the usual growing waits.
+     A `Retry-After` over **30 seconds** (`YOUTUBE_MAX_RETRY_AFTER_MS`) fails straight away.
+   - **Any other 403** (a bad key, a disabled API) and other 4xx: fail straight away.
+
+   5xx responses, network errors and malformed JSON are retried with increasing waits.
+   A caller's time limit (such as the poll's 30 seconds for `videos.list`, #323) covers
+   every retry and wait, including a `Retry-After` wait. RSS reads aren't API calls: they
+   also retry a 404 and an invalid feed, and don't retry a 403 or 429.
 4. **Key management.** The API key is `YOUTUBE_API_KEY`, supplied as a **GitHub Actions
    secret** (or, for AWS jobs, an **SSM SecureString**) and `.env.local` for local scripts. Never hardcode it; never expose
    it to the client bundle (`server-only` boundary).

@@ -55,23 +55,154 @@ const errMessage = (error: unknown): string =>
 /** Strip an API key from a URL before it ever reaches a log line. */
 const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
 
+/**
+ * Error reasons that mean the project's YouTube quota is spent. It only comes back
+ * when the quota resets (midnight Pacific), so retrying just sends doomed requests.
+ */
+const QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded', 'dailyLimitExceededUnreg']);
+/** Error reasons for a short-term rate limit, which clears after a short wait. */
+const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
+
+/**
+ * The longest server-advised wait we accept (#326). A longer `Retry-After` fails
+ * straight away: `withRetry` would cut it to its own 30-second longest wait and
+ * retry too early, and it is as long as the poll's whole time limit for
+ * `videos.list` (#323).
+ */
+export const YOUTUBE_MAX_RETRY_AFTER_MS = 30_000;
+
+/** The kind of limit a 403 or 429 reports. */
+export type YouTubeLimit = 'quota' | 'rate-limit';
+
+/** An error from a YouTube Data API call. */
+export class YouTubeApiError extends HttpError {
+  constructor(
+    status: number,
+    message: string,
+    /** Whether `fetchJson` may send the request again. */
+    readonly retryable: boolean,
+    /** Set for a 403 or 429 that is a quota or rate limit. */
+    readonly limit?: YouTubeLimit,
+    retryAfterMs?: number,
+  ) {
+    super(status, message, retryAfterMs);
+    this.name = 'YouTubeApiError';
+  }
+}
+
+/**
+ * The `reason` values in a Google API error body:
+ * `{"error": {"errors": [{"reason": "quotaExceeded"}], "details": [{"reason": …}]}}`.
+ * A body that isn't JSON is searched for the known reasons as words instead.
+ */
+export function youtubeErrorReasons(body: string): string[] {
+  try {
+    const error = (JSON.parse(body) as { error?: unknown } | null)?.error;
+    if (error && typeof error === 'object') {
+      const { errors, details } = error as { errors?: unknown; details?: unknown };
+      return [errors, details]
+        .flatMap((list) => (Array.isArray(list) ? list : []))
+        .map((entry) => (entry as { reason?: unknown } | null)?.reason)
+        .filter((reason): reason is string => typeof reason === 'string');
+    }
+  } catch {
+    // Not JSON: fall through to the word search.
+  }
+  return [...QUOTA_REASONS, ...RATE_LIMIT_REASONS].filter((reason) =>
+    new RegExp(`\\b${reason}\\b`).test(body),
+  );
+}
+
+/**
+ * Read a `Retry-After` header: a whole number of seconds or an HTTP date (RFC 9110
+ * §10.2.3). Returns milliseconds, or `undefined` when it is missing or unreadable.
+ * A date in the past means "now" (0).
+ */
+export function parseRetryAfter(
+  value: string | null | undefined,
+  now = Date.now(),
+): number | undefined {
+  const text = value?.trim();
+  if (!text) return undefined;
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  // A date names its day and month. Without this, `Date.parse` reads "-5" or "1.5"
+  // as a date.
+  if (!/[A-Za-z]/.test(text)) return undefined;
+  const at = Date.parse(text);
+  if (Number.isNaN(at)) return undefined;
+  return Math.max(0, at - now);
+}
+
+/**
+ * Decide what a failed API response means (#326):
+ *
+ * - A **quota** reason (`quotaExceeded`, `dailyLimitExceeded…`) on a 403 or 429:
+ *   the daily quota is gone. Fail straight away; it can't recover today.
+ * - A **rate-limit** reason (`rateLimitExceeded`, `userRateLimitExceeded`) on a 403
+ *   or 429, or a 429 without a quota reason: a short-term limit. Retry, waiting for
+ *   `Retry-After` when it is there, else `withRetry`'s growing waits. A
+ *   `Retry-After` over {@link YOUTUBE_MAX_RETRY_AFTER_MS} fails straight away.
+ * - Any other 403 (a bad key, a disabled API), and other 4xx: permanent for this
+ *   request. Fail straight away.
+ * - 5xx: retry with `withRetry`'s growing waits.
+ *
+ * A quota reason wins over a rate-limit reason in the same body, so a doubtful
+ * response never makes us send more requests.
+ */
+export function classifyYouTubeError(
+  status: number,
+  body: string,
+  retryAfterHeader: string | null | undefined,
+  now = Date.now(),
+): { retryable: boolean; limit?: YouTubeLimit; retryAfterMs?: number } {
+  if (status !== 403 && status !== 429) return { retryable: status >= 500 };
+
+  const reasons = youtubeErrorReasons(body);
+  if (reasons.some((reason) => QUOTA_REASONS.has(reason))) {
+    return { retryable: false, limit: 'quota' };
+  }
+  const rateLimited = status === 429 || reasons.some((reason) => RATE_LIMIT_REASONS.has(reason));
+  if (!rateLimited) return { retryable: false };
+
+  const retryAfterMs = parseRetryAfter(retryAfterHeader, now);
+  const retryable = retryAfterMs === undefined || retryAfterMs <= YOUTUBE_MAX_RETRY_AFTER_MS;
+  return { retryable, limit: 'rate-limit', retryAfterMs };
+}
+
 async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new HttpError(
+    const { retryable, limit, retryAfterMs } = classifyYouTubeError(
+      res.status,
+      body,
+      // Optional so a response without headers (a test double) still works.
+      res.headers?.get('retry-after'),
+    );
+    throw new YouTubeApiError(
       res.status,
       `HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`,
+      retryable,
+      limit,
+      retryAfterMs,
     );
   }
   return (await res.json()) as T;
 }
 
+/** `withRetry`'s test for the API calls: a YouTube error has already decided. */
+function isRetryableYouTubeError(error: unknown): boolean {
+  if (error instanceof YouTubeApiError) return error.retryable;
+  return isRetryableError(error); // network and parsing errors
+}
+
 /**
- * GET/POST a JSON endpoint with exponential-backoff retries on 5xx, network and
- * parsing errors. A 4xx is NOT retried: not 403 `quotaExceeded` (the daily YouTube
- * quota is gone), and not 429 either, because this client doesn't read
- * `Retry-After`. It surfaces immediately so the caller can skip rather than spin.
+ * GET/POST a JSON endpoint. Retries 5xx, network and parsing errors with growing
+ * waits, and short-term rate limits (429, or 403 `rateLimitExceeded`) after their
+ * `Retry-After` (#326). A spent daily quota (403 or 429 `quotaExceeded`), a
+ * `Retry-After` over 30 seconds and other 4xx are not retried: they surface
+ * immediately so the caller can skip or stop rather than spin. See
+ * {@link classifyYouTubeError}.
  *
  * There is no time limit unless `init.signal` sets one. It covers the request, the
  * body, every retry and the waits between them.
@@ -80,6 +211,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, label = 'youtube'):
   return withRetry(() => fetchJsonOnce<T>(url, init), {
     label,
     signal: init?.signal ?? undefined,
+    isRetryable: isRetryableYouTubeError,
   });
 }
 
@@ -329,7 +461,7 @@ function parseCount(value: string | undefined): number | null {
  * accounting and the quota-exhaustion abort); this helper validates the bound and
  * fetches exactly one batch. Unlike `fetchVideoDetails`, which counts a failed
  * batch and moves on, this **throws** on a failed call (via the shared `withRetry`
- * in `fetchJson`, which fails fast on a hard 429) so the sweep can categorise the
+ * in `fetchJson`, which fails fast on a spent quota) so the sweep can categorise the
  * error — hard-quota vs. transient HTTP — and decide whether to stop.
  *
  * Reconcile **by id**: an id that no longer exists is simply omitted from `items`
@@ -396,7 +528,7 @@ interface ChannelsStatsResponse {
  * Mirrors `fetchVideoStats`: chunking to ≤50 ids is the *caller's* job (it owns the
  * per-batch quota/threshold accounting and the quota-exhaustion abort); this helper
  * validates the bound and fetches exactly one batch, and **throws** on a failed call
- * (via the shared `withRetry`, which fails fast on a hard 429) so the sweep can
+ * (via the shared `withRetry`, which fails fast on a spent quota) so the sweep can
  * categorise hard-quota vs. transient HTTP and decide whether to stop.
  *
  * Reconcile **by id**: a channel id that no longer resolves is simply omitted from
