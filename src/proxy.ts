@@ -2,7 +2,9 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { songKeySegment } from '@/domain/song/song-key';
+import { tagFromParam, tagSegment } from '@/domain/tag/tag-url';
 import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from '@/i18n/config';
+import { canonicalTagRedirect } from '@/ingestion/tags';
 import { isStorybookAuthorized, STORYBOOK_BASIC_AUTH_REALM } from '@/security/storybook-auth';
 
 /**
@@ -36,6 +38,9 @@ const LEGACY_TALENT_MUSIC = /^\/([a-z]{2})\/music\/talents\/([^/]+)\/?$/;
  * before the page runs, so it is moved to the `~25` form here.
  */
 const SONG_WITH_ENCODED_PERCENT = /^\/([a-z]{2})\/music\/songs\/([^/]*%25[^/]*)$/;
+
+/** `/{lang}/tags/{tag}` — one tag's view; the tag is captured raw (still encoded). */
+const TAG_VIEW = /^\/([a-z]{2})\/tags\/([^/]+)\/?$/;
 
 /**
  * Pick the best supported locale from an `Accept-Language` header. A tiny
@@ -128,7 +133,23 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  // 4. Locale routing. Already locale-prefixed (`/en`, `/ja/talents`, …)? Pass through.
+  // 4. Another spelling of a known tag (#383): `/tags/テトリス99` shows the same videos as
+  //    `/tags/Tetris 99`, so it answers with a 308 to the canonical spelling — one tag, one
+  //    public URL. Done here for the same reason as step 2: the segment is dynamic, so a
+  //    `permanentRedirect` in the page would only land after a prerendered 200. A tag outside
+  //    the curated synonym seed is never redirected.
+  const tagView = TAG_VIEW.exec(pathname);
+  if (tagView) {
+    const [, lang, rawTag] = tagView;
+    const tag = tagFromParam(rawTag);
+    const canonical = tag === null ? null : canonicalTagRedirect(tag);
+    if (canonical !== null) {
+      request.nextUrl.pathname = `/${lang}/tags/${tagSegment(canonical)}`;
+      return NextResponse.redirect(request.nextUrl, 308);
+    }
+  }
+
+  // 5. Locale routing. Already locale-prefixed (`/en`, `/ja/talents`, …)? Pass through.
   const hasLocale = LOCALES.some(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );

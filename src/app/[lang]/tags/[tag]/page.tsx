@@ -13,6 +13,7 @@ import { talentRef, videoRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
+import { canonicalTagRedirect } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
@@ -34,7 +35,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return pageMetadata({
     locale,
-    path: `/tags/${tagSegment(tag)}`,
+    // Another spelling of a known tag is redirected by the proxy (#383); if it is ever
+    // rendered anyway, its canonical link still names the canonical spelling.
+    path: `/tags/${tagSegment(canonicalTagRedirect(tag) ?? tag)}`,
     title: fillTemplate(dict.tag.heading, { tag }),
     description: fillTemplate(dict.meta.tagDescription, { tag }),
   });

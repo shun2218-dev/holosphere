@@ -5,12 +5,13 @@
  * (spec §3.6's "small curated, defensible set"): it excludes the generic `game`
  * category tag and every non-game tag (talent names, events, songs, stream types),
  * so a milestone can never read "100th <talent-name> stream". Membership is tested
- * after NFKC normalization (`normalizeTag` in `scripts/_milestones.ts`).
+ * after NFKC normalization and the curated synonym seed (`normalizeTag` in
+ * `scripts/_milestones.ts`, #383).
  *
- * Scope note: Japanese-script variants that slipped tag normalization (e.g.
- * "スプラトゥーン3" vs the canonical "Splatoon 3") are intentionally *not* listed —
- * folding spelling variants is `normalize-tags.ts`'s job, not this feature's. Labels
- * therefore follow the canonical English tag.
+ * Scope note: Japanese-script variants (e.g. "スプラトゥーン3" vs the canonical
+ * "Splatoon 3") are intentionally *not* listed — folding spelling variants is the synonym
+ * seed's job (`ingestion/tags.ts`), not this list's. Labels therefore follow the canonical
+ * English tag.
  */
 export const MAJOR_GAME_TAGS: ReadonlySet<string> = new Set(
   [

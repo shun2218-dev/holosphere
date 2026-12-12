@@ -153,6 +153,22 @@ describe('buildTalentProfile', () => {
     expect(profile.hostedStreamCount).toBe(4);
   });
 
+  it('counts two spellings of one game as one game, and a video with both once (#383)', () => {
+    const profile = buildTalentProfile(talent('a'), talents, [
+      stream('s1', 'a', ['a'], ['game', 'Tetris 99']),
+      stream('s2', 'a', ['a'], ['game', 'テトリス99']),
+      stream('s3', 'a', ['a'], ['game', 'Tetris 99', 'テトリス99']),
+      stream('s4', 'a', ['a'], ['game', 'Corpse Party (2021)']),
+      stream('s5', 'a', ['a'], ['game', 'Corpse Party']),
+      stream('s6', 'a', ['a'], ['game', 'Tetris Effect']), // a different game
+    ]);
+    expect(profile.topGames).toEqual([
+      { tag: 'Tetris 99', count: 3 },
+      { tag: 'Corpse Party', count: 2 },
+      { tag: 'Tetris Effect', count: 1 },
+    ]);
+  });
+
   it('has no games when every tag is a format', () => {
     const profile = buildTalentProfile(talent('a'), talents, [
       stream('s1', 'a', ['a'], ['game', '初見', '同時視聴']),

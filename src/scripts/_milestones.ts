@@ -22,6 +22,7 @@
  */
 
 import { MAJOR_GAME_TAGS } from '@/domain/tag/game-tags';
+import { canonicalizeTag } from '@/ingestion/tags';
 
 /** `talent_milestones.kind` for the most-viewed-stream personal best. */
 export const MOST_VIEWED_STREAM = 'most_viewed_stream';
@@ -84,9 +85,13 @@ export function createAccumulator(): MilestoneAccumulator {
   return { gameStreams: new Map() };
 }
 
-/** NFKC-normalize a tag for allowlist comparison (matches how the set is stored). */
+/**
+ * Normalize a tag for allowlist comparison (matches how the set is stored): NFKC plus the
+ * curated synonym seed, so a row written before an alias existed (`マイクラ`) still counts
+ * toward its game (`Minecraft`) without rewriting the database (#383).
+ */
 export function normalizeTag(tag: string): string {
-  return tag.normalize('NFKC');
+  return canonicalizeTag(tag);
 }
 
 /** The largest threshold ≤ `count`, or `null` if `count` is below the smallest. */

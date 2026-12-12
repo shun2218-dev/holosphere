@@ -117,6 +117,23 @@ test.describe('Tag view', () => {
     }
   }
 
+  test('another spelling of a known tag is a real 308 to the canonical spelling (#383)', async ({
+    page,
+    request,
+  }) => {
+    // The raw response, not the browser's final page: a prerendered 200 would hide it.
+    const raw = await request.get('/en/tags/minecraft?x=1', { maxRedirects: 0 });
+    expect(raw.status()).toBe(308);
+    expect(raw.headers().location).toMatch(/\/en\/tags\/Minecraft\?x=1$/);
+    // The canonical page answers itself (no loop) and lists the lower-case seed rows.
+    const canonical = await request.get('/en/tags/Minecraft', { maxRedirects: 0 });
+    expect(canonical.status()).toBe(200);
+    await page.goto('/en/tags/minecraft');
+    await expect(page).toHaveURL(/\/en\/tags\/Minecraft$/);
+    await expect(page.getByTestId('tag-summary')).toHaveText(/^\d+ streams?, \d+ hosts?$/);
+    await expect(page.getByTestId('tag-empty')).toHaveCount(0);
+  });
+
   test('has nothing to focus in its placeholder', async ({ request }) => {
     // The HTML starts with the placeholder. A link in it would lose focus when the page
     // replaces it.
