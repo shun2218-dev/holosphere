@@ -96,12 +96,13 @@ describe('buildDirection', () => {
   });
 
   it('ends at the newest year with enough videos, dated by its own newest video', () => {
+    // Years are Japan years (#309): 2027 starts at 15:00 UTC on New Year's Eve.
     const direction = buildDirection(
       [...REAL, year(2027, { game: 9 })],
-      ['2027-01-01T00:00:00.000Z', OCTOBER, '2026-12-31T23:59:59.000Z', '2025-12-31T00:00:00.000Z'],
+      ['2026-12-31T15:00:00.000Z', OCTOBER, '2026-12-31T14:59:59.000Z', '2025-12-31T00:00:00.000Z'],
     );
     expect(direction?.years.at(-1)).toBe(2026);
-    expect(direction?.latestAt).toBe('2026-12-31T23:59:59.000Z');
+    expect(direction?.latestAt).toBe('2026-12-31T14:59:59.000Z');
     expect(direction?.rows[0].shares.at(-1)).toBeCloseTo((22 / 280) * 100);
     // 10 videos are enough.
     expect(

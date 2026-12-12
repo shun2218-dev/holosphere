@@ -18,6 +18,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, firstPostOf, hubVideos, type SongHub } from '@/domain/song/song-hub';
@@ -332,6 +333,7 @@ async function SongHubContent({
           year: 'numeric',
           month: 'short',
           day: 'numeric',
+          timeZone: JAPAN_TIME_ZONE,
         }).format(new Date(statsAsOf)),
       })
     : null;
