@@ -47,13 +47,22 @@ stays: its per-talent `sessionCount` is how the collab view picks whom to sugges
 
 `/talents?view=collab` with no `?talent=`: the frame of the map below (same rings and
 size) with an empty dashed middle that asks who goes there, and round it, with no lines,
-the eight people with the most collabs in the last 30 days (up to the newest collab
-imported). Each is a link that puts them in the middle. The picker sits beside the map on
-a PC and below it on a phone. Component:
+up to eight people who did many collabs in the last 30 days. Each is a link that puts them
+in the middle. The picker sits beside the map on a PC and below it on a phone. Component:
 [`CollabEntry.tsx`](../src/components/CollabEntry/CollabEntry.tsx); places from
-`entryPlaces` in [`src/domain/collab/ego-map.ts`](../src/domain/collab/ego-map.ts). The
-eight come from the nightly `collab_suggestions` snapshot, or from the whole dataset when
-that row is missing, older than three days or for another roster.
+`entryPlaces` in [`src/domain/collab/ego-map.ts`](../src/domain/collab/ego-map.ts).
+
+- **Who.** Sessions (#426) in the 30 days up to the newest stream of any kind that was
+  imported (the date of the 「取り込み済み」 note), never after now. Most sessions in the
+  window, then most sessions up to its end, then id; nobody with none in the window.
+  Streams after the window's end (scheduled ones) count in neither number.
+- **Order: not a ranking** (`docs/OOUI_MODEL.md` §6.1; owner decision 2026-12-13). The
+  count only picks who is shown. They sit in roster order (branch, generation, debut,
+  roster file), the first straight up and the rest clockwise, with no counts or ranks.
+- **Where from.** The nightly `collab_suggestions` snapshot, or the whole dataset when that
+  row is missing, an older version or for another roster. There is no age cutoff: the
+  window ends at the data the job saw, so an old row is "as of" its newest stream, like
+  the partners, the share and the 「取り込み済み」 note from the same run.
 
 ---
 

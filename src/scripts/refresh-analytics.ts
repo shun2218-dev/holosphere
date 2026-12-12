@@ -1220,7 +1220,7 @@ async function main(): Promise<void> {
     });
 
     console.log(`Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s).`);
-    // The suggestions look back 30 days from the newest collab not after now.
+    // The suggestions look back 30 days from the newest stream scanned (not after now).
     const collabSnapshots = finalizeCollabSnapshot(collab, roster, new Date());
 
     console.log('Refreshing talent_milestones (most-viewed + Nth-game per talent)…');

@@ -16,11 +16,13 @@
  * localized name. `collab-snapshot.test.ts` checks the result against the live builders.
  *
  * **When the page uses them.** Only when the payload's `version` is
- * {@link COLLAB_SNAPSHOT_VERSION} and it was built for exactly today's roster, and, for the
- * suggestions, which look back from the moment the job ran, when that was at most
- * {@link SUGGESTIONS_MAX_AGE_DAYS} days ago. Otherwise (right after a deploy, before the
- * next nightly run, after a talent joins, or when the job has stopped) the readers return
- * null and the page builds from the whole dataset as before.
+ * {@link COLLAB_SNAPSHOT_VERSION} and it was built for exactly today's roster. Otherwise
+ * (right after a deploy, before the next nightly run, or after a talent joins) the
+ * readers return null and the page builds from the whole dataset as before. There is no
+ * age cut-off: like the partners and the share, the suggestions are as of the last run,
+ * and their window ends at that run's data frontier (the date the page's 「取り込み済み」
+ * note shows, which comes from the same run), so a row from a stopped job is old but
+ * never claims old collabs as recent.
  */
 import { buildTalentProfile, type Collaborator } from '../talent/talent-profile';
 import type { GenerationId, StreamFacts, Talent } from '../types';
@@ -36,6 +38,7 @@ import {
   type CollabActivity,
   type CollabSuggestion,
   rankCollabSuggestions,
+  suggestionWindowEnd,
 } from './collab-suggestions';
 
 /** Raise when a payload's shape changes: rows of another version are not read. */
@@ -66,17 +69,11 @@ export const COLLAB_SNAPSHOT_KEYS: readonly string[] = [
   COLLAB_GRAPH_KEY,
 ];
 
-/**
- * The suggestions are worked out from these when the row is at most this old: a night
- * the job missed only moves the window by a day. Older, they come from the whole dataset.
- */
-export const SUGGESTIONS_MAX_AGE_DAYS = 3;
-
 export interface CollabSuggestionsPayload {
   metric: 'collab_suggestions';
   version: typeof COLLAB_SNAPSHOT_VERSION;
-  /** When the job counted (ISO): no window ends after it. How old the row is. */
-  asOf: string;
+  /** Where the 30 days end (ISO): the data's frontier when the job ran (`suggestionWindowEnd`). */
+  windowEnd: string;
   /** Keyed by talent id: one per talent on the roster the job read. */
   talents: Record<string, CollabActivity>;
 }
@@ -223,7 +220,8 @@ export interface CollabSnapshots {
 
 /**
  * Run the page's builders on the kept streams, and keep only ids and counts. `now` is when
- * the job runs: the suggestions' window ends at the newest collab not after it.
+ * the job runs: the suggestions' window ends at the newest stream folded, or at `now` if
+ * that is later.
  */
 export function finalizeCollabSnapshot(
   acc: CollabSnapshotAccumulator,
@@ -231,6 +229,7 @@ export function finalizeCollabSnapshot(
   now: Date,
 ): CollabSnapshots {
   const talents = stubTalents(roster);
+  const windowEnd = suggestionWindowEnd(acc.share.latest, now);
 
   // Each talent's streams, so a profile walks only theirs (it skips the rest anyway).
   const streamsOf = new Map<string, StreamFacts[]>();
@@ -260,8 +259,8 @@ export function finalizeCollabSnapshot(
     suggestions: {
       metric: 'collab_suggestions',
       version: COLLAB_SNAPSHOT_VERSION,
-      asOf: now.toISOString(),
-      talents: buildCollabActivity(talents, acc.shared, now),
+      windowEnd: windowEnd.toISOString(),
+      talents: buildCollabActivity(talents, acc.shared, windowEnd),
     },
     share: {
       metric: 'collab_share',
@@ -299,8 +298,8 @@ export const parseCollabSuggestionsPayload = (payload: unknown) =>
     payload,
     'collab_suggestions',
     (p) =>
-      typeof p.asOf === 'string' &&
-      !Number.isNaN(Date.parse(p.asOf)) &&
+      typeof p.windowEnd === 'string' &&
+      !Number.isNaN(Date.parse(p.windowEnd)) &&
       isRecord(p.talents) &&
       Object.values(p.talents).every(
         (counts) =>
@@ -336,17 +335,13 @@ function sameIds(ids: readonly string[], talents: readonly Pick<Talent, 'id'>[])
 
 /**
  * Who to suggest, as `rankCollabSuggestions(buildCollabActivity(…))` gives it for these
- * talents. Null when the snapshot was built for another roster, or more than
- * {@link SUGGESTIONS_MAX_AGE_DAYS} days before `now`.
+ * talents. Null when the snapshot was built for another roster.
  */
 export function suggestionsFromSnapshot(
   payload: CollabSuggestionsPayload,
   talents: readonly Pick<Talent, 'id'>[],
-  now: Date,
 ): CollabSuggestion[] | null {
   if (!sameIds(Object.keys(payload.talents), talents)) return null;
-  const age = now.getTime() - Date.parse(payload.asOf);
-  if (age > SUGGESTIONS_MAX_AGE_DAYS * 24 * 60 * 60 * 1000) return null;
   return rankCollabSuggestions(payload.talents);
 }
 

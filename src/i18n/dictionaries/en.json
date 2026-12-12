@@ -114,9 +114,8 @@
       "heading": "Who goes in the middle?",
       "sub": "Choose someone, and the people they stream with most gather around them.",
       "centre": "Who goes\nin the middle?",
-      "caption": "Most collabs in the last 30 days",
-      "suggestionLink": "{name}, {count} collabs in the last 30 days. Put {name} in the middle",
-      "suggestionLinkOne": "{name}, 1 collab in the last 30 days. Put {name} in the middle"
+      "caption": "Lots of collabs in the last 30 days",
+      "suggestionLink": "Put {name} in the middle"
     },
     "estimateNote": "Who was on a stream is read from its title and description, so it can be wrong.",
     "countNote": "Counts are collabs: one event streamed from several people's channels counts once, and Shorts don't count.",

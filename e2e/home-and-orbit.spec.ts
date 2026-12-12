@@ -105,12 +105,19 @@ test.describe('Collab view (#418)', () => {
     await page.goto('/ja/talents?view=collab');
     await expect(page.getByTestId('collab-entry-centre')).toHaveText(/誰を中心に\s*しますか/);
     await expect(page.getByTestId('collab-entry-caption')).toHaveText('この30日でコラボが多い人');
-    // The seed's last 30 days of collabs: eight people, Pekora (four) first.
+    // The 30 days up to the seed's newest stream: eight people, in roster order, not by
+    // count (OOUI_MODEL §6.1). Pekora had the most, and isn't first.
     const suggestions = page.locator('[data-testid^="collab-entry-suggestion-"]');
+    const order = ['fubuki', 'korone', 'pekora', 'flare', 'marine', 'kanata', 'towa', 'botan'];
     await expect(suggestions).toHaveCount(8);
-    await expect(suggestions.first()).toHaveAttribute(
-      'data-testid',
-      'collab-entry-suggestion-pekora',
+    for (const [index, id] of order.entries()) {
+      await expect(suggestions.nth(index)).toHaveAttribute(
+        'data-testid',
+        `collab-entry-suggestion-${id}`,
+      );
+    }
+    await expect(page.getByTestId('collab-entry-suggestion-pekora')).toHaveAccessibleName(
+      '兎田ぺこらを真ん中にする',
     );
     await page.getByTestId('collab-entry-suggestion-pekora').click();
     await expect(page).toHaveURL(/\/ja\/talents\?view=collab&talent=pekora$/);

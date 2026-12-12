@@ -5,6 +5,7 @@ import {
   buildCollabActivity,
   type CollabActivity,
   inSuggestionWindow,
+  latestStreamStart,
   rankCollabSuggestions,
   SUGGESTION_LIMIT,
   suggestionWindowEnd,
@@ -53,26 +54,43 @@ describe('inSuggestionWindow', () => {
 describe('suggestionWindowEnd', () => {
   const talents = ['a', 'b', 'c'].map(talent);
 
-  it('ends at the newest collab, not at a scheduled one or a solo stream', () => {
+  it('ends at the newest stream of any kind (the 「取り込み済み」 date), solo ones too', () => {
     const streams = [
       collab(['a', 'b'], daysAgo(5)),
-      collab(['a', 'b'], daysAgo(-1)), // scheduled for tomorrow
       { ...collab(['c'], daysAgo(1)), kind: 'solo' as const },
-      collab(['a', 'nobody'], daysAgo(1)), // only one on the roster
     ];
-    expect(suggestionWindowEnd(talents, streams, NOW).toISOString()).toBe(daysAgo(5));
+    expect(suggestionWindowEnd(latestStreamStart(streams), NOW).toISOString()).toBe(daysAgo(1));
   });
 
-  it('is now with no collab at all', () => {
-    expect(suggestionWindowEnd(talents, [], NOW)).toEqual(NOW);
+  it('ends at now when the newest stream is scheduled, or there is none', () => {
+    const streams = [collab(['a', 'b'], daysAgo(5)), collab(['a', 'b'], daysAgo(-1))];
+    expect(suggestionWindowEnd(latestStreamStart(streams), NOW)).toEqual(NOW);
+    expect(suggestionWindowEnd(latestStreamStart([]), NOW)).toEqual(NOW);
+    expect(latestStreamStart([{ startedAt: 'not a date' }])).toBeNull();
   });
 
-  it('when imports pause, still looks at the last 30 days of what was imported', () => {
-    const streams = [collab(['a', 'b'], daysAgo(50)), collab(['a', 'c'], daysAgo(75))];
+  it('when collabs are rare, old ones are not recent: 50 and 75 days ago count only all time', () => {
+    const streams = [
+      collab(['a', 'b'], daysAgo(50)),
+      collab(['a', 'c'], daysAgo(75)),
+      // Solo streams keep coming in: the data's frontier is yesterday.
+      { ...collab(['c'], daysAgo(1)), kind: 'solo' as const },
+    ];
+    const end = suggestionWindowEnd(latestStreamStart(streams), NOW);
+    expect(buildCollabActivity(talents, streams, end)).toEqual({
+      a: { recent: 0, total: 2 },
+      b: { recent: 0, total: 1 },
+      c: { recent: 0, total: 1 },
+    });
+    expect(rankCollabSuggestions(buildCollabActivity(talents, streams, end))).toEqual([]);
+  });
+
+  it('leaves a scheduled collab out of both counts', () => {
+    const streams = [collab(['a', 'b'], daysAgo(3)), collab(['a', 'c'], daysAgo(-2))];
     expect(buildCollabActivity(talents, streams, NOW)).toEqual({
-      a: { recent: 2, total: 2 },
+      a: { recent: 1, total: 1 },
       b: { recent: 1, total: 1 },
-      c: { recent: 1, total: 1 },
+      c: { recent: 0, total: 0 },
     });
   });
 });

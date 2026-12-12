@@ -4,6 +4,7 @@ import { CollabEgo, type CollabEgoProps } from '@/components/CollabEgo/CollabEgo
 import { CollabEntry, type CollabSuggestedPerson } from '@/components/CollabEntry/CollabEntry';
 import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
 import { CollabShare } from '@/components/CollabShare/CollabShare';
+import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import {
   getBranchMatrix,
@@ -15,6 +16,7 @@ import {
 import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import type { CollabEgoData } from '@/domain/collab/collab-snapshot';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
+import { groupTalentsByBranch } from '@/domain/talent/talent-directory';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
 import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
@@ -48,8 +50,8 @@ export interface CollabViewProps {
 /**
  * The **collaboration** presentation of the talent collection (#418): choose a
  * talent, and the map puts them in the middle with the people they stream with
- * most around them. With nobody chosen, the same map with an empty middle, the people
- * with the most collabs in the last 30 days round it, and the picker beside it (#491,
+ * most around them. With nobody chosen, the same map with an empty middle, people who
+ * did many collabs in the last 30 days round it in roster order, and the picker beside it (#491,
  * design B-1). Then how often the branches meet, and the share of collabs each year.
  *
  * Lived at `/orbit` until the OOUI restructure; `/orbit` now 308s to
@@ -89,22 +91,24 @@ export async function CollabView({
   // cached reads refresh apart, so for a moment after a talent joins, their entry may
   // not know them yet: show the empty map then, to choose again, not an empty space.
   const ego = selected ? await getCollabEgo(selected.id, locale) : null;
-  const suggestions: CollabSuggestedPerson[] = ego
-    ? []
-    : (await getCollabSuggestions()).flatMap((suggestion) => {
-        const person = byId.get(suggestion.talentId);
-        return person
-          ? [
-              {
-                id: person.id,
-                name: person.name,
-                color: person.color,
-                picture: PICTURES.get(person.id),
-                recent: suggestion.recent,
-              },
-            ]
-          : [];
-      });
+  // Who did many collabs lately, NOT a ranking (docs/OOUI_MODEL.md §6.1): the owner
+  // approved picking the eight by their 30-day collab count (2026-12-13), and this view
+  // is behind an explicit view switch, but they are shown in the default collection's
+  // order (branch → generation → debut → roster file), with no count and no rank.
+  const suggestedIds = new Set(
+    ego ? [] : (await getCollabSuggestions()).map((suggestion) => suggestion.talentId),
+  );
+  const suggestions: CollabSuggestedPerson[] = groupTalentsByBranch(
+    talents.filter((talent) => suggestedIds.has(talent.id)),
+    ROSTER_ORDER,
+  ).flatMap((group) =>
+    group.talents.map((person) => ({
+      id: person.id,
+      name: person.name,
+      color: person.color,
+      picture: PICTURES.get(person.id),
+    })),
+  );
 
   const pickerTalents: PickerTalent[] = roster.map((talent) => ({
     id: talent.id,

@@ -35,7 +35,9 @@ import {
 import {
   buildCollabActivity,
   type CollabSuggestion,
+  latestStreamStart,
   rankCollabSuggestions,
+  suggestionWindowEnd,
 } from '@/domain/collab/collab-suggestions';
 import type { SongGains } from '@/domain/song/song-growth';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
@@ -193,26 +195,29 @@ async function readCollabSnapshot(key: string): Promise<unknown> {
 
 /**
  * Who the collab view suggests before anyone is chosen (#491): up to eight ids with the
- * most collabs in the last 30 days, most first (`collab-suggestions.ts`). Ids and counts
- * only, so one entry for every locale. The window ends at the newest collab video
- * (`suggestionWindowEnd`) as of when the job ran, or, built here, when this entry was filled.
+ * most collabs in the last 30 days (`collab-suggestions.ts`). Ids and counts only, so one
+ * entry for every locale. The window ends at the data's frontier (the newest stream, the
+ * date of the page's 「取り込み済み」 note), as of the job's run or, built here, this
+ * entry. No age cut-off: like the other snapshots it is as of the last run, and its
+ * window never runs past the data it was built from, so nothing here depends on how long
+ * this cached entry lives. The view shows them in roster order (§6.1).
  */
 export async function getCollabSuggestions(): Promise<CollabSuggestion[]> {
   'use cache';
   cacheLife('hours');
   cacheTag(ANALYTICS_TAG, TALENTS_TAG, STREAMS_TAG);
 
-  const now = new Date();
   const [roster, payload] = await Promise.all([
     getTalents(),
     readCollabSnapshot(COLLAB_SUGGESTIONS_KEY),
   ]);
   const snapshot = parseCollabSuggestionsPayload(payload);
-  const fromSnapshot = snapshot ? suggestionsFromSnapshot(snapshot, roster, now) : null;
+  const fromSnapshot = snapshot ? suggestionsFromSnapshot(snapshot, roster) : null;
   if (fromSnapshot) return fromSnapshot;
 
   const { streams: streamList } = await getDataset();
-  return rankCollabSuggestions(buildCollabActivity(roster, streamList, now));
+  const end = suggestionWindowEnd(latestStreamStart(streamList), new Date());
+  return rankCollabSuggestions(buildCollabActivity(roster, streamList, end));
 }
 
 /** Each year's share of collabs (no names, so one entry for every locale). */

@@ -17,10 +17,15 @@ import {
   parseCollabEgosPayload,
   parseCollabSharePayload,
   parseCollabSuggestionsPayload,
-  SUGGESTIONS_MAX_AGE_DAYS,
   suggestionsFromSnapshot,
 } from './collab-snapshot';
-import { buildCollabActivity, rankCollabSuggestions, SUGGESTION_LIMIT } from './collab-suggestions';
+import {
+  buildCollabActivity,
+  latestStreamStart,
+  rankCollabSuggestions,
+  SUGGESTION_LIMIT,
+  suggestionWindowEnd,
+} from './collab-suggestions';
 
 const roster = HOLOLIVE_DATASET.talents;
 
@@ -108,26 +113,46 @@ describe.each([
   const streams = raw
     .map(asRead)
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
-  const now = lastStart(raw);
+  // The job runs two days after the newest stream: the window ends at the data, not now.
+  const now = new Date(lastStart(raw).getTime() + 2 * 24 * 60 * 60 * 1000);
   const snapshot = snapshotOf(raw, now);
   const suggestions = parseCollabSuggestionsPayload(snapshot.suggestions);
   const share = parseCollabSharePayload(snapshot.share);
   const egos = parseCollabEgosPayload(snapshot.egos);
+  /** The live path's window end: the newest stream of any kind, as the page's note says. */
+  const liveEnd = (at: Date) => suggestionWindowEnd(latestStreamStart(streams), at);
 
   it('has collabs to compare', () => {
     expect(suggestions && Object.values(suggestions.talents).some((c) => c.recent > 0)).toBe(true);
   });
 
   it('every talent’s collabs, in the last 30 days and all time (#491)', () => {
-    expect(suggestions?.asOf).toBe(now.toISOString());
-    expect(suggestions?.talents).toEqual(buildCollabActivity(roster, streams, now));
+    // The frontier is the newest stream, the date of the 「取り込み済み」 note.
+    expect(suggestions?.windowEnd).toBe(lastStart(raw).toISOString());
+    expect(suggestions?.windowEnd).toBe(asIso(share?.share.latest ?? ''));
+    expect(suggestions?.talents).toEqual(buildCollabActivity(roster, streams, liveEnd(now)));
   });
 
   it('who to suggest (#491)', () => {
-    const live = rankCollabSuggestions(buildCollabActivity(roster, streams, now));
+    const live = rankCollabSuggestions(buildCollabActivity(roster, streams, liveEnd(now)));
     expect(live.length).toBeGreaterThan(0);
     expect(live.length).toBeLessThanOrEqual(SUGGESTION_LIMIT);
-    expect(suggestions && suggestionsFromSnapshot(suggestions, roster, now)).toEqual(live);
+    expect(suggestions && suggestionsFromSnapshot(suggestions, roster)).toEqual(live);
+  });
+
+  it('leaves out streams after now, on both paths (scheduled)', () => {
+    // A job run partway through the data: everything after it is still to come.
+    const starts = streams.map((stream) => Date.parse(stream.startedAt));
+    const midway = new Date(Math.round((Math.min(...starts) + Math.max(...starts)) / 2));
+    const stored = parseCollabSuggestionsPayload(snapshotOf(raw, midway).suggestions);
+    expect(stored?.windowEnd).toBe(midway.toISOString());
+    const live = buildCollabActivity(roster, streams, liveEnd(midway));
+    expect(stored?.talents).toEqual(live);
+    // All time stops at now too: fewer than with every stream.
+    const everything = buildCollabActivity(roster, streams, liveEnd(now));
+    const sum = (activity: typeof live) =>
+      Object.values(activity).reduce((total, counts) => total + counts.total, 0);
+    expect(sum(live)).toBeLessThan(sum(everything));
   });
 
   it('the share of collabs', () => {
@@ -201,33 +226,10 @@ describe('when the page does not use a snapshot', () => {
     if (!suggestions || !egos) throw new Error('expected current payloads');
     const joined = [...talents, { ...talents[0], id: 'newcomer' }];
     const left = talents.slice(1);
-    const now = new Date(suggestions.asOf);
-    expect(suggestionsFromSnapshot(suggestions, joined, now)).toBeNull();
-    expect(suggestionsFromSnapshot(suggestions, left, now)).toBeNull();
+    expect(suggestionsFromSnapshot(suggestions, joined)).toBeNull();
+    expect(suggestionsFromSnapshot(suggestions, left)).toBeNull();
     expect(egoFromSnapshot(egos, talents[1].id, joined)).toBeNull();
     expect(egoFromSnapshot(egos, talents[1].id, left)).toBeNull();
-  });
-
-  it('ignores suggestions counted more than three days ago: the job has stopped', () => {
-    const suggestions = parseCollabSuggestionsPayload(snapshot.suggestions);
-    if (!suggestions) throw new Error('expected a current payload');
-    const asOf = Date.parse(suggestions.asOf);
-    const day = 24 * 60 * 60 * 1000;
-    // A night missed still counts.
-    expect(
-      suggestionsFromSnapshot(
-        suggestions,
-        talents,
-        new Date(asOf + SUGGESTIONS_MAX_AGE_DAYS * day),
-      ),
-    ).not.toBeNull();
-    expect(
-      suggestionsFromSnapshot(
-        suggestions,
-        talents,
-        new Date(asOf + SUGGESTIONS_MAX_AGE_DAYS * day + 1),
-      ),
-    ).toBeNull();
   });
 
   it('has no partners for an id it does not know', () => {
@@ -239,7 +241,7 @@ describe('when the page does not use a snapshot', () => {
     const v = { version: COLLAB_SNAPSHOT_VERSION };
     const asOf = '2026-12-01T00:00:00.000Z';
     const suggestion = (talents: unknown, at: unknown = asOf) =>
-      parseCollabSuggestionsPayload({ ...v, metric: 'collab_suggestions', asOf: at, talents });
+      parseCollabSuggestionsPayload({ ...v, metric: 'collab_suggestions', windowEnd: at, talents });
     expect(suggestion([])).toBeNull();
     expect(suggestion({ pekora: { recent: 1 } })).toBeNull();
     expect(suggestion({ pekora: { recent: 1, total: 2 } }, 'yesterday')).toBeNull();

@@ -13,13 +13,17 @@ import { fillTemplate } from '@/utils/template';
 
 export type CollabEntryLabels = Dictionary['collabView']['entry'];
 
-export interface CollabSuggestedPerson extends EgoPerson {
-  /** Their collabs (回) in the last 30 days: the order, and what their link says. */
-  recent: number;
-}
+/**
+ * Someone who did many collabs lately. No count: the ring is not a ranking
+ * (`docs/OOUI_MODEL.md` §6.1, owner decision 2026-12-13).
+ */
+export type CollabSuggestedPerson = EgoPerson;
 
 export interface CollabEntryProps {
-  /** Most collabs in the last 30 days first (`getCollabSuggestions`): at most eight, maybe none. */
+  /**
+   * People who did many collabs in the last 30 days (`getCollabSuggestions`), at most
+   * eight, maybe none, in roster order: they go round the ring in this order.
+   */
   suggestions: readonly CollabSuggestedPerson[];
   /** The picker (search, branches, everyone's アバター): beside the map on a PC, below it on a phone. */
   picker: ReactNode;
@@ -33,15 +37,17 @@ const pct = (units: number): string => `${(units / EGO_BOX) * 100}%`;
 /**
  * The collab view with nobody chosen yet (#491, design B-1): the frame of a chosen
  * talent's map (`CollabEgo`: the same rings, the same size), with an empty dashed middle
- * that asks who goes there, and round it, with no lines, the people with the most
- * collabs in the last 30 days. Each of them is a link that puts them in the middle (the
- * picker's own link); the picker sits beside the map on a PC and below it on a phone.
+ * that asks who goes there, and round it, with no lines, people who did many collabs in
+ * the last 30 days. Not a ranking (`docs/OOUI_MODEL.md` §6.1, owner decision
+ * 2026-12-13): they come in roster order, with no count and no rank, and the first is
+ * at the top only because the ring starts there. Each of them is a link that puts them
+ * in the middle (the picker's own link); the picker sits beside the map on a PC and
+ * below it on a phone.
  *
  * With nobody to suggest, only the empty middle and the picker: no caption over an empty
  * ring. A Server Component with no client code of its own.
  */
 export function CollabEntry({ suggestions, picker, labels, locale, className }: CollabEntryProps) {
-  const number = new Intl.NumberFormat(locale);
   const places = entryPlaces(suggestions.length);
   const headingId = 'collab-entry-heading';
   const captionId = 'collab-entry-caption';
@@ -109,10 +115,7 @@ export function CollabEntry({ suggestions, picker, labels, locale, className }: 
                   >
                     <Link
                       href={talentCollabHref(locale, person.id)}
-                      aria-label={fillTemplate(
-                        person.recent === 1 ? labels.suggestionLinkOne : labels.suggestionLink,
-                        { name: person.name, count: number.format(person.recent) },
-                      )}
+                      aria-label={fillTemplate(labels.suggestionLink, { name: person.name })}
                       data-testid={`collab-entry-suggestion-${person.id}`}
                       // At least 44px to tap, even where the avatar is drawn smaller (`after:`).
                       className="group relative block rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"

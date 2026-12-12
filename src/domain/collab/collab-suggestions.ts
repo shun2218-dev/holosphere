@@ -8,10 +8,16 @@
  * (`buildCollaborationGraph`), once over the window's streams and once over all of them.
  * The all-time count only breaks ties.
  *
- * **The window** is the {@link SUGGESTION_DAYS} days up to the newest collab video that
- * isn't after `now` ({@link suggestionWindowEnd}). With videos imported every day that
- * is today; when imports pause, it is the last 30 days of what was imported (the page
- * says up to when, `importedVideos`), not an empty ring.
+ * **The window** is the {@link SUGGESTION_DAYS} days up to the data's frontier: the newest
+ * stream of any kind, the date the page's 「動画は…まで取り込み済み」 note shows
+ * (`CollabShare.latest`), or `now` if that is later than now ({@link suggestionWindowEnd}).
+ * With videos imported every day that is today. Nothing after the frontier counts, in
+ * the window or all time: a scheduled stream isn't a collab yet.
+ *
+ * **Not a ranking** (`docs/OOUI_MODEL.md` §6.1). The owner approved choosing the eight
+ * by this count (2026-12-13), and the view sits behind an explicit view switch, but the
+ * page shows them in roster order with no count or rank: the order here only decides who
+ * is among the eight.
  *
  * Built twice, the same way: by the nightly analytics job into `collab_suggestions`
  * (`collab-snapshot.ts`), and from the whole dataset when that row is missing, old or for
@@ -30,9 +36,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One talent's collabs (sessions). */
 export interface CollabActivity {
-  /** In the {@link SUGGESTION_DAYS} days up to the newest collab ({@link suggestionWindowEnd}). */
+  /** In the {@link SUGGESTION_DAYS} days up to the frontier ({@link suggestionWindowEnd}). */
   recent: number;
-  /** All time. */
+  /** All time, up to the frontier. Only breaks ties. */
   total: number;
 }
 
@@ -50,39 +56,48 @@ export function inSuggestionWindow(startedAt: string, end: Date): boolean {
 }
 
 /**
- * The window's end: the start of the newest collab video (two or more people on the
- * roster on it) that isn't after `now`, or `now` when there is none. A scheduled stream
- * isn't a collab yet. Only collab videos, so the job (which keeps only streams with two
- * or more people) and the whole dataset give the same end.
+ * The newest readable `startedAt` of any stream, as `CollabShare.latest` folds it: the
+ * date the page's note says videos are imported up to. Null with no streams.
  */
-export function suggestionWindowEnd(
-  talents: readonly Pick<Talent, 'id'>[],
-  streams: readonly Stream[],
-  now: Date,
-): Date {
-  const known = new Set(talents.map((talent) => talent.id));
-  let newest = Number.NEGATIVE_INFINITY;
+export function latestStreamStart(streams: readonly Pick<Stream, 'startedAt'>[]): string | null {
+  let latest: string | null = null;
+  let latestMs = Number.NEGATIVE_INFINITY;
   for (const stream of streams) {
-    if (stream.kind !== 'collab') continue;
-    const start = Date.parse(stream.startedAt);
-    if (!(start <= now.getTime()) || start <= newest) continue;
-    const people = new Set(stream.participantIds.filter((id) => known.has(id)));
-    if (people.size >= 2) newest = start;
+    const ms = Date.parse(stream.startedAt);
+    if (ms > latestMs) {
+      latestMs = ms;
+      latest = stream.startedAt;
+    }
   }
-  return Number.isFinite(newest) ? new Date(newest) : now;
+  return latest;
 }
 
-/** Every talent's collabs, recent and all time, keyed by id: one entry per talent. */
+/**
+ * The window's end: the data's frontier (`latest`, the newest stream of any kind), or
+ * `now` when that is later (a scheduled stream) or there is no stream. The job passes
+ * the frontier it folded (`CollabShareAccumulator.latest`), which sees every stream,
+ * not only the collabs it keeps, so both paths end the window at the same moment.
+ */
+export function suggestionWindowEnd(latest: string | null, now: Date): Date {
+  const ms = latest === null ? Number.NaN : Date.parse(latest);
+  return ms < now.getTime() ? new Date(ms) : now;
+}
+
+/**
+ * Every talent's collabs, keyed by id (one entry per talent): in the window ending at
+ * `end` ({@link suggestionWindowEnd}), and all time up to `end`. Streams after `end`
+ * (scheduled) or with an unreadable start count in neither.
+ */
 export function buildCollabActivity(
   talents: readonly Talent[],
   streams: readonly Stream[],
-  now: Date,
+  end: Date,
 ): Record<string, CollabActivity> {
-  const end = suggestionWindowEnd(talents, streams, now);
-  const total = buildCollaborationGraph(talents, streams);
+  const upToEnd = streams.filter((stream) => Date.parse(stream.startedAt) <= end.getTime());
+  const total = buildCollaborationGraph(talents, upToEnd);
   const recent = buildCollaborationGraph(
     talents,
-    streams.filter((stream) => inSuggestionWindow(stream.startedAt, end)),
+    upToEnd.filter((stream) => inSuggestionWindow(stream.startedAt, end)),
   );
   const recentOf = new Map(recent.nodes.map((node) => [node.id, node.sessionCount]));
   return Object.fromEntries(
@@ -94,9 +109,10 @@ export function buildCollabActivity(
 }
 
 /**
- * The suggestions: people with a collab in the window, most first; a tie goes to more
- * collabs all time, then to the id, so it is the same on every path. At most `limit`;
- * fewer (or none) when fewer had one.
+ * Who the suggestions are: people with a collab in the window, most first; a tie goes to
+ * more collabs all time, then to the id, so it is the same on every path. At most
+ * `limit`; fewer (or none) when fewer had one. This order only picks the eight: the page
+ * shows them in roster order (§6.1).
  */
 export function rankCollabSuggestions(
   activity: Readonly<Record<string, CollabActivity>>,

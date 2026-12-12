@@ -15,9 +15,8 @@ const suggestionMode = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}));
 vi.mock('@/db/queries', async () => {
   const { buildCollabShare } = await import('@/domain/collab/collab-share');
-  const { buildCollabActivity, rankCollabSuggestions } = await import(
-    '@/domain/collab/collab-suggestions'
-  );
+  const { buildCollabActivity, latestStreamStart, rankCollabSuggestions, suggestionWindowEnd } =
+    await import('@/domain/collab/collab-suggestions');
   const { localizeTalentNames } = await import('@/i18n/talent-name');
   const { buildTalentProfile } = await import('@/domain/talent/talent-profile');
   const { egoFromProfile } = await import('@/domain/collab/collab-snapshot');
@@ -25,11 +24,15 @@ vi.mock('@/db/queries', async () => {
     getTalents: async () => HOLOLIVE_DATASET.talents,
     getBranchMatrix: async () => ({ matrixByYear: null, computedAt: null }),
     getCollabShare: async () => buildCollabShare(HOLOLIVE_DATASET.streams),
-    // As the live path builds it: the sample's last 30 days of collabs.
+    // As the live path builds it: the 30 days up to the sample's newest stream.
     getCollabSuggestions: async () =>
       suggestionMode.list ??
       rankCollabSuggestions(
-        buildCollabActivity(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams, new Date()),
+        buildCollabActivity(
+          HOLOLIVE_DATASET.talents,
+          HOLOLIVE_DATASET.streams,
+          suggestionWindowEnd(latestStreamStart(HOLOLIVE_DATASET.streams), new Date()),
+        ),
       ),
     // As the cached read builds it (`queries.test.ts` compares that to the profile).
     getCollabEgo: async (talentId: string, locale: 'en' | 'ja') => {
@@ -71,25 +74,27 @@ it('with nobody chosen, shows the empty middle, the suggestions and the picker (
   // No whole-roster graph any more.
   expect(html).not.toContain('graph-node-');
   const suggested = [...html.matchAll(/data-testid="collab-entry-suggestion-([^"]+)"/g)];
-  // The sample's last 30 days: Pekora, with four, first.
   expect(suggested.map((match) => match[1])).toHaveLength(8);
-  expect(suggested[0][1]).toBe('pekora');
   // Each one is the picker's own link.
   expect(html).toContain(`href="/ja/talents?view=collab&amp;talent=${suggested[0][1]}"`);
 });
 
-it('shows them in order, with names for the locale', async () => {
+it('shows them in roster order, not by count, with no counts (OOUI_MODEL §6.1)', async () => {
+  // Most collabs first, as `getCollabSuggestions` returns them.
   suggestionMode.list = [
     { talentId: 'marine', recent: 9, total: 10 },
     { talentId: 'pekora', recent: 3, total: 40 },
+    { talentId: 'miko', recent: 2, total: 5 },
   ];
   try {
     const html = await htmlOf({ locale: 'en' });
     const ids = [...html.matchAll(/data-testid="collab-entry-suggestion-([^"]+)"/g)].map(
       (match) => match[1],
     );
-    expect(ids).toEqual(['marine', 'pekora']);
-    expect(html).toContain('Houshou Marine, 9 collabs in the last 30 days.');
+    // Branch, generation, debut, as on the roster: Miko (gen 0), then Pekora and Marine (gen 3).
+    expect(ids).toEqual(['miko', 'pekora', 'marine']);
+    expect(html).toContain('Put Houshou Marine in the middle');
+    expect(html).not.toMatch(/\d+ collabs? in the last 30 days/);
   } finally {
     suggestionMode.list = null;
   }

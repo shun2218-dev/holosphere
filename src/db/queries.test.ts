@@ -60,7 +60,12 @@ import {
   createCollabSnapshotAccumulator,
   finalizeCollabSnapshot,
 } from '@/domain/collab/collab-snapshot';
-import { buildCollabActivity, rankCollabSuggestions } from '@/domain/collab/collab-suggestions';
+import {
+  buildCollabActivity,
+  latestStreamStart,
+  rankCollabSuggestions,
+  suggestionWindowEnd,
+} from '@/domain/collab/collab-suggestions';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
@@ -237,7 +242,9 @@ describe('the collab view reads (#490)', () => {
       serve(snapshots());
       const suggestions = await getCollabSuggestions();
 
-      const live = rankCollabSuggestions(buildCollabActivity(talents, streams, NOW));
+      // The window ends at the newest stream (the 「取り込み済み」 date), not at now.
+      const end = suggestionWindowEnd(latestStreamStart(streams), NOW);
+      const live = rankCollabSuggestions(buildCollabActivity(talents, streams, end));
       expect(live.length).toBeGreaterThan(0);
       expect(roundTrip(suggestions)).toEqual(live);
       expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(readsStreams ? 1 : 0);
@@ -310,10 +317,11 @@ describe('the collab view reads (#490)', () => {
     expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it('builds the suggestions from the whole dataset when the job last counted days ago', async () => {
+  it('keeps the suggestions the job counted days ago: they are as of its newest stream', async () => {
+    // No age cutoff: the window ends at the data the job saw, like the 「取り込み済み」 note.
     serve(jobSnapshots(new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000)));
     await getCollabSuggestions();
-    expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(1);
+    expect(dbMock.streamsFindMany).toHaveBeenCalledTimes(0);
   });
 });
 

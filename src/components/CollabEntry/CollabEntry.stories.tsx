@@ -5,7 +5,7 @@ import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/Colla
 import { TALENTS } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { compareByDebut } from '@/domain/talent/talent-directory';
+import { compareByDebut, groupTalentsByBranch } from '@/domain/talent/talent-directory';
 import { GENERATION_BRANCH } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
@@ -33,46 +33,50 @@ const talentsIn = (locale: Locale): PickerTalent[] =>
     picture: PICTURES.get(talent.id),
   }));
 
-/** These people, most collabs first, as the view builds them from `getCollabSuggestions`. */
-const suggested = (
-  entries: readonly (readonly [id: string, recent: number])[],
-  locale: Locale = 'ja',
-): CollabSuggestedPerson[] =>
-  entries.map(([id, recent]) => {
-    const talent = TALENTS.find((candidate) => candidate.id === id);
-    if (!talent) throw new Error(`No talent ${id}`);
-    return {
-      id,
+/**
+ * These people in roster order (branch, generation, debut, roster file), as the view
+ * puts the ids from `getCollabSuggestions`: never by count (`docs/OOUI_MODEL.md` §6.1).
+ */
+const suggested = (ids: readonly string[], locale: Locale = 'ja'): CollabSuggestedPerson[] => {
+  for (const id of ids) {
+    if (!TALENTS.some((talent) => talent.id === id)) throw new Error(`No talent ${id}`);
+  }
+  return groupTalentsByBranch(
+    TALENTS.filter((talent) => ids.includes(talent.id)),
+    ROSTER_ORDER,
+  ).flatMap((group) =>
+    group.talents.map((talent) => ({
+      id: talent.id,
       name: localizedTalentName(talent, locale),
       color: talent.color,
-      picture: PICTURES.get(id),
-      recent,
-    };
-  });
+      picture: PICTURES.get(talent.id),
+    })),
+  );
+};
 
 /** The eight in the hi-fi (B-1). */
 const EIGHT = [
-  ['miko', 24],
-  ['hoshimachi-suisei', 21],
-  ['fubuki', 19],
-  ['towa', 17],
-  ['noel', 15],
-  ['oozora-subaru', 14],
-  ['omaru-polka', 12],
-  ['watame', 11],
-] as const;
+  'miko',
+  'hoshimachi-suisei',
+  'fubuki',
+  'towa',
+  'noel',
+  'oozora-subaru',
+  'omaru-polka',
+  'watame',
+];
 
 /** The longest names on the roster, in English. */
 const LONG = [
-  ['elizabeth-rose-bloodflame', 30],
-  ['nerissa-ravencroft', 28],
-  ['cecilia-immergreen', 26],
-  ['fuwawa-abyssgard', 22],
-  ['mococo-abyssgard', 22],
-  ['airani-iofifteen', 20],
-  ['takanashi-kiara', 18],
-  ['kaela-kovalskia', 16],
-] as const;
+  'elizabeth-rose-bloodflame',
+  'nerissa-ravencroft',
+  'cecilia-immergreen',
+  'fuwawa-abyssgard',
+  'mococo-abyssgard',
+  'airani-iofifteen',
+  'takanashi-kiara',
+  'kaela-kovalskia',
+];
 
 const PHONES = {
   phone320: { name: 'Phone 320', styles: { width: '320px', height: '720px' } },
@@ -143,8 +147,9 @@ const fitsTheScreen = async () => {
 };
 
 /**
- * Nobody chosen (B-1): the empty middle asking who goes there, the eight with the most
- * collabs in the last 30 days round it with no lines, and the picker beside the map.
+ * Nobody chosen (B-1): the empty middle asking who goes there, eight people who did many
+ * collabs in the last 30 days round it in roster order with no lines and no counts, and
+ * the picker beside the map.
  */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
@@ -161,12 +166,19 @@ export const Populated: Story = {
     // Each puts them in the middle: the picker's own link.
     const miko = canvas.getByTestId('collab-entry-suggestion-miko');
     await expect(miko).toHaveAttribute('href', '/ja/talents?view=collab&talent=miko');
-    await expect(miko).toHaveAccessibleName(
-      'さくらみこ、この30日のコラボ24回。さくらみこを真ん中にする',
+    // No count and no rank: just who they are (OOUI_MODEL §6.1).
+    await expect(miko).toHaveAccessibleName('さくらみこを真ん中にする');
+    // Roster order, not the order of their counts: Suisei (gen 0, debut 2018-03) first.
+    await expect(
+      [...links].map((link) => link.getAttribute('data-testid')?.replace(/^.*-suggestion-/, '')),
+    ).toEqual(suggested(EIGHT).map((person) => person.id));
+    await expect(links[0]).toHaveAttribute(
+      'data-testid',
+      'collab-entry-suggestion-hoshimachi-suisei',
     );
-    // The most collabs straight up, above the middle.
+    // The first in roster order straight up, above the middle, and the rest clockwise.
     const middle = canvas.getByTestId('collab-entry-centre').getBoundingClientRect();
-    const top = miko.getBoundingClientRect();
+    const top = links[0].getBoundingClientRect();
     await expect(top.bottom).toBeLessThan(middle.top);
     await expect(Math.abs(top.x + top.width / 2 - (middle.x + middle.width / 2))).toBeLessThan(2);
     // No lines: nobody is measured against the empty middle.
@@ -193,11 +205,11 @@ export const FewerThanEight: Story = {
 
 /** Just one. */
 export const One: Story = {
-  args: { suggestions: suggested([['miko', 1]]) },
+  args: { suggestions: suggested(['miko']) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-entry-suggestion-miko')).toHaveAccessibleName(
-      'さくらみこ、この30日のコラボ1回。さくらみこを真ん中にする',
+      'さくらみこを真ん中にする',
     );
   },
 };
@@ -236,10 +248,10 @@ export const English: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Who goes in the middle?' })).toBeVisible();
     await expect(canvas.getByTestId('collab-entry-caption')).toHaveTextContent(
-      'Most collabs in the last 30 days',
+      'Lots of collabs in the last 30 days',
     );
     await expect(canvas.getByTestId('collab-entry-suggestion-miko')).toHaveAccessibleName(
-      'Sakura Miko, 24 collabs in the last 30 days. Put Sakura Miko in the middle',
+      'Put Sakura Miko in the middle',
     );
     await namesClear(canvasElement);
   },

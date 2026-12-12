@@ -211,8 +211,8 @@ export interface EntryPlace {
 
 /**
  * Where each of `count` suggested people goes: evenly round {@link ENTRY_RADIUS}, the
- * first straight up and the rest clockwise in order, so the one with the most collabs is
- * at the top. No lines and no distances: being nearer means nothing here.
+ * first straight up and the rest clockwise in the order given (roster order: not a
+ * ranking, `docs/OOUI_MODEL.md` §6.1). No lines and no distances: nobody is nearer.
  */
 export function entryPlaces(count: number): EntryPlace[] {
   return Array.from({ length: Math.max(0, count) }, (_, index) => {
