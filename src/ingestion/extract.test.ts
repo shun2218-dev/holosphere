@@ -9,6 +9,8 @@ import {
   buildExtractionPrompt,
   DEFAULT_GEMINI_MODEL,
   extractStreamMetadata,
+  GeminiCallBudget,
+  GeminiCallBudgetExceededError,
   parseExtractedMetadata,
   resolveGeminiModel,
 } from './extract';
@@ -649,6 +651,88 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
       expect(error).toBe(terminated);
       expect(isExtractionContentFailure(error)).toBe(false);
       expect(fetchMock).toHaveBeenCalledTimes(9);
+    });
+  });
+
+  describe('with a request budget (#356)', () => {
+    it('counts each rung of the block ladder and stops at the limit', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(blocked);
+      vi.stubGlobal('fetch', fetchMock);
+      const budget = new GeminiCallBudget(3);
+
+      const error = await extractStreamMetadata(video, 'pekora', roster, {
+        ...opts,
+        budget,
+      }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(GeminiCallBudgetExceededError);
+      expect(isExtractionContentFailure(error)).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(budget.used).toBe(3);
+    });
+
+    it('counts HTTP retries, and does not retry once the limit is reached', async () => {
+      const fetchMock = vi.fn(async () => new Response('busy', { status: 503 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.useFakeTimers();
+      try {
+        const budget = new GeminiCallBudget(2);
+        const result = extractStreamMetadata(video, 'pekora', roster, { ...opts, budget }).catch(
+          (e) => e,
+        );
+        await vi.runAllTimersAsync();
+
+        expect(await result).toBeInstanceOf(GeminiCallBudgetExceededError);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        // Two failed tries, then the spent budget ends it with no further wait.
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(budget.used).toBe(2);
+      } finally {
+        vi.useRealTimers();
+        warn.mockRestore();
+      }
+    });
+
+    it('is shared, so parallel extractions together never pass the limit', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(blocked);
+      vi.stubGlobal('fetch', fetchMock);
+      const budget = new GeminiCallBudget(5);
+
+      const results = await Promise.all(
+        [1, 2, 3].map(() =>
+          extractStreamMetadata(video, 'pekora', roster, { ...opts, budget }).catch((e) => e),
+        ),
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(budget.used).toBe(5);
+      expect(results.every((e) => e instanceof GeminiCallBudgetExceededError)).toBe(true);
+    });
+
+    it('leaves a call within the limit alone', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(valid));
+      const budget = new GeminiCallBudget(1);
+
+      await expect(
+        extractStreamMetadata(video, 'pekora', roster, { ...opts, budget }),
+      ).resolves.toEqual({ participantIds: ['x'], tags: ['other'] });
+      expect(budget.used).toBe(1);
+    });
+
+    it('sends nothing with a limit of 0, and rejects a limit that is not a whole number', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(
+        extractStreamMetadata(video, 'pekora', roster, {
+          ...opts,
+          budget: new GeminiCallBudget(0),
+        }),
+      ).rejects.toBeInstanceOf(GeminiCallBudgetExceededError);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(() => new GeminiCallBudget(-1)).toThrow(RangeError);
+      expect(() => new GeminiCallBudget(1.5)).toThrow(RangeError);
     });
   });
 
