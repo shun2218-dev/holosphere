@@ -26,8 +26,9 @@
  *      the desktop growth charts draw (and the day-bucketing means there is no equal-timestamp bucket
  *      hazard to cluster around). It also gets the same corrections as the talent growth (#411,
  *      #393): each version's publish time, so a video read for the first time partway through adds
- *      no jump while a new one still counts from zero; and the days the sweep ran, so a window
- *      starts and ends on a measured day rather than on the song's last change.
+ *      no jump while a new one still counts from zero; and the days the sweep ran up to its latest
+ *      measurement, so every window ends on the board's "today" (not on the song's last change or
+ *      last reading) and starts on a measured day.
  *
  * **Truthful data (the load-bearing rule).** A hidden/absent view count is `null`, never `0`. A song
  * whose videos all hide their view count has `totalViews: null` (unknown), never a fabricated `0`; a
@@ -292,8 +293,13 @@ export interface MusicRankingsInput {
    * `sweepDays`): each one from a song's first reading on is a reading of every version.
    */
   sweepDays?: readonly string[];
-  /** When each video was last measured (`video_stats.fetched_at`, ISO-8601), by id (#411). */
-  measuredAtByVideo?: ReadonlyMap<string, string>;
+  /**
+   * When the sweep last measured the music slice (`max(video_stats.fetched_at)`, ISO-8601): the
+   * boards' "today" (#411). Every song's windows end on the last sweep day up to it, whether or not
+   * its own videos were read then, so a song the sweep stopped reading (made private, removed)
+   * gains 0 in this week's window instead of showing the gain of the weeks it was last read.
+   */
+  measuredAt?: string | null;
 }
 
 export interface MusicRankingsOptions {
@@ -310,13 +316,7 @@ export const DEFAULT_NEW_ARRIVAL_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
 
 /** What every song's window growth reads besides its own samples. */
-type GrowthContext = Pick<MusicRankingsInput, 'samplesByVideo' | 'sweepDays' | 'measuredAtByVideo'>;
-
-/** The later of two ISO times; an unparseable one loses. */
-function laterIso(a: string | null, b: string): string | null {
-  if (!Number.isFinite(Date.parse(b))) return a;
-  return a === null || Date.parse(b) > Date.parse(a) ? b : a;
-}
+type GrowthContext = Pick<MusicRankingsInput, 'samplesByVideo' | 'sweepDays' | 'measuredAt'>;
 
 /** The window growth of one song's aggregate view series (carry-forward endpoints via growth.ts). */
 function windowGrowth(
@@ -324,17 +324,14 @@ function windowGrowth(
   context: GrowthContext,
   windowDays: number,
 ): MusicRankingEntry | null {
-  const { samplesByVideo, sweepDays, measuredAtByVideo } = context;
+  const { samplesByVideo, sweepDays, measuredAt } = context;
   const samples: GrowthSample[] = [];
   const publishedAt = new Map<string, string>();
-  let measuredAt: string | null = null;
   for (const ref of song.videos) {
     const videoSamples = samplesByVideo.get(ref.videoId);
     if (!videoSamples) continue;
     samples.push(...videoSamples);
     publishedAt.set(ref.videoId, ref.startedAt);
-    const measured = measuredAtByVideo?.get(ref.videoId);
-    if (measured !== undefined) measuredAt = laterIso(measuredAt, measured);
   }
   if (samples.length === 0) return null;
 
@@ -343,6 +340,8 @@ function windowGrowth(
   // or a null/≤0 gain, which we drop — no fabricated momentum. With the publish times (#411), a
   // version read for the first time inside the window (ingested late, or its earlier rows outside
   // the job's scan) adds nothing, while one published inside it still counts every view it has.
+  // With the sweep days and the board-wide `measuredAt`, every song's series runs to the same last
+  // sweep day, and a version not read inside the window carries its count, so it adds 0.
   const series = buildGrowthSeries(samples, {
     windowDays,
     publishedAt,

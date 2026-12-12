@@ -391,7 +391,7 @@ describe('buildMusicRankings — videos first read late (#411, #364)', () => {
   function rank(
     versions: Record<string, string>,
     samples: GrowthSample[],
-    extra: { sweepDays?: string[]; measuredAtByVideo?: Map<string, string> } = {},
+    extra: { sweepDays?: string[]; measuredAt?: string } = {},
   ) {
     const samplesByVideo = new Map<string, GrowthSample[]>();
     for (const s of samples) {
@@ -515,19 +515,66 @@ describe('buildMusicRankings — videos first read late (#411, #364)', () => {
     expect(rising30d[0].viewsGained).toBe(500);
   });
 
-  it('ends the windows on the day the song was last measured', () => {
+  it('ends the windows on the day the sweep last measured the music slice', () => {
     const samples = [
       at('a', '2026-11-24T03:00:00Z', 1_000),
       at('a', '2026-11-25T03:00:00Z', 1_050),
       at('a', '2026-12-01T03:00:00Z', 1_200),
     ];
+    // A sweep day after the last measurement (a sweep still running) is not the board's today.
     const sweepDays = daysBetween('2026-11-20', '2026-12-02');
-    // The sweep ran on 12/2 but has not read this song yet: its window still ends on 12/1.
-    const measuredAtByVideo = new Map([['a', '2026-12-01T05:00:00Z']]);
-    expect(
-      rank({ a: OLD }, samples, { sweepDays, measuredAtByVideo }).rising7d[0].viewsGained,
-    ).toBe(200);
+    const measuredAt = '2026-12-01T05:00:00Z';
+    expect(rank({ a: OLD }, samples, { sweepDays, measuredAt }).rising7d[0]).toMatchObject({
+      viewsGained: 200,
+      spanDays: 7,
+    });
     // Without it, the window runs to 12/2 and starts on 11/25.
     expect(rank({ a: OLD }, samples, { sweepDays }).rising7d[0].viewsGained).toBe(150);
+  });
+
+  it('does not put a song the sweep stopped reading in October on the December boards', () => {
+    // Its only version debuted in October, then went private: no reading after 10/5.
+    const samples = [
+      at('gone', '2026-10-01T03:00:00Z', 1_000),
+      at('gone', '2026-10-05T03:00:00Z', 50_000),
+    ];
+    const { rising7d, rising30d } = rank({ gone: '2026-09-30T12:00:00Z' }, samples, {
+      sweepDays: daysBetween('2026-10-01', '2026-12-01'),
+      measuredAt: '2026-12-01T05:00:00Z',
+    });
+    expect(rising7d).toEqual([]);
+    expect(rising30d).toEqual([]);
+  });
+
+  it('counts a version not read inside the window as 0, next to one that grew', () => {
+    const samples = [
+      ...A,
+      at('gone', '2026-10-01T03:00:00Z', 1_000),
+      at('gone', '2026-10-05T03:00:00Z', 50_000),
+    ];
+    const { rising7d, rising30d } = rank({ a: OLD, gone: '2026-09-30T12:00:00Z' }, samples, {
+      sweepDays: daysBetween('2026-10-01', '2026-12-01'),
+      measuredAt: '2026-12-01T05:00:00Z',
+    });
+    expect(rising7d[0]).toMatchObject({ viewsGained: 10_000, spanDays: 7 });
+    expect(rising30d[0]).toMatchObject({ viewsGained: 10_000, spanDays: 30 });
+  });
+
+  it('keeps the reading that opens the window, however many readings follow it', () => {
+    // Four readings a day for 35 days (140 rows): the 30-day window opens on 11/1's last count.
+    const samples: GrowthSample[] = [at('a', '2026-09-01T03:00:00Z', 0)];
+    let views = 100_000;
+    for (const day of daysBetween('2026-10-28', '2026-12-01')) {
+      for (const hour of ['00', '06', '12', '18']) {
+        views += 10;
+        samples.push(at('a', `${day}T${hour}:00:00Z`, views));
+      }
+    }
+    const { rising30d } = rank({ a: OLD }, samples, {
+      sweepDays: daysBetween('2026-10-28', '2026-12-01'),
+      measuredAt: '2026-12-01T18:30:00Z',
+    });
+    // 30 days × 4 readings × 10 views, not counted from the 9/1 row.
+    expect(rising30d[0]).toMatchObject({ viewsGained: 1_200, spanDays: 30 });
   });
 });

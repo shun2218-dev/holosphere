@@ -326,9 +326,13 @@ also gives `buildGrowthSeries` three more inputs:
   measured but who has fewer than two points still gets a row, with this date and no gain.
 
 The music rising boards (`music_rankings`, 7 and 30 days) pass the same three inputs
-(#411): each version's publish time (`streams.started_at`), the same sweep days, and the
-latest `video_stats.fetched_at` of the song's versions. Their history read also gets each
-music video's last row from before its 35-day scan, so a video whose count did not change
+(#411): each version's publish time (`streams.started_at`), the same sweep days, and one
+board-wide `measuredAt` (the latest `video_stats.fetched_at` over the music slice). So every
+song's windows end on the same last sweep day, the board's "today": a song the sweep stopped
+reading gains 0 there rather than showing the weeks it was last read. Their history read
+keeps every row of the 35-day scan (no per-video cap, which could drop the reading that
+opens a window), plus each music video's last row with a view count from the 90 days before
+it (a `LATERAL … LIMIT 1` range scan of the PK index), so a video whose count did not change
 for a while starts from a real total. Before #411, a version first seen inside the scan
 added its whole count to the song's gain on that day.
 

@@ -16,9 +16,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **Music rising boards no longer count a video's old views as growth** (#411, #364). A
   version first seen partway through the 7- or 30-day series (ingested late, or its earlier
   rows outside the job's 35-day scan) added its whole view count to the song's gain. The
-  boards now use the talent growth's rules (#393): publish times, the days the sweep ran and
-  when each video was last measured, plus each video's last row from before the scan. A
-  version published inside the window still counts every view it has.
+  boards now use the talent growth's rules (#393): publish times and the days the sweep ran.
+  Every song's windows end on the sweep's latest day, so a song no longer read shows no
+  gain instead of an old one. The history read keeps every row of its 35 days (no per-video
+  cap) and each video's last row from the 90 days before. A version published inside the
+  window still counts every view it has.
 
 ### Removed
 

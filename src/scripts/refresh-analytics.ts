@@ -242,12 +242,12 @@ const MUSIC_RANKINGS_KEY = 'music_rankings';
  */
 const MUSIC_HISTORY_ACTIVE_DAYS = 35;
 /**
- * Most-recent history rows fetched per music video for the rising boards. Generous relative to the
- * twice-daily cadence over {@link MUSIC_HISTORY_ACTIVE_DAYS} (delta-on-change keeps real counts far
- * lower), and `buildGrowthSeries` dedupes to one reading per UTC day regardless. Capped per video so
- * one prolific song can't blow up memory, mirroring the windowed boards' per-video `row_number` cap.
+ * How far before {@link MUSIC_HISTORY_ACTIVE_DAYS} the rising boards look for each music video's
+ * starting row (#411). Bounds that lookup to a range of the `(video_id, captured_at)` PK index; a
+ * video with no row in it is treated like one first read inside the scan (its count is carried
+ * back, so it adds nothing). 90 days covers the 2026-10-25 → 11-29 sweep outage with room to spare.
  */
-const MUSIC_HISTORY_ROWS_PER_VIDEO = 150;
+const MUSIC_HISTORY_BASE_DAYS = 90;
 /** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
 const MUSIC_SONGS_INSERT_CHUNK = 500;
 /** Rows per INSERT chunk when rebuilding `music_video_gains` (4 columns each). */
@@ -838,19 +838,21 @@ type RawMusicHistoryRow = {
 };
 
 /**
- * Fetch the music slice's last {@link MUSIC_HISTORY_ROWS_PER_VIDEO} history rows per video within
- * {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per video into {@link GrowthSample} lists for the rising
- * boards ({@link buildMusicRankings} → `buildGrowthSeries`). Same bounded shape as the other windowed
- * boards — a per-video `row_number` cap on the `(video_id, captured_at)` PK index — but scoped to the
- * music slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
+ * Fetch every history row of the music slice within {@link MUSIC_HISTORY_ACTIVE_DAYS}, grouped per
+ * video into {@link GrowthSample} lists for the rising boards ({@link buildMusicRankings} →
+ * `buildGrowthSeries`). No per-video row cap (#411): a cap could drop the reading that opens a
+ * window, and the series would then carry an older row over it and count too much. The days bound
+ * it instead: a row is written only when a count changed, at most once per sweep, so at two sweeps a
+ * day a video has at most ~70 rows here. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
  * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
  * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
  *
- * Each video also gets its last row with a view count from before those days (#411, as the talent
- * growth's #393 read), so a video whose count did not change for a while still starts from a real total: without
- * it, a video first seen inside the scan would add its whole count to the song on that day. One
- * `LATERAL … LIMIT 1` per music video, a backward scan of the PK index, so the extra cost is at
- * most one row per video.
+ * Each video also gets its last row with a view count from the {@link MUSIC_HISTORY_BASE_DAYS} days
+ * before those (#411, as the talent growth's #393 read), so a video whose count did not change for a
+ * while still starts from a real total. One `LATERAL … LIMIT 1` per music video: a backward range
+ * scan of the `(video_id, captured_at)` PK index between the two bounds, which stops at the first
+ * row with a view count — normally the first row it reads (a hidden view count is rare). At most it
+ * reads that video's rows of those 90 days (~180 at two sweeps a day), and it returns one row.
  */
 async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
@@ -860,10 +862,8 @@ async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample
     bound AS (
       SELECT now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day') AS since
     ),
-    ranked AS (
-      SELECT
-        h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-        row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
+    recent AS (
+      SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
       FROM video_stats_history h
       JOIN music m ON m.id = h.video_id
       CROSS JOIN bound b
@@ -876,15 +876,16 @@ async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample
       CROSS JOIN LATERAL (
         SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
         FROM video_stats_history h
-        WHERE h.video_id = m.id AND h.captured_at < b.since AND h.view_count IS NOT NULL
+        WHERE h.video_id = m.id
+          AND h.captured_at < b.since
+          AND h.captured_at >= b.since - (${MUSIC_HISTORY_BASE_DAYS}::int * interval '1 day')
+          AND h.view_count IS NOT NULL
         ORDER BY h.captured_at DESC
         LIMIT 1
       ) p
     )
     SELECT video_id, captured_at, view_count, like_count, comment_count FROM (
-      SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
-      FROM ranked r
-      WHERE r.rn <= ${MUSIC_HISTORY_ROWS_PER_VIDEO}
+      SELECT video_id, captured_at, view_count, like_count, comment_count FROM recent
       UNION ALL
       SELECT video_id, captured_at, view_count, like_count, comment_count FROM base
     ) rows
@@ -1408,10 +1409,13 @@ async function main(): Promise<void> {
       fetchMusicObservationStart(db),
     ]);
     // The same corrections as the talent growth (#411): each version's publish time (on the
-    // song's refs), the days the sweep ran and when each video was last measured.
-    const musicMeasuredAt = new Map<string, string>();
+    // song's refs) and the days the sweep ran, up to when it last measured the music slice — the
+    // boards' "today", the same for every song.
+    let musicMeasuredAt: string | null = null;
     for (const video of musicVideos) {
-      if (video.fetchedAt) musicMeasuredAt.set(video.videoId, video.fetchedAt);
+      if (video.fetchedAt && (musicMeasuredAt === null || video.fetchedAt > musicMeasuredAt)) {
+        musicMeasuredAt = video.fetchedAt;
+      }
     }
     const musicRankings = buildMusicRankings({
       songs,
@@ -1419,7 +1423,7 @@ async function main(): Promise<void> {
       observationStart: musicObservationStart,
       nowIso: new Date().toISOString(),
       sweepDays,
-      measuredAtByVideo: musicMeasuredAt,
+      measuredAt: musicMeasuredAt,
     });
     counts.musicRising7d = musicRankings.rising7d.length;
     counts.musicRising30d = musicRankings.rising30d.length;
