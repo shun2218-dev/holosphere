@@ -72,12 +72,14 @@ for p in ${INCLUDE:-}; do
     raw=$p
     p=$(printf '/%s/' "$p" | sed -e 's#//*#/#g' -e :a -e 's#/\./#/#' -e ta)
     p=${p#/}; p=${p%/}
-    case "/$p/" in
+    # macOS compares names without case, so .ENV.local is .env.local there
+    lower=$(printf '%s' "$p" | tr '[:upper:]' '[:lower:]')
+    case "/$lower/" in
     //|*/../*|*/.env*|*/.git/*) echo "INCLUDE refused: $raw" >&2; exit 2 ;;
     esac
     # a folder or link may still carry a secret in
     if [ -n "$(link_in "$repo" "$p")" ] || [ ! -e "$repo/$p" ] ||
-        [ -n "$(find "$repo/$p" \( -name '.env*' -o -type l \) -print -quit)" ]; then
+        [ -n "$(find "$repo/$p" \( -iname '.env*' -o -iname .git -o -type l \) -print -quit)" ]; then
         echo "INCLUDE refused (missing, .env file or symlink): $p" >&2; exit 2
     fi
     # REV may have a link where the live tree has a folder; copying through it
@@ -170,6 +172,16 @@ $(cat "$prompt_file")"
 # Compare with the clone as the tool found it, so the patch and the read-only
 # check cover only what the tool changed, not what DIRTY or INCLUDE put there
 before=$(snapshot HEAD)
+# The ignored files DIRTY or INCLUDE put there. The snapshots cannot show one
+# the tool renamed or deleted, so write mode stops if one is gone afterwards.
+kept=()
+if [ "$mode" = write ]; then
+    while IFS= read -r -d '' f; do
+        if git -C "$work/repo" check-ignore -q -- "$f"; then kept+=("$f"); fi
+    done < <(cd "$work/repo" && for f in ${forced[@]+"${forced[@]}"}; do
+        if [ -e "$f" ]; then find "$f" -type f -print0; fi
+    done)
+fi
 state_before=$(git_state)
 
 cd "$work/repo"
@@ -228,6 +240,12 @@ if [ "$mode" = read ]; then
     fi
 fi
 if [ "$mode" = write ]; then
+    for f in ${kept[@]+"${kept[@]}"}; do
+        if [ ! -e "$work/repo/$f" ]; then
+            echo "warning: $tool removed or renamed the ignored file $f; no patch written, because applying it would delete your copy without adding the new one. Answer: $out" >&2
+            exit 4
+        fi
+    done
     git diff --binary "$before" "$after" >"$out.patch"
     echo "patch:  $out.patch ($(grep -c '^+[^+]' "$out.patch" || true) added lines)"
 fi
