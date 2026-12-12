@@ -65,10 +65,7 @@ test.describe('Feedback while a page loads', () => {
 
     // The tabs stay bright while the page under them dims.
     await expect(page.locator('main > [data-nav-keep]')).toHaveCSS('opacity', '1');
-    await expect(page.locator('main > :not([data-nav-keep])').first()).toHaveCSS(
-      'opacity',
-      '0.55',
-    );
+    await expect(page.locator('main > :not([data-nav-keep])').first()).toHaveCSS('opacity', '0.55');
 
     // The view arrives: everything goes.
     await expect(page).toHaveURL(/\/ja\/talents\?view=collab$/);
