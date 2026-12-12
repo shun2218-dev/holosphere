@@ -2100,7 +2100,8 @@ self-healing data ingestion pipeline.
 - Local dev environment via Docker Compose (Postgres + self-hosted n8n);
   `ENV_FILE` switching for local-vs-production CLI runs.
 
-[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.27.0...HEAD
+[Unreleased]: https://github.com/shun2218-dev/holosphere/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/shun2218-dev/holosphere/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/shun2218-dev/holosphere/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.26.0
 [1.25.0]: https://github.com/shun2218-dev/holosphere/releases/tag/v1.25.0
