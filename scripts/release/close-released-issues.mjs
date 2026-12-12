@@ -7,8 +7,9 @@
  * The default branch is `main`, so a PR merged into `develop` with "Closes #n" does not
  * close #n. This script runs when a GitHub Release is published (see
  * .github/workflows/close-released-issues.yml): it collects the PRs merged between the
- * previous tag and this one, reads the closing keywords in each PR's title and body, and
- * closes the issues that are still open, with a comment linking the PR and the release.
+ * previous published release and this one, reads the closing keywords in each PR's title
+ * and body, and closes the issues that are still open, with a comment linking the PR and
+ * the release.
  *
  * Usage
  * -----
@@ -18,7 +19,12 @@
  * --repo, then GITHUB_REPOSITORY, then `gh repo view`.
  *
  * Only merge commits ("Merge pull request #N from …") count, because this repository
- * merges PRs with merge commits. A squash-merged PR would be missed.
+ * merges PRs with merge commits. A squash-merged PR would be missed. A PR is trusted only
+ * when GitHub says it is merged by that very commit, so a hand-written merge subject
+ * cannot close anything.
+ *
+ * One issue or PR that cannot be read is logged and skipped; the run goes on, and exits
+ * non-zero at the end only when an unexpected API error happened.
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -37,25 +43,6 @@ export function parseTag(tag) {
 }
 
 /**
- * The highest `vX.Y.Z` tag below `tag`, by version order (not by date).
- * @param {string[]} tags
- * @param {string} tag
- * @returns {string | null}
- */
-export function previousTag(tags, tag) {
-  const current = parseTag(tag);
-  if (!current) return null;
-  /** @type {{ tag: string, version: [number, number, number] }[]} */
-  const lower = [];
-  for (const candidate of tags) {
-    const version = parseTag(candidate);
-    if (version && compareVersions(version, current) < 0) lower.push({ tag: candidate, version });
-  }
-  lower.sort((a, b) => compareVersions(b.version, a.version));
-  return lower[0]?.tag ?? null;
-}
-
-/**
  * @param {[number, number, number]} a
  * @param {[number, number, number]} b
  */
@@ -65,18 +52,107 @@ function compareVersions(a, b) {
 }
 
 /**
- * PR numbers from merge-commit subjects ("Merge pull request #N from owner/branch").
- * Other merges (e.g. "Merge remote-tracking branch …") are ignored. Duplicates are dropped.
- * @param {string[]} subjects
- * @returns {number[]}
+ * @typedef {{ tag_name: string, draft: boolean, prerelease: boolean }} Release
  */
-export function mergedPrNumbers(subjects) {
-  const numbers = new Set();
-  for (const subject of subjects) {
-    const match = /^Merge pull request #(\d+) from /.exec(subject);
-    if (match) numbers.add(Number(match[1]));
+
+/**
+ * The previous published release before `tag`, by version order (not by date). Drafts never
+ * count; prereleases count only when the current release is a prerelease too. A tag that
+ * is not `vX.Y.Z` is ignored.
+ * @param {Release[]} releases
+ * @param {string} tag
+ * @returns {string | null}
+ */
+export function previousRelease(releases, tag) {
+  const current = parseTag(tag);
+  if (!current) return null;
+  const currentIsPrerelease = releases.some((r) => r.tag_name === tag && r.prerelease);
+  /** @type {{ tag: string, version: [number, number, number] }[]} */
+  const lower = [];
+  for (const release of releases) {
+    if (release.draft) continue;
+    if (release.prerelease && !currentIsPrerelease) continue;
+    const version = parseTag(release.tag_name);
+    if (version && compareVersions(version, current) < 0) {
+      lower.push({ tag: release.tag_name, version });
+    }
   }
-  return [...numbers];
+  lower.sort((a, b) => compareVersions(b.version, a.version));
+  return lower[0]?.tag ?? null;
+}
+
+/**
+ * @typedef {{ number: number, sha: string, parents: string[] }} MergeCommit
+ */
+
+/**
+ * PR merge commits from `git log --merges --format='%H %P%x09%s'` lines
+ * ("<sha> <parent> <parent>\tMerge pull request #N from owner/branch"). Other merges
+ * (e.g. "Merge remote-tracking branch …") are ignored. A PR seen twice keeps its first
+ * (newest) commit.
+ * @param {string[]} lines
+ * @returns {MergeCommit[]}
+ */
+export function mergeCommits(lines) {
+  /** @type {Map<number, MergeCommit>} */
+  const byPr = new Map();
+  for (const line of lines) {
+    const tab = line.indexOf('\t');
+    if (tab < 0) continue;
+    const [sha, ...parents] = line.slice(0, tab).trim().split(/\s+/);
+    const match = /^Merge pull request #(\d+) from /.exec(line.slice(tab + 1));
+    if (!match || !sha) continue;
+    const number = Number(match[1]);
+    if (!byPr.has(number)) byPr.set(number, { number, sha, parents });
+  }
+  return [...byPr.values()];
+}
+
+/**
+ * Whether GitHub's PR record matches the merge commit we found: the PR is merged, and
+ * either GitHub's merge commit is this commit, or the PR's head is this commit's second
+ * parent (the branch that was merged in).
+ * @param {{ merged?: boolean, merge_commit_sha?: string | null, head?: { sha?: string } }} pr
+ * @param {MergeCommit} commit
+ * @returns {{ ok: true } | { ok: false, reason: string }}
+ */
+export function verifyMergedPr(pr, commit) {
+  if (pr.merged !== true) return { ok: false, reason: 'not merged on GitHub' };
+  if (pr.merge_commit_sha && pr.merge_commit_sha === commit.sha) return { ok: true };
+  if (pr.head?.sha && commit.parents[1] === pr.head.sha) return { ok: true };
+  return {
+    ok: false,
+    reason: `merged by ${pr.merge_commit_sha ?? 'unknown'}, not ${commit.sha}`,
+  };
+}
+
+/**
+ * Remove the parts of a Markdown text that only show or quote a reference: fenced code
+ * blocks, inline code spans, quoted lines and HTML comments. "Use `Closes #123`" in a PR
+ * body then closes nothing.
+ * @param {string} text
+ */
+export function stripNonProse(text) {
+  const lines = [];
+  /** @type {string | null} */
+  let fence = null;
+  for (const line of text.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
+      continue;
+    }
+    if (marker) {
+      fence = marker[1];
+      continue;
+    }
+    if (/^\s*>/.test(line)) continue;
+    lines.push(line);
+  }
+  return lines
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/(`+)[\s\S]*?\1/g, ' ');
 }
 
 // A GitHub closing keyword, then `#n` or `owner/repo#n`. The lookbehind keeps it from
@@ -86,15 +162,15 @@ const CLOSING_PATTERN =
 
 /**
  * Issue numbers that `text` closes in `repo` ("owner/name"), using GitHub's closing
- * keywords. References to another repository, and mentions without a keyword
- * ("Part of #1", "Refs #2", "#3"), are not closed. Sorted, without duplicates.
+ * keywords. References to another repository, mentions without a keyword ("Part of #1",
+ * "Refs #2", "#3"), and anything in code or a quote are not closed. Sorted, no duplicates.
  * @param {string} text
  * @param {string} repo
  * @returns {number[]}
  */
 export function closingIssueNumbers(text, repo) {
   const numbers = new Set();
-  for (const match of text.matchAll(CLOSING_PATTERN)) {
+  for (const match of stripNonProse(text).matchAll(CLOSING_PATTERN)) {
     const [, otherRepo, number] = match;
     if (otherRepo && otherRepo.toLowerCase() !== repo.toLowerCase()) continue;
     numbers.add(Number(number));
@@ -103,7 +179,8 @@ export function closingIssueNumbers(text, repo) {
 }
 
 /**
- * Map each issue to the PRs that close it.
+ * Map each issue to the PRs that close it. Title and body are read separately, so a
+ * keyword at the end of the title never pairs with a number at the start of the body.
  * @param {{ number: number, title: string, body: string | null }[]} prs
  * @param {string} repo
  * @returns {Map<number, number[]>}
@@ -112,7 +189,11 @@ export function issuesToClose(prs, repo) {
   /** @type {Map<number, number[]>} */
   const byIssue = new Map();
   for (const pr of prs) {
-    for (const issue of closingIssueNumbers(`${pr.title}\n${pr.body ?? ''}`, repo)) {
+    const issues = new Set([
+      ...closingIssueNumbers(pr.title, repo),
+      ...closingIssueNumbers(pr.body ?? '', repo),
+    ]);
+    for (const issue of [...issues].sort((a, b) => a - b)) {
       if (issue === pr.number) continue;
       const list = byIssue.get(issue) ?? [];
       if (!list.includes(pr.number)) list.push(pr.number);
@@ -139,6 +220,108 @@ export function releaseUrl(repo, tag) {
 export function closeComment(tag, prs, url) {
   const refs = prs.map((n) => `#${n}`).join(', ');
   return `${tag} でリリースされたので閉じます（${refs}）。\n${url}`;
+}
+
+/** An error from the GitHub API, with the HTTP status when `gh` reported one. */
+export class ApiError extends Error {
+  /** @param {string} message @param {number | null} status */
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/**
+ * A missing (404) or deleted (410) number is expected — someone typed a wrong number —
+ * so it is skipped quietly. Anything else is unexpected and fails the run at the end.
+ * @param {unknown} error
+ */
+export function isMissing(error) {
+  return error instanceof ApiError && (error.status === 404 || error.status === 410);
+}
+
+/**
+ * @typedef {{
+ *   merged?: boolean,
+ *   merge_commit_sha?: string | null,
+ *   head?: { sha?: string },
+ *   title?: string,
+ *   body?: string | null,
+ * }} PullRecord
+ * @typedef {{ title?: string, state?: string, pull_request?: unknown }} IssueRecord
+ * @typedef {{
+ *   getPr: (number: number) => PullRecord,
+ *   getIssue: (number: number) => IssueRecord,
+ *   closeIssue: (number: number, comment: string) => void,
+ *   log: (line: string) => void,
+ * }} Deps
+ */
+
+/**
+ * The whole run, with GitHub behind `deps` so it can be tested. Never throws for one PR or
+ * issue: each failure is logged and skipped.
+ * @param {{ repo: string, tag: string, commits: MergeCommit[], dryRun: boolean }} input
+ * @param {Deps} deps
+ * @returns {{ closed: number[], wouldClose: number[], unexpectedErrors: number }}
+ */
+export function closeReleasedIssues({ repo, tag, commits, dryRun }, deps) {
+  let unexpectedErrors = 0;
+  /** @param {string} what @param {unknown} error */
+  const failed = (what, error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (isMissing(error)) {
+      deps.log(`skip ${what}: not found`);
+    } else {
+      deps.log(`error ${what}: ${message}`);
+      unexpectedErrors++;
+    }
+  };
+
+  /** @type {{ number: number, title: string, body: string | null }[]} */
+  const prs = [];
+  for (const commit of commits) {
+    let pr;
+    try {
+      pr = deps.getPr(commit.number);
+    } catch (error) {
+      failed(`PR #${commit.number}`, error);
+      continue;
+    }
+    const verdict = verifyMergedPr(pr, commit);
+    if (!verdict.ok) {
+      deps.log(`skip PR #${commit.number}: ${verdict.reason}`);
+      continue;
+    }
+    prs.push({ number: commit.number, title: pr.title ?? '', body: pr.body ?? null });
+  }
+
+  const url = releaseUrl(repo, tag);
+  /** @type {number[]} */
+  const closed = [];
+  /** @type {number[]} */
+  const wouldClose = [];
+  for (const [number, closers] of issuesToClose(prs, repo)) {
+    const by = closers.map((n) => `#${n}`).join(', ');
+    try {
+      const issue = deps.getIssue(number);
+      const label = `#${number} (${issue.title ?? ''}) ← ${by}`;
+      if (issue.pull_request) {
+        deps.log(`skip ${label}: is a pull request`);
+      } else if (issue.state !== 'open') {
+        deps.log(`skip ${label}: already ${issue.state}`);
+      } else if (dryRun) {
+        deps.log(`would close ${label}`);
+        wouldClose.push(number);
+      } else {
+        deps.closeIssue(number, closeComment(tag, closers, url));
+        deps.log(`closed ${label}`);
+        closed.push(number);
+      }
+    } catch (error) {
+      failed(`#${number} ← ${by}`, error);
+    }
+  }
+  return { closed, wouldClose, unexpectedErrors };
 }
 
 /**
@@ -173,12 +356,35 @@ export function parseArgs(argv) {
 
 /** @param {string} command @param {string[]} args */
 function run(command, args) {
-  return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    const stderr = String(/** @type {{ stderr?: unknown }} */ (error).stderr ?? '').trim();
+    const status = /\(HTTP (\d{3})\)/.exec(stderr);
+    throw new ApiError(
+      `${command} ${args[0]} failed: ${stderr || String(error)}`,
+      status ? Number(status[1]) : null,
+    );
+  }
 }
 
 /** @param {string} endpoint */
 function ghApi(endpoint) {
   return JSON.parse(run('gh', ['api', endpoint]));
+}
+
+/** @param {string} repo @returns {Release[]} */
+function listReleases(repo) {
+  return run('gh', [
+    'api',
+    '--paginate',
+    `repos/${repo}/releases?per_page=100`,
+    '--jq',
+    '.[] | {tag_name, draft, prerelease}',
+  ])
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
 }
 
 function main() {
@@ -190,55 +396,41 @@ function main() {
 
   const tags = run('git', ['tag', '--list', 'v*']).split('\n').filter(Boolean);
   if (!tags.includes(args.tag)) throw new Error(`tag ${args.tag} not found (fetch the tags?)`);
-  const previous = args.previous ?? previousTag(tags, args.tag);
-  if (!previous) throw new Error(`no tag before ${args.tag}; pass --previous`);
+  const previous = args.previous ?? previousRelease(listReleases(repo), args.tag);
+  if (!previous) throw new Error(`no published release before ${args.tag}; pass --previous`);
   if (!tags.includes(previous)) throw new Error(`tag ${previous} not found`);
 
-  const subjects = run('git', ['log', '--merges', '--format=%s', `${previous}..${args.tag}`])
-    .split('\n')
-    .filter(Boolean);
-  const prNumbers = mergedPrNumbers(subjects);
-  console.log(`${repo} ${previous}..${args.tag}: ${prNumbers.length} merged PR(s)`);
+  const commits = mergeCommits(
+    run('git', ['log', '--merges', '--format=%H %P%x09%s', `${previous}..${args.tag}`]).split('\n'),
+  );
+  console.log(`${repo} ${previous}..${args.tag}: ${commits.length} merged PR(s)`);
 
-  const prs = prNumbers.map((number) => {
-    const pr = ghApi(`repos/${repo}/pulls/${number}`);
-    return { number, title: pr.title ?? '', body: pr.body ?? null };
-  });
-  const targets = issuesToClose(prs, repo);
-  const url = releaseUrl(repo, args.tag);
-
-  let closed = 0;
-  for (const [number, closers] of targets) {
-    const issue = ghApi(`repos/${repo}/issues/${number}`);
-    const label = `#${number} (${issue.title}) ← ${closers.map((n) => `#${n}`).join(', ')}`;
-    if (issue.pull_request) {
-      console.log(`skip ${label}: is a pull request`);
-      continue;
-    }
-    if (issue.state !== 'open') {
-      console.log(`skip ${label}: already ${issue.state}`);
-      continue;
-    }
-    if (args.dryRun) {
-      console.log(`would close ${label}`);
-      continue;
-    }
-    run('gh', [
-      'issue',
-      'close',
-      String(number),
-      '--repo',
-      repo,
-      '--reason',
-      'completed',
-      '--comment',
-      closeComment(args.tag, closers, url),
-    ]);
-    console.log(`closed ${label}`);
-    closed++;
-  }
-  const verb = args.dryRun ? 'dry run, closed nothing' : `closed ${closed}`;
-  console.log(`${targets.size} referenced issue(s); ${verb}`);
+  const result = closeReleasedIssues(
+    { repo, tag: args.tag, commits, dryRun: args.dryRun },
+    {
+      getPr: (number) => ghApi(`repos/${repo}/pulls/${number}`),
+      getIssue: (number) => ghApi(`repos/${repo}/issues/${number}`),
+      closeIssue: (number, comment) => {
+        run('gh', [
+          'issue',
+          'close',
+          String(number),
+          '--repo',
+          repo,
+          '--reason',
+          'completed',
+          '--comment',
+          comment,
+        ]);
+      },
+      log: (line) => console.log(line),
+    },
+  );
+  const done = args.dryRun
+    ? `dry run: would close ${result.wouldClose.length}, closed nothing`
+    : `closed ${result.closed.length}`;
+  console.log(`${done}; ${result.unexpectedErrors} unexpected error(s)`);
+  if (result.unexpectedErrors > 0) process.exit(1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

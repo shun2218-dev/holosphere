@@ -1,13 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  ApiError,
   closeComment,
+  closeReleasedIssues,
   closingIssueNumbers,
   issuesToClose,
-  mergedPrNumbers,
+  mergeCommits,
   parseArgs,
-  previousTag,
+  previousRelease,
   releaseUrl,
+  verifyMergedPr,
 } from './close-released-issues.mjs';
 
 const REPO = 'shun2218-dev/holosphere';
@@ -68,19 +71,81 @@ describe('closingIssueNumbers', () => {
   it('needs whitespace between the keyword and the reference', () => {
     expect(closingIssueNumbers('closes#7', REPO)).toEqual([]);
   });
+
+  it('ignores inline code spans', () => {
+    expect(closingIssueNumbers('Use `Closes #123` in the body. ``fixes #4``', REPO)).toEqual([]);
+  });
+
+  it('ignores fenced code blocks, with backticks or tildes', () => {
+    const text = [
+      'Closes #1',
+      '```bash',
+      'gh pr create --body "Closes #123"',
+      '```',
+      '~~~',
+      'fixes #5',
+      '~~~',
+      'Fixes #2',
+    ].join('\n');
+    expect(closingIssueNumbers(text, REPO)).toEqual([1, 2]);
+  });
+
+  it('keeps ignoring an unclosed fence to the end', () => {
+    expect(closingIssueNumbers('Closes #1\n```\nCloses #2', REPO)).toEqual([1]);
+  });
+
+  it('ignores quoted lines and HTML comments', () => {
+    const text = '> Closes #8\n  > fixes #9\n<!-- Closes #10 -->\nResolves #11';
+    expect(closingIssueNumbers(text, REPO)).toEqual([11]);
+  });
 });
 
-describe('mergedPrNumbers', () => {
-  it('reads PR merge commits and skips other merges', () => {
+describe('mergeCommits', () => {
+  it('reads PR merge commits with their parents and skips other merges', () => {
     expect(
-      mergedPrNumbers([
-        'Merge pull request #461 from shun2218-dev/release/v1.27.0',
-        "Merge remote-tracking branch 'origin/develop' into feature/x",
-        'Merge pull request #458 from shun2218-dev/feature/aio-summary-footer',
-        'Merge pull request #461 from shun2218-dev/release/v1.27.0',
-        'fix: Merge pull request #1 from somewhere',
+      mergeCommits([
+        'aaa p1 p2\tMerge pull request #461 from shun2218-dev/release/v1.27.0',
+        "bbb p3 p4\tMerge remote-tracking branch 'origin/develop' into feature/x",
+        'ccc p5 p6\tMerge pull request #458 from shun2218-dev/feature/aio-summary-footer',
+        'ddd p7 p8\tMerge pull request #461 from shun2218-dev/release/v1.27.0',
+        'eee p9 p10\tfix: Merge pull request #1 from somewhere',
+        '',
       ]),
-    ).toEqual([461, 458]);
+    ).toEqual([
+      { number: 461, sha: 'aaa', parents: ['p1', 'p2'] },
+      { number: 458, sha: 'ccc', parents: ['p5', 'p6'] },
+    ]);
+  });
+});
+
+describe('verifyMergedPr', () => {
+  const commit = { number: 458, sha: 'merge', parents: ['base', 'head'] };
+
+  it('trusts a merged PR whose merge commit is this commit', () => {
+    expect(verifyMergedPr({ merged: true, merge_commit_sha: 'merge' }, commit)).toEqual({
+      ok: true,
+    });
+  });
+
+  it("trusts a merged PR whose head is this commit's second parent", () => {
+    expect(
+      verifyMergedPr({ merged: true, merge_commit_sha: 'other', head: { sha: 'head' } }, commit),
+    ).toEqual({ ok: true });
+  });
+
+  it('does not trust an unmerged PR', () => {
+    expect(verifyMergedPr({ merged: false, merge_commit_sha: 'merge' }, commit)).toMatchObject({
+      ok: false,
+      reason: 'not merged on GitHub',
+    });
+  });
+
+  it('does not trust a PR merged by another commit', () => {
+    const result = verifyMergedPr(
+      { merged: true, merge_commit_sha: 'other', head: { sha: 'base' } },
+      commit,
+    );
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('other') });
   });
 });
 
@@ -100,22 +165,57 @@ describe('issuesToClose', () => {
     ]);
   });
 
+  it('reads the title and the body separately', () => {
+    const result = issuesToClose([{ number: 9, title: 'docs: how to close', body: '#5' }], REPO);
+    expect([...result]).toEqual([]);
+    const titleOnly = issuesToClose([{ number: 9, title: 'Fixes', body: '#5 is broken' }], REPO);
+    expect([...titleOnly]).toEqual([]);
+  });
+
   it('never lists a PR as closing itself', () => {
     expect([...issuesToClose([{ number: 7, title: 'x', body: 'closes #7' }], REPO)]).toEqual([]);
   });
 });
 
-describe('previousTag', () => {
-  const tags = ['v1.9.0', 'v1.10.0', 'v1.26.0', 'v1.27.0', 'v1.26.1', 'latest', 'v2.0.0'];
+describe('previousRelease', () => {
+  const release = (tag_name: string, draft = false, prerelease = false) => ({
+    tag_name,
+    draft,
+    prerelease,
+  });
+  const releases = [
+    release('v1.27.0'),
+    release('v1.26.1', true),
+    release('v1.26.0', false, true),
+    release('v1.25.0'),
+    release('v1.10.0'),
+    release('v1.9.0'),
+    release('latest'),
+  ];
 
-  it('picks the highest lower version, not the alphabetically previous one', () => {
-    expect(previousTag(tags, 'v1.27.0')).toBe('v1.26.1');
-    expect(previousTag(tags, 'v1.26.0')).toBe('v1.10.0');
+  it('picks the highest lower published release, skipping drafts and prereleases', () => {
+    expect(previousRelease(releases, 'v1.27.0')).toBe('v1.25.0');
   });
 
-  it('returns null for the first tag or a malformed one', () => {
-    expect(previousTag(tags, 'v1.9.0')).toBeNull();
-    expect(previousTag(tags, 'latest')).toBeNull();
+  it('orders by version, not alphabetically', () => {
+    expect(previousRelease(releases, 'v1.25.0')).toBe('v1.10.0');
+  });
+
+  it('counts prereleases when the current release is a prerelease', () => {
+    const withPre = [release('v1.28.0', false, true), ...releases];
+    expect(previousRelease(withPre, 'v1.28.0')).toBe('v1.27.0');
+    expect(previousRelease(withPre, 'v1.27.0')).toBe('v1.25.0');
+    const afterPre = [release('v1.27.1', false, true), release('v1.27.0', false, true)];
+    expect(previousRelease(afterPre, 'v1.27.1')).toBe('v1.27.0');
+  });
+
+  it('works for a tag that has no release yet', () => {
+    expect(previousRelease(releases, 'v1.30.0')).toBe('v1.27.0');
+  });
+
+  it('returns null for the first release or a malformed tag', () => {
+    expect(previousRelease(releases, 'v1.9.0')).toBeNull();
+    expect(previousRelease(releases, 'latest')).toBeNull();
   });
 });
 
@@ -126,6 +226,106 @@ describe('closeComment', () => {
     expect(closeComment('v1.27.0', [460, 458], url)).toBe(
       `v1.27.0 でリリースされたので閉じます（#460, #458）。\n${url}`,
     );
+  });
+});
+
+describe('closeReleasedIssues', () => {
+  type Pr = { merged: boolean; merge_commit_sha: string; title: string; body: string };
+  type Issue = { title: string; state: string; pull_request?: unknown };
+
+  function setup(prs: Record<number, Pr | Error>, issues: Record<number, Issue | Error>) {
+    const log: string[] = [];
+    const closedWith: [number, string][] = [];
+    const deps = {
+      getPr: (n: number) => {
+        const pr = prs[n];
+        if (!pr) throw new ApiError('gh api failed: Not Found (HTTP 404)', 404);
+        if (pr instanceof Error) throw pr;
+        return pr;
+      },
+      getIssue: (n: number) => {
+        const issue = issues[n];
+        if (!issue) throw new ApiError('gh api failed: Not Found (HTTP 404)', 404);
+        if (issue instanceof Error) throw issue;
+        return issue;
+      },
+      closeIssue: (n: number, comment: string) => {
+        closedWith.push([n, comment]);
+      },
+      log: (line: string) => {
+        log.push(line);
+      },
+    };
+    return { deps, log, closedWith };
+  }
+  const commit = (number: number) => ({ number, sha: `m${number}`, parents: ['a', 'b'] });
+  const pr = (number: number, body: string): Pr => ({
+    merged: true,
+    merge_commit_sha: `m${number}`,
+    title: `PR ${number}`,
+    body,
+  });
+
+  it('closes open issues, skips PRs, closed and missing numbers, and goes on after errors', () => {
+    const { deps, log, closedWith } = setup(
+      {
+        10: pr(10, 'Closes #1\nCloses #2\nCloses #3\nCloses #4\nCloses #5\nCloses #11'),
+        12: new ApiError('gh api failed: Server Error (HTTP 502)', 502),
+        13: { ...pr(13, 'Closes #6'), merge_commit_sha: 'elsewhere' },
+      },
+      {
+        1: { title: 'open one', state: 'open' },
+        2: { title: 'done', state: 'closed' },
+        // 3 does not exist
+        4: new ApiError('gh api failed: Server Error (HTTP 500)', 500),
+        5: { title: 'open two', state: 'open' },
+        6: { title: 'not shipped', state: 'open' },
+        11: { title: 'a PR', state: 'open', pull_request: {} },
+      },
+    );
+    const result = closeReleasedIssues(
+      { repo: REPO, tag: 'v1.27.0', commits: [10, 12, 13].map(commit), dryRun: false },
+      deps,
+    );
+    expect(result).toEqual({ closed: [1, 5], wouldClose: [], unexpectedErrors: 2 });
+    expect(closedWith).toEqual([
+      [1, closeComment('v1.27.0', [10], releaseUrl(REPO, 'v1.27.0'))],
+      [5, closeComment('v1.27.0', [10], releaseUrl(REPO, 'v1.27.0'))],
+    ]);
+    expect(log).toEqual([
+      expect.stringMatching(/^error PR #12: .*HTTP 502/),
+      expect.stringMatching(/^skip PR #13: merged by elsewhere, not m13/),
+      'closed #1 (open one) ← #10',
+      'skip #2 (done) ← #10: already closed',
+      'skip #3 ← #10: not found',
+      expect.stringMatching(/^error #4 ← #10: .*HTTP 500/),
+      'closed #5 (open two) ← #10',
+      'skip #11 (a PR) ← #10: is a pull request',
+    ]);
+  });
+
+  it('closes nothing on a dry run', () => {
+    const { deps, log, closedWith } = setup(
+      { 10: pr(10, 'Fixes #1') },
+      { 1: { title: 'open', state: 'open' } },
+    );
+    const result = closeReleasedIssues(
+      { repo: REPO, tag: 'v1.27.0', commits: [commit(10)], dryRun: true },
+      deps,
+    );
+    expect(result).toEqual({ closed: [], wouldClose: [1], unexpectedErrors: 0 });
+    expect(closedWith).toEqual([]);
+    expect(log).toEqual(['would close #1 (open) ← #10']);
+  });
+
+  it('counts a missing PR as skipped, not as an error', () => {
+    const { deps, log } = setup({}, {});
+    const result = closeReleasedIssues(
+      { repo: REPO, tag: 'v1.27.0', commits: [commit(99)], dryRun: false },
+      deps,
+    );
+    expect(result.unexpectedErrors).toBe(0);
+    expect(log).toEqual(['skip PR #99: not found']);
   });
 });
 

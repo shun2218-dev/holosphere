@@ -309,11 +309,15 @@ gh release create vX.Y.Z \
 ```
 
 Publishing the release runs `.github/workflows/close-released-issues.yml`. It reads
-the PRs merged since the previous tag (`Merge pull request #N` commits), takes the
-closing keywords (`close`/`fix`/`resolve` and their forms, `#n` or
-`shun2218-dev/holosphere#n`) from each PR's title and body, and closes every Issue
-still open with a comment naming the release and the PR. `Part of #n` and `Refs #n`
-close nothing, and neither do references to other repositories. To check or re-run
+the PRs merged since the previous published release (`Merge pull request #N` commits
+that GitHub confirms as that PR's merge; drafts and prereleases are skipped unless
+this release is a prerelease too), takes the closing keywords (`close`/`fix`/`resolve`
+and their forms, `#n` or `shun2218-dev/holosphere#n`) from each PR's title and body,
+and closes every Issue still open with a comment naming the release and the PR.
+`Part of #n` and `Refs #n` close nothing, and neither do references to other
+repositories or keywords inside code, code blocks, quotes (`> …`) or HTML comments.
+A number that cannot be read is logged and skipped; the workflow fails at the end
+only when GitHub returned an unexpected error, so read its log then. To check or re-run
 it by hand, start the workflow with the tag (it defaults to a dry run), or run
 `node scripts/release/close-released-issues.mjs --tag vX.Y.Z --dry-run`.
 
