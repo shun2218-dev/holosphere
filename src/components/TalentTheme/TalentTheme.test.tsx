@@ -1,11 +1,14 @@
 import { render, screen } from '@testing-library/react';
-import { Activity } from 'react';
+import { Activity, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { talentTheme } from '@/domain/talent/talent-theme';
 
-import { TalentTheme } from './TalentTheme';
+const nav = vi.hoisted(() => ({ pathname: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
+
+import { TalentTheme, TalentThemeGuard } from './TalentTheme';
 
 const accent = () =>
   getComputedStyle(document.documentElement).getPropertyValue('--hs-accent').trim();
@@ -146,5 +149,83 @@ describe('TalentTheme', () => {
     render(<TalentTheme theme={null}>page</TalentTheme>);
     expect(accent()).toBe('');
     expect(styles()).toHaveLength(0);
+  });
+});
+
+// Someone can leave a page after its HTML is shown but before React has hydrated it
+// (#305). Its `<style>` came in the server's HTML, so nothing in the page can switch
+// it off yet.
+describe('TalentThemeGuard', () => {
+  const loadedAt = window.location.pathname;
+
+  /** Next moves to `path`: the document's URL first, then the path React reads. */
+  const goTo = (path: string, rerender: (ui: ReactElement) => void, ui: () => ReactElement) => {
+    window.history.pushState(null, '', path);
+    nav.pathname = path;
+    rerender(ui());
+  };
+
+  /** A talent's page as the server sent it, before React has hydrated it. */
+  const serverPage = () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<TalentTheme theme={MIKO}>page</TalentTheme>);
+    document.body.append(container);
+    return styles()[0];
+  };
+
+  afterEach(() => {
+    window.history.pushState(null, '', loadedAt);
+    nav.pathname = loadedAt;
+    document.body.innerHTML = '';
+  });
+
+  it('leaves the colours of the page the document loaded with', () => {
+    const style = serverPage();
+    render(<TalentThemeGuard />);
+    expect(style).not.toHaveAttribute('media');
+    expect(accent()).toBe('#ff9cb4');
+  });
+
+  it("switches off the server's colours on leaving before hydration, and on again on coming back", () => {
+    const style = serverPage();
+    const guard = () => <TalentThemeGuard />;
+    const { rerender } = render(guard());
+    goTo('/en/music', rerender, guard);
+    expect(style.media).toBe('not all');
+
+    goTo('/en/talents', rerender, guard);
+    expect(style.media).toBe('not all');
+
+    goTo(loadedAt, rerender, guard);
+    expect(style).not.toHaveAttribute('media');
+  });
+
+  it('switches them off again on leaving a second time before hydration', () => {
+    const style = serverPage();
+    const guard = () => <TalentThemeGuard />;
+    const { rerender } = render(guard());
+    goTo('/en/music', rerender, guard);
+    goTo(loadedAt, rerender, guard);
+    expect(style).not.toHaveAttribute('media');
+
+    goTo('/en/talents', rerender, guard);
+    expect(style.media).toBe('not all');
+  });
+
+  it('leaves the colours of a page React has hydrated to that page', () => {
+    const page = (mode: 'visible' | 'hidden') => (
+      <>
+        <TalentThemeGuard />
+        <Activity mode={mode}>
+          <TalentTheme theme={NERISSA}>shown</TalentTheme>
+        </Activity>
+      </>
+    );
+    const { rerender } = render(page('visible'));
+    // Shown, at another path than the document loaded with: React knows it is shown.
+    goTo('/en/talents/nerissa', rerender, () => page('visible'));
+    expect(on()).toEqual(['#80a3fc']);
+    rerender(page('hidden'));
+    expect(on()).toEqual([]);
   });
 });
