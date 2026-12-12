@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
 import { TALENTS } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -212,4 +213,26 @@ export const English: Story = {
     intro: en.collabView.intro,
   },
   play: fitsTheScreen,
+};
+
+/**
+ * Pressed (#490): the アバター someone chose spins at its corner while their map
+ * loads. The others are left as they are.
+ */
+export const Pending: Story = {
+  args: { selectedId: 'hoshimachi-suisei' },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByTestId('collab-picker-miko');
+    showLinkPending(link);
+    const ring = link.querySelector('[data-link-pending-ring]') as HTMLElement;
+    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    await expect(canvasElement.querySelectorAll('[data-pending]')).toHaveLength(1);
+    await fitsTheScreen();
+  },
+};
+
+/** The same on a phone, in the row that scrolls sideways. */
+export const PendingPhone: Story = {
+  ...Pending,
+  globals: { viewport: { value: 'mobile1' } },
 };

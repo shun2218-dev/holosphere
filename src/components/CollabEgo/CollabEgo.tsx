@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
+import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { Icon } from '@/components/ui/Icon';
 import { EGO_BOX, EGO_CENTRE, type EgoMap, type EgoPartner } from '@/domain/collab/ego-map';
@@ -250,6 +251,8 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                     <span className="block aspect-square rounded-full" style={ring(p.color, 1)}>
                       <TalentAvatar picture={p.picture} color={p.color} size="fill" />
                     </span>
+                    {/* While their map loads (#490). */}
+                    <LinkPendingRing placement="corner" />
                   </Link>
                   {/* Below the avatar in the lower half, above it in the upper half:
                     never towards the middle, so near-equal partners can't cover it. On
