@@ -110,6 +110,19 @@ describe('buildSitemapEntries', () => {
     expect(urls.some((url) => url.includes('/with/'))).toBe(false);
   });
 
+  it('lists a song with a % in its name at the address its page answers (#352)', () => {
+    const entries = buildSitemapEntries({
+      siteUrl: BASE,
+      talentIds: [],
+      songKeys: ['100%-love'],
+    });
+    const song = entries.find((entry) => entry.url.endsWith('/ja/music/songs/100~25-love'));
+    expect(song?.alternates?.languages).toMatchObject({
+      en: `${BASE}/en/music/songs/100~25-love`,
+    });
+    expect(entries.map((entry) => entry.url).join(' ')).not.toContain('%25');
+  });
+
   it('stays within one file, dropping the least covered songs first', () => {
     const songKeys = Array.from({ length: 30_000 }, (_, i) => `song-${i}`);
     const entries = buildSitemapEntries({ siteUrl: BASE, talentIds: ['pekora'], songKeys });

@@ -147,6 +147,19 @@ export const SingleReading: Story = {
   args: { points: readings([18e6]) },
 };
 
+/** Boundary (#362): one reading in English, singular in the caption and the chart's label. */
+export const SingleReadingInEnglish: Story = {
+  args: { points: readings([18e6]), labels: en.activity.pulse, locale: 'en' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('fandom-pulse-bars')).toHaveAttribute(
+      'aria-label',
+      expect.stringMatching(/^Daily view gain at one reading, on /),
+    );
+    await expect(canvas.getByTestId('fandom-pulse-caption')).toHaveTextContent(/^One reading, on /);
+  },
+};
+
 /** No readings yet. */
 export const Empty: Story = {
   args: { points: [] },

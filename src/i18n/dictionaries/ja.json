@@ -118,6 +118,7 @@
     "crossBranch": {
       "heading": "ブランチを越えたコラボ",
       "headline": "{first}と{second}が一緒に出た企画は {count}回。",
+      "headlineOne": "{first}と{second}が一緒に出た企画は {count}回。",
       "rest": "{first}と{second}は{count}回",
       "restSeparator": "、",
       "restEnd": "。",
@@ -275,6 +276,7 @@
           "milestone": "次の大台"
         },
         "yearCount": "{count}本",
+        "yearCountOne": "1本",
         "hostChannel": "{name}のチャンネル",
         "hubOriginal": "この曲のページ（動画{count}本）",
         "hubOther": "ほかの人の歌も見る（動画{count}本）",
@@ -666,7 +668,11 @@
     "collabStreams": "コラボの回数",
     "graphAria": "ホロライブのコラボネットワーク — {count}名のタレント",
     "openTalent": "{name} のページを開く",
-    "nodeAria": "{name} — コラボ相手{degree}名・コラボ{streams}回"
+    "nodeAria": "{name} — コラボ相手{degree}・コラボ{streams}",
+    "collaboratorCountOne": "1名",
+    "collaboratorCountOther": "{count}名",
+    "collabCountOne": "1回",
+    "collabCountOther": "{count}回"
   },
   "tag": {
     "heading": "#{tag}",
@@ -714,8 +720,11 @@
     "title": "曲の一覧",
     "intro": "ロスターが歌ってきた楽曲を、広く歌い継がれた順に。",
     "versions": "{count} バージョン",
+    "versionsOne": "1 バージョン",
     "singers": "{count} 人",
+    "singersOne": "1 人",
     "countLine": "{count} 曲",
+    "countLineOne": "1 曲",
     "empty": "まだ楽曲が集計されていません — 夜間ジョブの実行後にここに現れます。",
     "backToMusic": "楽曲に戻る"
   },
@@ -853,6 +862,7 @@
       "fewer": "1週間前より {percent} 少ない",
       "same": "1週間前とほぼ同じ",
       "chartAria": "{start}から{end}までの{count}回の記録ごとの、1日あたりの再生の増え方",
+      "chartAriaOne": "{start}の1回の記録の、1日あたりの再生の増え方",
       "caption": "{start}から{end}までの{count}回の記録。それぞれ、記録している動画の再生数が1日に増えた分の合計。",
       "empty": "記録がまだ足りません。次の更新のあとに出ます。",
       "captionOne": "{start}の1回の記録。記録している動画の再生数が1日に増えた分の合計。",
@@ -870,7 +880,9 @@
       "hourTickPc": "{hour}時",
       "cell": "{day}{hour}",
       "countUnit": "本",
+      "countUnitOne": "本",
       "readout": "{day} {hour}・{count}本",
+      "readoutOne": "{day} {hour}・1本",
       "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶか、矢印キーで動かすと本数が出ます。",
       "captionPhone": "日本時間。スマホでは縦が時間、横が曜日。",
       "asOf": "{date}時点のデータ。",

@@ -7,13 +7,19 @@ import { fillTemplate } from '@/utils/template';
 export interface SongCardLabels {
   /** `{count}` versions of this song. */
   versions: string;
+  /** One version: "1 version" in English. */
+  versionsOne: string;
   /** `{count}` talents have sung it. */
   singers: string;
+  /** One talent has sung it: "1 singer" in English. */
+  singersOne: string;
 }
 
 export const DEFAULT_LABELS: SongCardLabels = {
   versions: '{count} versions',
+  versionsOne: '1 version',
   singers: '{count} singers',
+  singersOne: '1 singer',
 };
 
 export interface SongCardProps {
@@ -48,10 +54,13 @@ export function SongCard({
   labels = DEFAULT_LABELS,
   className,
 }: SongCardProps) {
-  const reach = `${fillTemplate(labels.versions, { count: versionCount })} · ${fillTemplate(
-    labels.singers,
-    { count: singerCount },
-  )}`;
+  const versions =
+    versionCount === 1
+      ? labels.versionsOne
+      : fillTemplate(labels.versions, { count: versionCount });
+  const singers =
+    singerCount === 1 ? labels.singersOne : fillTemplate(labels.singers, { count: singerCount });
+  const reach = `${versions} · ${singers}`;
 
   const body = (
     <>

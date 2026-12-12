@@ -113,6 +113,29 @@ describe('<BranchMatrix />', () => {
     );
   });
 
+  it('says "1 collab" in the singular, and 2 in the plural (#362)', () => {
+    const { rerender } = render(
+      <BranchMatrix
+        matrixByYear={matrixOf([collab('a', ['jp1', 'en1'])])}
+        labels={en.collabView.crossBranch}
+        locale="en"
+      />,
+    );
+    expect(screen.getByTestId('matrix-headline')).toHaveTextContent(
+      'JP and EN were in 1 collab together.',
+    );
+    rerender(
+      <BranchMatrix
+        matrixByYear={matrixOf([collab('a', ['jp1', 'en1']), collab('b', ['jp1', 'en1'])])}
+        labels={en.collabView.crossBranch}
+        locale="en"
+      />,
+    );
+    expect(screen.getByTestId('matrix-headline')).toHaveTextContent(
+      'JP and EN were in 2 collabs together.',
+    );
+  });
+
   it('says when the snapshot was counted, as a Japan date (UI_SPEC principle 3)', () => {
     render(
       <BranchMatrix

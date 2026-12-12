@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
 
-import SongHubPage, { generateStaticParams } from './page';
+import SongHubPage, { generateMetadata, generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
 // Outside Next there is no cache to configure.
@@ -164,4 +164,23 @@ it('says a song with one video in its own words, without its views (#445)', asyn
   expect(summaryOf(html)).toBe(
     'HoloSphere にあるフォニイの動画は、まだ兎田ぺこらが2024年1月1日に公開した歌ってみたの1本だけです。',
   );
+});
+
+// A `%` in the song's name (#352): the page answers the `~25` address its links use,
+// and its canonical, hreflang and share card agree with them.
+it('opens a song with a % in its name at the address its links use', async () => {
+  catalog.more = [{ ...video, id: 'v2', title: '100% Love / cover', tags: ['cover', '100% Love'] }];
+  const html = await htmlFor('ja', '100~25-love');
+  expect(html).toContain('data-testid="song-hub-title"');
+  expect(html).toContain('100% Love</h1>');
+  expect(html).toContain('/ja/music/songs/100~25-love');
+  expect(html).not.toContain('100%25-love');
+
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ lang: 'ja', songKey: '100~25-love' }),
+    searchParams: Promise.resolve({}),
+  });
+  expect(metadata.alternates?.canonical).toBe('/ja/music/songs/100~25-love');
+  expect(metadata.alternates?.languages).toMatchObject({ en: '/en/music/songs/100~25-love' });
+  expect(JSON.stringify(metadata.openGraph)).toContain('title=100%25+Love');
 });

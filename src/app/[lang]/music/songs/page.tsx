@@ -131,7 +131,9 @@ async function SongCollection({
         />
       ) : null}
       <p className="text-sm text-muted" data-testid="songs-count">
-        {fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
+        {totalCount === 1
+          ? t.countLineOne
+          : fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
       </p>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((song) => (
@@ -140,7 +142,12 @@ async function SongCollection({
               song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
               versionCount={song.videoCount}
               singerCount={song.talentCount}
-              labels={{ versions: t.versions, singers: t.singers }}
+              labels={{
+                versions: t.versions,
+                versionsOne: t.versionsOne,
+                singers: t.singers,
+                singersOne: t.singersOne,
+              }}
             />
           </li>
         ))}

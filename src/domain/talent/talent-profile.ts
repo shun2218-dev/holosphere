@@ -13,6 +13,7 @@
  */
 import { type CollabCount, countCollab } from '../collab/collab-sessions';
 import { primaryCategory } from '../tag/category-trends';
+import { isFormatTag } from '../tag/format-tags';
 import { isStreamCategory, type StreamCategory } from '../tag/tags';
 import {
   type BranchId,
@@ -70,7 +71,10 @@ export interface TalentProfile {
   lastStreamAt: string | null;
   /** Category mix over hosted streams, sorted by count desc. */
   categories: CategoryCount[];
-  /** Most-streamed specific sub-tags over hosted streams. */
+  /**
+   * Most-streamed specific sub-tags over hosted streams: games and topics. Format
+   * tags such as 「初見」 and 「同時視聴」 are left out (`tag/format-tags.ts`).
+   */
   topGames: TopGame[];
   /**
    * Most-frequent collaborators across all appearances, by sessions. Someone with only
@@ -156,6 +160,7 @@ export function buildTalentProfile(
 
     for (const tag of stream.tags) {
       if (isStreamCategory(tag)) continue; // categories are summarised separately
+      if (isFormatTag(tag)) continue; // 「初見」「同時視聴」: how, not what (#380)
       gameMap.set(tag, (gameMap.get(tag) ?? 0) + 1);
     }
   }
