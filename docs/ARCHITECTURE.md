@@ -35,7 +35,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
-| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead; the other three jobs are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead, and incremental ingest has run there every 2 hours since 2026-12-04; catch-up and normalize tags are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
 Key configuration facts:
 
@@ -470,8 +470,8 @@ Two more facts that make this clean:
 >
 > **Where it runs (#322).** Metrics and analytics run on AWS (EventBridge Scheduler → one
 > CodeBuild project per job): metrics since 2026-12-02 01:23 JST and analytics since
-> 13:24 JST that day. All five GitHub workflows are disabled, and the other three jobs'
-> AWS schedules are off. Its two stacks were created on 2026-12-01 (#322 has the current
+> 13:24 JST that day; incremental ingest since 2026-12-04 (every 2 hours). All five GitHub
+> workflows are disabled, and catch-up's and normalize tags' AWS schedules are off. Its two stacks were created on 2026-12-01 (#322 has the current
 > state). AWS takes over one job at a time. Metrics and analytics are approved for it, and so is
 > incremental ingest once the fixes for #308 and #323 are live and the Gemini model change
 > (#349) is done. Its schedule also waits for the fixes for #325 and #355. Once `main` has

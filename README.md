@@ -352,9 +352,10 @@ Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
 
 **Metrics and analytics run on AWS** (EventBridge Scheduler → CodeBuild): metrics
 since 2026-12-02 01:23 JST, and analytics since 13:24 JST the same day. Their GitHub
-workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled. Incremental
-ingest, catch-up and normalize tags are disabled on GitHub Actions, and their AWS
-schedules are off. AWS takes over one job at a time. Its two stacks were created on
+workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled. **Incremental
+ingest runs on AWS** every 2 hours since 2026-12-04 (approved by the owner); its GitHub
+workflow stays disabled. Catch-up and normalize tags are disabled on GitHub Actions, and
+their AWS schedules are off. AWS takes over one job at a time. Its two stacks were created on
 2026-12-01 (#322 has the current state). **Metrics and analytics** are approved.
 **Incremental ingest** is approved too, but only on AWS, and only once the fixes for
 #308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
@@ -405,8 +406,9 @@ These are for the GitHub workflows. AWS keeps its secrets in SSM Parameter Store
 
 The poll endpoint only sees each channel's latest ~15 RSS items, so an upload
 burst or a long-pending premiere can age out of the window before it finishes.
-[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) reconciles such gaps
-**weekly** by re-running the existing backfill CLI over every channel's full
+[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) is meant to reconcile such
+gaps **weekly** (it is **disabled** on GitHub and AWS and not approved to run; see
+above) by re-running the existing backfill CLI over every channel's full
 history (`seed-historical.ts --all`, no `--force`): the dedup gate skips every
 already-ingested row (no Gemini cost) and only true gaps are re-attempted.
 
