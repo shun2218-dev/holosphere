@@ -218,7 +218,7 @@ describe('buildGrowthSeries — late first readings (#393)', () => {
     expect(steps).toEqual([10, 10, 10, 10, 610, 110, 110]);
   });
 
-  it('still jumps without publish times (the music boards keep the old behaviour)', () => {
+  it('still jumps without publish times', () => {
     const samples = [
       ...dailySamples('v1', START, 10, (d) => 10_000 + d * 100),
       ...dailySamples('v2', START, 10, () => 1_000_000, 5),

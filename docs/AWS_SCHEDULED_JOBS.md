@@ -1270,7 +1270,10 @@ recorded, and requests for its channel don't overlap. They don't include checks.
   5. With at most `k` at once for a channel, a video can have up to `5 + (k − 1)` tries,
   if every failure is recorded. **Overlap alone may not fail the job.** It can happen
   after a manual call, or if the site keeps working after the script stops waiting.
-  `seed-historical` doesn't use the markers or the check.
+  Since #376, `seed-historical` uses the same markers and check, with the same
+  quarantine limit. If markers can't be read or saved, or a check fails, it stops the
+  whole sweep, not just the channel. While a marker is being saved or a check is
+  running, it sends no other video to Gemini, even with `--concurrency`.
 
 **If every answer becomes unusable,** each channel request tries at most one new video
 before its check fails. Videos with markers then wait. A good video that was new when the
@@ -1358,9 +1361,15 @@ comes from reading `seed-historical.ts --all`, not from a run:
   Gemini request and the save. In 300 minutes, it could handle **fewer than 12,000
   videos** even if everything else took no time, so expect far fewer. If time runs out,
   the next run continues with what's missing, but reads every upload list again.
-- **A successful build doesn't mean the gaps are filled.** The script also exits with 0
-  after skipping videos or channels, or stopping because of Gemini's quota. Check its
-  last line for `ABORTED` and the failure counts, and the whole log for `failed`.
+- **A successful build doesn't mean the gaps are filled.** The script exits with 1 when
+  a count reaches the same limits as incremental ingest: `MAX_YOUTUBE_FAILED=1` (#324),
+  `MAX_GEMINI_FAILED=10`, `MAX_QUOTA_EXHAUSTED=1` and `MAX_DB_FAILED=1`. It also exits
+  with 1 if the sweep stopped early (`ABORTED`, for any reason), if any channel failed,
+  if an answer check failed, or if 2 or more videos failed
+  in Gemini and none was saved or `invalid` (#376). Videos saved before that stay saved.
+  It skips quarantined videos (`skippedQuarantined`), and up to 9 Gemini failures can
+  still pass. Check its last line for `ABORTED` and the failure counts, and the whole
+  log for `failed`.
 
 Before asking for approval, count the missing videos by comparing each channel's uploads
 with the database, without calling Gemini. `--dry-run` isn't suitable: it skips saving,
