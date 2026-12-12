@@ -80,9 +80,11 @@ export const CHAPTER_SPIKE_MULTIPLIER = 5;
  * false-positive guard: a spike must also clear this floor. It rejects the noisy micro-jumps of
  * quiet videos (e.g. 0→3 comments = a huge *relative* jump over a ~0 baseline, but trivial in
  * absolute terms) that a purely-relative test would flag. A chapter is by definition a *notable*
- * conversation event.
+ * conversation event. Raised from 10 together with the baseline floor (#381) so it stays equal to
+ * `CHAPTER_SPIKE_MULTIPLIER × CHAPTER_BASELINE_FLOOR`; a stream with 13 comments a day is not an
+ * event.
  */
-export const CHAPTER_MIN_COMMENT_VELOCITY = 10;
+export const CHAPTER_MIN_COMMENT_VELOCITY = 25;
 
 /**
  * Floor for the baseline used in the relative test and the surge-ratio denominator (comments/day).
@@ -91,8 +93,29 @@ export const CHAPTER_MIN_COMMENT_VELOCITY = 10;
  * means a near-silent video must clear `multiplier × floor` (= the absolute floor by construction)
  * to spike. Sits at/below {@link CHAPTER_MIN_COMMENT_VELOCITY} so it never gates qualification on
  * its own — the absolute floor does that.
+ *
+ * Was 2 until #381: with a 2/day floor most production ratios were simply "peak ÷ 2" (4,034/day →
+ * 2,017×), which says nothing about the video's normal pace. 5/day keeps a quiet video's ratio
+ * readable and, with {@link CHAPTER_SPIKE_MULTIPLIER}, means a surge needs at least 25/day.
  */
-export const CHAPTER_BASELINE_FLOOR = 2;
+export const CHAPTER_BASELINE_FLOOR = 5;
+
+/**
+ * Days after a video is published during which its comment pace is not judged at all (#381). Every
+ * upload gets most of its comments in the first days; that burst is the video being new, not an
+ * event, and counting it made a fresh MV the "biggest surge" against a near-zero later pace. A pair
+ * that *starts* before `publishedAt + CHAPTER_PUBLISH_BURST_DAYS` is left out of both the baseline
+ * and the spike candidates. Only applied when the video's publish time is known.
+ */
+export const CHAPTER_PUBLISH_BURST_DAYS = 7;
+
+/**
+ * Cap on the stored surge ratio (#381). Even after the publish burst is excluded and the baseline
+ * is floored, a quiet video that goes viral can reach a ratio in the hundreds, and "N hundred times
+ * usual" reads as noise rather than information. Ratios above this are stored as the cap, and
+ * chapters that tie at the cap are ranked by their actual comments/day instead.
+ */
+export const CHAPTER_MAX_SPIKE_RATIO = 100;
 
 /**
  * Cooldown window (days) between accepted chapters, applied **globally across all of the talent's
@@ -114,6 +137,11 @@ export interface ReplayVideo {
   title: string;
   /** Recent `video_stats_history` readings (any order); the engine sorts them by time. */
   samples: readonly VelocitySample[];
+  /**
+   * ISO-8601 publish time (`streams.started_at`). When given, the first
+   * {@link CHAPTER_PUBLISH_BURST_DAYS} days are left out of chapter detection (#381).
+   */
+  publishedAt?: string | null;
 }
 
 /**
@@ -147,7 +175,10 @@ export interface ReplayChapter {
   commentsPerDay: number;
   /** The upload's own baseline comment velocity (median of its pairwise rates) the spike broke out of. */
   baselineCommentsPerDay: number;
-  /** `commentsPerDay / max(baseline, floor)` — how many times its normal conversation pace. */
+  /**
+   * `commentsPerDay / max(baseline, floor)`, capped at {@link CHAPTER_MAX_SPIKE_RATIO} — how many
+   * times its normal conversation pace.
+   */
   spikeRatio: number;
 }
 
@@ -196,6 +227,10 @@ export interface ReplayOptions {
   baselineFloor?: number;
   /** Override {@link CHAPTER_COOLDOWN_DAYS}. */
   cooldownDays?: number;
+  /** Override {@link CHAPTER_PUBLISH_BURST_DAYS}. */
+  publishBurstDays?: number;
+  /** Override {@link CHAPTER_MAX_SPIKE_RATIO}. */
+  maxSpikeRatio?: number;
   /** Override {@link MAX_CHAPTERS}. */
   maxChapters?: number;
 }
@@ -278,14 +313,26 @@ interface ChapterCandidate {
  * "spike"; the reported `baselineCommentsPerDay` keeps the raw median (truthful), exactly as The
  * Comeback reports its raw baseline while ratio-ing against a floored one.
  */
-function detectVideoSpikes(
-  video: ReplayVideo,
-  spikeMultiplier: number,
-  minCommentVelocity: number,
-  baselineFloor: number,
-): ChapterCandidate[] {
+interface SpikeThresholds {
+  spikeMultiplier: number;
+  minCommentVelocity: number;
+  baselineFloor: number;
+  publishBurstMs: number;
+  maxSpikeRatio: number;
+}
+
+function detectVideoSpikes(video: ReplayVideo, thresholds: SpikeThresholds): ChapterCandidate[] {
+  const { spikeMultiplier, minCommentVelocity, baselineFloor, publishBurstMs, maxSpikeRatio } =
+    thresholds;
   const sorted = sortedByTime(video.samples);
   if (sorted.length < CHAPTER_MIN_SAMPLES) return [];
+
+  // The publish burst (#381): pairs that start before this time are the video being new, not an
+  // event. An unknown / unparseable publish time excludes nothing.
+  const publishedMs = video.publishedAt ? Date.parse(video.publishedAt) : Number.NaN;
+  const judgedFromMs = Number.isFinite(publishedMs)
+    ? publishedMs + publishBurstMs
+    : Number.NEGATIVE_INFINITY;
 
   // Per-pair comment velocity via the shared #110 primitive (NULL-safe; null on a hidden endpoint
   // or a zero/negative-gap pair). Keep the rate alongside the end-of-pair time (when the surge was
@@ -296,6 +343,7 @@ function detectVideoSpikes(
     if (rate === null) continue; // hidden comments / duplicate-timestamp pair — not usable
     const ms = Date.parse(sorted[i].capturedAt);
     if (!Number.isFinite(ms)) continue; // unparseable timestamp — skip rather than mis-place it
+    if (!(Date.parse(sorted[i - 1].capturedAt) >= judgedFromMs)) continue; // publish burst
     pairs.push({ ms, rate });
   }
   if (pairs.length < 2) return []; // need a "before" to compare the surge against
@@ -313,7 +361,7 @@ function detectVideoSpikes(
       title: video.title,
       commentsPerDay: pair.rate,
       baselineCommentsPerDay: baseline,
-      spikeRatio: pair.rate / effectiveBaseline,
+      spikeRatio: Math.min(pair.rate / effectiveBaseline, maxSpikeRatio),
     });
   }
   return candidates;
@@ -329,11 +377,13 @@ function selectChapters(
   cooldownMs: number,
   maxChapters: number,
 ): ChapterCandidate[] {
-  // Strongest first (tie-break: earlier, then smaller videoId) so the kept chapter in each cooldown
+  // Strongest first (tie-break: more comments/day — ratios tie at the cap —, then earlier, then
+  // smaller videoId) so the kept chapter in each cooldown
   // window is the most dramatic surge; determinism via the full tie-break chain.
   const byStrength = [...candidates].sort(
     (a, b) =>
       b.spikeRatio - a.spikeRatio ||
+      b.commentsPerDay - a.commentsPerDay ||
       a.ms - b.ms ||
       (a.videoId < b.videoId ? -1 : a.videoId > b.videoId ? 1 : 0),
   );
@@ -370,6 +420,8 @@ export function buildReplay(
   const minCommentVelocity = options.minCommentVelocity ?? CHAPTER_MIN_COMMENT_VELOCITY;
   const baselineFloor = options.baselineFloor ?? CHAPTER_BASELINE_FLOOR;
   const cooldownMs = (options.cooldownDays ?? CHAPTER_COOLDOWN_DAYS) * MS_PER_DAY;
+  const publishBurstMs = (options.publishBurstDays ?? CHAPTER_PUBLISH_BURST_DAYS) * MS_PER_DAY;
+  const maxSpikeRatio = options.maxSpikeRatio ?? CHAPTER_MAX_SPIKE_RATIO;
   const maxChapters = options.maxChapters ?? MAX_CHAPTERS;
 
   // 1. Reduce each video to its ascending, view-bearing points (a hidden/absent view count never
@@ -421,7 +473,13 @@ export function buildReplay(
   // 4. Chapters: comment-velocity spikes across ALL videos (not just racers — an event can land on
   //    any upload), merged globally by cooldown and capped. Detected purely from the data.
   const candidates = videos.flatMap((video) =>
-    detectVideoSpikes(video, spikeMultiplier, minCommentVelocity, baselineFloor),
+    detectVideoSpikes(video, {
+      spikeMultiplier,
+      minCommentVelocity,
+      baselineFloor,
+      publishBurstMs,
+      maxSpikeRatio,
+    }),
   );
   const selected = selectChapters(candidates, cooldownMs, maxChapters);
   const chapters: ReplayChapter[] = selected.map((chapter, i) => ({

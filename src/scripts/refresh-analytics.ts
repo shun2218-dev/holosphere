@@ -662,7 +662,12 @@ async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHisto
     if (!row.in_cap) continue;
     let video = replay.get(row.video_id);
     if (!video) {
-      video = { videoId: row.video_id, title: row.title, samples: [] };
+      video = {
+        videoId: row.video_id,
+        title: row.title,
+        samples: [],
+        publishedAt: publishedAt.get(row.video_id) ?? null,
+      };
       replay.set(row.video_id, video);
     }
     video.samples.push(sample);

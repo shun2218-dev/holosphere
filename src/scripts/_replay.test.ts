@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildReplay,
+  CHAPTER_BASELINE_FLOOR,
+  CHAPTER_MAX_SPIKE_RATIO,
   CHAPTER_MIN_COMMENT_VELOCITY,
   CHAPTER_SPIKE_MULTIPLIER,
   MAX_FRAMES,
@@ -190,7 +192,7 @@ describe('buildReplay — chapter detection', () => {
     expect(chapter.endedAt).toBe(iso(5)); // last chapter → series end
     expect(chapter.commentsPerDay).toBe(200);
     expect(chapter.baselineCommentsPerDay).toBe(2);
-    expect(chapter.spikeRatio).toBe(100); // 200 / max(2, floor)
+    expect(chapter.spikeRatio).toBe(40); // 200 / max(2, floor 5)
   });
 
   it('detects nothing on a plateau (steady small growth, no surge)', () => {
@@ -343,5 +345,83 @@ describe('buildReplay — payload metadata and determinism', () => {
       video('v1', [s(3, 1300, 204), s(0, 1000, 0), s(4, 1400, 206), s(2, 1200, 4), s(1, 1100, 2)]),
     ];
     expect(buildReplay('pekora', shuffled)).toEqual(buildReplay('pekora', sample));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// #381 — the publish burst, the baseline floor, and the ratio cap on realistic shapes
+// ---------------------------------------------------------------------------
+
+describe('buildReplay — publish burst and sensible ratios (#381)', () => {
+  /**
+   * A video published on day 0, read once a day from day 0 to `lastDay`, gaining `perDay(day)`
+   * comments between day − 1 and day. Views climb so a race always exists.
+   */
+  function shaped(videoId: string, perDay: (day: number) => number, lastDay = 60): ReplayVideo {
+    const samples: VelocitySample[] = [];
+    let comments = 0;
+    for (let day = 0; day <= lastDay; day += 1) {
+      if (day > 0) comments += perDay(day);
+      samples.push(s(day, 10_000 + day * 1000, comments));
+    }
+    return { videoId, title: `title-${videoId}`, samples, publishedAt: iso(0) };
+  }
+
+  /** A typical MV: thousands of comments in the first days, then about one a day. */
+  const mvBurst = (day: number): number =>
+    day === 1 ? 4034 : day === 2 ? 900 : day === 3 ? 300 : day <= 6 ? 40 : 1;
+
+  it('does not turn the publish-day burst into a chapter', () => {
+    const replay = buildReplay('suisei', [shaped('mv', mvBurst)]);
+    if (!replay) throw new Error('expected a replay');
+    expect(replay.chapters).toEqual([]);
+  });
+
+  it('without a publish time the burst is judged, but the ratio is still capped', () => {
+    const unknown = { ...shaped('mv', mvBurst), publishedAt: null };
+    const replay = buildReplay('suisei', [unknown]);
+    if (!replay) throw new Error('expected a replay');
+    expect(replay.chapters.map((c) => c.commentsPerDay)).toEqual([4034]);
+    expect(replay.chapters[0].spikeRatio).toBe(CHAPTER_MAX_SPIKE_RATIO); // not "2,017×"
+  });
+
+  it('ignores a video read only inside its publish week', () => {
+    const replay = buildReplay('suisei', [shaped('new', mvBurst, 6)]);
+    if (!replay) throw new Error('expected a replay');
+    expect(replay.chapters).toEqual([]);
+  });
+
+  it('keeps a real later surge on the same MV, with a capped ratio and the true pace', () => {
+    const replay = buildReplay('suisei', [shaped('mv', (d) => (d === 40 ? 600 : mvBurst(d)))]);
+    if (!replay) throw new Error('expected a replay');
+    expect(replay.chapters).toHaveLength(1);
+    const chapter = replay.chapters[0];
+    expect(chapter.startedAt).toBe(iso(40));
+    expect(chapter.commentsPerDay).toBe(600);
+    expect(chapter.baselineCommentsPerDay).toBe(1); // the real median after the publish week
+    expect(chapter.spikeRatio).toBe(CHAPTER_MAX_SPIKE_RATIO); // 600 / 5 = 120 → capped
+  });
+
+  it('does not count a quiet stream reaching 13 comments a day as an event', () => {
+    const replay = buildReplay('suisei', [shaped('stream', (d) => (d === 30 ? 13 : 1))]);
+    if (!replay) throw new Error('expected a replay');
+    expect(replay.chapters).toEqual([]);
+    expect(CHAPTER_BASELINE_FLOOR * CHAPTER_SPIKE_MULTIPLIER).toBe(CHAPTER_MIN_COMMENT_VELOCITY);
+  });
+
+  it('judges a busy video against its own pace: 3× is normal noise, 8× is an event', () => {
+    const busy3 = buildReplay('suisei', [shaped('busy', (d) => (d === 30 ? 600 : 200))]);
+    expect(busy3?.chapters).toEqual([]);
+
+    const busy8 = buildReplay('suisei', [shaped('busy', (d) => (d === 30 ? 1600 : 200))]);
+    expect(busy8?.chapters.map((c) => [c.commentsPerDay, c.spikeRatio])).toEqual([[1600, 8]]);
+  });
+
+  it('ranks chapters that tie at the cap by their comments a day', () => {
+    const smaller = shaped('a', (d) => (d === 30 ? 700 : 1));
+    const bigger = shaped('b', (d) => (d === 31 ? 3000 : 1));
+    const replay = buildReplay('suisei', [smaller, bigger], { maxChapters: 1 });
+    if (!replay) throw new Error('expected a replay');
+    expect(replay.chapters.map((c) => c.videoId)).toEqual(['b']);
   });
 });
