@@ -4,6 +4,7 @@ import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
+import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -30,18 +31,11 @@ export interface AnniversaryBadgesProps {
   className?: string;
 }
 
-/** Compact view figure ("1M", "100K" / "100万"), matching the card stat rows. */
-function formatThreshold(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
-}
-
 function badgeText(badge: AnniversaryBadge, locale: Locale, labels: AnniversaryLabels): string {
   if (badge.kind === 'anniversary') {
     return fillTemplate(labels.anniversary, { years: badge.years });
   }
-  return fillTemplate(labels.viewMilestone, { value: formatThreshold(badge.threshold, locale) });
+  return fillTemplate(labels.viewMilestone, { value: formatCount(badge.threshold, locale) });
 }
 
 /** Per-kind icon + tint (icon is `aria-hidden`; the text carries the meaning). */

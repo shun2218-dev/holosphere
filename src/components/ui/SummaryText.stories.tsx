@@ -7,6 +7,7 @@ import { buildSongSummary } from '@/domain/summary/song-summary';
 import type { MusicVideo } from '@/domain/video/music';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
+import { formatCount } from '@/utils/format';
 
 import { PageHeader } from './PageHeader';
 import { SummaryText } from './SummaryText';
@@ -46,10 +47,7 @@ const songSummary = (title: string, videos: MusicVideo[], talents: number, lang:
         new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'long', day: 'numeric' }).format(
           new Date(iso),
         ),
-      views: (value) =>
-        new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(
-          value,
-        ),
+      views: (value) => formatCount(value, lang),
       name: (id) => NAMES[id] ?? id,
     },
     lang,
@@ -138,7 +136,7 @@ export const LongTitleOnANarrowPhone: Story = {
     await expect(date?.getClientRects()).toHaveLength(1);
     // The brackets stay with what they hold.
     const views = [...summary.querySelectorAll('span')].find(
-      (span) => span.textContent === '(1K views).',
+      (span) => span.textContent === '(1,000 views).',
     );
     await expect(views?.getClientRects()).toHaveLength(1);
   },

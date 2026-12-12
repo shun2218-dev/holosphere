@@ -624,6 +624,56 @@ describe('buildMusicRankings — videos first read late (#411, #364)', () => {
     // 11/24 → 12/1, not 11/23 → 11/30.
     expect(rising7d[0]).toMatchObject({ viewsGained: 40, spanDays: 7 });
   });
+
+  describe('with the run log (#412)', () => {
+    // The last run (12/1) stopped partway: it read x (changed) but not y. Only 11/20–11/30
+    // had a complete run, and the log starts on 11/20.
+    const samples = [
+      at('x', '2026-11-23T03:00:00Z', 1_000),
+      at('x', '2026-11-30T03:00:00Z', 1_100),
+      at('x', '2026-12-01T03:00:00Z', 1_500),
+      at('y', '2026-11-23T03:00:00Z', 2_000),
+      at('y', '2026-11-30T03:00:00Z', 2_050),
+    ];
+    const songs = [
+      { ...songOf({ x: OLD }), songKey: 'x' },
+      { ...songOf({ y: OLD }), songKey: 'y' },
+    ];
+    const samplesByVideo = new Map<string, GrowthSample[]>();
+    for (const s of samples) {
+      samplesByVideo.set(s.videoId, [...(samplesByVideo.get(s.videoId) ?? []), s]);
+    }
+    const board = (sweepDays: string[], sweepDaysOnlyFrom?: string) =>
+      buildMusicRankings({
+        songs,
+        samplesByVideo,
+        observationStart: null,
+        nowIso: NOW,
+        sweepDays,
+        measuredAt: '2026-12-01T05:00:00Z',
+        sweepDaysOnlyFrom,
+      }).rising7d.map((e) => [e.songKey, e.viewsGained, e.spanDays]);
+
+    it('treats a day with only a stopped run the same for songs with and without rows', () => {
+      // Without the log, 12/1 is a point: x gets the stopped run's reading, y does not.
+      expect(board(daysBetween('2026-11-20', '2026-11-30'))).toEqual([
+        ['x', 500, 7],
+        ['y', 50, 7],
+      ]);
+      // With it, every song's windows end on the last complete run's day.
+      expect(board(daysBetween('2026-11-20', '2026-11-30'), '2026-11-20')).toEqual([
+        ['x', 100, 7],
+        ['y', 50, 7],
+      ]);
+    });
+
+    it("ends on the measurement's day when a complete run finished on it", () => {
+      expect(board(daysBetween('2026-11-20', '2026-12-01'), '2026-11-20')).toEqual([
+        ['x', 500, 7],
+        ['y', 50, 7],
+      ]);
+    });
+  });
 });
 
 describe('musicHistoryBounds (#411)', () => {

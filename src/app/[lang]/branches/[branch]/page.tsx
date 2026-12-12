@@ -7,6 +7,7 @@ import {
   BranchMembers,
   headingWithCount,
 } from '@/components/BranchMembers/BranchMembers';
+import { type BranchStat, BranchStats } from '@/components/BranchStats/BranchStats';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -29,7 +30,7 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { formatMinutes } from '@/utils/format';
+import { formatDuration } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -136,10 +137,10 @@ async function BranchContent({ params }: PageProps) {
       ? dict.talents.countOne
       : fillTemplate(dict.talents.countOther, { count: number.format(view.ended.length) });
 
-  const stats: { id: string; label: string; value: string }[] = [
+  const stats: BranchStat[] = [
     { id: 'members', label: t.statMembers, value: number.format(view.members.length) },
     { id: 'streams', label: t.statStreams, value: number.format(view.streamCount) },
-    { id: 'airtime', label: t.statAirtime, value: formatMinutes(view.liveMinutes) },
+    { id: 'airtime', label: t.statAirtime, value: formatDuration(view.liveMinutes, locale) },
   ];
 
   // The branch in a sentence (#445): the members stat, and the groups of the list.
@@ -199,23 +200,7 @@ async function BranchContent({ params }: PageProps) {
         </Card>
       ) : (
         <>
-          <section
-            className="grid grid-cols-3 gap-4"
-            aria-label={t.activityHeading}
-            data-testid="branch-stats"
-          >
-            {stats.map((stat) => (
-              <Card key={stat.label} padding="sm">
-                <p className="text-xs uppercase tracking-wide text-muted">{stat.label}</p>
-                <p
-                  className="mt-1 text-2xl font-semibold tabular-nums"
-                  data-testid={`branch-stat-${stat.id}`}
-                >
-                  {stat.value}
-                </p>
-              </Card>
-            ))}
-          </section>
+          <BranchStats stats={stats} ariaLabel={t.activityHeading} />
 
           <BranchMembers
             heading={t.membersHeading}

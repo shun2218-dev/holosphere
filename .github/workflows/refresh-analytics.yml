@@ -77,7 +77,8 @@ jobs:
           # this job does no external fetching.
           POSTGRES_URL: ${{ secrets.PROD_POSTGRES_URL }}
           # After the rollups land, the script POSTs to /api/revalidate-analytics with this
-          # Bearer token so the dashboards refresh on the next request (#114). Both optional:
+          # Bearer token, which marks the cache stale (#114, 'max' since #310): the next visit
+          # still gets the old page and starts the refresh; the visit after it is new. Both optional:
           # if either is unset the script logs a skip and the ISR window is the fallback.
           APP_URL: ${{ secrets.APP_URL || vars.APP_URL }}
           INGEST_API_KEY: ${{ secrets.INGEST_API_KEY }}
