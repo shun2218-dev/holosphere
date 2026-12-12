@@ -48,6 +48,13 @@
  * by title substring and their canonical tag is *added* to every in-scope stream,
  * completing the tagging the LLM applied only intermittently.
  *
+ * The curated synonym seed is the one exception to "not in the read layer" (#383): the
+ * normalize-tags batch is not approved to run, so rows written before an alias existed keep
+ * their old spelling. New ingests fold through {@link canonicalizeTag}, and the places that
+ * count tags (the talent page's games, `/tags/[tag]`, the nightly tag engagement and
+ * milestones) fold through the same seed, so both spellings count as one tag without
+ * rewriting the database. It is a map lookup per tag, not grouping.
+ *
  * Heavy NLP is deliberately avoided — everything here is regex + Unicode-aware
  * string matching + a small curated synonym seed for the cross-script cases that
  * no amount of normalisation can bridge (`マイクラ` ≡ `マインクラフト`).
@@ -260,6 +267,22 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     canonical: 'Cooking',
     aliases: ['クッキング', '料理'],
   },
+  {
+    // #383: 「Tetris 99」(105本) と「テトリス99」(67本) が別のタグとして数えられていた。
+    // 同じ番号なので版数の判定も通る。
+    canonical: 'Tetris 99',
+    aliases: ['テトリス99'],
+  },
+  {
+    // #383: the 2021 Steam release of Corpse Party. In the corpus both spellings sit on the
+    // same five videos, so they are one topic. The year is a version token, so
+    // `buildAliasMap`'s guard would keep them apart in a normalize-tags run; the read side
+    // and new ingests fold them through `canonicalizeTag`. This is a curated pair, NOT a
+    // general "drop a trailing (YYYY)" rule: that would merge different games, e.g.
+    // `Prey (2006)` / `Prey (2017)` or `DOOM (1993)` / `DOOM (2016)`.
+    canonical: 'Corpse Party',
+    aliases: ['Corpse Party (2021)'],
+  },
   // ---- Song titles (epic #198, issue #200) --------------------------------
   // The same folding serves song-name tags: the extraction model sometimes
   // romanizes a title, drifts between kana spellings, or tags a song by its
@@ -332,6 +355,29 @@ for (const group of SYNONYM_GROUPS) {
 export function canonicalizeTag(tag: string): string {
   const cleaned = tag.normalize('NFKC').trim();
   return SYNONYM_LOOKUP.get(normalizeTagKey(cleaned)) ?? cleaned;
+}
+
+/** canonical spelling → the `normalizeTagKey` of every spelling that folds to it. */
+const KEYS_BY_CANONICAL = new Map<string, Set<string>>();
+for (const [key, canonical] of SYNONYM_LOOKUP) {
+  let keys = KEYS_BY_CANONICAL.get(canonical);
+  if (!keys) {
+    keys = new Set();
+    KEYS_BY_CANONICAL.set(canonical, keys);
+  }
+  keys.add(key);
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/**
+ * The `normalizeTagKey` of every spelling in `tag`'s synonym cluster (#383), or an empty set
+ * when the tag is in none. Lets a reader match stored rows written before an alias existed
+ * (`テトリス99` on `/tags/Tetris 99`) with one key lookup per row tag, without canonicalizing
+ * every row.
+ */
+export function synonymKeysOf(tag: string): ReadonlySet<string> {
+  return KEYS_BY_CANONICAL.get(canonicalizeTag(tag)) ?? NO_KEYS;
 }
 
 /**

@@ -131,4 +131,13 @@ describe('streamIngestSchema', () => {
     // valid category was supplied → `other` is prepended and `Minecraft` survives.
     if (result.success) expect(result.data.tags).toEqual(['other', 'Minecraft']);
   });
+
+  it('folds tag spellings through the synonym seed, one tag per game (#383)', () => {
+    const result = streamIngestSchema.safeParse({
+      ...validCollab,
+      tags: ['game', 'テトリス99', 'Tetris 99', 'Corpse Party (2021)'],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.tags).toEqual(['game', 'Tetris 99', 'Corpse Party']);
+  });
 });

@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { normalizeTags } from '@/domain/tag/tags';
 import type { Stream } from '@/domain/types';
+import { canonicalizeTag } from '@/ingestion/tags';
 
 export const streamIngestSchema = z
   .object({
@@ -62,11 +63,13 @@ export const streamIngestSchema = z
   // Coerce `tags` into the controlled vocabulary (see `@/domain/tags`). Done as a
   // normalisation rather than a hard reject so a slightly off-spec LLM tag set
   // never drops the whole (otherwise valid) stream — the chip vocabulary is kept
-  // clean without losing the stream's deterministic fields.
+  // clean without losing the stream's deterministic fields. Each tag is first folded
+  // through the curated synonym seed (#383), so a new video tagged `テトリス99` is stored
+  // as `Tetris 99`, and two spellings of one game collapse into one tag.
   .transform(
     (stream): Stream => ({
       ...stream,
-      tags: normalizeTags(stream.tags, stream.participantIds),
+      tags: normalizeTags(stream.tags.map(canonicalizeTag), stream.participantIds),
     }),
   );
 

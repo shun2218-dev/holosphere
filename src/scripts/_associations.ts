@@ -25,6 +25,8 @@
  * both numerator and denominator, never read as 0 (spec §3.1).
  */
 
+import { canonicalizeTag } from '@/ingestion/tags';
+
 // --------------------------------------------------------------------------
 // Engagement density (spec §3.1) + median
 // --------------------------------------------------------------------------
@@ -90,9 +92,13 @@ export function createTagEngagementAccumulator(): TagEngagementAccumulator {
   return { densitiesByTag: new Map() };
 }
 
-/** NFKC-normalize a tag so width/compatibility variants collapse (matches `_milestones`). */
+/**
+ * Fold a tag to its canonical spelling: NFKC (width/compatibility variants collapse) plus the
+ * curated synonym seed, so rows written before an alias existed (`テトリス99`) count under the
+ * canonical tag (`Tetris 99`) without rewriting them (#383). Matches `_milestones`.
+ */
 function normalizeTag(tag: string): string {
-  return tag.normalize('NFKC');
+  return canonicalizeTag(tag);
 }
 
 /**
