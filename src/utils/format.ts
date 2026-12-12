@@ -75,6 +75,6 @@ export function formatPeriod(start: string, granularity: Granularity, locale: Lo
       : granularity === 'month'
         ? { year: 'numeric', month: 'long' }
         : { year: 'numeric', month: 'short', day: 'numeric' };
-  // Buckets are in UTC.
+  // A bucket start is its Japan calendar date written at 00:00 UTC (`@/domain/buckets`).
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(start));
 }

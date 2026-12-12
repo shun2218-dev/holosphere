@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   classifyHardCap,
@@ -182,5 +182,63 @@ describe('withRetry', () => {
     // baseMs is huge: if the advised delay were ignored this would hang for ~30s.
     expect(await withRetry(fn, { baseMs: 10_000_000, retries: 3 })).toBe('ok');
     expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  describe('stopRetrying (#326)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('ends a wait at once and throws the last error, with no more tries', async () => {
+      const last = new HttpError(429, 'slow down', 20_000);
+      const fn = vi.fn(async () => {
+        throw last;
+      });
+      const stop = new AbortController();
+
+      const outcome = withRetry(fn, { stopRetrying: stop.signal }).catch((error) => error);
+      await vi.advanceTimersByTimeAsync(1_000);
+      stop.abort(new Error('quota spent elsewhere'));
+
+      expect(await outcome).toBe(last);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not cut short a try in progress', async () => {
+      let finish: (value: string) => void = () => {};
+      const fn = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+      const stop = new AbortController();
+
+      const pending = withRetry(fn, { stopRetrying: stop.signal });
+      stop.abort();
+      finish('ok');
+
+      expect(await pending).toBe('ok');
+    });
+
+    it('lets `signal` win when both abort', async () => {
+      const fn = vi.fn(async () => {
+        throw new HttpError(503, 'down');
+      });
+      const limit = new AbortController();
+      const stop = new AbortController();
+
+      const outcome = withRetry(fn, { signal: limit.signal, stopRetrying: stop.signal }).catch(
+        (error) => error,
+      );
+      await vi.advanceTimersByTimeAsync(100);
+      limit.abort(new Error('time limit'));
+      stop.abort();
+
+      expect(await outcome).toMatchObject({ message: 'time limit' });
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
   });
 });

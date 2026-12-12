@@ -106,3 +106,17 @@ it('says what kinds their songs are, with the count and the newest year of the l
     '兎田ぺこらの歌は、オリジナル曲と歌ってみたが2本ずつ。2026年に出た3本は、オリジナル曲が2本、歌ってみたが1本です。',
   );
 });
+
+it('says "1 video" for a year with one song, and "2 videos" for two, in English (#362)', async () => {
+  reads.videos = [
+    song('a', '2026-06-01', 'original'),
+    song('b', '2026-05-01', 'cover'),
+    song('c', '2025-04-01', 'cover'),
+  ];
+  const stream = await renderToReadableStream(await pageFor('pekora'));
+  await stream.allReady;
+  const html = (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  expect(html).toMatch(/>2026<[\s\S]*?>2 videos</);
+  expect(html).toMatch(/>2025<[\s\S]*?>1 video</);
+  expect(html).not.toContain('1 videos');
+});

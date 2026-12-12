@@ -1115,8 +1115,11 @@ build can succeed even when some of them fail. It allows 4 polls that failed bef
 including retries. That isn't an exact cutoff: a complete response that arrives slightly
 late may still be used, and no failure is hidden. **Even one fails
 the job**, because a video can drop out of the RSS feed before the next run. The site
-retries 5xx, network and parsing errors in that time. **It doesn't retry 403
-or 429**, so one short rate limit can fail a run. Deleted or private videos that are just
+retries 5xx, network and parsing errors in that time, and short rate limits (a 429, or
+a 403 `rateLimitExceeded`) after their `Retry-After` (#326). **It doesn't retry a spent
+daily quota** (403 or 429 `quotaExceeded`), other 403s, or a rate limit that asks for a
+wait over 30 seconds. A rate limit that lasts past the 30 seconds still fails the run.
+See [`YOUTUBE_API_RULES.md`](./YOUTUBE_API_RULES.md) §4. Deleted or private videos that are just
 missing from a successful response don't count. The site's logs show the cause, such as
 the daily quota or the API key. The job also fails if a
 response doesn't include the count, so **it can't succeed with a version of the site from

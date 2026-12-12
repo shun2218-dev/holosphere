@@ -561,7 +561,12 @@ CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR ごとに
    きても気づけません）。毎晩のジョブが埋める派生テーブルは、そのジョブが動くまで
    空です。
 6. マージコミットに `vX.Y.Z` のタグを付け、changelog のその節をノートにした GitHub
-   Release を公開します。
+   Release を公開します。公開すると `.github/workflows/close-released-issues.yml` が動き、
+   リリースに入った PR が closing keyword（`Closes #n`）で挙げた issue を閉じます。
+   デフォルトブランチが `main` なので、`develop` に PR をマージしたときには GitHub は
+   閉じません。keyword は行頭に書いたものだけを読みます。そのあとも `gh issue list` で、
+   リリースしたのに開いたままの issue（keyword のない PR のもの）がないか確かめ、あれば
+   手で閉じます。
 7. 本番に問題がないことを確かめたら、リリースブランチを `develop` に戻す PR を作ります。
    バージョンの更新と changelog を `develop` にも入れるためです。
 

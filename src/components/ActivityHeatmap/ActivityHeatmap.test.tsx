@@ -182,7 +182,7 @@ describe('<ActivityHeatmap />', () => {
         /^Saturday 22:00 · 15 streams · Saturday 8\sAM for you$/,
       );
       expect(screen.getAllByTestId('heatmap-cell-0-6')[0]).toHaveAccessibleName(
-        /^Monday 6:00 · 1 streams · Sunday 4\sPM for you$/,
+        /^Monday 6:00 · 1 stream · Sunday 4\sPM for you$/,
       );
     });
 
