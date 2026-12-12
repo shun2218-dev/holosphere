@@ -47,7 +47,7 @@
  *                                   idempotent, so the job is safe to re-run/overlap.
  *   5. revalidate (best-effort)   — once every write lands, POST the deployed app's
  *                                   `/api/revalidate-analytics` so the dashboards bust
- *                                   `ANALYTICS_TAG` on the next request (#114); a local run
+ *                                   `ANALYTICS_TAG` from the next visit on (#114); a local run
  *                                   or a failed ping is logged and skipped, never fatal.
  *
  * **Zero YouTube API calls** — titles, tags, and counts are already in the DB; this
@@ -982,7 +982,7 @@ async function fetchMusicObservationStart(db: Db): Promise<string | null> {
 
 /**
  * Best-effort cache bust (#114): ping the deployed app's revalidation Route Handler so the
- * dashboard reflects tonight's rollups on the next request rather than waiting out the full
+ * dashboard reflects tonight's rollups from the next visit on rather than waiting out the full
  * `cacheLife('hours')` ISR window. `revalidateTag` is a Next.js server primitive that
  * cannot run from this bare Node script (no request context — see
  * `docs/.../revalidateTag.md`), so we POST to a Bearer-authed route that calls it
@@ -1014,7 +1014,7 @@ async function revalidateAnalyticsCache(): Promise<void> {
       );
       return;
     }
-    console.log(`Cache revalidated (${ANALYTICS_TAG}) — dashboards refresh on the next request.`);
+    console.log(`Cache marked stale (${ANALYTICS_TAG}) — the next visit starts the refresh.`);
   } catch (error) {
     console.warn(
       `! cache revalidation request failed — ${message(error)} (ISR window is the fallback)`,
@@ -1489,7 +1489,7 @@ async function main(): Promise<void> {
   }
 
   // After every UPSERT has landed, ask the deployed app to bust the analytics cache so the
-  // dashboards reflect tonight's rollups on the next request (#114). Best-effort: it never
+  // dashboards reflect tonight's rollups from the next visit on (#114). Best-effort: it never
   // throws, so it cannot fail a job whose writes already succeeded.
   await revalidateAnalyticsCache();
 

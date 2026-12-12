@@ -68,9 +68,10 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Failed to persist stream' }, { status: 500 });
   }
 
-  // Webhook from an external system → expire the streams cache immediately so the
-  // dashboard reflects the new data on the very next request.
-  revalidateTag(STREAMS_TAG, { expire: 0 });
+  // Mark the streams cache stale so the new video shows from the next visit on. `'max'`
+  // (the bundled guide's recommendation, #310): that visit gets the page at once and
+  // starts the refresh, instead of waiting for it.
+  revalidateTag(STREAMS_TAG, 'max');
 
   return Response.json({ ok: true, id: parsed.data.id }, { status: 200 });
 }

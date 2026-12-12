@@ -6,6 +6,7 @@ import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { SongSteps, type SongStepView } from '@/components/SongSteps/SongSteps';
 import { TalentMusicEmpty } from '@/components/TalentMusicEmpty/TalentMusicEmpty';
 import { TalentMusicHeader } from '@/components/TalentMusicHeader/TalentMusicHeader';
+import { TalentMusicSkeleton } from '@/components/TalentMusicHeader/TalentMusicSkeleton';
 import {
   TalentSongList,
   type TalentSongListProps,
@@ -128,25 +129,6 @@ function talentIdOf(rawId: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** The page's frame while it streams in. */
-function TalentMusicSkeleton() {
-  return (
-    <PageContainer gap="md">
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <div className="h-4 w-24 animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-        <div className="h-12 w-72 max-w-full animate-pulse rounded-full bg-white/10 motion-reduce:animate-none" />
-        <div className="h-10 w-48 animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-        {['a', 'b', 'c', 'd'].map((id) => (
-          <div
-            key={id}
-            className="h-24 animate-pulse rounded-xl bg-white/[0.03] motion-reduce:animate-none"
-          />
-        ))}
-      </div>
-    </PageContainer>
-  );
 }
 
 async function TalentMusicContent({ params, searchParams }: PageProps) {

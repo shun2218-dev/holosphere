@@ -41,8 +41,9 @@ process via a separate API" the team flagged.
 **Design constraint already satisfied by the existing code:**
 - **Idempotent.** Upsert is keyed on the YouTube video id; re-running is safe.
 - **Dedup gate.** A video already in the DB never re-pays Gemini.
-- **Cache-correct.** A successful ingest expires `STREAMS_TAG`, so the dashboard
-  reflects new data on the next request without a rebuild.
+- **Cache-correct.** A successful ingest marks `STREAMS_TAG` stale (`'max'` since
+  #310), so the dashboard reflects new data without a rebuild: the next visit starts
+  the refresh, and the visit after it shows the new data.
 - **Bounded.** 12 videos/call keeps each invocation well under any serverless
   time limit.
 
@@ -84,8 +85,8 @@ spec are tagged **→ R#** (requirement number from §4).
 
 ### 🎨 Frontend Engineer
 - The read path must be untouched. The poll already calls
-  `revalidateTag(STREAMS_TAG, { expire: 0 })` on ingest, which is exactly what
-  Cache Components needs — verify nothing in the dashboard caches around it.
+  `revalidateTag(STREAMS_TAG, 'max')` on ingest (it was `{ expire: 0 }` until
+  #310), which is exactly what Cache Components needs — verify nothing in the dashboard caches around it.
 - Nice-to-have: a **"data last updated"** signal (e.g. `MAX(updated_at)` or the
   last successful run timestamp) so the UI can show freshness and we can
   eyeball that the scheduler is alive. Low priority, but cheap. **→ R7**

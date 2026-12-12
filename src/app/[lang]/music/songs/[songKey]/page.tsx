@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import {
@@ -66,10 +66,11 @@ interface ResolvedSongHub {
  * Returns `null` for malformed keys, stoplisted tags, and keys no video
  * carries — the page maps all three to `notFound()`, and `generateMetadata`
  * to the default catalog title. The grouping runs over the same `use cache`
- * reads as the catalog, so calling this from both the page body and
- * `generateMetadata` adds no extra DB cost.
+ * reads as the catalog, so it adds no extra DB cost; React `cache()` makes the
+ * page body and `generateMetadata` share one result per request (#438), so the
+ * whole catalog is grouped once, not twice.
  */
-async function resolveSongHub(rawSongKey: string): Promise<ResolvedSongHub | null> {
+const resolveSongHub = cache(async (rawSongKey: string): Promise<ResolvedSongHub | null> => {
   const requestedKey = tagFromSongKey(rawSongKey);
   if (!requestedKey) return null;
   // Alias-aware resolution (#200): a key derived from a known alias spelling
@@ -95,7 +96,7 @@ async function resolveSongHub(rawSongKey: string): Promise<ResolvedSongHub | nul
   const hub = collectSongHub(catalog.videos, stoplist, key, canonicalTagForSongKey);
   if (!hub) return null;
   return { key, requestedKey, hub, roster, statsAsOf: catalog.statsAsOf };
-}
+});
 
 /** "1 video" / "{n} videos" — the dictionary's own singular/plural pair. */
 function videosText(dict: Dictionary, count: number, locale: Locale): string {
