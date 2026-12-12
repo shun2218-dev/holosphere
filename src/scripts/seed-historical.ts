@@ -34,29 +34,40 @@
  *
  * Required env (.env.local): YOUTUBE_API_KEY, GEMINI_API_KEY, POSTGRES_URL.
  * Set ENV_FILE=.env.production to load a different env file (e.g. to target prod).
+ *
+ * Like the poll endpoint, it skips quarantined videos, records blocked, empty and
+ * unusable answers in `ingestion_failures`, and checks Gemini's answers before it
+ * retries a video with a marker, and after such a failure (#376). If the markers
+ * can't be read or saved, or a check fails, the whole sweep stops. While a marker is
+ * being saved or a check is running, no other video is sent to Gemini.
+ *
+ * Exit code: 1 when the run failed, even if it saved videos (saved ones stay saved,
+ * so running it again is safe). It fails when a count reaches its limit:
+ * MAX_YOUTUBE_FAILED=1 (#324), MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1 and
+ * MAX_DB_FAILED=1, with the same names and defaults as
+ * `scripts/jobs/incremental-ingest.sh`. It also fails when the sweep stopped early
+ * for any reason, when any channel failed, when
+ * an answer check failed, and when 2 or more videos failed in Gemini but none was
+ * saved or invalid (#376).
  */
 import { config } from 'dotenv';
-import { inArray, sql } from 'drizzle-orm';
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
-import { streamIngestSchema } from '@/app/api/ingest/schema';
-import { upsertStreamTx } from '@/db/ingest-core';
 import { schema, streams, talents } from '@/db/schema';
-import { buildStreamCandidate } from '@/ingestion/candidate';
+import { DEFAULT_GEMINI_MODEL, resolveGeminiModel } from '@/ingestion/extract';
+
 import {
-  DEFAULT_GEMINI_MODEL,
-  type ExtractedMetadata,
-  extractStreamMetadata,
-  resolveGeminiModel,
-} from '@/ingestion/extract';
-import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
-import {
-  fetchVideoDetails,
-  listPlaylistVideoIds,
-  resolveChannel,
-  type VideoDetails,
-} from '@/ingestion/youtube';
+  type BackfillContext,
+  type CliOptions,
+  message,
+  newCounts,
+  readLimits,
+  runFailures,
+  summaryLine,
+  sweep,
+} from './_seed-historical';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
@@ -79,42 +90,9 @@ function resolveBackfillLimit(explicit: number | undefined): number {
 /** Default per-channel parallelism (1 = the original sequential behaviour). */
 const DEFAULT_CONCURRENCY = 1;
 
-/** Run `worker` over `items` with at most `limit` in flight at once. */
-async function runPool<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let cursor = 0;
-  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (cursor < items.length) {
-      const index = cursor;
-      cursor += 1;
-      await worker(items[index]);
-    }
-  });
-  await Promise.all(runners);
-}
-
 // --------------------------------------------------------------------------
 // CLI
 // --------------------------------------------------------------------------
-
-interface CliOptions {
-  /** Single channel to backfill. When omitted, every rostered channel is processed. */
-  channel?: string;
-  host?: string;
-  limit?: number;
-  /** Backfill the ENTIRE channel history (ignore `--limit`/`BACKFILL_LIMIT`). */
-  all: boolean;
-  model: string;
-  delayMs: number;
-  dryRun: boolean;
-  /** Re-extract videos already in the DB (default: skip them to save Gemini cost). */
-  force: boolean;
-  /** How many videos to extract+upsert in parallel per channel (default 1). */
-  concurrency: number;
-}
 
 const HELP = `Backfill YouTube channels' historical streams into Postgres.
 
@@ -141,6 +119,15 @@ const HELP = `Backfill YouTube channels' historical streams into Postgres.
 
   Required env (.env.local): YOUTUBE_API_KEY, GEMINI_API_KEY, POSTGRES_URL.
   Env file: defaults to .env.local; set ENV_FILE=.env.production to override.
+
+  Skips quarantined videos and records unusable answers, like the poll endpoint. Stops
+  the sweep if an answer check fails or failure markers can't be read or saved.
+
+  Exits with 1 when a count reaches its limit (MAX_YOUTUBE_FAILED=1,
+  MAX_GEMINI_FAILED=10, MAX_QUOTA_EXHAUSTED=1, MAX_DB_FAILED=1), when the sweep stopped
+  early (ABORTED), when any channel or
+  answer check failed, or when 2+ videos failed in Gemini and none was saved or
+  invalid. Videos saved before that stay saved.
 `;
 
 function parseArgs(argv: string[]): CliOptions {
@@ -240,259 +227,11 @@ function requireEnv(name: string): string {
   return value;
 }
 
-// --------------------------------------------------------------------------
-// Generic helpers
-// --------------------------------------------------------------------------
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-// --------------------------------------------------------------------------
-// Host resolution
-// --------------------------------------------------------------------------
-
-/**
- * Pick the host talent id. An explicit `--host` wins (and must exist in the
- * roster); otherwise we match the channel title against roster display names and
- * require an unambiguous single hit.
- */
-function resolveHost(
-  explicit: string | undefined,
-  channelTitle: string,
-  roster: Map<string, string>,
-): string {
-  if (explicit) {
-    if (!roster.has(explicit)) {
-      throw new Error(
-        `--host "${explicit}" is not a known talent id. Known ids: ${[...roster.keys()].join(', ')}`,
-      );
-    }
-    return explicit;
-  }
-
-  const haystack = channelTitle.toLowerCase();
-  const matches = [...roster.entries()].filter(([, name]) => haystack.includes(name.toLowerCase()));
-  if (matches.length === 1) return matches[0][0];
-
-  throw new Error(
-    matches.length === 0
-      ? `Could not infer a host talent from channel "${channelTitle}". Pass --host <talentId>.`
-      : `Channel "${channelTitle}" matched multiple talents (${matches.map(([id]) => id).join(', ')}). Pass --host <talentId>.`,
-  );
-}
-
-// The Gemini extraction step (prompt + call + parse) lives in the shared
-// `@/ingestion/extract` module so the backfill and the incremental webhook use
-// one identical prompt — see `extractStreamMetadata`.
-
-// --------------------------------------------------------------------------
-// Main
-// --------------------------------------------------------------------------
-
-const message = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-type Db = NodePgDatabase<typeof schema>;
-
-interface Counts {
-  fetched: number;
-  upserted: number;
-  skippedExisting: number;
-  skippedPreGemini: number;
-  geminiFailed: number;
-  invalid: number;
-  dbFailed: number;
-  /** Gemini 429s with no `retryAfterMs` — i.e. a hard cap (daily quota/billing). */
-  quotaExhausted: number;
-  /** Which of the two that hard cap was, as far as the response body said (#276). */
-  hardCapReason: HardCapReason | null;
-}
-
-/**
- * After this many hard-cap Gemini 429s we conclude the run cannot continue (the
- * per-day quota is gone, or the credits are — see `describeHardCap`) and abort
- * the whole sweep rather than churning every remaining video through it.
- * Set high enough to ride out a transient burst of hard-cap 429s (which can show
- * up under load even with quota left) and only stop on genuine exhaustion — each
- * hard-cap 429 fails fast (non-retryable), so a higher bar costs little.
- */
-const QUOTA_ABORT_THRESHOLD = 30;
-
-interface BackfillContext {
-  db: Db;
-  roster: Map<string, string>;
-  rosterIds: Set<string>;
-  youtubeApiKey: string;
-  geminiApiKey: string;
-  /** Max recent uploads to consider per channel; `undefined` = entire history. */
-  limit: number | undefined;
-  options: CliOptions;
-  counts: Counts;
-  /** Flipped to true once Gemini hard-caps us (quota or credits) — stops the sweep. */
-  aborted: boolean;
-}
-
-/**
- * Backfill one channel's most-recent `ctx.limit` uploads. `explicitHost`, when
- * given, is the deterministic roster id of the channel owner (always set in the
- * all-roster sweep); otherwise the host is inferred from the channel title.
- */
-async function processChannel(
-  channel: string,
-  explicitHost: string | undefined,
-  ctx: BackfillContext,
-): Promise<void> {
-  const { db, roster, rosterIds, youtubeApiKey, geminiApiKey, limit, options, counts } = ctx;
-  if (ctx.aborted) return;
-
-  const { uploadsPlaylistId, channelTitle } = await resolveChannel(channel, youtubeApiKey);
-  const hostId = resolveHost(explicitHost, channelTitle, roster);
-  console.log(`\nChannel: ${channelTitle}  →  host: ${hostId}`);
-
-  // Quota saver: stop paging the uploads playlist as soon as a whole page is
-  // already in the DB — since it's newest-first, every older page is ingested too.
-  // Skipped under --force (re-extracts everything) and under --all: "ENTIRE
-  // history" must not bail at the first already-ingested page, or scattered older
-  // gaps (e.g. Shorts once dropped for sub-minute duration) are never reached. The
-  // dedup gate below still keeps Gemini off videos already in the DB.
-  let stoppedEarly = false;
-  const videoIds = await listPlaylistVideoIds(uploadsPlaylistId, youtubeApiKey, {
-    limit,
-    stopAfterPage:
-      options.force || options.all
-        ? undefined
-        : async (pageVideoIds) => {
-            const known = await db
-              .select({ id: streams.id })
-              .from(streams)
-              .where(inArray(streams.id, pageVideoIds));
-            if (known.length === pageVideoIds.length) {
-              stoppedEarly = true;
-              return true;
-            }
-            return false;
-          },
-  });
-  if (stoppedEarly) {
-    console.log(
-      `  (reached already-ingested history after ${videoIds.length} — stopped paging early)`,
-    );
-  }
-
-  // Dedup gate: never re-pay Gemini for a stream we already have (unless --force).
-  const existing =
-    options.force || videoIds.length === 0
-      ? new Set<string>()
-      : new Set(
-          (
-            await db.select({ id: streams.id }).from(streams).where(inArray(streams.id, videoIds))
-          ).map((r) => r.id),
-        );
-  const fresh = videoIds.filter((id) => !existing.has(id));
-  counts.skippedExisting += videoIds.length - fresh.length;
-  if (fresh.length === 0) {
-    console.log(`  ${videoIds.length} found, all already ingested — nothing to do.`);
-    return;
-  }
-
-  console.log(`  ${videoIds.length} found, ${fresh.length} new. Hydrating details…`);
-  const { videos } = await fetchVideoDetails(fresh, youtubeApiKey);
-  counts.fetched += videos.length;
-
-  // Process one hydrated video: extract → validate → upsert, updating counters.
-  // Safe to call concurrently — counter writes are atomic in single-threaded JS,
-  // and each upsert runs in its own transaction on its own pooled connection.
-  const processVideo = async (video: VideoDetails): Promise<void> => {
-    // Once aborted, drain the in-flight pool immediately without more API calls.
-    if (ctx.aborted) return;
-
-    // Zero-duration items are live/upcoming/unparseable — not finished streams.
-    if (video.durationMin <= 0 || !video.startedAt) {
-      counts.skippedPreGemini += 1;
-      return;
-    }
-
-    let meta: ExtractedMetadata;
-    try {
-      meta = await extractStreamMetadata(video, hostId, roster, {
-        apiKey: geminiApiKey,
-        model: options.model,
-      });
-    } catch (error) {
-      counts.geminiFailed += 1;
-      // A 429 with no server-advised delay is a hard cap (daily quota / billing).
-      // Once enough pile up, stop the whole sweep instead of burning the rest.
-      if (error instanceof HttpError && error.status === 429 && error.retryAfterMs === undefined) {
-        counts.quotaExhausted += 1;
-        // First diagnosis wins — a later `unknown` must not overwrite a specific one.
-        counts.hardCapReason ??= hardCapReasonOf(error);
-        if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !ctx.aborted) {
-          ctx.aborted = true;
-          console.error(
-            `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — ` +
-              `${describeHardCap(counts.hardCapReason ?? 'unknown')}. ` +
-              'Stopping; the dedup gate resumes from what is already saved.',
-          );
-        }
-      }
-      console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
-      return;
-    }
-
-    const parsed = streamIngestSchema.safeParse(
-      buildStreamCandidate(
-        video,
-        hostId,
-        meta,
-        rosterIds,
-        (id) => {
-          const name = roster.get(id);
-          return name ? [name] : [];
-        },
-        [...roster.values()],
-      ),
-    );
-    if (!parsed.success) {
-      counts.invalid += 1;
-      const issues = parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; ');
-      console.warn(`  ! skip ${video.id}: validation failed — ${issues}`);
-      return;
-    }
-
-    if (options.dryRun) {
-      counts.upserted += 1;
-      console.log(
-        `  ✓ [dry] ${video.id} "${parsed.data.title}" — ${parsed.data.kind}, ` +
-          `${parsed.data.participantIds.length} participant(s), tags: [${parsed.data.tags.join(', ')}]`,
-      );
-      return;
-    }
-
-    try {
-      await db.transaction((tx) => upsertStreamTx(tx, parsed.data));
-      counts.upserted += 1;
-      console.log(`  ✓ ${video.id} "${parsed.data.title}" (${parsed.data.kind})`);
-    } catch (error) {
-      counts.dbFailed += 1;
-      console.warn(`  ! skip ${video.id}: DB write failed — ${message(error)}`);
-    }
-  };
-
-  if (options.concurrency > 1) {
-    // Parallelism bounds the request rate (retry/backoff absorbs the occasional
-    // 429), so the per-call `--delay` throttle is not used in this mode.
-    await runPool(videos, options.concurrency, processVideo);
-  } else {
-    for (let i = 0; i < videos.length; i += 1) {
-      if (i > 0 && options.delayMs > 0) await sleep(options.delayMs);
-      await processVideo(videos[i]);
-    }
-  }
-}
-
-async function main(): Promise<void> {
+/** Run the backfill, and return why it failed (empty if it succeeded). */
+async function main(): Promise<string[]> {
   const options = parseArgs(process.argv.slice(2));
+  // Read the limits first, so that a wrong one fails before any API call.
+  const limits = readLimits(process.env);
   const youtubeApiKey = requireEnv('YOUTUBE_API_KEY');
   const geminiApiKey = requireEnv('GEMINI_API_KEY');
   const connectionString = requireEnv('POSTGRES_URL');
@@ -505,17 +244,8 @@ async function main(): Promise<void> {
   });
   const db = drizzle(pool, { schema });
 
-  const counts: Counts = {
-    fetched: 0,
-    upserted: 0,
-    skippedExisting: 0,
-    skippedPreGemini: 0,
-    geminiFailed: 0,
-    invalid: 0,
-    dbFailed: 0,
-    quotaExhausted: 0,
-    hardCapReason: null,
-  };
+  const counts = newCounts();
+  let abortReason: string | null = null;
 
   try {
     // The roster is our FK universe: hosts and participants must exist in it.
@@ -542,7 +272,7 @@ async function main(): Promise<void> {
       limit,
       options,
       counts,
-      aborted: false,
+      abortReason: null,
     };
 
     // Targets: one explicit channel, or every talent that has a channel registered.
@@ -584,32 +314,21 @@ async function main(): Promise<void> {
         `${options.dryRun ? ' (dry run)' : ''}${options.force ? ' (force re-extract)' : ''}.`,
     );
 
-    for (const target of targets) {
-      if (ctx.aborted) break;
-      try {
-        await processChannel(target.channel, target.host, ctx);
-      } catch (error) {
-        // One bad channel (bad id, quota, transient API error) must not abort the
-        // whole roster sweep — log it and carry on to the next channel.
-        console.warn(`  ! channel "${target.channel}" failed — ${message(error)}`);
-      }
-    }
+    await sweep(targets, ctx);
+    abortReason = ctx.abortReason;
   } finally {
     await pool.end();
   }
 
-  const wasAborted = counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD;
-  console.log(
-    `\n${wasAborted ? `ABORTED — ${describeHardCap(counts.hardCapReason ?? 'unknown')}. ` : 'Done. '}` +
-      `fetched=${counts.fetched} upserted=${counts.upserted} ` +
-      `skippedExisting=${counts.skippedExisting} skippedPreGemini=${counts.skippedPreGemini} ` +
-      `geminiFailed=${counts.geminiFailed} quotaExhausted=${counts.quotaExhausted} ` +
-      `invalid=${counts.invalid} dbFailed=${counts.dbFailed}`,
-  );
+  console.log(`\n${summaryLine(counts, abortReason)}`);
+  return runFailures(counts, limits, abortReason);
 }
 
 main()
-  .then(() => process.exit(0))
+  .then((failures) => {
+    for (const failure of failures) console.error(`ERROR: ${failure}`);
+    process.exit(failures.length > 0 ? 1 : 0);
+  })
   .catch((error) => {
     console.error('Historical seed failed:', message(error));
     process.exit(1);

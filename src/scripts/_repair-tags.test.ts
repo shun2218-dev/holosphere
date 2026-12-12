@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_GEMINI_MODEL } from '@/ingestion/extract';
+
 import {
   hasTitleMusicSignal,
+  pickRepairModel,
   planTagRepair,
   type RepairCandidate,
   selectPlannedWrites,
@@ -277,5 +280,31 @@ describe('selectPlannedWrites (replaying an audited plan, #189)', () => {
     const { writes } = selectPlannedWrites(plan);
     writes[0].tags.push('mutated');
     expect(plan[0].after).toEqual(['dance', 'ビビデバ']);
+  });
+});
+
+describe('pickRepairModel (#356)', () => {
+  it('prefers --model, then the --env file, then the shell', () => {
+    expect(pickRepairModel({ cli: 'a', envFile: 'b', shell: 'c' })).toEqual({
+      model: 'a',
+      source: '--model',
+    });
+    expect(pickRepairModel({ envFile: 'b', shell: 'c' })).toEqual({
+      model: 'b',
+      source: 'env file',
+    });
+    expect(pickRepairModel({ shell: 'c' })).toEqual({ model: 'c', source: 'shell' });
+  });
+
+  it('skips blank names, trims, and falls back to the shared default', () => {
+    expect(pickRepairModel({ cli: ' ', envFile: '  b  ', shell: 'c' })).toEqual({
+      model: 'b',
+      source: 'env file',
+    });
+    expect(pickRepairModel({ envFile: '', shell: '' })).toEqual({
+      model: DEFAULT_GEMINI_MODEL,
+      source: 'default',
+    });
+    expect(pickRepairModel({})).toEqual({ model: DEFAULT_GEMINI_MODEL, source: 'default' });
   });
 });
