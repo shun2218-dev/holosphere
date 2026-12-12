@@ -69,4 +69,71 @@ test.describe("A talent's colours", () => {
     await expect(page).toHaveURL(/\/en\/talents\/miko$/);
     await navColour(page).toHaveCSS('color', MIKO);
   });
+
+  // The page is shown but React hasn't hydrated it yet, and someone leaves through
+  // the nav (#305). A slow CPU makes that window long enough to hit.
+  test('go away when the page is left before it has hydrated', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+
+    // The page's colours come in the server's HTML; React gives the `<style>` a
+    // `media` when it hydrates it. React marks the nav link as hydrated with its props.
+    let leftEarly = false;
+    for (let attempt = 0; attempt < 3 && !leftEarly; attempt++) {
+      await page.goto('/en/talents/miko', { waitUntil: 'commit' });
+      leftEarly = await page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const tick = () => {
+              const link = document.querySelector<HTMLElement>('[data-testid="nav-music"]');
+              const style = document.querySelector('style[data-testid="talent-theme"]');
+              if (
+                link &&
+                style &&
+                Object.keys(link).some((key) => key.startsWith('__reactProps'))
+              ) {
+                resolve(!style.hasAttribute('media'));
+                link.click();
+                return;
+              }
+              requestAnimationFrame(tick);
+            };
+            tick();
+          }),
+      );
+    }
+    // Without leaving early, this checks nothing.
+    expect(leftEarly).toBe(true);
+
+    // Every frame on the music page, until well after the talent page has hydrated.
+    const accents = await page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          let start: number | null = null;
+          const tick = (now: number) => {
+            if (location.pathname === '/en/music') {
+              start ??= now;
+              seen.push(
+                getComputedStyle(document.documentElement).getPropertyValue('--hs-accent').trim(),
+              );
+            }
+            if (start === null || now - start < 4000) requestAnimationFrame(tick);
+            else resolve(seen);
+          };
+          requestAnimationFrame(tick);
+        }),
+    );
+    expect(accents.length).toBeGreaterThan(0);
+    expect(
+      accents.filter((accent) => accent.toLowerCase() === '#ff9cb4').length,
+      'frames in her colours',
+    ).toBe(0);
+    await expect(page.getByTestId('nav-music')).toHaveCSS('color', SITE);
+
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.goBack();
+    await expect(page).toHaveURL(/\/en\/talents\/miko$/);
+    await navColour(page).toHaveCSS('color', MIKO);
+  });
 });
