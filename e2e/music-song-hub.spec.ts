@@ -73,15 +73,16 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
     await expectNotFound(page);
   });
 
-  // A `%`, `~` or `.` in the name (#352). The demo dataset has no such song, so the
-  // page is a 404; what matters is that Next routes the link to it (a `%25` in the
-  // path was a 500 before the page ran). The populated page is in `page.test.tsx`.
+  // A `%`, `~` or `.` in the name (#352). What matters is that Next routes the link
+  // to the page (a `%25` in the path was a 500 before the page ran): the page answers
+  // 200 if the catalog has the song and 404 if not. The populated page is in
+  // `page.test.tsx`.
   for (const name of ['100% Love', '50%2F50', '~25', 'ハッピー~', '.', '..']) {
-    test(`routes the link to a song named ${name}`, async ({ page }) => {
+    test(`routes the link to a song named ${name}`, async ({ request }) => {
       const path = songHubHref('ja', songKeyFromTag(name));
       expect(path).not.toContain('%25');
-      await page.goto(path);
-      await expectNotFound(page, 'ページが見つかりません');
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect([200, 404]).toContain(response.status());
     });
   }
 
