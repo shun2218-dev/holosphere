@@ -157,6 +157,21 @@ describe('ask.sh write mode patch', () => {
     expect(patched(r.patch)).toEqual(['b.txt']);
   });
 
+  it('does not delete a file the tool only adds to .gitignore', () => {
+    const r = ask('codex', { MODE: 'write', STUB_ACTION: 'echo b.txt >>.gitignore' });
+    expect(r.status).toBe(0);
+    expect(patched(r.patch)).toEqual(['.gitignore']);
+  });
+
+  it('still shows a file the tool deletes after ignoring it', () => {
+    const r = ask('codex', {
+      MODE: 'write',
+      STUB_ACTION: 'echo b.txt >>.gitignore; rm b.txt',
+    });
+    expect(patched(r.patch)).toEqual(['.gitignore', 'b.txt']);
+    expect(r.patch).toContain('deleted file mode');
+  });
+
   it('copies an INCLUDE folder the clone already has into it, not under it', () => {
     write('a-dir/new.md', 'untracked\n');
     write('a-dir/tracked.md', 'tracked\n');
@@ -186,6 +201,14 @@ describe('ask.sh read mode check', () => {
   it('warns when the tool writes an ignored file', () => {
     const r = ask('gemini', { STUB_ACTION: 'mkdir ignored && echo x >ignored/f' });
     expect(r.stderr).toContain('changed files in the clone during a read-only run');
+  });
+
+  it('warns when the tool stages a change DIRTY had already made', () => {
+    write('a.txt', 'a1\ndirty\n');
+    const r = ask('gemini', { DIRTY: '1', STUB_ACTION: 'git add a.txt' });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("changed the clone's index, HEAD or branches");
+    expect(r.stderr).not.toContain('changed files');
   });
 
   it('stays quiet when the tool only reads', () => {
@@ -228,6 +251,55 @@ describe('ask.sh INCLUDE links', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('symlink in the clone');
     expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('copies a folder past a symlink at REV that the copy does not write', () => {
+    write('docs/keep.md', 'x\n');
+    symlinkSync('../a.txt', path.join(repo, 'docs/latest'));
+    git('add', 'docs');
+    git('commit', '-qm', 'link');
+    const rev = git('rev-parse', 'HEAD').trim();
+    git('rm', '-q', 'docs/latest');
+    git('commit', '-qm', 'no link');
+    write('docs/notes.md', 'untracked\n');
+    const r = ask('codex', {
+      REV: rev,
+      MODE: 'write',
+      INCLUDE: 'docs',
+      STUB_ACTION: 'test -f docs/notes.md && echo ok >>b.txt',
+    });
+    expect(r.status).toBe(0);
+    expect(patched(r.patch)).toEqual(['b.txt']);
+  });
+
+  it('refuses a folder whose file is a symlink in the clone at REV', () => {
+    const outside = path.join(root, 'outside');
+    writeFileSync(outside, 'outside\n');
+    write('docs/keep.md', 'x\n');
+    symlinkSync(outside, path.join(repo, 'docs/latest'));
+    git('add', 'docs');
+    git('commit', '-qm', 'link');
+    const rev = git('rev-parse', 'HEAD').trim();
+    git('rm', '-q', 'docs/latest');
+    git('commit', '-qm', 'no link');
+    write('docs/latest', 'a file now\n');
+    const r = ask('codex', { REV: rev, INCLUDE: 'docs' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('symlink in the clone');
+    expect(readFileSync(outside, 'utf8')).toBe('outside\n');
+  });
+
+  it('refuses a file where the clone at REV has a folder', () => {
+    write('notes/x.md', 'x\n');
+    git('add', 'notes');
+    git('commit', '-qm', 'folder');
+    const rev = git('rev-parse', 'HEAD').trim();
+    git('rm', '-rq', 'notes');
+    git('commit', '-qm', 'no folder');
+    write('notes', 'a file\n');
+    const r = ask('codex', { REV: rev, INCLUDE: 'notes' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('a file in one tree, a folder in the other');
   });
 
   it('refuses a missing path', () => {

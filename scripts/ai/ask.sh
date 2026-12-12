@@ -72,11 +72,26 @@ for p in ${INCLUDE:-}; do
         echo "INCLUDE refused (missing, .env file or symlink): $p" >&2; exit 2
     fi
     # REV may have a link where the live tree has a folder; copying through it
-    # would write outside the clone
-    if [ -n "$(link_in "$work/repo" "$p")" ] ||
-        { [ -e "$work/repo/$p" ] && [ -n "$(find "$work/repo/$p" -type l -print -quit)" ]; }; then
+    # would write outside the clone. Only the paths the copy writes matter.
+    if [ -n "$(link_in "$work/repo" "$p")" ]; then
         echo "INCLUDE refused (symlink in the clone at $rev): $p" >&2; exit 2
     fi
+    # Every path the copy writes, and its kind in the live tree; the clone must
+    # have nothing there, or the same kind and no link (a file copied onto a
+    # folder would land inside it).
+    while IFS= read -r -d '' src; do
+        dst="$work/repo/${src#"$repo/"}"
+        if [ -L "$dst" ]; then
+            echo "INCLUDE refused (symlink in the clone at $rev): ${src#"$repo/"}" >&2; exit 2
+        fi
+        src_dir=0 dst_dir=0
+        [ -d "$src" ] && src_dir=1
+        [ -d "$dst" ] && dst_dir=1
+        if [ -e "$dst" ] && [ "$src_dir" != "$dst_dir" ]; then
+            echo "INCLUDE refused (a file in one tree, a folder in the other at $rev): ${src#"$repo/"}" >&2
+            exit 2
+        fi
+    done < <(find "$repo/$p" -print0)
     if [ -d "$repo/$p" ]; then
         # copy the contents, so a folder the clone already has is not nested in itself
         mkdir -p "$work/repo/$p"
@@ -88,16 +103,24 @@ for p in ${INCLUDE:-}; do
 done
 set +f
 
-# snapshot: print the tree id of the clone's files as they are now. It goes
-# through a separate index, so it moves neither HEAD nor the index the tool
-# sees, and still counts files the tool stages or commits. Read mode adds
-# ignored files too, so a write to one of them is noticed as well.
+# snapshot <base>: print the tree id of the clone's files as they are now. It
+# goes through a separate index, so it moves neither HEAD nor the index the
+# tool sees, and still counts files the tool stages or commits. It starts from
+# <base>, so a file already there stays in even when the tool adds it to
+# .gitignore, and is never shown as deleted unless it is gone. Read mode adds
+# new ignored files too, so a write to one of them is noticed as well.
 snapshot() {
     local index="$work/snapshot.index" force=()
     [ "$mode" = read ] && force=(-f)
     rm -f "$index"
-    (cd "$work/repo" && GIT_INDEX_FILE="$index" git add -A ${force[@]+"${force[@]}"} . &&
+    (cd "$work/repo" && GIT_INDEX_FILE="$index" git read-tree "$1" &&
+        GIT_INDEX_FILE="$index" git add -A ${force[@]+"${force[@]}"} . &&
         GIT_INDEX_FILE="$index" git write-tree)
+}
+# git_state: HEAD, the branches and what is staged in the clone's own index.
+# Staging changes no file, so the snapshots cannot see it.
+git_state() {
+    (cd "$work/repo" && { git rev-parse HEAD; git for-each-ref; git ls-files -s; } | git hash-object --stdin)
 }
 
 if [ "$mode" = write ]; then
@@ -121,7 +144,8 @@ $(cat "$prompt_file")"
 
 # Compare with the clone as the tool found it, so the patch and the read-only
 # check cover only what the tool changed, not what DIRTY or INCLUDE put there
-before=$(snapshot)
+before=$(snapshot HEAD)
+state_before=$(git_state)
 
 cd "$work/repo"
 start=$(date +%s)
@@ -163,14 +187,20 @@ if [ "$status" -ne 0 ] || [ ! -s "$out" ]; then
     exit 3
 fi
 
-after=$(snapshot)
+after=$(snapshot "$before")
 # Gemini has no read-only sandbox, and its allow list includes find and sed,
 # which can write (find -delete / -exec, sed -i), so check. This compares file
-# contents, so it also sees a change to a file DIRTY had already changed; it
-# cannot see a write outside the clone.
-if [ "$mode" = read ] && [ "$before" != "$after" ]; then
-    echo "warning: $tool changed files in the clone during a read-only run:" >&2
-    git diff --stat "$before" "$after" >&2
+# contents, so it also sees a change to a file DIRTY had already changed, and
+# the clone's git state, so it sees staging or a commit too; it cannot see a
+# write outside the clone.
+if [ "$mode" = read ]; then
+    if [ "$before" != "$after" ]; then
+        echo "warning: $tool changed files in the clone during a read-only run:" >&2
+        git diff --stat "$before" "$after" >&2
+    fi
+    if [ "$state_before" != "$(git_state)" ]; then
+        echo "warning: $tool changed the clone's index, HEAD or branches during a read-only run" >&2
+    fi
 fi
 if [ "$mode" = write ]; then
     git diff --binary "$before" "$after" >"$out.patch"
