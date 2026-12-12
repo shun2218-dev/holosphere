@@ -21,10 +21,13 @@
  *      growth plus the newest arrivals, with the observation-start metadata for the "since tracking
  *      began" note. **Only *songs* are ranked, never talents** (no-shaming guardrail G3). Growth is
  *      the **carry-forward endpoint** delta of each song's aggregate view series — reusing
- *      `src/domain/growth.buildGrowthSeries` verbatim rather than re-deriving carry-forward, so the
+ *      `src/domain/talent/growth.buildGrowthSeries` verbatim rather than re-deriving carry-forward, so the
  *      per-(video, UTC-day) dedupe that absorbs intra-sweep timestamp drift is the *same* geometry
  *      the desktop growth charts draw (and the day-bucketing means there is no equal-timestamp bucket
- *      hazard to cluster around).
+ *      hazard to cluster around). It also gets the same corrections as the talent growth (#411,
+ *      #393): each version's publish time, so a video read for the first time partway through adds
+ *      no jump while a new one still counts from zero; and the days the sweep ran, so a window
+ *      starts and ends on a measured day rather than on the song's last change.
  *
  * **Truthful data (the load-bearing rule).** A hidden/absent view count is `null`, never `0`. A song
  * whose videos all hide their view count has `totalViews: null` (unknown), never a fabricated `0`; a
@@ -54,6 +57,11 @@ export interface MusicSongVideo {
   tags: string[];
   /** Latest `video_stats.view_count`; `null` when hidden/absent or not yet swept. */
   viewCount: number | null;
+  /**
+   * When it was last measured (`video_stats.fetched_at`, ISO-8601); `null` when not yet swept. Read
+   * by the rising boards only (#411), never stored in the song's refs.
+   */
+  fetchedAt?: string | null;
 }
 
 /** One video reference stored in a song's bounded `videos` JSONB (lean, chronological). */
@@ -279,6 +287,13 @@ export interface MusicRankingsInput {
   observationStart: string | null;
   /** Reference "now" (ISO) for the new-arrival window — the job's wall-clock, kept out of the module. */
   nowIso: string;
+  /**
+   * UTC days (`YYYY-MM-DD`) the metrics sweep ran, changed or not (#411, as the talent growth's
+   * `sweepDays`): each one from a song's first reading on is a reading of every version.
+   */
+  sweepDays?: readonly string[];
+  /** When each video was last measured (`video_stats.fetched_at`, ISO-8601), by id (#411). */
+  measuredAtByVideo?: ReadonlyMap<string, string>;
 }
 
 export interface MusicRankingsOptions {
@@ -294,23 +309,46 @@ export const DEFAULT_TOP_N = 20;
 export const DEFAULT_NEW_ARRIVAL_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
 
+/** What every song's window growth reads besides its own samples. */
+type GrowthContext = Pick<MusicRankingsInput, 'samplesByVideo' | 'sweepDays' | 'measuredAtByVideo'>;
+
+/** The later of two ISO times; an unparseable one loses. */
+function laterIso(a: string | null, b: string): string | null {
+  if (!Number.isFinite(Date.parse(b))) return a;
+  return a === null || Date.parse(b) > Date.parse(a) ? b : a;
+}
+
 /** The window growth of one song's aggregate view series (carry-forward endpoints via growth.ts). */
 function windowGrowth(
   song: MusicSong,
-  samplesByVideo: ReadonlyMap<string, readonly GrowthSample[]>,
+  context: GrowthContext,
   windowDays: number,
 ): MusicRankingEntry | null {
+  const { samplesByVideo, sweepDays, measuredAtByVideo } = context;
   const samples: GrowthSample[] = [];
+  const publishedAt = new Map<string, string>();
+  let measuredAt: string | null = null;
   for (const ref of song.videos) {
     const videoSamples = samplesByVideo.get(ref.videoId);
-    if (videoSamples) samples.push(...videoSamples);
+    if (!videoSamples) continue;
+    samples.push(...videoSamples);
+    publishedAt.set(ref.videoId, ref.startedAt);
+    const measured = measuredAtByVideo?.get(ref.videoId);
+    if (measured !== undefined) measuredAt = laterIso(measuredAt, measured);
   }
   if (samples.length === 0) return null;
 
   // Reuse the desktop growth geometry verbatim: per-(video, day) dedupe + carry-forward aggregate,
   // then `viewsGained` is the window's endpoint delta. A short/hidden history yields hasData:false
-  // or a null/≤0 gain, which we drop — no fabricated momentum.
-  const series = buildGrowthSeries(samples, { windowDays });
+  // or a null/≤0 gain, which we drop — no fabricated momentum. With the publish times (#411), a
+  // version read for the first time inside the window (ingested late, or its earlier rows outside
+  // the job's scan) adds nothing, while one published inside it still counts every view it has.
+  const series = buildGrowthSeries(samples, {
+    windowDays,
+    publishedAt,
+    sweepDays,
+    measuredAt,
+  });
   if (!series.hasData || series.viewsGained === null || series.viewsGained <= 0) return null;
 
   return {
@@ -326,12 +364,12 @@ function windowGrowth(
 /** Rank songs by a window's view growth, descending; ties broken by key for determinism. Top-N. */
 function rankWindow(
   songs: readonly MusicSong[],
-  samplesByVideo: ReadonlyMap<string, readonly GrowthSample[]>,
+  context: GrowthContext,
   windowDays: number,
   topN: number,
 ): MusicRankingEntry[] {
   return songs
-    .map((song) => windowGrowth(song, samplesByVideo, windowDays))
+    .map((song) => windowGrowth(song, context, windowDays))
     .filter((entry): entry is MusicRankingEntry => entry !== null)
     .sort((a, b) => b.viewsGained - a.viewsGained || a.songKey.localeCompare(b.songKey))
     .slice(0, topN);
@@ -349,7 +387,7 @@ export function buildMusicRankings(
 ): MusicRankingsPayload {
   const topN = options.topN ?? DEFAULT_TOP_N;
   const newArrivalWindowDays = options.newArrivalWindowDays ?? DEFAULT_NEW_ARRIVAL_DAYS;
-  const { songs, samplesByVideo, observationStart, nowIso } = input;
+  const { songs, observationStart, nowIso } = input;
 
   // New arrivals: songs whose earliest upload falls within the recency window. Independent of
   // history — the earliest ref's `startedAt` (refs are chrono-sorted, so [0] is the debut).
@@ -376,8 +414,8 @@ export function buildMusicRankings(
   return {
     metric: 'music_rankings',
     observationStart,
-    rising7d: rankWindow(songs, samplesByVideo, 7, topN),
-    rising30d: rankWindow(songs, samplesByVideo, 30, topN),
+    rising7d: rankWindow(songs, input, 7, topN),
+    rising30d: rankWindow(songs, input, 30, topN),
     newArrivals: newArrivals.slice(0, topN),
     topN,
     newArrivalWindowDays,

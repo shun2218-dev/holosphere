@@ -325,7 +325,12 @@ also gives `buildGrowthSeries` three more inputs:
   change (`latestCapturedAt`) for rows written before #393. A talent whose videos were
   measured but who has fewer than two points still gets a row, with this date and no gain.
 
-The music boards call the same builder without these inputs and are unchanged.
+The music rising boards (`music_rankings`, 7 and 30 days) pass the same three inputs
+(#411): each version's publish time (`streams.started_at`), the same sweep days, and the
+latest `video_stats.fetched_at` of the song's versions. Their history read also gets each
+music video's last row from before its 35-day scan, so a video whose count did not change
+for a while starts from a real total. Before #411, a version first seen inside the scan
+added its whole count to the song's gain on that day.
 
 Known limits, not fixed by #393:
 

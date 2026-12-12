@@ -793,6 +793,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
         startedAt: streams.startedAt,
         tags: streams.tags,
         viewCount: videoStats.viewCount,
+        fetchedAt: videoStats.fetchedAt,
       })
       .from(streams)
       .leftJoin(videoStats, eq(videoStats.videoId, streams.id))
@@ -820,6 +821,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
     startedAt: row.startedAt.toISOString(),
     tags: row.tags,
     viewCount: row.viewCount,
+    fetchedAt: row.fetchedAt === null ? null : row.fetchedAt.toISOString(),
   }));
 }
 
@@ -843,11 +845,20 @@ type RawMusicHistoryRow = {
  * music slice. Counts arrive as int8 text and are coerced; a hidden like/comment stays `null`. The
  * literal predicate below must mirror {@link MUSIC_SLICE_CATEGORIES} and the partial index (migration
  * 0018, widened for `dance` in 0020) — the three are one definition expressed in three places.
+ *
+ * Each video also gets its last row from before those days (#411, as the talent growth's #393
+ * read), so a video whose count did not change for a while still starts from a real total: without
+ * it, a video first seen inside the scan would add its whole count to the song on that day. One
+ * `LATERAL … LIMIT 1` per music video, a backward scan of the PK index, so the extra cost is at
+ * most one row per video.
  */
 async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample[]>> {
   const result = await db.execute<RawMusicHistoryRow>(sql`
     WITH music AS (
       SELECT id FROM streams WHERE tags && ARRAY['cover','original','dance']::text[]
+    ),
+    bound AS (
+      SELECT now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day') AS since
     ),
     ranked AS (
       SELECT
@@ -855,12 +866,29 @@ async function fetchMusicHistoryInputs(db: Db): Promise<Map<string, GrowthSample
         row_number() OVER (PARTITION BY h.video_id ORDER BY h.captured_at DESC) AS rn
       FROM video_stats_history h
       JOIN music m ON m.id = h.video_id
-      WHERE h.captured_at >= now() - (${MUSIC_HISTORY_ACTIVE_DAYS}::int * interval '1 day')
+      CROSS JOIN bound b
+      WHERE h.captured_at >= b.since
+    ),
+    base AS (
+      SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count
+      FROM music m
+      CROSS JOIN bound b
+      CROSS JOIN LATERAL (
+        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
+        FROM video_stats_history h
+        WHERE h.video_id = m.id AND h.captured_at < b.since
+        ORDER BY h.captured_at DESC
+        LIMIT 1
+      ) p
     )
-    SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
-    FROM ranked r
-    WHERE r.rn <= ${MUSIC_HISTORY_ROWS_PER_VIDEO}
-    ORDER BY r.video_id, r.captured_at ASC
+    SELECT video_id, captured_at, view_count, like_count, comment_count FROM (
+      SELECT r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count
+      FROM ranked r
+      WHERE r.rn <= ${MUSIC_HISTORY_ROWS_PER_VIDEO}
+      UNION ALL
+      SELECT video_id, captured_at, view_count, like_count, comment_count FROM base
+    ) rows
+    ORDER BY video_id, captured_at ASC
   `);
 
   const byVideo = new Map<string, GrowthSample[]>();
@@ -1379,11 +1407,19 @@ async function main(): Promise<void> {
       fetchMusicHistoryInputs(db),
       fetchMusicObservationStart(db),
     ]);
+    // The same corrections as the talent growth (#411): each version's publish time (on the
+    // song's refs), the days the sweep ran and when each video was last measured.
+    const musicMeasuredAt = new Map<string, string>();
+    for (const video of musicVideos) {
+      if (video.fetchedAt) musicMeasuredAt.set(video.videoId, video.fetchedAt);
+    }
     const musicRankings = buildMusicRankings({
       songs,
       samplesByVideo: musicSamplesByVideo,
       observationStart: musicObservationStart,
       nowIso: new Date().toISOString(),
+      sweepDays,
+      measuredAtByVideo: musicMeasuredAt,
     });
     counts.musicRising7d = musicRankings.rising7d.length;
     counts.musicRising30d = musicRankings.rising30d.length;

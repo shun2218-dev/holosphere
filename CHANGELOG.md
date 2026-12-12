@@ -11,6 +11,15 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **Music rising boards no longer count a video's old views as growth** (#411, #364). A
+  version first seen partway through the 7- or 30-day series (ingested late, or its earlier
+  rows outside the job's 35-day scan) added its whole view count to the song's gain. The
+  boards now use the talent growth's rules (#393): publish times, the days the sweep ran and
+  when each video was last measured, plus each video's last row from before the scan. A
+  version published inside the window still counts every view it has.
+
 ### Removed
 
 - The nightly analytics job no longer builds `talent_terms`, and `copy-local-to-prod.ts`
