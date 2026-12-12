@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import {
@@ -55,6 +55,29 @@ describe('Backdrop', () => {
     const [first, second] = Array.from(screen.getByTestId('backdrop').children);
     expect(first).toHaveClass('opacity-0');
     expect(second).toHaveClass('opacity-[0.42]');
+  });
+
+  it('shows the same video twice without a duplicate key (#374)', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(
+        <Backdrop
+          art={[
+            { videoId: 'same', vertical: true },
+            { videoId: 'other', vertical: false },
+            { videoId: 'same', vertical: true },
+          ]}
+          active={2}
+        />,
+      );
+      const layers = Array.from(screen.getByTestId('backdrop').children);
+      expect(layers).toHaveLength(3);
+      expect(layers[0]).toHaveClass('opacity-0');
+      expect(layers[2]).toHaveClass('opacity-[0.42]');
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('renders nothing without artwork', () => {

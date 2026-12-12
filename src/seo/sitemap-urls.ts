@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 import { BRANCH_PARAM } from '@/domain/branch/branch-param';
+import { songKeySegment } from '@/domain/song/song-key';
 import { BRANCHES } from '@/domain/types';
 import { DEFAULT_LOCALE, LOCALES } from '@/i18n/config';
 
@@ -137,7 +138,7 @@ export function buildSitemapEntries({
   const room = Math.max(0, Math.floor(MAX_SITEMAP_URLS / LOCALES.length) - pages.length);
   for (const key of songKeys.slice(0, room)) {
     pages.push({
-      path: `/music/songs/${encode(key)}`,
+      path: `/music/songs/${songKeySegment(key)}`,
       changeFrequency: 'weekly',
       priority: 0.5,
       freshness: 'none',

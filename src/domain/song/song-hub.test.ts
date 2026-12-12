@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Talent } from '../types';
 import { buildSongTagStoplist, type MusicVideo } from '../video/music';
-import { collectSongHub } from './song-hub';
+import { collectSongHub, firstPostOf, hubVideos } from './song-hub';
 import { songKeyFromTag } from './song-key';
+import { sortLineage } from './song-lineage';
 import { groupSongs, songKeysByCoverage } from './song-tags';
 
 const makeTalent = (overrides: Partial<Talent> & Pick<Talent, 'id'>): Talent => ({
@@ -185,5 +186,57 @@ describe('songKeysByCoverage', () => {
       video.tags.includes('アイドル') ? { ...video, tags: ['cover'] } : video,
     );
     expect(songKeysByCoverage(groupSongs(untagged, STOPLIST, same))).toEqual([KEY]);
+  });
+});
+
+describe('firstPostOf: search and the song page name the same first post (#313)', () => {
+  // Two uploaders at the same time. The original comes first in the catalog and
+  // in `hubVideos`, but the cover has the smaller id, so it is the first post.
+  const AT = '2021-05-01T12:00:00.000Z';
+  const original = makeVideo({
+    id: 'tie-b',
+    hostId: 'suisei',
+    participantIds: ['suisei'],
+    startedAt: AT,
+    tags: ['original', 'フォニイ'],
+  });
+  const cover = makeVideo({
+    id: 'tie-a',
+    hostId: 'pekora',
+    participantIds: ['pekora'],
+    startedAt: AT,
+  });
+  const later = makeVideo({ id: 'tie-0', startedAt: '2022-01-01T00:00:00.000Z' });
+  const other = makeVideo({ id: 'other', tags: ['cover', 'ゾンビ'], startedAt: AT });
+  const catalog = [later, original, other, cover];
+
+  // Search reads the song through the catalog's song groups.
+  const searchHub = () => {
+    const group = groupSongs(catalog, STOPLIST, same).get(KEY);
+    return collectSongHub(group?.videos ?? [], STOPLIST, KEY, same);
+  };
+  // The song page reads the whole catalog.
+  const pageHub = () => collectSongHub(catalog, STOPLIST, KEY, same);
+
+  it('breaks the tie by id, not by kind or catalog order', () => {
+    const hub = pageHub();
+    expect(hub && hubVideos(hub)[0]).toBe(original);
+    expect(hub && firstPostOf(hub)).toBe(cover);
+  });
+
+  it('gives search the same first post as the song page', () => {
+    const search = searchHub();
+    const page = pageHub();
+    expect(search && firstPostOf(search)).toBe(cover);
+    expect(search && firstPostOf(search)).toBe(page && firstPostOf(page));
+  });
+
+  it('is the first card of the song page in posting order', () => {
+    const page = pageHub();
+    expect(page && sortLineage(hubVideos(page))[0]).toBe(page && firstPostOf(page));
+  });
+
+  it('is null for a song without videos', () => {
+    expect(firstPostOf({ displayName: 'x', originals: [], covers: [], talentCount: 0 })).toBeNull();
   });
 });

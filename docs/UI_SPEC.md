@@ -4,7 +4,7 @@ _Status: normative spec (design only) · Audience: contributors (human + AI agen
 
 This document specifies **how the analytics data shipped by the data pipeline epic
 ([#55](https://github.com/shun2218-dev/holosphere/issues/55), released in v1.5.0) is
-presented to users.** The data now accumulates in `video_stats_history`, `talent_terms`,
+presented to users.** The data now accumulates in `video_stats_history`,
 `talent_milestones`, and `analytics_snapshots`; this spec defines the components that turn
 those tables into the two persona experiences in [`docs/UX_STRATEGY.md`](./UX_STRATEGY.md).
 
@@ -76,7 +76,7 @@ change, never the type, layout or logo.
 - Everyone's colour is the lighter one (淡) in the official site's design, from the
   source in `src/data/hololive.ts`. Don't mix sources. The site shows the database's
   `talents.color`, so a change to the roster also needs the steps in the README
-  ("Updating talents in the database").
+  ("データベースのタレントを更新する").
 - Colours that need a lot of lightening can end up almost the same, so never use a
   colour alone to tell talents apart. In stories, real talents have their roster
   colours.
@@ -336,21 +336,13 @@ Minecraft stream". Reads pre-localized `label` from the row; `value` formats per
 talents"; a talent with no qualifying milestone shows an encouraging empty state ("more to
 come"), never a zero or a deficit. Surface `computedAt` as "data as of".
 
-### 3.2 Word Cloud / favourite themes — Persona A
+### 3.2 Word Cloud / favourite themes — removed
 
-| Field | Value |
-| --- | --- |
-| **Serves** | Persona A · Talent Detail |
-| **Consumes** | `talent_terms` — `term`, `lang` (`'ja' \| 'en' \| 'id' \| 'other'`), `count` (top ~50) |
-| **Builder** | New pure `src/domain/talent/word-cloud.ts` — `buildWordCloudLayout(terms, options)` (size scale + collision-free placement, deterministic, no time/random — mirrors `computeOrbitalLayout`) |
-| **Render** | Custom SVG (consistent with existing viz; no chart-library dependency) |
-| **a11y** | **Table fallback** (term + count), keyboard-focusable terms, `prefers-reduced-motion` honoured, mobile degradation (`YOUTUBE_ANALYTICS_SPEC.md` §3.4) |
-
-Bubble/word-cloud of the talent's most-used title terms, sized by `count`, grouped/coloured
-by `lang` script bucket. **The §3.4 contract is binding:** it must ship a **table fallback**,
-respect **`prefers-reduced-motion`** (no animation when the user opts out), and **degrade on
-mobile** (Persona A's device) — e.g. fall back to a ranked term list below a viewport
-threshold. **Guardrails:** within one talent only — terms are not compared across talents.
+The word cloud of a talent's most-used title terms shipped in Phase 1 and was taken off
+Talent Detail in #388, along with its read (`getTalentTerms`). Since #394 the nightly job no
+longer builds `talent_terms` and `copy-local-to-prod.ts` no longer copies it. The table
+itself stays until a later release drops it (a destructive change, so expand → contract,
+`WORKFLOW_RULES.md` §3.5). Nothing reads it.
 
 ### 3.3 Growth sparklines — Personas A & B
 
@@ -531,7 +523,6 @@ week / what changed".
 | Component | Persona | Surface | Table / payload | Render |
 | --- | --- | --- | --- | --- |
 | Trophy Case | A | Talent Detail | `talent_milestones` | Tailwind cards (+ framer-motion) |
-| Word Cloud | A | Talent Detail | `talent_terms` | Custom SVG (+ table fallback) |
 | Growth sparkline | A | Talent Detail | `talent_growth` | Custom SVG |
 | Activity Heatmap | B | `/talents?view=activity` | `analytics_snapshots['activity_heatmap']` | Custom SVG 7×24 |
 | Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Links |
@@ -756,7 +747,7 @@ thin, and keep client payloads/JS lean (the 26 MB → <1 MB lesson). We **keep i
 default** and add a chart library **only where it genuinely earns its bundle weight:**
 
 - **Custom SVG (default)** — sparklines (§3.3), the activity heatmap (§3.4), engagement bars
-  (§3.5), the word cloud (§3.2). These are simple geometry, render server-side or as tiny
+  (§3.5). These are simple geometry, render server-side or as tiny
   client leaves, and stay consistent with the existing viz. **No new dependency.**
 - **Recharts (bounded)** — **only** the rich multi-series growth/trend charts (§3.6) for
   the desktop Talent Detail page, where hand-rolling axes, tooltips, legends, and a date brush
@@ -782,9 +773,8 @@ default** and add a chart library **only where it genuinely earns its bundle wei
 `cacheTag`). Simplified signatures:
 
 ```ts
-// per talent; all three also have talentTag(id)
+// per talent; both also have talentTag(id)
 getTalentMilestones(talentId): Promise<TalentMilestone[]>    // talent_milestones, TALENTS_TAG
-getTalentTerms(talentId): Promise<TermFrequency[]>           // talent_terms (top ~50), TALENTS_TAG
 getTalentGrowth(talentId): Promise<GrowthSeries>             // talent_growth, ANALYTICS_TAG + STREAMS_TAG
 // shared by the activity view and /tags
 getAnalyticsSnapshots(): Promise<{ tagEngagement, activityHeatmap, computedAt }>  // ANALYTICS_TAG
@@ -796,7 +786,7 @@ Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`)
   stores the results (§3.3).
 - **`getAnalyticsSnapshots()` reads all of `analytics_snapshots`**, including the rows for
   other boards. Those boards use their own one-row reads.
-- **Separate reads.** Milestones, terms and growth are separate reads, each streamed in its own
+- **Separate reads.** Milestones and growth are separate reads, each streamed in its own
   `<Suspense>`, rather than part of `getTalentPageData`.
 - **Cache refresh.** After the nightly job, `POST /api/revalidate-analytics` revalidates only
   `ANALYTICS_TAG`. Growth and the snapshots have that tag. Milestones and terms don't, and
@@ -811,7 +801,8 @@ Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`)
 
 > **The original plan.** Its `/analytics` boards are now on `/talents?view=activity` and
 > `/tags`, and growth data comes from `talent_growth`. The tags link to their own pages.
-> The planned links from the heatmap don't exist yet.
+> The planned links from the heatmap don't exist yet. The word cloud and `talent_terms`
+> are gone (§3.2).
 
 Each phase ships as its own granular branch/PR referencing `Part of #75` (per
 `WORKFLOW_RULES.md` §1.3). Phases are ordered to deliver Persona A's high-frequency mobile

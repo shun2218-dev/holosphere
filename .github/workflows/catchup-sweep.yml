@@ -10,7 +10,7 @@
 # (no Gemini cost) and only true gaps are re-attempted. The poll endpoint stays
 # scoped to the RSS window; deep-history reconciliation belongs to the CLI alone.
 #
-# Required configuration (see README → "Incremental ingestion in production"):
+# Required configuration (see README → "本番の差分取り込み"):
 #   secrets.YOUTUBE_API_KEY    — YouTube Data API key
 #   secrets.GEMINI_API_KEY     — Gemini API key
 #   secrets.PROD_POSTGRES_URL  — production Postgres connection string

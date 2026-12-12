@@ -1,14 +1,12 @@
 /**
- * Derived-analytics sweep — title-term frequencies + milestones + macro associations
- * (Phase 1–3).
+ * Derived-analytics sweep — milestones + devotion + replay + growth + music + macro
+ * associations (Phase 1–3).
  *
  * From a single keyset scan of `streams` (plus a few separate windowed `video_stats_history`
  * queries and a scoped scan of the music slice) it derives several rollups and writes them to seven
- * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.4/§4.3, §3.5/§4.4, §3.6/§4.5, all §5.2; music: epic
+ * tables (`docs/YOUTUBE_ANALYTICS_SPEC.md` §3.5/§4.4, §3.6/§4.5, all §5.2; music: epic
  * #153 / issue #158):
  *
- *   - `talent_terms`        — per talent, the top-{@link TOP_N} most frequent title
- *                             words, with a detected language bucket.
  *   - `talent_milestones`   — per talent, celebratory personal bests: the most-viewed
  *                             stream and the highest "Nth stream of a game".
  *   - `talent_devotion`     — per talent, the view-weighted warmth/conversation engagement
@@ -35,18 +33,15 @@
  *                             newest arrivals, #158) — the velocity/growth ones read from separate
  *                             windowed `video_stats_history` queries, not the keyset scan.
  *
- *   1. SELECT talents             — id + generation (→ branch → Latin language).
+ *   1. SELECT talents             — the roster ids.
  *   2. scan streams in id-chunks  — keyset pagination keeps memory flat (LEFT JOIN
  *                                   `video_stats` for the view/like/comment counts);
- *                                   only the per-talent term *counts* + milestone
- *                                   *state* and the (bounded) association accumulators
- *                                   are retained, never the raw titles or whole list.
- *   3. accumulate                 — term counts via `Intl.Segmenter` (`_terms.ts`);
- *                                   milestone state via `_milestones.ts`; tag-density
+ *                                   only the per-talent milestone/devotion *state* and
+ *                                   the (bounded) association accumulators are
+ *                                   retained, never the raw titles or whole list.
+ *   3. accumulate                 — milestone state via `_milestones.ts`; tag-density
  *                                   and day/hour buckets via `_associations.ts`.
- *   4a. tx per talent: rebuild    — DELETE+INSERT the talent's `talent_terms` rows in
- *                                   one transaction; then UPSERT its `talent_milestones`
- *                                   on the (talent_id, kind) PK.
+ *   4a. per talent: UPSERT        — its `talent_milestones` on the (talent_id, kind) PK.
  *   4b. UPSERT snapshots          — finalize the macro associations and UPSERT each on
  *                                   the `analytics_snapshots.key` PK. All writes are
  *                                   idempotent, so the job is safe to re-run/overlap.
@@ -62,7 +57,7 @@
  * Like `src/scripts/refresh-metrics.ts`, this is a standalone Node script: it builds
  * its own node-postgres Drizzle client from `POSTGRES_URL` rather than importing the
  * `server-only` `@/db/client`, so it runs under tsx in CI. The pure derivation logic lives
- * in the unit-tested `./_terms`, `./_milestones`, `./_associations`, `./_devotion`,
+ * in the unit-tested `./_milestones`, `./_associations`, `./_devotion`,
  * `./_now-rising`, `./_fandom-pulse`, `./_comeback`, `./_prediction`, `./_replay`, and `./_music`
  * modules.
  *
@@ -88,13 +83,12 @@ import {
   talentMilestones,
   talentReplay,
   talents,
-  talentTerms,
   videoStats,
 } from '@/db/schema';
 import { ANALYTICS_TAG } from '@/db/tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildGrowthSeries, type GrowthSample, shouldStoreGrowth } from '@/domain/talent/growth';
-import { GENERATION_BRANCH, type GenerationId, type StreamKind } from '@/domain/types';
+import type { StreamKind } from '@/domain/types';
 import { buildSongTagStoplist, MUSIC_SLICE_CATEGORIES } from '@/domain/video/music';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 
@@ -138,14 +132,11 @@ import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-ri
 import { buildPredictions, type PredictionVideo } from './_prediction';
 import { buildReplay, type ReplayVideo } from './_replay';
 import { buildSongGains, GAIN_WINDOW_DAYS, type SongGainInput } from './_song-gains';
-import { accumulateTerms, type LatinLang, type TermCount, topTerms } from './_terms';
 import type { VelocitySample } from './_velocity';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
-/** Terms kept per talent (spec §4.3: "top-~50 terms per talent"). */
-const TOP_N = 50;
 /** Rows per keyset page when scanning streams — bounds memory, table-size-agnostic. */
 const SCAN_CHUNK = 1000;
 /**
@@ -279,27 +270,13 @@ function threshold(name: string, fallback: number): number {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
-/**
- * Which language Latin-script terms are labelled as. A single token cannot be told
- * apart EN-vs-ID, but the *hosting talent's* hololive branch can: ID branch → 'id',
- * everything else (JP / EN) → 'en'. Japanese-script terms are always 'ja'
- * regardless of branch (decided by script in `_terms.ts`).
- */
-function latinLangFor(generation: GenerationId): LatinLang {
-  return GENERATION_BRANCH[generation] === 'ID' ? 'id' : 'en';
-}
-
 type Db = ReturnType<typeof drizzle<typeof schema>>;
 
 interface Counts {
-  /** Talents in the roster (each gets its term set rebuilt). */
+  /** Talents in the roster. */
   talents: number;
   /** Stream rows scanned. */
   streamsScanned: number;
-  /** Talents that ended up with ≥1 kept term. */
-  talentsWithTerms: number;
-  /** Total `talent_terms` rows written. */
-  termsWritten: number;
   /** Talents that ended up with ≥1 milestone. */
   talentsWithMilestones: number;
   /** Total `talent_milestones` rows UPSERTed. */
@@ -1026,8 +1003,6 @@ async function main(): Promise<void> {
   const counts: Counts = {
     talents: 0,
     streamsScanned: 0,
-    talentsWithTerms: 0,
-    termsWritten: 0,
     talentsWithMilestones: 0,
     milestonesWritten: 0,
     devotionWritten: 0,
@@ -1047,9 +1022,8 @@ async function main(): Promise<void> {
   };
 
   try {
-    // Preload the roster: id → Latin language (from branch). Every talent is
-    // rebuilt — including those whose streams all vanished — so stale terms are
-    // cleared rather than left dangling.
+    // Preload the roster. The per-talent stages below visit every roster talent, and
+    // the scan skips streams whose host is not on it.
     const roster = await db
       .select({
         id: talents.id,
@@ -1063,14 +1037,12 @@ async function main(): Promise<void> {
       console.log('No talents in the DB — nothing to refresh.');
       return;
     }
-    const latinLangById = new Map(roster.map((t) => [t.id, latinLangFor(t.generation)]));
+    const rosterIds = new Set(roster.map((t) => t.id));
 
-    // Single scan, three derivations: per-talent term counts (counts only — titles are
-    // never all held in memory) and per-talent milestone state (only the running
-    // best-viewed stream + the major-game stream refs, never the whole stream list),
-    // plus the whole-dataset macro associations (per-tag densities + a 7×24 grid —
-    // both bounded, never the whole stream list).
-    const termsByTalent = new Map<string, Map<string, TermCount>>();
+    // Single scan, several derivations: per-talent milestone state (only the running
+    // best-viewed stream + the major-game stream refs, never the whole stream list) and
+    // devotion state, plus the whole-dataset macro associations (per-tag densities + a
+    // 7×24 grid — both bounded, never the whole stream list).
     const milestonesByTalent = new Map<string, MilestoneAccumulator>();
     const devotionByTalent = new Map<string, DevotionAccumulator>();
     const tagEngagement = createTagEngagementAccumulator();
@@ -1107,15 +1079,7 @@ async function main(): Promise<void> {
         accumulateBranchMatrix(branchMatrix, dashboardStream);
         accumulateAirtime(airtime, dashboardStream);
 
-        const latinLang = latinLangById.get(row.hostId);
-        if (latinLang === undefined) continue; // host not in roster (shouldn't happen via FK)
-
-        let talentCounts = termsByTalent.get(row.hostId);
-        if (!talentCounts) {
-          talentCounts = new Map();
-          termsByTalent.set(row.hostId, talentCounts);
-        }
-        accumulateTerms(talentCounts, row.title, latinLang);
+        if (!rosterIds.has(row.hostId)) continue; // host not in roster (shouldn't happen via FK)
 
         let milestoneAcc = milestonesByTalent.get(row.hostId);
         if (!milestoneAcc) {
@@ -1158,36 +1122,7 @@ async function main(): Promise<void> {
       }
     });
 
-    console.log(
-      `Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s); ` +
-        `rebuilding talent_terms (top-${TOP_N} per talent)…`,
-    );
-
-    // Rebuild each talent's terms in its own transaction (delete-then-insert). Per
-    // talent so one bad row never abandons the whole sweep; idempotent on re-run.
-    for (const talentId of latinLangById.keys()) {
-      const talentCounts = termsByTalent.get(talentId);
-      const rows = (talentCounts ? topTerms(talentCounts, TOP_N) : []).map((t) => ({
-        talentId,
-        term: t.term,
-        lang: t.lang,
-        count: t.count,
-      }));
-
-      try {
-        await db.transaction(async (tx) => {
-          await tx.delete(talentTerms).where(eq(talentTerms.talentId, talentId));
-          if (rows.length > 0) await tx.insert(talentTerms).values(rows);
-        });
-        if (rows.length > 0) {
-          counts.talentsWithTerms += 1;
-          counts.termsWritten += rows.length;
-        }
-      } catch (error) {
-        counts.dbFailed += 1;
-        console.warn(`! rebuild failed for talent ${talentId} — ${message(error)}`);
-      }
-    }
+    console.log(`Scanned ${counts.streamsScanned} stream(s) across ${counts.talents} talent(s).`);
 
     console.log('Refreshing talent_milestones (most-viewed + Nth-game per talent)…');
 
@@ -1285,7 +1220,7 @@ async function main(): Promise<void> {
     // reading rather than a gap; and when the talent's videos were last measured.
     const sweepDays = await fetchSweepDays(db);
     const measuredAtByTalent = await fetchMeasuredAtByTalent(db);
-    for (const talentId of latinLangById.keys()) {
+    for (const talentId of rosterIds) {
       try {
         const history = await fetchTalentHistory(db, talentId);
 
@@ -1518,7 +1453,6 @@ async function main(): Promise<void> {
 
   console.log(
     `\nDone. talents=${counts.talents} streamsScanned=${counts.streamsScanned} ` +
-      `talentsWithTerms=${counts.talentsWithTerms} termsWritten=${counts.termsWritten} ` +
       `talentsWithMilestones=${counts.talentsWithMilestones} ` +
       `milestonesWritten=${counts.milestonesWritten} devotionWritten=${counts.devotionWritten} ` +
       `replayWritten=${counts.replayWritten} growthWritten=${counts.growthWritten} ` +

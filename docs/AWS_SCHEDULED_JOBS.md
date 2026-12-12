@@ -752,8 +752,10 @@ incremental ingest, the fixes for #308 and #323 must both be live, and the Gemin
 change (#349) must be done first. **Once `main` has #355's script, the test run must also
 wait until the site with #355 is live in production.** Its schedule (§8) always waits for both
 #325 and #355. Metrics also
-uses YouTube quota: about 1,806 units for each run. Its two daily runs use about 3,600 of
-the 10,000 units, so don't repeat the test more than needed.
+uses YouTube quota: 1 unit for every 50 videos and 1 for every 50 channels. Each run from
+2026-11-29 to 2026-12-02 (three on GitHub, one AWS test) used **1,939 units**: 1,937 for
+96,830 videos and 2 for the channels. Its two daily runs use about 3,878 of the 10,000
+units, and the number grows with the videos, so don't repeat the test more than needed.
 
 **Keep this order for every job.** CodeBuild's limit of one build at a time doesn't count
 GitHub's runs, so GitHub has to be off first:
@@ -1342,7 +1344,7 @@ comes from reading `seed-historical.ts --all`, not from a run:
   every 50 missing videos (each rounded up), before retries. With about 77 channels and
   90,000 videos (the repository's own estimates), that is **about 2,000 units, plus the
   missing videos**. Uploads that were never saved add more. If metrics uses the same
-  Google Cloud project, its 3,600 or so units a day count toward the same 10,000. So
+  Google Cloud project, its 3,878 or so units a day (§7) count toward the same 10,000. So
   does ingest: at most 1 unit per channel per run, or about 900 a day, before retries.
 - **Gemini quota:** usually one request for each missing video, and none for videos
   already saved. Blocked prompts and temporary errors add requests. After 30 errors that

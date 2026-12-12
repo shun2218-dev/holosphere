@@ -25,6 +25,18 @@ export const Short: Story = { args: { art: [{ videoId: 'XZvQ8YB01UM', vertical: 
 
 export const Landscape: Story = { args: { art: [{ videoId: '8ZP5eqm4JqM', vertical: false }] } };
 
+/** The same video at two places, the second one shown (#374). */
+export const SameVideoTwice: Story = {
+  args: {
+    art: [
+      { videoId: 'XZvQ8YB01UM', vertical: true },
+      { videoId: '8ZP5eqm4JqM', vertical: false },
+      { videoId: 'XZvQ8YB01UM', vertical: true },
+    ],
+    active: 2,
+  },
+};
+
 /** Nothing to show: the page stays plain navy. */
 export const Empty: Story = { args: { art: [] } };
 
