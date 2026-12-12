@@ -63,12 +63,12 @@ import {
   videoStats,
   videoStatsHistory,
 } from '@/db/schema';
-import { HttpError } from '@/ingestion/retry';
 import {
   type ChannelStats,
   fetchChannelStats,
   fetchVideoStats,
   type VideoStats,
+  youtubeLimitOf,
 } from '@/ingestion/youtube';
 
 import { channelStatsChanged } from './_channel-metrics-delta';
@@ -128,15 +128,18 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 /**
- * A hard YouTube quota / rate stop — daily quota exhausted (403 `quotaExceeded`)
- * or a hard-cap 429. The shared retry helper already fails fast on these (they are
- * non-retryable), so when one surfaces here it means "stop hitting the API today",
- * not "retry": we abort the rest of the sweep rather than hammer a doomed quota.
+ * A hard YouTube quota / rate stop — daily quota exhausted (403/429 `quotaExceeded`),
+ * or a rate limit (429, 403 `rateLimitExceeded`). The client fails fast on a spent
+ * quota, and retries a rate limit after its `Retry-After` (#326), so a rate limit
+ * only surfaces here once those retries have run out or it asked for a wait over
+ * 30 seconds. Either way it means "stop hitting the API", not "retry": we abort the
+ * rest of the sweep rather than hammer a doomed quota.
+ *
+ * The client decides this from the whole response body (`youtubeLimitOf`), so a
+ * reason past the start of the body that the message quotes still counts.
  */
 function isQuotaError(error: unknown): boolean {
-  if (!(error instanceof HttpError)) return false;
-  if (error.status === 429) return true;
-  return error.status === 403 && /quota|rateLimit/i.test(error.message);
+  return youtubeLimitOf(error) !== null;
 }
 
 interface Counts {
@@ -474,10 +477,12 @@ async function main(): Promise<void> {
     // the read and the bump. Staleness ordering means the stalest batches are claimed
     // first, so a partial run refreshes the most-overdue videos.
     let cursor = 0;
-    let aborted = false;
+    // Aborted on a hard quota/rate stop. It also stops the other workers' retries: a
+    // worker waiting out a rate limit's `Retry-After` sends nothing more (#326).
+    const stop = new AbortController();
 
     const worker = async (): Promise<void> => {
-      while (!aborted) {
+      while (!stop.signal.aborted) {
         const index = cursor;
         cursor += 1;
         if (index >= batches.length) return;
@@ -486,14 +491,22 @@ async function main(): Promise<void> {
 
         let stats: VideoStats[];
         try {
-          stats = await fetchVideoStats(batch, apiKey);
+          stats = await fetchVideoStats(batch, apiKey, { stopRetrying: stop.signal });
         } catch (error) {
+          // Another worker already stopped the sweep, and this batch's retries were cut
+          // short by it. That stop is already counted.
+          if (stop.signal.aborted) {
+            console.warn(
+              `! videos.list for a batch of ${batch.length} stopped with the sweep — ${message(error)}`,
+            );
+            return;
+          }
           // A hard quota/rate stop means the day's quota is gone — abort the sweep:
-          // set the shared flag so no worker claims another batch. In-flight batches
-          // finish; the UPSERT is idempotent so the next run resumes cleanly.
+          // no worker claims another batch or sends another retry. Requests already
+          // sent finish; the UPSERT is idempotent so the next run resumes cleanly.
           if (isQuotaError(error)) {
             counts.quotaExhausted += 1;
-            aborted = true;
+            stop.abort();
             console.error(
               `[abort] hard quota/rate stop on a batch of ${batch.length} — ${message(error)}. ` +
                 'Stopping; the UPSERT is idempotent so the next run resumes cleanly.',

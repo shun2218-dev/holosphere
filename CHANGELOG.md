@@ -18,6 +18,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   keywords) in the PRs the release ships, with a comment linking the PR and the
   release. GitHub does not do this for PRs merged into `develop`.
 
+### Removed
+
+- The nightly analytics job no longer builds `talent_terms`, and `copy-local-to-prod.ts`
+  no longer copies it: no page has read it since the word cloud was removed (#388). The
+  title-term code (`src/scripts/_terms.ts` and its tests) is gone. The table itself stays
+  and can be dropped in a later release, expand → contract (#394).
+
 ## [1.27.0] - 2026-12-12
 
 ### Added

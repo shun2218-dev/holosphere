@@ -3,8 +3,8 @@
  *
  * Extracted as pure functions — no database, no I/O — so the null/zero-safe density,
  * the median, the min-sample gating, and the timezone-aware bucketing are unit-tested
- * in isolation (see `_associations.test.ts`), exactly like `_terms.ts`,
- * `_milestones.ts`, and `_metrics-delta.ts`. The nightly analytics job
+ * in isolation (see `_associations.test.ts`), exactly like `_milestones.ts` and
+ * `_metrics-delta.ts`. The nightly analytics job
  * (`refresh-analytics.ts`) feeds each scanned stream through the accumulators during
  * its single keyset scan, then calls the `finalize*` functions once to build the
  * keyed JSONB payloads it UPSERTs into `analytics_snapshots`.

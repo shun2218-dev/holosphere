@@ -1,154 +1,153 @@
 # HoloSphere
 
-A searchable guide to Hololive (VTuber) songs and fandom data. It has song and
-talent pages, and a collab view: one talent in the middle of the people they
-stream with most, the whole network as an **orbital map**, collabs across branches
-and the share of collabs each year.
+ホロライブ（VTuber）の歌とファン向けデータを検索できるガイドです。曲のページ、
+タレントのページ、コラボの画面があります。コラボの画面では、1人のタレントを中心に、
+よく一緒に配信する人を周りに並べます。ほかに、全体のつながりを表す**軌道マップ**、
+ブランチをまたぐコラボ、年ごとのコラボの割合も見られます。
 
-Built with Next.js 16 (App Router + Cache Components), React 19, Tailwind CSS v4,
-Vercel Postgres + Drizzle ORM, and TypeScript.
+Next.js 16（App Router + Cache Components）、React 19、Tailwind CSS v4、
+Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 
-> **New to the visualizations?** See [`docs/visualizations.md`](docs/visualizations.md)
-> for a developer spec of the collaboration graph and the collab view's map.
+> **可視化について知りたいときは** [`docs/visualizations.md`](docs/visualizations.md)
+> を見てください。コラボのグラフと、コラボ画面のマップの開発者向け仕様です。
 >
-> **New to the UI structure?** See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) — the
-> objects the product is made of, the views each one gets, and how they link together.
+> **UI の構造について知りたいときは** [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
+> を見てください。プロダクトを作るオブジェクト、それぞれのビュー、そのつながり方を
+> まとめています。
 
-## Architecture
+## アーキテクチャ
 
-The guiding rule is a hard split between **domain logic** and **presentation**:
+基本の決まりは、**ドメインロジック**と**表示**をはっきり分けることです。
 
-| Layer | Location | Responsibility | Tested by |
+| 層 | 場所 | 役割 | テスト |
 | --- | --- | --- | --- |
-| Domain | `src/domain/` | Pure, framework-free aggregation & geometry (no React, no DOM) | Vitest (`unit`, jsdom) |
-| Data (fixture) | `src/data/` | Canonical sample dataset — seeds the DB, feeds tests & Storybook | — |
-| Persistence | `src/db/` | Drizzle schema + cached (`use cache`) reads mapping Postgres rows → domain models; Server Action mutations | Vitest (mocked DB) |
-| Components | `src/components/` | Thin, accessible SVG/DOM rendering over domain output | Vitest RTL + Storybook play tests |
-| Page | `src/app/` | Server-composed dashboard (async RSC fetching from Postgres) | Playwright E2E |
+| ドメイン | `src/domain/` | フレームワークに依存しない、純粋な集計と幾何計算（React も DOM も使わない） | Vitest（`unit`、jsdom） |
+| データ（フィクスチャ） | `src/data/` | 基準となるサンプルデータ。DB のシード、テスト、Storybook に使う | — |
+| 永続化 | `src/db/` | Drizzle のスキーマと、Postgres の行をドメインモデルに変換するキャッシュ付き（`use cache`）の読み込み。Server Action による更新 | Vitest（DB はモック） |
+| コンポーネント | `src/components/` | ドメインの出力を描く、薄くアクセシブルな SVG/DOM | Vitest RTL + Storybook の play テスト |
+| ページ | `src/app/` | サーバーで組み立てるダッシュボード（Postgres から読む非同期 RSC） | Playwright E2E |
 
-`src/domain/` is grouped by the **object** each builder describes —
-`talent/`, `song/`, `video/`, `branch/`, `tag/` — with the modules that
-describe a *relationship, a time series or geometry* rather than an object
-staying at the root. See [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) §7.
+`src/domain/` は、各ビルダーが表す**オブジェクト**ごとに分けています
+（`talent/`、`song/`、`video/`、`branch/`、`tag/`）。オブジェクトではなく、
+*関係、時系列、幾何*を表すモジュールはルートに置きます。
+[`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) の §7 を見てください。
 
-Key domain modules:
+主なドメインモジュール:
 
-- `graph.ts` — `buildCollaborationGraph(talents, streams)` → undirected weighted graph.
-- `layout.ts` — `computeOrbitalLayout(graph)` → deterministic concentric-ring positions.
-- `collab/ego-map.ts` — `buildEgoMap` → one talent's partners placed round them (#418).
-- `collab/collab-share.ts` — `buildCollabShare` → each year's share of collab streams.
-- `heatmap.ts` — `buildActivityHeatmap` → weekday × hour-of-day grid (JST).
-- `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → cross-branch collaboration matrix.
-- `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → talents ranked by hosted airtime.
-- `talent/calendar.ts` — `buildCelebrationCalendar` → upcoming birthdays / debut anniversaries.
-- `talent/talent-theme.ts` — `talentTheme` → a talent's page colours, with readable contrast.
-- `talent/direction.ts` — `buildDirection` → each kind's yearly share of a talent's own videos.
-- `talent/music-highlights.ts` — `buildMusicHighlights` → the songs and pictures on their page.
+- `graph.ts` — `buildCollaborationGraph(talents, streams)` → 向きのない重み付きグラフ。
+- `layout.ts` — `computeOrbitalLayout(graph)` → 毎回同じになる、同心円上の位置。
+- `collab/ego-map.ts` — `buildEgoMap` → 1人のタレントの相手を、その周りに並べる（#418）。
+- `collab/collab-share.ts` — `buildCollabShare` → 年ごとのコラボ配信の割合。
+- `heatmap.ts` — `buildActivityHeatmap` → 曜日 × 時間帯の表（日本時間）。
+- `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → ブランチ間のコラボの表。
+- `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → ホストした配信時間でタレントを並べる。
+- `talent/calendar.ts` — `buildCelebrationCalendar` → 近づいている誕生日とデビュー記念日。
+- `talent/talent-theme.ts` — `talentTheme` → タレントのページの色。読みやすいコントラストにする。
+- `talent/direction.ts` — `buildDirection` → タレント自身の動画で、種類ごとの年ごとの割合。
+- `talent/music-highlights.ts` — `buildMusicHighlights` → タレントのページに出す曲と画像。
 
-The site is organised around its **objects** — Talent, Song, Video, Branch, Tag
-— rather than around tasks or visualizations; [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
-is the canon (objects, view matrix, navigation graph, vocabulary). The rule is
-that every object you can see can be opened (§4 there lists known gaps), and
-every object has one canonical URL. Home (`/`) is search first: a field that submits to the catalog, the groups with their
-counts, the songs the most talents have sung or danced, and the songs gaining
-views. It only reads cached queries, so it still prerenders.
+サイトは、作業や可視化ではなく、**オブジェクト**（タレント、曲、動画、ブランチ、タグ）
+を中心に組み立てています。[`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md) が基準です
+（オブジェクト、ビューの表、ナビゲーションのつながり、用語）。見えるオブジェクトは
+すべて開けること（わかっている例外は同じ文書の §4 にあります）、どのオブジェクトにも
+正式な URL が1つあることが決まりです。ホーム（`/`）は検索が中心です。カタログに送る
+検索欄、グループとその件数、歌ったり踊ったりしたタレントが一番多い曲、再生数が
+伸びている曲があります。キャッシュされたクエリしか読まないので、ホームはプリレンダー
+されたままです。
 
-**Talents**
+**タレント**
 
-- `/talents` — the roster **directory**: a picture of each talent, grouped by
-  branch, with a name search and branch links. People who graduated or ended their
-  activities are in one last section. The pictures and that section come from
-  reviewed lists (`docs/UI_SPEC.md` §1.2). Like the music catalog the URL is the
-  single source of truth (`?q=` `?branch=`), so a filtered list can be shared.
-  Inside each section, ordering is editorial (branch → generation → debut → roster
-  file) and carries no metric.
-- `/talents?view=collab` — collabs, centred on one person (#418). Pick a talent
-  (`?talent=`) to see the people they streamed with most, closest first, with a
-  list beside the map. With no one picked, the whole-roster graph shows, filtered
-  by branch. Below it are the cross-branch matrix by Japan-time year (a nightly
-  snapshot) and each year's share of collab streams. Ranks appear only once a
-  talent is picked; with no one picked there is no ranking across talents.
-- `/talents?view=activity` — what is happening across hololive, as one column
-  to read (#419): this week's celebrations, rising and resurfacing videos, videos
-  near a milestone, the overall daily growth in views, when streams start, and
-  everyone's airtime (closed until opened). The celebrations come from the roster;
-  every other section reads a **precomputed nightly rollup**. Since v1.19.0 this view
-  never reads the raw `streams` table.
-- `/talents/[talentId]` — one talent's page, in their own colours: their artwork
-  and next celebration, a sticky table of contents and (on wide screens) a summary
-  column, then their most viewed songs and recent originals, views gained week by
-  week, the videos that took off, recent videos, how their mix of videos has changed
-  over their own years, games and topics, and the talents they stream with. A
-  talent with no videos yet gets a short page that says so.
-- `/talents/[talentId]/with/[partnerId]` — the streams two talents were both in:
-  the count (the same as the talent page's collaborators), streams per year and the
-  list, filterable by whose channel it was, over a gradient of both talents' colours.
-  The person whose page you came from comes first; the canonical URL sorts the ids.
-- `/talents/[talentId]/music` — that talent's songs: one count, 歌のあゆみ, and
-  the list in tabs (歌 / 踊ってみた / Shorts / 歌枠). Sorting by views compares a
-  talent only with their own songs (the no-shaming rule).
+- `/talents` — 名簿の**一覧**です。タレントごとのアバターを、ブランチごとに並べます。
+  名前の検索と、ブランチへのリンクがあります。卒業した人と活動を終えた人は、最後の
+  1つのセクションにまとめます。アバターとそのセクションは、確認済みのリストから
+  作ります（`docs/UI_SPEC.md` §1.2）。曲のカタログと同じく、URL だけが状態を持つので
+  （`?q=` `?branch=`）、絞り込んだ一覧を共有できます。各セクションの中の順番は編集上の
+  もの（ブランチ → 期 → デビュー → 名簿ファイル）で、数値の順ではありません。
+- `/talents?view=collab` — 1人を中心にしたコラボの画面です（#418）。タレントを選ぶと
+  （`?talent=`）、一緒に多く配信した人が近い順に出ます。マップの横に一覧もあります。
+  誰も選ばないときは、名簿全体のグラフをブランチで絞り込んで出します。その下に、
+  日本時間の年ごとのブランチ間の表（毎晩のスナップショット）と、年ごとのコラボ配信の
+  割合があります。順位はタレントを選んだときだけ出ます。誰も選ばないときは、
+  タレントをまたいだ順位はありません。
+- `/talents?view=activity` — ホロライブ全体で起きていることを、1列で読める画面です
+  （#419）。今週のお祝い、伸びている動画と再び見られている動画、節目が近い動画、
+  1日ごとの全体の再生数の伸び、配信が始まる時間、全員の配信時間（開くまで閉じて
+  います）があります。お祝いは名簿から作ります。ほかのセクションはすべて、
+  **毎晩あらかじめ集計した表**を読みます。v1.19.0 から、この画面は元の `streams`
+  テーブルを読みません。
+- `/talents/[talentId]` — 1人のタレントのページで、その人の色で表示します。
+  アートワークと次のお祝い、画面上部に固定される目次、（広い画面では）まとめの列が
+  あります。続いて、再生数の多い曲と最近のオリジナル曲、週ごとに増えた再生数、
+  伸びた動画、最近の動画、自分の年ごとの動画の種類の変化、ゲームと話題、一緒に配信
+  するタレントがあります。まだ動画がないタレントは、そう書いた短いページになります。
+- `/talents/[talentId]/with/[partnerId]` — 2人がどちらも出た配信です。件数（タレントの
+  ページの「一緒に配信する人」と同じ数）、年ごとの配信数、一覧があります。一覧は、
+  誰のチャンネルの配信かで絞り込めます。背景は2人の色のグラデーションです。
+  移動元のページの人を先に表示します。正式な URL では ID を並べ替えます。
+- `/talents/[talentId]/music` — そのタレントの曲です。件数、歌のあゆみ、タブ
+  （歌 / 踊ってみた / Shorts / 歌枠）に分けた一覧があります。再生数で並べるときは、
+  そのタレント自身の曲どうしだけで比べます（no-shaming の決まり）。
 
-**Branches and tags**
+**ブランチとタグ**
 
-- `/branches/[branch]` — one branch: its members (roster order, no per-talent
-  metric) and how much the branch has streamed. There is deliberately no branch
-  *collection* view — there are only three.
-- `/tags` — the tag overview: the tags with the highest response rates, each
-  linked to its page, and how the mix of streams has changed.
-- `/tags/[tag]` — one tag: the streams carrying it, newest first, and the
-  talents who stream it (roster order — a tag page is not a leaderboard).
+- `/branches/[branch]` — 1つのブランチです。メンバー（名簿の順で、タレントごとの
+  数値はありません）と、ブランチ全体の配信量があります。ブランチの*コレクション*の
+  画面は、わざと作っていません。ブランチは3つしかないからです。
+- `/tags` — タグの概要です。反応の割合が高いタグ（それぞれのページへのリンク付き）と、
+  配信の種類の割合の変化があります。
+- `/tags/[tag]` — 1つのタグです。そのタグが付いた配信（新しい順）と、そのタグの配信を
+  するタレント（名簿の順。タグのページはランキングではありません）があります。
 
-A presentation is never its own route: `?view=` selects one, and the default
-serializes to the bare collection URL. `/analytics`, `/orbit` and
-`/music/talents/[id]` were routes before v1.18.0 and now **308-redirect** to
-their object-oriented addresses (the last one carrying its query string).
+表示方法が独自のルートになることはありません。`?view=` で選び、既定の表示は
+コレクションの URL そのものになります。`/analytics`、`/orbit`、
+`/music/talents/[id]` は v1.18.0 より前のルートで、今はオブジェクト中心の
+アドレスへ **308 でリダイレクト**します（最後のものはクエリ文字列も引き継ぎます）。
 
-Only `/talents?view=collab`, `/tags/[tag]` and `/branches/[branch]` read every
-stream (`getStreams()`, hourly `use cache`). Branch pages are prerendered and
-refreshed hourly. The other two run per request, and on Vercel cache entries usually
-don't persist between requests, so they can read the whole table again (see
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3.2). The talent page uses
-per-talent reads plus the cached roster.
+すべての配信を読むのは、`/talents?view=collab`、`/tags/[tag]`、`/branches/[branch]`
+だけです（`getStreams()`、1時間ごとの `use cache`）。ブランチのページはプリレンダー
+され、1時間ごとに更新されます。ほかの2つはリクエストごとに動きます。Vercel では
+キャッシュがリクエストの間で残らないことが多いので、テーブル全体をまた読むことが
+あります（[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3.2）。タレントのページは、
+タレントごとの読み込みと、キャッシュした名簿を使います。
 
-The **Music pages** (`/music`) cover songs and their videos. They only read the
-database, so they use **no YouTube API quota**:
+**曲のページ**（`/music`）は、曲とその動画を扱います。データベースしか読まないので、
+**YouTube API の割り当てを使いません**。
 
-- `getMusicCatalog()` is one cached read of every music video. Home, `/music`, the
-  song pages and talents' music pages search, filter and group it in memory
-  (`src/domain/{video,song}/`).
-- `/music/songs` and the "All songs" count on Home read the nightly `music_songs`
-  table, so new videos wait for the next run and the numbers can differ from the
-  song pages. Only rows stored under an alternate spelling are replaced from the
-  catalog. The "Passed down" board on `/music` is built from the catalog.
-- `src/domain/song/song-tags.ts` decides which song a tag names. Pages and the
-  nightly job pass it the list of alternate spellings (`canonicalTagForSongKey`).
-- The rising-song boards on Home and `/music` read the nightly `music_rankings`
-  snapshot. `/music` skips both of its boards during a search.
-- The songs on a talent's own page come from a per-talent read, `getTalentMusic()`.
+- `getMusicCatalog()` は、すべての音楽動画をまとめて読む、キャッシュ付きの読み込みです。
+  ホーム、`/music`、曲のページ、タレントの曲のページは、これをメモリ上で検索、絞り込み、
+  グループ分けします（`src/domain/{video,song}/`）。
+- `/music/songs` と、ホームの「すべての曲」の件数は、毎晩作る `music_songs` テーブルを
+  読みます。そのため、新しい動画は次の実行まで反映されず、曲のページと数が違うことが
+  あります。別の表記で保存された行だけは、カタログの内容に置き換えます。`/music` の
+  「歌い継がれた曲」の表はカタログから作ります。
+- `src/domain/song/song-tags.ts` は、タグがどの曲を指すかを決めます。ページと毎晩の
+  ジョブは、別の表記のリストを渡します（`canonicalTagForSongKey`）。
+- ホームと `/music` の伸びている曲の表は、毎晩作る `music_rankings` のスナップショットを
+  読みます。`/music` を検索している間は、`/music` の「伸びている曲」と「歌い継がれた曲」の
+  2つの表を出しません（ホームは検索の影響を受けません）。
+- タレント自身のページの曲は、タレントごとの読み込み `getTalentMusic()` から来ます。
 
-The pages:
+ページ:
 
-- `/music` — searchable, facetable catalog (type / solo·collab / branch / Shorts
-  / karaoke). A search shows matching songs and talents above the videos. The URL
-  is the single source of truth, so search and filters need no client JS (a GET
-  form + `<Link>` chips) and every view is shareable.
-- `/music/songs` — the **Song** collection, with the most videos first. That
-  ranks a *work*, not a person; no singer is named or ordered there (the song
-  page lists its videos in posting order).
-- `/music/songs/[songKey]` — **every video** of one song, grouped by its
-  song-name tag and shown in posting order (a "by views" order is opt-in, never
-  a ranking), filterable by kind. Shorts and karaoke are included; older
-  `?shorts=` / `?karaoke=` links keep their meaning. A **dance cover** (踊ってみた) belongs to the song too and appears
-  here with its own label — the `/music` list leaves it out, because that list
-  is about songs *as sung*.
+- `/music` — 検索と絞り込みができるカタログです（種類 / ソロ・コラボ / ブランチ /
+  Shorts / 歌枠）。検索すると、動画の上に一致する曲とタレントが出ます。URL だけが状態を
+  持つので、検索と絞り込みにクライアントの JS は要りません（GET のフォームと `<Link>`
+  のチップ）。どの表示も共有できます。
+- `/music/songs` — **曲**のコレクションで、動画の多い順です。並べるのは*作品*で、人では
+  ありません。ここでは歌った人の名前を出さず、並べもしません（曲のページは動画を投稿順に
+  並べます）。
+- `/music/songs/[songKey]` — 1つの曲の**すべての動画**です。曲名のタグでまとめ、投稿順に
+  並べます（「再生数順」は選んだときだけで、ランキングにはしません）。種類で絞り込めます。
+  Shorts と歌枠も含みます。古い `?shorts=` / `?karaoke=` のリンクは同じ意味のまま
+  使えます。**踊ってみた**もその曲に含まれ、ここに専用のラベル付きで出ます。`/music` の
+  一覧には出しません。あの一覧は*歌われた*曲を扱うからです。
 
-A talent's own discography lives with the talent, at
-`/talents/[talentId]/music`.
+タレント自身の曲の一覧は、タレントの側の `/talents/[talentId]/music` にあります。
 
-Because all geometry/aggregation is pure and deterministic, it is exhaustively
-unit-tested without snapshot fragility.
+幾何計算と集計はすべて純粋で、毎回同じ結果になります。そのため、壊れやすい
+スナップショットに頼らず、ユニットテストで細かく確かめられます。
 
-## Scripts
+## スクリプト
 
 ```bash
 npm run dev            # Next dev server
@@ -167,34 +166,36 @@ npm run db:migrate     # Apply migrations
 npm run db:seed        # Seed the DB from the fixture
 ```
 
-`npm install` / `npm ci` (and `npm run build`, via `prebuild`) run
-`scripts/patch-next-chunk-size.mjs`, which raises React Fizz's default
-`progressiveChunkSize` inside Next's app-page runtimes to 1 MiB. Without it, a
-prerendered shell over 12,800 bytes makes the PPR resume reuse `S:n` ids, so content
-shows up twice or stays hidden without JavaScript (#459). The script fails the install
-if the pattern isn't found exactly once per file, e.g. after a Next upgrade: then
-re-check the bug against the new Next before updating the script.
+`npm install` / `npm ci`（と、`prebuild` を通して `npm run build`）は
+`scripts/patch-next-chunk-size.mjs` を実行します。このスクリプトは、Next の app-page
+ランタイムの中にある React Fizz の既定の `progressiveChunkSize` を 1 MiB に上げます。
+これがないと、12,800 バイトを超えるプリレンダーのシェルで、PPR の再開時に `S:n` の ID が
+重なります。その結果、内容が2回出たり、JavaScript なしでは隠れたままになったりします
+（#459）。パターンがファイルごとにちょうど1回見つからないと、インストールが失敗します
+（Next を上げたあとなど）。そのときは、新しい Next でこの不具合がまだあるかを確かめてから、
+スクリプトを直してください。
 
-## Linting & formatting
+## Lint と整形
 
-[Biome](https://biomejs.dev) is the linter/formatter (config in
-[`biome.json`](biome.json)); `npm run lint` runs in CI ahead of the typecheck.
-It is scoped to `src/`, `e2e/`, `.storybook/`, and root config files, and tuned
-to the house style (single quotes, semicolons, 2-space, trailing commas).
+Lint と整形には [Biome](https://biomejs.dev) を使います（設定は
+[`biome.json`](biome.json)）。CI では型チェックの前に `npm run lint` が動きます。
+対象は `src/`、`e2e/`、`.storybook/` と、ルートの設定ファイルです。設定はこの
+リポジトリの書き方（シングルクォート、セミコロン、2スペース、末尾のカンマ）に
+合わせています。
 
-Two recommended rules are intentionally disabled:
+推奨ルールのうち、2つはわざと無効にしています。
 
-- `style/noNonNullAssertion` — controlled non-null assertions are idiomatic here
-  (e.g. reading a `Map` entry just `set` in the same scope).
-- `a11y/useSemanticElements` — it flags ARIA roles on `<svg>`/`<g>`, which is the
-  correct pattern for the hand-rolled SVG charts. Those charts stay accessible
-  via `role="img"` + `aria-label` and a visually-hidden data `<table>`.
+- `style/noNonNullAssertion` — ここでは、管理された non-null アサーションは普通の
+  書き方です（例: 同じスコープで `set` した直後の `Map` の値を読むとき）。
+- `a11y/useSemanticElements` — `<svg>`/`<g>` の ARIA ロールを指摘しますが、手書きの
+  SVG のグラフではそれが正しい書き方です。グラフは `role="img"` + `aria-label` と、
+  見た目には隠したデータの `<table>` でアクセシブルにしています。
 
-## Local database / development
+## ローカルのデータベースと開発
 
-Production uses **Vercel Postgres**. For local development [`compose.yaml`](compose.yaml)
-provisions two containers: a **Postgres** database and a self-hosted **n8n**
-instance for the ingestion pipeline. A single `docker compose up -d` starts both:
+本番は **Vercel Postgres** を使います。ローカルの開発では、[`compose.yaml`](compose.yaml)
+が2つのコンテナを用意します。**Postgres** のデータベースと、取り込みの流れに使う
+セルフホストの **n8n** です。`docker compose up -d` 1回で両方が起動します。
 
 ```bash
 docker compose up -d     # start Postgres (:5432) and n8n (:5678)
@@ -203,33 +204,33 @@ npm run db:seed          # load the fixture (78 talents / 15 streams)
 npm run dev
 ```
 
-n8n is then reachable at **http://localhost:5678** — use it to build and run the
-workflows that POST to the ingestion webhook below. Its workflow data persists in
-the `n8n_data` named volume across container restarts.
+起動すると、n8n には **http://localhost:5678** で入れます。下の取り込み用 webhook に
+POST するワークフローを、ここで作って動かします。ワークフローのデータは名前付き
+ボリューム `n8n_data` に保存され、コンテナを再起動しても残ります。
 
-Create a `.env.local` with the connection string and the ingestion secret:
+接続文字列と取り込み用のシークレットを書いた `.env.local` を作ります。
 
 ```bash
 POSTGRES_URL=postgres://postgres:postgres@localhost:5432/holosphere
 INGEST_API_KEY=replace-with-a-long-random-secret
 ```
 
-Stop with `docker compose down` (data persists in the named volumes; add `-v` to
-wipe it — this destroys **both** the Postgres data and your saved n8n workflows).
-On Vercel the app uses the `@vercel/postgres` serverless driver; locally and
-in CI it uses `node-postgres` over TCP — both against the same `POSTGRES_URL`.
+止めるときは `docker compose down` です（データは名前付きボリュームに残ります。
+`-v` を付けると消えます。このとき、Postgres のデータと保存した n8n のワークフローの
+**両方**が消えます）。Vercel では `@vercel/postgres` のサーバーレスドライバーを使い、
+ローカルと CI では TCP で `node-postgres` を使います。どちらも同じ `POSTGRES_URL` に
+つなぎます。
 
-### Updating talents in the database
+### データベースのタレントを更新する
 
-**The site shows the names and colours in its database, not the ones in
-`src/data/hololive.ts`.** Changing a name or colour in that file and releasing it
-doesn't change the one in production. Only two things come from the file and change
-with the release, without any database change: the order of people who debuted on the
-same day, and the name tags that `/tags` leaves out. For names, colours and new
-talents, after the change is merged, use
-[`sync-roster.ts`](src/scripts/sync-roster.ts) from a checkout that has the change.
-It only reads unless you add `--apply`, and never deletes talents. For production,
-get the owner's approval before the first step, and again before `--apply`:
+**サイトに出る名前と色は、`src/data/hololive.ts` ではなく、データベースのものです。**
+このファイルの名前や色を変えてリリースしても、本番の名前や色は変わりません。
+ファイルから来て、データベースを変えずにリリースと一緒に変わるのは2つだけです。
+同じ日にデビューした人の並び順と、`/tags` が出さない名前のタグです。名前、色、
+新しいタレントは、変更をマージしたあと、その変更を含むチェックアウトから
+[`sync-roster.ts`](src/scripts/sync-roster.ts) を使って反映します。`--apply` を
+付けない限り読むだけで、タレントを消すことはありません。本番では、最初の手順の前と、
+`--apply` の前に、それぞれオーナーの承認をもらってください。
 
 ```bash
 # 1. Show every difference. --remote is needed for any database that isn't local.
@@ -241,98 +242,102 @@ npx tsx src/scripts/sync-roster.ts --env .env.production --remote --columns colo
   --apply --plan <id>
 ```
 
-`--columns` accepts `color`, `name` and `name_jp`, and `--insert <id>,<id>` adds new
-talents. If the target or anything that would be written has changed since step 2,
-nothing is written. To undo it, run the saved SQL on the same database. Each block
-changes everything or nothing, and stops if any of its rows has changed. The block for
-new talents also stops if any row in another table points at them, because deleting a
-talent would delete those rows too (`ON DELETE CASCADE`). It can only check foreign
-keys to exactly `talents.id`, so it stops if there's any other kind. It also stops,
-without deleting anything, if it waits over 10 seconds for a lock, for example during a
-migration. You can run it again later. `--help` has all the steps.
+`--columns` には `color`、`name`、`name_jp` を指定できます。`--insert <id>,<id>` で
+新しいタレントを追加します。手順2のあとで、対象のデータベースか、書き込む内容の
+どれかが変わっていたら、何も書き込みません。元に戻すときは、保存した SQL を同じ
+データベースで実行します。各ブロックは、すべて変えるか何も変えないかのどちらかで、
+対象の行がどれか1つでも変わっていたら止まります。新しいタレントのブロックは、ほかの
+テーブルの行がそのタレントを指しているときも止まります。タレントを消すと、その行も
+一緒に消えるからです（`ON DELETE CASCADE`）。確かめられるのは、ちょうど `talents.id`
+を指す外部キーだけなので、ほかの種類の外部キーがあると止まります。ロックを10秒より
+長く待ったとき（マイグレーション中など）も、何も消さずに止まります。あとでもう一度
+実行できます。手順はすべて `--help` にあります。
 
-The URL must name its database, and its user name and password must be URL-encoded.
-**Put it in quotes in the env file**: without them, a space and then `#` starts a
-comment, so the rest of the URL is lost. All the scripts that read a database URL with
-`urlFromEnvFile` stop if a `#` without a space before it cut the URL. `sync-roster.ts`
-also stops before it connects or shows any of the URL, if pg could misread the URL it
-gets. It doesn't support sockets.
+URL にはデータベース名が必要で、ユーザー名とパスワードは URL エンコードしてください。
+**env ファイルでは引用符で囲んでください。** 囲まないと、スペースのあとの `#` から先が
+コメントになり、URL の残りが失われます。`urlFromEnvFile` でデータベースの URL を読む
+スクリプトはすべて、前にスペースのない `#` で URL が切れていたら止まります。
+`sync-roster.ts` は、渡された URL を pg が読み違えるおそれがあるときも、接続する前に、
+URL を一切表示せずに止まります。ソケットには対応していません。
 
-**When the site shows it.** The script can't refresh the site's caches, and neither
-can the undo SQL, so an undo takes just as long to show as a change. The routes
-don't refresh `TALENTS_TAG`, which the roster read uses: `/api/revalidate-analytics`
-only refreshes `ANALYTICS_TAG`, and the ingestion routes only `STREAMS_TAG`. **Don't
-run ingestion to refresh colours.** Without a new deployment:
+**サイトに出るまで。** スクリプトはサイトのキャッシュを更新できません。元に戻す SQL も
+同じなので、元に戻したときも、変更と同じだけ時間がかかります。名簿の読み込みが使う
+`TALENTS_TAG` を更新するルートはありません。`/api/revalidate-analytics` が更新するのは
+`ANALYTICS_TAG` だけで、取り込みのルートは `STREAMS_TAG` だけです。**色を更新するために
+取り込みを実行しないでください。** 新しくデプロイしない場合は、次のようになります。
 
-- Cached data (`cacheLife('hours')`) is refreshed in the background by the first
-  visit after an hour, and that visit still gets the old data. Without visits, it
-  expires after a day, and the next visit waits for the new data.
-- Each server instance and each prerendered page has its own cache, so old and new
-  colours can appear together for a while. Expect an hour or two on busy pages.
-  There's no exact limit: a quiet page can show the old colours for a day or more, and
-  an open tab until it's reloaded.
+- キャッシュしたデータ（`cacheLife('hours')`）は、1時間を過ぎて最初の訪問で、裏で
+  更新されます。その訪問には古いデータが返ります。訪問がなければ1日で期限が切れ、
+  次の訪問は新しいデータを待ちます。
+- サーバーのインスタンスとプリレンダーしたページには、それぞれ別のキャッシュがあります。
+  そのため、しばらくは古い色と新しい色が混ざって出ることがあります。よく見られる
+  ページでは1〜2時間を見込んでください。正確な上限はありません。あまり見られない
+  ページでは1日以上古い色が出ることがあり、開いたままのタブは再読み込みするまで
+  古いままです。
 
-A new deployment with a new build starts with empty server caches, so it shows the
-change straight away. For colours and names, it's safe to update the database before or
-after the release: the site shows the database's, and the old and new code work with
-the old or new ones. **If you're also releasing, update them just before merging the
-release PR**, so the new build reads the new ones. The old site may show them before then. If you
-update them after the release, wait, or redeploy with a new build. The same goes for
-new talents, unless their generation is new.
+新しいビルドで新しくデプロイすると、サーバーのキャッシュは空から始まるので、変更は
+すぐに出ます。色と名前は、リリースの前後どちらにデータベースを更新しても安全です。
+サイトはデータベースのものを出し、古いコードも新しいコードも、古い値と新しい値の
+どちらでも動くからです。**リリースもするなら、リリース PR をマージする直前に更新して
+ください。** そうすれば、新しいビルドが新しい値を読みます。それまでに古いサイトに
+出ることはあります。リリースのあとで更新したなら、待つか、新しいビルドで
+デプロイし直してください。新しいタレントも同じです。ただし、そのタレントの期が
+新しい場合は違います。
 
-**New talents in a new generation: add them only after the release.** If any talent in
-the database has a generation that the code doesn't know, its pages show the error
-page as soon as they need to read the roster again, for everyone and not only the new
-talents. Most still answer 200, so check what the page shows, not only its status.
-A build of that code fails too. The order is:
+**新しい期の新しいタレントは、リリースのあとにだけ追加してください。** コードが
+知らない期のタレントがデータベースに1人でもいると、名簿を読み直す必要が出た時点で、
+ページがエラーページになります。新しいタレントだけでなく、全員のページです。
+多くは 200 を返したままなので、ステータスだけでなく、ページに何が出ているかを
+確かめてください。そのコードのビルドも失敗します。順番は次のとおりです。
 
-1. Apply the migration that adds the generation, before merging the release PR. The
-   old code works with it, as long as no talent uses it. Update colours and names now
-   too, without `--insert`.
-2. Merge. When the new version is live, check it. It works without the new talents.
-   Wait until no pages or builds use the old code with this database: check for traffic
-   to its deployment (its own URL still works), and for builds of other branches.
-3. Run the dry run and `--insert` for the new talents, and save the undo SQL.
-   `copy-local-to-prod.ts` would add them too, so **don't run it before this step**.
-   From now on, a build of any branch without the new generation fails if it uses this
-   database. Merge this change into an old branch before you push it.
-4. To show them straight away, redeploy the **new** version with a new build.
-   Otherwise, wait. A new talent's page that was opened too early can stay "not found"
-   for as long as the old data does.
+1. 期を追加するマイグレーションを、リリース PR をマージする前に適用します。その期を
+   使うタレントがいない限り、古いコードはそのまま動きます。色と名前もこのときに
+   更新します（`--insert` は付けません）。
+2. マージします。新しいバージョンが公開されたら確かめます。新しいタレントがいなくても
+   動きます。このデータベースで古いコードを使うページやビルドがなくなるまで待ちます。
+   古いデプロイへのアクセス（そのデプロイ専用の URL はまだ使えます）と、ほかのブランチの
+   ビルドを確かめてください。
+3. 新しいタレントについて、確認だけの実行と `--insert` を行い、元に戻す SQL を保存します。
+   `copy-local-to-prod.ts` でも追加されてしまうので、**この手順より前に実行しないで
+   ください。** これ以降、新しい期を含まないブランチのビルドは、このデータベースを使うと
+   失敗します。古いブランチを push する前に、この変更をマージしてください。
+4. すぐに表示したいときは、**新しい**バージョンを新しいビルドでデプロイし直します。
+   そうしない場合は待ちます。早すぎる時期に開かれた新しいタレントのページは、古い
+   データと同じだけの間、「見つかりません」のままになることがあります。
 
-**To roll back to a version that doesn't know the generation, run the undo SQL for the
-new talents first**, check that they're gone, then roll back. Do this even if pages
-still work, because the old version's caches can hide the problem for a while. If any
-row points at them, such as their videos, the undo stops. Then don't roll back to that
-version: fix the problem in a new release. Leave the generation in the
-enum, which is harmless. Postgres can't remove just one value.
+**その期を知らないバージョンに戻すときは、先に新しいタレントの元に戻す SQL を実行して
+ください。** タレントが消えたことを確かめてから戻します。ページがまだ動いていても
+こうしてください。古いバージョンのキャッシュが、しばらく問題を隠すことがあるからです。
+その動画など、そのタレントを指す行があると、元に戻す SQL は止まります。その場合は、
+そのバージョンには戻さず、新しいリリースで直してください。期は enum に残して
+かまいません。害はありません。Postgres では1つの値だけを消すことはできません。
 
-**Update your local database too** (`--env .env.local`, with the same choices).
-For talents already in production, `copy-local-to-prod.ts` overwrites every column
-except `id` and `name_jp`. It adds missing talents with every column, including
-`name_jp`. So an old local database would put the old colours back in production, and
-a `name_jp` fix for a talent already there needs `sync-roster.ts`.
-`copy-prod-to-local.ts` replaces your local colours with production's, so don't use it
-between the two updates.
+**ローカルのデータベースも更新してください**（`--env .env.local` で、同じ選び方で）。
+本番にすでにいるタレントについて、`copy-local-to-prod.ts` は `id` と `name_jp` 以外の
+すべての列を上書きします。いないタレントは、`name_jp` を含むすべての列で追加します。
+そのため、古いローカルのデータベースを使うと、本番の色が古いものに戻ります。また、
+本番にすでにいるタレントの `name_jp` を直すには `sync-roster.ts` が必要です。
+`copy-prod-to-local.ts` はローカルの色を本番の色で置き換えるので、2つの更新の間には
+使わないでください。
 
-**If you undo it in production, undo it locally too before you use
-`copy-local-to-prod.ts`.** Otherwise, the copy puts the undone colours and names back
-(but not `name_jp` for talents already there), and adds the undone new talents again.
-Use the undo SQL saved from the **local** run. Don't run production's there, because
-the old values can be different. If you don't have the local SQL, or it stops, **don't
-copy**.
+**本番で元に戻したら、`copy-local-to-prod.ts` を使う前に、ローカルでも元に戻して
+ください。** そうしないと、コピーで、元に戻した色と名前が本番に戻ります（すでにいる
+タレントの `name_jp` は戻りません）。元に戻した新しいタレントも、また追加されます。
+**ローカル**で実行したときに保存した、元に戻す SQL を使ってください。古い値が違うことが
+あるので、本番の SQL をローカルで実行しないでください。ローカルの SQL がない場合や、
+それが止まった場合は、**コピーしないでください**。
 
-[`vercel.json`](vercel.json) runs the functions in Singapore (`sin1`), in the same
-region as the production database. If the database moves, change this too. The Hobby
-plan allows only one region.
+[`vercel.json`](vercel.json) は、関数を本番のデータベースと同じシンガポール
+（`sin1`）のリージョンで動かします。データベースを移すときは、これも変えてください。
+Hobby プランで使えるリージョンは1つだけです。
 
-## Ingestion webhook
+## 取り込み用 webhook
 
-`POST /api/ingest` accepts a single structured `Stream` payload from the external
-automation tool (n8n). It is protected by a static Bearer token (`INGEST_API_KEY`),
-validates the body strictly against the domain model with `zod`, UPSERTs the stream
-and its participation edges in one Drizzle transaction, and invalidates the
-dashboard's streams cache so the next request reflects the new data.
+`POST /api/ingest` は、外部の自動化ツール（n8n）から、構造化された `Stream` を1件
+受け取ります。固定の Bearer トークン（`INGEST_API_KEY`）で守られています。本文は
+`zod` でドメインモデルに厳密に照らして検証します。配信とその参加者のつながりは、
+1つの Drizzle トランザクションで UPSERT します。そのあと、ダッシュボードの配信の
+キャッシュを無効にするので、次のリクエストに新しいデータが出ます。
 
 ```bash
 curl -X POST http://localhost:3000/api/ingest \
@@ -345,218 +350,222 @@ curl -X POST http://localhost:3000/api/ingest \
   }'
 ```
 
-Responses: `200` on success, `401` unauthorized, `400` malformed JSON,
-`422` schema validation failure.
+レスポンス: 成功は `200`、認証できないときは `401`、JSON が壊れているときは `400`、
+スキーマの検証に失敗したときは `422` です。
 
-## Scheduled jobs: GitHub Actions and AWS
+## 定期実行ジョブ: GitHub Actions と AWS
 
-**Metrics and analytics run on AWS** (EventBridge Scheduler → CodeBuild): metrics
-since 2026-12-02 01:23 JST, and analytics since 13:24 JST the same day. Their GitHub
-workflows (`refresh-metrics.yml`, `refresh-analytics.yml`) are disabled. **Incremental
-ingest runs on AWS** every 2 hours since 2026-12-04 (approved by the owner); its GitHub
-workflow stays disabled. Catch-up and normalize tags are disabled on GitHub Actions, and
-their AWS schedules are off. AWS takes over one job at a time. Its two stacks were created on
-2026-12-01 (#322 has the current state). **Metrics and analytics** are approved.
-**Incremental ingest** is approved too, but only on AWS, and only once the fixes for
-#308 and #323 are live and the Gemini model change (#349) is done. Its schedule must also stay off until the fixes for #325 and #355 are live.
-Once `main` has #355's script, test runs must also wait until the site with #355 is live.
-Catch-up and normalize tags aren't approved. To move a job, turn
-its GitHub workflow off, wait until GitHub has no unfinished run, test it once on AWS,
-and then turn its AWS schedule on. Never leave both on. The workflow files stay as a fallback. Follow
-[`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) to set it up, move a job
-or go back. Turning ingestion on won't fill every gap, as that guide explains.
+**メトリクスと集計は AWS で動いています**（EventBridge Scheduler → CodeBuild）。
+メトリクスは 2026-12-02 01:23 JST から、集計は同じ日の 13:24 JST からです。
+GitHub のワークフロー（`refresh-metrics.yml`、`refresh-analytics.yml`）は無効です。
+**差分取り込みは AWS で動いています**。2026-12-04 から2時間ごとです（オーナーが承認）。
+GitHub のワークフローは無効のままです。キャッチアップとタグの正規化は、GitHub Actions
+では無効で、AWS のスケジュールもオフです。AWS へは1つずつ移します。AWS の2つの
+スタックは 2026-12-01 に作りました（今の状態は #322 にあります）。**メトリクスと集計**は
+承認済みです。**差分取り込み**も承認済みですが、AWS でだけ、かつ #308 と #323 の修正が
+公開され、Gemini のモデル変更（#349）が終わってからです。スケジュールは、#325 と #355 の
+修正が公開されるまでオフのままにしてください。`main` に #355 のスクリプトが入ったら、
+テスト実行も、#355 を含むサイトが公開されるまで待ちます。キャッチアップとタグの正規化は
+承認されていません。ジョブを移すときは、GitHub のワークフローをオフにし、GitHub に
+終わっていない実行がなくなるまで待ち、AWS で1回テストしてから、AWS のスケジュールを
+オンにします。両方をオンのままにしないでください。ワークフローのファイルは、戻すときの
+ために残しています。設定、ジョブの移し方、戻し方は
+[`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) に従ってください。
+取り込みをオンにしても、すべての抜けが埋まるわけではありません。理由はそのガイドに
+あります。
 
-## Incremental ingestion in production
+## 本番の差分取り込み
 
-This section describes the GitHub Actions setup. When its schedule is on, new
-finished streams are picked up automatically by a **GitHub Actions scheduler**
-([`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml),
-every 2 hours): it GETs `/api/ingestion/channels` and then POSTs
-`/api/ingestion/poll` for each of the ~77 rostered channels, **sequentially**
-(parallel polls would stampede the Vercel Hobby function limits and the Postgres
-connection pool). All real work — RSS dedup → hydrate → Gemini extract →
-validate → upsert → cache revalidation — happens server-side in the poll
-endpoint; the workflow is a thin trigger that mirrors the dev-only n8n blueprint
-(`n8n/incremental-poll.workflow.json`). Unlike the workflow, the blueprint's POST node
-has no setting to continue after an error, so one failed poll, such as a 502 for an
-invalid feed, may stop the remaining channels. Vercel Cron is not used because the Hobby
-plan caps it at once per day. The AWS version of this job is
-[`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh). Until
-the workflow is removed, make any change to the limits or messages they share in
-both. The AWS version also has stricter checks that the workflow doesn't, including
-the two for Gemini's answers (#355). The start of the script lists them.
+この節は GitHub Actions での設定を説明します。スケジュールがオンのときは、新しく
+終わった配信を **GitHub Actions のスケジューラー**
+（[`incremental-ingest.yml`](.github/workflows/incremental-ingest.yml)、2時間ごと）が
+自動で取り込みます。`/api/ingestion/channels` を GET し、名簿の約77チャンネルそれぞれに
+`/api/ingestion/poll` を **1つずつ順番に** POST します（並列にすると、Vercel Hobby の
+関数の上限と、Postgres の接続プールに一気に負荷がかかります）。実際の処理（RSS で
+重複を除く → 詳細を取る → Gemini で抽出 → 検証 → upsert → キャッシュの再検証）は、
+すべてサーバー側の poll エンドポイントで行います。ワークフローは呼び出すだけの薄い
+もので、開発用の n8n の設計図（`n8n/incremental-poll.workflow.json`）と同じ動きを
+します。ワークフローと違い、設計図の POST ノードには、エラーのあとも続ける設定が
+ありません。そのため、無効なフィードによる 502 など、poll が1回失敗すると、残りの
+チャンネルが止まることがあります。Hobby プランでは1日1回までなので、Vercel Cron は
+使いません。このジョブの AWS 版は
+[`scripts/jobs/incremental-ingest.sh`](scripts/jobs/incremental-ingest.sh) です。
+ワークフローを消すまでは、両方に共通する上限やメッセージを変えるときは、両方を
+変えてください。AWS 版には、ワークフローにはない、より厳しいチェックもあります。
+Gemini の答えについての2つのチェック（#355）もその1つです。スクリプトの最初に
+一覧があります。
 
-> Scheduled workflows only fire from the repository's **default branch** — the
-> workflow files must land there before the cron starts ticking.
+> スケジュールされたワークフローは、リポジトリの**デフォルトブランチ**からしか動きません。
+> cron が動き始めるには、ワークフローのファイルがそこに入っている必要があります。
 
-### Required secrets / variables (GitHub → Settings → Secrets and variables → Actions)
+### 必要なシークレットと変数（GitHub → Settings → Secrets and variables → Actions）
 
-These are for the GitHub workflows. AWS keeps its secrets in SSM Parameter Store
-([how to enter them](docs/AWS_SCHEDULED_JOBS.md#5-enter-the-secrets)).
+これは GitHub のワークフロー用です。AWS はシークレットを SSM Parameter Store に
+置きます（[入れ方](docs/AWS_SCHEDULED_JOBS.md#5-enter-the-secrets)）。
 
-| Name | Used by | Value |
+| 名前 | 使うもの | 値 |
 | --- | --- | --- |
-| `INGEST_API_KEY` (secret) | incremental-ingest; refresh-analytics (optional) | The Bearer token the ingestion endpoints expect (same value as the Vercel env). |
-| `APP_URL` (secret or variable) | incremental-ingest; refresh-analytics (optional) | Deployment origin, e.g. `https://holosphere.example.com` — no trailing slash needed. |
-| `YOUTUBE_API_KEY` (secret) | catchup-sweep, refresh-metrics | YouTube Data API key. |
-| `GEMINI_API_KEY` (secret) | catchup-sweep | Gemini API key for the backfill CLI. |
-| `PROD_POSTGRES_URL` (secret) | catchup-sweep, refresh-metrics, refresh-analytics, normalize-tags | Production Postgres connection string (the scripts write over TCP). |
+| `INGEST_API_KEY`（シークレット） | incremental-ingest。refresh-analytics（任意） | 取り込みのエンドポイントが受け付ける Bearer トークン（Vercel の env と同じ値）。 |
+| `APP_URL`（シークレットか変数） | incremental-ingest。refresh-analytics（任意） | デプロイのオリジン。例: `https://holosphere.example.com`。末尾のスラッシュは要りません。 |
+| `YOUTUBE_API_KEY`（シークレット） | catchup-sweep、refresh-metrics | YouTube Data API のキー。 |
+| `GEMINI_API_KEY`（シークレット） | catchup-sweep | バックフィル CLI 用の Gemini API のキー。 |
+| `PROD_POSTGRES_URL`（シークレット） | catchup-sweep、refresh-metrics、refresh-analytics、normalize-tags | 本番の Postgres の接続文字列（スクリプトは TCP で書き込みます）。 |
 
-### Catch-up sweep (RSS window)
+### キャッチアップ（RSS の範囲）
 
-The poll endpoint only sees each channel's latest ~15 RSS items, so an upload
-burst or a long-pending premiere can age out of the window before it finishes.
-[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) is meant to reconcile such
-gaps **weekly** (it is **disabled** on GitHub and AWS and not approved to run; see
-above) by re-running the existing backfill CLI over every channel's full
-history (`seed-historical.ts --all`, no `--force`): the dedup gate skips every
-already-ingested row (no Gemini cost) and only true gaps are re-attempted.
+poll エンドポイントが見るのは、各チャンネルの RSS の最新約15件だけです。そのため、
+投稿が続いたときや、プレミア公開が長く終わらないときは、終わる前に範囲から外れることが
+あります。[`catchup-sweep.yml`](.github/workflows/catchup-sweep.yml) は、こうした抜けを
+**毎週**埋めるためのものです（GitHub でも AWS でも**無効**で、実行は承認されていません。
+上を見てください）。今あるバックフィルの CLI を、全チャンネルの全履歴に対してもう一度
+実行します（`seed-historical.ts --all`、`--force` なし）。重複のチェックで、取り込み済みの
+行はすべて飛ばし（Gemini の費用はかかりません）、本当の抜けだけをもう一度試します。
 
-### Quarantine (doomed videos) & manual override
+### 隔離（失敗し続ける動画）と手動での登録
 
-Gemini occasionally safety-blocks an extraction; the block is content-level and
-**non-deterministic**, so the extractor first walks a retry ladder (description
-stripped, then plain re-attempts). Each time a try ends in a blocked, empty or
-unusable answer (cut off, or with the wrong JSON or shape), the poll adds 1 to the
-video's `attempts` in `ingestion_failures` (one row per video). **After 5 recorded
-failures, the video is quarantined**: `/api/ingestion/poll` skips it
-(`skippedQuarantined` in the summary). A later success clears the marker.
-Transport and quota errors don't count.
+Gemini はときどき、安全のために抽出をブロックします。ブロックは内容によるもので、
+**毎回同じになるとは限りません**。そのため、抽出はまず段階的に試し直します（説明文を
+除いて試し、そのあとそのまま試し直す）。ブロック、空、使えない答え（途中で切れた、
+JSON や形が違う）で終わるたびに、poll は `ingestion_failures`（動画ごとに1行）の
+その動画の `attempts` を1増やします。**失敗が5回記録されると、その動画は隔離されます。**
+`/api/ingestion/poll` はその動画を飛ばします（まとめの `skippedQuarantined`）。
+あとで成功すると、印は消えます。通信と割り当てのエラーは数えません。
 
-**A format change could make every answer unusable, so failed videos aren't retried
-without a check** ([#355](https://github.com/shun2218-dev/holosphere/issues/355)).
-A video's first try needs no check. Before retrying a video with a marker, and after a
-blocked, empty or unusable answer, the poll sends Gemini a fixed, invented video. The
-new failure is saved before the check. If it can't be saved, or the check fails for any
-reason, the request stops and leaves the rest for a later poll (`deferred`). There is at
-most one check for each channel request, and its result is reused. Videos without
-markers go first. `answerCheck` in the response is `not-needed`, `ok` or
-`failed`.
+**形式が変わると、すべての答えが使えなくなるおそれがあるので、失敗した動画はチェック
+なしでは試し直しません**（[#355](https://github.com/shun2218-dev/holosphere/issues/355)）。
+動画の最初の試行にはチェックは要りません。印のある動画を試し直す前と、ブロック、空、
+使えない答えのあとに、poll は固定の架空の動画を Gemini に送ります。新しい失敗は、
+チェックの前に保存します。保存できなかったときや、チェックがどんな理由でも失敗した
+ときは、リクエストを止め、残りはあとの poll に回します（`deferred`）。チェックは
+チャンネルのリクエストごとに1回までで、結果は使い回します。印のない動画が先です。
+レスポンスの `answerCheck` は `not-needed`、`ok`、`failed` のどれかです。
 
-**This doesn't limit everything.** Checks cost extra, with no total limit during an
-outage. Some failures don't count toward the 5 tries and have no try limit, including
-4xx errors from Gemini other than 422, and errors in our own code. Partial outages can
-still quarantine good videos, and waiting videos can drop out of the RSS feed. The
-[AWS guide](docs/AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355) has
-the exact limits and the rollout steps.
+**これですべてを抑えられるわけではありません。** チェックには追加の費用がかかり、
+障害中の合計に上限はありません。5回の数に入らず、試行の上限もない失敗もあります。
+422 以外の Gemini の 4xx エラーや、こちらのコードのエラーです。一部だけの障害でも
+正常な動画が隔離されることがあり、待っている動画が RSS フィードから外れることも
+あります。正確な上限と公開の手順は
+[AWS のガイド](docs/AWS_SCHEDULED_JOBS.md#unusable-answers-and-the-answer-check-355)
+にあります。
 
-To force in a video that keeps failing (deterministic YouTube fields, host-only
-participants, operator tags — no Gemini), clearing its quarantine row, use the script
-below. **It saves the host as the only participant, so a collab loses its other
-participants.** Don't use it to recover good videos after an outage:
+失敗し続ける動画を強制的に入れるには（YouTube の決まった項目、ホストだけの参加者、
+運用者が付けるタグ。Gemini は使いません）、下のスクリプトを使います。隔離の行も
+消します。**ホストだけを参加者として保存するので、コラボではほかの参加者が消えます。**
+障害のあとで正常な動画を戻すためには使わないでください。
 
 ```bash
 npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
   --tags game,Minecraft            # ENV_FILE=.env.production to target prod
 ```
 
-### Observability
+### 監視
 
-- Each scheduler run prints a per-channel summary line and writes the
-  **aggregate** (ingested / skippedQuarantined / geminiFailed / quotaExhausted /
-  invalid / dbFailed) to the run's step summary. The poll response also has
-  `youtubeFailed`: the new videos whose details YouTube's `videos.list` failed to
-  return, or that weren't returned before the site stopped waiting (after about 30
-  seconds). Only the AWS version of the job checks
-  it, and it fails if the count is 1 or more, is missing, or is unknown because a
-  poll response was lost (a timeout, a crash, or a gateway error, which doesn't have
-  the route's own marker). It also fails if any channel's RSS feed can't be read, or if
-  no feed has any videos (`candidates`, saved videos included). It also fails if any
-  answer check fails, if a response has no valid `answerCheck`, or if 2 or more videos
-  failed in Gemini (`geminiFailed`) and none was saved or `invalid` in the whole run.
-- The run **fails** — which triggers GitHub's scheduled-workflow failure
-  notification — when aggregate thresholds are breached (see the `MAX_*` env
-  block in the workflow): any quota hard-cap, any DB failure, a Gemini-failure
-  spike, or ≥5 channel polls failing over HTTP.
-- The weekly sweep carries a **liveness check**: it fails if the incremental
-  workflow has no successful run in the last 2 hours. That is one scheduled
-  interval, so a delayed run can also fail the check. It catches a
-  silently-disabled schedule (GitHub disables crons after ~60 days of repo
-  inactivity). It only looks at GitHub's runs, so it doesn't work for ingestion
-  on AWS (#314).
-- A "data last updated" surface on the dashboard (max `started_at` / last
-  successful run) is possible future work; the step summaries cover the
-  operational need for now.
+- スケジューラーの各実行は、チャンネルごとのまとめの行を出し、**合計**（ingested /
+  skippedQuarantined / geminiFailed / quotaExhausted / invalid / dbFailed）を実行の
+  ステップサマリーに書きます。poll のレスポンスには `youtubeFailed` もあります。
+  YouTube の `videos.list` で詳細を取れなかった新しい動画と、サイトが待つのをやめる前
+  （約30秒後）に返ってこなかった新しい動画の数です。これを確かめるのは AWS 版の
+  ジョブだけです。数が1以上のとき、値がないとき、poll のレスポンスが失われて数が
+  わからないとき（タイムアウト、クラッシュ、ルート自身の印がないゲートウェイのエラー）に
+  失敗します。どれかのチャンネルの RSS フィードを読めないときや、どのフィードにも動画が
+  ないとき（`candidates`。保存済みの動画も含む）も失敗します。答えのチェックが1つでも
+  失敗したとき、有効な `answerCheck` のないレスポンスがあるとき、Gemini で失敗した動画
+  （`geminiFailed`）が2件以上あって、実行全体で保存も `invalid` も1件もないときも
+  失敗します。
+- 合計がしきい値を超えると、実行は**失敗**します。これで GitHub の、スケジュールされた
+  ワークフローの失敗通知が届きます（ワークフローの `MAX_*` の env を見てください）。
+  しきい値は、割り当ての上限に1回でも達したとき、DB の失敗が1回でもあったとき、
+  Gemini の失敗が急に増えたとき、チャンネルの poll が HTTP で5回以上失敗したときです。
+- 毎週のキャッチアップには**生存チェック**があります。差分取り込みのワークフローに、
+  直近2時間で成功した実行がないと失敗します。これはスケジュールの間隔1回分なので、
+  実行が遅れただけでも失敗することがあります。スケジュールが知らないうちに無効に
+  なったことに気づくためのものです（GitHub は、リポジトリに約60日動きがないと cron を
+  無効にします）。GitHub の実行しか見ないので、AWS での取り込みには使えません（#314）。
+- ダッシュボードに「データの最終更新」（`started_at` の最大値、最後に成功した実行）を
+  出すことは、今後の作業としてありえます。今はステップサマリーで運用に足りています。
 
-### Verifying a full cycle end-to-end
+### 一連の流れを最初から最後まで確かめる
 
-> **Don't follow these steps now.** They use GitHub Actions, where incremental ingest
-> must stay off: it's only approved on AWS, once the conditions in
-> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) are met, including #349, and also #325 and #355 for its schedule.
-> Once `main` has #355's script, test runs also wait until the site with #355 is live.
-> To check it there, follow that guide. Catch-up isn't approved anywhere. The steps
-> stay here as a reference for how a cycle works.
+> **今はこの手順を実行しないでください。** GitHub Actions を使いますが、差分取り込みは
+> そこではオフのままにする必要があります。承認されているのは AWS でだけで、
+> [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) の条件（#349 を含む）を
+> 満たしてからです。スケジュールには #325 と #355 も必要です。`main` に #355 の
+> スクリプトが入ったら、テスト実行も、#355 を含むサイトが公開されるまで待ちます。
+> そこで確かめるときは、そのガイドに従ってください。キャッチアップはどこでも承認されて
+> いません。この手順は、1回の流れがどう動くかの参考として残しています。
 
-1. Configure the secrets above, then trigger **Actions → Incremental ingest →
-   Run workflow**. The run should poll every channel; any newly-finished VOD
-   shows up as `ingested` with its id in the step summary.
-2. Re-run it immediately: the aggregate must show `ingested: 0` with everything
-   in `skippedExisting` — the dedup gate holds and no Gemini call is re-paid.
-3. Confirm the new stream appears on the dashboard (the ingest revalidates the
-   streams cache, so the next request reflects it).
-4. Optionally trigger **Catch-up sweep** the same way: it should finish with
-   `upserted=0` plus large `skippedExisting` counts unless a real gap existed.
+1. 上のシークレットを設定し、**Actions → Incremental ingest → Run workflow** を
+   実行します。すべてのチャンネルに poll するはずです。新しく終わった VOD は、
+   ステップサマリーに ID 付きの `ingested` として出ます。
+2. すぐにもう一度実行します。合計は `ingested: 0` になり、すべて `skippedExisting` に
+   入るはずです。重複のチェックが効いていて、Gemini の費用はもう一度かかりません。
+3. 新しい配信がダッシュボードに出ることを確かめます（取り込みが配信のキャッシュを
+   再検証するので、次のリクエストに出ます）。
+4. 必要なら、同じように **Catch-up sweep** を実行します。本当の抜けがなければ、
+   `upserted=0` と、大きな `skippedExisting` の数で終わるはずです。
 
-## Git workflow
+## Git の進め方
 
-**Direct pushes to `main` and `develop` are prohibited** — all changes land via a
-reviewed Pull Request.
+**`main` と `develop` への直接の push は禁止です。** 変更はすべて、レビューした
+プルリクエストで入れます。
 
-> GitHub protects both branches, for admins too. Changes need a PR with a passing
-> `verify` check, but no approval. Force pushes and deletion are blocked. A tracked
-> `pre-push` hook also stops direct pushes before they leave your machine. After
-> cloning, run:
+> GitHub は、管理者も含めて、両方のブランチを保護しています。変更には、`verify` の
+> チェックが通った PR が必要です。承認は要りません。force push と削除はできません。
+> リポジトリで管理している `pre-push` フックも、直接の push を手元で止めます。
+> クローンしたら、次を実行してください。
 >
 > ```bash
 > bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
 > ```
 
-Flow: `feature/*`, `fix/*` or `chore/*` branch → PR into `develop` → review →
-merge ([`docs/WORKFLOW_RULES.md`](docs/WORKFLOW_RULES.md)).
+流れ: `feature/*`、`fix/*`、`chore/*` のブランチ → `develop` への PR → レビュー →
+マージ（[`docs/WORKFLOW_RULES.md`](docs/WORKFLOW_RULES.md)）。
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit/component tests, the
-migrations, seed and analytics job on a test database, Storybook story tests, the
-production build, and Playwright E2E on every PR into `main` or `develop`.
+CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR ごとに、lint、型チェック、
+ユニットとコンポーネントのテスト、テスト用データベースでのマイグレーション、シード、
+集計のジョブ、Storybook のストーリーのテスト、本番ビルド、Playwright E2E を実行します。
 
-### Release flow
+### リリースの流れ
 
-`main` is the production branch: Vercel deploys it, scheduled workflows only
-fire from it, and the AWS jobs run its latest commit. Releases go through a release branch:
+`main` は本番のブランチです。Vercel はこれをデプロイし、スケジュールされたワークフローは
+ここからしか動かず、AWS のジョブはこの最新のコミットを実行します。リリースは
+リリースブランチを通します。
 
-1. Branch `release/vX.Y.Z` off `develop`.
-2. On it: `npm version X.Y.Z --no-git-tag-version`, and move the accumulated
-   **Unreleased** entries in [`CHANGELOG.md`](CHANGELOG.md) under the new
-   version heading. Commit as `chore(release): vX.Y.Z`.
-3. PR `release/vX.Y.Z` → `main`.
-4. **If the release carries migrations** (`git diff --name-only main...release/vX.Y.Z
-   -- drizzle/` is non-empty): with the release branch checked out and CI green,
-   apply them to production Neon with `npm run db:migrate:prod` **before**
-   merging. The merge deploys immediately, so a schema applied afterwards leaves
-   a window where the new code meets the old schema.
-5. Merge once CI is green. Vercel deploys production from the merge; then
-   smoke-check it — load each new surface, and `curl -I` any new or retired route
-   (a browser follows redirects, so it cannot tell you a 308 came back as a 200).
-   Derived tables filled by a nightly job are empty until that job runs.
-6. Tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes come
-   from the changelog section. Publishing it runs
-   `.github/workflows/close-released-issues.yml`, which closes the Issues that the
-   released PRs name with a closing keyword (`Closes #n`). GitHub does not close
-   them when a PR merges into `develop`, because the default branch is `main`.
-   Afterwards, still check `gh issue list` for a shipped Issue left open (a PR
-   without the keyword) and close it by hand.
-7. After confirming production is healthy, PR the release branch back into
-   `develop` so the version bump and changelog land there too.
+1. `develop` から `release/vX.Y.Z` を作ります。
+2. そのブランチで `npm version X.Y.Z --no-git-tag-version` を実行し、
+   [`CHANGELOG.md`](CHANGELOG.md) にたまった **Unreleased** の項目を、新しい
+   バージョンの見出しの下に移します。`chore(release): vX.Y.Z` としてコミットします。
+3. `release/vX.Y.Z` → `main` の PR を作ります。
+4. **リリースにマイグレーションが含まれるときは**（`git diff --name-only main...release/vX.Y.Z
+   -- drizzle/` が空でないとき）、リリースブランチをチェックアウトし、CI が通った状態で、
+   マージの**前に** `npm run db:migrate:prod` で本番の Neon に適用します。マージすると
+   すぐにデプロイされるので、あとからスキーマを適用すると、新しいコードが古いスキーマに
+   当たる時間ができます。
+5. CI が通ったらマージします。Vercel がマージから本番をデプロイします。そのあと
+   スモークチェックをします。新しい画面をそれぞれ開き、新しいルートと廃止したルートは
+   `curl -I` で確かめます（ブラウザーはリダイレクトをたどるので、308 が 200 で返って
+   きても気づけません）。毎晩のジョブが埋める派生テーブルは、そのジョブが動くまで
+   空です。
+6. マージコミットに `vX.Y.Z` のタグを付け、changelog のその節をノートにした GitHub
+   Release を公開します。公開すると `.github/workflows/close-released-issues.yml` が動き、
+   リリースに入った PR が closing keyword（`Closes #n`）で挙げた issue を閉じます。
+   デフォルトブランチが `main` なので、`develop` に PR をマージしたときには GitHub は
+   閉じません。keyword は行頭に書いたものだけを読みます。そのあとも `gh issue list` で、
+   リリースしたのに開いたままの issue（keyword のない PR のもの）がないか確かめ、あれば
+   手で閉じます。
+7. 本番に問題がないことを確かめたら、リリースブランチを `develop` に戻す PR を作ります。
+   バージョンの更新と changelog を `develop` にも入れるためです。
 
-Day to day, every PR into `develop` that changes behavior should add a line
-under **Unreleased** in `CHANGELOG.md`.
+ふだんは、動きを変える `develop` への PR ごとに、`CHANGELOG.md` の **Unreleased** に
+1行足してください。
 
-## Known limitations
+## 既知の制限
 
-- **Timeline axis is ordinal, not time-proportional.** Empty intervals are
-  omitted, so a multi-week gap renders as a single step. This favors showing
-  observed activity densely; a proportional axis is future work.
-- **Solo/collab is distinguished by color** (with a legend). A pattern/texture
-  encoding would improve the colorblind experience.
-- **Graph node labels** render only on hover/selection to avoid clutter, so they
-  are not always visible to sighted users (the full data is in each node's
-  `aria-label`).
+- **タイムラインの軸は順序だけを表し、時間の長さには比例しません。** 空いた期間は
+  省くので、数週間の空きも1目盛りになります。観測された活動を詰めて見せるためです。
+  時間に比例する軸は今後の作業です。
+- **ソロとコラボは色で分けています**（凡例付き）。模様やテクスチャでも分けると、
+  色覚の多様性への対応がよくなります。
+- **グラフのノードのラベル**は、ごちゃつかないように、ホバーか選択したときだけ
+  出します。そのため、目で見る人には常には見えません（すべてのデータは各ノードの
+  `aria-label` にあります）。

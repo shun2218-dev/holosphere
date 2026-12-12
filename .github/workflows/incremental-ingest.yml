@@ -17,7 +17,7 @@
 # after ~60 days without repo activity; the weekly catch-up sweep's liveness
 # check (catchup-sweep.yml) catches that silently-stale state.
 #
-# Required configuration (see README → "Incremental ingestion in production"):
+# Required configuration (see README → "本番の差分取り込み"):
 #   secrets.INGEST_API_KEY — Bearer token for the ingestion endpoints
 #   secrets.APP_URL (or vars.APP_URL) — deployment origin, e.g. https://holosphere.example.com
 name: Incremental ingest
