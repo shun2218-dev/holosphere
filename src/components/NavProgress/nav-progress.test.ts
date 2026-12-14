@@ -385,6 +385,26 @@ describe('waitForPlaceholders', () => {
     expect(done).toHaveBeenCalledOnce();
   });
 
+  it('ignores an earlier page that Next keeps hidden (Activity)', async () => {
+    // Next keeps up to 3 earlier pages in the document with `display: none`; one left
+    // while it was loading keeps its placeholder (#497).
+    document.body.innerHTML =
+      '<main><div style="display: none"><div data-loading-placeholder></div></div>' +
+      '<div hidden><div data-loading-placeholder></div></div><h1>楽曲</h1></main>';
+    const done = vi.fn();
+    waitForPlaceholders(done);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('is done when the loading page is hidden, as when the user leaves it', async () => {
+    const main = page('<div id="old"><div data-loading-placeholder></div></div>');
+    const done = vi.fn();
+    waitForPlaceholders(done);
+    main.querySelector<HTMLElement>('#old')?.style.setProperty('display', 'none');
+    await observed();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it('stops watching once told to', async () => {
     const main = page('<div data-loading-placeholder></div>');
     const done = vi.fn();

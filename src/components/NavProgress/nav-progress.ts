@@ -206,6 +206,16 @@ export function isAnotherPage(target: string, current: string): boolean {
  */
 const PAGE_PLACEHOLDER = `main[${LOADING_PLACEHOLDER_ATTR}], main [${LOADING_PLACEHOLDER_ATTR}]`;
 
+/** Rendered on the page: not in a hidden subtree (`display: none` on it or an ancestor). */
+function isShown(element: Element): boolean {
+  const view = element.ownerDocument.defaultView;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (node.hasAttribute('hidden')) return false;
+    if (view?.getComputedStyle(node).display === 'none') return false;
+  }
+  return true;
+}
+
 /**
  * Waits until the page's `<main>` has no placeholder left (#497): done at once when
  * it has none, otherwise when the last one goes. React swaps a placeholder for its
@@ -213,7 +223,10 @@ const PAGE_PLACEHOLDER = `main[${LOADING_PLACEHOLDER_ATTR}], main [${LOADING_PLA
  * never sees the page between them.
  */
 export function waitForPlaceholders(done: () => void, root: Document = document): () => void {
-  const loading = () => root.querySelector(PAGE_PLACEHOLDER) !== null;
+  // Only the page shown counts: Next keeps up to 3 earlier pages in the document,
+  // hidden by React's <Activity> (`display: none`), and one left while it was still
+  // loading keeps its placeholders there.
+  const loading = () => [...root.querySelectorAll(PAGE_PLACEHOLDER)].some(isShown);
   if (!loading()) {
     done();
     return () => {};
@@ -223,7 +236,13 @@ export function waitForPlaceholders(done: () => void, root: Document = document)
     observer.disconnect();
     done();
   });
-  observer.observe(root, { childList: true, subtree: true });
+  // `style` and `hidden` too: Activity hides a page by its style, not by removing it.
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['style', 'hidden'],
+  });
   return () => observer.disconnect();
 }
 
