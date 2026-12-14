@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 
 import { TalentPair, type TalentPairPerson } from '@/components/TalentPair/TalentPair';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentPairData, getTalents } from '@/db/queries';
@@ -34,7 +35,6 @@ import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
-
 import { SAMPLE_PARTNER_ID, SAMPLE_TALENT_ID } from '../../../sample-params';
 
 interface PageProps {
@@ -116,7 +116,7 @@ export default async function TalentPairPage({ params, searchParams }: PageProps
   return (
     <Suspense
       fallback={
-        <PageContainer gap="md" aria-busy="true">
+        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
           <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
           <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
         </PageContainer>

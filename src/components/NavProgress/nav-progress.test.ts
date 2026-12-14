@@ -10,7 +10,21 @@ import {
   onRouterTransitionStart,
   routeCommitted,
   SHOW_AFTER_MS,
+  waitForPlaceholders,
 } from './nav-progress';
+
+/** Lets a MutationObserver's callback run. */
+const observed = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+/** A page whose `<main>` holds `html`, the way the new route commits it. */
+function page(html: string) {
+  document.body.innerHTML = `<header><div data-loading-placeholder></div></header><main>${html}</main>`;
+  return document.querySelector('main') as HTMLElement;
+}
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -92,6 +106,95 @@ describe('createNavProgress', () => {
     bar.finish();
     expect(listener).not.toHaveBeenCalled();
     expect(bar.getPhase()).toBe('idle');
+  });
+
+  it('goes on after the commit until the page has loaded, without dimming it (#497)', () => {
+    const bar = createNavProgress();
+    let loaded: () => void = () => {};
+    bar.start();
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    expect(bar.isCommitted()).toBe(false);
+
+    bar.commit((done) => {
+      loaded = done;
+      return () => {};
+    });
+    expect(bar.getPhase()).toBe('shown');
+    expect(bar.isCommitted()).toBe(true);
+
+    loaded();
+    expect(bar.getPhase()).toBe('finishing');
+    expect(bar.isCommitted()).toBe(false);
+  });
+
+  it('counts the 0.1s from the click when the route commits before it and the page still loads', () => {
+    const bar = createNavProgress();
+    bar.start();
+    vi.advanceTimersByTime(15);
+    bar.commit(() => () => {});
+    expect(bar.getPhase()).toBe('waiting');
+    vi.advanceTimersByTime(SHOW_AFTER_MS - 16);
+    expect(bar.getPhase()).toBe('waiting');
+    vi.advanceTimersByTime(1);
+    expect(bar.getPhase()).toBe('shown');
+  });
+
+  it('shows nothing when the page has loaded by the commit', () => {
+    const bar = createNavProgress();
+    const seen: string[] = [];
+    bar.subscribe(() => seen.push(bar.getPhase()));
+    const stop = vi.fn();
+    bar.start();
+    bar.commit((done) => {
+      done();
+      return stop;
+    });
+    vi.advanceTimersByTime(1000);
+    expect(seen.filter((phase, index) => phase !== seen[index - 1])).toEqual(['waiting', 'idle']);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('lets go of a page that never loads, and stops waiting for it', () => {
+    const bar = createNavProgress();
+    const stop = vi.fn();
+    bar.start();
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    bar.commit(() => stop);
+    vi.advanceTimersByTime(GIVE_UP_MS - SHOW_AFTER_MS - 1);
+    expect(bar.getPhase()).toBe('shown');
+    vi.advanceTimersByTime(1);
+    expect(bar.getPhase()).toBe('finishing');
+    expect(stop).toHaveBeenCalledOnce();
+    expect(bar.isCommitted()).toBe(false);
+  });
+
+  it('stops waiting for the last page when another navigation starts', () => {
+    const bar = createNavProgress();
+    const stop = vi.fn();
+    let loaded: () => void = () => {};
+    bar.start();
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    bar.commit((done) => {
+      loaded = done;
+      return stop;
+    });
+    bar.start();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(bar.getPhase()).toBe('shown');
+    // Before its route commits, the page being left dims again.
+    expect(bar.isCommitted()).toBe(false);
+    // A late word that the last page loaded doesn't end this one.
+    loaded();
+    expect(bar.getPhase()).toBe('shown');
+  });
+
+  it('ignores a commit with no navigation going, and does not wait', () => {
+    const bar = createNavProgress();
+    const wait = vi.fn(() => () => {});
+    bar.commit(wait);
+    expect(wait).not.toHaveBeenCalled();
+    expect(bar.getPhase()).toBe('idle');
+    expect(bar.isCommitted()).toBe(false);
   });
 
   it('stops telling a listener that unsubscribed', () => {
@@ -229,5 +332,130 @@ describe('onRouterTransitionStart', () => {
     onRouterTransitionStart('http://localhost:3000/ja/talents');
     vi.advanceTimersByTime(SHOW_AFTER_MS);
     expect(navProgress.getPhase()).toBe('shown');
+  });
+});
+
+describe('waitForPlaceholders', () => {
+  it('is done at once when the page has no placeholder in <main>', () => {
+    // The nav's own placeholder, outside <main>, doesn't count.
+    page('<h1>星街すいせい</h1>');
+    const done = vi.fn();
+    waitForPlaceholders(done);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('is done when the last placeholder in <main> goes', async () => {
+    const main = page(
+      '<section data-loading-placeholder></section><div><div data-loading-placeholder></div></div>',
+    );
+    const done = vi.fn();
+    waitForPlaceholders(done);
+
+    main.querySelector('section')?.replaceWith(document.createElement('h1'));
+    await observed();
+    expect(done).not.toHaveBeenCalled();
+
+    main.querySelector('[data-loading-placeholder]')?.remove();
+    await observed();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the content’s own placeholders, swapped in with it', async () => {
+    const main = page('<div data-loading-placeholder></div>');
+    const done = vi.fn();
+    waitForPlaceholders(done);
+
+    const content = document.createElement('section');
+    content.innerHTML = '<h1>星街すいせい</h1><div data-loading-placeholder></div>';
+    main.firstElementChild?.replaceWith(content);
+    await observed();
+    expect(done).not.toHaveBeenCalled();
+
+    content.querySelector('[data-loading-placeholder]')?.remove();
+    await observed();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('counts a <main> that is itself the placeholder', async () => {
+    document.body.innerHTML = '<main data-loading-placeholder></main>';
+    const done = vi.fn();
+    waitForPlaceholders(done);
+    document.body.innerHTML = '<main><h1>#歌ってみた</h1></main>';
+    await observed();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('stops watching once told to', async () => {
+    const main = page('<div data-loading-placeholder></div>');
+    const done = vi.fn();
+    const stop = waitForPlaceholders(done);
+    stop();
+    main.innerHTML = '';
+    await observed();
+    expect(done).not.toHaveBeenCalled();
+  });
+});
+
+describe('a page that streams in after its route commits (#497)', () => {
+  afterEach(() => {
+    navProgress.finish();
+    vi.advanceTimersByTime(FADE_MS);
+  });
+
+  it('keeps the bar until the skeleton is gone, and does not dim the new page', async () => {
+    routeCommitted('http://localhost:3000/ja/talents/sora');
+    onRouterTransitionStart('/ja/music');
+    vi.advanceTimersByTime(15);
+    const main = page('<div data-loading-placeholder class="animate-pulse"></div>');
+    routeCommitted('http://localhost:3000/ja/music');
+    expect(navProgress.isCommitted()).toBe(true);
+
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    expect(navProgress.getPhase()).toBe('shown');
+
+    main.innerHTML = '<h1>楽曲</h1>';
+    await observed();
+    expect(navProgress.getPhase()).toBe('finishing');
+    expect(navProgress.isCommitted()).toBe(false);
+  });
+
+  it('shows nothing when the skeleton goes within 0.1s', async () => {
+    routeCommitted('http://localhost:3000/ja/music');
+    onRouterTransitionStart('/ja/talents');
+    const main = page('<div data-loading-placeholder></div>');
+    routeCommitted('http://localhost:3000/ja/talents');
+    vi.advanceTimersByTime(60);
+    main.innerHTML = '<h1>タレント</h1>';
+    await observed();
+    expect(navProgress.getPhase()).toBe('idle');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    expect(navProgress.getPhase()).toBe('idle');
+  });
+
+  it('does not start the bar for a placeholder that shows without a navigation', async () => {
+    routeCommitted('http://localhost:3000/ja/talents');
+    const main = page('<h1>タレント</h1>');
+    // A boundary in the page shown suspends again and shows its fallback.
+    main.insertAdjacentHTML('beforeend', '<div data-loading-placeholder></div>');
+    await observed();
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    expect(navProgress.getPhase()).toBe('idle');
+  });
+
+  it('stops watching once the navigation has ended', async () => {
+    routeCommitted('http://localhost:3000/ja/music');
+    onRouterTransitionStart('/ja/talents');
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    const main = page('<div data-loading-placeholder></div>');
+    routeCommitted('http://localhost:3000/ja/talents');
+    main.innerHTML = '';
+    await observed();
+    vi.advanceTimersByTime(FADE_MS);
+    expect(navProgress.getPhase()).toBe('idle');
+
+    main.innerHTML = '<div data-loading-placeholder></div>';
+    await observed();
+    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    expect(navProgress.getPhase()).toBe('idle');
   });
 });

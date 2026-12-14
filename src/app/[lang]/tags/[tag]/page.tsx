@@ -5,6 +5,7 @@ import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { TagTalents } from '@/components/TagTalents/TagTalents';
 import { TagVideos } from '@/components/TagVideos/TagVideos';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { getStreams, getTalents } from '@/db/queries';
 import { tagFromParam, tagSegment } from '@/domain/tag/tag-url';
 import { buildTagView } from '@/domain/tag/tag-view';
@@ -71,7 +72,7 @@ export default function TagPage({ params }: PageProps) {
   return (
     <Suspense
       fallback={
-        <main className={MAIN} aria-busy="true">
+        <main className={MAIN} aria-busy="true" {...loadingPlaceholder}>
           <div className={HEAD}>
             <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
             <div className="mt-5 h-16 w-72 max-w-full animate-pulse rounded bg-white/10 motion-reduce:animate-none md:h-28" />

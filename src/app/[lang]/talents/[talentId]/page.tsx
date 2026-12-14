@@ -25,6 +25,7 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TalentToc } from '@/components/TalentToc/TalentToc';
 import { TalentUnitMates } from '@/components/TalentUnitMates/TalentUnitMates';
 import { TalentViews } from '@/components/TalentViews/TalentViews';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { findPenlight } from '@/data/penlight-colors';
@@ -86,7 +87,6 @@ import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
-
 import { SAMPLE_TALENT_ID } from '../sample-params';
 
 /** The same pictures as on `/talents`, by talent id. */
@@ -176,6 +176,7 @@ function CardSkeleton() {
   return (
     <div
       aria-busy="true"
+      {...loadingPlaceholder}
       className="h-56 animate-pulse rounded-xl bg-white/[0.04] motion-reduce:animate-none"
     />
   );
@@ -276,7 +277,7 @@ export default async function TalentAnalyticsPage({ params }: PageParams) {
   return (
     <Suspense
       fallback={
-        <PageContainer gap="md" aria-busy="true">
+        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
           <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
           <div className="h-10 w-72 animate-pulse rounded bg-white/10" />
           <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04]" />
