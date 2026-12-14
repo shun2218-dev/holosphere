@@ -11,6 +11,17 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.29.1] - 2026-12-15
+
+### Fixed
+
+- **The loading bar shows on every page, until the content is in** (#497, #498). With
+  Cache Components a click commits the new page at once with its skeletons, so the bar
+  ended before it ever showed on the music, talents and talent pages. It now goes on
+  until no skeleton (`data-loading-placeholder`) is left in the page shown; earlier pages
+  that Next keeps hidden don't count. `<main>` dims only until the new page commits. A
+  test fails when a page's Suspense fallback lacks the marker.
+
 ## [1.29.0] - 2026-12-13
 
 ### Added
