@@ -14,6 +14,7 @@ import {
   TalentViewSwitch,
   TalentViewSwitchFallback,
 } from '@/components/TalentViewSwitch/TalentViewSwitch';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -126,7 +127,7 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
         </Suspense>
       </div>
       {/* Empty, to suit every view, and a full screen tall, as most of them are. */}
-      <Suspense fallback={<div className="min-h-dvh" aria-busy="true" />}>
+      <Suspense fallback={<div className="min-h-dvh" aria-busy="true" {...loadingPlaceholder} />}>
         <SelectedView locale={locale} dict={dict} searchParams={searchParams} />
       </Suspense>
     </main>
@@ -188,7 +189,11 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
 /** The same heights as the search, the branches and the first heading, then the first pictures. */
 function DirectoryFallback() {
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[1280px]" aria-busy="true">
+    <div
+      className="mx-auto min-h-dvh w-full max-w-[1280px]"
+      aria-busy="true"
+      {...loadingPlaceholder}
+    >
       <div className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}>
         <div className="h-[61px] border-accent border-b-2 md:h-[100px]" />
         <div className="mt-3 h-11" />

@@ -29,6 +29,8 @@ export const Desktop: Story = {
   play: async ({ canvasElement }) => {
     const skeleton = within(canvasElement).getByTestId('talent-music-skeleton');
     await expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    // The bar at the top goes on while it is in the page (#497).
+    await expect(skeleton).toHaveAttribute('data-loading-placeholder');
     // Only places to hold: nothing to read yet.
     await expect(skeleton.textContent).toBe('');
   },

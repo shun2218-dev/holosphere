@@ -13,6 +13,7 @@ import {
 } from '@/components/TalentSongList/TalentSongList';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Icon } from '@/components/ui/Icon';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentRecentStreams, getTalents } from '@/db/queries';
@@ -48,7 +49,6 @@ import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
-
 import { SAMPLE_TALENT_ID } from '../../sample-params';
 import { formatters, getTalentMusicData, type TalentMusicData, talentSongView } from './song-rows';
 
@@ -276,7 +276,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
 
         <div className="mt-6 flex flex-col gap-14 lg:mt-10">
           <SongSteps heading={t.steps.heading} steps={steps} />
-          <Suspense fallback={<div className="h-96" aria-busy="true" />}>
+          <Suspense fallback={<div className="h-96" aria-busy="true" {...loadingPlaceholder} />}>
             <TalentSongListSection
               locale={locale}
               dict={dict}

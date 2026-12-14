@@ -14,6 +14,7 @@ import {
 } from '@/components/SongVideos/SongVideos';
 import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
@@ -194,7 +195,7 @@ export default async function SongHubPage({ params, searchParams }: PageProps) {
   return (
     <Suspense
       fallback={
-        <PageContainer gap="md" aria-busy="true">
+        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
           <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
           <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
           <div className="h-8 w-96 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />

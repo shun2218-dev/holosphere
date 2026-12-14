@@ -1,11 +1,18 @@
+import { LOADING_PLACEHOLDER_ATTR } from '@/components/ui/loading-placeholder';
+
 /**
  * When the bar at the top of the window shows during a client-side navigation (#490).
  *
  * `idle` → `waiting` when a navigation starts. Only if it is still going after
- * `showAfterMs` does it become `shown`, so a fast one never flickers. When the new
- * route commits, a shown bar is `finishing` (fading out) for `fadeMs`, then `idle`;
- * one still `waiting` goes straight back to `idle`. A navigation that never commits
- * (Next gave up, or went to the page already shown) is let go after `giveUpMs`.
+ * `showAfterMs` does it become `shown`, so a fast one never flickers. When it ends,
+ * a shown bar is `finishing` (fading out) for `fadeMs`, then `idle`; one still
+ * `waiting` goes straight back to `idle`. A navigation that never ends (Next gave
+ * up, or went to the page already shown) is let go after `giveUpMs`.
+ *
+ * It ends once the new route has committed and its data has arrived (#497): with
+ * Cache Components the route commits at once with its static shell, and the data
+ * streams into placeholders after it. `commit` says the route committed and how to
+ * wait for the rest; the phase does not change then, but `isCommitted` does.
  *
  * Plain timers and no DOM, so the timing can be tested on its own.
  */
@@ -23,12 +30,25 @@ export interface NavProgressOptions {
   timers?: NavTimers;
 }
 
+/**
+ * Waits for a committed page to finish loading: calls `done` once it has (at once
+ * if it already has), and returns how to stop waiting.
+ */
+export type WaitForPage = (done: () => void) => () => void;
+
 export interface NavProgress {
-  /** A navigation started, or another one started before the last one committed. */
+  /** A navigation started, or another one started before the last one ended. */
   start: () => void;
-  /** The new route committed. */
+  /**
+   * The new route committed. The navigation ends when `waitForPage` says the page
+   * has loaded, or at once without it. Nothing happens with no navigation going.
+   */
+  commit: (waitForPage?: WaitForPage) => void;
+  /** The navigation ended (or was replaced by a link to the page shown). */
   finish: () => void;
   getPhase: () => NavPhase;
+  /** The route has committed and its page is still loading: only the bar shows. */
+  isCommitted: () => boolean;
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -54,12 +74,30 @@ export function createNavProgress({
   let showTimer: unknown = null;
   let fadeTimer: unknown = null;
   let giveUpTimer: unknown = null;
+  let committed = false;
+  let stopWaiting: (() => void) | null = null;
+  /** Counts the waits, so a late `done` from one that was stopped does nothing. */
+  let wait = 0;
   const listeners = new Set<() => void>();
+
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
 
   const set = (next: NavPhase) => {
     if (next === phase) return;
     phase = next;
-    for (const listener of listeners) listener();
+    notify();
+  };
+  /** Back to before the commit; returns whether that changed anything. */
+  const uncommit = () => {
+    wait += 1;
+    const stopping = stopWaiting;
+    stopWaiting = null;
+    stopping?.();
+    if (!committed) return false;
+    committed = false;
+    return true;
   };
   const stop = (timer: unknown) => {
     if (timer !== null) timers.clear(timer);
@@ -69,8 +107,14 @@ export function createNavProgress({
   const finish = () => {
     showTimer = stop(showTimer);
     giveUpTimer = stop(giveUpTimer);
+    const wasCommitted = uncommit();
+    const before = phase;
     if (phase === 'waiting') set('idle');
-    if (phase !== 'shown') return;
+    if (phase !== 'shown') {
+      // `set` has told the listeners, unless the phase stayed as it was.
+      if (wasCommitted && phase === before) notify();
+      return;
+    }
     set('finishing');
     fadeTimer = timers.set(() => {
       fadeTimer = null;
@@ -79,6 +123,9 @@ export function createNavProgress({
   };
 
   const start = () => {
+    // A new navigation: the page of the last one no longer counts, and this one's
+    // page is not here yet.
+    if (uncommit()) notify();
     giveUpTimer = stop(giveUpTimer);
     giveUpTimer = timers.set(finish, giveUpMs);
     if (phase === 'finishing') {
@@ -96,10 +143,33 @@ export function createNavProgress({
     }, showAfterMs);
   };
 
+  const commit = (waitForPage?: WaitForPage) => {
+    if (phase !== 'waiting' && phase !== 'shown') return;
+    uncommit();
+    if (!waitForPage) {
+      finish();
+      return;
+    }
+    committed = true;
+    notify();
+    // The give-up timer keeps running: a placeholder that never goes lets go at 20s.
+    const current = wait;
+    let ended = false;
+    const stopping = waitForPage(() => {
+      if (current !== wait) return;
+      ended = true;
+      finish();
+    });
+    if (ended) stopping();
+    else stopWaiting = stopping;
+  };
+
   return {
     start,
+    commit,
     finish,
     getPhase: () => phase,
+    isCommitted: () => committed,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -129,7 +199,54 @@ export function isAnotherPage(target: string, current: string): boolean {
   return canonicalRoute(target, current) !== canonicalRoute(current);
 }
 
-/** The one the site uses: Next's instrumentation hook starts it, the layout finishes it. */
+/**
+ * A placeholder in the page's `<main>` (`loading-placeholder.ts`), or `<main>` itself
+ * as one (a fallback can render the whole `<main>`). The nav and the footer have
+ * their own boundaries outside it, which say nothing about the page.
+ */
+const PAGE_PLACEHOLDER = `main[${LOADING_PLACEHOLDER_ATTR}], main [${LOADING_PLACEHOLDER_ATTR}]`;
+
+/** Rendered on the page: not in a hidden subtree (`display: none` on it or an ancestor). */
+function isShown(element: Element): boolean {
+  const view = element.ownerDocument.defaultView;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (node.hasAttribute('hidden')) return false;
+    if (view?.getComputedStyle(node).display === 'none') return false;
+  }
+  return true;
+}
+
+/**
+ * Waits until the page's `<main>` has no placeholder left (#497): done at once when
+ * it has none, otherwise when the last one goes. React swaps a placeholder for its
+ * content, and the content's own placeholders in, in one commit, so the observer
+ * never sees the page between them.
+ */
+export function waitForPlaceholders(done: () => void, root: Document = document): () => void {
+  // Only the page shown counts: Next keeps up to 3 earlier pages in the document,
+  // hidden by React's <Activity> (`display: none`), and one left while it was still
+  // loading keeps its placeholders there.
+  const loading = () => [...root.querySelectorAll(PAGE_PLACEHOLDER)].some(isShown);
+  if (!loading()) {
+    done();
+    return () => {};
+  }
+  const observer = new MutationObserver(() => {
+    if (loading()) return;
+    observer.disconnect();
+    done();
+  });
+  // `style` and `hidden` too: Activity hides a page by its style, not by removing it.
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['style', 'hidden'],
+  });
+  return () => observer.disconnect();
+}
+
+/** The one the site uses: Next's instrumentation hook starts it, the layout ends it. */
 export const navProgress = createNavProgress();
 
 /**
@@ -157,7 +274,8 @@ export function routeCommitted(url: string) {
   committedRoute = route;
   if (pendingFrom === null || route === pendingFrom) return;
   pendingFrom = null;
-  navProgress.finish();
+  // The route has committed; the navigation goes on until its data has arrived.
+  navProgress.commit(waitForPlaceholders);
 }
 
 /**

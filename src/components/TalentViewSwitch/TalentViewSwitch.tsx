@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { TALENT_VIEWS, type TalentView, talentViewHref } from '@/domain/talent/talent-view';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -67,7 +68,7 @@ export function TalentViewSwitchFallback({
   labels: Pick<TalentViewSwitchLabels, 'views'>;
 }) {
   return (
-    <div aria-hidden="true" className={VIEW_SWITCH}>
+    <div aria-hidden="true" className={VIEW_SWITCH} {...loadingPlaceholder}>
       {TALENT_VIEWS.map((view) => (
         <span key={view} className={VIEW_LINK}>
           {labels.views[view]}

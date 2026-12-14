@@ -1,3 +1,4 @@
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 
 const CARD_SKELETONS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -15,7 +16,7 @@ const CARD_SKELETONS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
  */
 export default function Loading() {
   return (
-    <PageContainer gap="md" aria-busy="true">
+    <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
       <div className="space-y-3">
         <div className="h-10 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
         <div className="h-4 w-full max-w-2xl animate-pulse rounded bg-white/5 motion-reduce:animate-none" />
