@@ -1,3 +1,4 @@
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 
 const PULSE = 'animate-pulse motion-reduce:animate-none';
@@ -11,7 +12,12 @@ const PULSE = 'animate-pulse motion-reduce:animate-none';
  */
 export function TalentMusicSkeleton() {
   return (
-    <PageContainer gap="md" aria-busy="true" data-testid="talent-music-skeleton">
+    <PageContainer
+      gap="md"
+      aria-busy="true"
+      data-testid="talent-music-skeleton"
+      {...loadingPlaceholder}
+    >
       <div className="-mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-6 md:px-10 lg:pt-10 lg:pb-8">
           <div className={`h-5 w-32 rounded-full bg-white/5 ${PULSE}`} />

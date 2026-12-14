@@ -85,5 +85,7 @@ export const Fallback: Story = {
   render: () => <TalentViewSwitchFallback labels={{ views: ja.talents.views }} />,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryAllByRole('link')).toHaveLength(0);
+    // A placeholder: the bar at the top goes on while it is in the page (#497).
+    await expect(canvasElement.querySelector('[data-loading-placeholder]')).not.toBeNull();
   },
 };

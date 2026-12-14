@@ -24,27 +24,37 @@ export function NavProgressBar({ phase }: NavProgressBarProps) {
 }
 
 const serverPhase = (): NavPhase => 'idle';
+const serverCommitted = () => false;
 
 /**
  * The bar, driven by `navProgress`. It is idle in the server's HTML and until a
- * navigation starts, so without JavaScript nothing shows. While it is shown, the
- * page's `<main>` dims (`html[data-nav-pending]`), but not the nav.
+ * navigation starts, so without JavaScript nothing shows. While it is shown and the
+ * new route has not committed, the page being left dims (`html[data-nav-pending]`),
+ * but not the nav. Once it has committed, the new page's placeholders are what is
+ * shown, and dimming them would say nothing: only the bar goes on (#497).
  *
  * It reads no request data, so it needs no Suspense boundary and hydrates with the
  * layout's shell, before any link can be clicked.
  */
 export function NavProgress() {
   const phase = useSyncExternalStore(navProgress.subscribe, navProgress.getPhase, serverPhase);
+  const committed = useSyncExternalStore(
+    navProgress.subscribe,
+    navProgress.isCommitted,
+    serverCommitted,
+  );
+  const dimmed = phase === 'shown' && !committed;
   useEffect(() => {
     const root = document.documentElement;
-    if (phase === 'shown') root.setAttribute('data-nav-pending', '');
+    if (dimmed) root.setAttribute('data-nav-pending', '');
     else root.removeAttribute('data-nav-pending');
-  }, [phase]);
+  }, [dimmed]);
   return <NavProgressBar phase={phase} />;
 }
 
 /**
- * Tells `navProgress` that a route committed. The path and the query re-render it on
+ * Tells `navProgress` that a route committed; the navigation then goes on until the
+ * new page's `<main>` has no loading placeholder left (`nav-progress.ts`). The path and the query re-render it on
  * every navigation, including `?view=` on the same path. The address is read from
  * the window, as the start of a navigation reads it (`nav-progress.ts`).
  *

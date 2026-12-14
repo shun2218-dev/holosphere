@@ -42,4 +42,25 @@ describe('NavProgress', () => {
     act(() => vi.advanceTimersByTime(FADE_MS));
     expect(screen.getByTestId('nav-progress')).toHaveAttribute('data-state', 'idle');
   });
+
+  it('keeps the bar but stops dimming once the route commits and the page still loads (#497)', () => {
+    render(<NavProgress />);
+    let loaded: () => void = () => {};
+    act(() => navProgress.start());
+    act(() => vi.advanceTimersByTime(SHOW_AFTER_MS));
+    expect(document.documentElement).toHaveAttribute('data-nav-pending');
+
+    act(() =>
+      navProgress.commit((done) => {
+        loaded = done;
+        return () => {};
+      }),
+    );
+    expect(screen.getByTestId('nav-progress')).toHaveAttribute('data-state', 'shown');
+    // The new page's skeleton is not dimmed.
+    expect(document.documentElement).not.toHaveAttribute('data-nav-pending');
+
+    act(() => loaded());
+    expect(screen.getByTestId('nav-progress')).toHaveAttribute('data-state', 'finishing');
+  });
 });

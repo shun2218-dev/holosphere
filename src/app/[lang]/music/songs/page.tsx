@@ -4,6 +4,7 @@ import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { SongCard } from '@/components/SongCard/SongCard';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { listSongs } from '@/db/song-list';
@@ -71,7 +72,11 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
       <PageHeader title={t.title} intro={t.intro} />
       <Suspense
         fallback={
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          <div
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            aria-busy="true"
+            {...loadingPlaceholder}
+          >
             {['a', 'b', 'c', 'd', 'e', 'f'].map((id) => (
               <div
                 key={id}

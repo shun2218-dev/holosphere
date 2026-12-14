@@ -108,7 +108,8 @@ table.sr-only caption {
  * Feedback while a client-side navigation loads (#490). The bar along the top of the
  * window (`NavProgress`): 3px of the accent with a soft glow, below the notch. It
  * fades in only once `navProgress` says the navigation has taken 0.1s, and out when
- * the new page commits. `overflow-x: clip` keeps the running part inside the window
+ * the new page has loaded: committed, with no skeleton left in `<main>` (#497).
+ * `overflow-x: clip` keeps the running part inside the window
  * and lets the glow fall below the line.
  */
 .nav-progress {
@@ -203,7 +204,8 @@ table.sr-only caption {
   }
 }
 
-/* The page being left dims, but not the nav, or what is marked to stay (the view tabs). */
+/* The page being left dims, but not the nav, or what is marked to stay (the view tabs).
+   Only until the new route commits: its skeletons are not dimmed (#497). */
 html[data-nav-pending] main > :not([data-nav-keep]) {
   opacity: 0.55;
   transition: opacity 200ms ease;
