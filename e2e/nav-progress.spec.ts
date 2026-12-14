@@ -51,7 +51,7 @@ async function hydrated(page: Page, link = 'talent-view-collab') {
 /**
  * Clicks `selector` and follows the bar until it has shown and gone: whether it was
  * shown while a skeleton was in `<main>`, how many skeletons were left when it
- * stopped, and whether the new page was still dimmed 0.1s after its route committed
+ * stopped (visible ones only), and whether the new page was still dimmed 0.1s after its route committed
  * (React takes a moment to hear of the commit). Watched in the page, so no change is
  * missed between Playwright's checks.
  */
@@ -64,10 +64,14 @@ async function followNavigation(page: Page, selector: string) {
           const link = document.querySelector<HTMLElement>(target);
           if (!bar || !link) return reject(new Error('missing element'));
           const from = location.href;
+          // Only the ones shown: Next keeps up to 3 earlier pages in the document,
+          // hidden by <Activity> (`display: none`), skeletons and all.
           const skeletons = () =>
-            document.querySelectorAll(
-              'main [data-loading-placeholder], main[data-loading-placeholder]',
-            ).length;
+            [
+              ...document.querySelectorAll(
+                'main [data-loading-placeholder], main[data-loading-placeholder]',
+              ),
+            ].filter((element) => element.checkVisibility()).length;
           let shown = false;
           let shownOverSkeleton = false;
           let dimmedAfterCommit = false;

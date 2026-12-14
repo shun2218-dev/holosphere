@@ -1,10 +1,22 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+import { render } from '@testing-library/react';
+import { createElement, type ReactElement } from 'react';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { LOADING_PLACEHOLDER_ATTR } from './loading-placeholder';
+import { LOADING_PLACEHOLDER_ATTR, loadingPlaceholder } from './loading-placeholder';
+import { PageContainer } from './PageContainer';
+
+/**
+ * Each component a fallback hands the mark to as a prop, rendered with it: the guard
+ * can't see whether a component passes the prop on, so this checks that it reaches
+ * the DOM. A component handed the mark that isn't listed here fails the test.
+ */
+const GIVEN_THE_MARK: Record<string, () => ReactElement> = {
+  PageContainer: () => createElement(PageContainer, { gap: 'md', ...loadingPlaceholder }),
+};
 
 /**
  * Guard for #497: every placeholder a page shows while its data streams in carries
@@ -102,29 +114,54 @@ function declarationFile(name: string, file: ts.SourceFile): ts.SourceFile | nul
   return file;
 }
 
-/** The outermost element a function component returns, or null when it can't tell. */
-function returnedElement(name: string, file: ts.SourceFile): Element | null {
-  let found: Element | null = null;
+/**
+ * Every outermost element a function component returns: one per `return` in its own
+ * body (not in a function inside it). `return null` renders nothing and is skipped;
+ * a `return` of anything else (a condition, a variable) is `null` in the list, which
+ * counts as unmarked. An empty list means the function was not found.
+ */
+function returnedElements(name: string, file: ts.SourceFile): (Element | null)[] {
+  const found: (Element | null)[] = [];
+  const walk = (node: ts.Node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node) && node.expression) {
+      const value = unwrap(node.expression);
+      if (ts.isJsxElement(value) || ts.isJsxSelfClosingElement(value)) found.push(value);
+      else if (value.kind !== ts.SyntaxKind.NullKeyword) found.push(null);
+    }
+    node.forEachChild(walk);
+  };
   for (const statement of file.statements) {
     if (!ts.isFunctionDeclaration(statement) || statement.name?.text !== name) continue;
-    visit(statement, (node) => {
-      if (found || !ts.isReturnStatement(node) || !node.expression) return;
-      const value = unwrap(node.expression);
-      if (ts.isJsxElement(value) || ts.isJsxSelfClosingElement(value)) found = value;
-    });
+    statement.body?.forEachChild(walk);
   }
   return found;
 }
 
-/** Whether a placeholder carries the mark, following a component to what it renders. */
+/** The components that are handed the mark as a prop, e.g. `<PageContainer {...loadingPlaceholder}>`. */
+const givenTheMark = new Set<string>();
+
+/**
+ * Whether a placeholder carries the mark, following a component to what it renders:
+ * every `return` of it must be marked. A component handed the mark as a prop is
+ * noted in `givenTheMark`, and a render test checks that it reaches the DOM.
+ */
 function marked(element: Element, file: ts.SourceFile, seen = new Set<string>()): boolean {
-  if (hasMark(element)) return true;
   const tag = openingOf(element).tagName.getText();
-  if (!/^[A-Z]\w*$/.test(tag) || seen.has(tag)) return false;
-  seen.add(tag);
+  const isComponent = /^[A-Z]\w*$/.test(tag);
+  if (hasMark(element)) {
+    if (isComponent) givenTheMark.add(tag);
+    return true;
+  }
+  if (!isComponent || seen.has(tag)) return false;
   const home = declarationFile(tag, file);
-  const inner = home ? returnedElement(tag, home) : null;
-  return inner !== null && home !== null && marked(inner, home, seen);
+  const inner = home ? returnedElements(tag, home) : [];
+  const followed = new Set(seen).add(tag);
+  return (
+    home !== null &&
+    inner.length > 0 &&
+    inner.every((element) => element !== null && marked(element, home, followed))
+  );
 }
 
 interface Boundary {
@@ -199,8 +236,25 @@ describe('loading placeholders (#497)', () => {
           (statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) ?? false),
       );
       const name = exported?.name?.text;
-      const element = name ? returnedElement(name, file) : null;
-      expect(element !== null && marked(element, file), path).toBe(true);
+      const elements = name ? returnedElements(name, file) : [];
+      expect(
+        elements.length > 0 &&
+          elements.every((element) => element !== null && marked(element, file)),
+        path,
+      ).toBe(true);
+    }
+  });
+
+  it('puts the mark on the DOM when a component is handed it', () => {
+    givenTheMark.clear();
+    for (const path of files) boundariesOf(parse(path));
+    expect(givenTheMark.size).toBeGreaterThan(0);
+    for (const name of givenTheMark) {
+      const renderIt = GIVEN_THE_MARK[name];
+      expect(renderIt, `${name}: add it to GIVEN_THE_MARK`).toBeDefined();
+      const { container, unmount } = render(renderIt());
+      expect(container.querySelector(`[${LOADING_PLACEHOLDER_ATTR}]`), name).not.toBeNull();
+      unmount();
     }
   });
 
@@ -209,11 +263,22 @@ describe('loading placeholders (#497)', () => {
       'probe.tsx',
       `function Skeleton() { return <div aria-busy="true" />; }
        function Marked() { return <div {...loadingPlaceholder} />; }
+       function HalfMarked({ wide }) {
+         if (wide) return <div {...loadingPlaceholder} />;
+         return <div className="h-4" />;
+       }
+       function Mapped({ none }) {
+         if (none) return null;
+         const items = [1].map(() => { return <div />; });
+         return <div {...loadingPlaceholder}>{items}</div>;
+       }
        const a = <Suspense fallback={<div className="h-4" />} />;
        const b = <Suspense fallback={<Skeleton />} />;
        const c = <Suspense fallback={<Marked />} />;
        const d = <Suspense fallback={<div data-loading-placeholder="" />} />;
-       const e = <Suspense fallback={placeholder} />;`,
+       const e = <Suspense fallback={placeholder} />;
+       const f = <Suspense fallback={<HalfMarked />} />;
+       const g = <Suspense fallback={<Mapped />} />;`,
       ts.ScriptTarget.Latest,
       true,
     );
@@ -223,6 +288,8 @@ describe('loading placeholders (#497)', () => {
       true,
       true,
       false,
+      false,
+      true,
     ]);
   });
 });
