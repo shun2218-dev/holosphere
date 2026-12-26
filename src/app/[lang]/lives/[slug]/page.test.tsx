@@ -74,13 +74,15 @@ it('says the setlist comes after a live that is not over', async () => {
   expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは未確認です。');
 });
 
-it('shows where a tour went, and only for a tour', async () => {
+it('shows where a live went, when it had more than one city', async () => {
   const html = await htmlFor('once-upon-a-stellar', {}, 'en');
   expect(html).toContain('4 cities');
   // Two days in Yokohama, and one in each of the others.
   expect(html).toContain('5 shows');
   expect(html).toContain('09.08–09');
   expect(html).toContain('Tue–Wed');
+  // An afternoon and an evening show in Yokohama, then two days in Tokyo.
+  expect(await htmlFor('kowairo-entropy')).toContain('4公演');
   const withGuests = await htmlFor('world-tour-25');
   expect(withGuests).toContain('ICC Sydney · SMASH!');
   // The guests are in the schedule, so the header doesn't list them again.

@@ -1016,6 +1016,21 @@ export const LIVES: readonly Live[] = [
     venue: { ja: 'KT Zepp Yokohamaほか', en: 'KT Zepp Yokohama and others' },
     performers: ['azki'],
     guests: [],
+    stops: [
+      {
+        startDate: '2024-08-03',
+        endDate: '2024-08-03',
+        shows: 2,
+        city: { ja: '横浜', en: 'Yokohama' },
+        venue: { ja: 'KT Zepp Yokohama', en: 'KT Zepp Yokohama' },
+      },
+      {
+        startDate: '2024-09-17',
+        endDate: '2024-09-18',
+        city: { ja: '東京', en: 'Tokyo' },
+        venue: { ja: '豊洲PIT', en: 'Toyosu PIT' },
+      },
+    ],
     siteUrl: 'https://www.jvcmusic.co.jp/AZKi/kowairoentropy-2024/',
     sources: [
       { kind: 'official', url: 'https://www.jvcmusic.co.jp/AZKi/kowairoentropy-2024/' },

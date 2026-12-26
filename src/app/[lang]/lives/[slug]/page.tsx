@@ -142,7 +142,7 @@ export default async function LivePage({ params, searchParams }: PageProps) {
               event: stop.event,
               guests: (stop.guests ?? []).map(personOf),
             }))}
-            showCount={live.stops.reduce((sum, stop) => sum + countDays(stop), 0)}
+            showCount={live.stops.reduce((sum, stop) => sum + (stop.shows ?? countDays(stop)), 0)}
             labels={t.schedule}
           />
         ) : null}

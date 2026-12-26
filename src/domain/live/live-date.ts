@@ -34,7 +34,7 @@ export function longLiveDate({ startDate, endDate }: Dates, locale: string): str
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** How many days, from the first to the last: one show a day on a tour. */
+/** How many days, from the first to the last. */
 export function countDays({ startDate, endDate }: Dates): number {
   return Math.round((Date.parse(endDate) - Date.parse(startDate)) / DAY_MS) + 1;
 }

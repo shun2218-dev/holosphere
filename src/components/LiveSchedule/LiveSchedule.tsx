@@ -25,13 +25,13 @@ export interface ScheduleStop {
 export interface LiveScheduleProps {
   /** In the order of their dates. */
   stops: readonly ScheduleStop[];
-  /** How many days it was on, which is more than the stops when one had two. */
+  /** Every show, which is more than the stops when one had two. */
   showCount: number;
   labels: Dictionary['lives']['detail']['schedule'];
 }
 
 /**
- * Where a tour went (#510): a row for each city, with its day, venue and guests. The
+ * Where a live went when it had more than one city (#510): a row for each city, with its day, venue and guests. The
  * year is over the first date, and over the first one of the next year.
  */
 export function LiveSchedule({ stops, showCount, labels }: LiveScheduleProps) {

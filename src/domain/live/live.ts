@@ -21,11 +21,13 @@ export interface LiveSource {
   url: string;
 }
 
-/** One city of a tour. */
+/** One city of a tour, or of a live held in more than one. */
 export interface LiveStop {
   /** The first and last day there, in its own time zone. */
   startDate: string;
   endDate: string;
+  /** How many shows there, when it isn't one a day. */
+  shows?: number;
   city: LocalizedText;
   venue: LocalizedText;
   /** The convention it was part of. */
@@ -53,7 +55,7 @@ export interface Live {
   performerCount?: number;
   /** Only the guests a source names: an empty list doesn't mean there were none. */
   guests: readonly LivePerformer[];
-  /** Every city of a tour, in the order of their dates (#510). */
+  /** Every city, when there was more than one, in the order of their dates (#510). */
   stops?: readonly LiveStop[];
   /** How many shows a fes. had, when it's known. */
   stageCount?: number;
