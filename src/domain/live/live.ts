@@ -51,7 +51,8 @@ export interface Live {
 export interface LiveSong {
   title: string;
   /**
-   * Who sang it. `all` is everyone in that show. Left out at a solo live when it was
+   * Who sang it. `all` is everyone in that show: its own `performers`, or everyone
+   * whose live it is. Guests aren't part of it, so name them when they joined. Left out at a solo live when it was
    * only the artist, and at any other live when no source says who it was.
    */
   performers?: 'all' | readonly LivePerformer[];
@@ -133,7 +134,8 @@ export function countByKind(lives: readonly Live[]): Record<LiveKind, number> {
 
 /** A song with its place in the show, from 1. It keeps that number when filtered. */
 export interface NumberedSong extends LiveSong {
-  number: number;
+  /** Null in a `partial` setlist, where nobody knows it. */
+  number: number | null;
 }
 
 export interface ShowView {
@@ -175,7 +177,7 @@ export function viewSetlist(
     .map((show, index) => {
       const numbered = (songs: readonly LiveSong[]): NumberedSong[] =>
         songs
-          .map((song, at) => ({ ...song, number: at + 1 }))
+          .map((song, at) => ({ ...song, number: setlist.status === 'full' ? at + 1 : null }))
           .filter((song) => talentId === null || sang(live, show, song, talentId));
       return {
         index,

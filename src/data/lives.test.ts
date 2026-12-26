@@ -8,6 +8,7 @@ import { LIVES } from './lives';
 
 const roster = new Set(TALENTS.map(({ id }) => id));
 const rosterNames = new Set(TALENTS.map(({ nameJp }) => nameJp));
+const debuts = new Map(TALENTS.map(({ id, debutDate }) => [id, debutDate]));
 const isDate = (day: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(day) &&
   new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
@@ -42,6 +43,11 @@ describe('LIVES', () => {
     expect(live.endDate <= live.reviewedOn).toBe(true);
 
     expect(problems(everyoneIn(live))).toEqual([]);
+    // Nobody is on stage before their debut.
+    const early = everyoneIn(live).filter(
+      (p) => typeof p === 'string' && (debuts.get(p) ?? '') > live.endDate,
+    );
+    expect(early).toEqual([]);
     // Either the names or, when they aren't confirmed, how many there were.
     expect(live.performers.length > 0).toBe(live.performerCount === undefined);
     if (live.kind === 'solo') expect(live.performers).toHaveLength(1);
@@ -62,7 +68,7 @@ describe('LIVE_SETLISTS', () => {
     Object.entries(LIVE_SETLISTS),
   )('%s names songs and people that fit the live', (slug, setlist) => {
     const live = LIVES.find((l) => l.slug === slug);
-    if (!live) throw new Error(`${slug} isn't in LIVES`);
+    if (!live || !setlist) throw new Error(`${slug} isn't in LIVES`);
     const cast = everyoneIn(live);
 
     expect(setlist.sources.length).toBeGreaterThan(0);
@@ -76,6 +82,9 @@ describe('LIVE_SETLISTS', () => {
     for (const show of setlist.shows) {
       expect(show.songs.length).toBeGreaterThan(0);
       expect(problems(show.performers ?? [])).toEqual([]);
+      expect(
+        (show.performers ?? []).filter((p) => typeof p === 'string' && !cast.includes(p)),
+      ).toEqual([]);
       for (const song of [...show.songs, ...(show.encore ?? [])]) {
         expect(song.title).toBe(song.title.trim());
         expect(song.title).not.toBe('');
@@ -83,7 +92,9 @@ describe('LIVE_SETLISTS', () => {
         expect(song.performers.length).toBeGreaterThan(0);
         expect(problems(song.performers)).toEqual([]);
         // A talent who sang was there. A band member may go by another name.
-        const absent = song.performers.filter((p) => typeof p === 'string' && !cast.includes(p));
+        const absent = song.performers.filter(
+          (p) => typeof p === 'string' && !(show.performers ?? cast).includes(p),
+        );
         expect([song.title, absent]).toEqual([song.title, []]);
       }
     }

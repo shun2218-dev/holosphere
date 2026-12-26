@@ -29,7 +29,7 @@ function live(slug: string, startDate: string, over: Partial<Live> = {}): Live {
 
 const first = live('first', '2021-10-12');
 const second = live('second', '2024-01-31', { guests: ['mori-calliope'] });
-const fes = live('fes', '2024-03-16', { kind: 'fes', performers: ['watame', 'towa'] });
+const fes = live('fes', '2024-03-16', { kind: 'fes', performers: ['watame', 'pekora', 'towa'] });
 const lives = [first, second, fes];
 
 describe('filterLives', () => {
@@ -76,10 +76,10 @@ describe('viewSetlist', () => {
     shows: [
       {
         name: day('DAY1'),
-        performers: ['watame'],
+        performers: ['watame', 'pekora'],
         songs: [
           { title: 'all of day 1', performers: 'all' },
-          { title: 'towa’s', performers: ['towa'] },
+          { title: 'pekora’s', performers: ['pekora'] },
           { title: 'watame’s', performers: ['watame'] },
         ],
       },
@@ -97,7 +97,7 @@ describe('viewSetlist', () => {
   it('numbers the songs of each show, and the encore from 1 again', () => {
     const view = viewSetlist(fes, setlist, none);
     expect(titles(view)).toEqual([
-      ['1 all of day 1', '2 towa’s', '3 watame’s'],
+      ['1 all of day 1', '2 pekora’s', '3 watame’s'],
       ['1 unknown', '1 everyone'],
     ]);
     expect(view).toMatchObject({ songCount: 5, allCount: 2 });
@@ -111,7 +111,19 @@ describe('viewSetlist', () => {
 
   it('takes "all" as the people in that show, not in the whole event', () => {
     const view = viewSetlist(fes, setlist, { ...none, talentId: 'towa' });
-    expect(titles(view)).toEqual([['2 towa’s'], ['1 everyone']]);
+    expect(titles(view)).toEqual([['1 everyone']]);
+  });
+
+  it('leaves guests out of "all"', () => {
+    const withGuest = { ...fes, guests: ['miko'] };
+    expect(viewSetlist(withGuest, setlist, { ...none, talentId: 'miko' }).songCount).toBe(0);
+  });
+
+  it('gives no numbers to a partial setlist', () => {
+    const view = viewSetlist(fes, { ...setlist, status: 'partial' }, none);
+    expect(view.shows.flatMap((s) => [...s.songs, ...s.encore]).map((s) => s.number)).toEqual(
+      Array(5).fill(null),
+    );
   });
 
   it('keeps one show, which keeps its place in the setlist', () => {

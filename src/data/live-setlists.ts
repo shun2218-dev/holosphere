@@ -3,9 +3,10 @@ import type { LiveSetlist } from '@/domain/live/live';
 /**
  * The setlists of the lives in `lives.ts`, by slug (#501). A live that isn't here has
  * no setlist we could confirm. A report that skips songs is not a full setlist: leave
- * it out, or mark it `partial` (#506).
+ * it out, or mark it `partial` (#506). A title is spelled as the song's own is, also
+ * where a report has it differently, so the same song reads the same everywhere.
  */
-export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
+export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist | undefined>> = {
   '6th-fes': {
     status: 'full',
     shows: [
@@ -35,6 +36,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
         ],
         songs: [
           { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
+          { title: 'Capture the Moment', performers: 'all' },
           { title: 'シアワセ√コヨリニウム', performers: ['hakui-koyori'] },
           { title: 'チルドレンレコード (Re:boot)', performers: ['kureiji-ollie'] },
           {
@@ -43,7 +45,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
           },
           { title: '東京テディベア', performers: ['laplus'] },
           {
-            title: '姫森ルーナ組曲（ぐるぐる＠まわる＠まわルーナ、守護ってルーナイト）',
+            title: '姫森ルーナメドレー（ぐるぐる＠まわる＠まわルーナ、守護ってルーナイト）',
             performers: ['himemori-luna'],
           },
           { title: 'Born to be "BAU"DOL☆★', performers: ['fuwawa-abyssgard', 'mococo-abyssgard'] },
@@ -80,7 +82,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
             performers: ['moona-hoshinova', 'kureiji-ollie', 'kaela-kovalskia'],
           },
           { title: 'WataAme Pop', performers: ['watame'] },
-          { title: '常闇トワ組曲（FACT、My Abyss、ライメイ）', performers: ['towa'] },
+          { title: '常闇トワメドレー（FACT、My Abyss、ライメイ）', performers: ['towa'] },
           { title: 'PLATONIC GIRL', performers: ['hoshimachi-suisei', 'towa'] },
           { title: 'Color Rise Harmony', performers: 'all' },
         ],
@@ -147,7 +149,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
           },
           { title: '片羽', performers: ['kanata'] },
           {
-            title: "森カリオペ組曲（Make 'Em Afraid、FLASH BANG DONMAI）",
+            title: "森カリオペメドレー（Make 'Em Afraid、FLASH BANG DONMAI）",
             performers: ['mori-calliope'],
           },
           { title: 'I I I', performers: ['marine', 'kobo-kanaeru'] },
@@ -254,13 +256,13 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
           { title: 'ANIMA', performers: ['roboco'] },
           { title: 'Colorful Universe', performers: ['mio'] },
           {
-            title: 'AyaFubuMi組曲（おにけもだん、百花繚乱花吹雪）',
+            title: 'AyaFubuMiメドレー（おにけもだん、百花繚乱花吹雪）',
             performers: ['nakiri-ayame', 'fubuki', 'mio'],
           },
           { title: 'Break It Down', performers: ['vestia-zeta'] },
           { title: '旦那様とのラブラブ・ラブソング', performers: ['airani-iofifteen'] },
           {
-            title: '百鬼あやめ組曲（宵の余、良い！、かわ世、夢花火）',
+            title: '百鬼あやめメドレー（宵の余、良い！、かわ世、夢花火）',
             performers: ['nakiri-ayame'],
           },
           {
@@ -272,7 +274,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
           { title: 'ちょこせんせーしょん', performers: ['yuzuki-choco'] },
           {
             title:
-              'ときのそら・さくらみこ・大空スバル 組曲（ホットダック！、スタースタースタート、きゅんきゅんみこきゅんきゅん♡）',
+              'ときのそら・さくらみこ・大空スバルメドレー（ホットダック！、スタースタースタート、きゅんきゅんみこきゅんきゅん♡）',
             performers: ['sora', 'miko', 'oozora-subaru'],
           },
           { title: '粛聖!! ロリ神レクイエム☆', performers: ['ouro-kronii'] },
@@ -301,6 +303,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
       },
     ],
     sources: [
+      { kind: 'press', url: 'https://www.inside-games.jp/article/2025/03/08/165095.html' },
       {
         kind: 'press',
         url: 'https://www.4gamers.com.tw/news/detail/70596/hololive-super-expo-2025-concert-playlist',
@@ -778,7 +781,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist>> = {
             performers: [{ name: { ja: 'エルセとさめのぽき', en: 'エルセとさめのぽき' } }],
           },
           {
-            title: '世界は廻りやがて君のものになる',
+            title: '世界は巡り、やがて君のものになる',
             performers: ['azki', { name: { ja: 'エルセ', en: 'エルセ' } }],
           },
           { title: 'mirror', performers: ['azki', { name: { ja: 'エルセ', en: 'エルセ' } }] },
