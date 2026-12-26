@@ -86,7 +86,7 @@ export interface SitemapInput {
   talentIds: readonly string[];
   /** Talents with something on their music page ({@link talentsWithMusic}) → `/talents/<id>/music`. */
   talentMusicIds?: readonly string[];
-  /** Every past live → `/lives/<slug>`. */
+  /** Every live → `/lives/<slug>`. */
   liveSlugs?: readonly string[];
   /** Every song with a page, most covered first → `/music/songs/<key>`. */
   songKeys?: readonly string[];
