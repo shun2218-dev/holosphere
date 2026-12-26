@@ -43,7 +43,7 @@ export function livePath(lang: string, slug: string, choice?: Partial<SetlistCho
 export function parseSetlistChoice(
   params: RawSearchParams,
   live: Live,
-  setlist: LiveSetlist | null,
+  setlist: LiveSetlist | undefined,
 ): SetlistChoice {
   const talentId = first(params.talent);
   const show = first(params.show);

@@ -66,6 +66,6 @@ describe('one live', () => {
         showIndex: null,
       });
     }
-    expect(parseSetlistChoice({ show: '1' }, live, null).showIndex).toBeNull();
+    expect(parseSetlistChoice({ show: '1' }, live, undefined).showIndex).toBeNull();
   });
 });

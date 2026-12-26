@@ -91,9 +91,10 @@ describe('LIVE_SETLISTS', () => {
         if (!Array.isArray(song.performers)) continue;
         expect(song.performers.length).toBeGreaterThan(0);
         expect(problems(song.performers)).toEqual([]);
-        // A talent who sang was there. A band member may go by another name.
+        // A talent who sang was in that show, or a guest named for this song. A band member may go by another name.
         const absent = song.performers.filter(
-          (p) => typeof p === 'string' && !(show.performers ?? cast).includes(p),
+          (p) =>
+            typeof p === 'string' && ![...(show.performers ?? cast), ...live.guests].includes(p),
         );
         expect([song.title, absent]).toEqual([song.title, []]);
       }
