@@ -254,7 +254,7 @@ export const LIVES: readonly Live[] = [
     siteUrl: 'https://hololivesuperexpo.hololivepro.com/2026/',
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivesuperexpo2026/' },
-      { kind: 'official', url: 'https://hololivesuperexpo.hololivepro.com/2026/fes/cast/' },
+      { kind: 'cast', url: 'https://hololivesuperexpo.hololivepro.com/2026/fes/cast/' },
     ],
     reviewedOn: '2026-12-27',
   },
@@ -518,7 +518,7 @@ export const LIVES: readonly Live[] = [
     siteUrl: 'https://hololivesuperexpo2025.hololivepro.com',
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivesuperexpo2025/' },
-      { kind: 'official', url: 'https://hololivesuperexpo2025.hololivepro.com/fes/cast' },
+      { kind: 'cast', url: 'https://hololivesuperexpo2025.hololivepro.com/fes/cast' },
     ],
     reviewedOn: '2026-12-27',
   },
@@ -642,7 +642,7 @@ export const LIVES: readonly Live[] = [
     title: 'hololive STAGE World Tour ’24 Soar!',
     kind: 'tour',
     startDate: '2024-08-23',
-    endDate: '2024-12-22',
+    endDate: '2025-01-18',
     venue: { ja: 'ニューヨークほか', en: 'New York and other cities' },
     performers: [
       'azki',
@@ -657,6 +657,8 @@ export const LIVES: readonly Live[] = [
     siteUrl: null,
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivestage24/' },
+      // The Japanese page leaves out the last show, in Taipei.
+      { kind: 'official', url: 'https://hololive.hololivepro.com/en/news/20250217-01-128/' },
     ],
     reviewedOn: '2026-12-27',
   },
@@ -726,7 +728,7 @@ export const LIVES: readonly Live[] = [
     siteUrl: 'https://hololivesuperexpo2024.hololivepro.com',
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivesuperexpo2024/' },
-      { kind: 'official', url: 'https://hololivesuperexpo2024.hololivepro.com/fes/cast' },
+      { kind: 'cast', url: 'https://hololivesuperexpo2024.hololivepro.com/fes/cast' },
     ],
     reviewedOn: '2026-12-27',
   },

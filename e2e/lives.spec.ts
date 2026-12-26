@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-/** Journeys for the past lives (#503). The lives come from a file, not the database. */
+/** Journeys for the past lives (#503, #504). The lives come from a file, not the database. */
 test.describe('Lives', () => {
   test('is reached from the nav, and narrows to a performer and a kind', async ({ page }) => {
     await page.goto('/ja/tags');
@@ -59,6 +59,54 @@ test.describe('Lives', () => {
     await row.getByTestId('talent-avatar').first().click({ force: true });
     await expect(page).toHaveURL(/\/ja\/lives\/new-underworld-order$/);
   });
+
+  test('opens a live, where choosing someone leaves only their songs', async ({ page }) => {
+    await page.goto('/ja/lives?kind=fes');
+    await page.getByRole('link', { name: 'hololive 6th fes. Color Rise Harmony' }).click();
+    await expect(page).toHaveURL(/\/ja\/lives\/6th-fes$/);
+    const setlist = page.getByTestId('live-setlist');
+    await expect(setlist.getByRole('listitem')).toHaveCount(106);
+
+    await page.getByTestId('live-cast-hoshimachi-suisei').click();
+    await expect(page).toHaveURL(/talent=hoshimachi-suisei$/);
+    await expect(page.getByTestId('live-setlist-chosen')).toContainText('星街すいせい');
+    await expect(setlist.getByText('ラヴレター')).toHaveCount(0);
+
+    await setlist.getByRole('link', { name: 'STAGE1' }).click();
+    await expect(page).toHaveURL(/talent=hoshimachi-suisei&show=1$/);
+    await expect(setlist.getByRole('listitem')).toHaveCount(4);
+
+    await page.getByTestId('back-to-lives').click();
+    await expect(page).toHaveURL(/\/ja\/lives$/);
+  });
+
+  test('answers an unknown live with a 404', async ({ page }) => {
+    expect((await page.goto('/ja/lives/no-such-live'))?.status()).toBe(404);
+    expect((await page.goto('/en/lives/6th-fes'))?.status()).toBe(200);
+  });
+
+  test('keeps the performers apart on the narrowest phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/ja/lives/6th-fes');
+    const faces = page.getByTestId('live-cast').getByTestId('talent-avatar');
+    const [first, second] = [await faces.nth(0).boundingBox(), await faces.nth(1).boundingBox()];
+    if (!first || !second) throw new Error('no performers');
+    expect(first.y).toBe(second.y);
+    expect(first.x + first.width).toBeLessThanOrEqual(second.x);
+  });
+
+  for (const slug of ['6th-fes', 'rebellion', 'serendipity', 'dream-spark', '2nd-fes']) {
+    for (const width of [320, 1280]) {
+      test(`${slug} fits at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/en/lives/${slug}`);
+        await expect(page.getByTestId('live-setlist')).toBeVisible();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        ).toBeLessThanOrEqual(0);
+      });
+    }
+  }
 
   for (const locale of ['ja', 'en']) {
     for (const width of [320, 390, 768, 1280]) {

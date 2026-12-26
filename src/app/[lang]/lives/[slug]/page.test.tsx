@@ -1,0 +1,96 @@
+// @vitest-environment node
+import { renderToReadableStream } from 'react-dom/server.edge';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+import { TALENTS } from '@/data/hololive';
+import { LIVES } from '@/data/lives';
+
+import LivePage, { generateMetadata, generateStaticParams } from './page';
+
+vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+const getTalents = vi.hoisted(() => vi.fn());
+beforeEach(() => {
+  getTalents.mockResolvedValue(TALENTS);
+});
+vi.mock('@/db/queries', () => ({
+  getTalents,
+  getMusicCatalog: async () => ({
+    videos: [
+      {
+        id: 'video1',
+        title: 'Stellar Stellar',
+        hostId: 'hoshimachi-suisei',
+        participantIds: ['hoshimachi-suisei'],
+        tags: ['original', 'Stellar Stellar'],
+      },
+    ],
+    statsAsOf: null,
+  }),
+}));
+
+const pageFor = (slug: string, searchParams: Record<string, string> = {}, lang = 'ja') =>
+  LivePage({
+    params: Promise.resolve({ lang, slug }),
+    searchParams: Promise.resolve(searchParams),
+  });
+
+/** The page's HTML, without React's comments between pieces of text. */
+async function htmlFor(...args: Parameters<typeof pageFor>) {
+  const stream = await renderToReadableStream(await pageFor(...args));
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll('<!-- -->', '');
+}
+
+it('is not found before anything streams, for a slug it does not have', async () => {
+  await expect(pageFor('no-such-live')).rejects.toMatchObject({
+    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+  });
+  for (const { slug } of generateStaticParams()) await expect(pageFor(slug)).resolves.toBeTruthy();
+});
+
+it.each(['ja', 'en'])('renders every live in %s', async (lang) => {
+  for (const { slug } of LIVES) {
+    const html = await htmlFor(slug, {}, lang);
+    expect(html).toContain('data-testid="live-setlist"');
+    expect(html).toContain('data-testid="live-sources"');
+    expect(html).not.toContain('undefined');
+  }
+});
+
+it('leaves only the songs someone sang, and links a song that has a page', async () => {
+  const html = await htmlFor('6th-fes', { talent: 'hoshimachi-suisei', show: '1' });
+  // Stellar Stellar, PLATONIC GIRL, and the two everyone in STAGE1 sang.
+  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*>4<\/span>曲/);
+  expect(html).toContain('（うち全員の曲 2曲）');
+  expect(html).toContain('href="/ja/music/songs/stellar-stellar"');
+  expect(html).not.toContain('data-testid="live-show-2"');
+});
+
+it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {
+  const partial = await htmlFor('serendipity', { talent: 'vestia-zeta', show: '2' }, 'en');
+  expect(partial).toMatch(/Vestia Zeta<\/a>: <span[^>]*>0<\/span> songs confirmed/);
+  expect(partial).not.toContain(' sang ');
+  const withGuest = await htmlFor('connect-the-world', {}, 'en');
+  expect(withGuest).toContain('All performers except guests');
+  expect(withGuest).not.toContain('>Everyone<');
+});
+
+it('does not narrow to someone the database does not have', async () => {
+  getTalents.mockResolvedValue(TALENTS.filter(({ id }) => id !== 'mori-calliope'));
+  const html = await htmlFor('connect-the-world', { talent: 'mori-calliope' });
+  expect(html).not.toContain('data-testid="live-setlist-chosen"');
+  expect(html).toContain('PSYCHO');
+  expect(html).toContain('森カリオペ');
+  expect(html).not.toContain('/talents/mori-calliope');
+});
+
+it('has its own title, date and canonical', async () => {
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ lang: 'en', slug: '6th-fes' }),
+    searchParams: Promise.resolve({ talent: 'watame' }),
+  });
+  expect(metadata.title).toBe('hololive 6th fes. Color Rise Harmony');
+  expect(metadata.description).toContain('March 8');
+  expect(metadata.alternates?.canonical).toMatch(/\/en\/lives\/6th-fes$/);
+});

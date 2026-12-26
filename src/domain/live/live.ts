@@ -16,7 +16,8 @@ export interface LocalizedText {
 export type LivePerformer = string | { name: LocalizedText };
 
 export interface LiveSource {
-  kind: 'official' | 'press';
+  /** `cast` is the official list of who was in it. */
+  kind: 'official' | 'cast' | 'press';
   url: string;
 }
 
@@ -151,6 +152,8 @@ export interface SetlistView {
   songCount: number;
   /** How many of them everyone sang. */
   allCount: number;
+  /** Every song in these shows is listed, and a source says who sang each. */
+  isCertain: boolean;
 }
 
 /** Whether a source says they sang it. A song nobody is named for is nobody's. */
@@ -189,9 +192,13 @@ export function viewSetlist(
     .filter((show) => showIndex === null || show.index === showIndex)
     .filter((show) => show.songs.length + show.encore.length > 0);
   const songs = shows.flatMap((show) => [...show.songs, ...show.encore]);
+  const all = setlist.shows
+    .filter((_, index) => showIndex === null || index === showIndex)
+    .flatMap((show) => [...show.songs, ...(show.encore ?? [])]);
   return {
     shows,
     songCount: songs.length,
     allCount: songs.filter((song) => song.performers === 'all').length,
+    isCertain: setlist.status === 'full' && all.every((song) => song.performers !== undefined),
   };
 }

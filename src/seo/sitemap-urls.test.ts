@@ -11,6 +11,14 @@ describe('buildSitemapEntries', () => {
     expect(entries).toHaveLength(22);
   });
 
+  it('lists every past live', () => {
+    const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [], liveSlugs: ['6th-fes'] }).map(
+      (e) => e.url,
+    );
+    expect(urls).toContain(`${BASE}/ja/lives/6th-fes`);
+    expect(urls).toContain(`${BASE}/en/lives/6th-fes`);
+  });
+
   it('emits one entry per branch — a closed vocabulary, so they are enumerable', () => {
     const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [] }).map((e) => e.url);
     for (const branch of ['jp', 'en', 'id']) {

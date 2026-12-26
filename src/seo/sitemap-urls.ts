@@ -86,6 +86,8 @@ export interface SitemapInput {
   talentIds: readonly string[];
   /** Talents with something on their music page ({@link talentsWithMusic}) → `/talents/<id>/music`. */
   talentMusicIds?: readonly string[];
+  /** Every past live → `/lives/<slug>`. */
+  liveSlugs?: readonly string[];
   /** Every song with a page, most covered first → `/music/songs/<key>`. */
   songKeys?: readonly string[];
   /** When home, `/music` and `/music/songs` last changed: the nightly song rollup. */
@@ -114,6 +116,7 @@ export function buildSitemapEntries({
   siteUrl,
   talentIds,
   talentMusicIds = [],
+  liveSlugs = [],
   songKeys = [],
   musicUpdatedAt = null,
 }: SitemapInput): MetadataRoute.Sitemap {
@@ -130,6 +133,12 @@ export function buildSitemapEntries({
     ...talentMusicIds.map((id) => ({
       path: `/talents/${encode(id)}/music`,
       changeFrequency: 'weekly' as const,
+      priority: 0.5,
+      freshness: 'none' as const,
+    })),
+    ...liveSlugs.map((slug) => ({
+      path: `/lives/${encode(slug)}`,
+      changeFrequency: 'monthly' as const,
       priority: 0.5,
       freshness: 'none' as const,
     })),
