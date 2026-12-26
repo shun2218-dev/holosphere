@@ -57,6 +57,18 @@ describe('LIVES', () => {
     expect(live.performers.length > 0).toBe(live.performerCount === undefined);
     if (live.kind === 'solo') expect(live.performers).toHaveLength(1);
 
+    if (live.kind === 'tour') expect(live.stops?.length).toBeGreaterThan(1);
+    if (live.stops) {
+      const { stops } = live;
+      const days = stops.flatMap(({ startDate, endDate }) => [startDate, endDate]);
+      expect(days.filter((day) => !isDate(day))).toEqual([]);
+      expect(days).toEqual(days.toSorted());
+      expect([days[0], days.at(-1)]).toEqual([live.startDate, live.endDate]);
+      // Whoever joined in a city is one of the tour's guests, and each guest joined somewhere.
+      const joined = stops.flatMap(({ guests = [] }) => guests);
+      expect(new Set(joined)).toEqual(new Set(live.guests));
+    }
+
     expect(live.sources.length).toBeGreaterThan(0);
     const urls = [...live.sources.map(({ url }) => url), ...(live.siteUrl ? [live.siteUrl] : [])];
     expect(urls.filter((url) => new URL(url).protocol !== 'https:')).toEqual([]);

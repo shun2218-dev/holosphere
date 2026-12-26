@@ -204,7 +204,7 @@ where they belong: the collection view of the object they are actually about.
 | Single | — | `/{lang}/lives/{slug}` (`?talent=`, `?show=`) | ✅ (#504) |
 
 The ones still to come are first, soonest first (#511). The past ones follow, newest first, under
-each year; there is no other order. A live is past the day after its last day, in Japan. What isn't confirmed is said to be
+each year; there is no other order. A tour's own page has a row for each city (#510). A live is past the day after its last day, in Japan. What isn't confirmed is said to be
 unconfirmed: a live whose performers' names aren't known shows how many there were.
 On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
 sentence that names them links to their page. A song links to its page when it has one.

@@ -31,3 +31,17 @@ export function longLiveDate({ startDate, endDate }: Dates, locale: string): str
   const rest = sameMonth ? DAY : sameYear ? MONTH_DAY : FULL;
   return `${format(FULL).format(start)}～${format(rest).format(end)}`;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How many days, from the first to the last. */
+export function countDays({ startDate, endDate }: Dates): number {
+  return Math.round((Date.parse(endDate) - Date.parse(startDate)) / DAY_MS) + 1;
+}
+
+/** 「土」, "Sat", or 「火–水」 for more than one day. */
+export function shortWeekday({ startDate, endDate }: Dates, locale: string): string {
+  const format = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const days = startDate === endDate ? [startDate] : [startDate, endDate];
+  return days.map((day) => format.format(new Date(`${day}T00:00:00Z`))).join('–');
+}

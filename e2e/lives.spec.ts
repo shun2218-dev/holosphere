@@ -102,6 +102,8 @@ test.describe('Lives', () => {
     'dream-spark',
     '2nd-fes',
     'promesse-de-neige',
+    'world-tour-25',
+    'once-upon-a-stellar',
   ]) {
     for (const width of [320, 1280]) {
       test(`${slug} fits at ${width}px`, async ({ page }) => {

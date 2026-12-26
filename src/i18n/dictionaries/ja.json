@@ -765,10 +765,18 @@
         "date": "日付",
         "venue": "会場",
         "venueUnknown": "未確認",
+        "cities": "{count}都市",
         "guests": "ゲスト",
         "official": "公式",
         "site": "特設サイト",
         "newTab": "（新しいタブで開く）",
+        "nameJoin": "、"
+      },
+      "schedule": {
+        "heading": "日程",
+        "countOne": "1公演",
+        "countOther": "{count}公演",
+        "guests": "ゲスト:",
         "nameJoin": "、"
       },
       "cast": {
