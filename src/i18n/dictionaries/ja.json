@@ -755,7 +755,63 @@
     "venueUnknown": "会場は未確認",
     "nameJoin": "、",
     "empty": "この条件に合う公演はありません。",
-    "clearAll": "絞り込みを外す"
+    "clearAll": "絞り込みを外す",
+    "detail": {
+      "back": "ライブ",
+      "notFound": "ライブが見つかりません",
+      "description": "{title}（{date}）の出演者とセットリスト。",
+      "header": {
+        "date": "日付",
+        "venue": "会場",
+        "venueUnknown": "未確認",
+        "guests": "ゲスト",
+        "official": "公式",
+        "site": "特設サイト",
+        "newTab": "（新しいタブで開く）",
+        "nameJoin": "、"
+      },
+      "cast": {
+        "heading": "出演者",
+        "countOne": "1人",
+        "countOther": "{count}人",
+        "choose": "選ぶと、その人が歌った曲だけになります。",
+        "namesUnknown": "出演者の名前は未確認です。",
+        "guest": "ゲスト",
+        "chosen": "選択中",
+        "showAll": "{count}人をすべて見る",
+        "showFewer": "たたむ"
+      },
+      "setlist": {
+        "heading": "セットリスト",
+        "unknown": "セットリストは未確認です。",
+        "partial": "分かっている曲だけを載せています。公式レポートに出てきた順です。",
+        "showsAria": "公演",
+        "allShows": "すべて",
+        "selectedHint": "選択中",
+        "sangOne": "が歌った曲 [1]曲",
+        "sangOther": "が歌った曲 [{count}]曲",
+        "knownOne": "が歌ったと確認できた曲 [1]曲",
+        "knownOther": "が歌ったと確認できた曲 [{count}]曲",
+        "ofAll": "（うち全員の曲 {count}曲）",
+        "clear": "選択を外す",
+        "none": "この人が歌ったと確認できた曲はありません。",
+        "encore": "アンコール",
+        "encoreOf": "{show} アンコール",
+        "encoreNumber": "EN{number}",
+        "everyone": "全員",
+        "everyoneButGuests": "出演者全員（ゲストを除く）",
+        "singersUnknown": "歌った人は未確認",
+        "with": "with {names}",
+        "nameJoin": "、"
+      },
+      "sources": {
+        "label": "出典:",
+        "official": "公式レポート",
+        "cast": "公式の出演者一覧",
+        "press": "報道記事（{host}）",
+        "reviewed": "{date}に確認"
+      }
+    }
   },
   "tags": {
     "title": "タグ",

@@ -755,7 +755,63 @@
     "venueUnknown": "Venue not confirmed",
     "nameJoin": ", ",
     "empty": "No lives match.",
-    "clearAll": "Clear filters"
+    "clearAll": "Clear filters",
+    "detail": {
+      "back": "Lives",
+      "notFound": "Live not found",
+      "description": "The performers and setlist of {title} ({date}).",
+      "header": {
+        "date": "Date",
+        "venue": "Venue",
+        "venueUnknown": "Not confirmed",
+        "guests": "Guests",
+        "official": "Official",
+        "site": "Event site",
+        "newTab": " (opens in a new tab)",
+        "nameJoin": ", "
+      },
+      "cast": {
+        "heading": "Performers",
+        "countOne": "1 person",
+        "countOther": "{count} people",
+        "choose": "Choose someone to see only the songs they sang.",
+        "namesUnknown": "The performers’ names aren’t confirmed.",
+        "guest": "Guest",
+        "chosen": "Selected",
+        "showAll": "Show all {count}",
+        "showFewer": "Show fewer"
+      },
+      "setlist": {
+        "heading": "Setlist",
+        "unknown": "The setlist isn’t confirmed.",
+        "partial": "Only the songs we know of, in the order the official report mentions them.",
+        "showsAria": "Shows",
+        "allShows": "All",
+        "selectedHint": "Selected",
+        "sangOne": " sang [1] song",
+        "sangOther": " sang [{count}] songs",
+        "knownOne": ": [1] song confirmed",
+        "knownOther": ": [{count}] songs confirmed",
+        "ofAll": " ({count} with everyone)",
+        "clear": "Clear",
+        "none": "No songs are confirmed as theirs.",
+        "encore": "Encore",
+        "encoreOf": "{show} encore",
+        "encoreNumber": "EN{number}",
+        "everyone": "Everyone",
+        "everyoneButGuests": "All performers except guests",
+        "singersUnknown": "Singers not confirmed",
+        "with": "with {names}",
+        "nameJoin": ", "
+      },
+      "sources": {
+        "label": "Sources:",
+        "official": "Official report",
+        "cast": "Official cast list",
+        "press": "Press ({host})",
+        "reviewed": "Checked {date}"
+      }
+    }
   },
   "tags": {
     "title": "Tags",

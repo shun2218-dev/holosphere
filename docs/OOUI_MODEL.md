@@ -201,10 +201,13 @@ where they belong: the collection view of the object they are actually about.
 | View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
 | Collection | — | `/{lang}/lives` (`?kind=`, `?talent=`) | ✅ (#503) |
-| Single | — | `/{lang}/lives/{slug}` | #504 |
+| Single | — | `/{lang}/lives/{slug}` (`?talent=`, `?show=`) | ✅ (#504) |
 
 Newest first, under each year; there is no other order. What isn't confirmed is said to be
 unconfirmed: a live whose performers' names aren't known shows how many there were.
+On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
+sentence that names them links to their page. A song links to its page when it has one.
+Talent and Song pages don't link back yet (#505).
 
 ---
 

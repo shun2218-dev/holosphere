@@ -1,0 +1,122 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { TALENTS } from '@/data/hololive';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { LiveHeader } from './LiveHeader';
+
+const colorOf = (id: string) => TALENTS.find((talent) => talent.id === id)?.color ?? '';
+
+const person = (id: string, name: string): LivePerson => ({
+  id,
+  name,
+  color: colorOf(id),
+  picture: TALENT_PICTURES.find((picture) => picture.talentId === id),
+  href: `/ja/talents/${id}`,
+});
+
+const meta = {
+  title: 'Lives/LiveHeader',
+  component: LiveHeader,
+  args: {
+    title: '鷹嶺ルイ1stライブ “REBELLION”',
+    date: '2026年12月16日',
+    startDate: '2026-12-16',
+    venue: 'Kanadevia Hall',
+    artist: person('takane-lui', '鷹嶺ルイ'),
+    guests: [{ id: null, name: 'すりぃ' }, person('towa', '常闇トワ')],
+    siteUrl: 'https://rebellion.hololivepro.com/',
+    labels: ja.lives.detail.header,
+  },
+  decorators: [
+    // As on the page: a solo live is in its artist's colours.
+    (Story, { args: { artist } }) => (
+      <TalentTheme theme={artist && artist.id !== null ? talentTheme(artist.color) : null}>
+        <div className="mx-auto max-w-[1280px] px-5 text-ink md:px-10">
+          <Story />
+        </div>
+      </TalentTheme>
+    ),
+  ],
+} satisfies Meta<typeof LiveHeader>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A solo live: the artist's picture, and guests from inside and outside the roster. */
+export const Solo: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-theme')).toHaveTextContent(
+      `--hs-accent:${talentTheme(colorOf('takane-lui'))?.accent}`,
+    );
+    await expect(canvas.getByRole('link', { name: '鷹嶺ルイ' })).toHaveAttribute(
+      'href',
+      '/ja/talents/takane-lui',
+    );
+    await expect(canvas.queryByRole('link', { name: 'すりぃ' })).toBeNull();
+    await expect(canvas.getByRole('link', { name: /特設サイト/ })).toHaveAttribute(
+      'target',
+      '_blank',
+    );
+  },
+};
+
+/** A fes.: no picture of one person. */
+export const Fes: Story = {
+  args: {
+    title: 'hololive 6th fes. Color Rise Harmony',
+    date: 'March 8 – 9, 2025',
+    startDate: '2025-03-08',
+    venue: 'Makuhari Messe',
+    artist: undefined,
+    guests: [],
+    labels: en.lives.detail.header,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('talent-avatar')).toBeNull();
+    await expect(canvas.queryByText('Guests')).toBeNull();
+  },
+};
+
+/** Nothing confirmed but the day: the venue says so, and there is no site. */
+export const Unconfirmed: Story = {
+  args: { venue: null, artist: undefined, guests: [], siteUrl: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('未確認')).toBeVisible();
+    await expect(canvas.queryByRole('link')).toBeNull();
+  },
+};
+
+/** The picture is above a long title on a phone. */
+export const Phone: Story = {
+  args: {
+    title: '角巻わため 2nd Live「わためぇ Night Fever!! in TOKYO GARDEN THEATER」',
+    date: '2024年1月31日',
+    startDate: '2024-01-31',
+    venue: '東京ガーデンシアター',
+    artist: person('watame', '角巻わため'),
+    guests: [],
+    siteUrl: 'https://watame2ndlive.hololivepro.com/',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const picture = canvas
+      .getAllByTestId('talent-avatar')
+      .map((one) => one.getBoundingClientRect())
+      .find((box) => box.width > 0);
+    const title = canvas.getByRole('heading', { level: 1 }).getBoundingClientRect();
+    await expect(picture?.top).toBeLessThan(title.top);
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};

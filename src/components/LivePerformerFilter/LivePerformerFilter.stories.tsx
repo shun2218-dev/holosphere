@@ -15,7 +15,7 @@ const performer = (id: string, nameJp: string, name: string, color: string): Fil
   picture: TALENT_PICTURES.find((picture) => picture.talentId === id),
 });
 
-const watame = performer('watame', '角巻わため', 'Tsunomaki Watame', '#FFF3B4');
+const watame = performer('watame', '角巻わため', 'Tsunomaki Watame', '#FFF29E');
 
 const meta = {
   title: 'Lives/LivePerformerFilter',

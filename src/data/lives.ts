@@ -254,7 +254,7 @@ export const LIVES: readonly Live[] = [
     siteUrl: 'https://hololivesuperexpo.hololivepro.com/2026/',
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivesuperexpo2026/' },
-      { kind: 'official', url: 'https://hololivesuperexpo.hololivepro.com/2026/fes/cast/' },
+      { kind: 'cast', url: 'https://hololivesuperexpo.hololivepro.com/2026/fes/cast/' },
     ],
     reviewedOn: '2026-12-27',
   },
@@ -518,7 +518,7 @@ export const LIVES: readonly Live[] = [
     siteUrl: 'https://hololivesuperexpo2025.hololivepro.com',
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivesuperexpo2025/' },
-      { kind: 'official', url: 'https://hololivesuperexpo2025.hololivepro.com/fes/cast' },
+      { kind: 'cast', url: 'https://hololivesuperexpo2025.hololivepro.com/fes/cast' },
     ],
     reviewedOn: '2026-12-27',
   },
@@ -726,7 +726,7 @@ export const LIVES: readonly Live[] = [
     siteUrl: 'https://hololivesuperexpo2024.hololivepro.com',
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivesuperexpo2024/' },
-      { kind: 'official', url: 'https://hololivesuperexpo2024.hololivepro.com/fes/cast' },
+      { kind: 'cast', url: 'https://hololivesuperexpo2024.hololivepro.com/fes/cast' },
     ],
     reviewedOn: '2026-12-27',
   },

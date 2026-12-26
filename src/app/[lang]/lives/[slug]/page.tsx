@@ -1,0 +1,293 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+
+import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { type CastMember, LiveCast } from '@/components/LiveCast/LiveCast';
+import { LiveHeader } from '@/components/LiveHeader/LiveHeader';
+import {
+  LiveSetlist,
+  type LiveSetlistProps,
+  type SetlistSong,
+} from '@/components/LiveSetlist/LiveSetlist';
+import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
+import { LIVE_SETLISTS } from '@/data/live-setlists';
+import { LIVES } from '@/data/lives';
+import {
+  everyoneIn,
+  headCount,
+  type Live,
+  type LivePerformer,
+  type LiveSource,
+  type NumberedSong,
+  viewSetlist,
+} from '@/domain/live/live';
+import { longLiveDate } from '@/domain/live/live-date';
+import { livePath, livesPath, parseSetlistChoice } from '@/domain/live/live-url';
+import type { RawSearchParams } from '@/domain/search-params';
+import { talentTheme } from '@/domain/talent/talent-theme';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/get-dictionary';
+import type { Dictionary } from '@/i18n/types';
+import { JsonLd } from '@/seo/JsonLd';
+import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
+import { pageMetadata } from '@/seo/page-metadata';
+import { getSiteUrl, SITE_NAME } from '@/site';
+import { fillTemplate } from '@/utils/template';
+
+import { livePeople } from '../live-people';
+import { songLinks } from './song-links';
+
+interface PageProps {
+  params: Promise<{ lang: string; slug: string }>;
+  searchParams: Promise<RawSearchParams>;
+}
+
+const LIVES_BY_SLUG = new Map(LIVES.map((live) => [live.slug, live]));
+
+/**
+ * One live, not all of them, so the build doesn't grow with the list. The others are
+ * rendered on their first request, like the talents' pages. Cache Components needs at
+ * least one before the page may read `params` outside `<Suspense>` (#284).
+ */
+export function generateStaticParams() {
+  return [{ slug: LIVES[0].slug }];
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { lang, slug } = await params;
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const t = (await getDictionary(locale)).lives.detail;
+  const live = LIVES_BY_SLUG.get(slug);
+  if (!live) return { title: t.notFound };
+  return pageMetadata({
+    locale,
+    path: `/lives/${live.slug}`,
+    title: live.title,
+    description: fillTemplate(t.description, {
+      title: live.title,
+      date: longLiveDate(live, locale),
+    }),
+  });
+}
+
+/**
+ * `/lives/[slug]` — one past live (#504), the single view of the Live object
+ * (`docs/OOUI_MODEL.md` §3.6): when and where it was, who was there, and what they
+ * sang. A solo live is in its artist's colours. Any other starts from its cast:
+ * choosing someone (`?talent=`) leaves only the songs they sang, and `?show=` only
+ * one day or stage.
+ *
+ * What isn't confirmed is said to be unconfirmed, never left out silently.
+ *
+ * The slug is checked before anything streams, so an unknown one is a real 404 (#284).
+ */
+export default async function LivePage({ params, searchParams }: PageProps) {
+  const { lang, slug } = await params;
+  const live = LIVES_BY_SLUG.get(slug);
+  if (!live) notFound();
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+  const [dict, personOf] = await Promise.all([getDictionary(locale), livePeople(locale)]);
+  const t = dict.lives.detail;
+
+  const artist = live.kind === 'solo' ? personOf(live.performers[0]) : undefined;
+  const theme = artist && artist.id !== null ? talentTheme(artist.color) : null;
+  const picture = everyoneIn(live)
+    .map(personOf)
+    .map((person) => (person.id === null ? undefined : person.picture))
+    .find((found) => found !== undefined);
+
+  return (
+    <TalentTheme theme={theme}>
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-5 pb-12 text-ink md:px-10 md:pt-7 md:pb-[72px]">
+        <JsonLd
+          data={buildBreadcrumbJsonLd(getSiteUrl(), [
+            { name: SITE_NAME, path: `/${locale}` },
+            { name: dict.lives.title, path: livesPath(locale) },
+            { name: live.title, path: livePath(locale, live.slug) },
+          ])}
+        />
+        {picture ? (
+          <Backdrop
+            art={[{ videoId: picture.videoId, vertical: false }]}
+            tone={theme ? 'faint' : 'site'}
+          />
+        ) : null}
+        <Breadcrumb href={livesPath(locale)} label={t.back} testId="back-to-lives" />
+        <LiveHeader
+          title={live.title}
+          date={longLiveDate(live, locale)}
+          startDate={live.startDate}
+          venue={live.venue?.[locale] ?? null}
+          artist={artist}
+          guests={live.guests.map(personOf)}
+          siteUrl={live.siteUrl}
+          labels={t.header}
+        />
+        <Suspense fallback={<div className="min-h-dvh" aria-busy="true" {...loadingPlaceholder} />}>
+          <CastAndSetlist live={live} locale={locale} dict={dict} searchParams={searchParams} />
+        </Suspense>
+        <Sources live={live} locale={locale} labels={t.sources} />
+      </main>
+    </TalentTheme>
+  );
+}
+
+interface CastAndSetlistProps {
+  live: Live;
+  locale: Locale;
+  dict: Dictionary;
+  searchParams: Promise<RawSearchParams>;
+}
+
+async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetlistProps) {
+  const t = dict.lives.detail;
+  const setlist = LIVE_SETLISTS[live.slug];
+  const [sp, personOf, hrefOfSong] = await Promise.all([
+    searchParams,
+    livePeople(locale),
+    setlist ? songLinks(locale) : null,
+  ]);
+  const isSolo = live.kind === 'solo';
+  const parsed = parseSetlistChoice(sp, live, setlist);
+  // A solo live has nobody to choose, and without a setlist there is nothing to narrow.
+  const choice = isSolo || !setlist ? { ...parsed, talentId: null } : parsed;
+  const { talentId, showIndex } = choice;
+
+  const toCast = (performer: LivePerformer): CastMember => {
+    const person = personOf(performer);
+    const chooseHref =
+      person.id === null
+        ? undefined
+        : livePath(locale, live.slug, {
+            showIndex,
+            // Choosing the chosen one again undoes it.
+            talentId: person.id === talentId ? null : person.id,
+          });
+    return { ...person, isGuest: live.guests.includes(performer), chooseHref };
+  };
+  const everyone = everyoneIn(live).map(toCast);
+  const people = [
+    ...everyone.filter(({ id }) => id !== null && id === talentId),
+    ...everyone.filter(({ id }) => id === null || id !== talentId),
+  ];
+
+  let shown: LiveSetlistProps['setlist'] = null;
+  if (setlist && hrefOfSong) {
+    const view = viewSetlist(live, setlist, choice);
+    const toSong = (song: NumberedSong): SetlistSong => ({
+      title: song.title,
+      href: hrefOfSong(song.title),
+      number: song.number,
+      performers: singersOf(song, live, personOf),
+    });
+    const tab = (label: string, index: number | null) => ({
+      label,
+      href: livePath(locale, live.slug, { talentId, showIndex: index }),
+      active: index === showIndex,
+    });
+    shown = {
+      isPartial: setlist.status === 'partial',
+      shows: view.shows.map((show) => ({
+        index: show.index,
+        name: show.name?.[locale] ?? null,
+        songs: show.songs.map(toSong),
+        encore: show.encore.map(toSong),
+      })),
+      songCount: view.songCount,
+      allCount: view.allCount,
+      isCertain: view.isCertain,
+      tabs:
+        setlist.shows.length > 1
+          ? [
+              tab(t.setlist.allShows, null),
+              ...setlist.shows.map((show, index) => tab(show.name?.[locale] ?? '', index)),
+            ]
+          : [],
+    };
+  }
+
+  const chosen = talentId === null ? null : personOf(talentId);
+  return (
+    <>
+      {isSolo ? null : (
+        <LiveCast
+          people={people}
+          headCount={headCount(live)}
+          chosenId={talentId}
+          canChoose={setlist !== undefined}
+          labels={t.cast}
+        />
+      )}
+      <LiveSetlist
+        setlist={shown}
+        chosen={
+          chosen && chosen.id !== null
+            ? {
+                person: chosen,
+                clearHref: livePath(locale, live.slug, { showIndex, talentId: null }),
+              }
+            : null
+        }
+        isSolo={isSolo}
+        hasGuests={live.guests.length > 0}
+        labels={t.setlist}
+      />
+    </>
+  );
+}
+
+function singersOf(
+  { performers }: NumberedSong,
+  live: Live,
+  personOf: (performer: LivePerformer) => LivePerson,
+): SetlistSong['performers'] {
+  if (performers === undefined) return live.kind === 'solo' ? undefined : 'unknown';
+  if (performers === 'all') return 'all';
+  // At a solo live the row names only who joined the artist.
+  const named =
+    live.kind === 'solo'
+      ? performers.filter((performer) => !live.performers.includes(performer))
+      : performers;
+  return named.length > 0 ? named.map(personOf) : undefined;
+}
+
+/** Where this came from, and when someone last checked it. */
+function Sources({
+  live,
+  locale,
+  labels,
+}: {
+  live: Live;
+  locale: Locale;
+  labels: Dictionary['lives']['detail']['sources'];
+}) {
+  const sources = new Map<string, LiveSource>(
+    [...live.sources, ...(LIVE_SETLISTS[live.slug]?.sources ?? [])].map((one) => [one.url, one]),
+  );
+  const reviewed = longLiveDate({ startDate: live.reviewedOn, endDate: live.reviewedOn }, locale);
+  return (
+    <p className="mt-9 text-[13px] text-muted" data-testid="live-sources">
+      {labels.label}{' '}
+      {[...sources.values()].map(({ url, kind }) => (
+        <span key={url}>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative inline-flex min-h-11 items-center underline decoration-1 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {kind === 'press'
+              ? fillTemplate(labels.press, { host: new URL(url).hostname.replace(/^www\./, '') })
+              : labels[kind]}
+          </a>
+          {' · '}
+        </span>
+      ))}
+      {fillTemplate(labels.reviewed, { date: reviewed })}
+    </p>
+  );
+}
