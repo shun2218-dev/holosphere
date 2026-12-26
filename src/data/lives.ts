@@ -642,7 +642,7 @@ export const LIVES: readonly Live[] = [
     title: 'hololive STAGE World Tour ’24 Soar!',
     kind: 'tour',
     startDate: '2024-08-23',
-    endDate: '2024-12-22',
+    endDate: '2025-01-18',
     venue: { ja: 'ニューヨークほか', en: 'New York and other cities' },
     performers: [
       'azki',
@@ -657,6 +657,8 @@ export const LIVES: readonly Live[] = [
     siteUrl: null,
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivestage24/' },
+      // The Japanese page leaves out the last show, in Taipei.
+      { kind: 'official', url: 'https://hololive.hololivepro.com/en/news/20250217-01-128/' },
     ],
     reviewedOn: '2026-12-27',
   },
