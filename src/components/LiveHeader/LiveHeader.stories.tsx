@@ -95,7 +95,14 @@ export const RosterGuests: Story = {
     startDate: '2023-07-02',
     venue: 'YouTube Theater（ロサンゼルス）',
     artist: undefined,
-    guests: [person('sora', 'ときのそら'), person('hoshimachi-suisei', '星街すいせい')],
+    guests: [
+      person('sora', 'ときのそら'),
+      person('hoshimachi-suisei', '星街すいせい'),
+      person('marine', '宝鐘マリン'),
+      person('ayunda-risu', 'アユンダ・リス'),
+      person('moona-hoshinova', 'ムーナ・ホシノヴァ'),
+      person('pavolia-reine', 'パヴォリア・レイネ'),
+    ],
     siteUrl: 'https://connecttheworld.hololivepro.com/jp/',
   },
   play: async ({ canvasElement }) => {
