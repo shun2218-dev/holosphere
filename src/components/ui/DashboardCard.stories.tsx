@@ -18,29 +18,33 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const WithTooltip: Story = {
+/** The members of a branch, as on `/branches/jp`. */
+export const WithSub: Story = {
   args: {
-    heading: 'When streams go live',
-    sub: 'Hour-by-hour activity in JST.',
-    tooltip: {
-      label: 'About this heatmap',
-      children: 'Each cell counts streams that started in that hour.',
-    },
-    children: <div className="h-24 rounded-lg bg-white/[0.04]" />,
+    heading: '活動中のタレント',
+    sub: 'ロスター順に並んでいます — 順位ではありません。',
+    children: <p>ときのそら</p>,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'When streams go live',
-    );
-    await expect(canvas.getByRole('button', { name: 'About this heatmap' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 2, name: '活動中のタレント' })).toBeVisible();
+    await expect(canvas.getByRole('article')).toBeVisible();
   },
 };
 
-export const NoTooltip: Story = {
+/** Without the line under the heading, the content is further from the heading. */
+export const HeadingOnly: Story = {
+  args: { heading: '卒業・活動終了', children: <p>湊あくあ</p> },
+};
+
+export const LongHeadingOnAPhone: Story = {
   args: {
-    heading: 'Upcoming celebrations',
-    sub: 'Birthdays and debut anniversaries.',
-    children: <div className="h-24 rounded-lg bg-white/[0.04]" />,
+    heading: 'とても長い見出しがここに入っても枠からはみ出さずに折り返します',
+    children: 'x',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },
 };

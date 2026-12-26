@@ -18,14 +18,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Ghost: Story = {
-  args: { children: 'Share' },
+/** The phone menu's button: 44px square, named by its `aria-label`. */
+export const Populated: Story = {
+  args: { 'aria-label': 'メニュー', 'aria-expanded': false, children: <MenuIcon /> },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Share' })).toHaveAttribute('type', 'button');
+    const button = within(canvasElement).getByRole('button', { name: 'メニュー' });
+    await expect(button).toHaveAttribute('type', 'button');
+    await expect(button.getBoundingClientRect().width).toBe(44);
+    await expect(button.getBoundingClientRect().height).toBe(44);
   },
 };
 
-export const Icon: Story = {
-  args: { variant: 'icon', 'aria-label': 'Open menu', children: '☰' },
+export const Disabled: Story = {
+  args: { 'aria-label': 'メニュー', disabled: true, children: <MenuIcon /> },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button')).toBeDisabled();
+  },
 };
+
+/** The three lines `SiteNav` draws. */
+function MenuIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" stroke="currentColor" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}

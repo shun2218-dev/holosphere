@@ -5,7 +5,6 @@ import {
   createDevotionAccumulator,
   type DevotionVideo,
   finalizeDevotion,
-  videoDevotion,
 } from './_devotion';
 
 /** Build a `DevotionVideo` from positional counts (any may be `null` = hidden). */
@@ -25,47 +24,6 @@ function rollup(videos: DevotionVideo[]) {
   for (const v of videos) accumulateDevotion(acc, v);
   return finalizeDevotion(acc);
 }
-
-describe('videoDevotion (per-video ratios)', () => {
-  it('computes both ratios when every count is present', () => {
-    expect(videoDevotion({ viewCount: 1000, likeCount: 50, commentCount: 10 })).toEqual({
-      warmth: 0.05,
-      conversation: 0.01,
-    });
-  });
-
-  it('omits warmth (null, never 0) when likes are hidden, keeping conversation', () => {
-    expect(videoDevotion({ viewCount: 1000, likeCount: null, commentCount: 10 })).toEqual({
-      warmth: null,
-      conversation: 0.01,
-    });
-  });
-
-  it('omits conversation (null, never 0) when comments are hidden, keeping warmth', () => {
-    expect(videoDevotion({ viewCount: 1000, likeCount: 50, commentCount: null })).toEqual({
-      warmth: 0.05,
-      conversation: null,
-    });
-  });
-
-  it('keeps a real 0 count as a real 0 ratio (distinct from a hidden null)', () => {
-    expect(videoDevotion({ viewCount: 1000, likeCount: 0, commentCount: 0 })).toEqual({
-      warmth: 0,
-      conversation: 0,
-    });
-  });
-
-  it('yields null for both ratios when the view count is absent or non-positive', () => {
-    expect(videoDevotion({ viewCount: null, likeCount: 50, commentCount: 10 })).toEqual({
-      warmth: null,
-      conversation: null,
-    });
-    expect(videoDevotion({ viewCount: 0, likeCount: 50, commentCount: 10 })).toEqual({
-      warmth: null,
-      conversation: null,
-    });
-  });
-});
 
 describe('Devotion rollup — empty / degenerate inputs', () => {
   it('returns all-null ratios and an absent top video for no videos', () => {

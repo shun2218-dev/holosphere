@@ -46,28 +46,6 @@ export interface DevotionVideo extends Counts {
   title: string;
 }
 
-/** One video's two devotion ratios; either is `null` when its count is hidden/undefined. */
-export interface VideoDevotion {
-  /** `likes / views`; `null` when likes are hidden or views are absent / non-positive. */
-  warmth: number | null;
-  /** `comments / views`; `null` when comments are hidden or views are absent / non-positive. */
-  conversation: number | null;
-}
-
-/**
- * The two ratios for a single video — the per-video surface's datum. NULL-safe: a hidden
- * count yields `null` for that ratio (never `0`), and a `null`/non-positive view count
- * yields `null` for both (no honest denominator). A real `0` count yields a real `0` ratio.
- */
-export function videoDevotion(counts: Counts): VideoDevotion {
-  const { viewCount, likeCount, commentCount } = counts;
-  if (viewCount === null || viewCount <= 0) return { warmth: null, conversation: null };
-  return {
-    warmth: likeCount === null ? null : likeCount / viewCount,
-    conversation: commentCount === null ? null : commentCount / viewCount,
-  };
-}
-
 /** The most-loved upload carried in the rollup (the per-video surface). */
 export interface DevotionTopVideo {
   videoId: string;

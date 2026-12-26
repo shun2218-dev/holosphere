@@ -11,7 +11,7 @@ const pictureOf = (id: string) => {
 };
 
 const meta = {
-  title: 'Talent/TalentAvatar',
+  title: 'Talents/TalentAvatar',
   component: TalentAvatar,
   args: { picture: pictureOf('hoshimachi-suisei'), color: '#50E5F9', size: 'md' },
 } satisfies Meta<typeof TalentAvatar>;
@@ -65,6 +65,44 @@ export const Row: Story = {
     const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
     await expect(box.width).toBe(48);
     await expect(box.height).toBe(64);
+  },
+};
+
+/** A 64px square, in a row of `/lives`. */
+export const Square: Story = {
+  args: { size: 'square' },
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    await expect(avatar.getBoundingClientRect().width).toBe(64);
+    await expect(avatar.getBoundingClientRect().height).toBe(64);
+    await expect(getComputedStyle(avatar).borderRadius).toBe('0px');
+  },
+};
+
+/** The smaller square of the calendar on `/lives`: 48px on phones, 40px from `sm`. */
+export const SquareSmall: Story = {
+  args: { size: 'squareSm' },
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(window.matchMedia('(min-width: 640px)').matches ? 40 : 48);
+    await expect(box.height).toBe(box.width);
+  },
+};
+
+/** 3:4 and as wide as its column: the wall of a fes. on `/lives`. */
+export const Wall: Story = {
+  args: { size: 'wall' },
+  decorators: [
+    (Story) => (
+      <div className="w-24">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(96);
+    await expect(box.height).toBe(128);
   },
 };
 

@@ -19,7 +19,7 @@ const withHash = (hash: string) => () => {
 };
 
 const meta = {
-  title: 'Talent/ScrollToHash',
+  title: 'Site/ScrollToHash',
   component: ScrollToHash,
   parameters: { layout: 'fullscreen' },
   args: { ids: ['views', 'moments'] },

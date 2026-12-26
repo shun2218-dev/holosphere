@@ -20,30 +20,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** A video's anniversary. */
 export const Default: Story = {
-  args: { children: 'Minecraft' },
-};
-
-export const Compact: Story = {
-  args: { size: 'sm', children: 'Gamers' },
+  args: { tone: 'rose', children: '3周年' },
 };
 
 /** Text, then the background's colour and opacity. `Backdrop.test.tsx` uses the same values. */
 const TONES: [BadgeTone, string, string, number][] = [
-  ['muted', '#c3cde2', '#ffffff', 0.12],
-  ['ink', '#ffffff', '#ffffff', 0.12],
-  ['accent', '#ffffff', '#8fe3ff', 0.15],
   ['amber', '#fee685', '#ffd230', 0.15],
-  ['emerald', '#a4f4cf', '#5ee9b5', 0.15],
   ['rose', '#ffccd3', '#ffa1ad', 0.15],
 ];
 
 /** The colours each tone really paints, not just its class names. */
 export const Tones: Story = {
+  args: { tone: 'rose' },
   render: () => (
     <div className="flex flex-wrap gap-2">
       {TONES.map(([tone]) => (
-        <Badge key={tone} tone={tone} size="sm">
+        <Badge key={tone} tone={tone}>
           {tone}
         </Badge>
       ))}

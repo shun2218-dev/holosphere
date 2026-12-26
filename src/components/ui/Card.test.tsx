@@ -21,9 +21,9 @@ describe('Card', () => {
     expect(screen.getByTestId('card').tagName).toBe('ARTICLE');
   });
 
-  it('applies the padding variant and merges a custom className', () => {
+  it('keeps its padding with a custom className', () => {
     render(
-      <Card padding="sm" className="custom" data-testid="card">
+      <Card className="custom" data-testid="card">
         x
       </Card>,
     );

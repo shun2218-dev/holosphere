@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /**
  * Smoke journeys for the `/music` catalog (epic #153, issue #155). Per the
  * requirements (§7 / Strict Lead note 7), e2e stays a thin smoke layer — the
- * exhaustive matrix lives in Vitest (`src/domain/music*.test.ts`) and the
+ * exhaustive matrix lives in Vitest (`src/domain/video/*.test.ts`) and the
  * Storybook play tests.
  *
  * Data-independence: CI seeds the demo dataset (`HOLOLIVE_DATASET`), which
@@ -34,7 +34,7 @@ test.describe('Music catalog', () => {
   });
 
   test('the shared nav reaches Music and marks it active', async ({ page }) => {
-    await page.goto('/en/analytics');
+    await page.goto('/en/tags');
     await page.getByTestId('nav-music').click();
     await expect(page).toHaveURL(/\/en\/music$/);
     await expect(page.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');

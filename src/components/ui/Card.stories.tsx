@@ -17,10 +17,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Spacious: Story = {
-  args: { padding: 'lg', children: 'Roomy dashboard card (p-4 → sm:p-6 → lg:p-8).' },
+/** A number and what it is, as on the branch pages. */
+export const Populated: Story = {
+  args: {
+    children: (
+      <>
+        <p className="text-muted text-xs">配信数</p>
+        <p className="mt-1 font-semibold text-2xl tabular-nums">81,234</p>
+      </>
+    ),
+  },
 };
 
-export const Flat: Story = {
-  args: { as: 'article', padding: 'sm', children: 'Flat 24px card (stat tiles, talent cards).' },
+/** A list with nothing in it says so in a card that is a paragraph. */
+export const EmptyMessage: Story = {
+  args: { as: 'p', className: 'text-sm text-muted', children: 'まだ曲がありません。' },
 };

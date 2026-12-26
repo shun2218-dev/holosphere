@@ -39,7 +39,7 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 - `collab/ego-map.ts` — `buildEgoMap` → 1人のタレントの相手を、その周りに並べる（#418）。
 - `collab/collab-share.ts` — `buildCollabShare` → 年ごとのコラボ配信の割合。
 - `heatmap.ts` — `buildActivityHeatmap` → 曜日 × 時間帯の表（日本時間）。
-- `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → ブランチ間のコラボの表。
+- `branch/branch-matrix.ts` — `buildBranchMatrixByYear` → ブランチ間のコラボの表。
 - `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → ホストした配信時間でタレントを並べる。
 - `talent/calendar.ts` — `buildCelebrationCalendar` → 近づいている誕生日とデビュー記念日。
 - `talent/talent-theme.ts` — `talentTheme` → タレントのページの色。読みやすいコントラストにする。

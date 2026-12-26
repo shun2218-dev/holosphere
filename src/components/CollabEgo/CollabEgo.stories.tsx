@@ -10,7 +10,7 @@ import { CollabEgo } from './CollabEgo';
 import { egoFixture, SUISEI_PARTNERS } from './ego-fixture';
 
 const meta = {
-  title: 'Visualizations/CollabEgo',
+  title: 'Collab/CollabEgo',
   component: CollabEgo,
   parameters: { layout: 'fullscreen' },
   decorators: [

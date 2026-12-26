@@ -203,7 +203,7 @@ export const MissingPicture: Story = {
   args: { videos: [{ ...videos(1)[0], id: '' }] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('music-thumbnail-fallback')).toBeVisible();
+    await expect(canvas.getByTestId('video-art-placeholder')).toBeVisible();
     await expect(canvas.getByRole('heading', { level: 3 })).toBeVisible();
   },
 };

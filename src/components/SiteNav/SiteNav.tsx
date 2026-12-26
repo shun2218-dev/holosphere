@@ -107,7 +107,6 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
             />
             <Button
               ref={triggerRef}
-              variant="icon"
               className="-mr-3"
               aria-label={labels.menu}
               aria-expanded={open}

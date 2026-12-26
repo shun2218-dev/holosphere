@@ -92,13 +92,9 @@ test.describe('Collab view (#418)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
     await expect(page.getByTestId('collab-entry-centre')).toBeVisible();
     await expect(page.getByTestId('collab-picker')).toBeVisible();
-    // No whole-roster graph any more (#491).
-    await expect(page.getByTestId('collaboration-graph')).toHaveCount(0);
     await expect(page.getByTestId('collab-ego')).toHaveCount(0);
     await expect(page.getByTestId('branch-matrix')).toBeVisible();
     await expect(page.getByTestId('collab-share')).toBeVisible();
-    // The stream-activity timeline moved out (#418).
-    await expect(page.getByTestId('stream-timeline')).toHaveCount(0);
   });
 
   test('a suggestion round the empty middle becomes the middle, and 「選び直す」 comes back (#491)', async ({

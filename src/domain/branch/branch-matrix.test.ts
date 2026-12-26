@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BranchId, Stream, Talent } from '../types';
-import {
-  type BranchCollabMatrix,
-  buildBranchCollabMatrix,
-  buildBranchMatrixByYear,
-} from './branch-matrix';
+import { type BranchCollabMatrix, buildBranchMatrixByYear } from './branch-matrix';
 
 const talent = (id: string, generation: Talent['generation']): Talent => ({
   id,
@@ -33,19 +29,21 @@ const talents = [
   talent('id1', 'id_gen1'),
 ];
 
+const allTime = (streams: readonly Stream[]) => buildBranchMatrixByYear(talents, streams).all;
+
 const cell = (m: BranchCollabMatrix, source: BranchId, target: BranchId) =>
   m.cells.find((c) => c.source === source && c.target === target)!;
 
-describe('buildBranchCollabMatrix', () => {
+describe('the matrix of all time', () => {
   it('returns a full square matrix in branch order', () => {
-    const m = buildBranchCollabMatrix(talents, []);
+    const m = allTime([]);
     expect(m.branches).toEqual(['JP', 'EN', 'ID']);
     expect(m.cells).toHaveLength(9);
     expect(m.max).toBe(0);
   });
 
   it('counts cross-branch bridges symmetrically, not on the diagonal', () => {
-    const m = buildBranchCollabMatrix(talents, [collab('s', ['jp1', 'en1'])]);
+    const m = allTime([collab('s', ['jp1', 'en1'])]);
     expect(cell(m, 'JP', 'EN').sessions).toBe(1);
     expect(cell(m, 'EN', 'JP').sessions).toBe(1);
     expect(cell(m, 'JP', 'JP').sessions).toBe(0);
@@ -53,13 +51,13 @@ describe('buildBranchCollabMatrix', () => {
   });
 
   it('counts intra-branch collabs on the diagonal', () => {
-    const m = buildBranchCollabMatrix(talents, [collab('s', ['jp1', 'jp2'])]);
+    const m = allTime([collab('s', ['jp1', 'jp2'])]);
     expect(cell(m, 'JP', 'JP').sessions).toBe(1);
     expect(cell(m, 'JP', 'EN').sessions).toBe(0);
   });
 
   it('handles a multi-branch stream (all pairs + applicable diagonal)', () => {
-    const m = buildBranchCollabMatrix(talents, [collab('s', ['jp1', 'jp2', 'en1', 'id1'])]);
+    const m = allTime([collab('s', ['jp1', 'jp2', 'en1', 'id1'])]);
     expect(cell(m, 'JP', 'JP').sessions).toBe(1); // two JP talents
     expect(cell(m, 'JP', 'EN').sessions).toBe(1);
     expect(cell(m, 'JP', 'ID').sessions).toBe(1);
@@ -69,7 +67,7 @@ describe('buildBranchCollabMatrix', () => {
 
   it('ignores solo streams and unresolved participants', () => {
     const solo: Stream = { ...collab('a', ['jp1']), kind: 'solo' };
-    const m = buildBranchCollabMatrix(talents, [solo, collab('b', ['jp1', 'ghost'])]);
+    const m = allTime([solo, collab('b', ['jp1', 'ghost'])]);
     expect(m.max).toBe(0);
   });
 });
@@ -98,13 +96,13 @@ describe('counting sessions', () => {
       { ...collab('v2', ['jp1', 'jp2', 'en1']), hostId: 'jp2' },
       { ...collab('v3', ['jp1', 'jp2', 'en1']), hostId: 'en1' },
     ];
-    const m = buildBranchCollabMatrix(talents, views);
+    const m = allTime(views);
     expect(cell(m, 'JP', 'EN').sessions).toBe(1);
     expect(cell(m, 'JP', 'JP').sessions).toBe(1);
   });
 
   it('keeps apart two collabs at the same time that share fewer than two people', () => {
-    const m = buildBranchCollabMatrix(talents, [
+    const m = allTime([
       { ...collab('x', ['jp1', 'en1']), hostId: 'jp1' },
       { ...collab('y', ['jp2', 'en1']), hostId: 'jp2' },
     ]);
@@ -113,7 +111,7 @@ describe('counting sessions', () => {
 
   it('leaves Shorts out', () => {
     const short = { ...collab('s', ['jp1', 'en1']), durationMin: 1 };
-    expect(buildBranchCollabMatrix(talents, [short]).max).toBe(0);
+    expect(allTime([short]).max).toBe(0);
   });
 
   it('counts a session in its first video’s year, in Japan', () => {

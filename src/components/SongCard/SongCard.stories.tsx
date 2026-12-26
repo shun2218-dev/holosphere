@@ -6,7 +6,7 @@ import { songRef } from '@/domain/view/refs';
 import { SongCard } from './SongCard';
 
 const meta = {
-  title: 'UI/SongCard',
+  title: 'Music/SongCard',
   component: SongCard,
   decorators: [
     (Story) => (

@@ -37,7 +37,7 @@ describe('VideoArt', () => {
     expect(image(container).parentElement).toHaveClass('h-[133.34%]');
     fireEvent.error(image(container));
     fireEvent.error(image(container));
-    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('video-art-placeholder')).toBeInTheDocument();
   });
 
   it('starts again from the best file when the video changes', () => {
@@ -92,7 +92,7 @@ describe('VideoArt', () => {
     fireEvent.error(image(container));
     fireEvent.error(image(container));
     expect(screen.getByTestId('own-fallback')).toBeInTheDocument();
-    expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
+    expect(screen.queryByTestId('video-art-placeholder')).toBeNull();
   });
 
   it('keeps the same full frame for every file in a bleed, with a smaller one on phones', () => {
@@ -105,7 +105,7 @@ describe('VideoArt', () => {
       expect(image(container)).toHaveAttribute('src', file);
     }
     fireEvent.error(chose(image(container), MAXRES));
-    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('video-art-placeholder')).toBeInTheDocument();
   });
 
   it('has one file in a smaller bleed', () => {
@@ -123,7 +123,7 @@ describe('VideoArt', () => {
       expect(image(container).closest('span')).toHaveClass('inset-y-0');
       fireEvent.error(chose(image(container), file));
     }
-    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('video-art-placeholder')).toBeInTheDocument();
   });
 
   it('has no second file outside a bleed or a cropped portrait', () => {
@@ -137,7 +137,7 @@ describe('VideoArt', () => {
 
   it('shows the placeholder without an id', () => {
     render(<VideoArt videoId="" shape="wide" />);
-    expect(screen.getByTestId('music-thumbnail-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('video-art-placeholder')).toBeInTheDocument();
   });
 });
 

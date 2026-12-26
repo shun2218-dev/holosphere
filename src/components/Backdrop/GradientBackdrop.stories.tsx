@@ -4,7 +4,7 @@ import { expect, within } from 'storybook/test';
 import { GradientBackdrop } from './GradientBackdrop';
 
 const meta = {
-  title: 'Layout/GradientBackdrop',
+  title: 'Site/GradientBackdrop',
   component: GradientBackdrop,
   parameters: { layout: 'fullscreen' },
   decorators: [
