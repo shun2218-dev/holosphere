@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { type CastMember, LiveCast } from '@/components/LiveCast/LiveCast';
 import { LiveHeader } from '@/components/LiveHeader/LiveHeader';
+import { LiveSchedule } from '@/components/LiveSchedule/LiveSchedule';
 import {
   LiveSetlist,
   type LiveSetlistProps,
@@ -26,7 +27,7 @@ import {
   type NumberedSong,
   viewSetlist,
 } from '@/domain/live/live';
-import { longLiveDate } from '@/domain/live/live-date';
+import { countDays, longLiveDate, shortLiveDate, shortWeekday } from '@/domain/live/live-date';
 import { livePath, livesPath, parseSetlistChoice } from '@/domain/live/live-url';
 import type { RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
@@ -123,12 +124,27 @@ export default async function LivePage({ params, searchParams }: PageProps) {
           title={live.title}
           date={longLiveDate(live, locale)}
           startDate={live.startDate}
-          venue={live.venue?.[locale] ?? null}
+          venue={venueOf(live, locale, t.header)}
           artist={artist}
           guests={live.guests.map(personOf)}
           siteUrl={live.siteUrl}
           labels={t.header}
         />
+        {live.stops ? (
+          <LiveSchedule
+            stops={live.stops.map((stop) => ({
+              startDate: stop.startDate,
+              date: shortLiveDate(stop),
+              weekday: shortWeekday(stop, locale),
+              city: stop.city[locale],
+              venue: stop.venue[locale],
+              event: stop.event,
+              guests: (stop.guests ?? []).map(personOf),
+            }))}
+            showCount={live.stops.reduce((sum, stop) => sum + countDays(stop), 0)}
+            labels={t.schedule}
+          />
+        ) : null}
         <Suspense fallback={<div className="min-h-dvh" aria-busy="true" {...loadingPlaceholder} />}>
           <CastAndSetlist live={live} locale={locale} dict={dict} searchParams={searchParams} />
         </Suspense>
@@ -136,6 +152,17 @@ export default async function LivePage({ params, searchParams }: PageProps) {
       </main>
     </TalentTheme>
   );
+}
+
+/** A tour with a schedule says only how many cities: the venues are in it. */
+function venueOf(
+  live: Live,
+  locale: Locale,
+  labels: Dictionary['lives']['detail']['header'],
+): string | null {
+  const cities = new Set(live.stops?.map(({ city }) => city.en));
+  if (cities.size > 1) return fillTemplate(labels.cities, { count: cities.size });
+  return live.venue?.[locale] ?? null;
 }
 
 interface CastAndSetlistProps {

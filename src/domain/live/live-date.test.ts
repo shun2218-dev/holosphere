@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { longLiveDate, shortLiveDate } from './live-date';
+import { countDays, longLiveDate, shortLiveDate, shortWeekday } from './live-date';
 
 const dates = (startDate: string, endDate = startDate) => ({ startDate, endDate });
 
@@ -19,4 +19,15 @@ it('writes the days in full in both languages', () => {
   expect(ja('2024-11-14', '2024-12-28')).toBe('2024年11月14日～12月28日');
   expect(ja('2025-07-12', '2026-02-27')).toBe('2025年7月12日～2026年2月27日');
   expect(longLiveDate(dates('2025-03-08', '2025-03-09'), 'en')).toMatch(/^March 8.+9, 2025$/);
+});
+
+it('counts the days and names the weekdays of a stop', () => {
+  const oneDay = { startDate: '2025-07-12', endDate: '2025-07-12' };
+  const overMonths = { startDate: '2026-09-30', endDate: '2026-10-01' };
+  expect([oneDay, overMonths].map(countDays)).toEqual([1, 2]);
+  expect([shortWeekday(oneDay, 'ja'), shortWeekday(oneDay, 'en')]).toEqual(['土', 'Sat']);
+  expect([shortWeekday(overMonths, 'ja'), shortWeekday(overMonths, 'en')]).toEqual([
+    '水–木',
+    'Wed–Thu',
+  ]);
 });

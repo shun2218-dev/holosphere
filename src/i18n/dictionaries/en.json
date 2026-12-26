@@ -765,10 +765,18 @@
         "date": "Date",
         "venue": "Venue",
         "venueUnknown": "Not confirmed",
+        "cities": "{count} cities",
         "guests": "Guests",
         "official": "Official",
         "site": "Event site",
         "newTab": " (opens in a new tab)",
+        "nameJoin": ", "
+      },
+      "schedule": {
+        "heading": "Schedule",
+        "countOne": "1 show",
+        "countOther": "{count} shows",
+        "guests": "Guests:",
         "nameJoin": ", "
       },
       "cast": {

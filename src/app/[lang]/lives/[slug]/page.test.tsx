@@ -74,6 +74,17 @@ it('says the setlist comes after a live that is not over', async () => {
   expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは未確認です。');
 });
 
+it('shows where a tour went, and only for a tour', async () => {
+  const html = await htmlFor('once-upon-a-stellar', {}, 'en');
+  expect(html).toContain('4 cities');
+  // Two days in Yokohama, and one in each of the others.
+  expect(html).toContain('5 shows');
+  expect(html).toContain('09.08–09');
+  expect(html).toContain('Tue–Wed');
+  expect(await htmlFor('world-tour-25')).toContain('ICC Sydney · SMASH!');
+  expect(await htmlFor('6th-fes')).not.toContain('data-testid="live-schedule"');
+});
+
 it('leaves only the songs someone sang, and links a song that has a page', async () => {
   const html = await htmlFor('6th-fes', { talent: 'hoshimachi-suisei', show: '1' });
   // Stellar Stellar, PLATONIC GIRL, and the two everyone in STAGE1 sang.
