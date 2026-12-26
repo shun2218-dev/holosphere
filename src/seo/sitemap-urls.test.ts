@@ -11,7 +11,7 @@ describe('buildSitemapEntries', () => {
     expect(entries).toHaveLength(22);
   });
 
-  it('lists every past live', () => {
+  it('lists every live', () => {
     const urls = buildSitemapEntries({ siteUrl: BASE, talentIds: [], liveSlugs: ['6th-fes'] }).map(
       (e) => e.url,
     );
