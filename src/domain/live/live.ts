@@ -1,4 +1,4 @@
-/** A live event of the past: a solo live, a group's live, a fes. or a tour. */
+/** A live event, past or announced: a solo live, a group's live, a fes. or a tour. */
 export type LiveKind = 'solo' | 'group' | 'fes' | 'tour';
 
 /** In the order of the filter on `/lives`. */
@@ -16,8 +16,8 @@ export interface LocalizedText {
 export type LivePerformer = string | { name: LocalizedText };
 
 export interface LiveSource {
-  /** `cast` is the official list of who was in it. */
-  kind: 'official' | 'cast' | 'press';
+  /** `cast` is the official list of who is in it, `post` the artist's own post on X. */
+  kind: 'official' | 'cast' | 'post' | 'press';
   url: string;
 }
 
@@ -77,6 +77,28 @@ export interface LiveSetlist {
   status: 'full' | 'partial';
   shows: readonly LiveShow[];
   sources: readonly LiveSource[];
+}
+
+/** `today` is the date in Japan. A live is `on` from its first day to its last. */
+export type LivePhase = 'before' | 'on' | 'past';
+
+export function livePhase(live: Pick<Live, 'startDate' | 'endDate'>, today: string): LivePhase {
+  if (live.endDate < today) return 'past';
+  return live.startDate > today ? 'before' : 'on';
+}
+
+/** The lives that aren't over yet, soonest first, and the past ones as they were. */
+export function splitByPhase(
+  lives: readonly Live[],
+  today: string,
+): { upcoming: Live[]; past: Live[] } {
+  const isPast = (live: Live) => livePhase(live, today) === 'past';
+  return {
+    upcoming: lives
+      .filter((live) => !isPast(live))
+      .toSorted((a, b) => a.startDate.localeCompare(b.startDate) || a.slug.localeCompare(b.slug)),
+    past: lives.filter(isPast),
+  };
 }
 
 /** Everyone who was on stage and is named: whose live it is, then the guests. */

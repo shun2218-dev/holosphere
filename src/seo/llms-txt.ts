@@ -59,7 +59,7 @@ ${link('Songs', '/music/songs', `every song, most widely covered first. Each son
 ${link('Talents', '/talents', `everyone, by branch and generation. Each talent has a page (${page('/talents/{id}')}), a music page (${page('/talents/{id}/music')}) and a page per collab partner (${page('/talents/{id}/with/{partner}')}).`)}
 ${link('Activity', '/talents?view=activity', 'what is happening across hololive this week.')}
 ${link('Collab map', '/talents?view=collab', 'who streams with whom.')}
-${link('Lives', '/lives', 'past solo lives, fes., group lives and tours, kept by hand from official reports; not every live is listed. Each has a page with its performers and, when confirmed, its setlist.')}
+${link('Lives', '/lives', 'solo lives, fes., group lives and tours, past and announced, kept by hand from official pages and reports; not every live is listed. Each has a page with its performers and, when confirmed, its setlist.')}
 ${link('Tags', '/tags', 'games and other stream tags.')}
 ${BRANCHES.map((branch) => link(`hololive ${BRANCH_LABELS[branch]}`, `/branches/${BRANCH_PARAM[branch]}`, "one branch's members.")).join('\n')}
 

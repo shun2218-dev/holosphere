@@ -22,12 +22,14 @@ import {
   type Live,
   type LivePerformer,
   type LiveSource,
+  livePhase,
   type NumberedSong,
   viewSetlist,
 } from '@/domain/live/live';
 import { longLiveDate } from '@/domain/live/live-date';
 import { livePath, livesPath, parseSetlistChoice } from '@/domain/live/live-url';
 import type { RawSearchParams } from '@/domain/search-params';
+import { japanToday } from '@/domain/talent/next-celebration';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -75,7 +77,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * `/lives/[slug]` — one past live (#504), the single view of the Live object
+ * `/lives/[slug]` — one live, past or announced (#504, #511), the single view of the Live object
  * (`docs/OOUI_MODEL.md` §3.6): when and where it was, who was there, and what they
  * sang. A solo live is in its artist's colours. Any other starts from its cast:
  * choosing someone (`?talent=`) leaves only the songs they sang, and `?show=` only
@@ -228,6 +230,8 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
         />
       )}
       <LiveSetlist
+        // `searchParams` was read above, so this runs for each request, not at build time.
+        phase={livePhase(live, japanToday(new Date()))}
         setlist={shown}
         chosen={
           chosen && talentId !== null
