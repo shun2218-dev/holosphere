@@ -1012,12 +1012,15 @@ export const LIVES: readonly Live[] = [
     title: 'AZKi Major Debut LiVE「声音エントロピー」',
     kind: 'solo',
     startDate: '2024-08-03',
-    endDate: '2024-08-03',
-    venue: { ja: 'KT Zepp Yokohama', en: 'KT Zepp Yokohama' },
+    endDate: '2024-09-18',
+    venue: { ja: 'KT Zepp Yokohamaほか', en: 'KT Zepp Yokohama and others' },
     performers: ['azki'],
     guests: [],
     siteUrl: 'https://www.jvcmusic.co.jp/AZKi/kowairoentropy-2024/',
-    sources: [{ kind: 'press', url: 'https://realsound.jp/2024/08/post-1758929.html' }],
+    sources: [
+      { kind: 'official', url: 'https://www.jvcmusic.co.jp/AZKi/kowairoentropy-2024/' },
+      { kind: 'press', url: 'https://realsound.jp/2024/08/post-1758929.html' },
+    ],
     reviewedOn: '2026-12-27',
   },
   {
