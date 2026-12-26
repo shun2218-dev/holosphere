@@ -2,22 +2,9 @@ import type { ElementType, HTMLAttributes } from 'react';
 
 import { cn } from '@/utils/cn';
 
-const CARD_PADDING = {
-  /** Spacious dashboard card: 16 → 24 → 32px. */
-  lg: 'p-4 sm:p-6 lg:p-8',
-  /** Tighter card: 16 → 24px. */
-  md: 'p-4 sm:p-6',
-  /** Flat, non-responsive 24px (stat tiles, talent cards). */
-  sm: 'p-6',
-} as const;
-
-export type CardPadding = keyof typeof CARD_PADDING;
-
 export interface CardProps extends HTMLAttributes<HTMLElement> {
   /** Rendered element — `'div'` (default), `'article'`, `'section'`, … */
   as?: ElementType;
-  /** Padding scale; defaults to the spacious dashboard card. */
-  padding?: CardPadding;
   /** Allow `data-*` passthrough (e.g. `data-testid`). */
   [dataAttribute: `data-${string}`]: string | number | boolean | undefined;
 }
@@ -27,12 +14,9 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
  * Standardizes `rounded-2xl border border-line bg-surface` in one place
  * so it no longer has to be retyped (and drift) across pages.
  */
-export function Card({ as: Tag = 'div', padding = 'lg', className, children, ...rest }: CardProps) {
+export function Card({ as: Tag = 'div', className, children, ...rest }: CardProps) {
   return (
-    <Tag
-      className={cn('rounded-2xl border border-line bg-surface', CARD_PADDING[padding], className)}
-      {...rest}
-    >
+    <Tag className={cn('rounded-2xl border border-line bg-surface p-6', className)} {...rest}>
       {children}
     </Tag>
   );

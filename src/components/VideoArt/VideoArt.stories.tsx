@@ -117,4 +117,13 @@ export const MissingWithFallback: Story = {
 };
 
 /** No picture at all: the placeholder, tinted with the talent's colour. */
-export const Missing: Story = { args: { videoId: '', shape: 'tall', accentColor: '#FF9CB4' } };
+export const Missing: Story = {
+  args: { videoId: '', shape: 'tall', accentColor: '#FF9CB4' },
+  play: async ({ canvas }) => {
+    const placeholder = canvas.getByTestId('video-art-placeholder');
+    await expect(placeholder).toHaveAttribute('aria-hidden', 'true');
+    await expect(placeholder.querySelector('svg')).toBeVisible();
+    // Browsers write the colour back as hex or as `rgb()`.
+    await expect(placeholder.style.background).toMatch(/#ff9cb4|255, 156, 180/i);
+  },
+};

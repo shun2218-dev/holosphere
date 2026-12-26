@@ -84,7 +84,7 @@ const PHONES = {
 };
 
 const meta = {
-  title: 'Talent/CollabEntry',
+  title: 'Collab/CollabEntry',
   component: CollabEntry,
   parameters: { layout: 'fullscreen', viewport: { options: PHONES } },
   decorators: [

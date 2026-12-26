@@ -459,7 +459,7 @@ export const talentGrowth = pgTable('talent_growth', {
 
 /**
  * Per-song music rollup (epic #153, issue #158) — one row per canonical song key, the derived
- * basis the future "same-song" hub and the rising boards read instead of re-grouping the whole
+ * basis the song list reads instead of re-grouping the whole
  * `cover`/`original` slice on every request (ARCHITECTURE §3, ruling D2). The nightly analytics job
  * (`src/scripts/refresh-analytics.ts`) groups the music slice with the **same #01 predicate** the
  * catalog uses (`songsOf`, so the two never drift) and UPSERTs one row per key.

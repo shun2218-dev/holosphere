@@ -26,7 +26,7 @@ import type {
   TagEngagementPayload,
 } from '@/domain/analytics';
 import type { BranchMatrixByYear } from '@/domain/branch/branch-matrix';
-import { buildGrowthSeries, type GrowthSample, type GrowthSeries } from '@/domain/talent/growth';
+import { buildGrowthSeries, type GrowthSeries } from '@/domain/talent/growth';
 import type { AirtimeTotals } from '@/domain/talent/leaderboard';
 import {
   GENERATIONS,
@@ -36,7 +36,7 @@ import {
   type StreamKind,
   type Talent,
 } from '@/domain/types';
-import type { MusicDisplayKind, MusicVideo } from '@/domain/video/music';
+import type { MusicVideo } from '@/domain/video/music';
 
 const GENERATION_SET: ReadonlySet<string> = new Set(GENERATIONS);
 const STREAM_KINDS: ReadonlySet<string> = new Set<StreamKind>(['solo', 'collab']);
@@ -152,31 +152,6 @@ export function toTalentMilestone(row: MilestoneRow): TalentMilestone {
     value: row.value,
     achievedAt: row.achievedAt ? row.achievedAt.toISOString() : null,
     computedAt: row.computedAt.toISOString(),
-  };
-}
-
-/** Structural shape of a `video_stats_history` row (decoupled from Drizzle). */
-export interface GrowthSampleRow {
-  videoId: string;
-  capturedAt: Date;
-  viewCount: number | null;
-  likeCount: number | null;
-  commentCount: number | null;
-}
-
-/**
- * Map one append-only history reading into the pure builder's input. `captured_at`
- * (a DB `Date`) becomes an ISO string so the value crosses the `use cache` / RSC
- * boundary cleanly; the hideable `like`/`comment` counts stay nullable so a hidden
- * count is never coerced to 0 (UI_SPEC principle 3 / R6).
- */
-export function toGrowthSample(row: GrowthSampleRow): GrowthSample {
-  return {
-    videoId: row.videoId,
-    capturedAt: row.capturedAt.toISOString(),
-    viewCount: row.viewCount,
-    likeCount: row.likeCount,
-    commentCount: row.commentCount,
   };
 }
 
@@ -714,90 +689,5 @@ export function toMusicVideo(row: MusicVideoRow, participantIds: readonly string
     viewCount: row.viewCount,
     likeCount: row.likeCount,
     commentCount: row.commentCount,
-  };
-}
-
-/** One video reference in a song's `videos` JSONB (mirrors `_music.SongVideoRef`). */
-export interface SongVideoRef {
-  videoId: string;
-  hostId: string;
-  /** `'cover' | 'original' | 'dance'` — the music display kind, not the solo/collab `StreamKind`. */
-  kind: MusicDisplayKind;
-  startedAt: string;
-  viewCount: number | null;
-}
-
-/** Structural shape of a `music_songs` row (decoupled from Drizzle). */
-export interface MusicSongRow {
-  songKey: string;
-  displayName: string;
-  videoCount: number;
-  talentCount: number;
-  totalViews: number | null;
-  originalCount: number;
-  coverCount: number;
-  videos: unknown;
-  computedAt: Date;
-}
-
-/**
- * Serializable per-song view (#158) — what `getMusicSong` returns for the future "same-song" hub.
- * `totalViews` stays **nullable** so a song whose videos all hide their view count renders as unknown,
- * never a fabricated `0`. `computedAt` is the "data as of …" provenance.
- */
-export interface MusicSongView {
-  songKey: string;
-  displayName: string;
-  videoCount: number;
-  talentCount: number;
-  totalViews: number | null;
-  originalCount: number;
-  coverCount: number;
-  videos: SongVideoRef[];
-  computedAt: string;
-}
-
-/** Validate one trusted `videos` JSONB element; a malformed entry is dropped. */
-function toSongVideoRef(value: unknown): SongVideoRef | null {
-  if (value === null || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
-  if (
-    typeof v.videoId !== 'string' ||
-    typeof v.hostId !== 'string' ||
-    (v.kind !== 'cover' && v.kind !== 'original' && v.kind !== 'dance') ||
-    typeof v.startedAt !== 'string' ||
-    (v.viewCount !== null && typeof v.viewCount !== 'number')
-  ) {
-    return null;
-  }
-  return {
-    videoId: v.videoId,
-    hostId: v.hostId,
-    kind: v.kind,
-    startedAt: v.startedAt,
-    viewCount: (v.viewCount as number | null) ?? null,
-  };
-}
-
-/**
- * Map a `music_songs` row to the serializable view; `null`/undefined (no such song) → `null`, which
- * the hub page maps to `notFound()`. The trusted `videos` JSONB (our own nightly writer) is validated
- * element-wise so a legacy/malformed entry is dropped rather than crashing the read.
- */
-export function toMusicSong(row: MusicSongRow | null | undefined): MusicSongView | null {
-  if (!row) return null;
-  const videos = Array.isArray(row.videos)
-    ? row.videos.map(toSongVideoRef).filter((ref): ref is SongVideoRef => ref !== null)
-    : [];
-  return {
-    songKey: row.songKey,
-    displayName: row.displayName,
-    videoCount: row.videoCount,
-    talentCount: row.talentCount,
-    totalViews: row.totalViews,
-    originalCount: row.originalCount,
-    coverCount: row.coverCount,
-    videos,
-    computedAt: row.computedAt.toISOString(),
   };
 }

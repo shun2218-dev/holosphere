@@ -18,7 +18,7 @@ function AfterEffects({ children }: { children: ReactNode }) {
 }
 
 const meta = {
-  title: 'Navigation/SiteNav',
+  title: 'Site/SiteNav',
   component: SiteNav,
   parameters: {
     layout: 'fullscreen',

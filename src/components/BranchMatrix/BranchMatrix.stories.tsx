@@ -10,7 +10,7 @@ import { BranchMatrix } from './BranchMatrix';
 import { OLD_BRANCHES, OLD_COUNTS, STORED_BEFORE_MERGE } from './stored-before-merge';
 
 const meta = {
-  title: 'Visualizations/BranchMatrix',
+  title: 'Collab/BranchMatrix',
   component: BranchMatrix,
   parameters: { layout: 'fullscreen' },
   decorators: [

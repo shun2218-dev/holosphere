@@ -2,32 +2,21 @@ import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '@/utils/cn';
 
-const BUTTON_VARIANT = {
-  /** Text button. */
-  ghost:
-    'inline-flex items-center justify-center gap-2 rounded-control px-3 py-1 text-sm text-muted transition hover:bg-inset hover:text-ink',
-  /** Square icon button (e.g. the mobile menu trigger). */
-  icon: 'grid h-11 w-11 place-items-center rounded-lg text-muted transition hover:bg-inset hover:text-ink',
-} as const;
-
-export type ButtonVariant = keyof typeof BUTTON_VARIANT;
-
-export interface ButtonProps extends ComponentPropsWithRef<'button'> {
-  variant?: ButtonVariant;
-}
+export type ButtonProps = ComponentPropsWithRef<'button'>;
 
 /**
- * Base button primitive with a shared focus ring. Directive-free so it can be
+ * A square icon button (the phone menu's) with the shared focus ring. Give it an
+ * `aria-label`. Directive-free so it can be
  * rendered from either a Server or a Client Component (the mobile menu trigger
  * uses it inside the client `SiteNav`). Defaults `type="button"` to avoid
  * accidental form submits.
  */
-export function Button({ variant = 'ghost', type = 'button', className, ...rest }: ButtonProps) {
+export function Button({ type = 'button', className, ...rest }: ButtonProps) {
   return (
     <button
       type={type}
       className={cn(
-        BUTTON_VARIANT[variant],
+        'grid h-11 w-11 place-items-center rounded-lg text-muted transition hover:bg-inset hover:text-ink',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
         className,
       )}

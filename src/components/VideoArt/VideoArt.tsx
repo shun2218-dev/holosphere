@@ -3,7 +3,6 @@
 import Image from 'next/image';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { MusicThumbnailFallback } from '@/components/MusicThumbnail/MusicThumbnail';
 import {
   type ArtworkCrop,
   type ArtworkSize,
@@ -14,6 +13,8 @@ import {
   phoneArtworkSources,
 } from '@/domain/video/artwork';
 import { cn } from '@/utils/cn';
+
+import { VideoArtPlaceholder } from './VideoArtPlaceholder';
 
 export interface VideoArtProps {
   videoId: string;
@@ -86,7 +87,7 @@ export function VideoArt({
         alt={alt}
         eager={eager}
         crop={crop}
-        fallback={fallback ?? <MusicThumbnailFallback accentColor={accentColor} />}
+        fallback={fallback ?? <VideoArtPlaceholder accentColor={accentColor} />}
       />
     </span>
   );

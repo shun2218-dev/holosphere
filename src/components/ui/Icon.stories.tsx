@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 
 import { ICON_NAMES, Icon } from './Icon';
 
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 
 /** The full registry, at a large size, so every glyph can be eyeballed. */
 export const AllIcons: Story = {
-  args: { name: 'star' },
+  args: { name: 'search' },
   render: () => (
     <ul className="grid grid-cols-4 gap-6 text-muted sm:grid-cols-6">
       {ICON_NAMES.map((name) => (
@@ -71,18 +71,20 @@ export const Sizes: Story = {
 
 /** Icons inherit `currentColor`, so per-badge tints just work. */
 export const Tinted: Story = {
-  args: { name: 'fire' },
+  args: { name: 'trophy' },
   render: () => (
     <div className="flex flex-wrap items-center gap-4">
-      <Icon name="fire" size="lg" className="text-orange-400" />
-      <Icon name="gem" size="lg" className="text-cyan-300" />
-      <Icon name="heart" size="lg" className="text-rose-300" />
-      <Icon name="sparkle-new" size="lg" className="text-emerald-300" />
+      <Icon name="trophy" size="lg" className="text-amber-200" />
+      <Icon name="cake" size="lg" className="text-rose-200" />
+      <Icon name="arrow-right" size="lg" className="text-accent" />
     </div>
   ),
 };
 
-/** A single icon at the default inline size, matching the `star` control. */
-export const Single: Story = {
-  args: { name: 'star', className: 'h-8 w-8 text-accent' },
+/** The only sign of what it means: `title` names it for screen readers. */
+export const Named: Story = {
+  args: { name: 'check', size: 'xl', title: '選択中' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('img', { name: '選択中' })).toBeVisible();
+  },
 };

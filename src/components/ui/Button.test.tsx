@@ -4,19 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 
 describe('Button', () => {
-  it('defaults to type="button" with the ghost variant', () => {
+  it('is not a submit button unless it is asked to be', () => {
     render(<Button>Click</Button>);
     const el = screen.getByRole('button', { name: 'Click' });
     expect(el).toHaveAttribute('type', 'button');
-    expect(el).toHaveClass('rounded-control');
   });
 
-  it('applies the icon variant and merges className', () => {
-    render(
-      <Button variant="icon" className="extra">
-        ☰
-      </Button>,
-    );
+  it('is a 44px square, and merges className', () => {
+    render(<Button className="extra">☰</Button>);
     const el = screen.getByRole('button');
     expect(el).toHaveClass('grid', 'h-11', 'w-11', 'extra');
   });

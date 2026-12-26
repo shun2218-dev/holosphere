@@ -23,7 +23,7 @@ const labelsOf = (dict: typeof ja): SiteFooterLabels => ({
 const colorOf = (id: string) => TALENTS.find((talent) => talent.id === id)?.color ?? '';
 
 const meta = {
-  title: 'Navigation/SiteFooter',
+  title: 'Site/SiteFooter',
   component: SiteFooter,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: { lang: 'ja', labels: labelsOf(ja), pathname: '/ja/talents/achichi-mela' },

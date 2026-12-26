@@ -15,7 +15,7 @@ const tags = [
 ];
 
 const meta = {
-  title: 'Visualizations/EngagementByTag',
+  title: 'Tags/EngagementByTag',
   component: EngagementByTag,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [

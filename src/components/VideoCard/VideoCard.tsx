@@ -90,18 +90,7 @@ export const DEFAULT_LABELS: VideoCardLabels = {
 };
 
 /**
- * Kind-badge style, shared with the song hub's lineage cards (issue #156) so the
- * two surfaces can never drift apart. The label alone tells the kinds apart: the
- * accent colour is reserved for actions and selection.
- */
-export const KIND_BADGE: Record<MusicDisplayKind, string> = {
-  cover: 'bg-inset text-ink',
-  original: 'bg-inset text-ink',
-  dance: 'bg-inset text-ink',
-};
-
-/**
- * Locale-formatted upload date — shared with the lineage cards (issue #156). The
+ * Locale-formatted upload date — shared with the song, tag and talent pages. The
  * date in Japan, like the rest of the site, whatever the server's zone (#309).
  */
 export function formatMusicDate(iso: string, locale: Locale): string {

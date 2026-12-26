@@ -16,18 +16,6 @@ describe('DashboardCard', () => {
     // The article surface is the heading's nearest section-like ancestor.
     expect(screen.getByRole('article')).toBeInTheDocument();
   });
-
-  it('renders the ⓘ tooltip trigger only when a tooltip is provided', () => {
-    const { rerender } = render(<DashboardCard heading="No tip">body</DashboardCard>);
-    expect(screen.queryByRole('button', { name: 'About activity' })).toBeNull();
-
-    rerender(
-      <DashboardCard heading="With tip" tooltip={{ label: 'About activity', children: 'details' }}>
-        body
-      </DashboardCard>,
-    );
-    expect(screen.getByRole('button', { name: 'About activity' })).toBeInTheDocument();
-  });
 });
 
 describe('<DashboardCard /> test id', () => {

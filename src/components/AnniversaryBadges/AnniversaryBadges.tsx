@@ -64,7 +64,7 @@ export function AnniversaryBadges({
           badge.kind === 'anniversary' ? `anniversary-${badge.years}` : `views-${badge.threshold}`;
         return (
           <li key={key}>
-            <Badge size="sm" tone={style.tone} data-testid={`anniversary-${badge.kind}`}>
+            <Badge tone={style.tone} data-testid={`anniversary-${badge.kind}`}>
               <Icon name={style.icon} />
               {badgeText(badge, locale, labels)}
             </Badge>

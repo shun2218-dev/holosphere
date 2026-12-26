@@ -49,7 +49,7 @@ describe('<TalentCard />', () => {
       fireEvent.error(img);
     }
     expect(screen.getByTestId('talent-colour-panel')).toBeInTheDocument();
-    expect(screen.queryByTestId('music-thumbnail-fallback')).toBeNull();
+    expect(screen.queryByTestId('video-art-placeholder')).toBeNull();
   });
 
   it('lightens the name until it can be read', () => {

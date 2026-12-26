@@ -38,7 +38,7 @@ export function BranchMembers({
 }: BranchMembersProps) {
   if (members.length === 0) return null;
   return (
-    <DashboardCard padding="sm" heading={heading} sub={sub}>
+    <DashboardCard heading={heading} sub={sub}>
       <ul
         className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
         aria-label={ariaLabel}
@@ -46,7 +46,7 @@ export function BranchMembers({
       >
         {members.map((member) => (
           <li key={member.talent.id} className="flex flex-wrap items-center gap-x-2">
-            <TalentChip size="sm" className="min-w-0 flex-1" talent={member.talent} />
+            <TalentChip className="min-w-0 flex-1" talent={member.talent} />
             <span className="ml-auto shrink-0 text-xs text-muted">{member.generation}</span>
           </li>
         ))}

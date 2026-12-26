@@ -72,20 +72,6 @@ export const GROUP_SEPARATOR = '#0b1226';
 /** Around `rest`, which is only about 2:1 against the page. The same as `--hs-muted`. */
 export const GROUP_OUTLINE = '#c3cde2';
 
-/** Short, human-friendly label for a category id (the raw ids are snake_case). */
-export const CATEGORY_LABELS: Record<StreamCategory, string> = {
-  game: 'Game',
-  singing_stream: 'Singing',
-  cover: 'Cover',
-  original: 'Original',
-  dance: 'Dance',
-  chatting: 'Chatting',
-  '3d': '3D',
-  asmr: 'ASMR',
-  shorts: 'Shorts',
-  other: 'Other',
-};
-
 /**
  * The primary category of a stream: the first tag that is a known category
  * (canonicalised to lower-case), else `other`. The category vocabulary is

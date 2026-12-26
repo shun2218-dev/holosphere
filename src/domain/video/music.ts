@@ -463,9 +463,6 @@ export interface Paged<T> {
   totalCount: number;
 }
 
-/** One page of the video catalog. */
-export type MusicPage = Paged<MusicVideo>;
-
 /**
  * Slice one page out of an already-filtered list. Out-of-range, non-finite, and
  * sub-1 page numbers clamp into `[1, totalPages]`; an empty list is one empty

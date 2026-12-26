@@ -1,34 +1,11 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 
 import type { TalentRef } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 
-/**
- * Typography presets.
- *
- * These are **variants, not `className` overrides**, because `cn` does not
- * resolve conflicting Tailwind classes by argument order — passing
- * `className="text-sm"` over a hard-coded `text-xs` leaves the winner to CSS
- * source order (the bug that silently broke every `Icon` size override in
- * v1.17.0). Each combination that actually occurs gets a name.
- */
-const TALENT_CHIP_SIZE = {
-  /** Board rows: the talent is context above a title. */
-  xs: 'text-xs text-muted',
-  /** Prose-ish lists where the talent is the content, not the caption. */
-  sm: 'text-sm text-muted',
-} as const;
-
-export type TalentChipSize = keyof typeof TALENT_CHIP_SIZE;
-
 export interface TalentChipProps {
   /** The talent being shown — see `src/domain/view/refs.ts`. */
   talent: TalentRef;
-  /** Typography preset. Defaults to the board-row size. */
-  size?: TalentChipSize;
-  /** Extra content on the same line, after the name (e.g. a "first aired 3 days ago" note). */
-  children?: ReactNode;
   className?: string;
 }
 
@@ -49,7 +26,7 @@ export interface TalentChipProps {
  * The dot is `aria-hidden`: it encodes the same identity the name already
  * carries, so announcing it would be noise.
  */
-export function TalentChip({ talent, size = 'xs', children, className }: TalentChipProps) {
+export function TalentChip({ talent, className }: TalentChipProps) {
   const body = (
     <>
       <span
@@ -61,15 +38,10 @@ export function TalentChip({ talent, size = 'xs', children, className }: TalentC
     </>
   );
 
-  const shared = cn('flex items-center gap-1.5', TALENT_CHIP_SIZE[size], className);
+  const shared = cn('flex items-center gap-1.5 text-sm text-muted', className);
 
   if (!talent.href) {
-    return (
-      <span className={shared}>
-        {body}
-        {children}
-      </span>
-    );
+    return <span className={shared}>{body}</span>;
   }
 
   return (
@@ -83,7 +55,6 @@ export function TalentChip({ talent, size = 'xs', children, className }: TalentC
       >
         {body}
       </Link>
-      {children}
     </span>
   );
 }

@@ -51,6 +51,26 @@ const preview: Preview = {
     }
   },
   parameters: {
+    // The site's pages in the order of its nav, then what they share.
+    options: {
+      storySort: {
+        order: [
+          'Home',
+          'Music',
+          'Talents',
+          'Talent',
+          'Collab',
+          'Activity',
+          'Branches',
+          'Lives',
+          'Tags',
+          'Site',
+          'Media',
+          'UI',
+        ],
+      },
+    },
+
     controls: {
       matchers: {
         color: /(background|color)$/i,

@@ -69,7 +69,6 @@ import {
   type DevotionIndexView,
   type FandomPulseView,
   type MusicRankingsView,
-  type MusicSongView,
   type NowRisingView,
   type PredictionsView,
   type TalentMilestone,
@@ -82,7 +81,6 @@ import {
   toDevotionIndex,
   toFandomPulse,
   toMusicRankings,
-  toMusicSong,
   toMusicVideo,
   toNowRising,
   toPredictions,
@@ -681,40 +679,6 @@ export async function getTalentReplay(talentId: string): Promise<TalentReplayVie
     where: eq(talentReplay.talentId, talentId),
   });
   return toTalentReplay(row);
-}
-
-/**
- * One song's precomputed rollup (#158) — the `music_songs` row the nightly job UPSERTs, read for the
- * future "same-song" hub. A tiny, key-scoped lookup of the derived table — never a per-request
- * re-grouping of the whole `cover`/`original` slice (ARCHITECTURE §3, ruling D2).
- *
- * **Explicit columns** (never `SELECT *`) — the description-prerender lesson (`getStreams` /
- * `getMusicCatalog`): a scoped read of a derived table only ever pulls the columns it needs.
- * Tagged with `ANALYTICS_TAG` (the tag the nightly `revalidate-analytics` bust hits, #114) plus the
- * precise `MUSIC_TAG`. `totalViews` stays nullable so a hidden-view song renders as unknown, never a
- * fabricated `0`. Returns `null` when the song is absent, which the hub page maps to `notFound()`.
- */
-export async function getMusicSong(songKey: string): Promise<MusicSongView | null> {
-  'use cache';
-  cacheLife('hours');
-  cacheTag(ANALYTICS_TAG, MUSIC_TAG);
-
-  const rows = await db
-    .select({
-      songKey: musicSongs.songKey,
-      displayName: musicSongs.displayName,
-      videoCount: musicSongs.videoCount,
-      talentCount: musicSongs.talentCount,
-      totalViews: musicSongs.totalViews,
-      originalCount: musicSongs.originalCount,
-      coverCount: musicSongs.coverCount,
-      videos: musicSongs.videos,
-      computedAt: musicSongs.computedAt,
-    })
-    .from(musicSongs)
-    .where(eq(musicSongs.songKey, songKey))
-    .limit(1);
-  return toMusicSong(rows[0]);
 }
 
 /**
