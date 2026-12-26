@@ -22,6 +22,8 @@ import { cn } from '@/utils/cn';
  */
 export type IconName =
   | 'search' // submit a search
+  | 'list' // the list view
+  | 'calendar' // the calendar view
   | 'trophy' // view milestone / most-viewed
   | 'cake' // anniversary
   | 'music-note' // thumbnail placeholder
@@ -72,6 +74,8 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M15.5 15.5L20 20" />
     </>
   ),
+  list: <path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
+  calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
   'arrow-right': (
     <>
       <path d="M5 12h13" />

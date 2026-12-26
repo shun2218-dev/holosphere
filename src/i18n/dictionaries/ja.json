@@ -744,6 +744,16 @@
       "withCount": "{label} {count}",
       "selectedHint": "選択中"
     },
+    "views": {
+      "aria": "表示の切り替え",
+      "list": "一覧",
+      "calendar": "カレンダー"
+    },
+    "calendar": {
+      "yearLink": "{year}年のカレンダー",
+      "nonePlanned": "予定なし",
+      "none": "公演なし"
+    },
     "upcoming": "これから",
     "yearCountOne": "1件",
     "yearCountOther": "{count}件",

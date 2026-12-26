@@ -79,6 +79,16 @@ export const Square: Story = {
   },
 };
 
+/** The smaller square of the calendar on `/lives`: 48px on phones, 40px from `sm`. */
+export const SquareSmall: Story = {
+  args: { size: 'squareSm' },
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId('talent-avatar').getBoundingClientRect();
+    await expect(box.width).toBe(window.matchMedia('(min-width: 640px)').matches ? 40 : 48);
+    await expect(box.height).toBe(box.width);
+  },
+};
+
 /** 3:4 and as wide as its column: the wall of a fes. on `/lives`. */
 export const Wall: Story = {
   args: { size: 'wall' },

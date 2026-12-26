@@ -101,6 +101,65 @@ it('ignores a talent it does not have, and reads a search sent before hydration'
   expect(await htmlFor({ q: 'わため' })).toContain('data-testid="live-performer-watame"');
 });
 
+it('shows the year of the next live as a calendar, and only its lives', async () => {
+  const html = await htmlFor({ view: 'calendar' });
+  expect(slugsIn(html)).toEqual([
+    'music-stage-2027',
+    'project-allegro',
+    'hyakka-ryoran-ayafubumi',
+    'promesse-de-neige',
+    '8th-fes',
+    'mr-jukebox-episode-wan',
+    'sora-10th-anniversary-party',
+  ]);
+  expect(html).toContain('"numberOfItems":7');
+  expect(html).toContain('href="/ja/lives?view=calendar&amp;year=2026"');
+  expect(html).not.toContain('data-testid="live-calendar-next"');
+  // Only MUSIC STAGE and the fes. are in the site's colour. A solo live with three guests isn't.
+  expect(html.match(/background:var\(--hs-accent\)[^>]*>\d+</g)).toHaveLength(5);
+});
+
+it('puts a tour on the days of its shows, in each month it has one', async () => {
+  const html = await htmlFor({ view: 'calendar', year: '2025', kind: 'tour' });
+  expect(slugsIn(html).filter((slug) => slug === 'world-tour-25')).toHaveLength(3);
+  expect(html).toContain('12, 27');
+  expect(html).toContain('2025年7月12日、2025年7月27日');
+  // Two tours, though one is in three months of it.
+  expect(html).toContain('"numberOfItems":2');
+});
+
+it('splits a day two artists share, and says which months are over', async () => {
+  // 7 November 2026: ときのそら, and 星街すいせい in Nagoya. No other day in 2026 is shared.
+  const html = await htmlFor({ view: 'calendar', year: '2026' });
+  expect(html.match(/background:linear-gradient[^>]*>\d+</g)).toEqual([
+    expect.stringMatching(/>7<$/),
+  ]);
+  // One fes. in March: ten months are over, and December, the month it is, isn't.
+  const fes = await htmlFor({ view: 'calendar', year: '2026', kind: 'fes' });
+  expect(fes.match(/公演なし/g)).toHaveLength(10);
+  expect(fes.match(/予定なし/g)).toHaveLength(1);
+});
+
+it('shows a guest of one city only on the day they were there', async () => {
+  const html = await htmlFor({
+    view: 'calendar',
+    talent: 'ouro-kronii',
+    kind: 'tour',
+    year: '2025',
+  });
+  expect(slugsIn(html).filter((slug) => slug === 'world-tour-25')).toHaveLength(1);
+});
+
+it('keeps the calendar when the filters change it, or leave nothing', async () => {
+  const html = await htmlFor({ view: 'calendar', year: '2024', talent: 'watame' });
+  expect(html).toContain(
+    'href="/ja/lives?kind=fes&amp;talent=watame&amp;view=calendar&amp;year=2024"',
+  );
+  const empty = await htmlFor({ view: 'calendar', talent: 'himemori-luna', kind: 'solo' });
+  expect(empty).toContain('data-testid="lives-empty"');
+  expect(empty).toContain('href="/ja/lives?view=calendar"');
+});
+
 it('has one canonical for every filter', async () => {
   const metadata = await generateMetadata({
     params: Promise.resolve({ lang: 'en' }),

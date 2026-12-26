@@ -25,6 +25,28 @@ test.describe('Lives', () => {
     await expect(page.getByTestId('live-performer-selected')).toBeVisible();
   });
 
+  test('switches to the calendar, where the years and filters stay in the address', async ({
+    page,
+  }) => {
+    await page.goto('/ja/lives');
+    await page.getByTestId('live-view-calendar').click();
+    await expect(page).toHaveURL(/\/ja\/lives\?view=calendar$/);
+    await expect(page.getByTestId('live-calendar')).toBeVisible();
+
+    await page.goto('/ja/lives?view=calendar&year=2025');
+    await page.getByTestId('live-calendar-previous').click();
+    await expect(page).toHaveURL(/view=calendar&year=2024$/);
+    await expect(page.getByRole('heading', { level: 2 })).toContainText('2024');
+    await page.getByTestId('live-kind-fes').click();
+    await expect(page).toHaveURL(/kind=fes&view=calendar&year=2024$/);
+
+    await page.getByTestId('live-view-list').click();
+    await expect(page).toHaveURL(/\/ja\/lives\?kind=fes$/);
+    await page.goBack();
+    await page.getByTestId('live-5th-fes').getByRole('link').click();
+    await expect(page).toHaveURL(/\/ja\/lives\/5th-fes$/);
+  });
+
   test('reads a search sent before the page can handle it', async ({ page }) => {
     // Without the site's scripts, Enter sends the form itself.
     await page.route('**/_next/static/**/*.js*', (route) => route.abort());
@@ -123,6 +145,15 @@ test.describe('Lives', () => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/${locale}/lives`);
         await expect(page.getByTestId('live-timeline')).toBeVisible();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        ).toBeLessThanOrEqual(0);
+      });
+
+      test(`the calendar fits at ${width}px in ${locale}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/${locale}/lives?view=calendar&year=2025`);
+        await expect(page.getByTestId('live-calendar')).toBeVisible();
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
         ).toBeLessThanOrEqual(0);

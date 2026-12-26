@@ -13,6 +13,8 @@ const SIZES = {
   fill: 'size-full rounded-full',
   /** A 64px square, for a row of someone's lives. */
   square: 'size-16',
+  /** A small square, for a live in the calendar: 48px on phones, 40px from `sm`. */
+  squareSm: 'size-12 sm:size-10',
   /** A 48 × 64 picture, for a row on a phone. */
   row: 'w-12 aspect-[3/4] rounded',
   /** A 3:4 picture as wide as its column, for a tile. */
