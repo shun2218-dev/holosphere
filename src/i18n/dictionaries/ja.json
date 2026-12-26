@@ -793,6 +793,7 @@
         "knownOne": "が歌ったと確認できた曲 [1]曲",
         "knownOther": "が歌ったと確認できた曲 [{count}]曲",
         "ofAll": "（うち全員の曲 {count}曲）",
+        "ofAllButGuests": "（うちゲストを除く全員の曲 {count}曲）",
         "clear": "選択を外す",
         "none": "この人が歌ったと確認できた曲はありません。",
         "encore": "アンコール",

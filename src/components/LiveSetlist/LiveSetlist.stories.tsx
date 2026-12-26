@@ -100,6 +100,16 @@ export const WithGuests: Story = {
   },
 };
 
+/** The summary leaves the guests out of a song by everyone, like the rows. */
+export const ChosenWithGuests: Story = {
+  args: { hasGuests: true, chosen: { person: suisei, clearHref: '/ja/lives/fes' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-setlist-chosen')).toHaveTextContent(
+      'うちゲストを除く全員の曲 2曲',
+    );
+  },
+};
+
 /** One person's songs keep the numbers they had. */
 export const Chosen: Story = {
   args: {

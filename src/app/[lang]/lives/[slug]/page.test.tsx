@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { LIVES } from '@/data/lives';
@@ -9,8 +9,12 @@ import LivePage, { generateMetadata, generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+const getTalents = vi.hoisted(() => vi.fn());
+beforeEach(() => {
+  getTalents.mockResolvedValue(TALENTS);
+});
 vi.mock('@/db/queries', () => ({
-  getTalents: async () => TALENTS,
+  getTalents,
   getMusicCatalog: async () => ({
     videos: [
       {
@@ -70,6 +74,15 @@ it('does not count what it cannot confirm, or say a guest was in a song by every
   const withGuest = await htmlFor('connect-the-world', {}, 'en');
   expect(withGuest).toContain('All performers except guests');
   expect(withGuest).not.toContain('>Everyone<');
+});
+
+it('does not narrow to someone the database does not have', async () => {
+  getTalents.mockResolvedValue(TALENTS.filter(({ id }) => id !== 'mori-calliope'));
+  const html = await htmlFor('connect-the-world', { talent: 'mori-calliope' });
+  expect(html).not.toContain('data-testid="live-setlist-chosen"');
+  expect(html).toContain('PSYCHO');
+  expect(html).toContain('森カリオペ');
+  expect(html).not.toContain('/talents/mori-calliope');
 });
 
 it('has its own title, date and canonical', async () => {

@@ -30,7 +30,7 @@ const meta = {
     startDate: '2026-12-16',
     venue: 'Kanadevia Hall',
     artist: person('takane-lui', '鷹嶺ルイ'),
-    guests: [{ id: null, name: 'すりぃ' }, person('towa', '常闇トワ')],
+    guests: [{ id: null, name: 'すりぃ' }],
     siteUrl: 'https://rebellion.hololivepro.com/',
     labels: ja.lives.detail.header,
   },
@@ -49,7 +49,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A solo live: the artist's picture, and guests from inside and outside the roster. */
+/** A solo live: the artist's picture, and a guest from outside the roster, without a link. */
 export const Solo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -77,12 +77,33 @@ export const Fes: Story = {
     venue: 'Makuhari Messe',
     artist: undefined,
     guests: [],
+    siteUrl: 'https://hololivesuperexpo2025.hololivepro.com',
     labels: en.lives.detail.header,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('talent-avatar')).toBeNull();
     await expect(canvas.queryByText('Guests')).toBeNull();
+  },
+};
+
+/** Guests in the roster link to their pages. */
+export const RosterGuests: Story = {
+  args: {
+    title: 'hololive English 1st Concert -Connect the World-',
+    date: '2023年7月2日',
+    startDate: '2023-07-02',
+    venue: 'YouTube Theater（ロサンゼルス）',
+    artist: undefined,
+    guests: [person('sora', 'ときのそら'), person('hoshimachi-suisei', '星街すいせい')],
+    siteUrl: 'https://connecttheworld.hololivepro.com/jp/',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: '星街すいせい' })).toHaveAttribute(
+      'href',
+      '/ja/talents/hoshimachi-suisei',
+    );
   },
 };
 

@@ -153,8 +153,14 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
   ]);
   const isSolo = live.kind === 'solo';
   const parsed = parseSetlistChoice(sp, live, setlist);
+  // Someone the database doesn't have can't be shown as chosen, so they don't narrow it.
+  const asked = parsed.talentId === null ? null : personOf(parsed.talentId);
+  const chosen = asked !== null && asked.id !== null ? asked : null;
   // A solo live has nobody to choose, and without a setlist there is nothing to narrow.
-  const choice = isSolo || !setlist ? { ...parsed, talentId: null } : parsed;
+  const choice = {
+    ...parsed,
+    talentId: isSolo || !setlist || !chosen ? null : chosen.id,
+  };
   const { talentId, showIndex } = choice;
 
   const toCast = (performer: LivePerformer): CastMember => {
@@ -210,7 +216,6 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
     };
   }
 
-  const chosen = talentId === null ? null : personOf(talentId);
   return (
     <>
       {isSolo ? null : (
@@ -225,7 +230,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
       <LiveSetlist
         setlist={shown}
         chosen={
-          chosen && chosen.id !== null
+          chosen && talentId !== null
             ? {
                 person: chosen,
                 clearHref: livePath(locale, live.slug, { showIndex, talentId: null }),

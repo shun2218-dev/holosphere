@@ -64,7 +64,9 @@ export function LiveSetlist({ setlist, chosen, isSolo, hasGuests, labels }: Live
         </p>
       ) : (
         <>
-          {chosen ? <Chosen chosen={chosen} setlist={setlist} labels={labels} /> : null}
+          {chosen ? (
+            <Chosen chosen={chosen} setlist={setlist} hasGuests={hasGuests} labels={labels} />
+          ) : null}
           {setlist.tabs.length > 0 ? (
             <nav
               aria-label={labels.showsAria}
@@ -132,10 +134,12 @@ export function LiveSetlist({ setlist, chosen, isSolo, hasGuests, labels }: Live
 function Chosen({
   chosen: { person, clearHref },
   setlist,
+  hasGuests,
   labels,
 }: {
   chosen: NonNullable<LiveSetlistProps['chosen']>;
   setlist: NonNullable<LiveSetlistProps['setlist']>;
+  hasGuests: boolean;
   labels: LiveSetlistProps['labels'];
 }) {
   // The number is set large: `[…]` marks it in the dictionary.
@@ -163,7 +167,9 @@ function Chosen({
         {after}
         {setlist.allCount > 0 ? (
           <span className="text-muted text-sm max-md:block">
-            {fillTemplate(labels.ofAll, { count: setlist.allCount })}
+            {fillTemplate(hasGuests ? labels.ofAllButGuests : labels.ofAll, {
+              count: setlist.allCount,
+            })}
           </span>
         ) : null}
       </p>

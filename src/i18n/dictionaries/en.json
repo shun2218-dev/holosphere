@@ -793,6 +793,7 @@
         "knownOne": ": [1] song confirmed",
         "knownOther": ": [{count}] songs confirmed",
         "ofAll": " ({count} with everyone)",
+        "ofAllButGuests": " ({count} with everyone except guests)",
         "clear": "Clear",
         "none": "No songs are confirmed as theirs.",
         "encore": "Encore",
