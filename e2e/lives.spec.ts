@@ -42,11 +42,11 @@ test.describe('Lives', () => {
   });
 
   test('takes an edited search out of the address', async ({ page }) => {
-    await page.goto('/en/lives?kind=solo&q=watame');
+    await page.goto('/en/lives?kind=solo&q=watame#lives-2024');
     await expect(page.getByTestId('live-performer-watame')).toBeVisible();
     await expect(async () => {
       await page.getByTestId('live-performer-input').fill('miko');
-      await expect(page).toHaveURL(/\/en\/lives\?kind=solo$/, { timeout: 1000 });
+      await expect(page).toHaveURL(/\/en\/lives\?kind=solo#lives-2024$/, { timeout: 1000 });
     }).toPass();
     await expect(page.getByTestId('live-performer-miko')).toBeVisible();
     await expect(page.getByTestId('live-performer-watame')).toBeHidden();

@@ -64,8 +64,10 @@ export function LivePerformerFilter({
 
   const edit = (next: string) => {
     setQuery(next);
-    if (new URLSearchParams(window.location.search).has('q')) {
-      window.history.replaceState(null, '', hrefOf(null));
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('q')) {
+      url.searchParams.delete('q');
+      window.history.replaceState(null, '', url);
     }
   };
 
