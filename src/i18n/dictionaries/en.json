@@ -35,6 +35,7 @@
     "language": "Language",
     "menu": "Menu",
     "talents": "Talents",
+    "lives": "Lives",
     "tags": "Tags"
   },
   "home": {
@@ -718,6 +719,43 @@
     "countLineOne": "1 song",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
     "backToMusic": "Back to Music"
+  },
+  "lives": {
+    "title": "Lives",
+    "intro": "A record of solo lives, fes. and group lives.",
+    "metaDescription": "A record of hololive solo lives, fes., group lives and tours: dates, venues and performers, searchable by performer.",
+    "filter": {
+      "label": "Filter by performer",
+      "submit": "Search",
+      "matchesAria": "Matching performers",
+      "noMatch": "No performer by that name.",
+      "matchCountOne": "1 performer found",
+      "matchCountOther": "{count} performers found",
+      "selected": "Lives with {name}",
+      "clear": "Remove"
+    },
+    "kinds": {
+      "aria": "Kind of live",
+      "all": "All",
+      "solo": "Solo",
+      "group": "Group",
+      "fes": "fes.",
+      "tour": "Tour",
+      "withCount": "{label} {count}",
+      "selectedHint": "Selected"
+    },
+    "yearCountOne": "1 live",
+    "yearCountOther": "{count} lives",
+    "performersOne": "1 performer",
+    "performersOther": "{count} performers",
+    "moreOne": "+1 more",
+    "moreOther": "+{count} more",
+    "cast": "With {names}",
+    "stages": "{count} shows",
+    "venueUnknown": "Venue not confirmed",
+    "nameJoin": ", ",
+    "empty": "No lives match.",
+    "clearAll": "Clear filters"
   },
   "tags": {
     "title": "Tags",

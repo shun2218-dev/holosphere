@@ -1,0 +1,166 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { TALENT_PICTURES } from '@/data/talent-pictures';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+
+import { type LivePerson, type LiveRowItem, LiveTimeline } from './LiveTimeline';
+
+const everyone: LivePerson[] = TALENT_PICTURES.slice(0, 14).map((picture, index) => ({
+  id: picture.talentId,
+  name: `出演者${index + 1}`,
+  color: '#50E5F9',
+  picture,
+  href: `/ja/talents/${picture.talentId}`,
+}));
+
+function live(over: Partial<LiveRowItem> & Pick<LiveRowItem, 'slug' | 'title'>): LiveRowItem {
+  const people = over.people ?? everyone.slice(0, 1);
+  return {
+    href: `/ja/lives/${over.slug}`,
+    isFes: false,
+    date: '01.31',
+    startDate: '2024-01-31',
+    venue: '東京ガーデンシアター',
+    people,
+    headCount: people.length,
+    ...over,
+  };
+}
+
+const meta = {
+  title: 'Lives/LiveTimeline',
+  component: LiveTimeline,
+  args: {
+    labels: ja.lives,
+    years: [
+      {
+        year: '2024',
+        lives: [
+          live({
+            slug: 'fes',
+            title: 'hololive 5th fes. Capture the Moment',
+            isFes: true,
+            date: '03.16–17',
+            startDate: '2024-03-16',
+            venue: '幕張メッセ',
+            stageCount: 4,
+            people: everyone,
+            headCount: 52,
+          }),
+          live({ slug: 'solo', title: '角巻わため 2nd Live「わためぇ Night Fever!!」' }),
+          live({ slug: 'group', title: 'hololive Xmas AR LIVE', people: everyone.slice(0, 7) }),
+        ],
+      },
+      { year: '2023', lives: [live({ slug: 'old', title: 'Break your ×××' })] },
+    ],
+  },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-[1280px] px-5 md:px-10">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof LiveTimeline>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A fes., a solo live and a group live, under their years. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2, name: '2024 3件' })).toBeVisible();
+    const solo = within(canvas.getByTestId('live-solo'));
+    await expect(solo.getByRole('link')).toHaveAttribute('href', '/ja/lives/solo');
+    await expect(solo.getAllByTestId('talent-avatar')).toHaveLength(1);
+    // Four faces, and how many more.
+    const group = within(canvas.getByTestId('live-group'));
+    await expect(group.getAllByTestId('talent-avatar')).toHaveLength(4);
+    await expect(group.getByText('ほか3人')).toBeVisible();
+    const fes = within(canvas.getByTestId('live-fes'));
+    await expect(fes.getByText('52人が出演')).toBeVisible();
+    await expect(fes.getByText(/4公演/)).toBeVisible();
+  },
+};
+
+/** On a phone a fes. shows six faces, and nothing is wider than the screen. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const fes = within(within(canvasElement).getByTestId('live-fes'));
+    const visible = fes
+      .getAllByTestId('talent-avatar')
+      .filter((face) => face.getBoundingClientRect().width > 0);
+    await expect(visible).toHaveLength(6);
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The names aren't confirmed, nor the venue: only the number of people, and no faces. */
+export const NamesUnconfirmed: Story = {
+  args: {
+    years: [
+      {
+        year: '2020',
+        lives: [
+          live({
+            slug: 'second-fes',
+            title: 'hololive 2nd fes. Beyond the Stage',
+            isFes: true,
+            venue: null,
+            people: [],
+            headCount: 28,
+          }),
+        ],
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('28人が出演')).toBeVisible();
+    await expect(canvas.getByText('会場は未確認')).toBeVisible();
+    await expect(canvas.queryAllByTestId('talent-avatar')).toHaveLength(0);
+  },
+};
+
+/** A guest from outside the roster counts, without a face. A talent without a picture has a colour. */
+export const OutsideGuestAndNoPicture: Story = {
+  args: {
+    labels: en.lives,
+    years: [
+      {
+        year: '2022',
+        lives: [
+          live({
+            slug: 'guest',
+            title:
+              'A very long title for a live that goes on and on, with “quotes” and averyveryverylongwordwithoutanyspaces',
+            date: '07.12–2026.02.27',
+            people: [
+              { ...everyone[0], picture: undefined } as LivePerson,
+              { id: null, name: 'TeddyLoid' },
+            ],
+          }),
+        ],
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByTestId('talent-avatar')).toHaveLength(1);
+    await expect(canvas.getByText('+1 more')).toBeVisible();
+    await expect(canvas.getByText(/TeddyLoid/)).toBeInTheDocument();
+  },
+};
+
+/** Nothing to list. The page says so itself. */
+export const Empty: Story = {
+  args: { years: [] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-timeline')).toBeEmptyDOMElement();
+  },
+};

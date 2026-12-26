@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import { NavLinks } from './NavLinks';
 
-const labels = { talents: 'Talents', music: 'Music', tags: 'Tags' };
+const labels = { talents: 'Talents', music: 'Music', lives: 'Lives', tags: 'Tags' };
 
 describe('NavLinks', () => {
-  it('renders one link per object collection, in Music → Talents → Tags order', () => {
+  it('renders one link per object collection, in Music → Talents → Lives → Tags order', () => {
     render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
     const links = screen.getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Music', 'Talents', 'Tags']);
+    expect(links.map((link) => link.textContent)).toEqual(['Music', 'Talents', 'Lives', 'Tags']);
   });
 
   it('marks nothing active on the home hub — no nav link points at it', () => {
