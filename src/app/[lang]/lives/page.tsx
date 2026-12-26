@@ -21,10 +21,12 @@ import {
   headCount,
   type Live,
   type LivePerformer,
+  splitByPhase,
 } from '@/domain/live/live';
 import { shortLiveDate } from '@/domain/live/live-date';
 import { livePath, livesPath, parseLiveFilter } from '@/domain/live/live-url';
 import { first, type RawSearchParams } from '@/domain/search-params';
+import { japanToday } from '@/domain/talent/next-celebration';
 import { compareByDebut } from '@/domain/talent/talent-directory';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -58,8 +60,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * `/lives` — past solo lives, fes., group lives and tours (#503), the collection view
- * of the Live object (`docs/OOUI_MODEL.md` §3.6).
+ * `/lives` — solo lives, fes., group lives and tours (#503), the collection view of the
+ * Live object (`docs/OOUI_MODEL.md` §3.6): the ones still to come, then the past.
  *
  * The lives come from a list kept by hand (`src/data/lives.ts`). Only the talents'
  * names and colours are read from the database.
@@ -124,7 +126,10 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
   // Someone the database doesn't have can't be shown as chosen, so they don't filter.
   const filter = { ...asked, talentId: selected?.id ?? null };
   const withPerformer = filterLives(LIVES, { ...filter, kind: null });
-  const years = groupByYear(filterLives(LIVES, filter));
+  // `searchParams` was read above, so this runs for each request, not at build time.
+  const { upcoming, past } = splitByPhase(filterLives(LIVES, filter), japanToday(new Date()));
+  const years = groupByYear(past);
+  const shown = [...upcoming, ...years.flatMap(({ lives }) => lives)];
 
   const toRow = (live: Live): LiveRowItem => ({
     slug: live.slug,
@@ -139,21 +144,22 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
     headCount: headCount(live),
   });
 
-  // Behind the page: the chosen performer, or someone in the newest live.
-  const behind = [filter.talentId, ...(years[0]?.lives.flatMap(everyoneIn) ?? [])]
+  // Behind the page: the chosen performer, or someone in the first live.
+  const behind = [filter.talentId, ...shown.slice(0, 1).flatMap(everyoneIn)]
     .map((id) => (typeof id === 'string' ? PICTURES.get(id) : undefined))
     .find((picture) => picture !== undefined);
 
   return (
     <>
-      {years.length > 0 ? (
+      {shown.length > 0 ? (
         <JsonLd
           // The lives that are shown, not the whole list.
           data={buildItemListJsonLd(getSiteUrl(), {
             name: t.title,
-            items: years.flatMap(({ lives }) =>
-              lives.map((live) => ({ name: live.title, path: livePath(locale, live.slug) })),
-            ),
+            items: shown.map((live) => ({
+              name: live.title,
+              path: livePath(locale, live.slug),
+            })),
           })}
         />
       ) : null}
@@ -175,6 +181,7 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
         labels={t.kinds}
       />
       <LiveTimeline
+        upcoming={upcoming.map(toRow)}
         years={years.map(({ year, lives }) => ({ year, lives: lives.map(toRow) }))}
         clearHref={livesPath(locale)}
         labels={t}

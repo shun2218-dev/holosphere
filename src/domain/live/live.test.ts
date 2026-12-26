@@ -7,6 +7,8 @@ import {
   headCount,
   type Live,
   type LiveSetlist,
+  livePhase,
+  splitByPhase,
   viewSetlist,
 } from './live';
 
@@ -46,6 +48,20 @@ describe('filterLives', () => {
     expect(slugs('fes', 'towa')).toEqual(['fes']);
     expect(slugs('solo', 'towa')).toEqual([]);
   });
+});
+
+it('is on from the first day to the last, and past the day after', () => {
+  const days = { startDate: '2027-02-13', endDate: '2027-02-14' };
+  expect(
+    ['2027-02-12', '2027-02-13', '2027-02-14', '2027-02-15'].map((day) => livePhase(days, day)),
+  ).toEqual(['before', 'on', 'on', 'past']);
+});
+
+it('puts the lives that are not over soonest first, and leaves the input alone', () => {
+  const { upcoming, past } = splitByPhase([fes, second, first], '2024-01-31');
+  expect(upcoming.map(({ slug }) => slug)).toEqual(['second', 'fes']);
+  expect(past).toEqual([first]);
+  expect(splitByPhase([], '2024-01-31')).toEqual({ upcoming: [], past: [] });
 });
 
 describe('groupByYear', () => {

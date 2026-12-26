@@ -722,8 +722,8 @@
   },
   "lives": {
     "title": "Lives",
-    "intro": "A record of solo lives, fes. and group lives.",
-    "metaDescription": "A record of hololive solo lives, fes., group lives and tours: dates, venues and performers, searchable by performer.",
+    "intro": "Solo lives, fes. and group lives: what’s coming and what’s past.",
+    "metaDescription": "hololive solo lives, fes., group lives and tours, past and upcoming: dates, venues and performers, searchable by performer.",
     "filter": {
       "label": "Filter by performer",
       "submit": "Search",
@@ -736,14 +736,15 @@
     },
     "kinds": {
       "aria": "Kind of live",
-      "all": "All",
-      "solo": "Solo",
-      "group": "Group",
-      "fes": "fes.",
-      "tour": "Tour",
+      "all": "ALL",
+      "solo": "SOLO",
+      "group": "GROUP",
+      "fes": "FES.",
+      "tour": "TOUR",
       "withCount": "{label} {count}",
       "selectedHint": "Selected"
     },
+    "upcoming": "Upcoming",
     "yearCountOne": "1 live",
     "yearCountOther": "{count} lives",
     "performersOne": "1 performer",
@@ -759,7 +760,7 @@
     "detail": {
       "back": "Lives",
       "notFound": "Live not found",
-      "description": "The performers and setlist of {title} ({date}).",
+      "description": "The venue, performers and setlist of {title} ({date}).",
       "header": {
         "date": "Date",
         "venue": "Venue",
@@ -784,9 +785,11 @@
       "setlist": {
         "heading": "Setlist",
         "unknown": "The setlist isn’t confirmed.",
+        "before": "This live hasn’t happened yet. The setlist will be added afterwards.",
+        "on": "The setlist will be added after the live.",
         "partial": "Only the songs we know of, in the order the official report mentions them.",
         "showsAria": "Shows",
-        "allShows": "All",
+        "allShows": "ALL",
         "selectedHint": "Selected",
         "sangOne": " sang [1] song",
         "sangOther": " sang [{count}] songs",
@@ -807,8 +810,9 @@
       },
       "sources": {
         "label": "Sources:",
-        "official": "Official report",
+        "official": "Official page",
         "cast": "Official cast list",
+        "post": "The artist’s post on X",
         "press": "Press ({host})",
         "reviewed": "Checked {date}"
       }

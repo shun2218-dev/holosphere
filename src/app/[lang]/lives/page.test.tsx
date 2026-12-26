@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { LIVES } from '@/data/lives';
@@ -14,6 +14,10 @@ vi.mock('@/db/queries', () => ({ getTalents }));
 
 beforeEach(() => {
   getTalents.mockResolvedValue(TALENTS);
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T03:00:00Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -33,10 +37,32 @@ const slugsIn = (html: string) =>
     .map(([, slug]) => slug)
     .filter((slug) => LIVES.some((live) => live.slug === slug));
 
-it('lists every live, newest first', async () => {
+it('lists what is still to come, soonest first, then the past, newest first', async () => {
   const slugs = slugsIn(await htmlFor());
   expect(slugs).toHaveLength(LIVES.length);
+  expect(slugs.slice(0, 8)).toEqual([
+    'music-stage-2027',
+    'project-allegro',
+    'hyakka-ryoran-ayafubumi',
+    'promesse-de-neige',
+    '8th-fes',
+    'mr-jukebox-episode-wan',
+    'sora-10th-anniversary-party',
+    'dream-spark',
+  ]);
   expect(slugs.at(-1)).toBe('the-shitest-start');
+});
+
+it('moves a live to the past the day after its last day, in Japan', async () => {
+  const firstAt = async (now: string) => {
+    vi.setSystemTime(new Date(now));
+    return slugsIn(await htmlFor())[0];
+  };
+  // 23:59 on the last day of MUSIC STAGE, then midnight.
+  expect(await firstAt('2027-01-10T14:59:00Z')).toBe('music-stage-2027');
+  expect(await firstAt('2027-01-10T15:00:00Z')).toBe('project-allegro');
+  vi.setSystemTime(new Date('2100-01-01T00:00:00Z'));
+  expect(await htmlFor()).not.toContain('id="lives-upcoming"');
 });
 
 it('shows one person’s solo lives, with their name in the field', async () => {

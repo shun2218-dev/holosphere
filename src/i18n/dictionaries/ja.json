@@ -722,8 +722,8 @@
   },
   "lives": {
     "title": "ライブ",
-    "intro": "ソロライブ、fes.、グループの公演の記録。",
-    "metaDescription": "ホロライブのソロライブ、fes.、グループの公演、ツアーの記録。日付、会場、出演者をまとめ、出演者名で探せます。",
+    "intro": "ソロライブ、fes.、グループの公演。これからの予定と過去の記録。",
+    "metaDescription": "ホロライブのソロライブ、fes.、グループの公演、ツアーの予定と記録。日付、会場、出演者をまとめ、出演者名で探せます。",
     "filter": {
       "label": "出演者名で絞り込む",
       "submit": "探す",
@@ -736,14 +736,15 @@
     },
     "kinds": {
       "aria": "公演の種類",
-      "all": "すべて",
-      "solo": "ソロ",
-      "group": "グループ",
-      "fes": "fes.",
-      "tour": "ツアー",
+      "all": "ALL",
+      "solo": "SOLO",
+      "group": "GROUP",
+      "fes": "FES.",
+      "tour": "TOUR",
       "withCount": "{label} {count}",
       "selectedHint": "選択中"
     },
+    "upcoming": "これから",
     "yearCountOne": "1件",
     "yearCountOther": "{count}件",
     "performersOne": "1人が出演",
@@ -759,7 +760,7 @@
     "detail": {
       "back": "ライブ",
       "notFound": "ライブが見つかりません",
-      "description": "{title}（{date}）の出演者とセットリスト。",
+      "description": "{title}（{date}）の会場、出演者、セットリスト。",
       "header": {
         "date": "日付",
         "venue": "会場",
@@ -784,9 +785,11 @@
       "setlist": {
         "heading": "セットリスト",
         "unknown": "セットリストは未確認です。",
+        "before": "開催前です。公演のあとに載せます。",
+        "on": "公演のあとに載せます。",
         "partial": "分かっている曲だけを載せています。公式レポートに出てきた順です。",
         "showsAria": "公演",
-        "allShows": "すべて",
+        "allShows": "ALL",
         "selectedHint": "選択中",
         "sangOne": "が歌った曲 [1]曲",
         "sangOther": "が歌った曲 [{count}]曲",
@@ -807,8 +810,9 @@
       },
       "sources": {
         "label": "出典:",
-        "official": "公式レポート",
+        "official": "公式ページ",
         "cast": "公式の出演者一覧",
+        "post": "本人のXの投稿",
         "press": "報道記事（{host}）",
         "reviewed": "{date}に確認"
       }

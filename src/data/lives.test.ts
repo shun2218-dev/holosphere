@@ -33,14 +33,19 @@ describe('LIVES', () => {
     expect(slugs.filter((slug) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug))).toEqual([]);
   });
 
+  it('is newest first', () => {
+    const days = LIVES.map(({ startDate }) => startDate);
+    expect(days).toEqual(days.toSorted().toReversed());
+  });
+
   it.each(LIVES.map((live) => [live.slug, live] as const))('%s is complete', (_, live) => {
     expect(live.title.trim()).not.toBe('');
     expect([live.startDate, live.endDate, live.reviewedOn].filter((day) => !isDate(day))).toEqual(
       [],
     );
     expect(live.startDate <= live.endDate).toBe(true);
-    // Past lives only: nothing is listed before it's over.
-    expect(live.endDate <= live.reviewedOn).toBe(true);
+    // Nobody can know the songs of a live that wasn't over when it was checked.
+    if (live.endDate > live.reviewedOn) expect(LIVE_SETLISTS[live.slug]).toBeUndefined();
 
     expect(problems(everyoneIn(live))).toEqual([]);
     // Nobody is on stage before their debut.

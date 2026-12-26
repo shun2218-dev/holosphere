@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-/** Journeys for the past lives (#503, #504). The lives come from a file, not the database. */
+/** Journeys for the lives (#503, #504, #511). The lives come from a file, not the database. */
 test.describe('Lives', () => {
   test('is reached from the nav, and narrows to a performer and a kind', async ({ page }) => {
     await page.goto('/ja/tags');
@@ -95,7 +95,14 @@ test.describe('Lives', () => {
     expect(first.x + first.width).toBeLessThanOrEqual(second.x);
   });
 
-  for (const slug of ['6th-fes', 'rebellion', 'serendipity', 'dream-spark', '2nd-fes']) {
+  for (const slug of [
+    '6th-fes',
+    'rebellion',
+    'serendipity',
+    'dream-spark',
+    '2nd-fes',
+    'promesse-de-neige',
+  ]) {
     for (const width of [320, 1280]) {
       test(`${slug} fits at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });

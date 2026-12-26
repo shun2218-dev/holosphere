@@ -73,7 +73,7 @@ An object is first-class when a visitor can meaningfully **name it, list it, and
 | **Video** | YouTube video id | One upload — a cover, an original song, or an archived stream. |
 | **Branch** | `BranchId` (`JP` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
 | **Tag** | tag string (game, category, or theme) | What a Video is about. Already the axis of three boards. |
-| **Live** | `slug` in `src/data/lives.ts` | A past solo live, group live, fes. or tour (#501). Kept by hand with its sources, not in the database. |
+| **Live** | `slug` in `src/data/lives.ts` | A solo live, group live, fes. or tour, past (#501) or announced (#511). Kept by hand with its sources, not in the database. |
 
 **Stream vs Video.** The DB has one table (`streams`) covering both archived live streams and
 uploads. They are the **same object** at the UI level: one YouTube video id, one page. The UI
@@ -203,7 +203,8 @@ where they belong: the collection view of the object they are actually about.
 | Collection | — | `/{lang}/lives` (`?kind=`, `?talent=`) | ✅ (#503) |
 | Single | — | `/{lang}/lives/{slug}` (`?talent=`, `?show=`) | ✅ (#504) |
 
-Newest first, under each year; there is no other order. What isn't confirmed is said to be
+The ones still to come are first, soonest first (#511). The past ones follow, newest first, under
+each year; there is no other order. A live is past the day after its last day, in Japan. What isn't confirmed is said to be
 unconfirmed: a live whose performers' names aren't known shows how many there were.
 On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
 sentence that names them links to their page. A song links to its page when it has one.

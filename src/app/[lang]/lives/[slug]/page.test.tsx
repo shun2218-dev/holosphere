@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { LIVES } from '@/data/lives';
@@ -12,6 +12,10 @@ vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 const getTalents = vi.hoisted(() => vi.fn());
 beforeEach(() => {
   getTalents.mockResolvedValue(TALENTS);
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T03:00:00Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 vi.mock('@/db/queries', () => ({
   getTalents,
@@ -56,6 +60,18 @@ it.each(['ja', 'en'])('renders every live in %s', async (lang) => {
     expect(html).toContain('data-testid="live-sources"');
     expect(html).not.toContain('undefined');
   }
+});
+
+it('says the setlist comes after a live that is not over', async () => {
+  const at = (now: string) => {
+    vi.setSystemTime(new Date(now));
+    return htmlFor('8th-fes');
+  };
+  expect(await at('2027-03-11T14:59:00Z')).toContain('開催前です。公演のあとに載せます。');
+  const during = await at('2027-03-11T15:00:00Z');
+  expect(during).toContain('公演のあとに載せます。');
+  expect(during).not.toContain('開催前です。');
+  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは未確認です。');
 });
 
 it('leaves only the songs someone sang, and links a song that has a page', async () => {

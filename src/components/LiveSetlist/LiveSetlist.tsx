@@ -5,6 +5,7 @@ import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
 import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
+import type { LivePhase } from '@/domain/live/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -27,6 +28,8 @@ export interface SetlistShow {
 }
 
 export interface LiveSetlistProps {
+  /** Before it's over there is no setlist to confirm, so it says when it comes. */
+  phase: LivePhase;
   /** Null when no source we trust has one. */
   setlist: {
     isPartial: boolean;
@@ -51,7 +54,14 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 const AVATARS = 5;
 
 /** The songs of a live, by show, or only the ones someone sang (#504). */
-export function LiveSetlist({ setlist, chosen, isSolo, hasGuests, labels }: LiveSetlistProps) {
+export function LiveSetlist({
+  phase,
+  setlist,
+  chosen,
+  isSolo,
+  hasGuests,
+  labels,
+}: LiveSetlistProps) {
   const everyone = hasGuests ? labels.everyoneButGuests : labels.everyone;
   return (
     <section aria-labelledby="live-setlist" className="mt-11 md:mt-16" data-testid="live-setlist">
@@ -60,7 +70,7 @@ export function LiveSetlist({ setlist, chosen, isSolo, hasGuests, labels }: Live
       </h2>
       {setlist === null ? (
         <p className="mt-3 text-muted" data-testid="live-setlist-unknown">
-          {labels.unknown}
+          {phase === 'past' ? labels.unknown : labels[phase]}
         </p>
       ) : (
         <>

@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('live-kind-all')).toHaveTextContent('すべて 67');
+    await expect(canvas.getByTestId('live-kind-all')).toHaveTextContent('ALL 67');
     await expect(canvas.getByTestId('live-kind-all')).toHaveAttribute('aria-current', 'true');
     await expect(canvas.getByTestId('live-kind-solo')).toHaveAttribute(
       'href',
@@ -63,6 +63,6 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('link')).toHaveLength(2);
-    await expect(canvas.getByTestId('live-kind-tour')).toHaveTextContent('ツアー 0');
+    await expect(canvas.getByTestId('live-kind-tour')).toHaveTextContent('TOUR 0');
   },
 };

@@ -4,6 +4,7 @@ import { expect, within } from 'storybook/test';
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { LiveSetlist, type SetlistSong } from './LiveSetlist';
@@ -30,6 +31,7 @@ const meta = {
   title: 'Lives/LiveSetlist',
   component: LiveSetlist,
   args: {
+    phase: 'past',
     setlist: {
       isPartial: false,
       shows: [
@@ -58,7 +60,7 @@ const meta = {
       allCount: 2,
       isCertain: false,
       tabs: [
-        { label: 'すべて', href: '/ja/lives/fes', active: true },
+        { label: 'ALL', href: '/ja/lives/fes', active: true },
         { label: 'STAGE1', href: '/ja/lives/fes?show=1', active: false },
         { label: 'STAGE2', href: '/ja/lives/fes?show=2', active: false },
       ],
@@ -220,5 +222,25 @@ export const Empty: Story = {
   args: { setlist: null },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toBeVisible();
+  },
+};
+
+/** Announced, but not held yet: nothing is unconfirmed, it just hasn't happened. */
+export const BeforeTheLive: Story = {
+  args: { setlist: null, phase: 'before' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
+      '開催前です。公演のあとに載せます。',
+    );
+  },
+};
+
+/** From its first day to its last, in English. */
+export const DuringTheLive: Story = {
+  args: { setlist: null, phase: 'on', labels: en.lives.detail.setlist },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
+      'The setlist will be added after the live.',
+    );
   },
 };
