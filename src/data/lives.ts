@@ -13,6 +13,8 @@ import type { Live } from '@/domain/live/live';
  * - The official lists don't have every live (#506). They leave out what another
  *   company runs (Midnight Grand Orchestra, Studio STELLAR's tour) and what a talent
  *   has only announced on X.
+ * - An announced live moves to the past by the date in Japan. One in the Americas would
+ *   move before its last show there, so settle that before adding one.
  * - After an announced live is over, check its guests and add its setlist.
  */
 export const LIVES: readonly Live[] = [
@@ -861,7 +863,7 @@ export const LIVES: readonly Live[] = [
     reviewedOn: '2026-12-27',
   },
   {
-    slug: 'koe-entropy',
+    slug: 'kowairo-entropy',
     title: 'AZKi Major Debut LiVE「声音エントロピー」',
     kind: 'solo',
     startDate: '2024-08-03',
@@ -869,7 +871,7 @@ export const LIVES: readonly Live[] = [
     venue: { ja: 'KT Zepp Yokohama', en: 'KT Zepp Yokohama' },
     performers: ['azki'],
     guests: [],
-    siteUrl: null,
+    siteUrl: 'https://www.jvcmusic.co.jp/AZKi/kowairoentropy-2024/',
     sources: [{ kind: 'press', url: 'https://realsound.jp/2024/08/post-1758929.html' }],
     reviewedOn: '2026-12-27',
   },
