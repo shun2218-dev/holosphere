@@ -90,7 +90,7 @@ export const DEFAULT_LABELS: VideoCardLabels = {
 };
 
 /**
- * Locale-formatted upload date — shared with the lineage cards (issue #156). The
+ * Locale-formatted upload date — shared with the song, tag and talent pages. The
  * date in Japan, like the rest of the site, whatever the server's zone (#309).
  */
 export function formatMusicDate(iso: string, locale: Locale): string {

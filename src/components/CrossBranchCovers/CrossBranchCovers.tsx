@@ -83,7 +83,7 @@ export function CrossBranchCovers({
             </span>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {group.talents.map((talent) => (
-                <TalentChip key={talent.id} talent={talent} size="sm" />
+                <TalentChip key={talent.id} talent={talent} />
               ))}
             </span>
           </li>

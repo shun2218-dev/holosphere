@@ -44,14 +44,6 @@ export const NotLinked: Story = {
   },
 };
 
-/** The prose size, used where the talent is the content rather than a caption. */
-export const ProseSize: Story = {
-  args: {
-    talent: talentRef('marine', { name: '宝鐘マリン', color: '#CA3C28' }, '/ja/talents/marine'),
-    size: 'sm',
-  },
-};
-
 /**
  * The empty/unknown case: a host id with no roster row. The chip degrades to the
  * id and the neutral fallback color rather than rendering a nameless dot — the
@@ -61,21 +53,6 @@ export const UnknownTalent: Story = {
   args: { talent: talentRef('some-unlisted-host') },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('some-unlisted-host')).toBeInTheDocument();
-  },
-};
-
-/** With trailing content on the same line — `Comeback` hangs its "first aired" note here. */
-export const WithTrailingNote: Story = {
-  args: {
-    talent: talentRef('marine', { name: '宝鐘マリン', color: '#CA3C28' }),
-    children: (
-      <>
-        <span aria-hidden="true" className="text-muted">
-          ·
-        </span>
-        <span className="shrink-0 text-muted">first aired 2 years ago</span>
-      </>
-    ),
   },
 };
 

@@ -46,7 +46,7 @@ export function BranchMembers({
       >
         {members.map((member) => (
           <li key={member.talent.id} className="flex flex-wrap items-center gap-x-2">
-            <TalentChip size="sm" className="min-w-0 flex-1" talent={member.talent} />
+            <TalentChip className="min-w-0 flex-1" talent={member.talent} />
             <span className="ml-auto shrink-0 text-xs text-muted">{member.generation}</span>
           </li>
         ))}
