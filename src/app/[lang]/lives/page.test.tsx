@@ -73,7 +73,7 @@ it('shows one person’s solo lives, with their name in the field', async () => 
     'new-underworld-order',
     'watame-night-fever-zepp-tokyo',
   ]);
-  expect(html).toContain('角巻わためが出演した公演');
+  expect(html).toContain('出演者: 角巻わため');
 });
 
 it('says so when nothing matches, and offers the whole list', async () => {

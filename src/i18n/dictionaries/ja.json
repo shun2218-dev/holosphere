@@ -731,7 +731,7 @@
       "noMatch": "この名前の出演者は見つかりません。",
       "matchCountOne": "1人見つかりました",
       "matchCountOther": "{count}人見つかりました",
-      "selected": "{name}が出演した公演",
+      "selected": "出演者: {name}",
       "clear": "外す"
     },
     "kinds": {

@@ -300,7 +300,7 @@ export const LIVES: readonly Live[] = [
     venue: { ja: 'Kアリーナ横浜ほか', en: 'K-Arena Yokohama and others' },
     performers: ['hoshimachi-suisei'],
     guests: [],
-    siteUrl: null,
+    siteUrl: 'https://hoshimachi-suisei-fc.jp/Once_Upon_a_Stellar/',
     sources: [
       { kind: 'official', url: 'https://hoshimachi-suisei-fc.jp/Once_Upon_a_Stellar/' },
       { kind: 'press', url: 'https://natalie.mu/music/news/665040' },
