@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
@@ -10,7 +9,6 @@ import {
 } from '@/components/LivePerformerFilter/LivePerformerFilter';
 import { type LiveRowItem, LiveTimeline } from '@/components/LiveTimeline/LiveTimeline';
 import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
-import { MORE_BUTTON } from '@/components/ui/type-scale';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -84,14 +82,6 @@ export default async function LivesPage({ params, searchParams }: PageProps) {
           { name: t.title, path: livesPath(locale) },
         ])}
       />
-      <JsonLd
-        data={buildItemListJsonLd(siteUrl, {
-          name: t.title,
-          items: groupByYear(LIVES).flatMap(({ lives }) =>
-            lives.map((live) => ({ name: live.title, path: livePath(locale, live.slug) })),
-          ),
-        })}
-      />
       <h1 className="font-light text-[34px] leading-[1.2] tracking-[-0.03em] md:text-[56px]">
         {t.title}
       </h1>
@@ -116,10 +106,6 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
     getTalents(),
     livePeople(locale),
   ]);
-  const filter = parseLiveFilter(sp, LIVES);
-  const withPerformer = filterLives(LIVES, { ...filter, kind: null });
-  const years = groupByYear(filterLives(LIVES, filter));
-
   const onStage = new Set(LIVES.flatMap(everyoneIn));
   const performers: FilterPerformer[] = talents
     .filter(({ id }) => onStage.has(id))
@@ -132,6 +118,13 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
       color: talent.color,
       picture: PICTURES.get(talent.id),
     }));
+
+  const asked = parseLiveFilter(sp, LIVES);
+  const selected = performers.find(({ id }) => id === asked.talentId) ?? null;
+  // Someone the database doesn't have can't be shown as chosen, so they don't filter.
+  const filter = { ...asked, talentId: selected?.id ?? null };
+  const withPerformer = filterLives(LIVES, { ...filter, kind: null });
+  const years = groupByYear(filterLives(LIVES, filter));
 
   const toRow = (live: Live): LiveRowItem => ({
     slug: live.slug,
@@ -153,12 +146,23 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
 
   return (
     <>
+      {years.length > 0 ? (
+        <JsonLd
+          // The lives that are shown, not the whole list.
+          data={buildItemListJsonLd(getSiteUrl(), {
+            name: t.title,
+            items: years.flatMap(({ lives }) =>
+              lives.map((live) => ({ name: live.title, path: livePath(locale, live.slug) })),
+            ),
+          })}
+        />
+      ) : null}
       {behind ? <Backdrop art={[{ videoId: behind.videoId, vertical: false }]} /> : null}
       <LivePerformerFilter
         // A new choice starts again with an empty search.
         key={filter.talentId ?? 'none'}
         performers={performers}
-        selected={performers.find(({ id }) => id === filter.talentId) ?? null}
+        selected={selected}
         kind={filter.kind}
         initialQuery={first(sp.q)}
         labels={t.filter}
@@ -170,19 +174,11 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
         counts={countByKind(withPerformer)}
         labels={t.kinds}
       />
-      {years.length > 0 ? (
-        <LiveTimeline
-          years={years.map(({ year, lives }) => ({ year, lives: lives.map(toRow) }))}
-          labels={t}
-        />
-      ) : (
-        <div className="mt-9" data-testid="lives-empty">
-          <p>{t.empty}</p>
-          <Link href={livesPath(locale)} className={MORE_BUTTON}>
-            {t.clearAll}
-          </Link>
-        </div>
-      )}
+      <LiveTimeline
+        years={years.map(({ year, lives }) => ({ year, lives: lives.map(toRow) }))}
+        clearHref={livesPath(locale)}
+        labels={t}
+      />
     </>
   );
 }

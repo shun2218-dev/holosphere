@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { LIVES } from '@/data/lives';
@@ -9,7 +9,12 @@ import LivesPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/db/queries', () => ({ getTalents: async () => TALENTS }));
+const getTalents = vi.hoisted(() => vi.fn());
+vi.mock('@/db/queries', () => ({ getTalents }));
+
+beforeEach(() => {
+  getTalents.mockResolvedValue(TALENTS);
+});
 
 /** The page's HTML, without React's comments between pieces of text. */
 async function htmlFor(searchParams: Record<string, string> = {}, lang = 'ja') {
@@ -49,6 +54,20 @@ it('says so when nothing matches, and offers the whole list', async () => {
   const html = await htmlFor({ talent: 'himemori-luna', kind: 'solo' });
   expect(slugsIn(html)).toEqual([]);
   expect(html).toContain('data-testid="lives-empty"');
+  expect(html).not.toContain('"ItemList"');
+});
+
+it('describes only the lives it shows to search engines', async () => {
+  expect(await htmlFor()).toContain(`"numberOfItems":${LIVES.length}`);
+  expect(await htmlFor({ talent: 'watame', kind: 'solo' })).toContain('"numberOfItems":3');
+});
+
+it('names someone the database does not have, without a face or a filter for them', async () => {
+  getTalents.mockResolvedValue(TALENTS.filter(({ id }) => id !== 'watame'));
+  const html = await htmlFor({ talent: 'watame' });
+  expect(slugsIn(html)).toHaveLength(LIVES.length);
+  expect(html).toContain('角巻わため');
+  expect(html).not.toContain('data-testid="live-performer-selected"');
 });
 
 it('ignores a talent it does not have, and reads a search sent before hydration', async () => {

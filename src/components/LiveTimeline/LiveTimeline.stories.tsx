@@ -34,6 +34,7 @@ const meta = {
   component: LiveTimeline,
   args: {
     labels: ja.lives,
+    clearHref: '/ja/lives',
     years: [
       {
         year: '2024',
@@ -157,10 +158,15 @@ export const OutsideGuestAndNoPicture: Story = {
   },
 };
 
-/** Nothing to list. The page says so itself. */
+/** The filters leave nothing: it says so, and links to the whole list. */
 export const Empty: Story = {
   args: { years: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('live-timeline')).toBeEmptyDOMElement();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('この条件に合う公演はありません。')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: '絞り込みを外す' })).toHaveAttribute(
+      'href',
+      '/ja/lives',
+    );
   },
 };

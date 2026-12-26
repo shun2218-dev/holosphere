@@ -26,11 +26,38 @@ test.describe('Lives', () => {
   });
 
   test('reads a search sent before the page can handle it', async ({ page }) => {
-    // The form's own GET, as when Enter is pressed before hydration.
-    await page.goto('/en/lives?kind=fes&q=watame');
+    // Without the site's scripts, Enter sends the form itself.
+    await page.route('**/_next/static/**/*.js*', (route) => route.abort());
+    await page.goto('/en/lives?kind=fes');
+    await page.getByTestId('live-performer-input').fill('watame');
+    await page.getByTestId('live-performer-input').press('Enter');
+    await expect(page).toHaveURL(/\/en\/lives\?kind=fes&q=watame$/);
     await expect(page.getByTestId('live-performer-input')).toHaveValue('watame');
+    await expect(page.getByTestId('live-performer-watame')).toBeVisible();
+
+    await page.unroute('**/_next/static/**/*.js*');
+    await page.reload();
     await page.getByTestId('live-performer-watame').click();
     await expect(page).toHaveURL(/kind=fes&talent=watame$/);
+  });
+
+  test('takes an edited search out of the address', async ({ page }) => {
+    await page.goto('/en/lives?kind=solo&q=watame');
+    await expect(page.getByTestId('live-performer-watame')).toBeVisible();
+    await expect(async () => {
+      await page.getByTestId('live-performer-input').fill('miko');
+      await expect(page).toHaveURL(/\/en\/lives\?kind=solo$/, { timeout: 1000 });
+    }).toPass();
+    await expect(page.getByTestId('live-performer-miko')).toBeVisible();
+    await expect(page.getByTestId('live-performer-watame')).toBeHidden();
+  });
+
+  test('opens a live from the faces in its row', async ({ page }) => {
+    await page.goto('/ja/lives?talent=watame&kind=solo');
+    const row = page.getByTestId('live-new-underworld-order');
+    // `force`: the link lies over the face, and the click has to land on whatever is there.
+    await row.getByTestId('talent-avatar').first().click({ force: true });
+    await expect(page).toHaveURL(/\/ja\/lives\/new-underworld-order$/);
   });
 
   for (const locale of ['ja', 'en']) {

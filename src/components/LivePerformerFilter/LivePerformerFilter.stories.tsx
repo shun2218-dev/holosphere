@@ -69,6 +69,10 @@ export const NoMatch: Story = {
   args: { initialQuery: 'だれか' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('live-performer-none')).toBeVisible();
+    // Read out, too: focus stays in the field.
+    await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+      'この名前の出演者は見つかりません。',
+    );
   },
 };
 

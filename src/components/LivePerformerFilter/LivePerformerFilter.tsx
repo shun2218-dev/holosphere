@@ -47,7 +47,8 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
  * field's place, with a link to undo it.
  *
  * Before hydration the search is a `GET` form, and the page reads `?q=` back as
- * `initialQuery`, so nothing typed early is lost.
+ * `initialQuery`, so nothing typed early is lost. The next edit takes `?q=` out of the
+ * address, so a copied address never holds a search that is no longer on the screen.
  */
 export function LivePerformerFilter({
   performers,
@@ -60,6 +61,13 @@ export function LivePerformerFilter({
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const hrefOf = (talentId: string | null) => livesPath(locale, { kind, talentId });
+
+  const edit = (next: string) => {
+    setQuery(next);
+    if (new URLSearchParams(window.location.search).has('q')) {
+      window.history.replaceState(null, '', hrefOf(null));
+    }
+  };
 
   if (selected) {
     return (
@@ -113,7 +121,7 @@ export function LivePerformerFilter({
           type="search"
           name="q"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => edit(event.target.value)}
           placeholder={labels.label}
           autoComplete="off"
           className={`min-h-[52px] min-w-0 flex-1 appearance-none bg-transparent font-light text-ink text-xl placeholder:text-muted focus-visible:outline-offset-4 md:min-h-[62px] md:text-[28px] ${FOCUS}`}
@@ -150,16 +158,18 @@ export function LivePerformerFilter({
         </ul>
       ) : null}
       {searching && matches.length === 0 ? (
-        <p className="mt-3 text-muted" data-testid="live-performer-none">
+        <p aria-hidden="true" className="mt-3 text-muted" data-testid="live-performer-none">
           {labels.noMatch}
         </p>
       ) : null}
       <p className="sr-only" aria-live="polite">
-        {matches.length === 0
+        {!searching
           ? ''
-          : matches.length === 1
-            ? labels.matchCountOne
-            : fillTemplate(labels.matchCountOther, { count: matches.length })}
+          : matches.length === 0
+            ? labels.noMatch
+            : matches.length === 1
+              ? labels.matchCountOne
+              : fillTemplate(labels.matchCountOther, { count: matches.length })}
       </p>
     </div>
   );

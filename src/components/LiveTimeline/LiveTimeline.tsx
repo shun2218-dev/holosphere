@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { MORE_BUTTON } from '@/components/ui/type-scale';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -48,10 +49,14 @@ export type LiveTimelineLabels = Pick<
   | 'stages'
   | 'venueUnknown'
   | 'nameJoin'
+  | 'empty'
+  | 'clearAll'
 >;
 
 export interface LiveTimelineProps {
   years: readonly { year: string; lives: readonly LiveRowItem[] }[];
+  /** The whole list, for when the filters leave nothing. */
+  clearHref: string;
   labels: LiveTimelineLabels;
 }
 
@@ -60,8 +65,9 @@ const ROW_FACES = 4;
 const WALL_FACES = 12;
 const WALL_PHONE = 6;
 
+/** Over the faces too (`z-10`), so a tap anywhere in the row opens the live. */
 const TITLE_LINK =
-  'after:absolute after:inset-0 group-hover:underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-focus';
+  'after:absolute after:inset-0 after:z-10 group-hover:underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-focus';
 
 /**
  * Past lives, newest first under their years (#503). The whole row opens the live's
@@ -70,7 +76,17 @@ const TITLE_LINK =
  * The faces are decoration, so the names are written out for screen readers. When the
  * names haven't been confirmed there are no faces, only how many people there were.
  */
-export function LiveTimeline({ years, labels }: LiveTimelineProps) {
+export function LiveTimeline({ years, clearHref, labels }: LiveTimelineProps) {
+  if (years.length === 0) {
+    return (
+      <div className="mt-9" data-testid="lives-empty">
+        <p>{labels.empty}</p>
+        <Link href={clearHref} className={MORE_BUTTON}>
+          {labels.clearAll}
+        </Link>
+      </div>
+    );
+  }
   return (
     <div data-testid="live-timeline">
       {years.map(({ year, lives }) => (
@@ -112,7 +128,7 @@ function Row({ live, labels }: RowProps) {
   return (
     <article
       className={cn(
-        'group relative grid items-center gap-x-3.5 gap-y-0.5 border-line border-t py-3.5 md:grid-cols-[110px_minmax(0,1fr)_auto] md:gap-6',
+        'group relative isolate grid items-center gap-x-3.5 gap-y-0.5 border-line border-t py-3.5 md:grid-cols-[110px_minmax(0,1fr)_auto] md:gap-6',
         // One face fits beside the title on a phone; more go under it.
         live.headCount === 1 && 'grid-cols-[minmax(0,1fr)_auto]',
       )}
@@ -152,7 +168,7 @@ function Row({ live, labels }: RowProps) {
 
 function FesRow({ live, labels }: RowProps) {
   return (
-    <article className="group relative mt-3.5 mb-6">
+    <article className="group relative isolate mt-3.5 mb-6">
       <div className="grid grid-cols-6 gap-1 md:grid-cols-12">
         {faces(live)
           .slice(0, WALL_FACES)

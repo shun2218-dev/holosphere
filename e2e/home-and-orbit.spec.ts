@@ -61,6 +61,8 @@ test.describe('Phone navigation', () => {
     await page.keyboard.press('Enter');
     await expect(nav.getByRole('link', { name: 'タグ' })).toBeVisible();
     await page.keyboard.press('Tab');
+    await expect(nav.getByRole('link', { name: 'ライブ' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(nav.getByRole('link', { name: 'タグ' })).toBeFocused();
 
     await page.keyboard.press('Escape');
