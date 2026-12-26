@@ -140,6 +140,23 @@ export const SharedDayAndLongTitle: Story = {
   },
 };
 
+/** A live over the end of a month is under both, with only the days in each. */
+export const OverTheEndOfAMonth: Story = {
+  args: {
+    count: 1,
+    months: months({
+      0: [entry('across', 'Two nights', 31)],
+      1: [entry('across', 'Two nights', 1)],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const days = canvas.getAllByTestId('live-calendar-day').map((day) => day.textContent);
+    await expect(days).toEqual(['31', '1']);
+    await expect(canvas.getAllByRole('link', { name: 'Two nights' })).toHaveLength(2);
+  },
+};
+
 /** One live in a past year, whose performers aren't confirmed: no picture, only colour. */
 export const PastAndNamesUnconfirmed: Story = {
   args: {

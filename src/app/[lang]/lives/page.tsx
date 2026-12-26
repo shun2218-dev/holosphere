@@ -64,8 +64,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * `/lives` — solo lives, fes., group lives and tours (#503), the collection view of the
- * Live object (`docs/OOUI_MODEL.md` §3.6): the ones still to come, then the past, or a year of them as a calendar (`?view=calendar`, #512).
+ * `/lives` — solo lives, fes., group lives and tours (#503), the collection view of the Live
+ * object (`docs/OOUI_MODEL.md` §3.6): the ones still to come, then the past, or a year of them
+ * as a calendar (`?view=calendar`, #512).
  *
  * The lives come from a list kept by hand (`src/data/lives.ts`). Only the talents'
  * names and colours are read from the database.
@@ -197,7 +198,16 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
       </div>
       {year !== null && months ? (
         <LiveCalendar
-          {...calendarView({ year, months, matching: onDays, choice, today, locale, toRow })}
+          {...calendarView({
+            year,
+            months,
+            matching: onDays,
+            choice,
+            today,
+            locale,
+            nameJoin: t.nameJoin,
+            toRow,
+          })}
           count={shown.length}
           labels={t}
         />

@@ -19,7 +19,7 @@ export interface CalendarEntry {
   runs: readonly { from: number; to: number }[];
   /** The artist's colour (hex), or null for the site's: a fes., or many artists. */
   color: string | null;
-  /** Whoever is first on the bill. */
+  /** Whoever the list is filtered by, or the first on the bill. */
   picture?: TalentAvatarProps['picture'];
 }
 

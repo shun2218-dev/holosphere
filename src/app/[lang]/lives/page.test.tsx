@@ -123,9 +123,21 @@ it('puts a tour on the days of its shows, in each month it has one', async () =>
   const html = await htmlFor({ view: 'calendar', year: '2025', kind: 'tour' });
   expect(slugsIn(html).filter((slug) => slug === 'world-tour-25')).toHaveLength(3);
   expect(html).toContain('12, 27');
-  expect(html).toContain('2025年7月12日, 2025年7月27日');
+  expect(html).toContain('2025年7月12日、2025年7月27日');
   // Two tours, though one is in three months of it.
   expect(html).toContain('"numberOfItems":2');
+});
+
+it('splits a day two artists share, and says which months are over', async () => {
+  // 7 November 2026: ときのそら, and 星街すいせい in Nagoya. No other day in 2026 is shared.
+  const html = await htmlFor({ view: 'calendar', year: '2026' });
+  expect(html.match(/background:linear-gradient[^>]*>\d+</g)).toEqual([
+    expect.stringMatching(/>7<$/),
+  ]);
+  // One fes. in March: ten months are over, and December, the month it is, isn't.
+  const fes = await htmlFor({ view: 'calendar', year: '2026', kind: 'fes' });
+  expect(fes.match(/公演なし/g)).toHaveLength(10);
+  expect(fes.match(/予定なし/g)).toHaveLength(1);
 });
 
 it('shows a guest of one city only on the day they were there', async () => {

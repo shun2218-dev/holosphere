@@ -70,7 +70,7 @@ describe('the calendar', () => {
       view: 'list',
       year: null,
     });
-    for (const year of ['26', '-2026', '2026.5', 'x', '']) {
+    for (const year of ['26', '0099', '-2026', '2026.5', 'x', '']) {
       expect(parseLiveChoice({ view: 'calendar', year }, []).year).toBeNull();
     }
   });

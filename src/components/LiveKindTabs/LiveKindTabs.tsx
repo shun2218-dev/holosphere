@@ -12,7 +12,7 @@ export interface LiveKindTabsProps {
   locale: Locale;
   /** Another kind keeps the performer and the view. */
   choice: LiveListChoice;
-  /** How many lives each tab shows, with the chosen performer if there is one. */
+  /** How many lives of each kind in every year, with the chosen performer if there is one. */
   counts: Record<LiveKind, number>;
   labels: Dictionary['lives']['kinds'];
 }

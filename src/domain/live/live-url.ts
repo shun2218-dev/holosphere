@@ -45,7 +45,7 @@ export function parseLiveChoice(params: RawSearchParams, lives: readonly Live[])
     kind: isLiveKind(kind) ? kind : null,
     talentId: talentId && lives.some((live) => hasTalent(live, talentId)) ? talentId : null,
     view,
-    year: view === 'calendar' && year && /^\d{4}$/.test(year) ? Number(year) : null,
+    year: view === 'calendar' && year && /^[1-9]\d{3}$/.test(year) ? Number(year) : null,
   };
 }
 

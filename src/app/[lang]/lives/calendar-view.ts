@@ -19,6 +19,8 @@ interface CalendarInput {
   /** `YYYY-MM-DD`, in Japan. */
   today: string;
   locale: Locale;
+  /** Between the dates that are read out: 「、」 or ", ". */
+  nameJoin: string;
   /** What the list shows of a live. */
   toRow: (live: Live) => LiveRowItem;
 }
@@ -31,6 +33,7 @@ export function calendarView({
   choice,
   today,
   locale,
+  nameJoin,
   toRow,
 }: CalendarInput): Pick<LiveCalendarProps, 'year' | 'previous' | 'next' | 'months'> {
   const years = calendarYears(matching);
@@ -62,7 +65,7 @@ export function calendarView({
           href,
           title,
           days: days.map(shortDays).join(', '),
-          fullDays: days.map((run) => longLiveDate(run, locale)).join(', '),
+          fullDays: days.map((run) => longLiveDate(run, locale)).join(nameJoin),
           runs: days.map(({ startDate, endDate }) => ({
             from: Number(dayOf(startDate)),
             to: Number(dayOf(endDate)),
