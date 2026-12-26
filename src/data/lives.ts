@@ -326,7 +326,7 @@ export const LIVES: readonly Live[] = [
         venue: { ja: 'マリンメッセ福岡A館', en: 'Marine Messe Fukuoka Hall A' },
       },
     ],
-    siteUrl: null,
+    siteUrl: 'https://hoshimachi-suisei-fc.jp/Once_Upon_a_Stellar/',
     sources: [
       { kind: 'official', url: 'https://hoshimachi-suisei-fc.jp/Once_Upon_a_Stellar/' },
       { kind: 'press', url: 'https://natalie.mu/music/news/665040' },

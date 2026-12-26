@@ -80,7 +80,7 @@ export const Selected: Story = {
   args: { selected: watame, kind: 'fes' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('角巻わためが出演した公演')).toBeInTheDocument();
+    await expect(canvas.getByText('出演者: 角巻わため')).toBeInTheDocument();
     await expect(canvas.getByTestId('live-performer-clear')).toHaveAttribute(
       'href',
       '/ja/lives?kind=fes',
