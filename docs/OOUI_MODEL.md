@@ -1,6 +1,6 @@
 # HoloSphere — Object Model & View Matrix (OOUI)
 
-_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
+_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-12-27 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
 
 This document is the **canon for HoloSphere's object-oriented UI (OOUI)**. It names the
 objects the product is made of, fixes the views each object gets, and defines how a visitor
@@ -73,6 +73,7 @@ An object is first-class when a visitor can meaningfully **name it, list it, and
 | **Video** | YouTube video id | One upload — a cover, an original song, or an archived stream. |
 | **Branch** | `BranchId` (`JP` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
 | **Tag** | tag string (game, category, or theme) | What a Video is about. Already the axis of three boards. |
+| **Live** | `slug` in `src/data/lives.ts` | A past solo live, group live, fes. or tour (#501). Kept by hand with its sources, not in the database. |
 
 **Stream vs Video.** The DB has one table (`streams`) covering both archived live streams and
 uploads. They are the **same object** at the UI level: one YouTube video id, one page. The UI
@@ -195,12 +196,22 @@ axis, not the talent. They are not views of the roster and could not move to
 `/talents?view=…` without recreating the same category error one level down. `/tags` is
 where they belong: the collection view of the object they are actually about.
 
+### 3.6 Live
+
+| View | Old URL | Target URL | Status |
+| --- | --- | --- | --- |
+| Collection | — | `/{lang}/lives` (`?kind=`, `?talent=`) | ✅ (#503) |
+| Single | — | `/{lang}/lives/{slug}` | #504 |
+
+Newest first, under each year; there is no other order. What isn't confirmed is said to be
+unconfirmed: a live whose performers' names aren't known shows how many there were.
+
 ---
 
 ## 4. Navigation graph
 
 Every arrow below can be followed in the shipped UI. The header also links every page to
-Home, `/music`, `/talents` and `/tags`. An object shown without a link to its own view
+Home, `/music`, `/talents`, `/lives` and `/tags`. An object shown without a link to its own view
 is a defect. Known gaps are listed after the rules.
 
 ```

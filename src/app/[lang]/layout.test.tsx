@@ -22,7 +22,9 @@ async function htmlOf(lang: 'ja' | 'en') {
     children: <main>page</main>,
     params: Promise.resolve({ lang }),
   });
-  const stream = await renderToReadableStream(element);
+  // The same limit as the site's (scripts/patch-next-chunk-size.mjs). React's own is
+  // 12,800 bytes, past which it moves what is under a Suspense out of its place.
+  const stream = await renderToReadableStream(element, { progressiveChunkSize: 1024 * 1024 });
   await stream.allReady;
   return new Response(stream).text();
 }

@@ -35,6 +35,7 @@
     "language": "言語",
     "menu": "メニュー",
     "talents": "タレント",
+    "lives": "ライブ",
     "tags": "タグ"
   },
   "home": {
@@ -718,6 +719,43 @@
     "countLineOne": "1 曲",
     "empty": "まだ楽曲が集計されていません — 夜間ジョブの実行後にここに現れます。",
     "backToMusic": "楽曲に戻る"
+  },
+  "lives": {
+    "title": "ライブ",
+    "intro": "ソロライブ、fes.、グループの公演の記録。",
+    "metaDescription": "ホロライブのソロライブ、fes.、グループの公演、ツアーの記録。日付、会場、出演者をまとめ、出演者名で探せます。",
+    "filter": {
+      "label": "出演者名で絞り込む",
+      "submit": "探す",
+      "matchesAria": "名前の合う出演者",
+      "noMatch": "この名前の出演者は見つかりません。",
+      "matchCountOne": "1人見つかりました",
+      "matchCountOther": "{count}人見つかりました",
+      "selected": "{name}が出演した公演",
+      "clear": "外す"
+    },
+    "kinds": {
+      "aria": "公演の種類",
+      "all": "すべて",
+      "solo": "ソロ",
+      "group": "グループ",
+      "fes": "fes.",
+      "tour": "ツアー",
+      "withCount": "{label} {count}",
+      "selectedHint": "選択中"
+    },
+    "yearCountOne": "1件",
+    "yearCountOther": "{count}件",
+    "performersOne": "1人が出演",
+    "performersOther": "{count}人が出演",
+    "moreOne": "ほか1人",
+    "moreOther": "ほか{count}人",
+    "cast": "出演: {names}",
+    "stages": "{count}公演",
+    "venueUnknown": "会場は未確認",
+    "nameJoin": "、",
+    "empty": "この条件に合う公演はありません。",
+    "clearAll": "絞り込みを外す"
   },
   "tags": {
     "title": "タグ",
