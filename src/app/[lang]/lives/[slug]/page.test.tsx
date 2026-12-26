@@ -81,7 +81,12 @@ it('shows where a tour went, and only for a tour', async () => {
   expect(html).toContain('5 shows');
   expect(html).toContain('09.08–09');
   expect(html).toContain('Tue–Wed');
-  expect(await htmlFor('world-tour-25')).toContain('ICC Sydney · SMASH!');
+  const withGuests = await htmlFor('world-tour-25');
+  expect(withGuests).toContain('ICC Sydney · SMASH!');
+  // The guests are in the schedule, so the header doesn't list them again.
+  const header = withGuests.slice(0, withGuests.indexOf('data-testid="live-schedule"'));
+  expect(header).not.toContain('/ja/talents/ouro-kronii');
+  expect(withGuests).toContain('/ja/talents/ouro-kronii');
   expect(await htmlFor('6th-fes')).not.toContain('data-testid="live-schedule"');
 });
 

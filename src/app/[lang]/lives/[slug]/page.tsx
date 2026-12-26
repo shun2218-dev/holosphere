@@ -126,7 +126,8 @@ export default async function LivePage({ params, searchParams }: PageProps) {
           startDate={live.startDate}
           venue={venueOf(live, locale, t.header)}
           artist={artist}
-          guests={live.guests.map(personOf)}
+          // A tour's schedule says who joined in which city.
+          guests={live.stops ? [] : live.guests.map(personOf)}
           siteUrl={live.siteUrl}
           labels={t.header}
         />
