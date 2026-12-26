@@ -138,8 +138,9 @@ export const OnlyUpcomingOnPhone: Story = {
       live({
         slug: 'only',
         title: 'ときのそら 10th Anniversary Party',
-        date: '05.01',
-        startDate: '2027-05-01',
+        date: '12.17–18',
+        startDate: '2027-12-17',
+        venue: '横浜アリーナ',
       }),
     ],
   },
