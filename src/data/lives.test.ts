@@ -44,7 +44,7 @@ describe('LIVES', () => {
       [],
     );
     expect(live.startDate <= live.endDate).toBe(true);
-    // Nobody can know the songs of a live that wasn't over when it was checked.
+    // Nobody can know the songs before the last day. On that evening they can be added.
     if (live.endDate > live.reviewedOn) expect(LIVE_SETLISTS[live.slug]).toBeUndefined();
 
     expect(problems(everyoneIn(live))).toEqual([]);
