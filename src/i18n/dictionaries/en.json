@@ -744,6 +744,16 @@
       "withCount": "{label} {count}",
       "selectedHint": "Selected"
     },
+    "views": {
+      "aria": "View",
+      "list": "List",
+      "calendar": "Calendar"
+    },
+    "calendar": {
+      "yearLink": "Calendar for {year}",
+      "nonePlanned": "Nothing planned",
+      "none": "No lives"
+    },
     "upcoming": "Upcoming",
     "yearCountOne": "1 live",
     "yearCountOther": "{count} lives",

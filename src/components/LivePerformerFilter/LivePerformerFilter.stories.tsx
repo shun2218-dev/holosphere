@@ -27,7 +27,7 @@ const meta = {
       watame,
     ],
     selected: null,
-    kind: null,
+    choice: { kind: null, view: 'list', year: null },
     labels: ja.lives.filter,
     locale: 'ja',
   },
@@ -48,7 +48,7 @@ export const Empty: Story = {
 
 /** Names in either language match, and choosing one keeps the kind. */
 export const Matches: Story = {
-  args: { kind: 'solo' },
+  args: { choice: { kind: 'solo', view: 'list', year: null } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole('searchbox'), 'mi');
@@ -77,13 +77,13 @@ export const NoMatch: Story = {
 };
 
 export const Selected: Story = {
-  args: { selected: watame, kind: 'fes' },
+  args: { selected: watame, choice: { kind: 'fes', view: 'calendar', year: 2024 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('出演者: 角巻わため')).toBeInTheDocument();
     await expect(canvas.getByTestId('live-performer-clear')).toHaveAttribute(
       'href',
-      '/ja/lives?kind=fes',
+      '/ja/lives?kind=fes&view=calendar&year=2024',
     );
   },
 };

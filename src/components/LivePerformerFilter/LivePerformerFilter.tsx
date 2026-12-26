@@ -7,8 +7,7 @@ import { useState } from 'react';
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { Icon } from '@/components/ui/Icon';
-import type { LiveKind } from '@/domain/live/live';
-import { livesPath } from '@/domain/live/live-url';
+import { type LiveListChoice, livesPath } from '@/domain/live/live-url';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { Locale } from '@/i18n/config';
@@ -31,8 +30,8 @@ export interface LivePerformerFilterProps {
   /** Every talent in at least one live, in the roster's order. */
   performers: readonly FilterPerformer[];
   selected: FilterPerformer | null;
-  /** The chosen kind, which choosing a performer keeps. */
-  kind: LiveKind | null;
+  /** What else is chosen, which choosing a performer keeps. */
+  choice: Omit<LiveListChoice, 'talentId'>;
   /** `?q=`: a search sent before hydration. */
   initialQuery?: string;
   labels: Dictionary['lives']['filter'];
@@ -53,14 +52,14 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 export function LivePerformerFilter({
   performers,
   selected,
-  kind,
+  choice,
   initialQuery = '',
   labels,
   locale,
 }: LivePerformerFilterProps) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
-  const hrefOf = (talentId: string | null) => livesPath(locale, { kind, talentId });
+  const hrefOf = (talentId: string | null) => livesPath(locale, { ...choice, talentId });
 
   const edit = (next: string) => {
     setQuery(next);
@@ -114,7 +113,9 @@ export function LivePerformerFilter({
         className="flex items-center gap-4 border-accent border-b-2"
         data-testid="live-performer-search"
       >
-        {kind ? <input type="hidden" name="kind" value={kind} /> : null}
+        {choice.kind ? <input type="hidden" name="kind" value={choice.kind} /> : null}
+        {choice.view === 'calendar' ? <input type="hidden" name="view" value="calendar" /> : null}
+        {choice.year ? <input type="hidden" name="year" value={choice.year} /> : null}
         <label htmlFor="live-performer-q" className="sr-only">
           {labels.label}
         </label>

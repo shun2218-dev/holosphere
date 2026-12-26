@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Live, LiveSetlist } from './live';
-import { livePath, livesPath, parseLiveFilter, parseSetlistChoice } from './live-url';
+import { livePath, livesPath, parseLiveChoice, parseSetlistChoice } from './live-url';
 
 const live: Live = {
   slug: 'a',
@@ -32,18 +32,47 @@ describe('the list', () => {
     expect(livesPath('en', { kind: 'solo', talentId: 'watame' })).toBe(
       '/en/lives?kind=solo&talent=watame',
     );
-    expect(parseLiveFilter({ kind: 'solo', talent: 'towa' }, [live])).toEqual({
+    expect(parseLiveChoice({ kind: 'solo', talent: 'towa' }, [live])).toEqual({
       kind: 'solo',
       talentId: 'towa',
+      view: 'list',
+      year: null,
     });
   });
 
   it('ignores a kind or a talent it does not have, and keeps the first of a repeated one', () => {
-    expect(parseLiveFilter({ kind: 'party', talent: 'nobody' }, [live])).toEqual({
+    expect(parseLiveChoice({ kind: 'party', talent: 'nobody' }, [live])).toEqual({
       kind: null,
       talentId: null,
+      view: 'list',
+      year: null,
     });
-    expect(parseLiveFilter({ kind: ['fes', 'solo'] }, [live]).kind).toBe('fes');
+    expect(parseLiveChoice({ kind: ['fes', 'solo'] }, [live]).kind).toBe('fes');
+  });
+});
+
+describe('the calendar', () => {
+  it('keeps its view and year in the URL', () => {
+    expect(livesPath('ja', { kind: 'solo', view: 'calendar', year: 2026 })).toBe(
+      '/ja/lives?kind=solo&view=calendar&year=2026',
+    );
+    expect(livesPath('ja', { view: 'calendar', year: null })).toBe('/ja/lives?view=calendar');
+    // The list has every year.
+    expect(livesPath('ja', { view: 'list', year: 2026 })).toBe('/ja/lives');
+    expect(parseLiveChoice({ view: 'calendar', year: '2026' }, [])).toMatchObject({
+      view: 'calendar',
+      year: 2026,
+    });
+  });
+
+  it('ignores a view or a year it cannot read', () => {
+    expect(parseLiveChoice({ view: 'week', year: '2026' }, [])).toMatchObject({
+      view: 'list',
+      year: null,
+    });
+    for (const year of ['26', '-2026', '2026.5', 'x', '']) {
+      expect(parseLiveChoice({ view: 'calendar', year }, []).year).toBeNull();
+    }
   });
 });
 

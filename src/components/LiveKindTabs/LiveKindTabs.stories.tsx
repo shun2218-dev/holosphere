@@ -11,7 +11,7 @@ const meta = {
   component: LiveKindTabs,
   args: {
     locale: 'ja',
-    filter: { kind: null, talentId: null },
+    choice: { kind: null, talentId: null, view: 'list', year: null },
     counts: { solo: 40, group: 18, fes: 7, tour: 2 },
     labels: ja.lives.kinds,
   },
@@ -40,7 +40,7 @@ export const WithPerformer: Story = {
   args: {
     locale: 'en',
     labels: en.lives.kinds,
-    filter: { kind: 'solo', talentId: 'watame' },
+    choice: { kind: 'solo', talentId: 'watame', view: 'list', year: null },
     counts: { solo: 2, group: 0, fes: 5, tour: 0 },
   },
   play: async ({ canvasElement }) => {
@@ -57,7 +57,7 @@ export const WithPerformer: Story = {
 /** The chosen kind stays, even with nothing in it. */
 export const Empty: Story = {
   args: {
-    filter: { kind: 'tour', talentId: 'watame' },
+    choice: { kind: 'tour', talentId: 'watame', view: 'list', year: null },
     counts: { solo: 0, group: 0, fes: 0, tour: 0 },
   },
   play: async ({ canvasElement }) => {

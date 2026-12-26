@@ -15,17 +15,37 @@ import {
  * ignored, never an error.
  */
 
-/** `?kind=solo&talent=watame`, and without a query when nothing is chosen. */
-export function livesPath(lang: string, filter?: Partial<LiveFilter>): string {
-  return `/${lang}/lives${query({ kind: filter?.kind, talent: filter?.talentId })}`;
+export const LIVE_VIEWS = ['list', 'calendar'] as const;
+export type LiveView = (typeof LIVE_VIEWS)[number];
+
+/** Everything that is chosen on the list page. */
+export interface LiveListChoice extends LiveFilter {
+  view: LiveView;
+  /** The calendar's year, when one was asked for. The list has all of them. */
+  year: number | null;
 }
 
-export function parseLiveFilter(params: RawSearchParams, lives: readonly Live[]): LiveFilter {
+/** `?kind=solo&talent=watame&view=calendar&year=2026`, and without a query when nothing is chosen. */
+export function livesPath(lang: string, choice?: Partial<LiveListChoice>): string {
+  const isCalendar = choice?.view === 'calendar';
+  return `/${lang}/lives${query({
+    kind: choice?.kind,
+    talent: choice?.talentId,
+    view: isCalendar ? 'calendar' : null,
+    year: isCalendar && choice.year != null ? String(choice.year) : null,
+  })}`;
+}
+
+export function parseLiveChoice(params: RawSearchParams, lives: readonly Live[]): LiveListChoice {
   const kind = first(params.kind);
   const talentId = first(params.talent);
+  const view = first(params.view) === 'calendar' ? 'calendar' : 'list';
+  const year = first(params.year);
   return {
     kind: isLiveKind(kind) ? kind : null,
     talentId: talentId && lives.some((live) => hasTalent(live, talentId)) ? talentId : null,
+    view,
+    year: view === 'calendar' && year && /^\d{4}$/.test(year) ? Number(year) : null,
   };
 }
 

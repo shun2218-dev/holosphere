@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { LiveCalendar } from '@/components/LiveCalendar/LiveCalendar';
 import { LiveKindTabs } from '@/components/LiveKindTabs/LiveKindTabs';
 import {
   type FilterPerformer,
   LivePerformerFilter,
 } from '@/components/LivePerformerFilter/LivePerformerFilter';
 import { type LiveRowItem, LiveTimeline } from '@/components/LiveTimeline/LiveTimeline';
+import { LiveViewSwitch } from '@/components/LiveViewSwitch/LiveViewSwitch';
 import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -23,8 +25,9 @@ import {
   type LivePerformer,
   splitByPhase,
 } from '@/domain/live/live';
+import { calendarMonths, chooseYear, onTheirDays } from '@/domain/live/live-calendar';
 import { shortLiveDate } from '@/domain/live/live-date';
-import { livePath, livesPath, parseLiveFilter } from '@/domain/live/live-url';
+import { livePath, livesPath, parseLiveChoice } from '@/domain/live/live-url';
 import { first, type RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { compareByDebut } from '@/domain/talent/talent-directory';
@@ -37,6 +40,7 @@ import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 
+import { calendarView } from './calendar-view';
 import { livePeople } from './live-people';
 
 const PICTURES = new Map(TALENT_PICTURES.map((picture) => [picture.talentId, picture]));
@@ -61,7 +65,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 /**
  * `/lives` — solo lives, fes., group lives and tours (#503), the collection view of the
- * Live object (`docs/OOUI_MODEL.md` §3.6): the ones still to come, then the past.
+ * Live object (`docs/OOUI_MODEL.md` §3.6): the ones still to come, then the past, or a year of them as a calendar (`?view=calendar`, #512).
  *
  * The lives come from a list kept by hand (`src/data/lives.ts`). Only the talents'
  * names and colours are read from the database.
@@ -121,15 +125,23 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
       picture: PICTURES.get(talent.id),
     }));
 
-  const asked = parseLiveFilter(sp, LIVES);
+  const asked = parseLiveChoice(sp, LIVES);
   const selected = performers.find(({ id }) => id === asked.talentId) ?? null;
   // Someone the database doesn't have can't be shown as chosen, so they don't filter.
-  const filter = { ...asked, talentId: selected?.id ?? null };
-  const withPerformer = filterLives(LIVES, { ...filter, kind: null });
+  const choice = { ...asked, talentId: selected?.id ?? null };
+  const withPerformer = filterLives(LIVES, { ...choice, kind: null });
   // `searchParams` was read above, so this runs for each request, not at build time.
-  const { upcoming, past } = splitByPhase(filterLives(LIVES, filter), japanToday(new Date()));
+  const today = japanToday(new Date());
+  const matching = filterLives(LIVES, choice);
+  const { upcoming, past } = splitByPhase(matching, today);
   const years = groupByYear(past);
-  const shown = [...upcoming, ...years.flatMap(({ lives }) => lives)];
+  // Null when nothing matches: then either view says so.
+  const onDays = matching.map((live) => onTheirDays(live, choice.talentId));
+  const year = choice.view === 'calendar' ? chooseYear(onDays, choice.year, today) : null;
+  const months = year === null ? null : calendarMonths(onDays, year);
+  const shown = months
+    ? [...new Set(months.flatMap(({ lives }) => lives.map(({ live }) => live)))]
+    : [...upcoming, ...years.flatMap(({ lives }) => lives)];
 
   const toRow = (live: Live): LiveRowItem => ({
     slug: live.slug,
@@ -140,12 +152,12 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
     startDate: live.startDate,
     venue: live.venue?.[locale] ?? null,
     stageCount: live.stageCount,
-    people: chosenFirst(everyoneIn(live), filter.talentId).map(personOf),
+    people: chosenFirst(everyoneIn(live), choice.talentId).map(personOf),
     headCount: headCount(live),
   });
 
   // Behind the page: the chosen performer, or someone in the first live.
-  const behind = [filter.talentId, ...shown.slice(0, 1).flatMap(everyoneIn)]
+  const behind = [choice.talentId, ...shown.slice(0, 1).flatMap(everyoneIn)]
     .map((id) => (typeof id === 'string' ? PICTURES.get(id) : undefined))
     .find((picture) => picture !== undefined);
 
@@ -166,26 +178,37 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
       {behind ? <Backdrop art={[{ videoId: behind.videoId, vertical: false }]} /> : null}
       <LivePerformerFilter
         // A new choice starts again with an empty search.
-        key={filter.talentId ?? 'none'}
+        key={choice.talentId ?? 'none'}
         performers={performers}
         selected={selected}
-        kind={filter.kind}
+        choice={choice}
         initialQuery={first(sp.q)}
         labels={t.filter}
         locale={locale}
       />
-      <LiveKindTabs
-        locale={locale}
-        filter={filter}
-        counts={countByKind(withPerformer)}
-        labels={t.kinds}
-      />
-      <LiveTimeline
-        upcoming={upcoming.map(toRow)}
-        years={years.map(({ year, lives }) => ({ year, lives: lives.map(toRow) }))}
-        clearHref={livesPath(locale)}
-        labels={t}
-      />
+      <div className="mt-2 flex items-end justify-between gap-2 md:mt-[18px] md:items-center md:gap-7">
+        <LiveKindTabs
+          locale={locale}
+          choice={choice}
+          counts={countByKind(withPerformer)}
+          labels={t.kinds}
+        />
+        <LiveViewSwitch locale={locale} choice={choice} labels={t.views} />
+      </div>
+      {year !== null && months ? (
+        <LiveCalendar
+          {...calendarView({ year, months, matching: onDays, choice, today, locale, toRow })}
+          count={shown.length}
+          labels={t}
+        />
+      ) : (
+        <LiveTimeline
+          upcoming={upcoming.map(toRow)}
+          years={years.map(({ year, lives }) => ({ year, lives: lives.map(toRow) }))}
+          clearHref={livesPath(locale, { view: choice.view, year: choice.year })}
+          labels={t}
+        />
+      )}
     </>
   );
 }

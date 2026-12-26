@@ -200,11 +200,12 @@ where they belong: the collection view of the object they are actually about.
 
 | View | Old URL | Target URL | Status |
 | --- | --- | --- | --- |
-| Collection | — | `/{lang}/lives` (`?kind=`, `?talent=`) | ✅ (#503) |
+| Collection | — | `/{lang}/lives` (`?kind=`, `?talent=`; `?view=calendar`, `?year=`) | ✅ (#503, #512) |
 | Single | — | `/{lang}/lives/{slug}` (`?talent=`, `?show=`) | ✅ (#504) |
 
 The ones still to come are first, soonest first (#511). The past ones follow, newest first, under
-each year; there is no other order. A tour's own page has a row for each city (#510). A live is past the day after its last day, in Japan. What isn't confirmed is said to be
+each year; there is no other order. `?view=calendar` shows one year as twelve months (#512): the
+next live's year, unless `?year=` asks for another. A tour's own page has a row for each city (#510). A live is past the day after its last day, in Japan. What isn't confirmed is said to be
 unconfirmed: a live whose performers' names aren't known shows how many there were.
 On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
 sentence that names them links to their page. A song links to its page when it has one.

@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
-import { LIVE_KINDS, type LiveFilter, type LiveKind } from '@/domain/live/live';
-import { livesPath } from '@/domain/live/live-url';
+import { LIVE_KINDS, type LiveKind } from '@/domain/live/live';
+import { type LiveListChoice, livesPath } from '@/domain/live/live-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -10,7 +10,8 @@ import { fillTemplate } from '@/utils/template';
 
 export interface LiveKindTabsProps {
   locale: Locale;
-  filter: LiveFilter;
+  /** Another kind keeps the performer and the view. */
+  choice: LiveListChoice;
   /** How many lives each tab shows, with the chosen performer if there is one. */
   counts: Record<LiveKind, number>;
   labels: Dictionary['lives']['kinds'];
@@ -20,20 +21,20 @@ export interface LiveKindTabsProps {
  * The kinds of live on `/lives`, each a link to the same list with only that kind
  * (#503). A kind with nothing to show is left out, unless it is the one chosen.
  */
-export function LiveKindTabs({ locale, filter, counts, labels }: LiveKindTabsProps) {
+export function LiveKindTabs({ locale, choice, counts, labels }: LiveKindTabsProps) {
   const total = LIVE_KINDS.reduce((sum, kind) => sum + counts[kind], 0);
-  const kinds = LIVE_KINDS.filter((kind) => counts[kind] > 0 || kind === filter.kind);
+  const kinds = LIVE_KINDS.filter((kind) => counts[kind] > 0 || kind === choice.kind);
   return (
     <nav
       aria-label={labels.aria}
-      className="mt-2 flex flex-wrap gap-x-5 text-base tabular-nums md:mt-[18px] md:gap-x-7"
+      className="flex min-w-0 flex-wrap gap-x-5 text-base tabular-nums md:gap-x-7"
     >
       {([null, ...kinds] as const).map((kind) => {
-        const active = kind === filter.kind;
+        const active = kind === choice.kind;
         return (
           <Link
             key={kind ?? 'all'}
-            href={livesPath(locale, { ...filter, kind })}
+            href={livesPath(locale, { ...choice, kind })}
             aria-current={active ? 'true' : undefined}
             data-testid={`live-kind-${kind ?? 'all'}`}
             className={cn(
