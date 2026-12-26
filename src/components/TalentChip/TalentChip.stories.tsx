@@ -6,7 +6,7 @@ import { talentRef, UNKNOWN_TALENT_COLOR } from '@/domain/view/refs';
 import { TalentChip } from './TalentChip';
 
 const meta = {
-  title: 'UI/TalentChip',
+  title: 'Talents/TalentChip',
   component: TalentChip,
   decorators: [
     (Story) => (

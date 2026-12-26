@@ -11,9 +11,8 @@ export interface PageHeaderProps {
 }
 
 /**
- * The standard page title block: a single `<h1>` plus an optional intro line.
- * Used by the homepage and analytics dashboard headers (the talent page keeps
- * its own avatar-led header).
+ * A page's title and an optional line under it: the song list (`/music/songs`) and the
+ * branch pages. The other pages have headers of their own.
  */
 export function PageHeader({ title, intro, className }: PageHeaderProps) {
   return (

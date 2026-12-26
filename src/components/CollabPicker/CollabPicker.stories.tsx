@@ -35,7 +35,7 @@ const talentsIn = (locale: Locale): PickerTalent[] =>
   }));
 
 const meta = {
-  title: 'Talent/CollabPicker',
+  title: 'Collab/CollabPicker',
   component: CollabPicker,
   parameters: { layout: 'fullscreen' },
   decorators: [

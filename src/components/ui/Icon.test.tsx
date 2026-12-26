@@ -13,16 +13,16 @@ describe('Icon', () => {
   });
 
   it('is decorative (aria-hidden, no role) by default', () => {
-    render(<Icon name="star" />);
-    const svg = screen.getByTestId('icon-star');
+    render(<Icon name="trophy" />);
+    const svg = screen.getByTestId('icon-trophy');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
     expect(svg).not.toHaveAttribute('role');
     expect(svg.querySelector('title')).toBeNull();
   });
 
   it('becomes an accessible image when given a title', () => {
-    render(<Icon name="heart" title="Loved" />);
-    const svg = screen.getByTestId('icon-heart');
+    render(<Icon name="cake" title="Loved" />);
+    const svg = screen.getByTestId('icon-cake');
     expect(svg).toHaveAttribute('role', 'img');
     expect(svg).toHaveAttribute('aria-label', 'Loved');
     expect(svg).not.toHaveAttribute('aria-hidden');
@@ -30,8 +30,8 @@ describe('Icon', () => {
   });
 
   it('defaults to the 1em inline box', () => {
-    render(<Icon name="gem" />);
-    expect(screen.getByTestId('icon-gem')).toHaveClass('h-[1em]', 'w-[1em]', 'inline-block');
+    render(<Icon name="check" />);
+    expect(screen.getByTestId('icon-check')).toHaveClass('h-[1em]', 'w-[1em]', 'inline-block');
   });
 
   it('emits exactly one height utility per size, so nothing can shadow it', () => {
@@ -40,8 +40,8 @@ describe('Icon', () => {
     // Asserting the *count* — not just presence — is what catches a regression;
     // `toHaveClass('h-6')` passed happily while the icon rendered at 1em.
     for (const size of ['text', 'xs', 'sm', 'md', 'lg', 'xl'] as const) {
-      const { unmount } = render(<Icon name="gem" size={size} />);
-      const classes = screen.getByTestId('icon-gem').getAttribute('class')?.split(/\s+/) ?? [];
+      const { unmount } = render(<Icon name="check" size={size} />);
+      const classes = screen.getByTestId('icon-check').getAttribute('class')?.split(/\s+/) ?? [];
       expect(classes.filter((c) => /^h-/.test(c))).toHaveLength(1);
       expect(classes.filter((c) => /^w-/.test(c))).toHaveLength(1);
       unmount();
@@ -49,8 +49,8 @@ describe('Icon', () => {
   });
 
   it('keeps a non-size className alongside the size class', () => {
-    render(<Icon name="gem" size="lg" className="opacity-70" />);
-    const svg = screen.getByTestId('icon-gem');
+    render(<Icon name="check" size="lg" className="opacity-70" />);
+    const svg = screen.getByTestId('icon-check');
     expect(svg).toHaveClass('h-6', 'w-6', 'opacity-70', 'inline-block');
   });
 

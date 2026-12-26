@@ -83,14 +83,6 @@ export function talentPairHref(
   return search ? `${path}?${search}` : path;
 }
 
-/**
- * Locale-less variant for contexts that deliberately let the proxy negotiate
- * the locale (cookie → `Accept-Language`) via its prefix redirect.
- */
-export function talentPathBare(talentId: string): string {
-  return `/talents/${encodeURIComponent(talentId)}`;
-}
-
 const GROUP_IDS: ReadonlySet<string> = new Set(GENERATIONS);
 
 /** Parse a raw `?group=` value (a generation id, any case); `undefined` when unknown. */

@@ -27,7 +27,7 @@ export function BranchStats({ stats, ariaLabel }: BranchStatsProps) {
       data-testid="branch-stats"
     >
       {stats.map((stat) => (
-        <Card key={stat.id} padding="sm">
+        <Card key={stat.id}>
           <p className="text-xs uppercase tracking-wide text-muted">{stat.label}</p>
           <p
             className="mt-1 whitespace-nowrap text-2xl font-semibold tabular-nums"

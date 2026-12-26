@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Talent } from '@/domain/types';
 
-import { localizedTalentName, localizeTalentNames } from './talent-name';
+import { localizedTalentName, localizeTalentNames, videoPeopleNames } from './talent-name';
 
 const fubuki: Talent = {
   id: 'fubuki',
@@ -58,5 +58,29 @@ describe('localizeTalentNames', () => {
   it('does not mutate the input talents', () => {
     localizeTalentNames([fubuki], 'ja');
     expect(fubuki.name).toBe('Shirakami Fubuki');
+  });
+});
+
+describe('videoPeopleNames', () => {
+  const people = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id, nameJp: `${id}さん` }));
+  const byId = new Map([...people, azki].map((talent) => [talent.id, talent]));
+  const ja = 'JA {names} {count}';
+  const names = (ids: string[], locale: 'ja' | 'en' = 'ja') =>
+    videoPeopleNames({ hostId: ids[0], participantIds: ids }, byId, locale, ja);
+
+  it('has the host first, once, in the page’s language', () => {
+    const video = { hostId: 'b', participantIds: ['a', 'b', 'azki'] };
+    expect(videoPeopleNames(video, byId, 'ja', ja)).toBe('bさん・aさん・AZKi');
+    expect(videoPeopleNames(video, byId, 'en', ja)).toBe('b, a, AZKi');
+  });
+
+  it('counts the people after the third', () => {
+    expect(names(['a', 'b', 'c'])).toBe('aさん・bさん・cさん');
+    expect(names(['a', 'b', 'c', 'd', 'e'])).toBe('JA aさん・bさん・cさん 2');
+  });
+
+  it('leaves out anyone not on the roster', () => {
+    expect(names(['guest', 'a'])).toBe('aさん');
+    expect(names(['guest'])).toBe('');
   });
 });

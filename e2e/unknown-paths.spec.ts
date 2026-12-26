@@ -232,7 +232,9 @@ test.describe('Known URLs are not caught by the 404 rewrites', () => {
     ['/en/branches/jp', 'text/html'],
     ['/sitemap.xml', 'application/xml'],
     ['/robots.txt', 'text/plain'],
+    ['/ja/lives', 'text/html'],
     ['/api/og/song?title=Test&videos=1', 'image/png'],
+    ['/api/og/milestone?label=Test', 'image/png'],
   ]) {
     test(`${path} is a 200`, async ({ request }) => {
       const res = await request.get(path, { maxRedirects: 0 });

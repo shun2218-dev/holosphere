@@ -153,9 +153,8 @@ describe('Backdrop', () => {
       ['text on the accent', rgb(theme.onAccent), accent],
       // Fixed colours: `Badge`, whose story checks that these are what it really paints.
       ['amber badge', rgb('#fee685'), mix(rgb('#ffd230'), page, 0.15)],
-      ['emerald badge', rgb('#a4f4cf'), mix(rgb('#5ee9b5'), page, 0.15)],
       ['rose badge', rgb('#ffccd3'), mix(rgb('#ffa1ad'), page, 0.15)],
-      ['ink badge', white, mix(white, page, 0.12)],
+      ['white on an inset', white, mix(white, page, 0.12)],
     ];
     for (const [name, text, behind] of pairs) {
       expect(contrast(text, behind), name).toBeGreaterThanOrEqual(4.5);

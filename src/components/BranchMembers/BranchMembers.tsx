@@ -38,7 +38,7 @@ export function BranchMembers({
 }: BranchMembersProps) {
   if (members.length === 0) return null;
   return (
-    <DashboardCard padding="sm" heading={heading} sub={sub}>
+    <DashboardCard heading={heading} sub={sub}>
       <ul
         className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
         aria-label={ariaLabel}
