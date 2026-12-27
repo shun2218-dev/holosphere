@@ -65,7 +65,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('歌');
     await expect(
-      canvas.getByText('歌ってみた・オリジナル曲はまだありません。いまは歌枠で歌っています。'),
+      canvas.getByText('歌ってみた・オリジナル曲はまだありません。現在は歌枠で歌っています。'),
     ).toBeVisible();
     await expect(canvas.getByTestId('talent-karaoke-mela-karaoke-1')).toHaveTextContent(
       '歌枠・11月30日・2時間1分・33.8万回',

@@ -11,6 +11,22 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **A weekly job asks a person to look for missing setlists** (#533). `setlist-check.yml`
+  opens one Issue per past live when the official event page gets its report, or 35 days
+  after the last day when none has come. It covers lives that end from 2026-11-23 (older
+  ones are in #506) and never changes the site's data. The schedule starts with the
+  release that has the file.
+
+### Changed
+
+- **A past live says "couldn't confirm the setlist" only when someone looked** (#533).
+  `live-setlists.ts` can hold a `none` record with the day of the check (35 days or more
+  after the last day) and the pages looked at. Every other past live without a setlist
+  says 「セットリストはまだ確認できていません。」, however long ago it was. No live has a
+  record yet. Release it together with #523, which writes the text for a checked one.
+
 ## [1.29.1] - 2026-12-15
 
 ### Fixed

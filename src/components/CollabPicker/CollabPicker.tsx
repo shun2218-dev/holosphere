@@ -41,7 +41,7 @@ export interface CollabPickerProps {
   /** `?all=1`: 「すべてを出す」 followed without JavaScript. */
   initialExpanded?: boolean;
   /**
-   * 「1人を選ぶと、…」, between the search and the branches. Left out beside the empty
+   * 「タレントを1人選ぶと、…」, between the search and the branches. Left out beside the empty
    * map (#491), whose heading says it.
    */
   intro?: string;

@@ -159,7 +159,7 @@ export const Populated: Story = {
       /^誰を中心に\sしますか$/,
     );
     await expect(canvas.getByTestId('collab-entry-caption')).toHaveTextContent(
-      'この30日でコラボが多い人',
+      'この30日でコラボが多いタレント',
     );
     const links = canvasElement.querySelectorAll('[data-testid^="collab-entry-suggestion-"]');
     await expect(links).toHaveLength(8);
