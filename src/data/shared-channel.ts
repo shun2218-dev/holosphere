@@ -24,6 +24,7 @@ export type SharedChannelOwner = (typeof SHARED_CHANNEL.owners)[number];
 export const SHARED_CHANNEL_VIDEOS: Readonly<Record<string, SharedChannelOwner | 'both'>> = {
   TXmrfsf9PMw: 'fuwawa-abyssgard', // キュートなカノジョ - FUWAWA ver.
   xuvZmeVhqY4: 'mococo-abyssgard', // キュートなカノジョ - MOCOCO ver.
+  UrLISw5iDWU: 'fuwawa-abyssgard', // Fuwawa's first solo karaoke; the title ends 【FUWAMOCO｜告知あり】
 };
 
 /**

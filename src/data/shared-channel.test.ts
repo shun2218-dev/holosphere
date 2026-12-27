@@ -54,6 +54,15 @@ describe('sharedVideoOwners', () => {
     expect(sharedVideoOwners({ id: 'xuvZmeVhqY4', title: '【FUWAWA SOLO】' })).toEqual([MOCOCO]);
   });
 
+  it('gives Fuwawa’s first solo karaoke to Fuwawa, though its title has no mark', () => {
+    const title =
+      "【ROCK N' RAWR PARTY】fuwawa's 1st time solo singin' + announcement🐾【FUWAMOCO｜告知あり】";
+    expect(ownersOfTitle(title)).toEqual(BOTH);
+    expect(
+      sharedVideoCredits({ id: 'UrLISw5iDWU', title, hostId: FUWAWA, participantIds: BOTH }),
+    ).toEqual({ hostId: FUWAWA, participantIds: [FUWAWA], kind: 'solo' });
+  });
+
   it('is not fooled by ids that are names of object properties', () => {
     expect(sharedVideoOwners({ id: 'constructor', title: 'x' })).toEqual(BOTH);
   });
