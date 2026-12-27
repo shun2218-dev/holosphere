@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { type ReactNode, Suspense } from 'react';
+import { cache, type ReactNode, Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
@@ -137,10 +137,11 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
-/** Whether the page exists. The metadata and the page must give the same answer. */
-async function isOnRoster(talentId: string): Promise<boolean> {
-  return (await getTalents()).some((entry) => entry.id === talentId);
-}
+/** Whether the page exists. One answer per request, so the metadata and the page agree. */
+const isOnRoster = cache(
+  async (talentId: string): Promise<boolean> =>
+    (await getTalents()).some((entry) => entry.id === talentId),
+);
 
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;

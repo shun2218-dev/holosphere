@@ -186,6 +186,9 @@ test.describe('Unknown ids on dynamic routes are real 404s', () => {
     '/en/talents/marine/with/marine',
     '/en/branches/zz-not-a-branch',
     '/ja/branches/zz-not-a-branch',
+    '/en/lives/zz-no-such-live',
+    '/ja/lives/zz-no-such-live',
+    '/en/talents/zz-no-such-talent?m=most_viewed_stream',
   ];
 
   for (const path of UNKNOWN_IDS) {

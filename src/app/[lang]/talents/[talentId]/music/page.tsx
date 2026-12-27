@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { SongSteps, type SongStepView } from '@/components/SongSteps/SongSteps';
 import { TalentMusicEmpty } from '@/components/TalentMusicEmpty/TalentMusicEmpty';
@@ -73,10 +73,11 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
-/** Whether the page exists. The metadata and the page must give the same answer. */
-async function isOnRoster(talentId: string): Promise<boolean> {
-  return (await getTalents()).some((entry) => entry.id === talentId);
-}
+/** Whether the page exists. One answer per request, so the metadata and the page agree. */
+const isOnRoster = cache(
+  async (talentId: string): Promise<boolean> =>
+    (await getTalents()).some((entry) => entry.id === talentId),
+);
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, talentId: rawId } = await params;

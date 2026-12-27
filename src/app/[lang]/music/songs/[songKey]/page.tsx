@@ -67,8 +67,7 @@ interface ResolvedSongHub {
 /**
  * Resolve the hub for a raw `[songKey]` segment: decode → canonicalize → group.
  * Returns `null` for malformed keys, stoplisted tags, and keys no video
- * carries — the page maps all three to `notFound()`, and `generateMetadata`
- * to the default catalog title. The grouping runs over the same `use cache`
+ * carries — all three are a 404 (see `missing/page.tsx`). The grouping runs over the same `use cache`
  * reads as the catalog, so it adds no extra DB cost; React `cache()` makes the
  * page body and `generateMetadata` share one result per request (#438), so the
  * whole catalog is grouped once, not twice.

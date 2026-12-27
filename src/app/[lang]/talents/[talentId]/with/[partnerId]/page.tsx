@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 
 import { TalentPair, type TalentPairPerson } from '@/components/TalentPair/TalentPair';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
@@ -57,8 +57,11 @@ function decodeId(raw: string): string | null {
   }
 }
 
-/** Both talents, in the URL's order, or null when either isn't in the roster. */
-async function findPair(
+/**
+ * Both talents, in the URL's order, or null when either isn't in the roster. One answer
+ * per request, so the metadata and the page agree.
+ */
+const findPair = cache(async function findPair(
   rawFirst: string,
   rawSecond: string,
 ): Promise<{ first: Talent; second: Talent } | null> {
@@ -69,7 +72,7 @@ async function findPair(
   const first = roster.find((talent) => talent.id === firstId);
   const second = roster.find((talent) => talent.id === secondId);
   return first && second ? { first, second } : null;
-}
+});
 
 // One pair per locale at build, not every pair: there are thousands. Every other
 // pair is rendered on its first request (see `sample-params.ts`).
