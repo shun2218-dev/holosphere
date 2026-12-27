@@ -781,3 +781,55 @@ export const Searched: Story = {
     await expect(form.getByRole('searchbox')).toHaveValue('');
   },
 };
+
+/** A kind and solo or collab can be chosen together: each has its ✓, and 「すべて」 has none (#522). */
+export const TwoFiltersChosen: Story = {
+  args: {
+    chips: [
+      { id: 'all', label: 'すべて', count: '30', href: BASE, active: false },
+      {
+        id: 'original',
+        label: 'オリジナル曲',
+        count: '8',
+        href: `${BASE}?mode=collab`,
+        active: true,
+      },
+      {
+        id: 'cover',
+        label: '歌ってみた',
+        count: '5',
+        href: `${BASE}?type=cover&mode=collab`,
+        active: false,
+      },
+      {
+        id: 'solo',
+        label: 'ソロ',
+        count: '12',
+        href: `${BASE}?type=original&mode=solo`,
+        active: false,
+        gapBefore: true,
+      },
+      { id: 'collab', label: 'コラボ', count: '8', href: `${BASE}?type=original`, active: true },
+    ],
+    groups: many().slice(0, 1),
+    total: 8,
+  },
+  play: async ({ canvasElement }) => {
+    const chips = within(within(canvasElement).getByRole('list', { name: l.filtersAria }));
+    await expect(chips.getAllByTestId('icon-check')).toHaveLength(2);
+    for (const link of chips.getAllByRole('link')) {
+      const chosen = /オリジナル曲|コラボ/.test(link.textContent ?? '');
+      await expect(within(link).queryAllByTestId('icon-check')).toHaveLength(chosen ? 1 : 0);
+      await expect(link.getAttribute('aria-current')).toBe(chosen ? 'true' : null);
+      // As tall as the chips on /music.
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** The same on the narrowest phone, where the chips scroll sideways. */
+export const TwoFiltersChosenPhone: Story = {
+  ...TwoFiltersChosen,
+  globals: { viewport: { value: 'mobile1' } },
+};

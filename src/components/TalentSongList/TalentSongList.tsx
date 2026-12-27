@@ -255,7 +255,7 @@ export function TalentSongList({
                   aria-current={chip.active ? 'true' : undefined}
                   data-testid={`talent-songs-chip-${chip.id}`}
                   className={cn(
-                    'flex min-h-9 items-center gap-1.5 px-4 text-sm',
+                    'flex min-h-11 items-center gap-1.5 px-4 text-sm',
                     FOCUS,
                     chip.active
                       ? 'bg-accent text-on-accent'
@@ -269,7 +269,7 @@ export function TalentSongList({
               </li>
             ))}
           </ul>
-          <div className="relative flex items-center text-sm lg:gap-2">
+          <div className="relative flex shrink-0 items-center whitespace-nowrap text-sm lg:gap-2">
             {/* On a phone it lies over the select, so pressing it opens the select.
               The offset cancels the drawing's side margin, to line up with the chips.
               A colour set on an svg itself stays in forced-colours mode, so it's set there too. */}
@@ -565,9 +565,10 @@ function SongRows({
 
 /**
  * Row links stop below the sticky tabs and chips when focus scrolls to them, so
- * the focused link is never hidden under the bar (WCAG 2.4.11).
+ * the focused link is never hidden under the bar (WCAG 2.4.11). The bar is 223px at its
+ * tallest: a phone with the search open. The rest is for the focus ring.
  */
-const BELOW_BAR = 'scroll-mt-56';
+const BELOW_BAR = 'scroll-mt-60';
 
 const MORE =
   'mt-8 inline-flex min-h-12 items-center justify-center px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
