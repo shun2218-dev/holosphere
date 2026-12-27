@@ -1,7 +1,7 @@
 /**
  * Reads which characters a font file holds. Used by the font tests
  * (`card-fonts.test.ts`, `fonts.test.ts`), which check that a card's text is never
- * drawn as empty boxes.
+ * drawn as empty boxes, and by `share-card.ts`, to choose how long a card is cached.
  */
 
 /**

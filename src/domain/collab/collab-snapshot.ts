@@ -24,6 +24,7 @@
  * note shows, which comes from the same run), so a row from a stopped job is old but
  * never claims old collabs as recent.
  */
+import { videoOwnerIds } from '@/data/shared-channel';
 import { buildTalentProfile, type Collaborator } from '../talent/talent-profile';
 import type { GenerationId, StreamFacts, Talent } from '../types';
 import {
@@ -183,9 +184,10 @@ export function accumulateCollabSnapshot(
   const participantIds = Array.from(new Set(stream.participantIds)).sort((a, b) =>
     a.localeCompare(b),
   );
-  // `buildTalentProfile`: hosted when the host; a guest appearance when on it, not hosting.
-  bump(acc.hosted, stream.hostId);
-  for (const id of participantIds) if (id !== stream.hostId) bump(acc.guest, id);
+  // `buildTalentProfile`: hosted when it is their own; a guest appearance when only on it.
+  const owners = videoOwnerIds(stream);
+  for (const id of owners) bump(acc.hosted, id);
+  for (const id of participantIds) if (!owners.includes(id)) bump(acc.guest, id);
 
   if (participantIds.length < 2) return; // nobody to share it with
   acc.shared.push({
@@ -362,8 +364,8 @@ export function egoFromSnapshot(
   talents: readonly Talent[],
 ): CollabEgoData | null {
   if (!sameIds(Object.keys(payload.talents), talents)) return null;
+  if (!Object.hasOwn(payload.talents, talentId)) return null;
   const counts = payload.talents[talentId];
-  if (!counts) return null;
   const byId = new Map(talents.map((talent) => [talent.id, talent]));
   const collaborators = Object.entries(counts.partners)
     .map(([id, sessions]): CollabEgoPartner => {

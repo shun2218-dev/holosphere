@@ -29,6 +29,7 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { findPenlight } from '@/data/penlight-colors';
+import { channelIdOf, isSharedChannelOwner } from '@/data/shared-channel';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import type { TalentMilestone } from '@/db/mappers';
 import {
@@ -79,7 +80,7 @@ import { isShorts } from '@/domain/video/music';
 import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizedTalentName } from '@/i18n/talent-name';
+import { localizedTalentName, sharedChannelNote } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildTalentJsonLd } from '@/seo/json-ld';
@@ -421,6 +422,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const generation = affiliationLabel(talent.generation, locale);
   const affiliation = affiliationParts(talent.generation, locale);
 
+  const channelId = channelIdOf(talent);
+  const channelNote = isSharedChannelOwner(talentId)
+    ? sharedChannelNote(f.sharedChannel, roster, locale)
+    : null;
+
   const hero = {
     name: talent.name,
     // Who they are (#445): the branch and the unit stay links (the unit's to the rest
@@ -473,11 +479,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 entry.kind === 'shorts' ? { tab: 'shorts' } : {},
               ),
             },
-    channel: talent.youtubeChannelId
+    channel: channelId
       ? {
           label: f.channel,
           shortLabel: f.channelShort,
-          href: `https://www.youtube.com/channel/${encodeURIComponent(talent.youtubeChannelId)}`,
+          href: `https://www.youtube.com/channel/${encodeURIComponent(channelId)}`,
           newTab: f.newTab,
         }
       : null,
@@ -675,7 +681,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
         <TalentHero
           {...hero}
-          stats={<TalentStatRow stats={phoneStats} label={t.statsAria} note={statsNote} />}
+          stats={
+            <TalentStatRow
+              stats={phoneStats}
+              label={t.statsAria}
+              note={statsNote}
+              channelNote={channelNote}
+            />
+          }
         />
 
         <TalentToc items={toc} label={f.toc.aria} />
@@ -692,6 +705,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               stats={stats}
               statsLabel={t.statsAria}
               statsNote={statsNote}
+              channelNote={channelNote}
               collaborators={profile.collaborators.slice(0, 5).map((c) => ({
                 id: c.talentId,
                 name: c.name,

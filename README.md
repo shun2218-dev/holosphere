@@ -23,7 +23,7 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 | --- | --- | --- | --- |
 | ドメイン | `src/domain/` | フレームワークに依存しない、純粋な集計と幾何計算（React も DOM も使わない） | Vitest（`unit`、jsdom） |
 | データ（フィクスチャ） | `src/data/` | 基準となるサンプルデータ。DB のシード、テスト、Storybook に使う | — |
-| 永続化 | `src/db/` | Drizzle のスキーマと、Postgres の行をドメインモデルに変換するキャッシュ付き（`use cache`）の読み込み。Server Action による更新 | Vitest（DB はモック） |
+| 永続化 | `src/db/` | Drizzle のスキーマと、Postgres の行をドメインモデルに変換するキャッシュ付き（`use cache`）の読み込み | Vitest（DB はモック） |
 | コンポーネント | `src/components/` | ドメインの出力を描く、薄くアクセシブルな SVG/DOM | Vitest RTL + Storybook の play テスト |
 | ページ | `src/app/` | サーバーで組み立てるダッシュボード（Postgres から読む非同期 RSC） | Playwright E2E |
 
@@ -501,6 +501,25 @@ JSON や形が違う）で終わるたびに、poll は `ingestion_failures`（�
 npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
   --tags game,Minecraft            # ENV_FILE=.env.production to target prod
 ```
+
+### 2人で1つのチャンネル（フワワとモココ）
+
+[`src/data/shared-channel.ts`](src/data/shared-channel.ts) が、動画ごとに誰のものかを
+決めます。順番は、手で管理する一覧（`SHARED_CHANNEL_VIDEOS`）、題名のはっきりした印
+（`【FUWAWA SOLO】`、`- MOCOCO ver.` など）、どちらもなければ2人です。新しい動画には
+取り込みのときに効きます。一覧を変えたら、保存済みの動画を下のスクリプトで直します。
+
+```bash
+# --env .env.production for prod
+npx tsx src/scripts/repair-shared-channel.ts                          # writes only a plan file
+npx tsx src/scripts/repair-shared-channel.ts --apply <plan file>      # makes exactly those changes
+npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>    # shows the undo; --write does it
+```
+
+実行するたびに、変更の前と後の値を別々の JSON ファイルに残します。本番では、最初の
+実行で出たファイルをオーナーに見てもらい、承認されたファイルを `--apply` に渡します。
+データがそのあと変わっていて同じ変更にならないときは、何も書かずに止まります。
+`--revert` は、直したときのままの動画だけを元に戻します。タレントごとの再生数などは、次の夜の集計で変わります。
 
 ### 監視
 

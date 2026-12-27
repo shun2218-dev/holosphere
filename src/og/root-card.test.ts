@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { LOCALES } from '@/i18n/config';
 
-import { ROOT_CARD_CACHE_CONTROL, ROOT_CARD_COPY, rootCardText } from './root-card';
+import { ROOT_CARD_COPY, rootCardText } from './root-card';
 import { rootCardResponse } from './root-card-route';
+import { SHARE_CARD_CACHE_CONTROL } from './share-card';
 
 describe('root share card', () => {
   it('has its words in every locale', () => {
@@ -42,8 +43,8 @@ describe('root share card', () => {
     const res = await rootCardResponse(Promise.resolve({ lang: 'ja' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/png');
-    expect(res.headers.get('cache-control')).toBe(ROOT_CARD_CACHE_CONTROL);
-    expect(ROOT_CARD_CACHE_CONTROL).toContain('s-maxage=86400');
+    expect(res.headers.get('cache-control')).toBe(SHARE_CARD_CACHE_CONTROL);
+    expect(SHARE_CARD_CACHE_CONTROL).toContain('s-maxage=86400');
   });
 
   it('is a 404 for a locale the site does not have', async () => {

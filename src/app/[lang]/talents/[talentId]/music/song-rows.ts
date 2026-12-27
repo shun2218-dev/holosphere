@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 
 import type { SongGroupView, SongRowView } from '@/components/TalentSongList/TalentSongList';
+import { isOwnVideo } from '@/data/shared-channel';
 import {
   getMusicCatalog,
   getTalentKaraokeVideos,
@@ -134,7 +135,7 @@ export function talentSongView(
   };
 
   const rowOf = (video: MusicVideo, grouped: boolean): SongRowView => {
-    const host = video.hostId === talent.id ? undefined : talentsById.get(video.hostId);
+    const host = isOwnVideo(video, talent.id) ? undefined : talentsById.get(video.hostId);
     const { milestone, gain, etaDays } = songGrowth(video.viewCount, gains, video.id);
     const badge = rowBadgeOf(tab, video);
     return {

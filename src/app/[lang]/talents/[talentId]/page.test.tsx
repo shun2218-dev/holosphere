@@ -655,3 +655,49 @@ it('links the generation, but lists nobody, for someone who debuted years ago (#
   expect(html).toMatch(/data-testid="talent-unit-link"[^>]*href="\/ja\/talents\?group=gen0"/);
   expect(html).not.toContain('data-testid="talent-unit-mates-');
 });
+
+/** The shared channel (#532): one video of both, and one of Fuwawa's alone. */
+const SHARED: Stream[] = [
+  {
+    id: 'joint',
+    title: 'good morning',
+    hostId: 'fuwawa-abyssgard',
+    participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+    startedAt: '2026-10-20T12:00:00Z',
+    durationMin: 60,
+    kind: 'collab',
+    tags: ['Minecraft'],
+  },
+  {
+    id: 'solo',
+    title: '【FUWAWA SOLO】',
+    hostId: 'fuwawa-abyssgard',
+    participantIds: ['fuwawa-abyssgard'],
+    startedAt: '2026-10-21T12:00:00Z',
+    durationMin: 60,
+    kind: 'solo',
+    tags: ['Minecraft'],
+  },
+];
+const hostedOf = (html: string) => /自分のチャンネルの配信<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
+
+it.each([
+  ['fuwawa-abyssgard', '2'],
+  ['mococo-abyssgard', '1'],
+])('%s has the videos of both, the channel and the note (#532)', async (id, hosted) => {
+  data.streams = SHARED;
+  const html = await htmlOf('ja', id);
+  expect(hostedOf(html)).toBe(hosted);
+  expect(guestSpotsOf(html)).toBe('0');
+  expect(html).toContain('https://www.youtube.com/channel/UCt9H_RpQzhxzlyBxFqrdHqA');
+  for (const section of ['views', 'moments', 'games']) {
+    expect(html).toContain(`data-testid="talent-section-${section}"`);
+  }
+  // Under the numbers, on a PC and on a phone.
+  expect(html.match(/は、同じYouTubeチャンネルを使っています。/g)).toHaveLength(2);
+});
+
+it('has no note about a shared channel for anyone else (#532)', async () => {
+  withDirection('hoshimachi-suisei', 34);
+  expect(await htmlOf('ja', 'hoshimachi-suisei')).not.toContain('channel-note');
+});

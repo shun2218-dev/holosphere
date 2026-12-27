@@ -7,6 +7,7 @@ import { inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { streamIngestSchema } from '@/app/api/ingest/schema';
+import { assertSharedOwnersKnown } from '@/data/shared-channel';
 import { upsertStreamTx } from '@/db/ingest-core';
 import { type schema, streams } from '@/db/schema';
 import { checkAnswers } from '@/ingestion/answer-check';
@@ -222,6 +223,8 @@ export async function processChannel(
     /^UC[\w-]{22}$/.test(channel) || !uploadsPlaylistId.startsWith('UU')
       ? channel
       : `UC${uploadsPlaylistId.slice(2)}`;
+  // Before any Gemini call (#532).
+  assertSharedOwnersKnown(hostId, rosterIds);
   console.log(`\nChannel: ${channelTitle}  →  host: ${hostId}`);
 
   // Quota saver: stop paging the uploads playlist as soon as a whole page is
