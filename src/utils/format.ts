@@ -55,7 +55,7 @@ function countUnit(count: number, locale: Locale): CountUnit & { step: number } 
  * 億 and B have up to two. Zeros at the end are dropped (`2億`). Below 10,000 it is
  * the whole number with separators (`9,999`), never a decimal (#378).
  *
- * For what is still left to go, use {@link formatRemaining}.
+ * For what is still left to go, and for 「N以下」, use {@link formatCountUp}.
  */
 export function formatCount(value: number, locale: Locale): string {
   const whole = new Intl.NumberFormat(locale);
@@ -72,10 +72,11 @@ export function formatCount(value: number, locale: Locale): string {
 }
 
 /**
- * What is left before a milestone, as {@link formatCount} writes it but rounded **up**:
- * cut off, it would promise the milestone sooner than it comes.
+ * As {@link formatCount}, but rounded **up**, for the two places where a lower number
+ * would be untrue (#546): what is left before a milestone (it would come later than
+ * promised), and 「N以下」 / "N or fewer" (12,345 isn't 「1.2万以下」).
  */
-export function formatRemaining(value: number, locale: Locale): string {
+export function formatCountUp(value: number, locale: Locale): string {
   const count = Math.ceil(value);
   if (count < 10_000) return formatCount(count, locale);
   const { step } = countUnit(count, locale);

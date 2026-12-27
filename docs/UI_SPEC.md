@@ -63,8 +63,9 @@ analytics specs. They are not negotiable; a component that violates one is wrong
    Short counts (`formatCount`, #546) are **cut off, never rounded up**, so nothing reads as
    a milestone it hasn't reached: 1億9,600万 is `1.96億`, not `2億`. 億 and B have up to two
    decimals; 万, K and M have one below 100 of the unit and none from there. Zeros at the
-   end are dropped (`2億`). Only what is left before a milestone (`formatRemaining`) is
-   rounded up, so it never promises the milestone too soon.
+   end are dropped (`2億`). Only two are rounded up (`formatCountUp`), because a lower
+   number would be untrue: what is left before a milestone, and "N or fewer"
+   (「ふだんは1.3万以下」 for 12,345). An "at least N" is cut off.
 4. **Discovery through connection.** Every chart offers a path to "who else?" / "what
    next?" — consistent **drill-in to a talent** from every Persona B view.
 5. **Reuse, don't reinvent.** Aggregation + geometry live in pure, framework-free

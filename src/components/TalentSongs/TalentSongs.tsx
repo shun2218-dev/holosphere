@@ -5,7 +5,7 @@ import type { HighlightVideo } from '@/domain/talent/music-highlights';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatCount, formatRemaining } from '@/utils/format';
+import { formatCount, formatCountUp } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export interface TalentSongsProps {
@@ -148,7 +148,7 @@ export function TalentSongs({
                       {'　'}
                       <span className="text-ink">
                         {fillTemplate(g.remaining, {
-                          count: formatRemaining(growth.milestone.remaining, locale),
+                          count: formatCountUp(growth.milestone.remaining, locale),
                         })}
                       </span>
                     </span>

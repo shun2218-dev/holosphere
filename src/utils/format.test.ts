@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatCount, formatDuration, formatPeriod, formatRemaining } from './format';
+import { formatCount, formatCountUp, formatDuration, formatPeriod } from './format';
 
 describe('formatCount', () => {
   it('writes counts below 10,000 as whole numbers with separators', () => {
@@ -74,21 +74,21 @@ describe('formatCount', () => {
   });
 });
 
-describe('formatRemaining', () => {
+describe('formatCountUp', () => {
   it('is rounded up, so it never says less is left than there is (#546)', () => {
-    expect(formatRemaining(1, 'ja')).toBe('1');
-    expect(formatRemaining(9_999, 'ja')).toBe('9,999');
-    expect(formatRemaining(12_001, 'ja')).toBe('1.3万');
-    expect(formatRemaining(11_340_001, 'ja')).toBe('1,135万');
-    expect(formatRemaining(11_340_001, 'en')).toBe('11.4M');
+    expect(formatCountUp(1, 'ja')).toBe('1');
+    expect(formatCountUp(9_999, 'ja')).toBe('9,999');
+    expect(formatCountUp(12_001, 'ja')).toBe('1.3万');
+    expect(formatCountUp(11_340_001, 'ja')).toBe('1,135万');
+    expect(formatCountUp(11_340_001, 'en')).toBe('11.4M');
   });
 
   it('leaves an exact number alone, and moves to the next unit when it gets there', () => {
-    expect(formatRemaining(4_000_000, 'ja')).toBe('400万');
-    expect(formatRemaining(6_600_000, 'en')).toBe('6.6M');
-    expect(formatRemaining(999_999, 'ja')).toBe('100万');
-    expect(formatRemaining(999_999, 'en')).toBe('1M');
-    expect(formatRemaining(99_999_999, 'ja')).toBe('1億');
+    expect(formatCountUp(4_000_000, 'ja')).toBe('400万');
+    expect(formatCountUp(6_600_000, 'en')).toBe('6.6M');
+    expect(formatCountUp(999_999, 'ja')).toBe('100万');
+    expect(formatCountUp(999_999, 'en')).toBe('1M');
+    expect(formatCountUp(99_999_999, 'ja')).toBe('1億');
   });
 });
 
