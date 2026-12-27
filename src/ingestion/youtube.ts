@@ -17,6 +17,8 @@ export interface VideoDetails {
   id: string;
   title: string;
   description: string;
+  /** The channel that uploaded it, which can differ from the feed it was found in (#583). */
+  channelId: string;
   channelTitle: string;
   /** Real stream start (live details) when available, else the upload time. */
   startedAt: string;
@@ -42,6 +44,7 @@ interface VideosListResponse {
       title?: string;
       description?: string;
       publishedAt?: string;
+      channelId?: string;
       channelTitle?: string;
     };
     contentDetails?: { duration?: string };
@@ -362,8 +365,9 @@ export interface VideoDetailsResult {
   videos: VideoDetails[];
   /**
    * How many requested ids were in batches whose `videos.list` call failed, or that
-   * we stopped waiting for, after any retries. An id that is only missing from a successful
-   * response (deleted or private, for example) isn't a failure.
+   * we stopped waiting for, after any retries. Also videos returned without a channel id
+   * (#583). An id that is only missing from a successful response (deleted or private,
+   * for example) isn't a failure.
    */
   failedCount: number;
 }
@@ -438,10 +442,20 @@ async function fetchVideoBatches(
       const id = item.id;
       const title = item.snippet?.title?.trim();
       if (!id || !title) continue;
+      // YouTube always sends this. Without it nobody knows whose video it is, and a wrong
+      // host would stay: a saved video is never fetched again. So don't guess. Counting
+      // it as failed makes the job fail visibly, and the next run asks again (#583).
+      const channelId = item.snippet?.channelId;
+      if (!channelId) {
+        failedCount += 1;
+        console.warn(`videos.list returned ${id} without a channel id — skipping it`);
+        continue;
+      }
       videos.push({
         id,
         title,
         description: item.snippet?.description ?? '',
+        channelId,
         channelTitle: item.snippet?.channelTitle ?? '',
         startedAt: item.liveStreamingDetails?.actualStartTime ?? item.snippet?.publishedAt ?? '',
         durationMin: isoDurationToMinutes(item.contentDetails?.duration),
@@ -450,6 +464,32 @@ async function fetchVideoBatches(
   }
 
   return { videos, failedCount };
+}
+
+/**
+ * Which channel uploaded each video, for up to 50 ids: one `videos.list` call, 1 quota
+ * unit. Like `fetchVideoStats`, it throws when the call fails, so the caller can stop on
+ * a spent quota. Videos that YouTube doesn't return are missing from the result.
+ */
+export async function fetchVideoUploaders(
+  videoIds: string[],
+  apiKey: string,
+): Promise<Map<string, { channelId: string; channelTitle: string }>> {
+  if (videoIds.length === 0) return new Map();
+  if (videoIds.length > YT_PAGE_SIZE) {
+    throw new Error(
+      `fetchVideoUploaders: ${videoIds.length} ids exceeds the ${YT_PAGE_SIZE}-id batch limit — chunk before calling`,
+    );
+  }
+  const page = await fetchJson<VideosListResponse>(
+    youtubeUrl('videos', { part: 'snippet', id: videoIds.join(',') }, apiKey),
+  );
+  const uploaders = new Map<string, { channelId: string; channelTitle: string }>();
+  for (const { id, snippet } of page.items ?? []) {
+    if (!id || !snippet?.channelId) continue;
+    uploaders.set(id, { channelId: snippet.channelId, channelTitle: snippet.channelTitle ?? '' });
+  }
+  return uploaders;
 }
 
 /** A video's public engagement counts. Hideable counts are `null` when absent. */

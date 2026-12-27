@@ -31,7 +31,8 @@ import { Pool } from 'pg';
 import { streamIngestSchema } from '@/app/api/ingest/schema';
 import { upsertStreamTx } from '@/db/ingest-core';
 import { ingestionFailures, schema, talents } from '@/db/schema';
-import { buildOverrideCandidate } from '@/ingestion/override';
+import { assertHostUploaded, buildOverrideCandidate } from '@/ingestion/override';
+import { channelHostsOf } from '@/ingestion/uploader';
 import { fetchVideoDetails } from '@/ingestion/youtube';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
@@ -43,7 +44,8 @@ const HELP = `Force-ingest ONE quarantined video, bypassing Gemini.
 
   --video <id>      YouTube video id to force in (required).
   --host <talentId> Roster id that hosts the video (required); it becomes the
-                    only participant, so the stream is recorded as solo.
+                    only participant, so the stream is recorded as solo. Stops
+                    if another channel uploaded the video.
   --tags <a,b,c>    Comma-separated tags (optional; normalised by the shared
                     ingest schema like every other path).
   --dry-run         Fetch + validate, but write nothing and clear nothing.
@@ -125,7 +127,9 @@ async function main(): Promise<void> {
   const db = drizzle(pool, { schema });
 
   try {
-    const rosterRows = await db.select({ id: talents.id }).from(talents);
+    const rosterRows = await db
+      .select({ id: talents.id, youtubeChannelId: talents.youtubeChannelId })
+      .from(talents);
     const rosterIds = new Set(rosterRows.map((row) => row.id));
     if (!rosterIds.has(options.host)) {
       throw new Error(
@@ -137,6 +141,7 @@ async function main(): Promise<void> {
       videos: [video],
     } = await fetchVideoDetails([options.video], youtubeApiKey);
     if (!video) throw new Error(`YouTube returned no video for id "${options.video}"`);
+    assertHostUploaded(video, options.host, channelHostsOf(rosterRows));
     if (video.durationMin <= 0 || !video.startedAt) {
       throw new Error(
         `Video "${options.video}" is not a finished stream yet (no final duration) — nothing to override.`,

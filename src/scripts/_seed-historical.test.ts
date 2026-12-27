@@ -114,6 +114,7 @@ const makeVideo = (id: string): VideoDetails => ({
   id,
   title: `Stream ${id}`,
   description: 'desc',
+  channelId: CHANNEL,
   channelTitle: 'Shiranui Flare Ch.',
   startedAt: '2026-06-10T11:00:00Z',
   durationMin: 95,
@@ -125,6 +126,7 @@ function makeContext(options: Partial<CliOptions> = {}): BackfillContext {
     db: makeDb(),
     roster,
     rosterIds: new Set(roster.keys()),
+    channelHosts: new Map([[CHANNEL, 'flare']]),
     youtubeApiKey: 'yt-key',
     geminiApiKey: 'gm-key',
     limit: undefined,
@@ -178,6 +180,44 @@ afterEach(() => {
 });
 
 const savedIds = () => h.upsert.mock.calls.map(([, stream]) => stream.id);
+
+describe('processChannel — videos from other channels (#583)', () => {
+  it("saves another talent's video as theirs, and skips one from outside the roster", async () => {
+    h.fetchDetails.mockResolvedValue({
+      videos: [
+        makeVideo('vid-1'),
+        { ...makeVideo('vid-2'), channelId: 'UC-noel' },
+        { ...makeVideo('vid-3'), channelId: 'UC-outside' },
+      ],
+      failedCount: 0,
+    });
+    const ctx = makeContext();
+    ctx.roster.set('noel', 'Shirogane Noel');
+    ctx.rosterIds.add('noel');
+    ctx.channelHosts = new Map([...ctx.channelHosts, ['UC-noel', 'noel']]);
+    await processChannel(CHANNEL, 'flare', ctx);
+
+    expect(h.upsert.mock.calls.map(([, stream]) => [stream.id, stream.hostId])).toEqual([
+      ['vid-1', 'flare'],
+      ['vid-2', 'noel'],
+    ]);
+    expect(ctx.counts).toMatchObject({ fetched: 3, upserted: 2, skippedOtherChannel: 1 });
+    expect(summaryLine(ctx.counts, ctx.abortReason)).toContain('skippedOtherChannel=1');
+    expect(runFailures(ctx.counts, LIMITS, ctx.abortReason)).toEqual([]);
+  });
+
+  it('still saves a channel outside the roster as the talent given with --host', async () => {
+    const channelId = `UC${'x'.repeat(22)}`;
+    h.fetchDetails.mockResolvedValue({
+      videos: [{ ...makeVideo('vid-1'), channelId }],
+      failedCount: 0,
+    });
+    const ctx = makeContext();
+    await processChannel(channelId, 'flare', ctx);
+
+    expect(h.upsert.mock.calls.map(([, stream]) => stream.hostId)).toEqual(['flare']);
+  });
+});
 
 describe('processChannel — videos.list failures (#324)', () => {
   it('counts nothing as failed when every batch succeeds, and the run passes', async () => {

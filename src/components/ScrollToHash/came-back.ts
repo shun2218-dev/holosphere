@@ -10,8 +10,13 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** Only true once `popstate` has come, which in Chromium can be after the page shows. */
-export const cameBack = () => wentBackTo === window.location.href;
+/**
+ * Only true once `popstate` has come, which in Chromium can be after the page shows.
+ * Next hears that event before the listener above, and React can build the page between
+ * the two: the event itself tells then, as it does for React (#596).
+ */
+export const cameBack = () =>
+  wentBackTo === window.location.href || window.event?.type === 'popstate';
 
 /** The reader is leaving a page: if not by back or forward, the last one is history. */
 export function forgetOldTraversal() {

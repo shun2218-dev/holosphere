@@ -13,11 +13,17 @@ import type { Locale } from '@/i18n/config';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 
 /**
- * Keys that two different songs share, so they share one page: IRyS's "TwiLight" and
- * Towa's "Twilight", AZKi's "ERROR" and Towa's "-ERROR". A setlist can't tell which one
- * that page is about, so it links to neither.
+ * Keys that two different songs share, so a setlist's title could open a page about the
+ * other one, and links to neither. Kept by hand, only with cases someone has confirmed
+ * (#596): a different singer doesn't mean a different song, since covers are normal.
  */
-const SHARED_SONG_KEYS: ReadonlySet<string> = new Set(['twilight', 'error']);
+const SHARED_SONG_KEYS: ReadonlySet<string> = new Set([
+  'twilight', // IRyS's "TwiLight" and Towa's "Twilight"
+  'error', // AZKi's "ERROR" and Towa's "-ERROR"
+  'コトノハ', // AZKi's and Roboco's own songs
+  'オレンジ', // the "Toradora!" ending theme and SMAP's song
+  '初恋', // Marine sang it in 2024; the page is about Kobo's own song from 2026
+]);
 
 type Roster = Awaited<ReturnType<typeof getTalents>>;
 

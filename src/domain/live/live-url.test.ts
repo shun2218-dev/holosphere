@@ -19,8 +19,8 @@ const live: Live = {
 const setlist: LiveSetlist = {
   status: 'full',
   shows: [
-    { name: null, songs: [] },
-    { name: null, songs: [] },
+    { key: 'day1', name: null, songs: [] },
+    { key: 'day2', name: null, songs: [] },
   ],
   sources: [],
 };
@@ -77,24 +77,38 @@ describe('the calendar', () => {
 });
 
 describe('one live', () => {
-  it('counts shows from 1 in the URL', () => {
+  it('names the show in the URL, and reads back what it writes', () => {
     expect(livePath('ja', 'a')).toBe('/ja/lives/a');
-    expect(livePath('ja', 'a', { talentId: 'watame', showIndex: 0 })).toBe(
-      '/ja/lives/a?talent=watame&show=1',
+    expect(livePath('ja', 'a', { talentId: 'watame', showKey: 'day1' })).toBe(
+      '/ja/lives/a?talent=watame&show=day1',
     );
-    expect(parseSetlistChoice({ talent: 'watame', show: '2' }, live, setlist)).toEqual({
+    expect(parseSetlistChoice({ talent: 'watame', show: 'day2' }, live, setlist)).toEqual({
       talentId: 'watame',
-      showIndex: 1,
+      showKey: 'day2',
     });
   });
 
   it('ignores someone who was not there and a show that did not happen', () => {
-    for (const show of ['0', '3', '-1', '1.5', 'x', '']) {
-      expect(parseSetlistChoice({ talent: 'pekora', show }, live, setlist)).toEqual({
+    for (const show of ['0', '3', '-1', '1.5', 'x', '', 'constructor']) {
+      expect(
+        parseSetlistChoice({ talent: 'pekora', show }, live, setlist, ['day1', 'day2']),
+      ).toEqual({
         talentId: null,
-        showIndex: null,
+        showKey: null,
       });
     }
-    expect(parseSetlistChoice({ show: '1' }, live, undefined).showIndex).toBeNull();
+    expect(parseSetlistChoice({ show: '1' }, live, undefined, ['day1']).showKey).toBeNull();
+  });
+
+  it('opens the same show from old and new links after one is added before it (#596)', () => {
+    const released = ['day1', 'day2'];
+    const [day1, day2] = setlist.shows;
+    const added = { ...setlist, shows: [day1, { ...day1, key: 'extra' }, day2] };
+    const chosen = (show: string) => parseSetlistChoice({ show }, live, added, released).showKey;
+    expect(chosen('2')).toBe('day2');
+    expect(chosen('day2')).toBe('day2');
+    expect(chosen('extra')).toBe('extra');
+    // It never had a number, so no number opens it.
+    expect(chosen('3')).toBeNull();
   });
 });

@@ -101,11 +101,11 @@ test.describe('Lives', () => {
     await expect(setlist.getByText('ラヴレター')).toHaveCount(0);
 
     await setlist.getByRole('link', { name: 'STAGE1' }).click();
-    await expect(page).toHaveURL(/talent=hoshimachi-suisei&show=1$/);
+    await expect(page).toHaveURL(/talent=hoshimachi-suisei&show=stage1$/);
     await expect(setlist.getByRole('listitem')).toHaveCount(4);
 
     await page.getByTestId('live-setlist-clear').click();
-    await expect(page).toHaveURL(/\/ja\/lives\/6th-fes\?show=1$/);
+    await expect(page).toHaveURL(/\/ja\/lives\/6th-fes\?show=stage1$/);
     await expect(page.getByTestId('live-setlist-chosen')).toHaveCount(0);
     const heading = setlist.getByRole('heading', { level: 2 });
     await expect(heading).toBeFocused();

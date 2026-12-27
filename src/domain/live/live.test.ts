@@ -85,12 +85,13 @@ it('counts the people on stage, or takes the count when the names are not confir
 });
 
 describe('viewSetlist', () => {
-  const none = { talentId: null, showIndex: null };
+  const none = { talentId: null, showKey: null };
   const day = (ja: string) => ({ ja, en: ja });
   const setlist: LiveSetlist = {
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: day('DAY1'),
         performers: ['watame', 'pekora'],
         songs: [
@@ -100,6 +101,7 @@ describe('viewSetlist', () => {
         ],
       },
       {
+        key: 'day2',
         name: day('DAY2'),
         songs: [{ title: 'unknown' }],
         encore: [{ title: 'everyone', performers: 'all' }],
@@ -143,7 +145,7 @@ describe('viewSetlist', () => {
   });
 
   it('keeps one show, which keeps its place in the setlist', () => {
-    const view = viewSetlist(fes, setlist, { ...none, showIndex: 1 });
+    const view = viewSetlist(fes, setlist, { ...none, showKey: 'day2' });
     expect(view.shows.map(({ index }) => index)).toEqual([1]);
     expect(view.songCount).toBe(2);
   });
@@ -155,7 +157,7 @@ describe('viewSetlist', () => {
       sources: [],
     };
     const count = (l: Live, talentId: string) =>
-      viewSetlist(l, solo, { talentId, showIndex: null }).songCount;
+      viewSetlist(l, solo, { talentId, showKey: null }).songCount;
     expect(count(second, 'watame')).toBe(1);
     expect(count(second, 'mori-calliope')).toBe(0);
     expect(count(fes, 'watame')).toBe(0);
