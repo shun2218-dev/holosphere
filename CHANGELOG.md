@@ -11,6 +11,14 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **A past live says "couldn't confirm the setlist" only when someone looked** (#533).
+  `live-setlists.ts` can hold a `none` record with the day of the check (35 days or more
+  after the last day) and the pages looked at. Every other past live without a setlist
+  says 「セットリストはまだ確認できていません。」, however long ago it was. No live has a
+  record yet. Release it together with #523, which writes the text for a checked one.
+
 ## [1.29.1] - 2026-12-15
 
 ### Fixed
