@@ -26,6 +26,9 @@ const TRAILING = /^[。、．，.,!?！？:;：；)）」』]+/;
  * piece, and only one longer than a whole line (a very long name on a 320px phone)
  * still wraps inside, so nothing ever runs off the screen. The punctuation right
  * after it (「。」, "),") is in the same block, so it never starts a line on its own.
+ *
+ * Nothing for an empty summary (#529): it is a text itself, and each page has its own way
+ * to say that it has no data.
  */
 export function SummaryText({ summary }: SummaryTextProps) {
   const nodes: ReactNode[] = [];

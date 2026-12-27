@@ -109,7 +109,8 @@ change, never the type, layout or logo.
   `ink` or `muted` there, including on hover.
 - The direction section compares a talent only with their own past, shows years
   with fewer than 10 videos as gaps, and ends at the newest year with at least 10.
-  Later years aren't shown; with no such year, the section is hidden. The date of
+  Later years aren't shown; with no such year, the section says so instead of a chart, under
+  a heading without a year (§1.6). The date of
   the last shown year's newest video is right under the heading, and 0% is a ring,
   never a bar.
 - Its heading never says that Shorts or "other" are at their highest: tags miss many
@@ -356,6 +357,45 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 - A note with a 。 inside also ends with one. Headings, buttons and a note of one short
   phrase don't.
 
+### 1.6 Nothing to show (#529)
+
+**A component with no data says so.** Its heading stays, and one sentence goes under it in
+`text-muted`, the same size as the others (`text-sm`). When it has a reason to show nothing
+instead, write the reason in the component's comment and in the list below.
+
+- The sentence says what isn't there, in the words of §1.5: 「まだありません」 for something that
+  can still come, 「確認できませんでした」 for something we can only look for, 「現在、…ありません」
+  for a list that changes every day.
+- It must be true. A list that leaves something out says what (「Shorts を除いて」), and one that
+  leaves out what is above it says 「ほかに」. A talent without videos on their own channel gets no
+  「まだありません」, because their channel may not be counted yet: those sections are left out.
+- The heading has no number or year. Notes about the numbers, the order and links to more go too.
+- Never two sentences with the same meaning on one screen. When the page itself says it, it
+  leaves the component out (`TagVideos`).
+- A page's table of contents links to the sections it shows, empty ones included (this replaces
+  the rule of #385 that a section without content doesn't show).
+- Each component has an `Empty` story that checks the sentence.
+
+These show nothing, on purpose:
+
+| Component | Why |
+| --- | --- |
+| `CrossBranchCovers` | With one branch, it would repeat the list of videos above it (#176) |
+| `BranchMembers` | No card for people who don't exist, such as a branch's graduates (#429) |
+| `TalentSection` | A filter empties many at once. The page says so when nobody is left (§1.2) |
+| `TalentMatches` | Most searches are for a song, and the list of videos says when it is empty |
+| `LiveCalendar`, a month on a PC | The dimmed month shows it. The words are there on a phone and for screen readers |
+| `TalentUnitMates` | Only for new talents, so nothing is missing |
+| `SongStage` | It has no heading, and 「新しい歌」 on the same page says that there are none |
+| `AnniversaryBadges` | Marks that most videos don't have |
+| `TalentToc`, `MusicPagination` | Links to nowhere |
+| `MusicFacetBar` | Nothing to choose from, and the list below says that it is empty |
+| `SongWall`, `Backdrop` | Decoration |
+| `SummaryText` | A text itself. Each page has its own way to say that it has no data |
+
+So do small additions inside a component whose main content or text is on the same screen, such
+as the partners in `TalentSummary` or the guests in `LiveHeader`.
+
 ---
 
 ## 2. Target audiences
@@ -585,7 +625,7 @@ video's picture is the backdrop, as on `/music`.
   then the roster file (`getTalents()`, §1.2), **never by count**. The counts are only
   information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
-  text. With no known talents, the section is left out, so it never says 0. The
+  text. With no known talents, one line says so, without a 0 or the note on the order. The
   heading still counts the hosts.
 - The loading placeholder has no links: the real page would replace them and lose focus.
 
@@ -836,7 +876,8 @@ each music video they hosted or took part in into exactly one tab:
   up to 365 days (`song-growth.ts`).
 - The talent page uses the same numbers: each song card has 「この7日」 and the next
   milestone, and 「もうすぐ大台」 lists up to three of their songs from 90% of the way,
-  closest first, leaving out the cards above it.
+  closest first, leaving out the cards above it. With none left, it says so, and says
+  「ほかに」 when one of those cards is itself from 90% of the way.
 
 ---
 

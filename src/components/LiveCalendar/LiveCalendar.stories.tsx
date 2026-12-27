@@ -177,13 +177,21 @@ export const PastAndNamesUnconfirmed: Story = {
   },
 };
 
-/** A year with nothing in it. The page never asks for one, but it stays readable. */
-export const Empty: Story = {
-  args: { count: 0, previous: null, months: months({}) },
+/**
+ * A year where most months have no lives. The page only asks for a year with at least one.
+ * An empty month is dimmed. Its 「予定なし」 shows on a phone, and is only read out on a PC, on
+ * purpose (#529).
+ */
+export const MonthsWithoutLives: Story = {
+  args: {
+    count: 1,
+    previous: null,
+    months: months({ 4: [entry('one', 'hololive SUPER EXPO 2027', 15, 16)] }),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryAllByRole('link')).toHaveLength(0);
-    await expect(canvas.queryAllByTestId('live-calendar-day')).toHaveLength(0);
-    await expect(canvas.getAllByText('予定なし')).toHaveLength(12);
+    await expect(canvas.getAllByRole('link')).toHaveLength(1);
+    await expect(canvas.getAllByTestId('live-calendar-day')).toHaveLength(2);
+    await expect(canvas.getAllByText('予定なし')).toHaveLength(11);
   },
 };

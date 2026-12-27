@@ -242,6 +242,7 @@ export function MusicFacetBar({
     .filter((group) => group.chips.length > 0);
   // Everything but `q` and default values.
   const isFiltered = musicHiddenFormParams(filter).length > 0;
+  // Nothing to choose from: the list right below says that it is empty (#529).
   if (shown.length === 0 && !isFiltered) return null;
 
   return (

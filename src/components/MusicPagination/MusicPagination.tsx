@@ -65,6 +65,7 @@ export function MusicPagination({
   className,
 }: MusicPaginationProps) {
   const base = basePath ?? `/${lang}/music`;
+  // One page: nowhere to go, so nothing, on purpose (#529).
   if (totalPages <= 1) return null;
 
   const format = (value: number) => new Intl.NumberFormat(locale).format(value);

@@ -28,6 +28,8 @@ export interface BackdropProps {
  * a pure white picture dark enough for white, muted and accent text. The blue tint
  * is part of that calculation, and `faint` is checked against every talent's
  * colours (both pinned in `Backdrop.test.tsx`).
+ *
+ * Decoration, so without a picture it shows nothing (#529).
  */
 export function Backdrop({ art, active = 0, tone = 'site' }: BackdropProps) {
   if (art.length === 0) return null;

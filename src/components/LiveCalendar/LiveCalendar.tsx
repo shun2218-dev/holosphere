@@ -73,7 +73,8 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
  *
  * The grid is decoration for the list under it, which has the same days in words, so
  * screen readers get only the list. A month without lives is dimmed, and on a phone it
- * is one line.
+ * is one line. On a PC, its 「予定なし」 is only read out, on purpose (#529): the dimmed grid
+ * shows it, and a year can have many such months.
  */
 export function LiveCalendar({ year, count, previous, next, months, labels }: LiveCalendarProps) {
   return (

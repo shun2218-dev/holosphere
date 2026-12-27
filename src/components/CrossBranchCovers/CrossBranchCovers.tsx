@@ -48,6 +48,10 @@ export const DEFAULT_LABELS: CrossBranchLabels = {
   versions: 'Videos: {count}',
 };
 
+/**
+ * A song's videos by branch. With one branch only, the page passes no groups and this shows
+ * nothing, on purpose (#176, #529): it would repeat the list of videos above it.
+ */
 export function CrossBranchCovers({
   groups,
   labels = DEFAULT_LABELS,

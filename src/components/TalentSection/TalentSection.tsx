@@ -20,7 +20,9 @@ export interface TalentSectionProps {
 
 /**
  * One section of `/talents`: a branch, or the people who graduated or ended their
- * activities. Both look the same. With nobody in it, it shows nothing.
+ * activities. Both look the same. With nobody in it, it shows
+ * nothing, on purpose (#338, #529): a filter empties many sections at once, and the page
+ * says so when nobody at all is left.
  */
 export function TalentSection({ id, heading, count, cards }: TalentSectionProps) {
   if (cards.length === 0) return null;
