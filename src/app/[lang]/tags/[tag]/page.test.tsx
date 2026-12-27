@@ -47,7 +47,7 @@ describe('a tag’s page', () => {
     );
 
     const ja = await show('ja');
-    expect(ja.summary).toBe('4本の配信、配信者3人');
+    expect(ja.summary).toBe('配信・動画4本、配信者3人');
     expect(ja.heading).toBe('配信したタレント 2人');
     expect(ja.text).toContain('タレント一覧に掲載していない配信者は、含めていません。');
 
@@ -83,12 +83,22 @@ describe('a tag’s page', () => {
     expect(card('solo')).not.toContain(fuwawa);
   });
 
-  it('still counts the hosts when none are in the roster, and has no talent list', async () => {
+  it('still counts the hosts when none are in the roster, and says that no talent was found (#529)', async () => {
     data.talents = [];
     data.streams = [stream('a', 'x'), stream('b', 'y')];
-    const { summary, heading } = await show('ja');
-    expect(summary).toBe('2本の配信、配信者2人');
-    expect(heading).toBeUndefined();
+    const { summary, heading, text } = await show('ja');
+    expect(summary).toBe('配信・動画2本、配信者2人');
+    expect(heading).toBe('配信したタレント');
+    expect(text).toContain('>このタグの配信をしたタレントは確認できませんでした。<');
+  });
+
+  it('says that nobody has used a tag once, with no empty sections (#529)', async () => {
+    data.talents = [talent('early')];
+    data.streams = [];
+    const { text } = await show('ja');
+    expect(text.match(/>このタグが付いた配信はまだありません。</g)).toHaveLength(1);
+    expect(text).not.toContain('data-testid="tag-recent"');
+    expect(text).not.toContain('data-testid="tag-talents"');
   });
 });
 

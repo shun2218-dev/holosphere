@@ -68,7 +68,7 @@ describe('<EngagementByTag />', () => {
     expect(notes).toHaveTextContent(
       '5本未満のタグは除いています。タレント名だと確認できているタグは除いています。2026年10月25日時点',
     );
-    expect(notes).toHaveTextContent('再生数、高評価、コメント数がそろっている配信だけ');
+    expect(notes).toHaveTextContent('再生数、高評価、コメント数がそろっているものだけ');
     unmount();
     show(english);
     expect(screen.getByTestId('engagement-notes')).toHaveTextContent(

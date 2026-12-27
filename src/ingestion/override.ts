@@ -10,9 +10,11 @@
  * `buildStreamCandidate` so the assembled shape can never drift from the two
  * automated paths.
  */
+import { channelHostOf } from '@/data/shared-channel';
 import type { Stream } from '@/domain/types';
 
 import { buildStreamCandidate } from './candidate';
+import type { ChannelHosts } from './uploader';
 import type { VideoDetails } from './youtube';
 
 export function buildOverrideCandidate(
@@ -22,4 +24,20 @@ export function buildOverrideCandidate(
   rosterIds: Set<string>,
 ): Stream {
   return buildStreamCandidate(video, hostId, { participantIds: [hostId], tags }, rosterIds);
+}
+
+/**
+ * Stop when the operator's `--host` isn't who uploaded the video (#583). Quarantine rows
+ * from before #583 can name the channel whose feed the video was found in. On the
+ * channel two talents share, either of them is fine.
+ */
+export function assertHostUploaded(video: VideoDetails, hostId: string, hosts: ChannelHosts): void {
+  const uploader = hosts.get(video.channelId);
+  if (uploader === channelHostOf(hostId)) return;
+  throw new Error(
+    `Video "${video.id}" was uploaded by "${video.channelTitle}" (${video.channelId}), ` +
+      (uploader
+        ? `the channel of "${uploader}". Use --host ${uploader}.`
+        : 'which is not in the roster, so it is not saved.'),
+  );
 }

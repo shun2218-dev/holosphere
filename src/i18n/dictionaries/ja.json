@@ -51,12 +51,14 @@
     "newSongs": {
       "heading": "新しい歌",
       "lead": "公開日の新しい順。オリジナル曲と歌ってみたの両方を並べています。",
+      "empty": "新しい歌はまだありません。",
       "more": "新しい順にすべて見る",
       "meta": "{date}・{views}",
       "views": "{count}回",
       "note": "Shorts、歌枠、歌のない踊ってみたは除いています。再生数は{date}に更新。"
     },
     "risingHeading": "いま伸びている歌",
+    "risingEmpty": "現在、再生数が伸びている歌はありません。",
     "gain": "+{count}回",
     "risingNote": "各曲の最新の記録までの、最大7日間に増えた再生数です。{date}に集計。",
     "moreAria": "ほかの見方",
@@ -86,11 +88,11 @@
     },
     "ego": {
       "profile": "{affiliation}",
-      "profilePhone": "{affiliation}・ほかの人の配信への出演 {count}本",
-      "statsLabel": "{name}の配信の数",
-      "guestAppearances": "ほかの人の配信への出演",
+      "profilePhone": "{affiliation}・ほかの人の配信・動画への出演 {count}本",
+      "statsLabel": "{name}の配信・動画の数",
+      "guestAppearances": "ほかの人の配信・動画への出演",
       "guestUnit": "本",
-      "hostedStreams": "自分のチャンネルの配信",
+      "hostedStreams": "自分のチャンネルの配信・動画",
       "hostedUnit": "本",
       "partnersHeading": "よく一緒に配信する相手",
       "countUnit": "回",
@@ -118,6 +120,7 @@
       "sub": "選ぶと、よく一緒に配信するタレントが周りに並びます。",
       "centre": "誰を中心に\nしますか",
       "caption": "この30日でコラボが多いタレント",
+      "empty": "この30日のコラボは確認できませんでした。",
       "suggestionLink": "{name}を真ん中にする"
     },
     "estimateNote": "出演者は配信のタイトルと概要欄から読み取っているため、実際と違うことがあります。",
@@ -146,7 +149,7 @@
       "headlineShort": "{year}年は、配信の{percent}%がコラボ",
       "bar": "{year}年 {percent}%",
       "chartAria": "年ごとのコラボの割合",
-      "note": "その年の配信のうち、2人以上が出ていた配信の割合。",
+      "note": "その年の配信のうち、2人以上が出ていた配信の割合。歌ってみたや MV、Shorts も含みます。",
       "partialYear": "{year}年は{date}まで。",
       "empty": "まだ配信がありません。"
     }
@@ -239,6 +242,20 @@
         "clear": "絞り込みを外す",
         "more": "残りの{count}本を見る",
         "empty": "この条件に合う動画はありません。"
+      },
+      "lives": {
+        "heading": "ライブで歌われた記録",
+        "medley": "メドレー",
+        "singersUnknown": "歌った人は確認できていません",
+        "inPlaces": "（{places}）",
+        "everyone": "出演者全員（{count}人）",
+        "everyoneButGuests": "ゲストを除く出演者全員（{count}人）",
+        "many": "歌った人：{count}人",
+        "medleySungBy": "メドレーを歌った人：",
+        "medleyMany": "{count}人",
+        "more": "残りの{count}件を見る",
+        "note": "セットリストを確認できたライブだけを掲載しています。",
+        "join": "、"
       }
     },
     "talent": {
@@ -248,6 +265,7 @@
       "note": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。",
       "steps": {
         "heading": "歌のあゆみ",
+        "empty": "歌のあゆみに掲載できる歌はまだありません。",
         "join": "・",
         "kinds": {
           "debut": "はじめての歌",
@@ -299,7 +317,8 @@
         "eta": "いまの伸びなら約{days}日",
         "etaOne": "いまの伸びなら約1日",
         "more": "もっと見る（あと{count}本）",
-        "moreFailed": "続きを読み込めませんでした。もう一度押してください。",
+        "moreFailed": "続きを読み込めませんでした。",
+        "moreRetry": "もう一度読み込む",
         "empty": "この条件に合う動画はありません。",
         "clear": "絞り込みを外す"
       },
@@ -354,6 +373,7 @@
       "toc": {
         "aria": "このページの目次",
         "songs": "歌",
+        "lives": "ライブ",
         "views": "再生数",
         "moments": "盛り上がった動画",
         "recent": "最近の動画",
@@ -365,11 +385,12 @@
       "stats": {
         "viewsGained": "{days}日間の再生",
         "viewsGainedShort": "{days}日の再生",
-        "hosted": "自分のチャンネルの配信",
-        "hostedShort": "自分の配信",
-        "appearances": "ほかの人の配信への出演",
+        "hosted": "自分のチャンネルの配信・動画",
+        "hostedShort": "自分の配信・動画",
+        "appearances": "ほかの人の配信・動画への出演",
         "appearancesShort": "ほかへの出演",
         "airtime": "配信時間の合計",
+        "airtimeNote": "歌ってみたや MV、Shorts も含みます。",
         "unitViews": "回",
         "unitStreams": "本",
         "unitAppearances": "本",
@@ -424,12 +445,14 @@
     },
     "games": {
       "heading": "よく配信するゲームとトピック",
+      "empty": "ゲームやトピックが確認できた動画はまだありません。",
       "countOne": "{count}本",
       "countOther": "{count}本"
     },
     "collabs": {
       "heading": "よく一緒に配信するタレント",
       "headingShort": "よく一緒に配信する相手",
+      "empty": "ほかのタレントと一緒に出た企画は、Shorts を除いてまだ確認できていません。",
       "sub": "一緒に出た企画の回数です。同じ企画をそれぞれのチャンネルで配信したときは1回と数え、Shorts は数えていません。",
       "countOne": "{count}回",
       "countOther": "{count}回",
@@ -487,13 +510,24 @@
     "karaoke": {
       "heading": "歌",
       "lead": "歌ってみた・オリジナル曲はまだありません。現在は歌枠で歌っています。",
+      "empty": "歌ってみた・オリジナル曲・歌枠の動画は、Shorts を除いてまだありません。",
       "kind": "歌枠",
       "note": "はじめての歌ってみた・オリジナル曲が出ると、ここがその曲に変わります。",
       "all": "歌枠をすべて見る（{count}本）"
     },
     "topSongs": "よく見られている歌",
+    "topSongsEmpty": "再生数が確認できた歌はまだありません。",
     "recentOriginals": "最近のオリジナル曲",
+    "recentOriginalsEmpty": "オリジナル曲は、Shorts を除いてまだありません。",
     "songsNote": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。「この7日」は、7日前の最後の記録から今までに増えた数です（その記録がない曲は「—」）。線は、ひとつ前の大台から次の大台までの、どこまで進んだかを表しています。大台は、10万・50万・100万回、その先は1,000万回まで100万回ごと、1億回まで1,000万回ごと、1億回からは5,000万回ごとです。日数は、いまの伸び方から計算した目安です。",
+    "lives": {
+      "heading": "ライブ",
+      "upcoming": "これから",
+      "past": "これまで",
+      "guest": "ゲスト",
+      "all": "{name}のライブをすべて見る",
+      "join": "、"
+    },
     "songGrowth": {
       "gain": "+{count}",
       "window": "この7日",
@@ -502,6 +536,8 @@
       "milestone": "{target}まで",
       "remaining": "あと{count}",
       "nearHeading": "もうすぐ大台",
+      "nearEmpty": "現在、大台に届きそうな歌はありません。",
+      "nearEmptyOther": "現在、ほかに大台に届きそうな歌はありません。",
       "nearRest": "まで あと{count}",
       "eta": "いまの伸びなら約{days}日",
       "etaOne": "いまの伸びなら約1日"
@@ -510,6 +546,8 @@
     "direction": {
       "highest": "{year}年は、{group}の割合が{since}年以降でいちばん高い",
       "heading": "{year}年の動画の内訳",
+      "headingEmpty": "動画の内訳",
+      "empty": "動画が10本以上の年がまだないため、内訳を表示できません。",
       "previous": "{year}年は{share}%",
       "point": "{year}年 {share}",
       "separator": "、",
@@ -666,7 +704,7 @@
     "empty": "条件に合うタグはまだありません。",
     "streamOne": "1本",
     "streamOther": "{count}本",
-    "counted": "配信数は、再生数、高評価、コメント数がそろっている配信だけを数えています。",
+    "counted": "配信・動画の数は、再生数、高評価、コメント数がそろっているものだけを数えています。",
     "minSampleNote": "{min}本未満のタグは除いています。",
     "namesNote": "タレント名だと確認できているタグは除いています。",
     "dataAsOf": "{date}時点",
@@ -676,8 +714,8 @@
     "heading": "#{tag}",
     "intro": "「{tag}」タグが付いた配信。",
     "separator": "、",
-    "streamOne": "1本の配信",
-    "streamOther": "{count}本の配信",
+    "streamOne": "配信・動画1本",
+    "streamOther": "配信・動画{count}本",
     "hostOne": "配信者1人",
     "hostOther": "配信者{count}人",
     "empty": "このタグが付いた配信はまだありません。",
@@ -689,7 +727,8 @@
     },
     "talents": {
       "heading": "配信したタレント",
-      "sub": "デビュー順。数字はこのタグが付いた配信の本数で、順位ではありません。",
+      "empty": "このタグの配信をしたタレントは確認できませんでした。",
+      "sub": "デビュー順。数字はこのタグが付いた配信・動画の本数で、順位ではありません。",
       "otherHosts": "タレント一覧に掲載していない配信者は、含めていません。",
       "countOne": "1人",
       "countOther": "{count}人",
@@ -708,8 +747,9 @@
     "endedSub": "卒業した人と、配信活動を終えた人。人数には含めていません。",
     "endedAria": "{branch} を卒業した人と、配信活動を終えた人",
     "activityHeading": "支部の活動",
-    "statStreams": "配信数",
+    "statStreams": "配信・動画の数",
     "statAirtime": "配信時間の合計",
+    "airtimeNote": "歌ってみたや MV、Shorts も含みます。",
     "statMembers": "活動中の人数",
     "empty": "この支部に登録されているタレントはまだいません。",
     "backToTalents": "タレント一覧に戻る"
@@ -865,11 +905,11 @@
         "year": "年"
       },
       "metric": {
-        "streams": "配信数",
+        "streams": "配信・動画の数",
         "minutes": "配信時間"
       },
       "axis": {
-        "streams": "配信数",
+        "streams": "配信・動画の数",
         "minutes": "時間"
       },
       "empty": "表示できる配信がありません。",
@@ -1002,13 +1042,13 @@
       "countUnitOne": "本",
       "readout": "{day} {hour}・{count}本",
       "readoutOne": "{day} {hour}・1本",
-      "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶか、矢印キーで動かすと本数が表示されます。",
-      "captionPhone": "日本時間。スマホでは縦が時間、横が曜日。",
+      "caption": "日本時間。濃いほど配信が多い時間。マスを選ぶか、矢印キーで動かすと本数が表示されます。歌ってみたや MV、Shorts も含みます。",
+      "captionPhone": "日本時間。スマホでは縦が時間、横が曜日。歌ってみたや MV、Shorts も含みます。",
       "asOf": "{date}時点のデータ。",
       "empty": "まだ配信の記録がありません。",
       "headlineDay": "配信がいちばん多いのは{day}。",
       "headlineDays": "配信がいちばん多いのは{day}。",
-      "gridAria": "曜日と時間ごとの配信の本数（日本時間）。矢印キーでマスを移動できます。",
+      "gridAria": "曜日と時間ごとの配信・動画の本数（日本時間）。矢印キーでマスを移動できます。",
       "totalPrefix": "合計 ",
       "axisJapan": "",
       "axisLocal": "あなた",
@@ -1023,7 +1063,7 @@
     },
     "airtime": {
       "summary": "全員の配信時間を見る",
-      "note": "開くと、支部ごとに、全員の配信時間の合計を名前順で表示します。",
+      "note": "開くと、支部ごとに、全員の配信時間の合計を名前順で表示します。歌ってみたや MV、Shorts も含みます。",
       "streamsOne": "1本",
       "streamsOther": "{count}本",
       "separator": "・",

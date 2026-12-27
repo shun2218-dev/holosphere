@@ -19,15 +19,13 @@ import {
   countByKind,
   everyoneIn,
   filterLives,
-  groupByYear,
   headCount,
-  type Live,
   type LivePerformer,
-  splitByPhase,
 } from '@/domain/live/live';
 import { calendarMonths, chooseYear, onTheirDays } from '@/domain/live/live-calendar';
-import { shortLiveDate } from '@/domain/live/live-date';
+import { shortLiveDates } from '@/domain/live/live-date';
 import { livePath, livesPath, parseLiveChoice } from '@/domain/live/live-url';
+import { type ListedLive, listLives, wholeLive } from '@/domain/live/talent-lives';
 import { first, type RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { compareByDebut } from '@/domain/talent/talent-directory';
@@ -134,24 +132,24 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
   // `searchParams` was read above, so this runs for each request, not at build time.
   const today = japanToday(new Date());
   const matching = filterLives(LIVES, choice);
-  const { upcoming, past } = splitByPhase(matching, today);
-  const years = groupByYear(past);
+  // Both views have a tour on the chosen performer's days only.
+  const { upcoming, years } = listLives(matching, choice.talentId, today);
   // Null when nothing matches: then either view says so.
   const onDays = matching.map((live) => onTheirDays(live, choice.talentId));
   const year = choice.view === 'calendar' ? chooseYear(onDays, choice.year, today) : null;
   const months = year === null ? null : calendarMonths(onDays, year);
   const shown = months
     ? [...new Set(months.flatMap(({ lives }) => lives.map(({ live }) => live)))]
-    : [...upcoming, ...years.flatMap(({ lives }) => lives)];
+    : [...upcoming, ...years.flatMap(({ lives }) => lives)].map(({ live }) => live);
 
-  const toRow = (live: Live): LiveRowItem => ({
+  const toRow = ({ live, days, cities }: ListedLive): LiveRowItem => ({
     slug: live.slug,
     href: livePath(locale, live.slug),
     title: live.title,
     isFes: live.kind === 'fes',
-    date: shortLiveDate(live),
-    startDate: live.startDate,
-    venue: live.venue?.[locale] ?? null,
+    date: shortLiveDates(days).join(t.nameJoin),
+    startDate: days[0].startDate,
+    venue: cities?.map((city) => city[locale]).join(t.nameJoin) ?? live.venue?.[locale] ?? null,
     stageCount: live.stageCount,
     people: chosenFirst(everyoneIn(live), choice.talentId).map(personOf),
     headCount: headCount(live),
@@ -206,7 +204,7 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
             today,
             locale,
             nameJoin: t.nameJoin,
-            toRow,
+            toRow: (live) => toRow(wholeLive(live)),
           })}
           count={shown.length}
           labels={t}

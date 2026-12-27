@@ -30,6 +30,9 @@ export interface SongStageProps {
  * focusing a song also fades the page background to its artwork.
  *
  * Each song is one link, so keyboard and touch need no extra controls.
+ *
+ * Nothing without songs, on purpose (#529): it has no heading for a text to go under, and
+ * 「新しい歌」 beside it says that there are none.
  */
 export function SongStage({ songs, label }: SongStageProps) {
   const [open, setOpen] = useState(0);

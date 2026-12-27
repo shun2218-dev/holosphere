@@ -5,19 +5,13 @@ import { cache } from 'react';
 
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { MUSIC_TAG, STREAMS_TAG, TALENTS_TAG } from '@/db/tags';
-import { groupSongs, songKeysByCoverage, songOf } from '@/domain/song/song-tags';
+import { songKeyOfTitle } from '@/domain/live/setlist-title';
+import { groupSongs, songKeysByCoverage } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildSongTagStoplist } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
-
-/**
- * Keys that two different songs share, so they share one page: IRyS's "TwiLight" and
- * Towa's "Twilight", AZKi's "ERROR" and Towa's "-ERROR". A setlist can't tell which one
- * that page is about, so it links to neither.
- */
-const SHARED_SONG_KEYS: ReadonlySet<string> = new Set(['twilight', 'error']);
 
 type Roster = Awaited<ReturnType<typeof getTalents>>;
 
@@ -52,10 +46,8 @@ export const songLinks = cache(
     const songs = new Set(keys);
     const stoplist = stoplistOf(roster);
     return (title) => {
-      const key = songOf(title, stoplist, canonicalTagForSongKey)?.key;
-      return key !== undefined && songs.has(key) && !SHARED_SONG_KEYS.has(key)
-        ? songHubHref(locale, key)
-        : null;
+      const key = songKeyOfTitle(title, stoplist, canonicalTagForSongKey);
+      return key !== null && songs.has(key) ? songHubHref(locale, key) : null;
     };
   },
 );

@@ -290,3 +290,50 @@ export const ShareARecord: Story = {
     }
   },
 };
+
+/** Stands in for the browser's share sheet (none) and a clipboard that refuses. */
+const refuseClipboard = () => {
+  const real = (['share', 'clipboard'] as const).map(
+    (name) => [name, Object.getOwnPropertyDescriptor(navigator, name)] as const,
+  );
+  Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async () => Promise.reject(new Error('denied')) },
+    configurable: true,
+  });
+  return () => {
+    for (const [name, descriptor] of real) {
+      if (descriptor) Object.defineProperty(navigator, name, descriptor);
+      else Reflect.deleteProperty(navigator, name);
+    }
+  };
+};
+
+/**
+ * The link couldn't be copied (#528): a small band under the row, unlike the quiet line
+ * when it was. Focus stays on the share button.
+ */
+export const ShareFailed: Story = {
+  args: { moments: SUISEI_MOMENTS.filter((m) => m.kind === 'record') },
+  beforeEach: refuseClipboard,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByTestId('moment-share-record:most_viewed_stream');
+    await userEvent.click(button);
+    const status = canvas.getByTestId('moment-share-status-record:most_viewed_stream');
+    await waitFor(() => expect(status).toHaveTextContent(args.labels.copyFailed));
+    await expect(within(status).getByTestId('icon-warning')).toBeVisible();
+    await expect(button).toHaveFocus();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+export const ShareFailedOnAPhone: Story = {
+  ...ShareFailed,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+export const ShareFailedInEnglishOnAPhone: Story = {
+  ...ShareFailedOnAPhone,
+  args: { ...ShareFailed.args, labels: en.talentMoments, locale: 'en' },
+};

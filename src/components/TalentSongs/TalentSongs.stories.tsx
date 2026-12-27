@@ -36,6 +36,7 @@ const meta = {
   args: {
     id: 'top-songs',
     heading: 'よく見られている歌',
+    empty: ja.talent.topSongsEmpty,
     columns: 'three',
     locale: 'ja',
     labels: labels(ja),
@@ -197,9 +198,47 @@ export const English: Story = {
   },
 };
 
+/** No original song yet: one line. */
 export const Empty: Story = {
+  args: {
+    id: 'recent-originals',
+    heading: ja.talent.recentOriginals,
+    empty: ja.talent.recentOriginalsEmpty,
+    columns: 'four',
+    videos: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('最近のオリジナル曲');
+    await expect(canvas.getByText('オリジナル曲は、Shorts を除いてまだありません。')).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: {
+    id: 'recent-originals',
+    heading: en.talent.recentOriginals,
+    empty: en.talent.recentOriginalsEmpty,
+    columns: 'four',
+    videos: [],
+    locale: 'en',
+    labels: labels(en),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Recent original songs',
+    );
+    await expect(canvas.getByText('No original songs yet, apart from any Shorts.')).toBeVisible();
+  },
+};
+
+/** Songs, but every view count is hidden or not read yet: none can be the most viewed. */
+export const EmptyWithoutViewCounts: Story = {
   args: { videos: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('top-songs')).toBeNull();
+    await expect(
+      within(canvasElement).getByText('再生数が確認できた歌はまだありません。'),
+    ).toBeVisible();
   },
 };

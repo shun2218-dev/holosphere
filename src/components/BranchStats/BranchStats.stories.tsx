@@ -17,7 +17,12 @@ function stats(locale: Locale, members: number, streams: number, minutes: number
   return [
     { id: 'members', label: t.statMembers, value: number.format(members) },
     { id: 'streams', label: t.statStreams, value: number.format(streams) },
-    { id: 'airtime', label: t.statAirtime, value: formatDuration(minutes, locale) },
+    {
+      id: 'airtime',
+      label: t.statAirtime,
+      value: formatDuration(minutes, locale),
+      note: t.airtimeNote,
+    },
   ];
 }
 
@@ -63,6 +68,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('branch-stat-airtime')).toHaveTextContent('159,816時間');
     await expect(canvas.getByTestId('branch-stat-streams')).toHaveTextContent('81,234');
+    await expect(canvas.getByText(ja.branch.airtimeNote)).toBeVisible();
     await fitsItsCards(canvasElement);
   },
 };

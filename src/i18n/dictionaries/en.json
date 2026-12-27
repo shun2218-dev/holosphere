@@ -51,12 +51,14 @@
     "newSongs": {
       "heading": "New songs",
       "lead": "Newest first, originals and covers alike.",
+      "empty": "No new songs yet.",
       "more": "See them all, newest first",
       "meta": "{date} · {views}",
       "views": "{count} views",
       "note": "Shorts, karaoke streams and dance covers without singing are left out. Views updated {date}."
     },
     "risingHeading": "Songs gaining views",
+    "risingEmpty": "No songs are gaining views right now.",
     "gain": "+{count}",
     "risingNote": "Views gained over up to 7 days, ending at each song’s latest reading. Calculated on {date}.",
     "moreAria": "More ways to explore",
@@ -118,6 +120,7 @@
       "sub": "Choose someone, and the people they stream with most gather around them.",
       "centre": "Who goes\nin the middle?",
       "caption": "Lots of collabs in the last 30 days",
+      "empty": "No collabs found in the last 30 days.",
       "suggestionLink": "Put {name} in the middle"
     },
     "estimateNote": "Who was on a stream is read from its title and description, so it can be wrong.",
@@ -239,6 +242,20 @@
         "clear": "Clear filters",
         "more": "Show {count} more",
         "empty": "No videos match these filters."
+      },
+      "lives": {
+        "heading": "Sung live",
+        "medley": "Medley",
+        "singersUnknown": "Singers not confirmed",
+        "inPlaces": " ({places})",
+        "everyone": "All {count} performers",
+        "everyoneButGuests": "All {count} performers except guests",
+        "many": "{count} singers",
+        "medleySungBy": "Medley sung by: ",
+        "medleyMany": "{count} singers",
+        "more": "Show {count} more",
+        "note": "Only lives with a confirmed setlist are listed.",
+        "join": ", "
       }
     },
     "talent": {
@@ -248,6 +265,7 @@
       "note": "Not counting Shorts, karaoke streams or dance covers without singing. Songs they sang on other channels are included.",
       "steps": {
         "heading": "Their songs so far",
+        "empty": "No songs to show here yet.",
         "join": " · ",
         "kinds": {
           "debut": "First song",
@@ -299,7 +317,8 @@
         "eta": "About {days} days at the current pace",
         "etaOne": "About 1 day at the current pace",
         "more": "Show more ({count} left)",
-        "moreFailed": "Couldn't load the rest. Please try again.",
+        "moreFailed": "Couldn't load the rest.",
+        "moreRetry": "Try again",
         "empty": "No videos match these filters.",
         "clear": "Clear filters"
       },
@@ -354,6 +373,7 @@
       "toc": {
         "aria": "On this page",
         "songs": "Songs",
+        "lives": "Lives",
         "views": "Views",
         "moments": "Big moments",
         "recent": "Recent videos",
@@ -370,6 +390,7 @@
         "appearances": "Appearances in others' streams",
         "appearancesShort": "Guest spots",
         "airtime": "Total airtime",
+        "airtimeNote": "Includes covers, music videos and Shorts.",
         "unitViews": " views",
         "unitStreams": "",
         "unitAppearances": "",
@@ -424,12 +445,14 @@
     },
     "games": {
       "heading": "Games and topics they play most",
+      "empty": "No videos with a known game or topic yet.",
       "countOne": "1 video",
       "countOther": "{count} videos"
     },
     "collabs": {
       "heading": "Talents they stream with most",
       "headingShort": "Most streams with",
+      "empty": "No collabs with other talents found yet, apart from any Shorts.",
       "sub": "How many collabs they were both in. One event streamed from several channels counts once, and Shorts don't count.",
       "countOne": "1 collab",
       "countOther": "{count} collabs",
@@ -487,13 +510,24 @@
     "karaoke": {
       "heading": "Songs",
       "lead": "No covers or original songs yet. For now, they sing in karaoke streams.",
+      "empty": "No covers, original songs or karaoke streams yet, apart from any Shorts.",
       "kind": "Karaoke",
       "note": "When their first cover or original song comes out, it will show here instead.",
       "all": "See all karaoke streams ({count})"
     },
     "topSongs": "Most viewed songs",
+    "topSongsEmpty": "No songs with a known view count yet.",
     "recentOriginals": "Recent original songs",
+    "recentOriginalsEmpty": "No original songs yet, apart from any Shorts.",
     "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The days are an estimate from how fast a song is growing now.",
+    "lives": {
+      "heading": "Lives",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "guest": "Guest",
+      "all": "See all of {name}’s lives",
+      "join": ", "
+    },
     "songGrowth": {
       "gain": "+{count}",
       "window": "last 7 days",
@@ -502,6 +536,8 @@
       "milestone": "to {target}",
       "remaining": "{count} to go",
       "nearHeading": "Close to a milestone",
+      "nearEmpty": "No songs are close to a milestone right now.",
+      "nearEmptyOther": "No other songs are close to a milestone right now.",
       "nearRest": " · {count} to go",
       "eta": "About {days} days at the current pace",
       "etaOne": "About 1 day at the current pace"
@@ -510,6 +546,8 @@
     "direction": {
       "highest": "{group} in {year}: a higher share than in any other year from {since} on",
       "heading": "Videos in {year}, by kind",
+      "headingEmpty": "Videos by kind",
+      "empty": "There is no year with 10 or more videos yet, so the breakdown can’t be shown.",
       "previous": "{share}% in {year}",
       "point": "{year} {share}",
       "separator": ", ",
@@ -689,6 +727,7 @@
     },
     "talents": {
       "heading": "Streamed by",
+      "empty": "No talents on the Talents page have streamed this tag.",
       "sub": "In order of debut. Each number is how many of their streams have this tag. This is not a ranking.",
       "otherHosts": " Hosts who aren’t on the Talents page aren’t included.",
       "countOne": "1 talent",
@@ -710,6 +749,7 @@
     "activityHeading": "Branch activity",
     "statStreams": "Streams",
     "statAirtime": "Total airtime",
+    "airtimeNote": "Includes covers, music videos and Shorts.",
     "statMembers": "Active members",
     "empty": "No talents are listed in this branch yet.",
     "backToTalents": "Back to talents"

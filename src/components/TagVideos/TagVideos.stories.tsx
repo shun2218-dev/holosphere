@@ -34,7 +34,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { videos: videos(27), locale: 'ja', labels: ja.tag.videos },
+  args: { videos: videos(27), locale: 'ja', labels: ja.tag.videos, empty: ja.tag.empty },
 } satisfies Meta<typeof TagVideos>;
 
 export default meta;
@@ -241,13 +241,24 @@ export const MissingPicture: Story = {
   },
 };
 
-/** The page shows its own message instead of this section when there are no videos. */
+/** No videos: the heading and one line. The page never shows this: it says the same text itself. */
 export const Empty: Story = {
   args: { videos: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('最近の配信');
+    await expect(canvas.getByText('このタグが付いた配信はまだありません。')).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
-    await expect(canvas.queryByTestId('tag-videos-rest')).toBeNull();
+    await expect(canvas.queryByRole('list')).toBeNull();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { videos: [], locale: 'en', labels: en.tag.videos, empty: en.tag.empty },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Recent streams');
+    await expect(canvas.getByText('No streams have this tag yet.')).toBeVisible();
   },
 };
 

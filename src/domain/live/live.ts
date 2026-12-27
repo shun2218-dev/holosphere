@@ -78,8 +78,15 @@ export interface LiveSong {
 
 /** One show of an event: a day, or a stage of a fes. */
 export interface LiveShow {
+  /**
+   * Its name in the URL (`?show=`), when the event had more than one: small letters,
+   * digits and hyphens, starting with a letter. Never change one that has been released.
+   */
+  key?: string;
   /** Null when the event had only one. */
   name: LocalizedText | null;
+  /** The day in Japan it was, when a source says so and its name doesn't (a stage of a fes). */
+  date?: string;
   /** Who was in this show, when it differs from the whole event. */
   performers?: readonly LivePerformer[];
   songs: readonly LiveSong[];
@@ -118,20 +125,6 @@ export function livePhase(live: Pick<Live, 'startDate' | 'endDate'>, today: stri
   return live.startDate > today ? 'before' : 'on';
 }
 
-/** The lives that aren't over yet, soonest first, and the past ones as they were. */
-export function splitByPhase(
-  lives: readonly Live[],
-  today: string,
-): { upcoming: Live[]; past: Live[] } {
-  const isPast = (live: Live) => livePhase(live, today) === 'past';
-  return {
-    upcoming: lives
-      .filter((live) => !isPast(live))
-      .toSorted((a, b) => a.startDate.localeCompare(b.startDate) || a.slug.localeCompare(b.slug)),
-    past: lives.filter(isPast),
-  };
-}
-
 /** Everyone who was on stage and is named: whose live it is, then the guests. */
 export function everyoneIn(live: Live): readonly LivePerformer[] {
   return [...live.performers, ...live.guests];
@@ -146,6 +139,14 @@ export function hasTalent(live: Live, talentId: string): boolean {
   return everyoneIn(live).includes(talentId);
 }
 
+/**
+ * Whether the live's page can narrow its setlist to one talent (`?talent=`). A solo live
+ * has nobody to choose, and without a setlist there is nothing to narrow.
+ */
+export function canChooseTalent(live: Live, record: SetlistRecord | undefined): boolean {
+  return live.kind !== 'solo' && record !== undefined && record.status !== 'none';
+}
+
 export interface LiveFilter {
   kind: LiveKind | null;
   talentId: string | null;
@@ -157,26 +158,6 @@ export function filterLives(lives: readonly Live[], filter: LiveFilter): Live[] 
       (filter.kind === null || live.kind === filter.kind) &&
       (filter.talentId === null || hasTalent(live, filter.talentId)),
   );
-}
-
-export interface LiveYear {
-  year: string;
-  lives: Live[];
-}
-
-/** Newest first, under the year each one started. */
-export function groupByYear(lives: readonly Live[]): LiveYear[] {
-  const years: LiveYear[] = [];
-  const newestFirst = lives.toSorted(
-    (a, b) => b.startDate.localeCompare(a.startDate) || a.slug.localeCompare(b.slug),
-  );
-  for (const live of newestFirst) {
-    const year = live.startDate.slice(0, 4);
-    const last = years.at(-1);
-    if (last?.year === year) last.lives.push(live);
-    else years.push({ year, lives: [live] });
-  }
-  return years;
 }
 
 /** How many of these lives there are of each kind. */
@@ -193,7 +174,7 @@ export interface NumberedSong extends LiveSong {
 }
 
 export interface ShowView {
-  /** Its place in the setlist, which is what the URL names. */
+  /** Its place in the setlist. */
   index: number;
   name: LocalizedText | null;
   songs: NumberedSong[];
@@ -207,6 +188,16 @@ export interface SetlistView {
   allCount: number;
   /** Every song in these shows is listed, and a source says who sang each. */
   isCertain: boolean;
+}
+
+/** Whether the live's page has a song to show when narrowed to them (#505). */
+export function hasSongsOf(
+  live: Live,
+  record: SetlistRecord | undefined,
+  talentId: string,
+): boolean {
+  if (!canChooseTalent(live, record) || !record || record.status === 'none') return false;
+  return viewSetlist(live, record, { talentId, showKey: null }).songCount > 0;
 }
 
 /** Whether a source says they sang it. A song nobody is named for is nobody's. */
@@ -227,8 +218,9 @@ function sang(live: Live, show: LiveShow, song: LiveSong, talentId: string): boo
 export function viewSetlist(
   live: Live,
   setlist: LiveSetlist,
-  { talentId, showIndex }: { talentId: string | null; showIndex: number | null },
+  { talentId, showKey }: { talentId: string | null; showKey: string | null },
 ): SetlistView {
+  const isChosen = ({ key }: LiveShow) => showKey === null || key === showKey;
   const shows = setlist.shows
     .map((show, index) => {
       const numbered = (songs: readonly LiveSong[]): NumberedSong[] =>
@@ -242,11 +234,11 @@ export function viewSetlist(
         encore: numbered(show.encore ?? []),
       };
     })
-    .filter((show) => showIndex === null || show.index === showIndex)
+    .filter((show) => isChosen(setlist.shows[show.index]))
     .filter((show) => show.songs.length + show.encore.length > 0);
   const songs = shows.flatMap((show) => [...show.songs, ...show.encore]);
   const all = setlist.shows
-    .filter((_, index) => showIndex === null || index === showIndex)
+    .filter(isChosen)
     .flatMap((show) => [...show.songs, ...(show.encore ?? [])]);
   return {
     shows,

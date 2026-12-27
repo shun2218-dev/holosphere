@@ -24,6 +24,8 @@ export interface TagTalentsProps {
 /** How many show before the rest are asked for. */
 export const TALENTS_SHOWN = 20;
 
+const HEADING = 'font-light text-2xl leading-normal tracking-[-0.02em]';
+
 /**
  * Every talent who has streamed a tag, in debut order, then roster file order. It's
  * **not a ranking**: the counts are only information, and every name looks the same
@@ -32,14 +34,28 @@ export const TALENTS_SHOWN = 20;
  * `<details>` opens the rest without JavaScript. Its button stays in place and keeps
  * focus, so the next Tab goes to the first new name. While it's closed, Next doesn't
  * preload their pages.
+ *
+ * With no known talent, it says so, without 「0人」 or the note on the order (#529).
  */
 export function TagTalents({ talents, hasOtherHosts = false, locale, labels }: TagTalentsProps) {
   const number = new Intl.NumberFormat(locale);
   const rest = talents.slice(TALENTS_SHOWN);
 
+  if (talents.length === 0) {
+    return (
+      <section aria-labelledby="tag-talents" data-testid="tag-talents">
+        <h2 id="tag-talents" className={HEADING}>
+          {labels.heading}
+        </h2>
+        <p className="mt-4 text-muted text-sm" data-testid="tag-talents-empty">
+          {labels.empty}
+        </p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="tag-talents" data-testid="tag-talents">
-      <h2 id="tag-talents" className="font-light text-2xl leading-normal tracking-[-0.02em]">
+      <h2 id="tag-talents" className={HEADING}>
         {labels.heading}{' '}
         {talents.length === 1
           ? labels.countOne

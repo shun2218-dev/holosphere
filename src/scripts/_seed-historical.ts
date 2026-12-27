@@ -20,6 +20,7 @@ import {
   isQuotaExhausted,
 } from '@/ingestion/quarantine';
 import { describeHardCap, type HardCapReason, hardCapReasonOf } from '@/ingestion/retry';
+import { type ChannelHosts, uploaderHostId } from '@/ingestion/uploader';
 import {
   fetchVideoDetails,
   listPlaylistVideoIds,
@@ -52,6 +53,8 @@ export interface Counts {
   skippedPreGemini: number;
   /** New videos with too many recorded content failures (`@/ingestion/quarantine`). */
   skippedQuarantined: number;
+  /** New videos that a channel outside the roster uploaded (#583). Not a failure. */
+  skippedOtherChannel: number;
   /**
    * New videos whose details we couldn't get, because their `videos.list` batch
    * failed after its retries (#324). Videos missing from a successful response, such
@@ -84,6 +87,7 @@ export function newCounts(): Counts {
     skippedExisting: 0,
     skippedPreGemini: 0,
     skippedQuarantined: 0,
+    skippedOtherChannel: 0,
     youtubeFailed: 0,
     channelsFailed: 0,
     geminiFailed: 0,
@@ -109,6 +113,7 @@ export interface BackfillContext {
   db: Db;
   roster: Map<string, string>;
   rosterIds: Set<string>;
+  channelHosts: ChannelHosts;
   youtubeApiKey: string;
   geminiApiKey: string;
   /** Max recent uploads to consider per channel; `undefined` = entire history. */
@@ -217,8 +222,9 @@ export async function processChannel(
 
   const { uploadsPlaylistId, channelTitle } = await resolveChannel(channel, youtubeApiKey);
   const hostId = resolveHost(explicitHost, channelTitle, roster);
-  // Markers keep the raw channel id (UC…). `--channel` can be an @handle, so then
-  // take it from the uploads playlist id, which is the same id with "UU" for "UC".
+  // The raw channel id (UC…), to tell which videos are its own (#583). `--channel` can
+  // be an @handle, so then take it from the uploads playlist id, which is the same id
+  // with "UU" for "UC".
   const channelId =
     /^UC[\w-]{22}$/.test(channel) || !uploadsPlaylistId.startsWith('UU')
       ? channel
@@ -347,17 +353,17 @@ export async function processChannel(
   };
 
   /** Add 1 to a video's failure count, and return whether that was saved. */
-  const markFailure = async (videoId: string, error: unknown): Promise<boolean> => {
+  const markFailure = async (video: VideoDetails, error: unknown): Promise<boolean> => {
     if (options.dryRun) {
-      console.log(`  [dry] would add a failure marker for ${videoId}`);
+      console.log(`  [dry] would add a failure marker for ${video.id}`);
       return true;
     }
     try {
-      await recordFailure(db, videoId, channelId, message(error));
+      await recordFailure(db, video.id, video.channelId, message(error));
       return true;
     } catch (markError) {
       counts.dbFailed += 1;
-      abort(ctx, `could not save the failure marker for ${videoId} — ${message(markError)}`);
+      abort(ctx, `could not save the failure marker for ${video.id} — ${message(markError)}`);
       return false;
     }
   };
@@ -372,6 +378,14 @@ export async function processChannel(
     // Zero-duration items are live/upcoming/unparseable — not finished streams.
     if (video.durationMin <= 0 || !video.startedAt) {
       counts.skippedPreGemini += 1;
+      return;
+    }
+
+    // The uploader hosts it, whichever channel's list it was found in (#583).
+    const videoHostId = uploaderHostId(video, { channelId, hostId }, ctx.channelHosts);
+    if (videoHostId === null) {
+      counts.skippedOtherChannel += 1;
+      console.warn(`  ! skip ${video.id}: channel ${video.channelId} is not in the roster`);
       return;
     }
 
@@ -394,7 +408,7 @@ export async function processChannel(
 
     let meta: ExtractedMetadata;
     try {
-      meta = await extractStreamMetadata(video, hostId, roster, geminiOptions);
+      meta = await extractStreamMetadata(video, videoHostId, roster, geminiOptions);
     } catch (error) {
       counts.geminiFailed += 1;
       // A 429 with no server-advised delay is a hard cap (daily quota / billing).
@@ -407,7 +421,7 @@ export async function processChannel(
       if (isExtractionContentFailure(error)) {
         await hold(
           (async () => {
-            if (await markFailure(video.id, error)) await answersAreUsable();
+            if (await markFailure(video, error)) await answersAreUsable();
           })(),
         );
       }
@@ -417,7 +431,7 @@ export async function processChannel(
     const parsed = streamIngestSchema.safeParse(
       buildStreamCandidate(
         video,
-        hostId,
+        videoHostId,
         meta,
         rosterIds,
         (id) => {
@@ -596,6 +610,7 @@ export function summaryLine(counts: Counts, abortReason: string | null): string 
     `fetched=${counts.fetched} upserted=${counts.upserted} ` +
     `skippedExisting=${counts.skippedExisting} skippedQuarantined=${counts.skippedQuarantined} ` +
     `skippedPreGemini=${counts.skippedPreGemini} ` +
+    `skippedOtherChannel=${counts.skippedOtherChannel} ` +
     `youtubeFailed=${counts.youtubeFailed} channelsFailed=${counts.channelsFailed} ` +
     `geminiFailed=${counts.geminiFailed} answerChecksFailed=${counts.answerChecksFailed} ` +
     `quotaExhausted=${counts.quotaExhausted} invalid=${counts.invalid} dbFailed=${counts.dbFailed}`

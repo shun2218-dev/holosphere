@@ -3,12 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   countByKind,
   filterLives,
-  groupByYear,
   headCount,
   type Live,
   type LiveSetlist,
   livePhase,
-  splitByPhase,
   viewSetlist,
 } from './live';
 
@@ -57,24 +55,6 @@ it('is on from the first day to the last, and past the day after', () => {
   ).toEqual(['before', 'on', 'on', 'past']);
 });
 
-it('puts the lives that are not over soonest first, and leaves the input alone', () => {
-  const { upcoming, past } = splitByPhase([fes, second, first], '2024-01-31');
-  expect(upcoming.map(({ slug }) => slug)).toEqual(['second', 'fes']);
-  expect(past).toEqual([first]);
-  expect(splitByPhase([], '2024-01-31')).toEqual({ upcoming: [], past: [] });
-});
-
-describe('groupByYear', () => {
-  it('puts the newest first and leaves the input alone', () => {
-    expect(groupByYear(lives).map((y) => [y.year, y.lives.map((l) => l.slug)])).toEqual([
-      ['2024', ['fes', 'second']],
-      ['2021', ['first']],
-    ]);
-    expect(lives[0]).toBe(first);
-    expect(groupByYear([])).toEqual([]);
-  });
-});
-
 it('counts each kind, with 0 for one it does not have', () => {
   expect(countByKind(lives)).toEqual({ solo: 2, group: 0, fes: 1, tour: 0 });
 });
@@ -85,12 +65,13 @@ it('counts the people on stage, or takes the count when the names are not confir
 });
 
 describe('viewSetlist', () => {
-  const none = { talentId: null, showIndex: null };
+  const none = { talentId: null, showKey: null };
   const day = (ja: string) => ({ ja, en: ja });
   const setlist: LiveSetlist = {
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: day('DAY1'),
         performers: ['watame', 'pekora'],
         songs: [
@@ -100,6 +81,7 @@ describe('viewSetlist', () => {
         ],
       },
       {
+        key: 'day2',
         name: day('DAY2'),
         songs: [{ title: 'unknown' }],
         encore: [{ title: 'everyone', performers: 'all' }],
@@ -143,7 +125,7 @@ describe('viewSetlist', () => {
   });
 
   it('keeps one show, which keeps its place in the setlist', () => {
-    const view = viewSetlist(fes, setlist, { ...none, showIndex: 1 });
+    const view = viewSetlist(fes, setlist, { ...none, showKey: 'day2' });
     expect(view.shows.map(({ index }) => index)).toEqual([1]);
     expect(view.songCount).toBe(2);
   });
@@ -155,7 +137,7 @@ describe('viewSetlist', () => {
       sources: [],
     };
     const count = (l: Live, talentId: string) =>
-      viewSetlist(l, solo, { talentId, showIndex: null }).songCount;
+      viewSetlist(l, solo, { talentId, showKey: null }).songCount;
     expect(count(second, 'watame')).toBe(1);
     expect(count(second, 'mori-calliope')).toBe(0);
     expect(count(fes, 'watame')).toBe(0);

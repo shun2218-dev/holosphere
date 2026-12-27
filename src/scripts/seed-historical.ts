@@ -57,6 +57,7 @@ import { Pool } from 'pg';
 
 import { schema, streams, talents } from '@/db/schema';
 import { DEFAULT_GEMINI_MODEL, resolveGeminiModel } from '@/ingestion/extract';
+import { channelHostsOf } from '@/ingestion/uploader';
 
 import {
   type BackfillContext,
@@ -267,6 +268,9 @@ async function main(): Promise<string[]> {
       db,
       roster,
       rosterIds,
+      channelHosts: channelHostsOf(
+        rosterRows.map(({ id, channelId }) => ({ id, youtubeChannelId: channelId })),
+      ),
       youtubeApiKey,
       geminiApiKey,
       limit,

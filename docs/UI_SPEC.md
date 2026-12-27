@@ -109,7 +109,8 @@ change, never the type, layout or logo.
   `ink` or `muted` there, including on hover.
 - The direction section compares a talent only with their own past, shows years
   with fewer than 10 videos as gaps, and ends at the newest year with at least 10.
-  Later years aren't shown; with no such year, the section is hidden. The date of
+  Later years aren't shown; with no such year, the section says so instead of a chart, under
+  a heading without a year (§1.6). The date of
   the last shown year's newest video is right under the heading, and 0% is a ring,
   never a bar.
 - Its heading never says that Shorts or "other" are at their highest: tags miss many
@@ -318,6 +319,55 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.
 
+### 1.4.1 Something failed (#528)
+
+- Use `ErrorBand`: a 3px line on the left, a light red band, the `warning` icon and white
+  text. `md` goes above the button that tries again, `sm` under a row. Never say a failure
+  with colour alone: a red talent's accent is almost the same red.
+- The colours are `--hs-error` (`#ff5a5a`, the line and the icon) and `--hs-error-band`
+  (`#ff3b3b` at 20%, over the page). They are the same on every page, a talent's too.
+  `ErrorBand.test.tsx` checks them on everyone's background: 3:1 for the line and the
+  icon, 4.5:1 for the text. Never use them for text, or for anything that isn't a failure.
+- "Nothing matches", an empty list and the 404 page aren't failures, and don't look like one.
+- The band says what failed, in one sentence. The button says what it does next: only
+  「もう一度読み込む」, with no count.
+- Put it in a `LiveMessage` that is on the page before anything fails and is never hidden,
+  with a new `turn` for each result. A screen reader then reads a second failure too.
+- Focus stays on the button when it fails and while it tries again. The page scrolls by the
+  band's height, so the button doesn't move from under the finger. On success, focus goes
+  to the first new row.
+- While trying again, the band stays, dimmed, and a ring (`link-pending-ring`) turns after
+  the button's label. The band goes as soon as more rows show. Dimmed, the line and the
+  icon may be below 3:1: they repeat what the text says, and the text stays at 4.5:1 or more.
+- When a whole page fails (`PageError`, in `error.tsx` and `global-error.tsx`), the same
+  icon and red go over the heading, with no band.
+
+### 1.4.2 Lives on a talent's and a song's page (#505)
+
+- The only order is the date. Never a count of someone's lives or songs, and nothing that
+  compares talents or songs. The button that opens the rest says only how many rows it opens.
+- Both lists use `LiveRow`, whose pieces `/lives` shares: the days on the left (above the
+  title on a phone), with the year only where it changes. The title's link covers the row.
+- **`TalentLives`**, right after the songs: every live to come, soonest first, then the five
+  newest past ones, then a link to all of theirs on `/lives`. A guest has a 「ゲスト」 badge.
+  Someone who joined only some stops of a tour has those cities and days, and for them it is
+  past after the last of those. "Today" is worked out for each request, never cached.
+- **`SongLives`**, after the videos: one row per live, newest first by the first day the song
+  was sung there. Five rows, then a button that opens the rest in place.
+  - Up to 10 singers are named, each a `TalentChip`; someone outside the roster is only a name.
+    More than 10 are 「出演者全員（26人）」 when they are the whole cast of those shows,
+    「ゲストを除く出演者全員（17人）」 when the live had guests, or 「歌った人：15人」. Never name only some of them: that would pick favourites.
+  - On a tour, whoever sang it in only some of the cities has them in brackets.
+  - When no source names the singers it says so, with the show in brackets if only that one's
+    are unknown. A solo live's song without names was the artist's.
+  - 「メドレー」 is there when it was only part of a medley at that live. When more than one
+    person sang the medley, 「メドレーを歌った人：」 comes before the names, 「出演者全員（n人）」 or
+    the number: no source says who sang which of its songs. One singer sang all of it, so
+    their name stands alone.
+  - A song with a 「、」 in its name must be in `TITLES_WITH_JOIN`, or a medley splits it.
+- A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
+  a title is, so a link one way always has one back.
+
 ### 1.5 Japanese wording (#531)
 
 The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
@@ -337,6 +387,7 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | 大台 | マイルストーン | One word |
 | 支部 | ブランチ | The word fans use |
 | 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
+| 配信・動画の数, 配信・動画53本, 自分の配信・動画 (the name of a count) | 配信数, 53本の配信, 動画数 | The count has uploads in it too (#555) |
 | 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
 | 検索 (a search field and its button) | 探す | 「楽曲を探す」 as an invitation is fine |
 | 閉じる | たたむ, 少なくする | One word for one action |
@@ -352,9 +403,60 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 
 - 楽曲 is the page and its search, 曲 is one song when counting, and 歌 is a video of a
   talent singing (not 踊ってみた, Shorts or 歌枠).
+- **配信 is the main word (#555):** the talents mostly livestream, and 「動画」 alone reads as
+  uploads only. So it stays in 配信時間の合計, 配信の傾向, 配信の時間帯, 最近の配信, 配信したタレント,
+  配信者 and 「配信の{percent}%がコラボ」. Only the name of a **count** says 「配信・動画」: we don't
+  record which videos were live, so covers, music videos and Shorts are in it.
+- **Total time, shares and the time-of-day chart** say it in a note beside them:
+  「歌ってみたや MV、Shorts も含みます。」 Leave it out where the text already says so (a legend
+  with 歌ってみた and Shorts in it does), or where the number leaves them out (collabs in 回).
 - A link has the name of the page it goes to: 「アクティビティ」, 「コラボ」.
 - A note with a 。 inside also ends with one. Headings, buttons and a note of one short
   phrase don't.
+
+### 1.6 Nothing to show (#529)
+
+**A component with no data says so.** Its heading stays, and one sentence goes under it in
+`text-muted`, the same size as the others (`text-sm`). When it has a reason to show nothing
+instead, write the reason in the component's comment and in the list below.
+
+- The sentence says what isn't there, in the words of §1.5: 「まだありません」 for something that
+  can still come, 「確認できませんでした」 for something we can only look for, 「まだ確認できていません」
+  for something we can only look for and that can still come, and 「現在、…ありません」 for a list
+  that changes every day.
+- It must be true. A list that leaves something out says what (「Shorts を除いて」, as the originals and
+  the collabs do), and one that
+  leaves out what is above it says 「ほかに」. A talent without videos on their own channel gets no
+  「まだありません」, because their channel may not be counted yet: those sections are left out.
+- The heading has no number or year. Notes about the numbers, the order and links to more go too.
+- Never two sentences with the same meaning on one screen. When the page itself says it, it
+  leaves the component out (`TagVideos`).
+- A page's table of contents links to the sections it shows, empty ones included (this replaces
+  the rule of #385 that a section without content doesn't show). The lives are the one exception:
+  see the list below.
+- Each component has an `Empty` story that checks the sentence.
+
+These show nothing, on purpose:
+
+| Component | Why |
+| --- | --- |
+| `CrossBranchCovers` | With one branch, it would repeat the list of videos above it (#176) |
+| `TalentLives` | Most lives aren't a talent's own, so 「まだありません」 would read as something they lack. Its link in the table of contents goes too (#505) |
+| `SongLives` | Only lives with a confirmed setlist are known, so nobody can say that a song was never sung (#505) |
+| `BranchMembers` | No card for people who don't exist, such as a branch's graduates (#429) |
+| `TalentSection` | A filter empties many at once. The page says so when nobody is left (§1.2) |
+| `TalentMatches` | Most searches are for a song, and the list of videos says when it is empty |
+| `LiveCalendar`, a month on a PC | The dimmed month shows it. The words are there on a phone and for screen readers |
+| `TalentUnitMates` | Only for new talents, so nothing is missing |
+| `SongStage` | It has no heading, and 「新しい歌」 on the same page says that there are none |
+| `AnniversaryBadges` | Marks that most videos don't have |
+| `TalentToc`, `MusicPagination` | Links to nowhere |
+| `MusicFacetBar` | Nothing to choose from, and the list below says that it is empty |
+| `SongWall`, `Backdrop` | Decoration |
+| `SummaryText` | A text itself. Each page has its own way to say that it has no data |
+
+So do small additions inside a component whose main content or text is on the same screen, such
+as the partners in `TalentSummary` or the guests in `LiveHeader`.
 
 ---
 
@@ -585,7 +687,7 @@ video's picture is the backdrop, as on `/music`.
   then the roster file (`getTalents()`, §1.2), **never by count**. The counts are only
   information. 20 show, and a `<details>` opens the rest, whose button keeps focus.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
-  text. With no known talents, the section is left out, so it never says 0. The
+  text. With no known talents, one line says so, without a 0 or the note on the order. The
   heading still counts the hosts.
 - The loading placeholder has no links: the real page would replace them and lose focus.
 
@@ -683,7 +785,7 @@ titled `#shorts` and 3 minutes or shorter. A length of 0 is not a Short.
 **Wording.** 回 is sessions, 本 is videos. The pair page shows 「一緒に出た企画 N回」
 with a note of the videos and Shorts behind it. Its list has a row per session (回), and
 is filtered and paged by session; Shorts are a strip of their own, in 本. A view count
-reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信への出演) are videos: 本.
+reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信・動画への出演) are videos: 本.
 The collab view's note and the branch matrix's note say what a count is.
 
 **A talent's total.** A talent's lifetime count (`sessionCount` from
@@ -836,7 +938,8 @@ each music video they hosted or took part in into exactly one tab:
   up to 365 days (`song-growth.ts`).
 - The talent page uses the same numbers: each song card has 「この7日」 and the next
   milestone, and 「もうすぐ大台」 lists up to three of their songs from 90% of the way,
-  closest first, leaving out the cards above it.
+  closest first, leaving out the cards above it. With none left, it says so, and says
+  「ほかに」 when one of those cards is itself from 90% of the way.
 
 ---
 

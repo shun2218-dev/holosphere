@@ -127,7 +127,10 @@ export const SharedFirstPicture: Story = {
 /** One song, one landscape picture. */
 export const SingleSong: Story = { args: { songs: [SONGS[1]] } };
 
-/** Nothing derived yet: no empty frame. */
+/**
+ * Without songs it shows nothing, on purpose: it has no heading for a text, and 「新しい歌」 on
+ * the same page says that there are none (#529).
+ */
 export const Empty: Story = {
   args: { songs: [] },
   play: async ({ canvasElement }) => {

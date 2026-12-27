@@ -160,7 +160,7 @@ describe('the buttons', () => {
         .map((button) => [button.textContent, button.getAttribute('aria-pressed')]);
     expect(checked()).toEqual([
       ['月', 'true'],
-      ['配信数', 'true'],
+      ['配信・動画の数', 'true'],
     ]);
     await user.click(screen.getByRole('button', { name: '週' }));
     await user.click(screen.getByRole('button', { name: '配信時間' }));

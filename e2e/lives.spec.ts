@@ -101,11 +101,11 @@ test.describe('Lives', () => {
     await expect(setlist.getByText('ラヴレター')).toHaveCount(0);
 
     await setlist.getByRole('link', { name: 'STAGE1' }).click();
-    await expect(page).toHaveURL(/talent=hoshimachi-suisei&show=1$/);
+    await expect(page).toHaveURL(/talent=hoshimachi-suisei&show=stage1$/);
     await expect(setlist.getByRole('listitem')).toHaveCount(4);
 
     await page.getByTestId('live-setlist-clear').click();
-    await expect(page).toHaveURL(/\/ja\/lives\/6th-fes\?show=1$/);
+    await expect(page).toHaveURL(/\/ja\/lives\/6th-fes\?show=stage1$/);
     await expect(page.getByTestId('live-setlist-chosen')).toHaveCount(0);
     const heading = setlist.getByRole('heading', { level: 2 });
     await expect(heading).toBeFocused();
@@ -139,6 +139,24 @@ test.describe('Lives', () => {
     await page.getByTestId('live-setlist-clear').filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/ja\/lives\/serendipity$/);
     await expect(page.locator('#live-setlist').filter({ visible: true })).toBeFocused();
+  });
+
+  test('is reached from a talent’s page, narrowed to them (#505)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    // A talent with videos in the seed: without any, the page is the short empty one.
+    await page.goto('/ja/talents/pekora');
+    const lives = page.locator('section#lives');
+    const all = lives.getByTestId('talent-lives-all');
+    await expect(all).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await all.click();
+    await expect(page).toHaveURL(/\/ja\/lives\?talent=pekora$/);
+    await page.goBack();
+    // Any live whose page can show one performer, as the newest ones change.
+    await lives.locator('article a[href$="?talent=pekora"]').first().click();
+    await expect(page).toHaveURL(/\/ja\/lives\/[a-z0-9-]+\?talent=pekora$/);
   });
 
   test('answers an unknown live with a 404', async ({ page }) => {

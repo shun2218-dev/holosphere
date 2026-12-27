@@ -99,11 +99,28 @@ export const LongTagOnAPhone: Story = {
   },
 };
 
-/** None: nothing at all, so the page leaves the section out. */
+/** No known game or topic: one line. */
 export const Empty: Story = {
   args: { games: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('talent-games')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'よく配信するゲームとトピック',
+    );
+    await expect(
+      canvas.getByText('ゲームやトピックが確認できた動画はまだありません。'),
+    ).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { games: [], locale: 'en' as const, labels: en.talent.games },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Games and topics they play most',
+    );
+    await expect(canvas.getByText('No videos with a known game or topic yet.')).toBeVisible();
   },
 };
 

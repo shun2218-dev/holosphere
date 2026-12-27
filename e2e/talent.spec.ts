@@ -97,18 +97,28 @@ test.describe('Talent Detail — the frame (#385)', () => {
     // contents. Named, so the test fails if a section and its link disappear together.
     const toc = page.getByTestId('talent-toc');
     for (const [id, label] of [
+      ['songs', 'Songs'],
+      ['lives', 'Lives'],
       ['views', 'Views'],
       ['moments', 'Big moments'],
       ['recent', 'Recent videos'],
+      ['direction', 'What they stream'],
       ['games', 'Games'],
       ['collab', 'Collabs'],
     ]) {
-      await expect(toc.getByRole('link', { name: label })).toHaveAttribute('href', `#${id}`);
+      await expect(toc.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+        'href',
+        `#${id}`,
+      );
       await expect(page.locator(`section#${id}`)).toHaveCount(1);
     }
-    // No songs in the seed: no songs section and no link to it.
-    await expect(toc.getByRole('link', { name: 'Songs' })).toHaveCount(0);
-    await expect(page.locator('section#songs')).toHaveCount(0);
+    // No songs in the seed, and no year with 10 videos: both sections say so (#529).
+    await expect(page.locator('section#songs')).toContainText(
+      'No covers, original songs or karaoke streams yet, apart from any Shorts.',
+    );
+    await expect(page.locator('section#direction')).toContainText(
+      'There is no year with 10 or more videos yet',
+    );
 
     // The views section shows its empty state until the rollup has points.
     const views = page.locator('section#views');
@@ -285,6 +295,82 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await page.goForward();
     await expect(name).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+  });
+
+  /** Leaves the talent page by the nav. Next keeps three pages, so it then drops that one. */
+  const visitOthers = async (page: Page) => {
+    const others = ['music', 'lives', 'tags'];
+    for (const path of others) {
+      await page
+        .locator(`header a[href="/en/${path}"]:visible`)
+        .first()
+        .evaluate((link: HTMLElement) => link.click());
+      await expect(page).toHaveURL(new RegExp(`/en/${path}$`));
+      await expect(page.locator('h1:visible')).toBeVisible();
+    }
+    await expect(page.locator('section#recent')).toHaveCount(0);
+    return others.length;
+  };
+
+  /** By a link to a section's address, then to the top, away, and back when Next has dropped it. */
+  const backToTheTop = async (page: Page, atOnce = false) => {
+    await page.goto('/en/talents/pekora/music');
+    await page.locator('a[href="/en/talents/pekora#recent"]:visible').click();
+    const section = page.locator('section#recent');
+    await expect(section).toBeInViewport();
+    await scrollEnds(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const steps = await visitOthers(page);
+    if (atOnce) await page.evaluate((n) => window.history.go(-n), steps);
+    else for (let i = 0; i < steps; i++) await page.goBack();
+    await expect(page).toHaveURL(/#recent$/);
+    await expect(section).toBeVisible();
+    // Long enough for the page to have gone to the section, if it was going to.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  };
+
+  /** As `<Link>` does: the pages in the nav have no link to a talent's section. */
+  const followToRecent = (page: Page) =>
+    page.evaluate(() =>
+      (
+        window as unknown as { next: { router: { push: (href: string) => void } } }
+      ).next.router.push('/en/talents/pekora#recent'),
+    );
+
+  // At once is what choosing a page from the browser's Back menu does.
+  for (const atOnce of [false, true]) {
+    test(`back to a section’s address keeps the reader at the top, after Next has dropped the page${atOnce ? ', several pages at once' : ''} (#596)`, async ({
+      page,
+    }) => {
+      await backToTheTop(page, atOnce);
+    });
+  }
+
+  test('a link to the same section still goes there after that, on a page Next kept (#596)', async ({
+    page,
+  }) => {
+    await backToTheTop(page);
+    // Forward again, which leaves the talent page hidden but kept.
+    await page.goForward();
+    await expect(page).toHaveURL(/\/en\/music$/);
+    await expect(page.locator('h1:visible')).toBeVisible();
+    await followToRecent(page);
+    await expect(page).toHaveURL(/#recent/);
+    await expect(page.locator('section#recent')).toBeInViewport();
+    await scrollEnds(page);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  test('a link to the same section still goes there after that, on a page Next dropped (#596)', async ({
+    page,
+  }) => {
+    await backToTheTop(page);
+    await visitOthers(page);
+    await followToRecent(page);
+    await expect(page.locator('section#recent')).toBeInViewport();
+    await scrollEnds(page);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
   test('a jump inside the page is at once with reduced motion (#548)', async ({ page }) => {

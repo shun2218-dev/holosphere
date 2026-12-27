@@ -19,6 +19,7 @@ import type { ViewGains } from './weekly-views';
 /** The sections of the main column, in page order. Each is also the section's `id`. */
 export const TALENT_SECTIONS = [
   'songs',
+  'lives',
   'views',
   'moments',
   'recent',
@@ -35,8 +36,8 @@ export interface TocItem {
 }
 
 /**
- * The table of contents: only the sections that have something to show, in page
- * order, whatever order `present` lists them in.
+ * The table of contents: only the sections on the page, empty ones with a text
+ * included (#529), in page order, whatever order `present` lists them in.
  */
 export function talentTocItems(
   present: Partial<Record<TalentSectionId, boolean>>,

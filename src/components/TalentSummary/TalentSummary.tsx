@@ -11,6 +11,8 @@ export interface TalentStat {
   value: string;
   /** Smaller, after the value: 「万回」. May be empty. */
   unit: string;
+  /** Small, under the value: what the number includes (#555). */
+  note?: string;
 }
 
 export interface SummaryCollaborator {
@@ -85,6 +87,7 @@ export function TalentSummary({
               {stat.value}
               {stat.unit ? <span className="text-[15px] tracking-normal">{stat.unit}</span> : null}
             </dd>
+            {stat.note ? <dd className="text-muted text-xs leading-[1.8]">{stat.note}</dd> : null}
           </div>
         ))}
       </dl>
@@ -159,7 +162,8 @@ export function TalentStatRow({
     <dl aria-label={label} data-testid="talent-stat-row" className="grid grid-cols-3 gap-2">
       {stats.map((stat) => (
         <div key={stat.label} className="flex min-w-0 flex-col-reverse justify-end">
-          <dt className="text-muted text-xs">{stat.label}</dt>
+          {/* 「自分の配信・動画」 doesn't fit one line at 320px: it breaks after 「・」. */}
+          <dt className="break-keep text-muted text-xs [overflow-wrap:anywhere]">{stat.label}</dt>
           <dd className="font-light text-2xl tabular-nums leading-[1.3] tracking-[-0.03em]">
             {stat.value}
             {stat.unit ? <span className="text-xs tracking-normal">{stat.unit}</span> : null}

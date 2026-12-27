@@ -150,6 +150,20 @@ it('shows a guest of one city only on the day they were there', async () => {
   expect(slugsIn(html).filter((slug) => slug === 'world-tour-25')).toHaveLength(1);
 });
 
+it('lists a tour on the days and in the cities the chosen talent was at (#606)', async () => {
+  const rowIn = async (search: Record<string, string>, lang?: string) => {
+    const html = await htmlFor({ kind: 'tour', ...search }, lang);
+    return html.split('data-testid="live-world-tour-25"')[1].split('</article>')[0];
+  };
+  const kronii = await rowIn({ talent: 'ouro-kronii' });
+  expect(kronii).toContain('dateTime="2025-07-12"');
+  expect(kronii).toContain('>07.12</time>');
+  expect(kronii).toContain('>シドニー</p>');
+  expect(await rowIn({ talent: 'ouro-kronii' }, 'en')).toContain('>Sydney</p>');
+  // Nobody chosen: the whole tour.
+  expect(await rowIn({})).toContain('>07.12–2026.02.27</time>');
+});
+
 it('keeps the calendar when the filters change it, or leave nothing', async () => {
   const html = await htmlFor({ view: 'calendar', year: '2024', talent: 'watame' });
   expect(html).toContain(

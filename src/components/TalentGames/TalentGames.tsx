@@ -24,18 +24,31 @@ export interface TalentGamesProps {
 
 /**
  * The games and topics in a talent's own videos (#388): each one a text link to its
- * tag page, with how many videos, in the same link. Most first. Renders nothing when there are none, so the page can leave the section out.
+ * tag page, with how many videos, in the same link. Most first.
+ * With none, it says so (#529).
  */
 export function TalentGames({ games, headingId, labels, locale, className }: TalentGamesProps) {
-  if (games.length === 0) return null;
+  const title = (
+    <h2 id={headingId} className="font-light text-[22px] tracking-[-0.02em] lg:text-2xl">
+      {labels.heading}
+    </h2>
+  );
+  if (games.length === 0) {
+    return (
+      <div className={className} data-testid="talent-games">
+        {title}
+        <p className="mt-4 text-muted text-sm" data-testid="talent-games-empty">
+          {labels.empty}
+        </p>
+      </div>
+    );
+  }
   const sorted = games.toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   const number = new Intl.NumberFormat(locale);
 
   return (
     <div className={className} data-testid="talent-games">
-      <h2 id={headingId} className="font-light text-[22px] tracking-[-0.02em] lg:text-2xl">
-        {labels.heading}
-      </h2>
+      {title}
       <ul className="mt-1 flex flex-wrap gap-x-[18px] text-[15px] lg:mt-2 lg:gap-x-6 lg:text-[17px]">
         {sorted.map((game) => (
           <li key={game.tag} className="flex min-w-0 max-w-full">

@@ -22,6 +22,7 @@ describe('talentTocItems', () => {
     const all = Object.fromEntries(TALENT_SECTIONS.map((id) => [id, true]));
     expect(talentTocItems(all, labels).map((item) => item.label)).toEqual([
       '歌',
+      'ライブ',
       '再生数',
       '盛り上がった動画',
       '最近の動画',

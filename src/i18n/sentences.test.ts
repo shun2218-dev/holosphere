@@ -36,6 +36,8 @@ const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[]
   { find: /マイルストーン/, say: '大台' },
   { find: /わか[るらりっ]/, say: '分かる, 分からない' },
   { find: /回視聴/, say: '回再生' },
+  // Counts of streams have the uploads in them too (#555).
+  { find: /配信数|[\d}\]]本の配信|配信の(?:本)?数/, say: '配信・動画の数, 配信・動画{count}本' },
   // After a number only: 「曲名」 and 「名前」 are fine.
   { find: /[\d}\]]\s*名/, say: '人' },
   { find: /いま、/, say: '現在、' },

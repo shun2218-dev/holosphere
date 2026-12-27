@@ -79,9 +79,26 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 
 実行するたびに、変更の前と後の値を別々の JSON ファイルに残します。本番では、最初の実行で出たファイルをオーナーに見てもらい、承認されたファイルを `--apply` に渡します。データがそのあと変わっていて同じ変更にならないときは、何も書かずに止まります。`--revert` は、直したときのままの動画だけを元に戻します。タレントごとの再生数などは、次の夜の集計で変わります。
 
+### ほかのチャンネルが投稿した動画
+
+チャンネルの RSS には、ほかのチャンネルが投稿したコラボ動画が入ることがあります。poll と `seed-historical.ts` は、見つけた場所ではなく、**投稿したチャンネル**（`videos.list` の `snippet.channelId`）のタレントを配信者として保存します（[#583](https://github.com/shun2218-dev/holosphere/issues/583)）。
+
+- 投稿したチャンネルが名簿にないときは保存せず、`skippedOtherChannel` に数えます。失敗ではないので、ジョブは失敗しません。RSS に残っている間は、poll のたびにまた数えます。
+- YouTube がチャンネル ID を返さなかった動画は、だれのものか決められないので保存しません。`youtubeFailed` に数えるので、AWS のジョブは失敗し、次の poll でまた試します。
+- `ingest-video-override.ts` は、`--host` が投稿したチャンネルのタレントでなければ止まります。
+
+#583 より前に間違えて保存した動画がないかは、下のスクリプトで調べます。データベースには書き込みません。結果は画面と JSON ファイルに出ます。
+
+```bash
+# --env .env.production for prod. Only shows how much YouTube quota a check would use:
+npx tsx src/scripts/find-wrong-hosts.ts
+# Asks YouTube (1 unit per 50 videos) and lists the wrong ones:
+npx tsx src/scripts/find-wrong-hosts.ts --check
+```
+
 ### 監視
 
-- スケジューラーの各実行は、チャンネルごとのまとめの行を出し、**合計**（ingested / skippedQuarantined / geminiFailed / quotaExhausted / invalid / dbFailed）を実行のステップサマリーに書きます。poll のレスポンスには `youtubeFailed` もあります。YouTube の `videos.list` で詳細を取れなかった新しい動画と、サイトが待つのをやめる前（約30秒後）に返ってこなかった新しい動画の数です。
+- スケジューラーの各実行は、チャンネルごとのまとめの行を出し、**合計**（ingested / skippedQuarantined / geminiFailed / quotaExhausted / invalid / dbFailed）を実行のステップサマリーに書きます。名簿にないチャンネルの動画の数（`skippedOtherChannel`）も出ますが、しきい値はありません。poll のレスポンスには `youtubeFailed` もあります。YouTube の `videos.list` で詳細を取れなかった新しい動画と、サイトが待つのをやめる前（約30秒後）に返ってこなかった新しい動画の数です。
 - `youtubeFailed` を確かめるのは AWS 版のジョブだけです。数が1以上のとき、値がないとき、poll のレスポンスが失われて数がわからないとき（タイムアウト、クラッシュ、ルート自身の印がないゲートウェイのエラー）に失敗します。どれかのチャンネルの RSS フィードを読めないときや、どのフィードにも動画がないとき（`candidates`。保存済みの動画も含む）も失敗します。答えのチェックが1つでも失敗したとき、有効な `answerCheck` のないレスポンスがあるとき、Gemini で失敗した動画（`geminiFailed`）が2件以上あって、実行全体で保存も `invalid` も1件もないときも失敗します。
 - 合計がしきい値を超えると、実行は**失敗**します。これで GitHub の、スケジュールされたワークフローの失敗通知が届きます（ワークフローの `MAX_*` の env を見てください）。しきい値は、割り当ての上限に1回でも達したとき、DB の失敗が1回でもあったとき、Gemini の失敗が急に増えたとき、チャンネルの poll が HTTP で5回以上失敗したときです。
 - 毎週のキャッチアップには**生存チェック**があります。差分取り込みのワークフローに、直近2時間で成功した実行がないと失敗します。これはスケジュールの間隔1回分なので、実行が遅れただけでも失敗することがあります。スケジュールが知らないうちに無効になったことに気づくためのものです（GitHub は、リポジトリに約60日動きがないと cron を無効にします）。GitHub の実行しか見ないので、AWS での取り込みには使えません（#314）。

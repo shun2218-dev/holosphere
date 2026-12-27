@@ -1,0 +1,65 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+
+import { LiveRow } from './LiveRow';
+
+const live = {
+  slug: '6th-fes',
+  href: '/ja/lives/6th-fes',
+  title: 'hololive 6th fes. Color Rise Harmony',
+  date: '03.08–09',
+  startDate: '2025-03-08',
+};
+
+const meta = {
+  title: 'Lives/LiveRow',
+  component: LiveRow,
+  args: { live, year: '2025', place: '幕張メッセ', badge: 'ゲスト', heading: 'h3' },
+  decorators: [
+    (Story) => (
+      <ul className="mx-auto max-w-[944px] p-5 text-ink">
+        <Story />
+      </ul>
+    ),
+  ],
+} satisfies Meta<typeof LiveRow>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The title's link covers the whole row, the date too. */
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = canvas.getByRole('link', { name: live.title });
+    await expect(link).toHaveAttribute('href', live.href);
+    const date = canvas.getByText('03.08–09').getBoundingClientRect();
+    await expect(document.elementFromPoint(date.left + 5, date.bottom - 5)).toBe(link);
+  },
+};
+
+/** Only a date and a title. */
+export const Bare: Story = {
+  args: { year: undefined, place: null, badge: null },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByText('ゲスト')).toBeNull();
+    await expect(canvasElement.querySelector('time')).toHaveTextContent(/^03\.08–09$/);
+  },
+};
+
+/** A long title and several days, on a phone. */
+export const LongOnAPhone: Story = {
+  args: {
+    live: {
+      ...live,
+      title: 'HOSHIMACHI SUISEI ARENA TOUR 2026「Once Upon a Stellar」',
+      date: '08.03、09.17–18、2026.02.27',
+    },
+    place: '横浜、東京、クアラルンプール',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole('article');
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
+};

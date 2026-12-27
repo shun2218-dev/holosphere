@@ -205,14 +205,16 @@ where they belong: the collection view of the object they are actually about.
 
 The ones still to come are first, soonest first (#511). The past ones follow, newest first, under
 each year; there is no other order. `?view=calendar` shows one year as twelve months (#512): the
-next live's year, unless `?year=` asks for another. A tour's own page has a row for each city (#510). A live is past the day after its last day, in Japan. What isn't confirmed is said to be
+next live's year, unless `?year=` asks for another. `?show=` names a show by its `key`, which never changes; the
+numbers in links from v1.33.0 and before still open the same show (#596). A tour's own page has a row for each city (#510). A live is past the day after its last day, in Japan. What isn't confirmed is said to be
 unconfirmed: a live whose performers' names aren't known shows how many there were.
 A past live without a setlist says it hasn't been confirmed yet, however long ago it was. It says it
 couldn't be confirmed only when `live-setlists.ts` has a `none` record: the day someone looked and
 the pages they looked at (#533).
 On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
 sentence that names them links to their page. A song links to its page when it has one.
-Talent and Song pages don't link back yet (#505).
+A Talent page lists their lives, and a Song page the lives it was sung at (#505). Neither has a
+section when there are none.
 
 ---
 

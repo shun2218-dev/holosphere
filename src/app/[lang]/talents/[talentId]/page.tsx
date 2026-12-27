@@ -13,6 +13,7 @@ import { TalentGames } from '@/components/TalentGames/TalentGames';
 import { CelebrationLocalTime } from '@/components/TalentHero/CelebrationLocalTime';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
 import { TalentKaraoke } from '@/components/TalentKaraoke/TalentKaraoke';
+import { type TalentLiveItem, TalentLives } from '@/components/TalentLives/TalentLives';
 import { TalentMoments } from '@/components/TalentMoments/TalentMoments';
 import { TalentNearMilestones } from '@/components/TalentNearMilestones/TalentNearMilestones';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
@@ -28,6 +29,8 @@ import { TalentViews } from '@/components/TalentViews/TalentViews';
 import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
+import { LIVE_SETLISTS } from '@/data/live-setlists';
+import { LIVES } from '@/data/lives';
 import { findPenlight } from '@/data/penlight-colors';
 import { channelIdOf, isSharedChannelOwner } from '@/data/shared-channel';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -48,6 +51,11 @@ import {
   getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
+import { hasSongsOf } from '@/domain/live/live';
+import { shortLiveDates } from '@/domain/live/live-date';
+import { livePath, livesPath } from '@/domain/live/live-url';
+import { buildTalentLives, type TalentLive } from '@/domain/live/talent-lives';
+import { nextViewMilestone } from '@/domain/song/view-milestones';
 import { buildTalentSummary } from '@/domain/summary/talent-summary';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import {
@@ -94,6 +102,9 @@ import { SAMPLE_TALENT_ID } from '../sample-params';
 const PICTURES = new Map(
   TALENT_PICTURES.map(({ talentId, videoId, crop }) => [talentId, { videoId, crop }]),
 );
+
+/** How many past lives the ライブ section lists (#505). `/lives` has the rest. */
+const PAST_LIVES = 5;
 
 /** People who graduated or ended their activities aren't listed as a unit's members. */
 const ENDED_IDS = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
@@ -365,15 +376,24 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     music.art.length > 0
       ? music.art
       : recent.slice(0, 1).map((video) => ({ videoId: video.id, vertical: isShorts(video) }));
-  const hasSongLists = music.top.length > 0 || music.originals.length > 0;
   // What they sing, counted with their music page's own tabs, karaoke streams
   // outside the music slice included (#427).
   const singing = withOutsideKaraoke(music, karaokeStreams);
   const karaoke = singing.karaoke;
   // The hero's way into their songs, worded by what there is.
   const entry = songsEntry(singing.singing);
-  // No song yet, but karaoke streams: the 歌 section shows those.
-  const showsKaraoke = !hasSongLists && entry?.kind === 'karaoke';
+  // The 歌 section: their songs, or without any, the karaoke streams they sing in (#427).
+  const hasSongs = entry?.kind === 'songs';
+  const showsKaraoke = entry?.kind === 'karaoke';
+  // Without videos on their own channel, a list with nothing in it is left out: 「まだありません」
+  // could be untrue, because their channel may not be counted yet (#529).
+  const hasOwnVideos = profile.hostedStreamCount > 0;
+  const showsTop = hasOwnVideos || music.top.length > 0;
+  const showsOriginals = hasOwnVideos || music.originals.length > 0;
+  // A card above already heads for its milestone: 「もうすぐ大台」 leaves those out.
+  const cardNearMilestone = [...music.top, ...music.originals].some(
+    (video) => nextViewMilestone(video.viewCount)?.near,
+  );
   const songLabels = {
     growth: t.songGrowth,
     count: t.views.count,
@@ -520,12 +540,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // and no songs: what is going on and who they debuted with, instead of a page of
   // zeros (D-empty-sp). Someone who has only appeared in others' streams gets the
   // normal page, with their numbers and collaborators.
-  if (
-    profile.hostedStreamCount === 0 &&
-    profile.guestAppearanceCount === 0 &&
-    !hasSongLists &&
-    entry === null
-  ) {
+  if (profile.hostedStreamCount === 0 && profile.guestAppearanceCount === 0 && entry === null) {
     const mates = roster
       .filter(
         (other) =>
@@ -603,6 +618,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       label: f.stats.airtime,
       value: formatHours(profile.hostedMinutes, locale),
       unit: f.stats.unitHours,
+      note: f.stats.airtimeNote,
     },
   ];
   const phoneStats: TalentStat[] = [
@@ -615,16 +631,36 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     { ...stats[2], label: f.stats.appearancesShort },
   ];
 
+  // From a list kept by hand, so nothing is read. Counted from the request's day, like
+  // `/lives`: a cached "today" would leave a past live under 「これから」 (#505).
+  const lives = buildTalentLives(LIVES, talentId, today);
+  const toLiveItem = ({ live, isGuest, days, cities }: TalentLive): TalentLiveItem => ({
+    slug: live.slug,
+    href: livePath(locale, live.slug, {
+      talentId: hasSongsOf(live, LIVE_SETLISTS[live.slug], talentId) ? talentId : null,
+    }),
+    title: live.title,
+    date: shortLiveDates(days).join(t.lives.join),
+    startDate: days[0].startDate,
+    place:
+      cities?.map((city) => city[locale]).join(t.lives.join) ??
+      live.venue?.[locale] ??
+      dict.lives.venueUnknown,
+    isGuest,
+  });
+
+  // Someone with their own videos has every section, and an empty one says so (#529).
+  // Only the lives are left out when there are none (UI_SPEC §1.6).
   const toc = talentTocItems(
     {
-      songs: hasSongLists || showsKaraoke,
-      // The views section has its own empty state until the rollup has points.
-      views: profile.hostedStreamCount > 0,
-      moments: profile.hostedStreamCount > 0,
+      songs: hasOwnVideos || showsKaraoke || (hasSongs && (showsTop || showsOriginals)),
+      lives: lives.upcoming.length + lives.past.length > 0,
+      views: hasOwnVideos,
+      moments: hasOwnVideos,
       recent: recent.length > 0,
-      direction: direction !== null,
-      games: profile.topGames.length > 0,
-      collab: profile.collaborators.length > 0,
+      direction: hasOwnVideos || direction !== null,
+      games: hasOwnVideos || profile.topGames.length > 0,
+      collab: hasOwnVideos || profile.collaborators.length > 0,
     },
     f.toc,
   );
@@ -726,18 +762,24 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-16 lg:gap-20">
-            {shows.has('songs') && showsKaraoke ? (
-              // No song yet: the karaoke streams they sing in (#427).
+            {shows.has('songs') && !hasSongs ? (
+              // No song yet: the karaoke streams they sing in (#427), or that there are none.
               <PageSection id="songs" labelledBy="karaoke-heading">
                 <TalentKaraoke
                   videos={karaoke}
                   newTab={f.newTab}
-                  all={{
-                    label: fillTemplate(t.karaoke.all, {
-                      count: formatWholeCount(singing.singing.karaoke, locale),
-                    }),
-                    href: talentMusicHref(musicTalentPath(locale, talentId), { tab: 'karaoke' }),
-                  }}
+                  all={
+                    showsKaraoke
+                      ? {
+                          label: fillTemplate(t.karaoke.all, {
+                            count: formatWholeCount(singing.singing.karaoke, locale),
+                          }),
+                          href: talentMusicHref(musicTalentPath(locale, talentId), {
+                            tab: 'karaoke',
+                          }),
+                        }
+                      : null
+                  }
                   headingId="karaoke-heading"
                   locale={locale}
                   labels={t.karaoke}
@@ -745,41 +787,60 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 />
               </PageSection>
             ) : null}
-            {shows.has('songs') && !showsKaraoke ? (
+            {shows.has('songs') && hasSongs ? (
               // Both lists are headed; the first one shown names the section.
-              <PageSection
-                id="songs"
-                labelledBy={music.top.length > 0 ? 'top-songs' : 'recent-originals'}
-              >
+              <PageSection id="songs" labelledBy={showsTop ? 'top-songs' : 'recent-originals'}>
                 <div className="flex flex-col gap-12">
-                  <TalentSongs
-                    id="top-songs"
-                    heading={t.topSongs}
-                    videos={music.top}
-                    columns="three"
-                    gains={songGains}
-                    locale={locale}
-                    labels={songLabels}
-                  />
-                  <TalentSongs
-                    id="recent-originals"
-                    heading={t.recentOriginals}
-                    videos={music.originals}
-                    columns="four"
-                    gains={songGains}
-                    locale={locale}
-                    labels={songLabels}
-                  />
-                  <TalentNearMilestones
-                    videos={music.near}
-                    gains={songGains}
-                    locale={locale}
-                    labels={songLabels}
-                  />
+                  {showsTop ? (
+                    <TalentSongs
+                      id="top-songs"
+                      heading={t.topSongs}
+                      videos={music.top}
+                      empty={t.topSongsEmpty}
+                      columns="three"
+                      gains={songGains}
+                      locale={locale}
+                      labels={songLabels}
+                    />
+                  ) : null}
+                  {showsOriginals ? (
+                    <TalentSongs
+                      id="recent-originals"
+                      heading={t.recentOriginals}
+                      videos={music.originals}
+                      empty={t.recentOriginalsEmpty}
+                      columns="four"
+                      gains={songGains}
+                      locale={locale}
+                      labels={songLabels}
+                    />
+                  ) : null}
+                  {hasOwnVideos || music.near.length > 0 ? (
+                    <TalentNearMilestones
+                      videos={music.near}
+                      gains={songGains}
+                      otherNear={cardNearMilestone}
+                      locale={locale}
+                      labels={songLabels}
+                    />
+                  ) : null}
                 </div>
                 <p className="-mt-4 text-[13px] text-muted" data-testid="talent-songs-note">
                   {t.songsNote}
                 </p>
+              </PageSection>
+            ) : null}
+
+            {shows.has('lives') ? (
+              <PageSection id="lives" labelledBy="lives-heading">
+                <TalentLives
+                  name={talent.name}
+                  upcoming={lives.upcoming.map(toLiveItem)}
+                  past={lives.past.slice(0, PAST_LIVES).map(toLiveItem)}
+                  allHref={livesPath(locale, { talentId })}
+                  headingId="lives-heading"
+                  labels={t.lives}
+                />
               </PageSection>
             ) : null}
 

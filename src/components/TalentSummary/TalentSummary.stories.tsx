@@ -32,12 +32,14 @@ const collaborator = (id: string, count: string): SummaryCollaborator => {
 
 const suisei = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei');
 
+const AIRTIME_NOTE = ja.talent.frame.stats.airtimeNote;
+
 /** 星街すいせい's numbers on 2 December 2026, as in the design. */
 const STATS = [
   { label: '90日間の再生', value: '+4,977', unit: '万回' },
-  { label: '自分のチャンネルの配信', value: '1,144', unit: '本' },
-  { label: 'ほかの人の配信への出演', value: '2,244', unit: '本' },
-  { label: '配信時間の合計', value: '1,324', unit: '時間' },
+  { label: '自分のチャンネルの配信・動画', value: '1,144', unit: '本' },
+  { label: 'ほかの人の配信・動画への出演', value: '2,244', unit: '本' },
+  { label: '配信時間の合計', value: '1,324', unit: '時間', note: AIRTIME_NOTE },
 ];
 
 const meta = {
@@ -136,9 +138,9 @@ export const Empty: Story = {
   args: {
     stats: [
       { label: '90日間の再生', value: '集計中', unit: '' },
-      { label: '自分のチャンネルの配信', value: '0', unit: '本' },
-      { label: 'ほかの人の配信への出演', value: '0', unit: '本' },
-      { label: '配信時間の合計', value: '0', unit: '時間' },
+      { label: '自分のチャンネルの配信・動画', value: '0', unit: '本' },
+      { label: 'ほかの人の配信・動画への出演', value: '0', unit: '本' },
+      { label: '配信時間の合計', value: '0', unit: '時間', note: AIRTIME_NOTE },
     ],
     collaborators: [],
     note: [],
@@ -174,9 +176,9 @@ export const NewTalent: Story = {
     picture: pictureOf('achichi-mela'),
     stats: [
       { label: '90日間の再生', value: '集計中', unit: '' },
-      { label: '自分のチャンネルの配信', value: '15', unit: '本' },
-      { label: 'ほかの人の配信への出演', value: '9', unit: '本' },
-      { label: '配信時間の合計', value: '21', unit: '時間' },
+      { label: '自分のチャンネルの配信・動画', value: '15', unit: '本' },
+      { label: 'ほかの人の配信・動画への出演', value: '9', unit: '本' },
+      { label: '配信時間の合計', value: '21', unit: '時間', note: AIRTIME_NOTE },
     ],
     statsNote:
       'いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。',
@@ -217,7 +219,7 @@ export const RowOnAPhone: Story = {
       label="主な数字"
       stats={[
         { label: '90日の再生', value: '+4,977', unit: '万' },
-        { label: '自分の配信', value: '1,144', unit: '本' },
+        { label: '自分の配信・動画', value: '1,144', unit: '本' },
         { label: 'ほかへの出演', value: '2,244', unit: '本' },
       ]}
     />
@@ -243,7 +245,7 @@ export const RowWithNoteOnAPhone: Story = {
       label="主な数字"
       stats={[
         { label: '90日の再生', value: '集計中', unit: '' },
-        { label: '自分の配信', value: '15', unit: '本' },
+        { label: '自分の配信・動画', value: '15', unit: '本' },
         { label: 'ほかへの出演', value: '9', unit: '本' },
       ]}
       note="いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。"
@@ -268,9 +270,9 @@ export const SharedChannel: Story = {
     picture: pictureOf('mococo-abyssgard'),
     stats: [
       { label: '90日間の再生', value: '+898', unit: '万回' },
-      { label: '自分のチャンネルの配信', value: '980', unit: '本' },
-      { label: 'ほかの人の配信への出演', value: '430', unit: '本' },
-      { label: '配信時間の合計', value: '2,240', unit: '時間' },
+      { label: '自分のチャンネルの配信・動画', value: '980', unit: '本' },
+      { label: 'ほかの人の配信・動画への出演', value: '430', unit: '本' },
+      { label: '配信時間の合計', value: '2,240', unit: '時間', note: AIRTIME_NOTE },
     ],
     channelNote: NOTE_JA,
     collaborators: [
@@ -314,7 +316,7 @@ const rowOnAPhone = (lang: 'ja' | 'en') => (
         value: '+898',
         unit: lang === 'ja' ? '万' : 'K',
       },
-      { label: lang === 'ja' ? '自分の配信' : 'Own streams', value: '980', unit: '' },
+      { label: lang === 'ja' ? '自分の配信・動画' : 'Own streams', value: '980', unit: '' },
       { label: lang === 'ja' ? 'ほかへの出演' : 'Guest spots', value: '430', unit: '' },
     ]}
     channelNote={lang === 'ja' ? NOTE_JA : NOTE_EN}

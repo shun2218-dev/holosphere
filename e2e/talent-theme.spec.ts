@@ -21,8 +21,10 @@ test.describe("A talent's colours", () => {
     await navColour(page).toHaveCSS('color', MIKO);
     await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(50, 33, 48)');
 
-    // One stream: no direction or song lists, and no songs button.
-    await expect(page.getByTestId('talent-direction')).toHaveCount(0);
+    // One stream: the direction and the songs say that they are empty (#529), and no songs
+    // button.
+    await expect(page.getByTestId('talent-direction-empty')).toBeVisible();
+    await expect(page.getByTestId('talent-karaoke-empty')).toBeVisible();
     await expect(page.getByTestId('top-songs')).toHaveCount(0);
     await expect(page.getByTestId('talent-songs-link')).toHaveCount(0);
 

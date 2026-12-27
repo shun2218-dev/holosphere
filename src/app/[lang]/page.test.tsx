@@ -64,3 +64,12 @@ it('says it in English, and nothing with no songs yet (#445)', async () => {
   data.songs = [];
   expect(await htmlOf('ja')).not.toContain('data-testid="home-summary"');
 });
+
+it('says that there are no new or rising songs, without their notes and links (#529)', async () => {
+  const html = await htmlOf('ja');
+  expect(html).toContain('data-testid="new-songs-empty"');
+  expect(html).toContain('>新しい歌はまだありません。<');
+  expect(html).toContain('>現在、再生数が伸びている歌はありません。<');
+  expect(html).not.toContain('新しい順にすべて見る');
+  expect(html).not.toContain('に集計。');
+});

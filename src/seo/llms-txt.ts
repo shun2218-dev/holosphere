@@ -42,7 +42,7 @@ HoloSphere はファンが作った非公式サイトです。カバー株式会
 - **Views gained by a song (+N回)**: how much a song's videos gained over up to 7 days, ending at the song's latest reading. Only songs that gained views are listed.
 - **Collabs (コラボ, 一緒に出た企画の回数)**: the number of collab events, not videos. When several talents streamed the same event on their own channels, that is one collab. Shorts are not counted.
 - **Songs (曲)**: videos tagged as covers (歌ってみた) or originals, grouped by song title. Known alternate spellings of a title count as one song. Dance covers without singing (踊ってみた) are listed apart and do not count as songs. The music list (/music) leaves out karaoke streams (歌枠) and Shorts by default; its filters bring them in.
-- **Streams and airtime (配信, 配信時間)**: videos and live streams on a talent's own channel, and their length.
+- **Streams and airtime (配信・動画, 配信時間)**: videos and live streams on a talent's own channel, and their length.
 
 ## How fresh the data is
 

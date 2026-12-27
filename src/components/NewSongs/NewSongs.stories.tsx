@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { NewSongs } from './NewSongs';
@@ -24,6 +25,7 @@ const meta = {
     id: 'new-songs',
     heading: n.heading,
     lead: n.lead,
+    empty: n.empty,
     more: { label: n.more, href: '/ja/music' },
     note: 'Shorts、歌枠、歌のない踊ってみたは除いています。再生数は2026年12月4日に更新。',
     songs: [
@@ -98,10 +100,22 @@ export const EdgeCases: Story = {
   },
 };
 
-/** No songs yet (an empty database): nothing at all. */
+/** No songs yet (an empty database): one line, without the order, the link or the note. */
 export const Empty: Story = {
   args: { songs: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('new-songs')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('新しい歌');
+    await expect(canvas.getByText('新しい歌はまだありません。')).toBeVisible();
+    await expect(canvas.queryByRole('link')).toBeNull();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { songs: [], heading: en.home.newSongs.heading, empty: en.home.newSongs.empty },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('New songs');
+    await expect(canvas.getByText('No new songs yet.')).toBeVisible();
   },
 };

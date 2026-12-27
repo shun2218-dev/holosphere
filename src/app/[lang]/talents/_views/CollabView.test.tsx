@@ -146,11 +146,12 @@ it('shows them in roster order, not by count, with no counts (OOUI_MODEL §6.1)'
   }
 });
 
-it('with nobody to suggest, shows only the empty middle and the picker', async () => {
+it('with nobody to suggest, says so over the empty middle, beside the picker (#529)', async () => {
   suggestionMode.list = [];
   try {
     const html = await htmlOf({ locale: 'ja' });
     expect(html).toContain('data-testid="collab-entry-centre"');
+    expect(html).toContain('>この30日のコラボは確認できませんでした。<');
     expect(html).not.toContain('data-testid="collab-entry-caption"');
     expect(html).not.toContain('data-testid="collab-entry-suggestion-');
     expect(html).toContain('data-testid="collab-picker"');

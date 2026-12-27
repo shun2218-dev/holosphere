@@ -15,6 +15,8 @@ export interface SetlistSong {
   title: string;
   /** Its own page, when it has one. */
   href: string | null;
+  /** A medley's title in pieces, so that each song it names can be a link (#505). */
+  parts?: readonly { text: string; href: string | null }[];
   /** Null in a partial setlist. */
   number: number | null;
   /** `unknown` when no source says. Left out when it was only the artist of a solo live. */
@@ -249,15 +251,19 @@ function Songs({
         >
           <span className="font-light text-lg text-muted tabular-nums">{numberOf(song)}</span>
           <span className="text-[17px] leading-[1.45] [overflow-wrap:anywhere]">
-            {song.href ? (
-              <Link
-                href={song.href}
-                className={`relative -my-2 inline-block py-2 decoration-1 underline-offset-4 hover:text-accent hover:underline ${FOCUS}`}
-              >
-                {song.title}
-              </Link>
-            ) : (
-              song.title
+            {(song.parts ?? [{ text: song.title, href: song.href }]).map(({ text, href }, at) =>
+              href ? (
+                <Link
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the parts are positional.
+                  key={at}
+                  href={href}
+                  className={`relative -my-2 inline-block py-2 decoration-1 underline-offset-4 hover:text-accent hover:underline ${FOCUS}`}
+                >
+                  {text}
+                </Link>
+              ) : (
+                text
+              ),
             )}
           </span>
           <Singers song={song} isSolo={isSolo} everyone={everyone} labels={labels} />

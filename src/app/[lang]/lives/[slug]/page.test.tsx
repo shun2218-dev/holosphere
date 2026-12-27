@@ -57,6 +57,41 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['azki'],
         tags: ['original', 'ERROR'],
       },
+      {
+        id: 'video4',
+        title: 'BERSERKER',
+        hostId: 'irys',
+        participantIds: ['irys'],
+        tags: ['original', 'BERSERKER'],
+      },
+      {
+        id: 'video8',
+        title: '初恋',
+        hostId: 'kobo-kanaeru',
+        participantIds: ['kobo-kanaeru'],
+        tags: ['original', '初恋'],
+      },
+      {
+        id: 'video5',
+        title: 'コトノハ',
+        hostId: 'azki',
+        participantIds: ['azki'],
+        tags: ['original', 'コトノハ'],
+      },
+      {
+        id: 'video6',
+        title: 'オレンジ',
+        hostId: 'juufuutei-raden',
+        participantIds: ['juufuutei-raden'],
+        tags: ['cover', 'オレンジ'],
+      },
+      {
+        id: 'video7',
+        title: 'フェリシア',
+        hostId: 'azki',
+        participantIds: ['azki'],
+        tags: ['original', 'フェリシア'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -160,6 +195,31 @@ it('does not say a guest who sang alone at a solo live was with the artist', asy
   expect(rowOf('曇天羊')).toMatch(/with\s+(Tsunomaki )?Watame/);
 });
 
+it('opens the same stop from an old numbered link and from its name (#596)', async () => {
+  const open = (show: string) => htmlFor('world-tour-25', { show }, 'en');
+  const [byNumber, byName] = await Promise.all([open('4'), open('seoul')]);
+  for (const html of [byNumber, byName]) {
+    expect(html).toMatch(/<a[^>]*aria-current="[^"]*"[^>]*>(<[^>]*>)*Seoul/);
+    expect(html).toContain('/en/lives/world-tour-25?show=hong-kong');
+  }
+});
+
+it.each([
+  ['初恋', 'ahoy-youre-all-pirates'],
+  ['コトノハ', 'stand-at-the-crossroads'],
+  ['コトノハ', '3rd-fes'],
+  ['オレンジ', 'representing-entas'],
+])('shows %s without a link in %s: its page has another song too (#596)', async (title, slug) => {
+  const html = await htmlFor(slug);
+  expect(html).toContain(title);
+  expect(html).not.toContain(`/music/songs/${encodeURIComponent(title)}`);
+});
+
+it('links a song in the same setlist that has a page of its own', async () => {
+  const html = await htmlFor('representing-entas');
+  expect(html).toContain(`/music/songs/${encodeURIComponent('フェリシア')}`);
+});
+
 it('links neither of the two songs that share one page', async () => {
   const [irys, towa] = await Promise.all([
     htmlFor('hope-beyond-the-stars'),
@@ -201,4 +261,14 @@ it('has its own title, date and canonical', async () => {
   expect(metadata.title).toBe('hololive 6th fes. Color Rise Harmony');
   expect(metadata.description).toContain('March 8');
   expect(metadata.alternates?.canonical).toMatch(/\/en\/lives\/6th-fes$/);
+});
+
+it('links each song a medley names, and not the ones without a page (#505)', async () => {
+  // None of these is in the catalog.
+  const none = await htmlFor('spectra-of-nova');
+  expect(none).toContain('メドレー（NEXT COLOR PLANET、Starry Jet）');
+  const html = await htmlFor('hope-beyond-the-stars');
+  expect(html).toMatch(
+    /IRyS ROCKメドレー（HERE COMES HOPE、<a [^>]*href="\/ja\/music\/songs\/berserker"[^>]*>BERSERKER<\/a>、LIVING DEAD）/,
+  );
 });

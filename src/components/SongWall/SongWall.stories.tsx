@@ -52,6 +52,7 @@ export const OneVertical: Story = { args: { columns: [[v('XZvQ8YB01UM')]] } };
 
 export const OneLandscape: Story = { args: { columns: [[l('8ZP5eqm4JqM')]] } };
 
+/** Without pictures it shows nothing, on purpose: it is decoration, and a song always has a video (#529). */
 export const Empty: Story = {
   args: { columns: [] },
   play: async ({ canvasElement }) => {

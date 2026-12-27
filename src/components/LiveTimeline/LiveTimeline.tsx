@@ -1,6 +1,15 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import {
+  LIVE_ROW_DATE,
+  LIVE_ROW_TITLE,
+  LiveDate,
+  LivePlace,
+  type LiveRowData,
+  LiveTitleLink,
+  yearIfNew,
+} from '@/components/LiveRow/LiveRow';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { MORE_BUTTON } from '@/components/ui/type-scale';
 import type { Dictionary } from '@/i18n/types';
@@ -20,16 +29,9 @@ export type LivePerson =
       href: string;
     };
 
-export interface LiveRowItem {
-  slug: string;
-  href: string;
-  title: string;
+export interface LiveRowItem extends LiveRowData {
   /** A fes. shows a wall of faces instead of a row. */
   isFes: boolean;
-  /** 「08.23–24」 */
-  date: string;
-  /** The first day, `YYYY-MM-DD`. */
-  startDate: string;
   venue: string | null;
   stageCount?: number;
   /** Everyone who is named, in the order to show them. */
@@ -71,10 +73,6 @@ const ROW_FACES = 4;
 const WALL_FACES = 12;
 const WALL_PHONE = 6;
 
-/** Over the faces too (`z-10`), so a tap anywhere in the row opens the live. */
-const TITLE_LINK =
-  'after:absolute after:inset-0 after:z-10 group-hover:underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-focus';
-
 /**
  * The lives still to come, soonest first (#511), then the past ones, newest first under
  * their years (#503). The whole row opens the live's page: the title's link covers it.
@@ -107,7 +105,7 @@ export function LiveTimeline({ upcoming, years, clearHref, labels }: LiveTimelin
               key={live.slug}
               live={live}
               // The heading has no year, so the rows say it where it changes.
-              year={yearOf(live) === yearOf(upcoming[index - 1]) ? undefined : yearOf(live)}
+              year={yearIfNew(upcoming, index)}
               labels={labels}
             />
           ))}
@@ -129,8 +127,6 @@ export function LiveTimeline({ upcoming, years, clearHref, labels }: LiveTimelin
     </div>
   );
 }
-
-const yearOf = (live: LiveRowItem | undefined) => live?.startDate.slice(0, 4);
 
 interface SectionProps {
   id: string;
@@ -185,15 +181,14 @@ function Row({ live, year, labels }: RowProps) {
       )}
     >
       <LiveDate
-        live={live}
+        startDate={live.startDate}
+        date={live.date}
         year={year}
-        className="col-span-full text-[15px] md:col-span-1 md:text-xl"
+        className={cn('col-span-full md:col-span-1', LIVE_ROW_DATE)}
       />
       <div className="min-w-0">
-        <h3 className="text-[17px] leading-[1.45] [overflow-wrap:anywhere] md:text-xl">
-          <Link href={live.href} className={TITLE_LINK}>
-            {live.title}
-          </Link>
+        <h3 className={LIVE_ROW_TITLE}>
+          <LiveTitleLink href={live.href} title={live.title} />
         </h3>
         <Place live={live} labels={labels} />
         <Cast live={live} labels={labels} />
@@ -234,12 +229,15 @@ function FesRow({ live, year, labels }: RowProps) {
           ))}
       </div>
       <div className="grid items-baseline gap-x-6 pt-2.5 md:grid-cols-[110px_minmax(0,1fr)_auto] md:pt-3.5">
-        <LiveDate live={live} year={year} className="text-[15px] md:text-xl" />
+        <LiveDate
+          startDate={live.startDate}
+          date={live.date}
+          year={year}
+          className={LIVE_ROW_DATE}
+        />
         <div className="min-w-0">
           <h3 className="font-light text-2xl leading-[1.3] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[32px]">
-            <Link href={live.href} className={TITLE_LINK}>
-              {live.title}
-            </Link>
+            <LiveTitleLink href={live.href} title={live.title} />
           </h3>
           <Place live={live} labels={labels} />
           <Cast live={live} labels={labels} />
@@ -252,31 +250,14 @@ function FesRow({ live, year, labels }: RowProps) {
   );
 }
 
-function LiveDate({
-  live,
-  year,
-  className,
-}: Pick<RowProps, 'live' | 'year'> & { className: string }) {
-  return (
-    <time dateTime={live.startDate} className={cn('font-light tabular-nums', className)}>
-      {year ? (
-        <span className="text-[13px] text-muted max-md:mr-2 md:block md:leading-tight">
-          {year}{' '}
-        </span>
-      ) : null}
-      {live.date}
-    </time>
-  );
-}
-
 function Place({ live, labels }: Omit<RowProps, 'year'>) {
   return (
-    <p className="mt-0.5 text-muted text-sm">
+    <LivePlace>
       {live.venue ?? labels.venueUnknown}
       {live.stageCount && live.stageCount > 1
         ? `${labels.placeJoin}${fillTemplate(labels.stages, { count: live.stageCount })}`
         : null}
-    </p>
+    </LivePlace>
   );
 }
 
