@@ -27,7 +27,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
     heading: '動画はまだ集計していません',
-    body: 'このサイトは今、2026年10月25日までの動画を取り込んでいます。宙科そぴあの歌や配信は、次の取り込みから出ます。',
+    body: 'このサイトは現在、2026年10月25日までの動画を取り込んでいます。宙科そぴあの歌や配信は、次の取り込みから表示されます。',
     matesHeading: 'アソビ★まわり隊！のメンバー',
     mates: [mate('achichi-mela'), mate('hyakuto-kyoko'), mate('suzuna-tsuzuri')],
   },
