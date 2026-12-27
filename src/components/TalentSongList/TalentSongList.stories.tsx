@@ -6,12 +6,14 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { type SongGroupView, type SongRowView, TalentSongList } from './TalentSongList';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
 const l = ja.music.talent.list;
+const e = en.music.talent.list;
 const BASE = '/ja/talents/hoshimachi-suisei/music';
 
 const row = (
@@ -131,7 +133,14 @@ const meta = {
         { id: 'gain', label: 'この7日で伸びた順', href: `${BASE}?sort=gain`, active: false },
       ],
     },
-    search: { action: BASE, q: '', hidden: [], label: l.search, submit: l.searchSubmit },
+    search: {
+      action: BASE,
+      q: '',
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+    },
     columns: l.columns,
     gainLabels: { window: l.gainWindow, none: l.gainNone },
     groups: many(),
@@ -165,6 +174,10 @@ export const Populated: Story = {
       'page',
     );
     await expect(canvas.getByRole('heading', { level: 3, name: /2026年/ })).toBeVisible();
+    // The chosen chip is square, with a ✓ besides the accent (#522).
+    const chosen = canvas.getByTestId('talent-songs-chip-all');
+    await expect(within(chosen).getByTestId('icon-check')).toBeVisible();
+    await expect(getComputedStyle(chosen).borderRadius).toBe('0px');
     // 24 rows on a PC at first; the phone hides 12 of them with CSS.
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(24);
     await userEvent.click(canvas.getByTestId('talent-songs-more'));
@@ -605,7 +618,14 @@ export const SortedByGain: Story = {
 /** A search that finds nothing: say so, and offer to clear it. */
 export const NothingMatches: Story = {
   args: {
-    search: { action: BASE, q: 'ないきょく', hidden: [], label: l.search, submit: l.searchSubmit },
+    search: {
+      action: BASE,
+      q: 'ないきょく',
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+    },
     chips: [{ id: 'all', label: 'すべて', count: '0', href: BASE, active: true }],
     groups: [],
     total: 0,
@@ -645,4 +665,183 @@ export const DanceTab: Story = {
       'page',
     );
   },
+};
+
+const EN_BASE = '/en/talents/hoshimachi-suisei/music';
+
+const inEnglish: Story['args'] = {
+  viewKey: EN_BASE,
+  heading: e.heading,
+  locale: 'en',
+  tabs: [
+    { id: 'songs', label: e.tabs.songs, count: '30', href: EN_BASE, active: true },
+    {
+      id: 'shorts',
+      label: e.tabs.shorts,
+      count: '141',
+      href: `${EN_BASE}?tab=shorts`,
+      active: false,
+    },
+  ],
+  tabsLabel: e.tabsAria,
+  chips: [
+    { id: 'all', label: e.all, count: '30', href: EN_BASE, active: true },
+    { id: 'solo', label: e.solo, count: '17', href: `${EN_BASE}?mode=solo`, active: false },
+    { id: 'collab', label: e.collab, count: '13', href: `${EN_BASE}?mode=collab`, active: false },
+  ],
+  chipsLabel: e.filtersAria,
+  sort: {
+    label: e.sort,
+    options: [
+      { id: 'new', label: e.sorts.new, href: EN_BASE, active: true },
+      { id: 'views', label: e.sorts.views, href: `${EN_BASE}?sort=views`, active: false },
+      { id: 'gain', label: e.sorts.gain, href: `${EN_BASE}?sort=gain`, active: false },
+    ],
+  },
+  search: {
+    action: EN_BASE,
+    q: '',
+    hidden: [],
+    label: e.search,
+    submit: e.searchSubmit,
+    clearText: e.clearText,
+  },
+  columns: e.columns,
+  gainLabels: { window: e.gainWindow, none: e.gainNone },
+  groups: [
+    {
+      key: '2026',
+      heading: '2026',
+      count: '1 video',
+      rows: [
+        row('2Z6f4XNNOls', 'Going My Way / AZKi × 星街すいせい', {
+          kind: 'Original song',
+          date: 'Oct 24',
+          views: '1.4M views',
+          gain: '+42K',
+          target: 'To 5M',
+          remaining: '3.6M to go',
+          hub: null,
+        }),
+      ],
+    },
+  ],
+  total: 1,
+  empty: { text: e.empty, clear: null },
+};
+
+/** In English. The sort is an icon, and its name is only read out (#520). */
+export const InEnglish: Story = {
+  args: inEnglish,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(e.sort)).toBeNull();
+    await expect(canvas.getByRole('list', { name: e.sort })).toBeVisible();
+  },
+};
+
+/** On a phone the icon lies over the select, so a press on it opens the select (#520). */
+export const SortOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const select = canvas.getByRole('combobox', { name: l.sort });
+    await expect(select).toBeVisible();
+    const icon = canvas.getByTestId('icon-sort').getBoundingClientRect();
+    const box = select.getBoundingClientRect();
+    // The text starts after the icon. Safari only keeps to the padding with `appearance: none`.
+    const style = getComputedStyle(select);
+    await expect(style.appearance).toBe('none');
+    await expect(icon.right).toBeLessThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    await expect(
+      document.elementFromPoint(icon.left + icon.width / 2, icon.top + icon.height / 2),
+    ).toBe(select);
+    await expect(
+      Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2)),
+    ).toBeLessThanOrEqual(1);
+  },
+};
+
+export const InEnglishOnAPhone: Story = {
+  args: inEnglish,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** The × and 「探す」 are both 44px or more, and don't overlap (#525). */
+export const Searched: Story = {
+  args: {
+    search: {
+      action: BASE,
+      q: 'とても長い曲名を入れたとき',
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const form = within(within(canvasElement).getByTestId('talent-songs-search'));
+    const clear = form.getByRole('button', { name: l.clearText }).getBoundingClientRect();
+    const submit = form.getByRole('button', { name: l.searchSubmit }).getBoundingClientRect();
+    for (const box of [clear, submit]) {
+      await expect(box.width).toBeGreaterThanOrEqual(44);
+      await expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(clear.right).toBeLessThanOrEqual(submit.left);
+    await userEvent.click(form.getByRole('button', { name: l.clearText }));
+    await expect(form.getByRole('searchbox')).toHaveFocus();
+    await expect(form.getByRole('searchbox')).toHaveValue('');
+  },
+};
+
+/** A kind and solo or collab can be chosen together: each has its ✓, and 「すべて」 has none (#522). */
+export const TwoFiltersChosen: Story = {
+  args: {
+    chips: [
+      { id: 'all', label: 'すべて', count: '30', href: BASE, active: false },
+      {
+        id: 'original',
+        label: 'オリジナル曲',
+        count: '8',
+        href: `${BASE}?mode=collab`,
+        active: true,
+      },
+      {
+        id: 'cover',
+        label: '歌ってみた',
+        count: '5',
+        href: `${BASE}?type=cover&mode=collab`,
+        active: false,
+      },
+      {
+        id: 'solo',
+        label: 'ソロ',
+        count: '12',
+        href: `${BASE}?type=original&mode=solo`,
+        active: false,
+        gapBefore: true,
+      },
+      { id: 'collab', label: 'コラボ', count: '8', href: `${BASE}?type=original`, active: true },
+    ],
+    groups: many().slice(0, 1),
+    total: 8,
+  },
+  play: async ({ canvasElement }) => {
+    const chips = within(within(canvasElement).getByRole('list', { name: l.filtersAria }));
+    await expect(chips.getAllByTestId('icon-check')).toHaveLength(2);
+    for (const link of chips.getAllByRole('link')) {
+      const chosen = /オリジナル曲|コラボ/.test(link.textContent ?? '');
+      await expect(within(link).queryAllByTestId('icon-check')).toHaveLength(chosen ? 1 : 0);
+      await expect(link.getAttribute('aria-current')).toBe(chosen ? 'true' : null);
+      // As tall as the chips on /music.
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** The same on the narrowest phone, where the chips scroll sideways. */
+export const TwoFiltersChosenPhone: Story = {
+  ...TwoFiltersChosen,
+  globals: { viewport: { value: 'mobile1' } },
 };

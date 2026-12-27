@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
+import { SearchField } from '@/components/ui/SearchField';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -81,6 +83,8 @@ export interface TalentSongListProps {
     hidden: readonly [string, string][];
     label: string;
     submit: string;
+    /** Names the × that empties the box. */
+    clearText: string;
   };
   columns: { song: string; views: string; gain: string; milestone: string };
   /** 「この7日」 after a phone row's gain, and what 「—」 reads out as. */
@@ -104,23 +108,6 @@ export interface TalentSongListProps {
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2';
-
-function SearchGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-    >
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M16 16l4.5 4.5" />
-    </svg>
-  );
-}
 
 /**
  * A talent's songs (#428), one tab at a time. The tabs, chips, sort and search are
@@ -160,22 +147,25 @@ export function TalentSongList({
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
-      className="flex min-h-10 items-center gap-2 rounded-control border border-white/25 px-3 focus-within:border-white/60 lg:w-[280px]"
+      className="flex items-center gap-2 border border-white/25 pl-3 focus-within:border-white/60 lg:w-[280px]"
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <SearchGlyph />
-      <input
-        ref={phone ? phoneInput : undefined}
-        type="search"
+      <Icon name="search" size="sm" />
+      <SearchField
+        inputRef={phone ? phoneInput : undefined}
         name="q"
         defaultValue={search.q}
         placeholder={search.label}
         aria-label={search.label}
-        className="min-w-0 flex-1 bg-transparent py-2 text-sm placeholder:text-muted focus:outline-none"
+        clearLabel={search.clearText}
+        className="min-h-11 text-sm placeholder:text-muted focus:outline-none"
       />
-      <button type="submit" className={cn('shrink-0 text-muted text-sm hover:text-ink', FOCUS)}>
+      <button
+        type="submit"
+        className="-ml-2 min-h-11 min-w-11 shrink-0 px-3 text-muted text-sm hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      >
         {search.submit}
       </button>
     </form>
@@ -230,7 +220,7 @@ export function TalentSongList({
               FOCUS,
             )}
           >
-            <SearchGlyph />
+            <Icon name="search" size="sm" />
           </button>
           <div className="mb-2 max-lg:hidden">{searchForm(false)}</div>
         </div>
@@ -248,20 +238,30 @@ export function TalentSongList({
                   aria-current={chip.active ? 'true' : undefined}
                   data-testid={`talent-songs-chip-${chip.id}`}
                   className={cn(
-                    'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm',
+                    'flex min-h-11 items-center gap-1.5 px-4 text-sm',
                     FOCUS,
-                    chip.active ? 'bg-ink text-page' : 'bg-white/10 text-ink hover:bg-white/16',
+                    chip.active
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-white/10 text-ink hover:bg-white/16',
                   )}
                 >
+                  {chip.active ? <Icon name="check" /> : null}
                   {chip.label}
                   <span className="tabular-nums">{chip.count}</span>
                 </Link>
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-muted">{sort.label}</span>
-            <ul className="flex gap-4 max-lg:hidden">
+          <div className="relative flex shrink-0 items-center whitespace-nowrap text-sm lg:gap-2">
+            {/* On a phone it lies over the select, so pressing it opens the select.
+              The offset cancels the drawing's side margin, to line up with the chips.
+              A colour set on an svg itself stays in forced-colours mode, so it's set there too. */}
+            <Icon
+              name="sort"
+              size="md"
+              className="pointer-events-none text-muted forced-colors:text-[CanvasText] max-lg:absolute max-lg:-left-[2.5px]"
+            />
+            <ul aria-label={sort.label} className="flex gap-4 max-lg:hidden">
               {sort.options.map((option) => (
                 <li key={option.id}>
                   <Link
@@ -288,7 +288,9 @@ export function TalentSongList({
                 if (option) router.push(option.href, { scroll: false });
               }}
               className={cn(
-                'min-h-9 rounded-control bg-transparent pr-1 text-ink lg:hidden',
+                // `appearance-none`: Safari ignores the padding otherwise, and the icon would
+                // lie over the text. It takes the browser's arrow away too.
+                'min-h-9 appearance-none bg-transparent pr-6 pl-8 text-ink lg:hidden',
                 FOCUS,
               )}
             >
@@ -298,6 +300,10 @@ export function TalentSongList({
                 </option>
               ))}
             </select>
+            <Icon
+              name="caret-down"
+              className="pointer-events-none -ml-5 text-ink forced-colors:text-[CanvasText] lg:hidden"
+            />
           </div>
         </div>
       </div>
@@ -542,12 +548,13 @@ function SongRows({
 
 /**
  * Row links stop below the sticky tabs and chips when focus scrolls to them, so
- * the focused link is never hidden under the bar (WCAG 2.4.11).
+ * the focused link is never hidden under the bar (WCAG 2.4.11). The bar is 223px at its
+ * tallest: a phone with the search open. The rest is for the focus ring.
  */
-const BELOW_BAR = 'scroll-mt-56';
+const BELOW_BAR = 'scroll-mt-60';
 
 const MORE =
-  'mt-8 inline-flex min-h-12 items-center justify-center rounded-control px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
+  'mt-8 inline-flex min-h-12 items-center justify-center px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
 
 /** A PC row: picture, song, views, the last 7 days, the next milestone. */
 const ROW_COLUMNS = 'grid-cols-[160px_minmax(0,1fr)_128px_96px_210px]';

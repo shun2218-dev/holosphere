@@ -1,5 +1,5 @@
 import Link from 'next/link';
-
+import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -106,7 +106,7 @@ export function TalentKaraoke({
           className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
         >
           {all.label}
-          <span aria-hidden="true">›</span>
+          <Icon name="arrow-right" />
         </Link>
       ) : null}
       <p className={all ? 'mt-2 text-[13px] text-muted' : 'mt-5 text-[13px] text-muted'}>

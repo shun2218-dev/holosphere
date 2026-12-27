@@ -281,7 +281,33 @@ After each fes., once its official list is out:
 Someone must check every added or changed entry against the list, which is an image.
 The tests check IDs, names and counts, so they miss two people with swapped colours.
 
-### 1.4 Japanese wording (#531)
+### 1.4 Controls
+
+- **Anything you press has square corners** (#522): buttons, filters, search boxes and
+  page numbers, and their placeholders while a page loads. Rounded corners are for
+  pictures and panels, circles for アバター. `rounded-label` (4px) is only for labels you
+  can't press and the focus ring of the nav's and footer's links.
+- **A filled filter that is chosen has the accent as its background, `on-accent` text and a
+  ✓**, on every page, so it doesn't depend on colour. One exception, decided by the owner
+  on 2026-12-27: the unit filter on `/talents?group=` has the accent and an ×, and no ✓.
+  The × already marks it as chosen, and it isn't one choice among several.
+- Text that only narrows a list or switches a view can stay plain text with an
+  underline, the chosen one in the accent (`/lives`, the branches).
+- Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
+  text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
+  count that is a link has › on its right (`caret-right`).
+- While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
+  and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
+  bright while the rest of the page dims (`data-nav-person`), and no line shows through
+  the dimmed faces (`data-nav-solid`) (#524).
+- A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an
+  × while there is text. The same × takes out a chosen person (`ClearChoiceLink`). All are
+  at least 44px each way (#525).
+- A plain text link that can be narrower than 44px uses `focus-box` (#521), not
+  `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
+  edge, and the box to tap and the focus ring are centred on the text.
+
+### 1.5 Japanese wording (#531)
 
 The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
 one of the forms it can find; the rest, and text outside the dictionary, need a reader.

@@ -90,7 +90,7 @@ const headingSize = (name: string): string =>
  * A Server Component with no client code of its own. One place, one meaning (#430,
  * design HPL, L-B): a partner's アバター and name on the map put them in the middle
  * (`?talent=`, with `?from=` the one before); a row's name in the list opens their
- * page; every count (「361回 ›」, on the map from `sm` and in the list) opens the two's
+ * page; every count (「361回」, on the map from `sm` and in the list) opens the two's
  * page (`/talents/[centre]/with/[partner]`).
  */
 export function CollabEgo({ centre, map, from, labels, locale, className }: CollabEgoProps) {
@@ -232,7 +232,10 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               return (
                 <div
                   key={p.talentId}
-                  className="group absolute w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 sm:w-[calc(var(--s)*0.1%)]"
+                  data-nav-person=""
+                  data-nav-solid=""
+                  // The page's colour, for while the page dims: the line behind stays hidden.
+                  className="group absolute rounded-full bg-page w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 sm:w-[calc(var(--s)*0.1%)]"
                   style={{ left: pct(p.x), top: pct(p.y), '--s': p.size } as CSSProperties}
                 >
                   <Link
@@ -252,7 +255,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                       <TalentAvatar picture={p.picture} color={p.color} size="fill" />
                     </span>
                     {/* While their map loads (#490). */}
-                    <LinkPendingRing placement="corner" />
+                    <LinkPendingRing placement="avatar" />
                   </Link>
                   {/* Below the avatar in the lower half, above it in the upper half:
                     never towards the middle, so near-equal partners can't cover it. On
@@ -280,19 +283,20 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                       style={nameStyle(p.color)}
                     >
                       {p.name}
+                      <LinkPendingRing placement="none" />
                     </Link>
                     {/* The two's page (HPL-pc). A phone's map has no counts: the list has.
                         Its 44px to tap is in the layout, so it never reaches over the
-                        name's link (#448); the pill is drawn inside it. */}
+                        name's link (#448); the box is drawn inside it. */}
                     <Link
                       href={talentPairPath(locale, centre.id, p.id)}
                       aria-label={pairLabel(p, p.sessions)}
                       data-testid={`collab-ego-pair-${p.id}`}
-                      className="hidden min-h-11 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:inline-flex"
+                      className="hidden min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:inline-flex"
                     >
-                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
+                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
                         {count(p.sessions)}
-                        <span aria-hidden="true">›</span>
+                        <Icon name="caret-right" />
                       </span>
                     </Link>
                   </span>
@@ -301,7 +305,8 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
             })}
 
             <span
-              className="absolute top-1/2 left-1/2 block w-[19%] -translate-x-1/2 -translate-y-1/2 rounded-full sm:w-[16.7%]"
+              data-nav-solid=""
+              className="absolute top-1/2 left-1/2 block w-[19%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-page sm:w-[16.7%]"
               data-testid="collab-ego-centre"
             >
               <span
@@ -464,7 +469,12 @@ function FromRow({
           </span>
         </span>
         <span className="text-[13px] underline underline-offset-4 group-hover:text-accent">
-          {labels.fromPair} ›
+          {labels.fromPair}
+          {/* Stays with the last word where the label wraps on a phone. */}
+          <span className="whitespace-nowrap">
+            {'\u2060'}
+            <Icon name="arrow-right" className="ml-1" />
+          </span>
         </span>
       </Link>
       <Link
@@ -544,13 +554,11 @@ function PartnerRows({
             href={pairHref(p)}
             aria-label={pairLabel(p, p.sessions)}
             data-testid={`${rowTestId}-pair-${p.id}`}
-            className="inline-flex min-h-11 min-w-[88px] items-center justify-end gap-1 whitespace-nowrap rounded-control bg-white/8 px-3 font-light text-lg tabular-nums hover:bg-white/16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus lg:min-w-[110px] lg:text-xl"
+            className="inline-flex min-h-11 min-w-[88px] items-center justify-end gap-1 whitespace-nowrap bg-white/8 px-3 font-light text-lg tabular-nums hover:bg-white/16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus lg:min-w-[110px] lg:text-xl"
           >
             {number.format(p.sessions)}
             <span className="text-xs lg:text-[13px]">{unit}</span>
-            <span aria-hidden="true" className="ml-1 text-muted text-sm">
-              ›
-            </span>
+            <Icon name="caret-right" className="ml-1 text-muted text-xs" />
           </Link>
         </li>
       ))}

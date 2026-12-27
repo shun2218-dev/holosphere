@@ -438,7 +438,14 @@ export const SecondPageOfAFilter: Story = {
   args: view(STREAMS, SUISEI_MIKO_PAIR, { host: 'second', page: 2 }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'true');
+    const chosen = canvas.getByTestId('pair-filter-second');
+    await expect(chosen).toHaveAttribute('aria-current', 'true');
+    // Square, and a ✓ besides the accent (#522).
+    await expect(getComputedStyle(chosen).borderRadius).toBe('0px');
+    await expect(within(chosen).getByTestId('icon-check')).toBeVisible();
+    await expect(
+      within(canvas.getByTestId('pair-filter')).getAllByTestId('icon-check'),
+    ).toHaveLength(1);
     await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60回目（168回中）');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',

@@ -71,6 +71,7 @@
       "searchLabel": "Search talents",
       "searchPlaceholder": "Talent name",
       "searchSubmit": "Search",
+      "clearText": "Clear the text",
       "branchGroup": "Branch",
       "allBranches": "All",
       "withCount": "{label} {count}",
@@ -156,7 +157,8 @@
     "search": {
       "label": "Search music",
       "placeholder": "Song or talent",
-      "submit": "Search"
+      "submit": "Search",
+      "clearText": "Clear the text"
     },
     "facets": {
       "filtersAria": "Music filters",
@@ -276,6 +278,7 @@
         },
         "search": "Search song titles",
         "searchSubmit": "Search",
+        "clearText": "Clear the text",
         "columns": {
           "song": "Song",
           "views": "Views",
@@ -602,6 +605,7 @@
       "searchLabel": "Search talents",
       "searchPlaceholder": "Talent name",
       "searchSubmit": "Search",
+      "clearText": "Clear the text",
       "branchGroup": "Branch",
       "allBranches": "All",
       "withCount": "{label} {count}",
@@ -730,12 +734,13 @@
     "filter": {
       "label": "Filter by performer",
       "submit": "Search",
+      "clearText": "Clear the text",
       "matchesAria": "Matching performers",
       "noMatch": "No performer by that name.",
       "matchCountOne": "1 performer found",
       "matchCountOther": "{count} performers found",
       "selected": "Lives with {name}",
-      "clear": "Remove"
+      "clearOf": "Remove the filter for {name}"
     },
     "kinds": {
       "aria": "Kind of live",
@@ -820,7 +825,7 @@
         "knownOther": ": [{count}] songs confirmed",
         "ofAll": " ({count} with everyone)",
         "ofAllButGuests": " ({count} with everyone except guests)",
-        "clear": "Clear",
+        "clearOf": "Clear the selection of {name}",
         "none": "No songs are confirmed as theirs.",
         "encore": "Encore",
         "encoreOf": "{show} encore",

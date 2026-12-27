@@ -637,7 +637,7 @@ it("lists a new talent's unit, and links the unit to all of it (#427)", async ()
     expect(html).toContain(`data-testid="talent-unit-mates-${layout}"`);
     expect(html).toMatch(
       new RegExp(
-        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai">JP アソビ★まわり隊！の4人を一覧で見る<`,
+        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai"><span[^>]*><span[^>]*>JP アソビ★まわり隊！</span>の4人を一覧で見る<`,
       ),
     );
   }

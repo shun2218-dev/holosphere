@@ -198,7 +198,7 @@ export default async function SongHubPage({ params, searchParams }: PageProps) {
         <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
           <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
           <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-8 w-96 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+          <div className="h-11 w-96 max-w-full animate-pulse bg-white/5 motion-reduce:animate-none" />
           <div className="flex flex-col gap-4">
             {['a', 'b', 'c'].map((id) => (
               <div
@@ -394,7 +394,7 @@ async function SongHubContent({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="song-watch-first"
-              className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+              className="mt-6 inline-flex min-h-12 items-center bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
             >
               {sh.watchFirst}
             </a>

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { type FilterPerformer, LivePerformerFilter } from './LivePerformerFilter';
@@ -81,6 +82,7 @@ export const Selected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('出演者：角巻わため')).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: '角巻わための絞り込みを外す' })).toBeVisible();
     await expect(canvas.getByTestId('live-performer-clear')).toHaveAttribute(
       'href',
       '/ja/lives?kind=fes&view=calendar&year=2024',
@@ -105,5 +107,31 @@ export const SelectedPhone: Story = {
       canvasElement.ownerDocument.documentElement.clientWidth,
     );
     await expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+export const SelectedInEnglish: Story = {
+  args: {
+    selected: { ...watame, label: 'Tsunomaki Watame' },
+    labels: en.lives.filter,
+    locale: 'en',
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('link', { name: 'Remove the filter for Tsunomaki Watame' }),
+    ).toBeVisible();
+  },
+};
+
+/** The × empties the field, and the matches go with it. */
+export const Cleared: Story = {
+  args: { initialQuery: 'みこ' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('live-performer-miko')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: '入力を消す' }));
+    await expect(canvas.queryByTestId('live-performer-matches')).toBeNull();
+    await expect(canvas.getByRole('searchbox')).toHaveFocus();
   },
 };

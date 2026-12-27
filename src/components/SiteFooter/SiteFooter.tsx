@@ -44,7 +44,7 @@ export interface SiteFooterProps {
 }
 
 const LINK =
-  'flex min-h-11 items-center rounded-control transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none';
+  'flex min-h-11 items-center rounded-label transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none';
 
 /**
  * The site's footer (#445, HU-footer boards), after every page's `<main>`: the logo,
@@ -77,7 +77,7 @@ export function SiteFooter({
           <Link
             href={`/${lang}`}
             aria-label={labels.home}
-            className="flex min-h-11 items-center self-start rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            className="flex min-h-11 items-center self-start rounded-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
           >
             <Logo className="text-base" />
           </Link>

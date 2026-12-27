@@ -407,6 +407,7 @@ async function TalentSongListSection({
         hidden: talentMusicParams({ ...state, q: undefined }),
         label: l.search,
         submit: l.searchSubmit,
+        clearText: l.clearText,
       }}
       columns={l.columns}
       gainLabels={{ window: l.gainWindow, none: l.gainNone }}

@@ -2,11 +2,31 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import Link from 'next/link';
 import { expect, waitFor, within } from 'storybook/test';
 
+import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
+
 import { LinkPendingRing, type LinkPendingRingProps } from './LinkPendingRing';
+import { checkPendingAvatar } from './pending-avatar-checks';
 import { showLinkPending } from './show-pending';
 
 /** A link with the ring, as the tabs, chips and アバター use it. */
 function RingInLink({ placement }: LinkPendingRingProps) {
+  if (placement === 'avatar') {
+    return (
+      <div data-nav-person="" className="w-20">
+        <Link
+          href="/ja/talents?view=collab&talent=miko"
+          className="relative block"
+          data-testid="link"
+        >
+          {/* White: the picture the ring is hardest to see on. */}
+          <span className="block aspect-square">
+            <TalentAvatar color="#ffffff" size="fill" />
+          </span>
+          <LinkPendingRing placement="avatar" />
+        </Link>
+      </div>
+    );
+  }
   return placement === 'corner' ? (
     <Link
       href="/ja/talents?view=collab&talent=miko"
@@ -67,8 +87,16 @@ export const Pending: Story = {
   },
 };
 
-/** On an アバター's corner, on the page's colour. */
+/** On an icon's corner, on the page's colour. */
 export const PendingCorner: Story = {
   args: { placement: 'corner' },
   play: Pending.play,
+};
+
+/** On an アバター (#524): a dark veil over the circle, and a bigger ring in the middle. */
+export const PendingAvatar: Story = {
+  args: { placement: 'avatar' },
+  play: async ({ canvasElement }) => {
+    await checkPendingAvatar(within(canvasElement).getByTestId('link'));
+  },
 };

@@ -74,7 +74,7 @@ export function CrossBranchCovers({
             data-testid={`cross-branch-${group.branch}`}
           >
             <span className="inline-flex shrink-0 items-center gap-1.5">
-              <span className="inline-flex items-center rounded-control bg-white/10 px-2.5 py-0.5 font-semibold text-white/80 text-xs">
+              <span className="inline-flex items-center rounded-label bg-white/10 px-2.5 py-0.5 font-semibold text-white/80 text-xs">
                 {group.branchLabel}
               </span>
               <span className="text-muted text-xs tabular-nums">

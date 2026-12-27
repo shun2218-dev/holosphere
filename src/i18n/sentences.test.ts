@@ -14,7 +14,7 @@ const entries = (value: unknown, key = ''): [string, string][] =>
 
 /**
  * Words and marks the Japanese site doesn't use, and what it says instead: the house
- * style in `docs/UI_SPEC.md` §1.4 (#531). `except` lists the keys that may have them.
+ * style in `docs/UI_SPEC.md` §1.5 (#531). `except` lists the keys that may have them.
  */
 const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[] = [
   { find: /ブランチ/, say: '支部' },

@@ -51,7 +51,7 @@ export const DEFAULT_LABELS: MusicPaginationLabels = {
 };
 
 const CHIP_BASE =
-  'inline-flex min-w-8 items-center justify-center rounded-control px-3 py-1 text-sm tabular-nums transition motion-reduce:transition-none';
+  'inline-flex min-w-8 items-center justify-center px-3 py-1 text-sm tabular-nums transition motion-reduce:transition-none';
 
 export function MusicPagination({
   lang,

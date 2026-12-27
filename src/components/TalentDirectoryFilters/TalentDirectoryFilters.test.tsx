@@ -46,6 +46,14 @@ describe('<TalentDirectoryFilters />', () => {
     expect(container.querySelector('input[type="hidden"][name="q"]')).toBeNull();
   });
 
+  it('has one × in the box, and only with a search (#525)', () => {
+    const { unmount } = renderFilters({ q: 'fubu' });
+    expect(screen.getByRole('button', { name: 'Clear the text' })).toBeInTheDocument();
+    unmount();
+    renderFilters();
+    expect(screen.queryByRole('button', { name: 'Clear the text' })).toBeNull();
+  });
+
   it('does not convey selection by color alone', () => {
     renderFilters({ branch: 'JP' });
     const chip = screen.getByTestId('talent-branch-JP');

@@ -101,6 +101,9 @@ describe('<TalentMoments />', () => {
     fireEvent.click(records);
     expect(records).toHaveAttribute('aria-pressed', 'true');
     expect(all).toHaveAttribute('aria-pressed', 'false');
+    // The ✓ goes with it, so the choice doesn't depend on colour (#522).
+    expect(within(group).getAllByTestId('icon-check')).toHaveLength(1);
+    expect(within(records).getByTestId('icon-check')).toBeInTheDocument();
     expect(rows()).toHaveLength(3);
     expect(screen.queryByTestId('moments-show-all')).toBeNull();
   });
