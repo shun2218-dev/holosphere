@@ -54,7 +54,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading')).toHaveTextContent(
-      '2026年は、歌と踊りの割合が2023年以降で最も高い',
+      '2026年は、歌と踊りの割合が2023年以降でいちばん高い',
     );
     // The cut-off comes with the heading, before any chart, and only once.
     const until = canvas.getByTestId('direction-until');

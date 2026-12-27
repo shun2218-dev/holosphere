@@ -110,7 +110,8 @@ interface PageParams {
  */
 function milestoneValueText(m: TalentMilestone, locale: Locale, viewsLabel: string): string | null {
   if (m.kind !== 'most_viewed_stream' || m.value == null) return null;
-  return `${formatCount(m.value, locale)} ${viewsLabel}`;
+  // No space between a Japanese number and its unit.
+  return `${formatCount(m.value, locale)}${locale === 'ja' ? '' : ' '}${viewsLabel}`;
 }
 
 /** Relative path to the dynamic OG image for one milestone (`metadataBase` resolves it). */
@@ -120,7 +121,7 @@ function milestoneOgPath(
   locale: Locale,
   viewsLabel: string,
 ): string {
-  const sp = new URLSearchParams({ name: talentName, label: m.label, kind: m.kind });
+  const sp = new URLSearchParams({ name: talentName, label: m.label, kind: m.kind, lang: locale });
   const value = milestoneValueText(m, locale, viewsLabel);
   if (value) sp.set('value', value);
   return `/api/og/milestone?${sp.toString()}`;
@@ -457,7 +458,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       <CelebrationLocalTime date={next.date} template={f.celebration.local} locale={locale} />
     ) : null,
     // "Back" returns to the Talents directory, the parent of every talent (epic #222).
-    back: { label: t.backToTalents, href: talentsHref(locale) },
+    back: { label: t.backToTalents, href: talentsHref(locale), navLabel: dict.nav.breadcrumb },
     songs:
       entry === null
         ? null

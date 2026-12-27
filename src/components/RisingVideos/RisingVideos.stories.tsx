@@ -142,7 +142,7 @@ export const Empty: Story = {
     );
     await userEvent.click(canvas.getByTestId('rising-tab-comeback'));
     await expect(canvas.getByTestId('rising-empty')).toHaveTextContent(
-      ja.activity.rising.emptyComeback,
+      '現在、再び伸びている昔の動画はありません。',
     );
   },
 };

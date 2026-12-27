@@ -58,7 +58,7 @@ function PageUnderBar({ phase, committed = false }: { phase: NavPhase; committed
               星街すいせい
             </h1>
             <p className="max-w-[60ch] text-muted">
-              近くに並ぶほど、一緒に出た企画が多いタレントです。選ぶと、よく一緒に配信するタレントが周りに並びます。
+              一緒に出た企画が多いタレントほど、近くに並びます。選ぶと、よく一緒に配信するタレントが周りに並びます。
             </p>
             <div className="grid grid-cols-4 gap-3 md:grid-cols-8">
               {Array.from({ length: 8 }, (_, index) => `tile-${index}`).map((id) => (

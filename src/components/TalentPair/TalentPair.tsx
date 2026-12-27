@@ -78,6 +78,8 @@ export interface TalentPairProps {
   /** Whether `shorts` is every Short (`?shorts=all`). */
   allShorts: boolean;
   labels: TalentPairLabels;
+  /** Names the way back for screen readers. */
+  breadcrumbLabel: string;
   /** The sentence under their names (#445). */
   summaryLabels: PairSummaryLabels;
   locale: Locale;
@@ -169,7 +171,12 @@ export function TalentPair(props: TalentPairProps) {
 
   return (
     <div data-testid="talent-pair" className="flex flex-col">
-      <Breadcrumb href={talentPath(locale, first.id)} label={first.name} testId="pair-back" />
+      <Breadcrumb
+        href={talentPath(locale, first.id)}
+        label={first.name}
+        navLabel={props.breadcrumbLabel}
+        testId="pair-back"
+      />
 
       <header className="mt-2 flex flex-col gap-5 lg:mt-6 lg:grid lg:grid-cols-[328px_minmax(0,1fr)] lg:items-end lg:gap-12">
         <div className="grid grid-cols-2 gap-1.5 lg:gap-2">

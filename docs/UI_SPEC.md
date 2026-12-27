@@ -318,6 +318,44 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.
 
+### 1.5 Japanese wording (#531)
+
+The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
+one of the forms it can find; the rest, and text outside the dictionary, need a reader.
+
+| Use | Not | Why |
+| --- | --- | --- |
+| 現在、／表示されます／確認できている／掲載します | いま、／出ます／分かっている／載せます | The owner's choice (#523) |
+| いま (before the words it belongs to: 「いま伸びている」) | 今 | 今週, 今日 and 今まで stay in kanji |
+| Shorts | ショート | YouTube's own name |
+| ほか | 他 (but その他) | One spelling |
+| いちばん | 最も | Fits the site's voice |
+| 分かる・分からない | わかる・わからない | One spelling |
+| 人 | 名 | The same counter everywhere |
+| 歌枠 | 歌枠ライブ | 「ライブ」 is another page |
+| 高評価 | いいね | YouTube's own word |
+| 大台 | マイルストーン | One word |
+| 支部 | ブランチ | The word fans use |
+| 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
+| 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
+| 検索 (a search field and its button) | 探す | 「楽曲を探す」 as an invitation is fine |
+| 閉じる | たたむ, 少なくする | One word for one action |
+| {count}人をすべて見る | すべてを出す, {count}人すべて | One word for one action |
+| タレント, タレント一覧 | ロスター | That is our word, not a visitor's |
+| 〜 (U+301C), %, + | ～ (U+FF5E), ％, ＋ | Look-alikes; ＋ stays in a formula with ÷ |
+| 出演：, a full-width colon | 出演:, a half-width one | Japanese punctuation |
+| 。 between sentences | 「 — 」 in a sentence | That is English punctuation; page titles keep it |
+| 53本, 66万回再生 | 53 本, 66万 回再生 | No space around a number, except between a name and its count: 「歌ってみた 12」 |
+| HoloSphere で, Shorts も | HoloSphereで, Shortsも | One space between an English word and a particle; none in one word (YouTubeチャンネル) or beside 、。（） |
+| hololive JP; ホロライブ alone | ホロライブ JP | English with a branch's name |
+| ファンが作った非公式サイト | ファンが作る非公式のサイト | The approved sentence (#445) |
+
+- 楽曲 is the page and its search, 曲 is one song when counting, and 歌 is a video of a
+  talent singing (not 踊ってみた, Shorts or 歌枠).
+- A link has the name of the page it goes to: 「アクティビティ」, 「コラボ」.
+- A note with a 。 inside also ends with one. Headings, buttons and a note of one short
+  phrase don't.
+
 ---
 
 ## 2. Target audiences

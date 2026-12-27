@@ -227,7 +227,7 @@ function view(
   locale: Locale = 'ja',
 ): Omit<
   TalentPairProps,
-  'first' | 'second' | 'importedThrough' | 'labels' | 'summaryLabels' | 'locale'
+  'first' | 'second' | 'importedThrough' | 'labels' | 'breadcrumbLabel' | 'summaryLabels' | 'locale'
 > {
   const data = buildPairData(facts, pair);
   const small = isSmallPair(data.summary);
@@ -266,6 +266,7 @@ const meta = {
     ...view(STREAMS, SUISEI_MIKO_PAIR),
     importedThrough: '2026-12-04T10:00:00Z',
     labels: ja.talent.pair,
+    breadcrumbLabel: ja.nav.breadcrumb,
     summaryLabels: ja.summary.pair,
     locale: 'ja' as const,
   },
@@ -303,7 +304,7 @@ export const Populated: Story = {
     );
     // …so the period is no longer in the note.
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      /^動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。動画は2026年12月4日まで取り込み済み。$/,
+      /^動画は350本（うち Shorts 8本）。同じ企画をそれぞれのチャンネルで配信したときは、1回と数えます。動画は2026年12月4日まで取り込み済み。$/,
     );
     // Every year's number over its bar; the most and the latest stand out.
     await expect(canvas.getByTestId('pair-years-peak')).toHaveTextContent(
@@ -368,7 +369,7 @@ export const Populated: Story = {
     await expect(
       within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
     ).toHaveLength(6);
-    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('8本すべて見る');
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('8本をすべて見る');
     await expect(canvas.getByRole('heading', { level: 2, name: 'Shorts' })).toBeVisible();
   },
 };
@@ -472,7 +473,7 @@ export const AllShorts: Story = {
     await expect(
       within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
     ).toHaveLength(8);
-    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('少なくする');
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('閉じる');
     await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko#pair-shorts',
@@ -636,7 +637,7 @@ export const SameEventFromSeveralChannels: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画1回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '動画は4本（うち Shorts 1本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。',
+      '動画は4本（うち Shorts 1本）。同じ企画をそれぞれのチャンネルで配信したときは、1回と数えます。',
     );
     const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
     await expect(rows).toHaveLength(1);
@@ -766,6 +767,7 @@ const IN_ENGLISH = {
   first: ENGLISH.first,
   second: ENGLISH.second,
   labels: en.talent.pair,
+  breadcrumbLabel: en.nav.breadcrumb,
   summaryLabels: en.summary.pair,
   locale: 'en',
 } satisfies Partial<TalentPairProps>;

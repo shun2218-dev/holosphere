@@ -33,6 +33,8 @@
     "music": "Music",
     "language": "Language",
     "menu": "Menu",
+    "main": "Primary",
+    "breadcrumb": "Breadcrumb",
     "talents": "Talents",
     "lives": "Lives",
     "tags": "Tags"
@@ -151,7 +153,6 @@
   },
   "music": {
     "title": "Music",
-    "intro": "Covers and original songs from across the roster — search by song or talent and trace how each song is passed on. Karaoke stream archives and Shorts are left out by default; use the filters to bring them in.",
     "search": {
       "label": "Search music",
       "placeholder": "Song or talent",
@@ -719,6 +720,7 @@
     "versionsOne": "1 version",
     "singers": "{count} singers",
     "singersOne": "1 singer",
+    "reachJoin": " · ",
     "countLine": "{count} songs",
     "countLineOne": "1 song",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
@@ -768,6 +770,7 @@
     "moreOther": "+{count} more",
     "cast": "With {names}",
     "stages": "{count} shows",
+    "placeJoin": " · ",
     "venueUnknown": "Venue not confirmed",
     "nameJoin": ", ",
     "empty": "No lives match.",
@@ -787,6 +790,7 @@
         "nameJoin": ", "
       },
       "schedule": {
+        "placeJoin": " · ",
         "heading": "Schedule",
         "countOne": "1 show",
         "countOther": "{count} shows",
@@ -832,7 +836,8 @@
         "nameJoin": ", "
       },
       "sources": {
-        "label": "Sources:",
+        "join": " · ",
+        "label": "Sources: ",
         "official": "Official page",
         "cast": "Official cast list",
         "post": "The artist’s post on X",

@@ -8,6 +8,8 @@ export interface BreadcrumbProps {
   href: string;
   /** Localized label naming the parent ("Back to talents"). */
   label: string;
+  /** What a screen reader calls the landmark, in the page's language. */
+  navLabel: string;
   /** Page-specific test id, e.g. `back-to-talents`. */
   testId?: string;
   className?: string;
@@ -26,9 +28,9 @@ export interface BreadcrumbProps {
  * parent collection, and a chain of one is not a chain — the arrow reads as
  * "back", which is what a visitor arriving from a list wants.
  */
-export function Breadcrumb({ href, label, testId, className }: BreadcrumbProps) {
+export function Breadcrumb({ href, label, navLabel, testId, className }: BreadcrumbProps) {
   return (
-    <nav aria-label="Breadcrumb" className={className}>
+    <nav aria-label={navLabel} className={className}>
       <Link
         href={href}
         data-testid={testId}

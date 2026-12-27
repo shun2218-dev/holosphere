@@ -25,7 +25,7 @@ describe('<FandomPulse />', () => {
       point('2026-12-03T21:00:00Z', 21_000_000),
     ]);
     expect(screen.getByTestId('fandom-pulse-headline')).toHaveTextContent(
-      'ホロライブ全体で1日あたり 2,100万回。1週間前より 5% 多い',
+      'ホロライブ全体で1日あたり2,100万回。1週間前より5%多い',
     );
   });
 

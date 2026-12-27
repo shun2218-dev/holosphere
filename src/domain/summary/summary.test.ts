@@ -422,7 +422,7 @@ describe('buildTalentMusicSummary', () => {
       song('d', 2023, false),
     ];
     expect(text(songs)).toBe(
-      '星街すいせいの歌は、オリジナル曲と歌ってみたが2本ずつ。2026年に出た2本は、すべてオリジナル曲です。',
+      '星街すいせいの歌は、オリジナル曲と歌ってみたが2本ずつです。2026年に出た2本は、すべてオリジナル曲です。',
     );
   });
 
@@ -561,7 +561,7 @@ describe('buildBranchSummary', () => {
 describe('buildHomeSummary', () => {
   it('says the number of songs, or nothing', () => {
     expect(summaryText(buildHomeSummary(ja.summary.home, 2949, number('ja')))).toBe(
-      'ホロライブのタレントが歌ってきた2,949曲を、曲名とタレント名から探せます。',
+      'ホロライブのタレントが歌ってきた2,949曲を、曲名やタレント名から探せます。',
     );
     expect(buildHomeSummary(en.summary.home, 0, number('en'))).toEqual([]);
   });
@@ -574,7 +574,7 @@ describe('buildHomeSummary', () => {
       'Search the 2,949 songs hololive talents have sung, by song title or talent name.',
     );
     expect(summaryText(buildHomeSummary(ja.summary.home, 1, number('ja')))).toBe(
-      'ホロライブのタレントが歌ってきた1曲を、曲名とタレント名から探せます。',
+      'ホロライブのタレントが歌ってきた1曲を、曲名やタレント名から探せます。',
     );
   });
 });

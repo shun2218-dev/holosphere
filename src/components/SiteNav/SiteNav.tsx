@@ -22,6 +22,8 @@ export interface SiteNavLabels {
   language: string;
   /** Accessible name for the mobile hamburger toggle. */
   menu: string;
+  /** Accessible name for the whole bar. */
+  main: string;
 }
 
 /** English fallbacks so the nav renders standalone (Storybook, tests). */
@@ -33,6 +35,7 @@ const DEFAULT_LABELS: SiteNavLabels = {
   tags: 'Tags',
   language: 'Language',
   menu: 'Menu',
+  main: 'Primary',
 };
 
 export interface SiteNavProps {
@@ -60,7 +63,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
 
   return (
     <header className="relative z-40">
-      <nav aria-label="Primary" className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
+      <nav aria-label={labels.main} className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
         <div className="flex items-center justify-between gap-3 py-4">
           <NavBrand lang={lang} homeLabel={labels.home} />
 

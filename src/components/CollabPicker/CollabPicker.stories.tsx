@@ -65,12 +65,12 @@ const fitsTheScreen = async () => {
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 };
 
-/** Nobody chosen: two rows on a PC, then 「78人すべてを出す」. */
+/** Nobody chosen: two rows on a PC, then 「78人をすべて見る」. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-picker-show-all')).toHaveTextContent(
-      `${TALENTS.length}人すべてを出す`,
+      `${TALENTS.length}人をすべて見る`,
     );
     await fitsTheScreen();
   },
@@ -86,7 +86,7 @@ export const Selected: Story = {
   },
 };
 
-/** 「すべてを出す」 shows everyone. */
+/** 「すべて見る」 shows everyone. */
 export const ShowAll: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -161,7 +161,7 @@ export const BranchTabs: Story = {
   },
 };
 
-/** Opened by `?all=1`, as 「すべてを出す」 does without JavaScript. */
+/** Opened by `?all=1`, as 「すべて見る」 does without JavaScript. */
 export const OpenedFromTheUrl: Story = {
   args: { initialExpanded: true },
   play: async ({ canvasElement }) => {

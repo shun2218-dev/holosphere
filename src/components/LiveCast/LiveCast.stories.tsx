@@ -48,7 +48,7 @@ export const Populated: Story = {
     await expect(visibleIn(canvasElement)).toHaveLength(16);
     await userEvent.click(canvas.getByRole('button', { name: '20人をすべて見る' }));
     await expect(visibleIn(canvasElement)).toHaveLength(20);
-    await expect(canvas.getByRole('button', { name: 'たたむ' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: '閉じる' })).toBeVisible();
     await expect(canvas.getByTestId('live-cast-sora')).toHaveAttribute(
       'href',
       '/ja/lives/fes?talent=sora',

@@ -382,7 +382,11 @@ export function ActivityHeatmap({
       {heading}
       <p className={cn(SECTION_LEAD, 'mt-3 md:mt-3.5')} data-testid="heatmap-headline">
         {daySentence}
-        {hourSentence}
+        {/* Japanese breaks anywhere, even inside 「時間」: this sentence goes to the next
+            line as a whole when it doesn't fit. English breaks between words. */}
+        <span className={cn(locale === 'ja' && 'inline-block')} data-testid="heatmap-headline-hour">
+          {hourSentence}
+        </span>
       </p>
       {reserve ? (
         // The busiest hour on the viewer's clock, on its own line with its room kept

@@ -63,7 +63,7 @@ function bridges(matrix: BranchCollabMatrix) {
 }
 
 /**
- * 「ブランチを越えたコラボ」 (#418): how many streams had people from two branches
+ * 「支部を越えたコラボ」 (#418): how many streams had people from two branches
  * on them, as a sentence and a plain 3×3 table of numbers. The diagonal — collabs
  * inside one branch — is dimmed, because it dwarfs the rest. A year switch picks
  * all time or one year; every matrix arrives prebuilt (see `matrixByYear`).

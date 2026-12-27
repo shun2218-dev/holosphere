@@ -23,7 +23,7 @@ export interface TalentUnitMatesProps {
   heading: string;
   /** The others in their unit or generation, in roster order. Hidden when empty. */
   mates: readonly UnitMate[];
-  /** The whole unit on `/talents`: 「JP アソビ★まわり隊！の4人を一覧で」. */
+  /** The whole unit on `/talents`: 「JP アソビ★まわり隊！の4人を一覧で見る」. */
   all: {
     label: string;
     /** The unit's name as it is in `label`: 「JP アソビ★まわり隊！」. Kept on one line. */

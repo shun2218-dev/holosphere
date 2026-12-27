@@ -175,7 +175,7 @@ describe('buildSongJsonLd', () => {
     siteUrl: BASE,
     path: '/ja/music/songs/%E3%82%A2%E3%82%A4%E3%83%89%E3%83%AB',
     name: 'アイドル',
-    description: '「アイドル」の動画2本と、参加した2名のタレント。',
+    description: '「アイドル」の動画2本と、参加した2人のタレント。',
     recordings: cards,
   });
 

@@ -47,7 +47,7 @@ describe('<TalentCollabs />', () => {
     expect(tiles[0]).toHaveAttribute('href', talentPairPath('ja', 'suisei', 't0'));
     expect(tiles[0]).toHaveAttribute('href', '/ja/talents/suisei/with/t0');
     expect(rows[0]).toHaveAttribute('href', talentPairPath('ja', 'suisei', 't0'));
-    expect(tiles[0]).toHaveTextContent('2人の動画を見る');
+    expect(tiles[0]).toHaveTextContent('2人が出た企画を見る');
   });
 
   it('writes the generation and the count, and the name in their readable colour', () => {
@@ -61,7 +61,7 @@ describe('<TalentCollabs />', () => {
       />,
     );
     const tile = screen.getByTestId('collaborator-miko');
-    expect(tile).toHaveTextContent('MIKOJP 0期生・640回2人の動画を見る');
+    expect(tile).toHaveTextContent('MIKOJP 0期生・640回2人が出た企画を見る');
     expect(within(tile).getByText('MIKO')).toHaveStyle({
       color: talentNameColor('#FF9CB4') as string,
     });

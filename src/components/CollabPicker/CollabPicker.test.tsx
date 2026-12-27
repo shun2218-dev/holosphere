@@ -105,7 +105,7 @@ describe('<CollabPicker />', () => {
     expect(screen.getByTestId('collab-picker-empty')).toHaveTextContent(labels.noMatch);
   });
 
-  it('hides all but two rows on a PC until 「すべてを出す」', async () => {
+  it('hides all but two rows on a PC until 「すべて見る」', async () => {
     const user = userEvent.setup();
     renderPicker();
     const items = screen.getAllByRole('listitem');
@@ -141,7 +141,7 @@ describe('<CollabPicker />', () => {
     const items = screen.getAllByRole('listitem');
     // Shown on md (where two rows are 20) as well as lg (where they are 32).
     expect(items[25].className).not.toMatch(/md:hidden/);
-    // Not everyone: the 33rd on is still behind 「すべてを出す」.
+    // Not everyone: the 33rd on is still behind 「すべて見る」.
     expect(items[32].className).toMatch(/md:hidden/);
     expect(screen.getByTestId('collab-picker-show-all')).toBeInTheDocument();
   });
@@ -155,7 +155,7 @@ describe('<CollabPicker />', () => {
     expect(list.className).toMatch(/lg:grid-cols-5/);
     expect(list.className).not.toMatch(/lg:grid-cols-16/);
     const items = within(list).getAllByRole('listitem');
-    // The 21st on are behind 「すべてを出す」 on a PC as well as a tablet.
+    // The 21st on are behind 「すべて見る」 on a PC as well as a tablet.
     expect(items[19].className).not.toMatch(/md:hidden/);
     expect(items[20].className).toMatch(/md:hidden/);
     expect(items[20].className).not.toMatch(/lg:flex/);
@@ -198,7 +198,7 @@ describe('<CollabPicker />', () => {
     expect(screen.getByTestId('collab-picker-marine')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('opens everyone without JavaScript: 「すべてを出す」 is a link to ?all=1', () => {
+  it('opens everyone without JavaScript: 「すべて見る」 is a link to ?all=1', () => {
     renderPicker({ selectedId: 'miko' });
     expect(screen.getByTestId('collab-picker-show-all')).toHaveAttribute(
       'href',

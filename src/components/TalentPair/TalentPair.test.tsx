@@ -66,6 +66,7 @@ function renderRows(
       shorts={[]}
       allShorts={false}
       labels={ja.talent.pair}
+      breadcrumbLabel={ja.nav.breadcrumb}
       summaryLabels={ja.summary.pair}
       locale="ja"
     />,

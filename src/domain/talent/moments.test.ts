@@ -121,7 +121,7 @@ describe('buildTalentMoments', () => {
       key: 'record:engagement',
       kind: 'record',
       title: 'Backstage digest',
-      value: 'いいねとコメントの率14.37%',
+      value: '高評価とコメントの割合14.37%',
       note: '（いちばん高い）',
     });
   });
