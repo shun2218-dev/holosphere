@@ -10,8 +10,7 @@
 - **コンポーネント**（`src/components/`）— ドメインの出力を描く、薄くアクセシブルな SVG/DOM。テストは Vitest RTL + Storybook の play テスト
 - **ページ**（`src/app/`）— サーバーで組み立てるダッシュボード（Postgres から読む非同期 RSC）。テストは Playwright E2E
 
-`src/domain/` は、各ビルダーが表す**オブジェクト**ごとに分けています（`talent/`、`song/`、`video/`、`branch/`、`tag/`、`live/`）。コラボという*関係*は `collab/`、ページの短いまとめの文は `summary/`、画面に渡す形は `view/` です。ほかの*関係と時系列*のモジュールはルートに置きます。
-[`docs/OOUI_MODEL.md`](./OOUI_MODEL.md) の §7 を見てください。
+`src/domain/` は、各ビルダーが表す**オブジェクト**ごとに分けています（`talent/`、`song/`、`video/`、`branch/`、`tag/`、`live/`）。コラボという*関係*は `collab/`、ページの短いまとめの文は `summary/`、画面に渡す形は `view/` です。ほかの*関係と時系列*のモジュールはルートに置きます。[`docs/OOUI_MODEL.md`](./OOUI_MODEL.md) の §7 を見てください。
 
 主なドメインモジュール:
 
@@ -49,19 +48,18 @@ npm run storybook        # Storybook dev server on :6006
 npm run build-storybook  # Build Storybook
 npm run db:generate      # Generate a Drizzle migration from the schema
 npm run db:migrate       # Apply migrations
-npm run db:migrate:prod  # Migrate production: only in a release
+npm run db:migrate:prod  # Migrate production (see below)
 npm run db:push          # Push the schema to the DB without a migration
 npm run db:seed          # Wipe the local DB, then seed it from the fixture
 ```
 
-`npm install` / `npm ci`（と、`prebuild` を通して `npm run build`）は `scripts/patch-next-chunk-size.mjs` を実行します。このスクリプトは、Next の app-page ランタイムの中にある React Fizz の既定の `progressiveChunkSize` を 1 MiB に上げます。
-これがないと、12,800 バイトを超えるプリレンダーのシェルで、PPR の再開時に `S:n` の ID が重なります。その結果、内容が2回出たり、JavaScript なしでは隠れたままになったりします（#459）。Next 16.5.3 では ID は重なりませんが、ナビが隠れたままになるので、まだ必要です。
-パターンがファイルごとにちょうど1回見つからないと、インストールが失敗します（Next を上げたあとなど）。そのときは、新しい Next でこの不具合がまだあるかを確かめてから、スクリプトを直してください。
+`npm run db:migrate:prod` は本番のデータベースに書き込みます。リリースのときだけ、毎回オーナーの承認をもらってから、[`WORKFLOW_RULES.md`](./WORKFLOW_RULES.md) §3.5 の手順で実行してください。
+
+`npm install` / `npm ci`（と、`prebuild` を通して `npm run build`）は `scripts/patch-next-chunk-size.mjs` を実行します。このスクリプトは、Next の app-page ランタイムの中にある React Fizz の既定の `progressiveChunkSize` を 1 MiB に上げます。これがないと、12,800 バイトを超えるプリレンダーのシェルで、PPR の再開時に `S:n` の ID が重なります。その結果、内容が2回出たり、JavaScript なしでは隠れたままになったりします（#459）。Next 16.5.3 では ID は重なりませんが、ナビが隠れたままになるので、まだ必要です。パターンがファイルごとにちょうど1回見つからないと、インストールが失敗します（Next を上げたあとなど）。そのときは、新しい Next でこの不具合がまだあるかを確かめてから、スクリプトを直してください。
 
 ## Lint と整形
 
-Lint と整形には [Biome](https://biomejs.dev) を使います（設定は [`biome.json`](../biome.json)）。CI では型チェックの前に `npm run lint` が動きます。
-対象は `src/`、`e2e/`、`.storybook/`、`scripts/` の一部、ルートの設定ファイルです。設定はこのリポジトリの書き方（シングルクォート、セミコロン、2スペース、末尾のカンマ）に合わせています。
+Lint と整形には [Biome](https://biomejs.dev) を使います（設定は [`biome.json`](../biome.json)）。CI では型チェックの前に `npm run lint` が動きます。対象は `src/`、`e2e/`、`.storybook/`、`scripts/` の一部、ルートの設定ファイルです。設定はこのリポジトリの書き方（シングルクォート、セミコロン、2スペース、末尾のカンマ）に合わせています。
 
 推奨ルールのうち、2つはわざと無効にしています。
 
@@ -80,15 +78,12 @@ n8n には **http://localhost:5678** で入れます。[取り込み用 webhook]
 npx tsx src/scripts/refresh-analytics.ts
 ```
 
-止めるときは `docker compose down` です（データは名前付きボリュームに残ります。
-`-v` を付けると消えます。このとき、Postgres のデータと保存した n8n のワークフローの**両方**が消えます）。Vercel では `@vercel/postgres` のサーバーレスドライバーを使い、ローカルと CI では TCP で `node-postgres` を使います。どちらも `POSTGRES_URL` につなぎます。
+止めるときは `docker compose down` です（データは名前付きボリュームに残ります。`-v` を付けると消えます。このとき、Postgres のデータと保存した n8n のワークフローの**両方**が消えます）。Vercel では `@vercel/postgres` のサーバーレスドライバーを使い、ローカルと CI では TCP で `node-postgres` を使います。どちらも `POSTGRES_URL` につなぎます。
 
-[`vercel.json`](../vercel.json) は、関数を本番のデータベースと同じシンガポール（`sin1`）のリージョンで動かします。データベースを移すときは、これも変えてください。
-Hobby プランで使えるリージョンは1つだけです。
+[`vercel.json`](../vercel.json) は、関数を本番のデータベースと同じシンガポール（`sin1`）のリージョンで動かします。データベースを移すときは、これも変えてください。Hobby プランで使えるリージョンは1つだけです。
 
 ## ブランチと CI
 
-GitHub は、管理者も含めて、`main` と `develop` を保護しています。変更には、`verify` のチェックが通った PR が必要です。承認は要りません。force push と削除はできません。
-リポジトリで管理している `pre-push` フック（[README](../README.md#始め方) の手順1で設定）も、直接の push を手元で止めます。PR の進め方は [`WORKFLOW_RULES.md`](./WORKFLOW_RULES.md) にあります。
+GitHub は、管理者も含めて、`main` と `develop` を保護しています。変更には、`verify` のチェックが通った PR が必要です。承認は要りません。force push と削除はできません。リポジトリで管理している `pre-push` フック（[README](../README.md#始め方) の手順1で設定）も、直接の push を手元で止めます。PR の進め方は [`WORKFLOW_RULES.md`](./WORKFLOW_RULES.md) にあります。
 
 CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR ごとに、lint、型チェック、ユニットとコンポーネントのテスト、テスト用データベースでのマイグレーション、シード、集計のジョブ、Storybook のストーリーのテスト、本番ビルド、Playwright E2E を実行します。

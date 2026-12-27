@@ -222,7 +222,7 @@ Make the documentation match the **current implementation** before shipping:
 - In `CHANGELOG.md`, move the **Unreleased** entries under a heading for this version.
 - Update the affected files in `docs/` so they reflect reality. **`README.md` only has what
   a newcomer needs.** Describe features, operations and jobs in the `docs/` file they
-  belong to. A new file in `docs/` gets one line in the README's map. The README stays
+  belong to. A new file or folder in `docs/` gets one line in the README's map. The README stays
   within 10 KB (`npm test` checks the size, the map and the links).
 - Commit as `chore(release): vX.Y.Z`.
 
