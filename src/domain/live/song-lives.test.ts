@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { LIVE_SETLISTS } from '@/data/live-setlists';
 import { LIVES } from '@/data/lives';
+import { canonicalTagForSongKey } from '@/ingestion/tags';
 
 import type { Live, LiveSetlist, LiveShow, LiveSong, LiveStop, SetlistRecord } from './live';
+import { songKeyOfTitle } from './setlist-title';
 import { indexSongLives, showPlace } from './song-lives';
 
 const text = (value: string) => ({ ja: value, en: value });
@@ -109,7 +111,9 @@ describe('indexSongLives', () => {
 
   it('has no live yet that mixes a shared medley with singing the song by itself', () => {
     // 「メドレーを歌った人：」 would be wrong for whoever sang the song by itself.
-    const index = indexSongLives(LIVES, LIVE_SETLISTS, (title) => title);
+    // By the pages' own keys, so two spellings of a title are one song.
+    const keyOf = (title: string) => songKeyOfTitle(title, new Set(), canonicalTagForSongKey);
+    const index = indexSongLives(LIVES, LIVE_SETLISTS, keyOf);
     const mixed = [...index].flatMap(([title, found]) =>
       found
         .filter(({ isSharedMedley, isMedley }) => isSharedMedley && !isMedley)

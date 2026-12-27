@@ -125,20 +125,6 @@ export function livePhase(live: Pick<Live, 'startDate' | 'endDate'>, today: stri
   return live.startDate > today ? 'before' : 'on';
 }
 
-/** The lives that aren't over yet, soonest first, and the past ones as they were. */
-export function splitByPhase(
-  lives: readonly Live[],
-  today: string,
-): { upcoming: Live[]; past: Live[] } {
-  const isPast = (live: Live) => livePhase(live, today) === 'past';
-  return {
-    upcoming: lives
-      .filter((live) => !isPast(live))
-      .toSorted((a, b) => a.startDate.localeCompare(b.startDate) || a.slug.localeCompare(b.slug)),
-    past: lives.filter(isPast),
-  };
-}
-
 /** Everyone who was on stage and is named: whose live it is, then the guests. */
 export function everyoneIn(live: Live): readonly LivePerformer[] {
   return [...live.performers, ...live.guests];
@@ -172,26 +158,6 @@ export function filterLives(lives: readonly Live[], filter: LiveFilter): Live[] 
       (filter.kind === null || live.kind === filter.kind) &&
       (filter.talentId === null || hasTalent(live, filter.talentId)),
   );
-}
-
-export interface LiveYear {
-  year: string;
-  lives: Live[];
-}
-
-/** Newest first, under the year each one started. */
-export function groupByYear(lives: readonly Live[]): LiveYear[] {
-  const years: LiveYear[] = [];
-  const newestFirst = lives.toSorted(
-    (a, b) => b.startDate.localeCompare(a.startDate) || a.slug.localeCompare(b.slug),
-  );
-  for (const live of newestFirst) {
-    const year = live.startDate.slice(0, 4);
-    const last = years.at(-1);
-    if (last?.year === year) last.lives.push(live);
-    else years.push({ year, lives: [live] });
-  }
-  return years;
 }
 
 /** How many of these lives there are of each kind. */

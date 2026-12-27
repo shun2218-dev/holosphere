@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Live, LiveStop } from './live';
-import { buildTalentLives } from './talent-lives';
+import { LIVES } from '@/data/lives';
+
+import { everyoneIn, filterLives, type Live, type LiveStop } from './live';
+import { buildTalentLives, listLives } from './talent-lives';
 
 const TODAY = '2026-12-28';
 
@@ -100,5 +102,57 @@ describe('buildTalentLives', () => {
 
   it('is empty for someone with no lives', () => {
     expect(buildTalentLives([tour], 'achichi-mela', TODAY)).toEqual({ upcoming: [], past: [] });
+  });
+});
+
+describe('listLives', () => {
+  const list = (lives: readonly Live[], talentId: string | null, today = TODAY) => {
+    const { upcoming, years } = listLives(lives, talentId, today);
+    return {
+      upcoming: slugs(upcoming),
+      years: years.map(({ year, lives: inYear }) => [year, slugs(inYear)]),
+    };
+  };
+
+  it('has what is to come soonest first, then the past by year, and leaves the input alone', () => {
+    const lives = [
+      live('old', '2021-10-12'),
+      live('later', '2027-03-12'),
+      live('a', '2024-03-16'),
+      live('on', '2026-12-27', { endDate: TODAY }),
+      live('b', '2024-01-31'),
+    ];
+    expect(list(lives, null)).toEqual({
+      upcoming: ['on', 'later'],
+      years: [
+        ['2024', ['a', 'b']],
+        ['2021', ['old']],
+      ],
+    });
+    expect(slugs(lives.map((one) => ({ live: one })))).toEqual(['old', 'later', 'a', 'on', 'b']);
+    expect(listLives([], null, TODAY)).toEqual({ upcoming: [], years: [] });
+  });
+
+  it('puts a tour where the chosen talent’s part of it is (#606)', () => {
+    const between = live('between', '2027-01-09', { performers: ['nene', 'miko'] });
+    // Whoever's tour it is, or nobody chosen: from its first day.
+    expect(list([between, tour], null).upcoming).toEqual(['tour', 'between']);
+    expect(list([between, tour], 'nene').upcoming).toEqual(['tour', 'between']);
+    expect(list([between, tour], 'miko').upcoming).toEqual(['between', 'tour']);
+    // Over for them, and later under the year of their own day.
+    expect(list([between, tour], 'watame')).toEqual({ upcoming: [], years: [['2026', ['tour']]] });
+    expect(list([tour], 'miko', '2027-03-01').years).toEqual([['2027', ['tour']]]);
+    expect(list([tour], null, '2027-03-01').years).toEqual([['2026', ['tour']]]);
+  });
+
+  it('lists every real live on the days its talents’ own pages do', () => {
+    for (const id of new Set(LIVES.flatMap(everyoneIn).filter((one) => typeof one === 'string'))) {
+      const { upcoming, past } = buildTalentLives(LIVES, id, TODAY);
+      const listed = listLives(filterLives(LIVES, { kind: null, talentId: id }), id, TODAY);
+      expect([...listed.upcoming, ...listed.years.flatMap(({ lives }) => lives)]).toEqual([
+        ...upcoming,
+        ...past,
+      ]);
+    }
   });
 });
