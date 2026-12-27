@@ -99,7 +99,7 @@ describe('<GameCategoryTrends />, in groups', () => {
     for (const band of bands) expect(band).not.toHaveAttribute('fill-opacity');
 
     const names = [
-      'そのほか（歌ってみた、オリジナル曲、踊ってみた、3D、ASMR、その他）',
+      'ほかの分類（歌ってみた、オリジナル曲、踊ってみた、3D、ASMR、その他）',
       'Shorts',
       '歌枠',
       '雑談',
@@ -137,7 +137,7 @@ describe('<GameCategoryTrends />, in groups', () => {
     showGroups(streams.slice(0, 4));
     expect(screen.queryByTestId('trends-outline')).toBeNull();
     expect(legend()).toEqual(['歌枠', '雑談', 'ゲーム']);
-    expect(screen.getByRole('table')).not.toHaveTextContent('そのほか');
+    expect(screen.getByRole('table')).not.toHaveTextContent('ほかの分類');
   });
 
   it('has names for every category in both languages', () => {
@@ -390,7 +390,7 @@ describe('one point’s numbers', () => {
     expect(slider()).toHaveAttribute('max', '2');
     expect(slider()).toHaveAttribute(
       'aria-valuetext',
-      '2024年3月、合計3本。そのほか 2本、Shorts 1本',
+      '2024年3月、合計3本。ほかの分類 2本、Shorts 1本',
     );
     expect(details()).toBeNull();
 

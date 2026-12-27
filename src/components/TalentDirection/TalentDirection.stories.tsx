@@ -63,10 +63,9 @@ export const Populated: Story = {
     await expect(canvas.getAllByText(/10月25日/)).toHaveLength(1);
     await expect(canvas.getByTestId('direction-note')).toHaveTextContent('項目ごとに違います');
     // Every talent, month by month, is on the activity view of /talents.
-    await expect(canvas.getByRole('link', { name: '全員の配信の推移を見る' })).toHaveAttribute(
-      'href',
-      '/ja/talents?view=activity',
-    );
+    await expect(
+      canvas.getByRole('link', { name: 'ホロライブ全体のアクティビティを見る' }),
+    ).toHaveAttribute('href', '/ja/talents?view=activity');
     await expect(
       canvas.getByTestId('direction-activity').getBoundingClientRect().height,
     ).toBeGreaterThanOrEqual(44);

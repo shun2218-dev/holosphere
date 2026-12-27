@@ -25,7 +25,7 @@ const COPY: Record<Locale, { heading: string; body: string; retry: string }> = {
   },
   ja: {
     heading: 'は少し不調です',
-    body: 'ファンダムデータを読み込めませんでした。通常は一時的なものです。',
+    body: 'データを読み込めませんでした。一時的な不具合の可能性があります。',
     retry: 'もう一度試す',
   },
 };

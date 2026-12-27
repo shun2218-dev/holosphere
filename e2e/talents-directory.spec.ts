@@ -377,10 +377,11 @@ test.describe('Talents directory: graduated or no longer active', () => {
       }
       await expect(page.getByTestId('talent-only-ended')).toContainText(
         expected.length === 1
-          ? { ja: '卒業・活動終了に1人', en: '1 in Graduated or no longer active' }[lang]
-          : { ja: `卒業・活動終了に${expected.length}人`, en: `${expected.length} in Graduated` }[
-              lang
-            ],
+          ? { ja: '「卒業・活動終了」に1人', en: '1 in Graduated or no longer active' }[lang]
+          : {
+              ja: `「卒業・活動終了」に${expected.length}人`,
+              en: `${expected.length} in Graduated`,
+            }[lang],
       );
       await expect(page.getByTestId('talent-directory-empty')).toHaveCount(0);
       // The first rows load early, even in the last section.

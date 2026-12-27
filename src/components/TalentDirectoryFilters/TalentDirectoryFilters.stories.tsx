@@ -97,7 +97,7 @@ export const OnlyEndedMatch: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-branch-all')).toHaveTextContent('すべて 0');
     await expect(canvas.getByTestId('talent-only-ended')).toHaveTextContent(
-      '活動中の人には見つかりません。卒業・活動終了に1人',
+      '活動中のタレントには見つかりませんでした。「卒業・活動終了」に1人います。',
     );
   },
 };

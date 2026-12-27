@@ -142,7 +142,7 @@ export const TieEdgeCase: Story = {
 export const Localized: Story = {
   args: {
     heading: 'いま伸びている歌',
-    sub: '各曲の最新の記録までの最大7日間に増えた再生数',
+    sub: '各曲の最新の記録までの、最大7日間に増えた再生数です。',
     rows: [
       risingRow('idol', 'アイドル', '120万回再生'),
       risingRow('phony', 'フォニイ', '34万回再生'),

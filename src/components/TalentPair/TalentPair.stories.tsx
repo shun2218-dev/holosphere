@@ -315,7 +315,7 @@ export const Populated: Story = {
     await expect(canvas.getByText('2026年は12月4日まで。Shorts は入っていません。')).toBeVisible();
     // The highlights.
     await expect(canvas.getByTestId('pair-first-collab')).toHaveTextContent(
-      '最初のコラボ【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】（新しいタブで開きます）さくらみこの配信・ほかに2つの視点2019年7月23日',
+      '最初のコラボ【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】（新しいタブで開きます）さくらみこの配信・ほかの視点2本2019年7月23日',
     );
     await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent(
       'いちばん見られた回アニマル / miComet(cover)（新しいタブで開きます）星街すいせいのチャンネル・2022年1月27日1,726万回再生',
@@ -446,7 +446,7 @@ export const SecondPageOfAFilter: Story = {
     await expect(
       within(canvas.getByTestId('pair-filter')).getAllByTestId('icon-check'),
     ).toHaveLength(1);
-    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60回目（168回中）');
+    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('168回のうち31〜60');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?host=miko#pair-list',
@@ -572,7 +572,7 @@ export const SmallPair: Story = {
     const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
     await expect(rows).toHaveLength(2);
     await expect(rows[0]).toHaveTextContent('2026年12月3日・百灯キョーコの配信');
-    await expect(canvas.getByTestId('pair-all-shown')).toHaveTextContent('これで全部です。');
+    await expect(canvas.getByTestId('pair-all-shown')).toHaveTextContent('すべて表示しています。');
   },
 };
 

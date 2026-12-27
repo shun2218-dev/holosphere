@@ -49,7 +49,7 @@ describe('a tag’s page', () => {
     const ja = await show('ja');
     expect(ja.summary).toBe('4本の配信、配信者3人');
     expect(ja.heading).toBe('配信したタレント 2人');
-    expect(ja.text).toContain('タレント一覧にいない配信者は、含めていません。');
+    expect(ja.text).toContain('タレント一覧に掲載していない配信者は、含めていません。');
 
     const en = await show('en');
     expect(en.summary).toBe('4 streams, 3 hosts');

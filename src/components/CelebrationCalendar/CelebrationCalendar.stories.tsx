@@ -92,7 +92,7 @@ export const NobodyToday: Story = {
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByTestId('celebration-lead-anya-melfissa'),
-    ).toHaveTextContent('次は・12月5日・明日');
+    ).toHaveTextContent('次は12月5日・明日');
   },
 };
 
