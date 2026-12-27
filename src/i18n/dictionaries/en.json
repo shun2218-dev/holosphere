@@ -304,7 +304,7 @@
         "catalog": "See songs from all of hololive",
         "updated": "Views updated {date}.",
         "gain": "“Last 7 days” is the gain since the last reading on the day 7 days ago. A song with no reading then shows “—”.",
-        "milestones": "Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The line shows how far a song has come from the last milestone to the next.",
+        "milestones": "Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The line shows how far a song has come from the previous milestone to the next.",
         "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise."
       },
       "empty": {

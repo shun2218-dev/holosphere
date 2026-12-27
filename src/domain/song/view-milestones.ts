@@ -5,6 +5,8 @@
  * 10万, 50万, 100万, then every 100万 up to 1,000万, every 1,000万 up to 1億, and every
  * 5,000万 from there. There is no top, so they are worked out, never listed. The notes
  * on the talent and song pages say the same in words: change them together.
+ *
+ * Exact only for safe integers (`Number.isSafeInteger`), far above any real view count.
  */
 
 /** Between two of these starts, milestones are `step` apart. Highest first. */
