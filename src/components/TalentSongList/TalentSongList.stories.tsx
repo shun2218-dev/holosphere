@@ -6,12 +6,14 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { type SongGroupView, type SongRowView, TalentSongList } from './TalentSongList';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
 const l = ja.music.talent.list;
+const e = en.music.talent.list;
 const BASE = '/ja/talents/hoshimachi-suisei/music';
 
 const row = (
@@ -633,4 +635,93 @@ export const DanceTab: Story = {
       'page',
     );
   },
+};
+
+const EN_BASE = '/en/talents/hoshimachi-suisei/music';
+
+const inEnglish: Story['args'] = {
+  viewKey: EN_BASE,
+  heading: e.heading,
+  locale: 'en',
+  tabs: [
+    { id: 'songs', label: e.tabs.songs, count: '30', href: EN_BASE, active: true },
+    {
+      id: 'shorts',
+      label: e.tabs.shorts,
+      count: '141',
+      href: `${EN_BASE}?tab=shorts`,
+      active: false,
+    },
+  ],
+  tabsLabel: e.tabsAria,
+  chips: [
+    { id: 'all', label: e.all, count: '30', href: EN_BASE, active: true },
+    { id: 'solo', label: e.solo, count: '17', href: `${EN_BASE}?mode=solo`, active: false },
+    { id: 'collab', label: e.collab, count: '13', href: `${EN_BASE}?mode=collab`, active: false },
+  ],
+  chipsLabel: e.filtersAria,
+  sort: {
+    label: e.sort,
+    options: [
+      { id: 'new', label: e.sorts.new, href: EN_BASE, active: true },
+      { id: 'views', label: e.sorts.views, href: `${EN_BASE}?sort=views`, active: false },
+      { id: 'gain', label: e.sorts.gain, href: `${EN_BASE}?sort=gain`, active: false },
+    ],
+  },
+  search: { action: EN_BASE, q: '', hidden: [], label: e.search, submit: e.searchSubmit },
+  columns: e.columns,
+  gainLabels: { window: e.gainWindow, none: e.gainNone },
+  groups: [
+    {
+      key: '2026',
+      heading: '2026',
+      count: '1 video',
+      rows: [
+        row('2Z6f4XNNOls', 'Going My Way / AZKi × 星街すいせい', {
+          kind: 'Original song',
+          date: 'Oct 24',
+          views: '1.4M views',
+          gain: '+42K',
+          target: 'To 5M',
+          remaining: '3.6M to go',
+          hub: null,
+        }),
+      ],
+    },
+  ],
+  total: 1,
+  empty: { text: e.empty, clear: null },
+};
+
+/** In English. The sort is an icon, and its name is only read out (#520). */
+export const InEnglish: Story = {
+  args: inEnglish,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(e.sort)).toBeNull();
+    await expect(canvas.getByRole('list', { name: e.sort })).toBeVisible();
+  },
+};
+
+/** On a phone the icon lies over the select, so a press on it opens the select (#520). */
+export const SortOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const select = canvas.getByRole('combobox', { name: l.sort });
+    await expect(select).toBeVisible();
+    const icon = canvas.getByTestId('icon-sort').getBoundingClientRect();
+    const box = select.getBoundingClientRect();
+    await expect(
+      document.elementFromPoint(icon.left + icon.width / 2, icon.top + icon.height / 2),
+    ).toBe(select);
+    await expect(
+      Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2)),
+    ).toBeLessThanOrEqual(1);
+  },
+};
+
+export const InEnglishOnAPhone: Story = {
+  args: inEnglish,
+  globals: { viewport: { value: 'mobile1' } },
 };
