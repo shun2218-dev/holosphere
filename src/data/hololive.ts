@@ -18,8 +18,7 @@ import type { FandomDataset, Stream, Talent } from '@/domain/types';
  * same wiki's 淡 (#331), and checked on 2026-12-02 that the official schedule uses the
  * same colours. COVER hasn't published one official colour code per member.
  * The site shows `talents.color` in its database, so a change here isn't live until
- * `sync-roster.ts` has written it there ("データベースのタレントを更新する" in the
- * README).
+ * `sync-roster.ts` has written it there (docs/ROSTER_SYNC.md).
  */
 export const TALENTS: Talent[] = [
   // hololive JP — 0th gen

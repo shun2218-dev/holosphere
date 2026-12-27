@@ -12,7 +12,7 @@ The lifecycle has three phases:
    (plan + issue)            (branch + PR + self-review)   (release branch + tag)
 ```
 
-Branch model (see [[holosphere-branch-layout]] and the repo README):
+Branch model (see [[holosphere-branch-layout]] and [`DEVELOPMENT.md`](./DEVELOPMENT.md#ブランチと-ci)):
 
 - **`main`** — production. Vercel and the cron jobs track this branch. Never commit to it directly.
 - **`develop`** — integration. The base for all feature work. Never commit to it directly.

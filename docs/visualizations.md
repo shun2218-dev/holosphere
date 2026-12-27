@@ -110,8 +110,8 @@ on the server and passes plain, serializable data to the components.
 - Pages only read. The ingestion endpoints, the nightly jobs and the scripts write;
   see [`ARCHITECTURE.md`](./ARCHITECTURE.md) §1 for which cache tags they refresh.
 
-See the [README](../README.md) for local database setup (Docker) and the schema
-in [`src/db/schema.ts`](../src/db/schema.ts).
+See [`DEVELOPMENT.md`](./DEVELOPMENT.md#ローカルのデータベースと開発) for local
+database setup (Docker) and the schema in [`src/db/schema.ts`](../src/db/schema.ts).
 
 ---
 

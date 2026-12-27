@@ -73,7 +73,7 @@ Key configuration facts:
   and `POST /api/revalidate-analytics` only `ANALYTICS_TAG`. Nothing revalidates
   `TALENTS_TAG`, `MUSIC_TAG` or `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
-  "データベースのタレントを更新する" in the [README](../README.md).
+  [`ROSTER_SYNC.md`](./ROSTER_SYNC.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 
