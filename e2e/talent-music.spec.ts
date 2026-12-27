@@ -77,6 +77,40 @@ test.describe('Talent music sub-view', () => {
     ).toBe(307);
   });
 
+  // The next batch fails, then works (#528). It needs more than the 96 songs a page
+  // sends, so it is skipped on the CI seed, which has none; there the `MoreFailed`
+  // and `MoreRetrySucceeds` stories check the same in a browser.
+  test('a failed 「もっと見る」 says so, and the same button tries again', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/music/rows?*', async (route) => {
+      calls += 1;
+      if (calls === 1) await route.fulfill({ status: 503, body: '' });
+      else await route.continue();
+    });
+    await page.goto('/ja/talents/hoshimachi-suisei/music?tab=shorts');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const more = page.getByTestId('talent-songs-more');
+    const rows = page.locator('[data-song-row]');
+    test.skip((await more.count()) === 0, 'no songs in this database');
+    // 24 rows a press on a PC: the fourth has nothing left here to show.
+    for (const shown of [48, 72, 96]) {
+      await more.click();
+      const count = await rows.count();
+      test.skip(count < shown, 'fewer than 97 songs in this database');
+    }
+    await more.click();
+
+    const band = page.getByTestId('error-band');
+    await expect(band).toHaveText('続きを読み込めませんでした。');
+    await expect(more).toHaveText('もう一度読み込む', { useInnerText: true });
+    await expect(more).toBeFocused();
+    await expect(rows).toHaveCount(96);
+
+    await more.click();
+    await expect(band).toHaveCount(0);
+    await expect(page.locator('[data-song-row="96"] [data-song-title]')).toBeFocused();
+  });
+
   // 「この7日で伸びた順」 (#432) reads the nightly `music_video_gains` rollup, which the
   // CI database has from the migrations but empty: the page must answer, not fail.
   test('the 7-day sort answers, with or without gains', async ({ page, request }) => {

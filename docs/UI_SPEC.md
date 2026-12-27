@@ -318,6 +318,26 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.
 
+### 1.4.1 Something failed (#528)
+
+- Use `ErrorBand`: a 3px line on the left, a light red band, the `warning` icon and white
+  text. `md` goes above the button that tries again, `sm` under a row. Never say a failure
+  with colour alone: a red talent's accent is almost the same red.
+- The colours are `--hs-error` (`#ff5a5a`, the line and the icon) and `--hs-error-band`
+  (`#ff3b3b` at 20%, over the page). They are the same on every page, a talent's too.
+  `ErrorBand.test.tsx` checks them on everyone's background: 3:1 for the line and the
+  icon, 4.5:1 for the text. Never use them for text, or for anything that isn't a failure.
+- "Nothing matches", an empty list and the 404 page aren't failures, and don't look like one.
+- The band says what failed, in one sentence. The button says what it does next: only
+  「もう一度読み込む」, with no count.
+- Put it in a `LiveMessage` that is on the page before anything fails and is never hidden,
+  with a new `turn` for each result. A screen reader then reads a second failure too.
+- Focus stays on the button when it fails and while it tries again. The page scrolls by the
+  band's height, so the button doesn't move from under the finger. On success, focus goes
+  to the first new row.
+- While trying again, the band stays, dimmed, and a ring (`link-pending-ring`) turns after
+  the button's label. The band goes as soon as more rows show.
+
 ### 1.5 Japanese wording (#531)
 
 The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has

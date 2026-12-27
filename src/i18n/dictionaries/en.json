@@ -299,7 +299,8 @@
         "eta": "About {days} days at the current pace",
         "etaOne": "About 1 day at the current pace",
         "more": "Show more ({count} left)",
-        "moreFailed": "Couldn't load the rest. Please try again.",
+        "moreFailed": "Couldn't load the rest.",
+        "moreRetry": "Try again",
         "empty": "No videos match these filters.",
         "clear": "Clear filters"
       },

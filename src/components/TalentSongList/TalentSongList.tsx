@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { ErrorBand } from '@/components/ui/ErrorBand';
 import { Icon } from '@/components/ui/Icon';
+import { LiveMessage } from '@/components/ui/LiveMessage';
 import { SearchField } from '@/components/ui/SearchField';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
@@ -103,6 +105,8 @@ export interface TalentSongListProps {
   moreLabel: string;
   /** Said when the next batch couldn't be loaded. */
   moreFailed: string;
+  /** The button's label then: 「もう一度読み込む」 */
+  moreRetry: string;
   /** When nothing matches: what to say, and how to clear the filters. */
   empty: { text: string; clear: { label: string; href: string } | null };
 }
@@ -133,6 +137,7 @@ export function TalentSongList({
   rowsHref = null,
   moreLabel,
   moreFailed,
+  moreRetry,
   empty,
 }: TalentSongListProps) {
   const router = useRouter();
@@ -318,6 +323,7 @@ export function TalentSongList({
         rowsHref={rowsHref}
         moreLabel={moreLabel}
         moreFailed={moreFailed}
+        moreRetry={moreRetry}
         empty={empty}
       />
     </section>
@@ -365,15 +371,25 @@ function SongRows({
   rowsHref,
   moreLabel,
   moreFailed,
+  moreRetry,
   empty,
 }: Pick<
   TalentSongListProps,
-  'locale' | 'columns' | 'gainLabels' | 'groups' | 'total' | 'moreLabel' | 'moreFailed' | 'empty'
+  | 'locale'
+  | 'columns'
+  | 'gainLabels'
+  | 'groups'
+  | 'total'
+  | 'moreLabel'
+  | 'moreFailed'
+  | 'moreRetry'
+  | 'empty'
 > & { rowsHref: string | null }) {
   const [groups, setGroups] = useState<readonly SongGroupView[]>(firstBatch);
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** How many times in a row the next batch failed; 0 once rows are added. */
+  const [failed, setFailed] = useState(0);
   /**
    * Where the next batch starts, as the server counts rows: the first batch's
    * size, then each batch's `next`. Null once the server says nothing follows.
@@ -413,6 +429,17 @@ function SongRows({
     focusNext.current = null;
   }, [pages]);
 
+  // The band goes above the button. Scroll by as much as it pushes the button down, so
+  // the button stays under the finger or the pointer that pressed it.
+  const buttonTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const before = buttonTop.current;
+    buttonTop.current = null;
+    if (failed === 0 || before === null || !button.current) return;
+    const moved = button.current.getBoundingClientRect().top - before;
+    if (moved !== 0) window.scrollBy(0, moved);
+  }, [failed]);
+
   const showMore = async () => {
     if (loading) return;
     const isWide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
@@ -421,8 +448,8 @@ function SongRows({
     if (shown >= sent && rowsHref && cursor !== null) {
       const controller = new AbortController();
       request.current = controller;
+      // A failure stays on the page until this one ends, so nothing jumps.
       setLoading(true);
-      setFailed(false);
       try {
         const response = await fetch(`${rowsHref}&from=${cursor}`, {
           signal: controller.signal,
@@ -439,16 +466,24 @@ function SongRows({
         setCursor(batch.next);
         if (typeof batch.total === 'number') setLength(batch.total);
         // Only rows already here: nothing new to show yet.
-        if (added === 0) return;
+        if (added === 0) {
+          setFailed(0);
+          return;
+        }
       } catch {
         if (controller.signal.aborted) return;
-        setFailed(true);
+        const top = button.current?.getBoundingClientRect().top ?? -1;
+        // Someone who scrolled away isn't moved.
+        buttonTop.current = top >= 0 && top < window.innerHeight ? top : null;
+        setFailed((count) => count + 1);
         return;
       } finally {
         if (request.current === controller) request.current = null;
         if (!controller.signal.aborted) setLoading(false);
       }
     }
+    // Also when the rows were already here: a failure on a PC, then a narrower window.
+    setFailed(0);
     // Only a reader still on the button is moved: one who went elsewhere stays.
     focusNext.current = document.activeElement === button.current ? shown : null;
     setPages((count) => count + 1);
@@ -477,8 +512,12 @@ function SongRows({
     start += group.rows.length;
     return { group, first };
   });
+  // Only a size with every sent row shown has to fetch, so only there did it fail.
+  const failedAt = (shown: number) => failed > 0 && shown >= sent;
   const label = (shown: number) =>
-    fillTemplate(moreLabel, { count: number.format(Math.max(0, all - shown)) });
+    failedAt(shown)
+      ? moreRetry
+      : fillTemplate(moreLabel, { count: number.format(Math.max(0, all - shown)) });
 
   return (
     <>
@@ -527,21 +566,41 @@ function SongRows({
       </div>
       {/* On each size, the button is there while that size has rows to show. */}
       {phone < all || wide < all ? (
-        <button
-          ref={button}
-          type="button"
-          data-testid="talent-songs-more"
-          onClick={showMore}
-          aria-busy={loading || undefined}
-          className={cn(MORE, FOCUS, phone >= all && 'max-lg:hidden', wide >= all && 'lg:hidden')}
-        >
-          <span className="lg:hidden">{label(phone)}</span>
-          <span className="max-lg:hidden">{label(wide)}</span>
-        </button>
+        <div className={cn('mt-8', phone >= all && 'max-lg:hidden', wide >= all && 'lg:hidden')}>
+          <LiveMessage turn={failed} busy={loading} data-testid="talent-songs-more-status">
+            {failed > 0 ? (
+              <ErrorBand
+                busy={loading}
+                className={cn(
+                  'mb-4',
+                  !failedAt(phone) && 'max-lg:hidden',
+                  !failedAt(wide) && 'lg:hidden',
+                )}
+              >
+                {moreFailed}
+              </ErrorBand>
+            ) : null}
+          </LiveMessage>
+          <button
+            ref={button}
+            type="button"
+            data-testid="talent-songs-more"
+            onClick={showMore}
+            aria-busy={loading || undefined}
+            className={cn(MORE, FOCUS)}
+          >
+            <span className="relative">
+              <span className="lg:hidden">{label(phone)}</span>
+              <span className="max-lg:hidden">{label(wide)}</span>
+              <span
+                aria-hidden="true"
+                className="link-pending-ring"
+                data-pending={loading ? '' : undefined}
+              />
+            </span>
+          </button>
+        </div>
       ) : null}
-      <p role="status" className="mt-3 text-muted text-sm empty:hidden">
-        {failed ? moreFailed : ''}
-      </p>
     </>
   );
 }
@@ -554,7 +613,7 @@ function SongRows({
 const BELOW_BAR = 'scroll-mt-60';
 
 const MORE =
-  'mt-8 inline-flex min-h-12 items-center justify-center px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
+  'inline-flex min-h-12 items-center justify-center px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
 
 /** A PC row: picture, song, views, the last 7 days, the next milestone. */
 const ROW_COLUMNS = 'grid-cols-[160px_minmax(0,1fr)_128px_96px_210px]';

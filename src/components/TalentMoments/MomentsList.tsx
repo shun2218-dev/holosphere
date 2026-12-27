@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { ErrorBand } from '@/components/ui/ErrorBand';
 import { Icon } from '@/components/ui/Icon';
+import { LiveMessage } from '@/components/ui/LiveMessage';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { MomentKind, TalentMomentsLabels } from '@/domain/talent/moments';
 import { MOMENT_KINDS } from '@/domain/talent/moments';
@@ -128,7 +130,17 @@ function MomentItem({
   rowRef?: (el: HTMLElement | null) => void;
   focusable: boolean;
 }) {
-  const [status, setStatus] = useState<ShareStatus>('idle');
+  const [{ status, turn }, setResult] = useState<{ status: ShareStatus; turn: number }>({
+    status: 'idle',
+    turn: 0,
+  });
+  const [sharing, setSharing] = useState(false);
+  const share = async () => {
+    setSharing(true);
+    const next = await shareRecord(row, labels, talentName);
+    setResult((last) => ({ status: next, turn: last.turn + 1 }));
+    setSharing(false);
+  };
   return (
     <li className="border-t border-white/14" data-testid={`moment-${row.key}`}>
       <div className="flex items-center gap-2">
@@ -159,7 +171,7 @@ function MomentItem({
             type="button"
             aria-label={fillTemplate(labels.shareAria, { title: row.title })}
             data-testid={`moment-share-${row.key}`}
-            onClick={async () => setStatus(await shareRecord(row, labels, talentName))}
+            onClick={share}
             className="grid h-11 w-11 shrink-0 place-items-center text-muted transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
           >
             <Icon name="share" size="md" />
@@ -167,13 +179,14 @@ function MomentItem({
         ) : null}
       </div>
       {row.shareable ? (
-        <p
-          role="status"
-          className="pb-3 text-xs text-muted empty:hidden"
-          data-testid={`moment-share-status-${row.key}`}
-        >
-          {status === 'copied' ? labels.copied : status === 'failed' ? labels.copyFailed : ''}
-        </p>
+        <LiveMessage turn={turn} busy={sharing} data-testid={`moment-share-status-${row.key}`}>
+          {status === 'copied' ? <p className="pb-3 text-muted text-xs">{labels.copied}</p> : null}
+          {status === 'failed' ? (
+            <ErrorBand size="sm" busy={sharing} className="mb-3">
+              {labels.copyFailed}
+            </ErrorBand>
+          ) : null}
+        </LiveMessage>
       ) : null}
     </li>
   );

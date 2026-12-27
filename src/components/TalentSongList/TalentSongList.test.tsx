@@ -73,6 +73,7 @@ const props = (over: Partial<TalentSongListProps>): TalentSongListProps => ({
   rowsHref: HREF,
   moreLabel: l.more,
   moreFailed: l.moreFailed,
+  moreRetry: l.moreRetry,
   empty: { text: l.empty, clear: null },
   ...over,
 });
@@ -156,7 +157,101 @@ describe('「もっと見る」 past the first batch (#428)', () => {
     fireEvent.click(more() as HTMLElement);
     await waitFor(() => expect(rowCount()).toBe(24));
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('status')).toHaveTextContent('');
+    expect(screen.queryByText(l.moreFailed)).toBeNull();
+  });
+});
+
+describe('when the next batch fails (#528)', () => {
+  const failOnce = () => fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }));
+  const button = () => more() as HTMLButtonElement;
+  const band = () => screen.queryByTestId('error-band');
+
+  it('says so over the button, and the button says what it does next', async () => {
+    render(<TalentSongList {...props({ groups: [group('2026', ids('a', 0, 12))], total: 24 })} />);
+    // There before the failure, and not hidden, so that the text is read out.
+    const area = screen.getByRole('status');
+    expect(area).toHaveTextContent('');
+    const pressed = button();
+    pressed.focus();
+    failOnce();
+    fireEvent.click(pressed);
+    await waitFor(() => expect(band()).toHaveTextContent(l.moreFailed));
+    expect(area).toContainElement(band());
+    expect(area.compareDocumentPosition(pressed)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(button()).toBe(pressed);
+    // Both sizes have every row here, so both labels changed.
+    for (const label of pressed.querySelectorAll('span > span:not([aria-hidden])')) {
+      expect(label).toHaveTextContent(new RegExp(`^${l.moreRetry}$`));
+    }
+    expect(pressed).toHaveFocus();
+    expect(rowCount()).toBe(12);
+  });
+
+  it('keeps the band while trying again, reads out a second failure, and clears on success', async () => {
+    render(<TalentSongList {...props({ groups: [group('2026', ids('a', 0, 12))], total: 24 })} />);
+    button().focus();
+    failOnce();
+    fireEvent.click(button());
+    await waitFor(() => expect(band()).not.toBeNull());
+    const first = band() as HTMLElement;
+
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.click(button());
+    expect(button()).toHaveAttribute('aria-busy', 'true');
+    expect(button().querySelector('.link-pending-ring')).toHaveAttribute('data-pending');
+    expect(band()).toBe(first);
+    expect(first.closest('[aria-hidden="true"]')).not.toBeNull();
+    // A second press while it is on its way does nothing.
+    fireEvent.click(button());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => answer(new Response('', { status: 503 })));
+    // New text in the same area.
+    expect(band()).not.toBe(first);
+    expect(band()?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(button()).toHaveFocus();
+    expect(button()).not.toHaveAttribute('aria-busy');
+
+    fetchMock.mockReturnValueOnce(batch([group('2025', ids('b', 0, 12))], null, 24));
+    fireEvent.click(button());
+    await waitFor(() => expect(rowCount()).toBe(24));
+    expect(band()).toBeNull();
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-song-row="12"] [data-song-title]'),
+    );
+  });
+
+  it('clears when a narrower window shows rows that were already here', async () => {
+    let isWide = true;
+    vi.stubGlobal('matchMedia', () => ({ matches: isWide }));
+    render(<TalentSongList {...props({ groups: [group('2026', ids('a', 0, 24))], total: 48 })} />);
+    failOnce();
+    fireEvent.click(button());
+    await waitFor(() => expect(band()).not.toBeNull());
+    // A phone still has 12 rows to show, so nothing has failed there.
+    expect(band()).toHaveClass('max-lg:hidden');
+    expect(band()).not.toHaveClass('lg:hidden');
+    const [phone, wide] = button().querySelectorAll('span > span:not([aria-hidden])');
+    expect(phone).toHaveTextContent('もっと見る（あと36本）');
+    expect(wide).toHaveTextContent(l.moreRetry);
+
+    isWide = false;
+    fireEvent.click(button());
+    await waitFor(() => expect(band()).toBeNull());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(button()).not.toHaveTextContent(l.moreRetry);
+  });
+
+  it('clears when the batch has only rows already here', async () => {
+    render(<TalentSongList {...props({ groups: [group('2026', ids('a', 0, 12))], total: 24 })} />);
+    failOnce();
+    fireEvent.click(button());
+    await waitFor(() => expect(band()).not.toBeNull());
+    fetchMock.mockReturnValueOnce(batch([group('2026', ['a11'])], 24, 25));
+    fireEvent.click(button());
+    await waitFor(() => expect(band()).toBeNull());
+    expect(more()).toBeInTheDocument();
   });
 });
 
