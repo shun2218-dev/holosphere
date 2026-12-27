@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
+import { Icon } from '@/components/ui/Icon';
 
 import { LinkPendingRing, type LinkPendingRingProps } from './LinkPendingRing';
 import { checkPendingAvatar } from './pending-avatar-checks';
@@ -25,6 +26,14 @@ function RingInLink({ placement }: LinkPendingRingProps) {
           <LinkPendingRing placement="avatar" />
         </Link>
       </div>
+    );
+  }
+  if (placement === 'icon') {
+    return (
+      <Link href="/ja/lives" className="relative grid size-6" data-testid="link" aria-label="外す">
+        <Icon name="close" size="lg" />
+        <LinkPendingRing placement="icon" />
+      </Link>
     );
   }
   return placement === 'corner' ? (
@@ -90,6 +99,12 @@ export const Pending: Story = {
 /** On an icon's corner, on the page's colour. */
 export const PendingCorner: Story = {
   args: { placement: 'corner' },
+  play: Pending.play,
+};
+
+/** In place of an icon, which fades out (#612). */
+export const PendingIcon: Story = {
+  args: { placement: 'icon' },
   play: Pending.play,
 };
 
