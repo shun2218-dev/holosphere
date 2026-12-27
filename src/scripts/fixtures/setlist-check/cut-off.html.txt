@@ -1,0 +1,8 @@
+<!-- An official event page whose download stopped early. Its text is replaced. -->
+<html lang="ja">
+<body>
+<main>
+<article class="in_event single">
+<h1>Example Live</h1>
+<!--content detail-->
+<div class="content_box"><h6><strong>公演名</strong></h6><p>

@@ -15,7 +15,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **A weekly job asks a person to look for missing setlists** (#533). `setlist-check.yml`
   opens one Issue per past live when the official event page gets its report, or 35 days
-  after the last day when none has come. It covers lives that end from 2026-12-28 (older
+  after the last day when none has come. It covers lives that end from 2026-11-23 (older
   ones are in #506) and never changes the site's data. The schedule starts with the
   release that has the file.
 

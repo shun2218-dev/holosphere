@@ -50,7 +50,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        # The packages' own install scripts aren't needed here, and this job can write Issues.
+        run: npm ci --ignore-scripts
 
       # Any failure (the site, its shape, GitHub) fails the job, and GitHub sends a notice.
       - name: Look for reports and open Issues

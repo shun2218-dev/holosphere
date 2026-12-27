@@ -12,10 +12,11 @@ import { japanToday } from '@/domain/talent/next-celebration';
 
 export const EVENTS_SITEMAP = 'https://hololive.hololivepro.com/wp-sitemap-posts-events-1.xml';
 /**
- * Only lives whose last day is this or later. The 55 before it had no setlist when the
- * job was added, and #506 goes through those, so the first run doesn't open 55 Issues.
+ * Only lives whose last day is this or later: when the job was added, these had ended less
+ * than 35 days before, so nobody could finish checking them yet. #506 goes through the
+ * older ones, so the first run doesn't open an Issue for all 55 lives without a setlist.
  */
-export const FIRST_LAST_DAY = '2026-12-28';
+export const FIRST_LAST_DAY = '2026-11-23';
 /** A live without an official event page can't be watched, so a person looks after a week. */
 export const NO_PAGE_AFTER_DAYS = 7;
 /** The rest wait for the next week's run. */
@@ -76,20 +77,26 @@ export interface Report {
   highest: number;
 }
 
+/** What reports have had: their part of the page, photo names, credits and captions. */
+const REPORT_SIGN = /report|レポート|取材|\bM\d{1,3}\b/i;
+
 /**
- * The report on an event page, or null when there is none yet. Every event page has a
- * "content detail" part, and one with a report also has a "content report" part. Throws
- * when it has neither, because the site has changed and "no report" could be wrong.
+ * The report on an event page, or null when there is none yet. Any sign of one counts, so
+ * a report in a new shape still gets a person to look. Throws unless the whole page is
+ * there and is one we know: half a page, or another one, can't show there is no report.
  */
 export function findReport(html: string): Report | null {
-  const numbers = new Set(
-    [...html.matchAll(/>\s*M(\d{1,3})\s*[「『]/g)].map(([, number]) => Number(number)),
-  );
-  if (html.includes('<!--content report-->') || numbers.size > 0) {
-    return { captions: numbers.size, highest: Math.max(0, ...numbers) };
+  const article = /<article class="in_event[^>]*>([\s\S]*?)<\/article>/.exec(html)?.[1];
+  const details = article?.split('<!--content detail-->').length;
+  // The site puts the same comment before and after each part.
+  if (!article || details !== 3 || !html.trimEnd().endsWith('</html>')) {
+    throw new Error('not a complete event page');
   }
-  if (!html.includes('<!--content detail-->')) throw new Error('not the event page we know');
-  return null;
+  const numbers = new Set(
+    [...article.matchAll(/>\s*M(\d{1,3})\s*[「『]/g)].map(([, number]) => Number(number)),
+  );
+  if (numbers.size === 0 && !REPORT_SIGN.test(article)) return null;
+  return { captions: numbers.size, highest: Math.max(0, ...numbers) };
 }
 
 export type Reason =
@@ -106,6 +113,32 @@ export function slugsIn(bodies: readonly string[]): Set<string> {
       [...body.matchAll(/<!-- setlist-check: ([a-z0-9-]+) -->/g)].map(([, slug]) => slug),
     ),
   );
+}
+
+const TITLE_PREFIX = 'セットリストの確認: ';
+
+export interface CheckIssue {
+  state: string;
+  body: string;
+}
+
+/**
+ * The check Issues in GitHub's answer, a list of pages with every Issue and PR. Anyone can
+ * write a marker in a public repository, and one that counted would stop a live's Issue,
+ * so it has to be the job's own. The owner's need the title too, because an Issue about
+ * this job may quote a marker. The job's don't: renaming one must not open a second.
+ */
+export function checkIssuesIn(answer: unknown): CheckIssue[] {
+  if (!Array.isArray(answer) || !answer.every(Array.isArray)) {
+    throw new Error('GitHub gave no list of Issues');
+  }
+  return answer.flat().flatMap((issue) => {
+    const { state, title, body, user, author_association: author, pull_request: pr } = issue;
+    if (pr || typeof body !== 'string' || slugsIn([body]).size === 0) return [];
+    const isJob = user?.type === 'Bot' && user.login === 'github-actions[bot]';
+    const isOwner = author === 'OWNER' && String(title).startsWith(TITLE_PREFIX);
+    return isJob || isOwner ? [{ state, body }] : [];
+  });
 }
 
 export interface IssueDraft {
@@ -140,17 +173,18 @@ export function draftIssue(live: Live, reason: Reason): IssueDraft {
   const links = [
     ...new Set([...live.sources.map(({ url }) => url), ...(live.siteUrl ? [live.siteUrl] : [])]),
   ];
-  // A zero-width space, so that no title or address can notify anyone.
+  // A zero-width space, so that no title can notify anyone. In an address it would break
+  // the link, so there the character is encoded.
   const quiet = (text: string) => text.replaceAll('@', '@\u200b');
   return {
     slug: live.slug,
     reason: reason.kind,
-    title: quiet(`セットリストの確認: ${live.title}（${dates}）`),
+    title: `${TITLE_PREFIX}${quiet(live.title)}（${dates}）`,
     body: `${markerOf(live.slug)}
-${quiet(explain(reason))}
+${explain(reason)}
 
 - 公演: ${quiet(live.title)}（${dates}、\`${live.slug}\`）
-${links.map((url) => `- ${quiet(url)}`).join('\n')}
+${links.map((url) => `- ${url.replaceAll('@', '%40')}`).join('\n')}
 
 ## 手順
 
@@ -199,8 +233,11 @@ export async function checkLives(
       try {
         const changedOn: string | undefined = sitemap.get(page);
         if (!changedOn) throw new Error('its page is not in the sitemap');
-        // A page that hasn't changed since the last day can't have a report.
-        const report = changedOn > live.endDate ? findReport(await read(page)) : null;
+        // A page that hasn't changed since the first day has no report yet. A tour's can
+        // come before its last day, and any live's on that evening. The final Issue says
+        // that the page has none, so that needs a look whatever the sitemap says.
+        const mayHaveOne = changedOn >= live.startDate || days >= CHECK_AFTER_DAYS;
+        const report = mayHaveOne ? findReport(await read(page)) : null;
         if (report) reason = { kind: 'report', page, changedOn, report };
       } catch (error) {
         result.failed.push({ slug: live.slug, error: message(error) });
@@ -215,11 +252,6 @@ export async function checkLives(
   return result;
 }
 
-export interface CheckIssue {
-  state: string;
-  body: string;
-}
-
 export interface RunOptions extends CheckDeps {
   lives: readonly Live[];
   records: Readonly<Record<string, SetlistRecord | undefined>>;
@@ -230,6 +262,8 @@ export interface RunOptions extends CheckDeps {
   /** Opens one and returns its address. Null in a dry run, which only prints. */
   create: ((draft: IssueDraft) => string) | null;
   log: (line: string) => void;
+  /** For what a person should act on, though the run didn't fail. */
+  warn: (line: string) => void;
 }
 
 /**
@@ -245,6 +279,7 @@ export async function runCheck({
   issues,
   create,
   log,
+  warn,
 }: RunOptions): Promise<void> {
   log(`${create ? 'Create' : 'Dry run'}: ${today} in Japan, lives that ended from ${since}`);
   const unchecked = uncheckedLives(lives, records, { today, since });
@@ -255,7 +290,7 @@ export async function runCheck({
   const open = slugsIn(existing.filter(({ state }) => state === 'open').map(({ body }) => body));
   for (const { slug } of unchecked) {
     if (open.has(slug)) log(`- ${slug}: its Issue is open`);
-    else if (asked.has(slug)) log(`- ${slug}: WARNING, its Issue was closed without a record`);
+    else if (asked.has(slug)) warn(`${slug}: its Issue was closed without a record`);
   }
 
   const { drafts, waiting, failed } = await checkLives(

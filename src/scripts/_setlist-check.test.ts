@@ -8,6 +8,7 @@ import { LIVES } from '@/data/lives';
 import type { Live } from '@/domain/live/live';
 
 import {
+  checkIssuesIn,
   checkLives,
   draftIssue,
   EVENTS_SITEMAP,
@@ -27,6 +28,7 @@ const fixture = (name: string) =>
 const SITEMAP = fixture('sitemap.xml');
 const WITH_REPORT = fixture('with-report.html');
 const WITHOUT_REPORT = fixture('without-report.html');
+const CUT_OFF = fixture('cut-off.html.txt');
 
 const pageUrl = (slug: string) => `https://hololive.hololivepro.com/events/${slug}/`;
 function live(slug: string, endDate: string, over: Partial<Live> = {}): Live {
@@ -75,12 +77,15 @@ describe('uncheckedLives', () => {
     expect(find(lives, records)).toEqual(['sooner', 'later']);
   });
 
-  it('starts after the lives that #506 goes through', () => {
-    expect(find([live('old', '2026-12-27'), live('new', '2026-12-28')])).toEqual(['new']);
-    // The first run on the real list opens nothing.
-    expect(
-      uncheckedLives(LIVES, LIVE_SETLISTS, { today: '2026-12-29', since: FIRST_LAST_DAY }),
-    ).toEqual([]);
+  it('starts with the lives too recent for a record, and leaves the older ones to #506', () => {
+    expect(find([live('old', '2026-11-22'), live('new', '2026-11-23')])).toEqual(['new']);
+    const first = uncheckedLives(LIVES, {}, { today: '2026-12-28', since: FIRST_LAST_DAY });
+    expect(first.map(({ slug }) => slug)).toEqual([
+      'x-rechord',
+      'regalia',
+      'rebellion',
+      'dream-spark',
+    ]);
   });
 });
 
@@ -104,14 +109,37 @@ describe('parseSitemap', () => {
 });
 
 describe('findReport', () => {
+  const withDetail = (text: string) => WITHOUT_REPORT.replace('</article>', `${text}</article>`);
+
   it('finds a report, and only counts its numbered songs', () => {
     expect(findReport(WITH_REPORT)).toEqual({ captions: 3, highest: 21 });
-    expect(findReport('<!--content report--><p>…</p>')).toEqual({ captions: 0, highest: 0 });
   });
 
-  it('knows a page without one from a page it does not know', () => {
+  it.each([
+    '<!-- content report --><p>…</p>',
+    '<section class="live-report"></section>',
+    '<img src="https://example.com/live_report01.webp">',
+    '<p>取材・文 ／ 名前</p>',
+    '<p>ライブレポート</p>',
+    '<p>M4: 曲名</p>',
+  ])('takes a report in a new shape for one, not for none: %s', (text) => {
+    expect(findReport(withDetail(text))).toEqual({ captions: 0, highest: 0 });
+  });
+
+  it('finds none on a whole page without one', () => {
     expect(findReport(WITHOUT_REPORT)).toBeNull();
-    expect(() => findReport('<main>Maintenance</main>')).toThrow('not the event page we know');
+    // Only the event itself counts, not the menus around it.
+    expect(findReport(WITHOUT_REPORT.replace('<main>', '<nav>report</nav><main>'))).toBeNull();
+  });
+
+  it.each([
+    ['another page', '<html><main>Maintenance</main></html>'],
+    ['cut off', CUT_OFF],
+    ['cut off after the event', WITHOUT_REPORT.replace('</html>', '')],
+    ['cut off, with a report', WITH_REPORT.slice(0, WITH_REPORT.indexOf('M21'))],
+    ['without its details', WITHOUT_REPORT.replaceAll('<!--content detail-->', '')],
+  ])('fails on a page that is not a whole event page: %s', (_, html) => {
+    expect(() => findReport(html)).toThrow('not a complete event page');
   });
 });
 
@@ -137,11 +165,34 @@ describe('checkLives', () => {
     expect(read.mock.calls.flat()).toEqual([EVENTS_SITEMAP, pageUrl('rebellion')]);
   });
 
-  it('asks for the final check from 35 days after the last day', async () => {
+  it('asks for the final check from 35 days after the last day, once it has read the page', async () => {
+    const read = site({ [pageUrl('x-rechord')]: WITHOUT_REPORT });
     const reasons = async (today: string) =>
-      (await checkLives([xRechord], today, { read: site({}) })).drafts.map(({ reason }) => reason);
+      (await checkLives([xRechord], today, { read })).drafts.map(({ reason }) => reason);
     expect(await reasons('2027-01-02')).toEqual([]);
+    expect(read).not.toHaveBeenCalledWith(pageUrl('x-rechord'));
     expect(await reasons('2027-01-03')).toEqual(['final']);
+    expect(read).toHaveBeenCalledWith(pageUrl('x-rechord'));
+  });
+
+  it('sees a report added on the last evening', async () => {
+    const sameDay = live('rebellion', '2026-12-21');
+    const read = site({ [pageUrl('rebellion')]: WITH_REPORT });
+    const { drafts } = await checkLives([sameDay], '2026-12-28', { read });
+    expect(drafts.map(({ reason }) => reason)).toEqual(['report']);
+  });
+
+  it('sees a report added in the middle of a tour', async () => {
+    const tour = live('rebellion', '2026-12-26', { startDate: '2026-12-01' });
+    const read = site({ [pageUrl('rebellion')]: WITH_REPORT });
+    const { drafts } = await checkLives([tour], '2026-12-28', { read });
+    expect(drafts.map(({ reason }) => reason)).toEqual(['report']);
+  });
+
+  it('never says there is no report when the sitemap missed the change', async () => {
+    const read = site({ [pageUrl('x-rechord')]: WITH_REPORT });
+    const { drafts } = await checkLives([xRechord], '2027-01-03', { read });
+    expect(drafts.map(({ reason }) => reason)).toEqual(['report']);
   });
 
   it('asks after a week about a live without an official event page', async () => {
@@ -161,7 +212,8 @@ describe('checkLives', () => {
 
   it('never takes a page it could not read for one without a report', async () => {
     const lives = [rebellion, live('missing', '2026-11-01'), xRechord];
-    const { drafts, failed } = await checkLives(lives, '2027-02-01', { read: site({}) });
+    const read = site({ [pageUrl('x-rechord')]: WITHOUT_REPORT });
+    const { drafts, failed } = await checkLives(lives, '2027-02-01', { read });
     expect(failed).toEqual([
       { slug: 'rebellion', error: `HTTP 503 for ${pageUrl('rebellion')}` },
       { slug: 'missing', error: 'its page is not in the sitemap' },
@@ -195,12 +247,60 @@ describe('draftIssue', () => {
       live('at', '2027-01-01', { title: 'Live @someone', siteUrl: 'https://x.com/@someone' }),
     ].map((one) => draftIssue(one, { kind: 'no-page' }));
     expect(drafts.filter(({ title, body }) => /@\w/.test(title + body))).toEqual([]);
+    // An address keeps working.
+    expect(drafts.at(-1)?.body).toContain('- https://x.com/%40someone\n');
+    const links = drafts.flatMap(({ body }) => body.match(/https:\S+/g) ?? []);
+    expect(links.filter((url) => url.includes('\u200b'))).toEqual([]);
   });
 
   it('finds the event page of most lives, and only on the official site', () => {
     expect(LIVES.filter(eventPageOf).length).toBeGreaterThan(60);
     const elsewhere = { kind: 'official', url: 'https://example.com/events/x/' } as const;
     expect(eventPageOf({ sources: [elsewhere] })).toBeNull();
+  });
+});
+
+describe('checkIssuesIn', () => {
+  const bot = { login: 'github-actions[bot]', type: 'Bot' };
+  const issue = (over: object = {}) => ({
+    ...draftIssue(live('one', '2027-01-01'), { kind: 'no-page' }),
+    state: 'open',
+    user: bot,
+    author_association: 'NONE',
+    ...over,
+  });
+  const slugs = (...issues: object[]) => [
+    ...slugsIn(checkIssuesIn([issues]).map(({ body }) => body)),
+  ];
+  const owner = { user: { login: 'owner', type: 'User' }, author_association: 'OWNER' };
+
+  it("knows the job's Issues on every page of the answer, open, closed or renamed", () => {
+    const [open, closed] = checkIssuesIn([[issue()], [issue({ state: 'closed' })]]);
+    expect([open.state, closed.state]).toEqual(['open', 'closed']);
+    expect(slugs(issue({ title: 'renamed' }))).toEqual(['one']);
+  });
+
+  it('leaves out PRs, and Issues without a body or a marker', () => {
+    expect(slugs(issue({ pull_request: {} }), issue({ body: null }), issue({ body: 'x' }))).toEqual(
+      [],
+    );
+  });
+
+  it('believes no marker from anyone else', () => {
+    const stranger = { login: 'someone', type: 'User' };
+    expect(slugs(issue({ user: stranger }))).toEqual([]);
+    expect(slugs(issue({ user: stranger, author_association: 'CONTRIBUTOR' }))).toEqual([]);
+    expect(slugs(issue({ user: null }))).toEqual([]);
+  });
+
+  it("counts the owner's only with the title, not one that quotes a marker", () => {
+    expect(slugs(issue(owner))).toEqual(['one']);
+    expect(slugs(issue({ ...owner, title: 'The setlist check quotes a marker' }))).toEqual([]);
+  });
+
+  it('fails on an answer that is not a list, rather than finding none', () => {
+    expect(() => checkIssuesIn({ message: 'Not Found' })).toThrow('no list');
+    expect(() => checkIssuesIn([{ message: 'Not Found' }])).toThrow('no list');
   });
 });
 
@@ -223,6 +323,7 @@ describe('runCheck', () => {
         issues: () => issues,
         create,
         log: (line) => lines.push(line),
+        warn: (line) => lines.push(`warned ${line}`),
         ...over,
       });
     return { issues, lines, create, run };
@@ -237,7 +338,7 @@ describe('runCheck', () => {
     issues[0].state = 'closed';
     await run();
     expect(create).toHaveBeenCalledTimes(1);
-    expect(lines.at(-1)).toBe('- one: WARNING, its Issue was closed without a record');
+    expect(lines.at(-1)).toBe('warned one: its Issue was closed without a record');
   });
 
   it('opens only a few in a run, the oldest first, and the rest in the next ones', async () => {
