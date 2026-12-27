@@ -113,6 +113,19 @@ export const ChosenWithGuests: Story = {
   },
 };
 
+/** The number stays on one line with its 「曲」 on the narrowest phone. */
+export const ChosenWithGuestsPhone: Story = {
+  ...ChosenWithGuests,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    // By style, not by place: story tests don't load the site's font, so lines end elsewhere.
+    const together = within(canvasElement).getByText('6').parentElement as HTMLElement;
+    await expect(together).toHaveTextContent(/^6曲$/);
+    await expect(getComputedStyle(together).whiteSpace).toBe('nowrap');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /** One person's songs keep the numbers they had. */
 export const Chosen: Story = {
   args: {

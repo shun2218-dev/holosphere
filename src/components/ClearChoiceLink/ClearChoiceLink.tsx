@@ -27,8 +27,10 @@ export function ClearChoiceLink({
   'data-testid': testId,
 }: ClearChoiceLinkProps) {
   const pressed = useRef(false);
+  const link = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
+    const self = link.current;
     // Back, pressed while the page was still loading, takes the press back.
     const forget = () => {
       pressed.current = false;
@@ -38,16 +40,24 @@ export function ClearChoiceLink({
       window.removeEventListener('popstate', forget);
       if (!pressed.current) return;
       pressed.current = false;
+      // Still there: the reader went to another page, and Next only hid this one.
+      if (self?.isConnected) return;
       // Runs once the new page is in place. Removing a focused link leaves focus on the
       // body, so anything else has been focused since the press (Safari doesn't focus a
       // link on a click, so `onBlur` alone would miss it).
       if (document.activeElement && document.activeElement !== document.body) return;
-      document.getElementById(focusId)?.focus({ preventScroll: true });
+      // A page Next keeps hidden can have the same id, and a hidden element can't take
+      // focus: go on until one does.
+      for (const target of document.querySelectorAll<HTMLElement>(`[id="${focusId}"]`)) {
+        target.focus({ preventScroll: true });
+        if (document.activeElement === target) return;
+      }
     };
   }, [focusId]);
 
   return (
     <Link
+      ref={link}
       href={href}
       scroll={false}
       // Not `onClick`, which a click for a new tab also calls.

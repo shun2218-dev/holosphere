@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { AnchorHTMLAttributes } from 'react';
+import { Activity, type AnchorHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ClearChoiceLink } from './ClearChoiceLink';
@@ -85,6 +85,37 @@ describe('<ClearChoiceLink />', () => {
     fireEvent.click(link());
     rerender(<Page chosen={false} />);
     expect(screen.getByRole('heading')).toHaveFocus();
+  });
+
+  it('skips a hidden page with the same id', () => {
+    const { container, rerender } = render(<Page chosen />);
+    const hidden = document.createElement('h2');
+    hidden.id = 'heading';
+    hidden.tabIndex = -1;
+    // jsdom focuses hidden elements; a browser doesn't.
+    hidden.focus = () => {};
+    container.before(hidden);
+    fireEvent.click(link());
+    rerender(<Page chosen={false} />);
+    expect(screen.getAllByRole('heading')[1]).toHaveFocus();
+    hidden.remove();
+  });
+
+  it('leaves focus alone when its page is hidden for another', () => {
+    const page = (mode: 'visible' | 'hidden') => (
+      <>
+        <Activity mode={mode}>
+          <ClearChoiceLink href="/ja" label="常闇トワの選択を外す" focusId="heading" />
+        </Activity>
+        <h2 id="heading" tabIndex={-1}>
+          ほかのライブ
+        </h2>
+      </>
+    );
+    const { rerender } = render(page('visible'));
+    fireEvent.click(link());
+    rerender(page('hidden'));
+    expect(document.body).toHaveFocus();
   });
 
   it('leaves focus alone when Back came before the page did', () => {

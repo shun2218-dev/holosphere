@@ -107,10 +107,38 @@ test.describe('Lives', () => {
     await page.getByTestId('live-setlist-clear').click();
     await expect(page).toHaveURL(/\/ja\/lives\/6th-fes\?show=1$/);
     await expect(page.getByTestId('live-setlist-chosen')).toHaveCount(0);
-    await expect(setlist.getByRole('heading', { level: 2 })).toBeFocused();
+    const heading = setlist.getByRole('heading', { level: 2 });
+    await expect(heading).toBeFocused();
+
+    // Only the × moves focus (#525): Back and Forward leave it where it is.
+    await heading.evaluate((element) => element.blur());
+    await page.goBack();
+    await expect(page.getByTestId('live-setlist-chosen')).toBeVisible();
+    await expect(heading).not.toBeFocused();
+    await page.goForward();
+    await expect(page.getByTestId('live-setlist-chosen')).toHaveCount(0);
+    await expect(heading).not.toBeFocused();
 
     await page.getByTestId('back-to-lives').click();
     await expect(page).toHaveURL(/\/ja\/lives$/);
+  });
+
+  test('the × in a setlist finds its own heading, not the one on a page kept hidden', async ({
+    page,
+  }) => {
+    await page.goto('/ja/lives/6th-fes');
+    await page.getByTestId('back-to-lives').click();
+    await expect(page).toHaveURL(/\/ja\/lives$/);
+    await page.getByRole('link', { name: 'hololive English 4th Concert -Serendipity-' }).click();
+    await expect(page).toHaveURL(/\/ja\/lives\/serendipity$/);
+    // Next keeps the first live hidden, with the same ids.
+    await expect(page.locator('#live-setlist')).toHaveCount(2);
+
+    await page.getByTestId('live-cast-mori-calliope').filter({ visible: true }).click();
+    await expect(page).toHaveURL(/talent=mori-calliope$/);
+    await page.getByTestId('live-setlist-clear').filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/ja\/lives\/serendipity$/);
+    await expect(page.locator('#live-setlist').filter({ visible: true })).toBeFocused();
   });
 
   test('answers an unknown live with a 404', async ({ page }) => {

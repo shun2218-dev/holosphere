@@ -165,6 +165,8 @@ function Chosen({
   const [before, figure, after] = fillTemplate(setlist.songCount === 1 ? one : other, {
     count: setlist.songCount,
   }).split(/[[\]]/);
+  // 「曲」, or the first word after the number.
+  const unit = after.match(/^\s?\S+/)?.[0] ?? '';
   return (
     <div
       className="mt-[18px] flex flex-wrap items-center gap-x-4 gap-y-1 font-light text-[17px] leading-normal md:text-xl"
@@ -179,8 +181,11 @@ function Chosen({
           {person.name}
         </Link>
         {before}
-        <span className="text-[34px] tracking-[-0.02em]">{figure}</span>
-        {after}
+        <span className="whitespace-nowrap">
+          <span className="text-[34px] tracking-[-0.02em]">{figure}</span>
+          {unit}
+        </span>
+        {after.slice(unit.length)}
         {setlist.allCount > 0 ? (
           <span className="text-muted text-sm max-md:block">
             {fillTemplate(hasGuests ? labels.ofAllButGuests : labels.ofAll, {
