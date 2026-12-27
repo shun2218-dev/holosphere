@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatCount, formatCountUp, formatDuration, formatPeriod } from './format';
+import { formatCount, formatCountUp, formatDuration, formatPeriod, splitCount } from './format';
 
 describe('formatCount', () => {
   it('writes counts below 10,000 as whole numbers with separators', () => {
@@ -89,6 +89,20 @@ describe('formatCountUp', () => {
     expect(formatCountUp(999_999, 'ja')).toBe('100万');
     expect(formatCountUp(999_999, 'en')).toBe('1M');
     expect(formatCountUp(99_999_999, 'ja')).toBe('1億');
+  });
+});
+
+describe('a count that is not a number', () => {
+  // Saved JSON can lack a field (undefined) or hold null, which is how JSON writes NaN.
+  const broken = [NaN, Infinity, -Infinity, undefined, null] as number[];
+
+  it.each(broken)('writes %s as a dash, never NaN, ∞ or 0', (value) => {
+    for (const locale of ['ja', 'en'] as const) {
+      expect(formatCount(value, locale)).toBe('—');
+      expect(formatCountUp(value, locale)).toBe('—');
+      // The dash is the figure, not a unit set smaller than it.
+      expect(splitCount(value, locale)).toEqual({ number: '—', suffix: '' });
+    }
   });
 });
 

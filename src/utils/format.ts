@@ -39,6 +39,9 @@ const COUNT_UNITS: Record<Locale, readonly CountUnit[]> = {
   ],
 };
 
+/** Shown for a count that isn't a number, as for an unknown one elsewhere on the site. */
+const NO_COUNT = '—';
+
 /** The unit a whole number from 10,000 is written in, and the smallest step it shows. */
 function countUnit(count: number, locale: Locale): CountUnit & { step: number } {
   const units = COUNT_UNITS[locale];
@@ -55,9 +58,13 @@ function countUnit(count: number, locale: Locale): CountUnit & { step: number } 
  * 億 and B have up to two. Zeros at the end are dropped (`2億`). Below 10,000 it is
  * the whole number with separators (`9,999`), never a decimal (#378).
  *
+ * A value that isn't a finite number is `—`, never `NaN`, `∞` or a made-up 0. The types
+ * rule it out, but some counts come from saved JSON, where a field can be missing or null.
+ *
  * For what is still left to go, and for 「N以下」, use {@link formatCountUp}.
  */
 export function formatCount(value: number, locale: Locale): string {
+  if (!Number.isFinite(value)) return NO_COUNT;
   const whole = new Intl.NumberFormat(locale);
   const count = Math.trunc(Math.abs(value));
   const sign = value < 0 && count > 0 ? '-' : '';
@@ -77,6 +84,7 @@ export function formatCount(value: number, locale: Locale): string {
  * promised), and 「N以下」 / "N or fewer" (12,345 isn't 「1.2万以下」).
  */
 export function formatCountUp(value: number, locale: Locale): string {
+  if (!Number.isFinite(value)) return NO_COUNT;
   const count = Math.ceil(value);
   if (count < 10_000) return formatCount(count, locale);
   const { step } = countUnit(count, locale);
@@ -86,10 +94,11 @@ export function formatCountUp(value: number, locale: Locale): string {
 
 /**
  * {@link formatCount} split in two, so the unit (`万`, `M`) can be set smaller than
- * the figure: `4,871` + `万`, `49.7` + `M`, `812` + ``.
+ * the figure: `4,871` + `万`, `49.7` + `M`, `812` + ``, `—` + ``.
  */
 export function splitCount(value: number, locale: Locale): { number: string; suffix: string } {
   const text = formatCount(value, locale);
+  if (text === NO_COUNT) return { number: text, suffix: '' };
   const compact = /[^\d.,\s]+$/u.exec(text);
   return compact
     ? { number: text.slice(0, compact.index).trimEnd(), suffix: compact[0] }
