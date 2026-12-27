@@ -16,11 +16,12 @@ export interface SearchFieldProps
 }
 
 /**
- * A search box with one × for every browser (#525). The browser's own is hidden: it is
- * small, the keyboard can't reach it, and Firefox has none.
+ * A search box with one × for every browser (#525). The browser's own is small,
+ * the keyboard can't reach it, and Firefox has none.
  *
  * The × shows only while there is text, and only once the scripts run, so it is never
- * there without working. Without them this is a plain input in its `GET` form.
+ * there without working. Until then this is a plain input in its `GET` form, with the
+ * browser's own ×, which is hidden only while ours is there.
  */
 export function SearchField({
   clearLabel,
@@ -48,7 +49,8 @@ export function SearchField({
           setFilled(event.target.value !== '');
         }}
         className={cn(
-          'min-w-0 flex-1 appearance-none bg-transparent [&::-webkit-search-cancel-button]:hidden',
+          'min-w-0 flex-1 appearance-none bg-transparent',
+          filled && '[&::-webkit-search-cancel-button]:hidden',
           className,
         )}
       />

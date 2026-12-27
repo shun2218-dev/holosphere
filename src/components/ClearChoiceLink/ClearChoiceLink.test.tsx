@@ -26,6 +26,7 @@ vi.mock('next/link', () => ({
 
 const Page = ({ chosen }: { chosen: boolean }) => (
   <>
+    <button type="button">ほかの操作</button>
     <h2 id="heading" tabIndex={-1}>
       セットリスト
     </h2>
@@ -56,6 +57,34 @@ describe('<ClearChoiceLink />', () => {
     fireEvent.click(link(), { metaKey: true });
     rerender(<Page chosen={false} />);
     expect(document.body).toHaveFocus();
+  });
+
+  // The page takes its time: the reader goes on before it comes.
+  it.each([true, false])('leaves focus where it went meanwhile (link focused: %s)', (focused) => {
+    const { rerender } = render(<Page chosen />);
+    if (focused) link().focus();
+    fireEvent.click(link());
+    const other = screen.getByRole('button', { name: 'ほかの操作' });
+    other.focus();
+    rerender(<Page chosen={false} />);
+    expect(other).toHaveFocus();
+  });
+
+  it('leaves focus alone when they only left the link', () => {
+    const { rerender } = render(<Page chosen />);
+    link().focus();
+    fireEvent.click(link());
+    link().blur();
+    rerender(<Page chosen={false} />);
+    expect(document.body).toHaveFocus();
+  });
+
+  it('moves focus on from a focused link', () => {
+    const { rerender } = render(<Page chosen />);
+    link().focus();
+    fireEvent.click(link());
+    rerender(<Page chosen={false} />);
+    expect(screen.getByRole('heading')).toHaveFocus();
   });
 
   it('leaves focus alone when Back came before the page did', () => {

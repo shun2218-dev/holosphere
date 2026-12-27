@@ -742,6 +742,10 @@ export const SortOnAPhone: Story = {
     await expect(select).toBeVisible();
     const icon = canvas.getByTestId('icon-sort').getBoundingClientRect();
     const box = select.getBoundingClientRect();
+    // The text starts after the icon. Safari only keeps to the padding with `appearance: none`.
+    const style = getComputedStyle(select);
+    await expect(style.appearance).toBe('none');
+    await expect(icon.right).toBeLessThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
     await expect(
       document.elementFromPoint(icon.left + icon.width / 2, icon.top + icon.height / 2),
     ).toBe(select);
