@@ -27,10 +27,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'DROWN' },
           { title: '本当の音' },
           { title: 'For you' },
-          // Sung with 常闇トワ, not in this live's guests yet (#506).
-          { title: 'Palette' },
-          // Sung with 常闇トワ, not in this live's guests yet (#506).
-          { title: 'mumei' },
+          { title: 'Palette', performers: ['hakos-baelz', 'towa'] },
+          { title: 'mumei', performers: ['hakos-baelz', 'towa'] },
           { title: 'Diamond Spark!' },
           { title: 'SNAKE EYES' },
           { title: 'シルエット' },
@@ -103,8 +101,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'おかえり' },
           { title: '好き、泣いちゃいそうだ' },
           { title: 'ヒロイック・ヒロイン' },
-          // Sung with 響咲リオナ, not in this live's guests yet (#506).
-          { title: 'キラメキMODE！feat. 響咲リオナ' },
+          { title: 'キラメキMODE！feat. 響咲リオナ', performers: ['sora', 'isaki-riona'] },
           { title: 'ハイパーチャッチャカチャージ' },
           { title: 'エレクトリカル・サーフィン' },
           { title: '太陽系デスコ' },
@@ -118,6 +115,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/everyday-of-light/' },
       { kind: 'press', url: 'https://realsound.jp/2026/12/post-2608004.html' },
       { kind: 'press', url: 'https://panora.tokyo/archives/164330' },
+      { kind: 'press', url: 'https://skream.jp/livereport/2026/11/tokinosora.php' },
     ],
   },
   'blooming-parade': {
@@ -171,10 +169,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'Why do we stay?' },
           { title: 'Flower of hope' },
           { title: 'メドレー（哀の十界、ENJOY! JOY!! JOYFUL!!!）' },
-          // Sung with 不知火フレア, not in this live's guests yet (#506).
-          { title: '青く在れ' },
-          // Sung with 不知火フレア, not in this live's guests yet (#506).
-          { title: '薄明光線' },
+          { title: '青く在れ', performers: ['irys', 'flare'] },
+          { title: '薄明光線', performers: ['irys', 'flare'] },
           { title: 'diorama' },
           { title: 'あかつきと花' },
           { title: 'Because of You' },
@@ -229,11 +225,41 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'ビビデバ', performers: ['hoshimachi-suisei'] },
         ],
       },
+      {
+        name: { ja: '福岡（11月12日）', en: 'Fukuoka (November 12)' },
+        songs: [
+          { title: 'プリマドンナ', performers: ['hoshimachi-suisei'] },
+          { title: 'GUM&DROP', performers: ['hoshimachi-suisei'] },
+          { title: 'Je t’aime。', performers: ['hoshimachi-suisei'] },
+          { title: 'Damn Good Day', performers: ['hoshimachi-suisei'] },
+          { title: '天球、彗星は夜を跨いで', performers: ['hoshimachi-suisei'] },
+          { title: 'もうどうなってもいいや', performers: ['hoshimachi-suisei'] },
+          { title: 'Caramel Pain', performers: ['hoshimachi-suisei'] },
+          { title: 'デビュタントボール', performers: ['hoshimachi-suisei'] },
+          { title: 'ムーンライト', performers: ['hoshimachi-suisei'] },
+          { title: '放送室', performers: ['hoshimachi-suisei'] },
+          { title: '綺麗事', performers: ['hoshimachi-suisei'] },
+          { title: 'TEMPLATE', performers: ['hoshimachi-suisei'] },
+          { title: '灼熱にて純情(wii-wii-woo)', performers: ['hoshimachi-suisei'] },
+          { title: 'AWAKE', performers: ['hoshimachi-suisei'] },
+          { title: '先駆者', performers: ['hoshimachi-suisei'] },
+          { title: 'Orbital Period', performers: ['hoshimachi-suisei'] },
+          { title: 'GHOST', performers: ['hoshimachi-suisei'] },
+          { title: 'ソワレ', performers: ['hoshimachi-suisei'] },
+          { title: 'ビビデバ', performers: ['hoshimachi-suisei'] },
+        ],
+        encore: [
+          { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
+          { title: 'だって僕は', performers: ['hoshimachi-suisei'] },
+        ],
+      },
     ],
     sources: [
       { kind: 'official', url: 'https://hoshimachi-suisei-fc.jp/Once_Upon_a_Stellar/' },
       { kind: 'press', url: 'https://natalie.mu/music/news/665040' },
       { kind: 'press', url: 'https://realsound.jp/2026/11/post-2581621.html' },
+      { kind: 'press', url: 'https://www.thefirsttimes.jp/report/0000917914/' },
+      { kind: 'press', url: 'https://www.pashplus.jp/report/502950/' },
     ],
   },
   'nene-1st-live': {
@@ -246,7 +272,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'カラカラ！' },
           { title: 'last note' },
           {
-            title: 'hololiveメドレー①（キラメキライダー☆、Capture the Moment、Our Bright Parade）',
+            title: 'メドレー（キラメキライダー☆、Capture the Moment、Our Bright Parade）',
           },
           { title: 'ファンサ' },
           { title: 'hololiveメドレー②（Color Rise Harmony、Ridin’ on Dreams）' },
@@ -254,12 +280,12 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'みちしるべ' },
           { title: 'コングラッCHU☆マーチ' },
           { title: 'Ring-A-Linger' },
-          // Sung with 雪花ラミィ, 獅白ぼたん, 尾丸ポルカ, not in this live's guests yet (#506).
-          { title: 'Hyper Jumpin’' },
-          // Sung with 雪花ラミィ, 獅白ぼたん, 尾丸ポルカ, not in this live's guests yet (#506).
-          { title: 'BLUE CLAPPER' },
-          // Sung with 雪花ラミィ, 獅白ぼたん, 尾丸ポルカ, not in this live's guests yet (#506).
-          { title: 'ごきげんドリンクバーfeat. 雪花ラミィ,獅白ぼたん,尾丸ポルカ' },
+          { title: 'Hyper Jumpin’', performers: ['momosuzu-nene', 'lamy', 'botan', 'omaru-polka'] },
+          { title: 'BLUE CLAPPER', performers: ['momosuzu-nene', 'lamy', 'botan', 'omaru-polka'] },
+          {
+            title: 'ごきげんドリンクバーfeat. 雪花ラミィ,獅白ぼたん,尾丸ポルカ',
+            performers: ['momosuzu-nene', 'lamy', 'botan', 'omaru-polka'],
+          },
           { title: 'Breaking Down' },
           { title: 'モモノネ' },
           { title: 'LOVE受信、ヒクツ発信' },
@@ -338,7 +364,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
         encore: [
           { title: 'キラメキライダー☆ (English ver.)', performers: 'all' },
-          { title: 'Whatever whatever whatever', performers: 'all' },
+          // The report has its English name; this is the one Neru posted it under.
+          { title: 'い〜やい〜やい〜や', performers: 'all' },
           { title: 'Breaking Dimensions', performers: 'all' },
           { title: 'Our Bright Parade', performers: 'all' },
         ],
@@ -352,8 +379,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'Stellar Stellar', performers: ['ninomae-inanis'] },
           { title: 'EGO', performers: ['takanashi-kiara'] },
           { title: 'メドレー（Heart Challenger、Love Rush）', performers: ['takanashi-kiara'] },
-          { title: 'Breaking Dimensions', performers: 'all' },
         ],
+        encore: [{ title: 'Breaking Dimensions', performers: 'all' }],
       },
     ],
     sources: [
@@ -1155,7 +1182,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: '泡沫メイビー', performers: 'all' },
           { title: '2co1', performers: ['juufuutei-raden', 'todoroki-hajime'] },
           { title: 'SUPER DUPER', performers: ['ichijou-ririka', 'juufuutei-raden'] },
-          { title: 'アワータイムイエロー', performers: 'all' },
+          { title: 'アワータイムイエロー' },
           { title: 'Happiness phenomenon', performers: ['ichijou-ririka'] },
           { title: 'ミッドサマーシトラス Snapshot ver.', performers: 'all' },
           { title: '落噺', performers: ['juufuutei-raden'] },
@@ -1195,10 +1222,11 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'ω猫' },
           { title: 'エンドロールは終わらない' },
           { title: 'いのち(2024 ver.)' },
-          // Sung with 星街すいせい, not in this live's guests yet (#506).
-          { title: 'The Last Frontier – 5th fes. Live ver. -' },
-          // Sung with 星街すいせい, not in this live's guests yet (#506).
-          { title: 'Going My Way' },
+          {
+            title: 'The Last Frontier – 5th fes. Live ver. -',
+            performers: ['azki', 'hoshimachi-suisei'],
+          },
+          { title: 'Going My Way', performers: ['azki', 'hoshimachi-suisei'] },
           { title: '白明' },
           { title: '雨のち晴れ晴れ' },
         ],
@@ -1250,19 +1278,17 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'たんぽぽ' },
           { title: 'カメリア' },
           { title: '至上主義アドトラック' },
-          // Sung with 白上フブキ, not in this live's guests yet (#506).
-          { title: 'わくわくエブリデイ' },
-          // Sung with 白上フブキ, not in this live's guests yet (#506).
-          { title: 'KONKON Beats' },
+          { title: 'わくわくエブリデイ', performers: ['mio', 'fubuki'] },
+          { title: 'KONKON Beats', performers: ['mio', 'fubuki'] },
           { title: '小心旅行' },
           { title: '夏宿り' },
           { title: 'little pack' },
-          // Sung with さくらみこ, 大空スバル, not in this live's guests yet (#506).
-          { title: 'ハッピー☆フィーバー！ホロライブ' },
-          // Sung with さくらみこ, 大空スバル, not in this live's guests yet (#506).
-          { title: '光になれ！' },
-          // Sung with 白上フブキ, さくらみこ, 大空スバル, not in this live's guests yet (#506).
-          { title: 'ドッタバッタ珍道中！' },
+          {
+            title: 'ハッピー☆フィーバー！ホロライブ',
+            performers: ['mio', 'miko', 'oozora-subaru'],
+          },
+          { title: '光になれ！', performers: ['mio', 'miko', 'oozora-subaru'] },
+          { title: 'ドッタバッタ珍道中！', performers: ['mio', 'fubuki', 'miko', 'oozora-subaru'] },
           { title: 'けものへんの女' },
           { title: '夜光通信' },
           { title: 'Sirius' },
@@ -1300,20 +1326,22 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
               'raora-panthera',
             ],
           },
-          // Sung with 大空スバル, not in this live's guests yet (#506).
-          { title: 'HOT DUCK！' },
+          {
+            title: 'HOT DUCK！',
+            performers: ['koseki-bijou', 'fuwawa-abyssgard', 'mococo-abyssgard', 'oozora-subaru'],
+          },
           { title: 'R×R×R', performers: ['mori-calliope', 'hakos-baelz'] },
-          // Sung with 常闇トワ, not in this live's guests yet (#506).
-          { title: 'Gravity' },
+          { title: 'Gravity', performers: ['irys', 'ouro-kronii', 'towa'] },
           { title: 'Wind-Up', performers: ['cecilia-immergreen'] },
           { title: 'Gacha×Gacha ADVENTURE!', performers: ['raora-panthera'] },
           { title: 'In My Feelings', performers: ['nerissa-ravencroft'] },
-          // Sung with アユンダ・リス, not in this live's guests yet (#506).
-          { title: 'ALiCE&u' },
+          {
+            title: 'ALiCE&u',
+            performers: ['nerissa-ravencroft', 'elizabeth-rose-bloodflame', 'ayunda-risu'],
+          },
           { title: 'DIAMOND GIRLFRIEND feat. MOTSU', performers: ['irys'] },
           { title: 'Howling', performers: ['fuwawa-abyssgard', 'mococo-abyssgard'] },
-          // Sung with クレイジー・オリー, not in this live's guests yet (#506).
-          { title: 'Countach' },
+          { title: 'Countach', performers: ['hakos-baelz', 'gigi-murin', 'kureiji-ollie'] },
           {
             title: 'MONSTER',
             performers: ['ninomae-inanis', 'ouro-kronii', 'shiori-novella', 'gigi-murin'],
@@ -1345,8 +1373,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'CHIMERA', performers: ['takanashi-kiara', 'irys'] },
           { title: 'Lifetime Showtime', performers: ['fuwawa-abyssgard', 'mococo-abyssgard'] },
           { title: 'AKUMA', performers: ['shiori-novella'] },
-          // Sung with アユンダ・リス, not in this live's guests yet (#506).
-          { title: 'Suspect' },
+          { title: 'Suspect', performers: ['takanashi-kiara', 'shiori-novella', 'ayunda-risu'] },
           { title: 'La Roja（Arrange ver.）', performers: ['hakos-baelz'] },
           { title: 'DO U', performers: ['ouro-kronii'] },
           {
@@ -1359,10 +1386,14 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             ],
           },
           { title: 'フィーリングラデーション', performers: ['irys', 'ouro-kronii', 'hakos-baelz'] },
-          // Sung with 大空スバル, not in this live's guests yet (#506).
-          { title: 'ネコカブリーナ' },
-          // Sung with クレイジー・オリー, not in this live's guests yet (#506).
-          { title: 'High Tide' },
+          {
+            title: 'ネコカブリーナ',
+            performers: ['ninomae-inanis', 'shiori-novella', 'raora-panthera', 'oozora-subaru'],
+          },
+          {
+            title: 'High Tide',
+            performers: ['ouro-kronii', 'elizabeth-rose-bloodflame', 'kureiji-ollie'],
+          },
           { title: 'III', performers: ['nerissa-ravencroft', 'gigi-murin'] },
           {
             title: 'メドレー（end of a life、Seeing Stars feat. Lotus Juice、Dead On Arrival）',
@@ -1372,8 +1403,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。',
             performers: ['koseki-bijou', 'cecilia-immergreen', 'raora-panthera'],
           },
-          // Sung with 常闇トワ, not in this live's guests yet (#506).
-          { title: 'Queen of the Night' },
+          { title: 'Queen of the Night', performers: ['mori-calliope', 'towa'] },
           { title: 'Odyssey', performers: 'all' },
         ],
         encore: [
@@ -1407,10 +1437,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'DA・LI・LA' },
           { title: 'きゅーぴっど。' },
           { title: 'セルフサービス' },
-          // Sung with AZKi, not in this live's guests yet (#506).
-          { title: '至上主義アドトラック' },
-          // Sung with AZKi, not in this live's guests yet (#506).
-          { title: '三つ葉の結びめ' },
+          { title: '至上主義アドトラック', performers: ['kanata', 'azki'] },
+          { title: '三つ葉の結びめ', performers: ['kanata', 'azki'] },
           { title: 'Last-resort' },
           { title: 'アイドル' },
           { title: '片羽' },
@@ -1468,17 +1496,44 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
       {
         name: { ja: '台北', en: 'Taipei' },
         songs: [
-          { title: 'SUPERNOVA', performers: ['fubuki'] },
+          { title: 'Capture the Moment', performers: 'all' },
+          { title: 'ねねねねねねねね！大爆走', performers: ['momosuzu-nene'] },
+          { title: 'JOLLIE JOLLIE', performers: ['kureiji-ollie'] },
+          { title: 'アイドル', performers: ['irys', 'momosuzu-nene'] },
+          { title: 'DIAMOND GIRLFRIEND', performers: ['irys'] },
+          { title: 'Go-Getters', performers: ['mori-calliope'] },
+          { title: 'Say My Name', performers: ['nerissa-ravencroft'] },
+          {
+            title: '狂乱 Hey Kids!!',
+            performers: ['mori-calliope', 'nerissa-ravencroft', 'kureiji-ollie'],
+          },
           {
             title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。',
             performers: ['marine'],
           },
-          { title: 'Shiny Smily Story' },
+          { title: 'SUPERNOVA', performers: ['fubuki'] },
+          { title: '星座になれたら', performers: ['fubuki', 'marine', 'irys', 'momosuzu-nene'] },
+          { title: 'Fire N Ice', performers: ['nerissa-ravencroft', 'kureiji-ollie'] },
+          { title: '至上主義アドトラック', performers: ['mori-calliope', 'irys', 'momosuzu-nene'] },
+          { title: 'LIVE IT LOUD!', performers: 'all' },
+        ],
+        encore: [
+          { title: 'Color Rise Harmony' },
+          { title: 'CapSule', performers: ['mori-calliope', 'irys'] },
+          {
+            title: 'Suspect',
+            performers: ['momosuzu-nene', 'nerissa-ravencroft', 'kureiji-ollie'],
+          },
+          { title: 'Shiny Smily Story', performers: 'all' },
         ],
       },
     ],
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivestage25/' },
+      {
+        kind: 'press',
+        url: 'https://www.4gamers.com.tw/news/detail/77307/hololive-stage-world-tour-25-taipei',
+      },
     ],
   },
   personyarespect: {
@@ -1494,10 +1549,11 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'flos' },
           { title: '琥珀糖' },
           { title: 'Lazyroop' },
-          // Sung with 白上フブキ, 大神ミオ, 戌神ころね, not in this live's guests yet (#506).
-          { title: 'We are GAMERS !!!!' },
-          // Sung with 白上フブキ, 大神ミオ, 戌神ころね, not in this live's guests yet (#506).
-          { title: 'もぐもぐYUMMY！' },
+          {
+            title: 'We are GAMERS !!!!',
+            performers: ['nekomata-okayu', 'fubuki', 'mio', 'korone'],
+          },
+          { title: 'もぐもぐYUMMY！', performers: ['nekomata-okayu', 'fubuki', 'mio', 'korone'] },
           { title: 'ガザニア' },
           { title: '毒杯スワロウ' },
           { title: '青い傷' },
@@ -1564,10 +1620,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'キミノスキピ' },
           { title: 'ブリにゃんモードはピピピのピ♡' },
           { title: 'KINGWORLD' },
-          // Sung with 星街すいせい, さくらみこ, not in this live's guests yet (#506).
-          { title: 'スターライトパレード' },
-          // Sung with 星街すいせい, さくらみこ, not in this live's guests yet (#506).
-          { title: 'クラクラ' },
+          { title: 'スターライトパレード', performers: ['fubuki', 'hoshimachi-suisei', 'miko'] },
+          { title: 'クラクラ', performers: ['fubuki', 'hoshimachi-suisei', 'miko'] },
           { title: 'ワンダーフューチャー！' },
           { title: 'HAPPY BANG!' },
           { title: '僕らの星座' },
@@ -1658,20 +1712,14 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'Ahoy!! 我ら宝鐘海賊団☆' },
           { title: '美少女無罪♡パイレーツ' },
           { title: 'センチメンタル・ジャーニー' },
-          // Sung with 天音かなた, not in this live's guests yet (#506).
-          { title: 'UFO' },
-          // Sung with 天音かなた, not in this live's guests yet (#506).
-          { title: '渚のシンドバッド' },
+          { title: 'UFO', performers: ['marine', 'kanata'] },
+          { title: '渚のシンドバッド', performers: ['marine', 'kanata'] },
           { title: 'DESIRE -情熱-' },
           { title: '初恋' },
-          // Sung with 白上フブキ, 大神ミオ, not in this live's guests yet (#506).
-          { title: 'なんてったってアイドル' },
-          // Sung with 戌神ころね, 白銀ノエル, 雪花ラミィ, not in this live's guests yet (#506).
-          { title: '恋人がサンタクロース' },
-          // Sung with 戌神ころね, 白銀ノエル, 雪花ラミィ, not in this live's guests yet (#506).
-          { title: '学園天国' },
-          // Sung with 戌神ころね, 白銀ノエル, 雪花ラミィ, not in this live's guests yet (#506).
-          { title: 'め組のひと' },
+          { title: 'なんてったってアイドル', performers: ['marine', 'fubuki', 'mio'] },
+          { title: '恋人がサンタクロース', performers: ['marine', 'korone', 'noel', 'lamy'] },
+          { title: '学園天国', performers: ['marine', 'korone', 'noel', 'lamy'] },
+          { title: 'め組のひと', performers: ['marine', 'korone', 'noel', 'lamy'] },
           {
             title: '浪漫飛行',
             performers: ['marine', { name: { ja: '石井竜也', en: 'Tatsuya Ishii' } }],
@@ -1692,25 +1740,17 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。' },
           { title: '幽霊船戦' },
           { title: 'スキスキDieスキ超Ayeシテル' },
-          // Sung with 不知火フレア, not in this live's guests yet (#506).
-          { title: '大還元祭！夢のフレアチャンネル！' },
-          // Sung with 白銀ノエル, not in this live's guests yet (#506).
-          { title: 'イタズラーニャ！' },
-          // Sung with 兎田ぺこら, not in this live's guests yet (#506).
-          { title: 'ブライダルドリーム' },
+          { title: '大還元祭！夢のフレアチャンネル！', performers: ['marine', 'flare'] },
+          { title: 'イタズラーニャ！', performers: ['marine', 'noel'] },
+          { title: 'ブライダルドリーム', performers: ['marine', 'pekora'] },
           // パイパイ仮面でどうかしらん？ was also sung before it for a TV recording. The lists leave it out.
           { title: 'A Horny Money World ～伝説の夜～' },
-          // Sung with こぼ・かなえる, not in this live's guests yet (#506).
-          { title: 'III' },
+          { title: 'III', performers: ['marine', 'kobo-kanaeru'] },
           { title: 'Unison' },
-          // Sung with 白上フブキ, not in this live's guests yet (#506).
-          { title: 'ピパポ☆ピピプ' },
-          // Sung with 白上フブキ, not in this live's guests yet (#506).
-          { title: 'Happiness World' },
-          // Sung with 兎田ぺこら, 不知火フレア, 白銀ノエル, not in this live's guests yet (#506).
-          { title: 'REALITY FANTASY' },
-          // Sung with 兎田ぺこら, 不知火フレア, 白銀ノエル, not in this live's guests yet (#506).
-          { title: 'Our Bright Parade' },
+          { title: 'ピパポ☆ピピプ', performers: ['marine', 'fubuki'] },
+          { title: 'Happiness World', performers: ['marine', 'fubuki'] },
+          { title: 'REALITY FANTASY', performers: ['marine', 'pekora', 'flare', 'noel'] },
+          { title: 'Our Bright Parade', performers: ['marine', 'pekora', 'flare', 'noel'] },
           { title: 'パイパイ仮面でどうかしらん？' },
           { title: '美少女無罪♡パイレーツ' },
         ],
@@ -1724,7 +1764,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     ],
   },
   'spectra-of-nova': {
-    status: 'partial',
+    status: 'full',
     shows: [
       {
         name: { ja: '埼玉', en: 'Saitama' },
@@ -1732,12 +1772,24 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: '駆けろ', performers: ['hoshimachi-suisei'] },
           { title: '灼熱にて純情(wii-wii-woo)', performers: ['hoshimachi-suisei'] },
           { title: 'AWAKE', performers: ['hoshimachi-suisei'] },
-          { title: 'Je t’aime。', performers: ['hoshimachi-suisei'] },
-          { title: 'Starry Jet', performers: ['hoshimachi-suisei'] },
-          // Sung with ときのそら, アキ・ローゼンタール, 夏色まつり, 大空スバル, 常闇トワ, 桃鈴ねね, 博衣こより, 風真いろは, not in this live's guests yet (#506).
-          { title: 'GET THE CROWN' },
+          { title: 'メドレー（Je t’aime。、Starry Jet）', performers: ['hoshimachi-suisei'] },
+          // Hoshimatic Project's stage: the reports name these eight, and not Suisei.
+          {
+            title: 'GET THE CROWN',
+            performers: [
+              'sora',
+              'aki-rosenthal',
+              'natsuiro-matsuri',
+              'oozora-subaru',
+              'towa',
+              'momosuzu-nene',
+              'hakui-koyori',
+              'kazama-iroha',
+            ],
+          },
           { title: 'みちづれ', performers: ['hoshimachi-suisei'] },
           { title: 'TEMPLATE', performers: ['hoshimachi-suisei'] },
+          // The Blu-ray has this one after the next; the two reports have it here.
           { title: 'ネバーフィクション', performers: ['hoshimachi-suisei'] },
           { title: 'なんもない feat. 星街すいせい, sakuma.', performers: ['hoshimachi-suisei'] },
           { title: 'ビビデバ', performers: ['hoshimachi-suisei'] },
@@ -1752,10 +1804,86 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
         ],
       },
+      {
+        name: { ja: '大阪', en: 'Osaka' },
+        songs: [
+          { title: '駆けろ', performers: ['hoshimachi-suisei'] },
+          { title: '先駆者', performers: ['hoshimachi-suisei'] },
+          { title: 'AWAKE', performers: ['hoshimachi-suisei'] },
+          { title: 'メドレー（自分勝手Dazzling、Starry Jet）', performers: ['hoshimachi-suisei'] },
+          {
+            title: 'DEADPOOL feat. 花譜',
+            performers: ['hoshimachi-suisei', { name: { ja: '花譜', en: 'KAF' } }],
+          },
+          {
+            title: '一世風靡',
+            performers: ['hoshimachi-suisei', { name: { ja: '花譜', en: 'KAF' } }],
+          },
+          { title: '灼熱にて純情(wii-wii-woo)', performers: ['hoshimachi-suisei'] },
+          { title: 'TRUE GIRL SHOW', performers: ['hoshimachi-suisei'] },
+          { title: 'なんもない feat. 星街すいせい, sakuma.', performers: ['hoshimachi-suisei'] },
+          {
+            title: 'フォニイ',
+            performers: ['hoshimachi-suisei', { name: { ja: 'ツミキ', en: 'Tsumiki' } }],
+          },
+          {
+            title: 'ビビデバ',
+            performers: ['hoshimachi-suisei', { name: { ja: 'ツミキ', en: 'Tsumiki' } }],
+          },
+          { title: 'Andromeda', performers: ['hoshimachi-suisei'] },
+          { title: '放送室', performers: ['hoshimachi-suisei'] },
+          { title: 'ザイオン', performers: ['hoshimachi-suisei'] },
+          { title: 'GHOST', performers: ['hoshimachi-suisei'] },
+          { title: 'ソワレ', performers: ['hoshimachi-suisei'] },
+        ],
+        encore: [
+          { title: '天球、彗星は夜を跨いで', performers: ['hoshimachi-suisei'] },
+          { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
+        ],
+      },
+      {
+        name: { ja: '福岡', en: 'Fukuoka' },
+        songs: [
+          { title: '駆けろ', performers: ['hoshimachi-suisei'] },
+          { title: 'バイバイレイニー', performers: ['hoshimachi-suisei'] },
+          { title: 'AWAKE', performers: ['hoshimachi-suisei'] },
+          { title: 'メドレー（NEXT COLOR PLANET、Starry Jet）', performers: ['hoshimachi-suisei'] },
+          {
+            title: 'Run or Run',
+            performers: ['hoshimachi-suisei', 'flare', 'omaru-polka', 'miko', 'noel'],
+          },
+          {
+            title: 'しらないファンタスティックワールド',
+            performers: ['hoshimachi-suisei', 'flare', 'omaru-polka', 'miko', 'noel'],
+          },
+          { title: '灼熱にて純情(wii-wii-woo)', performers: ['hoshimachi-suisei'] },
+          { title: '7days', performers: ['hoshimachi-suisei'] },
+          { title: 'ネバーフィクション', performers: ['hoshimachi-suisei'] },
+          { title: 'なんもない feat. 星街すいせい, sakuma.', performers: ['hoshimachi-suisei'] },
+          { title: 'ビビデバ', performers: ['hoshimachi-suisei'] },
+          { title: 'Andromeda', performers: ['hoshimachi-suisei'] },
+          { title: '放送室', performers: ['hoshimachi-suisei'] },
+          { title: '綺麗事', performers: ['hoshimachi-suisei'] },
+          { title: 'GHOST', performers: ['hoshimachi-suisei'] },
+          { title: 'ソワレ', performers: ['hoshimachi-suisei'] },
+        ],
+        encore: [
+          { title: '天球、彗星は夜を跨いで', performers: ['hoshimachi-suisei'] },
+          { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
+        ],
+      },
     ],
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/spectra-of-nova/' },
+      { kind: 'official', url: 'https://spectraofnova.hololivepro.com/news/03/' },
       { kind: 'official', url: 'https://spectraofnova.hololivepro.com/news/07/' },
+      { kind: 'press', url: 'https://dengekionline.com/article/202410/20541' },
+      {
+        kind: 'official',
+        url: 'https://shop.hololivepro.com/products/hoshimachisuisei_livetour2024andnipponbudokanlive_bluray',
+      },
+      { kind: 'press', url: 'https://www.pashplus.jp/report/378858/' },
+      { kind: 'press', url: 'https://www.pashplus.jp/report/382898/' },
     ],
   },
   'flower-fantasista': {
@@ -1774,10 +1902,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'イケ贄' },
           { title: 'ライクとヘイト' },
           { title: 'あーゆーれでぃ' },
-          // Sung with 星街すいせい, not in this live's guests yet (#506).
-          { title: 'シュガーラッシュ' },
-          // Sung with 星街すいせい, not in this live's guests yet (#506).
-          { title: 'Stellar Stellar' },
+          { title: 'シュガーラッシュ', performers: ['miko', 'hoshimachi-suisei'] },
+          { title: 'Stellar Stellar', performers: ['miko', 'hoshimachi-suisei'] },
           { title: 'Re:flection' },
           { title: 'SUNAO' },
           { title: 'flower rhapsody' },
@@ -1814,8 +1940,10 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'It’s Not a Phase', performers: ['nanashi-mumei', 'ceres-fauna'] },
           { title: 'world.execute(me);', performers: ['shiori-novella'] },
           { title: 'ボッカデラベリタ', performers: ['ouro-kronii'] },
-          // Sung with ムーナ・ホシノヴァ, 星街すいせい, not in this live's guests yet (#506).
-          { title: 'ビビデバ' },
+          {
+            title: 'ビビデバ',
+            performers: ['ninomae-inanis', 'gawr-gura', 'moona-hoshinova', 'hoshimachi-suisei'],
+          },
           {
             title: 'Beyond the way',
             performers: ['takanashi-kiara', 'nanashi-mumei', 'nerissa-ravencroft'],
@@ -1830,8 +1958,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'ふしぎ・プルプル・プルリン・リン！',
             performers: ['watson-amelia', 'koseki-bijou', 'fuwawa-abyssgard', 'mococo-abyssgard'],
           },
-          // Sung with こぼ・かなえる, 戌神ころね, not in this live's guests yet (#506).
-          { title: 'HELP!!' },
+          { title: 'HELP!!', performers: ['ouro-kronii', 'kobo-kanaeru', 'korone'] },
           { title: 'ワールドイズマイン', performers: ['gawr-gura'] },
           {
             title: 'BLUE CLAPPER',
@@ -1858,8 +1985,10 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'もぐもぐYUMMY！', performers: ['watson-amelia'] },
           { title: '恋は戦争', performers: ['koseki-bijou'] },
           { title: 'Synchrogazer', performers: ['ninomae-inanis'] },
-          // Sung with こぼ・かなえる, 戌神ころね, not in this live's guests yet (#506).
-          { title: 'Doggy god’s street' },
+          {
+            title: 'Doggy god’s street',
+            performers: ['fuwawa-abyssgard', 'mococo-abyssgard', 'kobo-kanaeru', 'korone'],
+          },
           { title: 'Fire N Ice', performers: ['mori-calliope', 'takanashi-kiara'] },
           { title: 'FACT', performers: ['ninomae-inanis', 'ouro-kronii', 'shiori-novella'] },
           { title: 'A New Start', performers: ['nanashi-mumei'] },
@@ -1869,8 +1998,10 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'Lonely in Gorgeous',
             performers: ['ceres-fauna', 'shiori-novella', 'nerissa-ravencroft'],
           },
-          // Sung with ムーナ・ホシノヴァ, 星街すいせい, not in this live's guests yet (#506).
-          { title: 'High Tide' },
+          {
+            title: 'High Tide',
+            performers: ['irys', 'hakos-baelz', 'moona-hoshinova', 'hoshimachi-suisei'],
+          },
           { title: 'Go-Getters', performers: ['mori-calliope'] },
           { title: 'アイドル', performers: ['gawr-gura', 'watson-amelia'] },
           { title: 'Breaking Dimensions', performers: 'all' },
@@ -1887,19 +2018,87 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     shows: [
       {
         name: { ja: 'ジャカルタ', en: 'Jakarta' },
-        songs: [{ title: 'Pretender' }, { title: 'Shiny Smily Story (Soar Ver.)' }],
+        songs: [
+          { title: 'Our Bright Parade', performers: 'all' },
+          { title: 'Now on step', performers: ['watame'] },
+          { title: 'ω猫', performers: ['azki'] },
+          { title: 'COLOUR', performers: ['watame', 'hakos-baelz'] },
+          { title: 'R×R×R', performers: ['hakos-baelz'] },
+          { title: 'CHIMERA', performers: ['takanashi-kiara'] },
+          { title: 'VIOLET', performers: ['ninomae-inanis'] },
+          { title: 'ファンサ', performers: ['watame', 'azki'] },
+          { title: 'Taut Hati', performers: ['moona-hoshinova'] },
+          { title: 'Sebatas Video Call', performers: ['kobo-kanaeru'] },
+          { title: '一日ヒーロー', performers: ['takanashi-kiara', 'kobo-kanaeru'] },
+          {
+            title: '残酷な天使のテーゼ',
+            performers: ['ninomae-inanis', 'hakos-baelz', 'takanashi-kiara'],
+          },
+          { title: 'Pretender', performers: ['kobo-kanaeru', 'moona-hoshinova'] },
+          { title: 'Story Time', performers: ['ninomae-inanis', 'azki', 'moona-hoshinova'] },
+          { title: 'Shiny Smily Story (Soar Ver.)', performers: 'all' },
+        ],
+      },
+      {
+        name: { ja: 'シンガポール', en: 'Singapore' },
+        songs: [{ title: 'Connect', performers: ['azki', 'watame'] }],
+      },
+      {
+        name: { ja: 'アトランタ', en: 'Atlanta' },
+        songs: [
+          { title: 'Magia', performers: ['ninomae-inanis', 'takanashi-kiara', 'hakos-baelz'] },
+        ],
+      },
+      {
+        name: { ja: 'クアラルンプール', en: 'Kuala Lumpur' },
+        songs: [
+          {
+            title: 'Snow halation',
+            performers: ['moona-hoshinova', 'kobo-kanaeru', 'takanashi-kiara', 'hakos-baelz'],
+          },
+        ],
       },
       {
         name: { ja: '台北', en: 'Taipei' },
         songs: [
+          { title: '青春アーカイブ', performers: 'all' },
+          { title: 'HELP!!', performers: ['kobo-kanaeru'] },
+          { title: 'Who’s Toxic? It’s You!', performers: ['moona-hoshinova'] },
+          { title: 'ω猫', performers: ['azki'] },
+          { title: 'Play Dice!', performers: ['hakos-baelz'] },
+          { title: 'What an amazing swing', performers: ['watame'] },
+          {
+            title: 'DO U',
+            performers: ['hakos-baelz', 'takanashi-kiara', 'kobo-kanaeru', 'moona-hoshinova'],
+          },
+          { title: 'Sleep Talking', performers: ['takanashi-kiara'] },
+          { title: 'Meconopsis', performers: ['ninomae-inanis'] },
+          { title: 'STARDUST SONG', performers: ['azki', 'ninomae-inanis', 'watame'] },
+          { title: '一日ヒーロー', performers: ['kobo-kanaeru', 'takanashi-kiara'] },
+          { title: 'COLOUR', performers: ['watame', 'hakos-baelz'] },
+          { title: 'Story Time', performers: ['azki', 'ninomae-inanis', 'moona-hoshinova'] },
+          { title: 'Our Bright Parade', performers: 'all' },
+        ],
+        encore: [
+          { title: 'BLUE CLAPPER', performers: ['watame', 'takanashi-kiara', 'ninomae-inanis'] },
+          { title: 'ビビデバ', performers: ['azki', 'moona-hoshinova'] },
           { title: '愛你', performers: ['kobo-kanaeru', 'hakos-baelz'] },
-          { title: 'Shiny Smily Story (Soar Ver.)' },
+          { title: 'Shiny Smily Story (Soar Ver.)', performers: 'all' },
         ],
       },
     ],
     sources: [
       { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivestage24/' },
+      { kind: 'official', url: 'https://hololive.hololivepro.com/en/events/hololivestage24/' },
       { kind: 'official', url: 'https://hololive.hololivepro.com/en/news/20250217-01-128/' },
+      {
+        kind: 'press',
+        url: 'https://www.kaorinusantara.or.id/english/23201/hololive-stage-world-tour-24-soar-jakarta-event-report-tight-security-and-full-of-surprises',
+      },
+      {
+        kind: 'press',
+        url: 'https://www.4gamers.com.tw/news/detail/69676/hololive-stage-3dlive-in-taiwan-soar-world-tour-last-stop-taipei-record',
+      },
     ],
   },
   'kowairo-entropy': {
@@ -1983,7 +2182,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'ぎゅーどんかーにばる！', performers: ['noel'] },
           {
             title:
-              '宝鐘マリン・天音かなたメドレー（特者生存ワンダラダー!!、Ahoy!! 我ら宝鐘海賊団☆）',
+              '宝鐘マリン・天音かなたマッシュアップ（特者生存ワンダラダー!!、Ahoy!! 我ら宝鐘海賊団☆）',
             performers: ['marine', 'kanata'],
           },
           { title: 'ユーフォリア', performers: ['yuzuki-choco'] },
@@ -2067,8 +2266,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'カタオモイ', performers: ['pekora'] },
           { title: '鬼KYOKAN', performers: ['himemori-luna', 'takane-lui'] },
           { title: 'Sing My Pleasure', performers: ['irys'] },
-          // Sung with 赤井はあと, not in this live's guests yet (#506).
-          { title: 'アイドル' },
+          { title: 'アイドル', performers: ['akai-haato'] },
           { title: '光るなら', performers: ['kaela-kovalskia'] },
           { title: 'Q', performers: ['watame', 'mori-calliope'] },
           { title: 'Overkill', performers: ['mori-calliope'] },
@@ -2252,25 +2450,25 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
       {
         name: null,
         songs: [
-          { title: 'Never Ending Midnights', performers: 'all' },
-          { title: 'SOS', performers: 'all' },
-          { title: 'Midnight Mission', performers: 'all' },
-          { title: 'Igniter', performers: 'all' },
-          { title: 'Rat A Tat', performers: 'all' },
-          { title: '夜を待つよ', performers: 'all' },
-          { title: 'Blackhole Dancehall', performers: 'all' },
-          { title: 'Tuning (Interlude)', performers: 'all' },
-          { title: '流星群', performers: 'all' },
-          { title: 'Starpeggio', performers: 'all' },
-          { title: 'ソリロキー', performers: 'all' },
-          { title: 'Light The Light', performers: 'all' },
-          { title: 'Moonlightspeed', performers: 'all' },
-          { title: 'Allegro', performers: 'all' },
+          { title: 'Never Ending Midnights', performers: ['hoshimachi-suisei'] },
+          { title: 'SOS', performers: ['hoshimachi-suisei'] },
+          { title: 'Midnight Mission', performers: ['hoshimachi-suisei'] },
+          { title: 'Igniter', performers: ['hoshimachi-suisei'] },
+          { title: 'Rat A Tat', performers: ['hoshimachi-suisei'] },
+          { title: '夜を待つよ', performers: ['hoshimachi-suisei'] },
+          { title: 'Blackhole Dancehall', performers: ['hoshimachi-suisei'] },
+          { title: 'Tuning (Interlude)' },
+          { title: '流星群', performers: ['hoshimachi-suisei'] },
+          { title: 'Starpeggio', performers: ['hoshimachi-suisei'] },
+          { title: 'ソリロキー', performers: ['hoshimachi-suisei'] },
+          { title: 'Light The Light', performers: ['hoshimachi-suisei'] },
+          { title: 'Moonlightspeed', performers: ['hoshimachi-suisei'] },
+          { title: 'Allegro', performers: ['hoshimachi-suisei'] },
         ],
         encore: [
-          { title: '3時12分', performers: 'all' },
-          { title: 'Stellar Stellar', performers: 'all' },
-          { title: 'Highway', performers: 'all' },
+          { title: '3時12分', performers: ['hoshimachi-suisei'] },
+          { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
+          { title: 'Highway', performers: ['hoshimachi-suisei'] },
         ],
       },
     ],
@@ -2288,10 +2486,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'Beautiful Circle' },
           { title: 'Happy day to you!' },
           { title: 'ジンギス団ラップ' },
-          // Sung with 森カリオペ, not in this live's guests yet (#506).
-          { title: 'Reaper vs. Sheep -Ouen ver.-' },
-          // Sung with 森カリオペ, not in this live's guests yet (#506).
-          { title: 'mayday,mayday feat. Mori Calliope' },
+          { title: 'Reaper vs. Sheep -Ouen ver.-', performers: ['watame', 'mori-calliope'] },
+          { title: 'mayday,mayday feat. Mori Calliope', performers: ['watame', 'mori-calliope'] },
           { title: 'What an amazing swing' },
           { title: 'WataMeister' },
           { title: 'sweet night, sweet time…' },
@@ -2314,22 +2510,22 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
       {
         name: { ja: '昼公演', en: 'Matinee' },
         songs: [
-          { title: 'せーので！', performers: 'all' },
-          { title: 'Scale the walls', performers: 'all' },
-          { title: 'ふたりDestiny', performers: 'all' },
-          { title: 'MAG-NET', performers: 'all' },
-          { title: 'いけないんだ', performers: 'all' },
-          { title: '君と僕はアルビレオ 惹かれ合う彗星テイル', performers: 'all' },
-          { title: '刹那ティックコード', performers: 'all' },
+          { title: 'せーので！' },
+          { title: 'Scale the walls' },
+          { title: 'ふたりDestiny' },
+          { title: 'MAG-NET' },
+          { title: 'いけないんだ' },
+          { title: '君と僕はアルビレオ 惹かれ合う彗星テイル' },
+          { title: '刹那ティックコード' },
           { title: 'ケ・セラ・ソラ！' },
           { title: 'ω猫' },
           { title: '猫ならばいける' },
           { title: 'エレクトリカル・サーフィン' },
-          { title: '恋愛コスモロジー', performers: 'all' },
-          { title: 'ハジメノイッポ', performers: 'all' },
-          { title: 'テレパシー', performers: 'all' },
+          { title: '恋愛コスモロジー' },
+          { title: 'ハジメノイッポ' },
+          { title: 'テレパシー' },
+          { title: 'キラメキライダー☆' },
         ],
-        encore: [{ title: 'キラメキライダー☆', performers: 'all' }],
       },
       {
         name: { ja: '夜公演', en: 'Evening' },
@@ -2395,6 +2591,26 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'Myth Medley',
             performers: ['mori-calliope', 'takanashi-kiara', 'ninomae-inanis'],
           },
+          { title: 'Promise Medley', performers: ['irys', 'ouro-kronii', 'hakos-baelz'] },
+          {
+            title: 'What Goes Around',
+            performers: [
+              'shiori-novella',
+              'koseki-bijou',
+              'nerissa-ravencroft',
+              'fuwawa-abyssgard',
+              'mococo-abyssgard',
+            ],
+          },
+          {
+            title: 'SUPERNOVA SUPERGIRL',
+            performers: [
+              'elizabeth-rose-bloodflame',
+              'gigi-murin',
+              'cecilia-immergreen',
+              'raora-panthera',
+            ],
+          },
           { title: 'CCGG Madness', performers: ['gigi-murin', 'cecilia-immergreen'] },
           {
             title: 'ドッタバッタ珍道中！',
@@ -2410,9 +2626,10 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             performers: ['vestia-zeta', 'shiori-novella', 'cecilia-immergreen'],
           },
           { title: 'Cloudy Sheep', performers: ['watame', 'mori-calliope', 'cecilia-immergreen'] },
+          { title: 'Bad Apple!!', performers: ['ninomae-inanis', 'ouro-kronii'] },
           { title: 'Serendipity', performers: 'all' },
-          { title: 'All for One', performers: 'all' },
         ],
+        encore: [{ title: 'All for One', performers: 'all' }],
       },
       {
         name: { ja: 'DAY2', en: 'DAY2' },
@@ -2444,6 +2661,10 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'BLUE CLAPPER',
             performers: ['kobo-kanaeru', 'nerissa-ravencroft', 'ouro-kronii'],
           },
+          {
+            title: 'MAKE IT, BREAK IT',
+            performers: ['vestia-zeta', 'fuwawa-abyssgard', 'mococo-abyssgard', 'gigi-murin'],
+          },
           { title: '天天天国地獄国', performers: ['takanashi-kiara', 'koseki-bijou'] },
           {
             title: 'What an amazing swing',
@@ -2456,9 +2677,27 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             performers: ['fuwawa-abyssgard', 'mococo-abyssgard', 'raora-panthera'],
           },
         ],
+        encore: [
+          { title: 'All for One' },
+          {
+            title: 'キラメキライダー☆ (English ver.)',
+            performers: [
+              'mori-calliope',
+              'takanashi-kiara',
+              'ninomae-inanis',
+              'irys',
+              'ouro-kronii',
+              'hakos-baelz',
+            ],
+          },
+          { title: 'Serendipity' },
+        ],
       },
     ],
-    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/serendipity/' }],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/serendipity/' },
+      { kind: 'official', url: 'https://hololive.hololivepro.com/en/events/serendipity/' },
+    ],
   },
   'the-shitest-start': {
     status: 'full',
@@ -2697,7 +2936,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         encore: [
           { title: 'Dreaming Days' },
           { title: '猫ならばいける' },
-          { title: 'Kiss me!Choose me!' },
+          { title: 'Kiss me! Choose me!' },
           { title: 'フロンティアローカス' },
           { title: 'Creating world' },
         ],
@@ -2952,7 +3191,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             ],
           },
           { title: 'さくら色ハイテンション！', performers: ['miko'] },
-          { title: 'ぺこらんだむぶれいん!', performers: ['pekora'] },
+          { title: 'ぺこらんだむぶれいん！', performers: ['pekora'] },
           { title: 'ぺこみこ大戦争！！', performers: ['miko', 'pekora'] },
           {
             title: 'でいり〜だいあり〜！',
@@ -3328,14 +3567,13 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: '最強女神†ウーサペコラ' },
           { title: 'サインはB' },
           { title: '全人類 兎化計画！' },
-          // Sung with 不知火フレア, not in this live's guests yet (#506).
-          { title: '全力ジャンピング！' },
-          // Sung with 白銀ノエル, not in this live's guests yet (#506).
-          { title: 'リリカルMonster' },
-          // Sung with 宝鐘マリン, not in this live's guests yet (#506).
-          { title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。' },
-          // Sung with 不知火フレア, 白銀ノエル, 宝鐘マリン, not in this live's guests yet (#506).
-          { title: 'Blessing' },
+          { title: '全力ジャンピング！', performers: ['pekora', 'flare'] },
+          { title: 'リリカルMonster', performers: ['pekora', 'noel'] },
+          {
+            title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。',
+            performers: ['pekora', 'marine'],
+          },
+          { title: 'Blessing', performers: ['pekora', 'flare', 'noel', 'marine'] },
           { title: 'キミと見たい景色' },
           { title: 'ハルカ' },
           { title: '神っぽいな' },
@@ -3567,6 +3805,63 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        name: { ja: 'holo*27 stage', en: 'holo*27 stage' },
+        performers: [
+          'sora',
+          'miko',
+          'hoshimachi-suisei',
+          { name: { ja: '夜空メル', en: 'Yozora Mel' } },
+          'murasaki-shion',
+          'nakiri-ayame',
+          'yuzuki-choco',
+          'mio',
+          'nekomata-okayu',
+          'pekora',
+          'flare',
+          'kanata',
+          'himemori-luna',
+          'lamy',
+          'laplus',
+          'takane-lui',
+          'hakui-koyori',
+          'sakamata-chloe',
+          'kazama-iroha',
+          'moona-hoshinova',
+          'airani-iofifteen',
+          'kureiji-ollie',
+          'mori-calliope',
+          'takanashi-kiara',
+          'gawr-gura',
+          'nanashi-mumei',
+          'hakos-baelz',
+        ],
+        songs: [
+          { title: 'モッシュレース', performers: ['miko', 'pekora'] },
+          {
+            title: 'ヴァンパイア',
+            performers: [{ name: { ja: '夜空メル', en: 'Yozora Mel' } }, 'yuzuki-choco'],
+          },
+          { title: 'シンデレラ', performers: ['himemori-luna'] },
+          { title: 'アニマル', performers: ['mio', 'hakui-koyori'] },
+          { title: 'ビビビ', performers: ['nakiri-ayame'] },
+          { title: 'Sweet Appetite', performers: ['gawr-gura', 'hakos-baelz'] },
+          { title: '夢嵐', performers: ['kazama-iroha'] },
+          { title: 'Baby Don’t Stop', performers: ['lamy', 'takane-lui'] },
+          { title: 'ゾンビ', performers: ['kureiji-ollie'] },
+          { title: '乙女解剖', performers: ['moona-hoshinova'] },
+          { title: 'P.E.T.', performers: ['sakamata-chloe'] },
+          { title: 'リップシンク', performers: ['murasaki-shion', 'laplus'] },
+          { title: 'エンドロール', performers: ['nekomata-okayu'] },
+          { title: '妄想感傷代償連盟', performers: ['flare'] },
+          { title: 'ヒル', performers: ['kanata'] },
+          { title: 'モザイクロール（Reloaded）', performers: ['airani-iofifteen'] },
+          { title: 'ゴーストルール', performers: ['takanashi-kiara', 'nanashi-mumei'] },
+          { title: 'ヒバナ（Reloaded）', performers: ['mori-calliope'] },
+          { title: 'プラネタリウム', performers: ['hoshimachi-suisei'] },
+          { title: '愛言葉IV', performers: ['sora'] },
+        ],
+      },
+      {
         name: { ja: 'hololive stage DAY2', en: 'hololive stage DAY2' },
         performers: [
           'hoshimachi-suisei',
@@ -3643,63 +3938,6 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           },
           { title: '空奏列車', performers: ['hoshimachi-suisei', 'minato-aqua', 'towa'] },
           { title: 'Our Bright Parade', performers: 'all' },
-        ],
-      },
-      {
-        name: { ja: 'holo*27 stage', en: 'holo*27 stage' },
-        performers: [
-          'sora',
-          'miko',
-          'hoshimachi-suisei',
-          { name: { ja: '夜空メル', en: 'Yozora Mel' } },
-          'murasaki-shion',
-          'nakiri-ayame',
-          'yuzuki-choco',
-          'mio',
-          'nekomata-okayu',
-          'pekora',
-          'flare',
-          'kanata',
-          'himemori-luna',
-          'lamy',
-          'laplus',
-          'takane-lui',
-          'hakui-koyori',
-          'sakamata-chloe',
-          'kazama-iroha',
-          'moona-hoshinova',
-          'airani-iofifteen',
-          'kureiji-ollie',
-          'mori-calliope',
-          'takanashi-kiara',
-          'gawr-gura',
-          'nanashi-mumei',
-          'hakos-baelz',
-        ],
-        songs: [
-          { title: 'モッシュレース', performers: ['miko', 'pekora'] },
-          {
-            title: 'ヴァンパイア',
-            performers: [{ name: { ja: '夜空メル', en: 'Yozora Mel' } }, 'yuzuki-choco'],
-          },
-          { title: 'シンデレラ', performers: ['himemori-luna'] },
-          { title: 'アニマル', performers: ['mio', 'hakui-koyori'] },
-          { title: 'ビビビ', performers: ['nakiri-ayame'] },
-          { title: 'Sweet Appetite', performers: ['gawr-gura', 'hakos-baelz'] },
-          { title: '夢嵐', performers: ['kazama-iroha'] },
-          { title: 'Baby Don’t Stop', performers: ['lamy', 'takane-lui'] },
-          { title: 'ゾンビ', performers: ['kureiji-ollie'] },
-          { title: '乙女解剖', performers: ['moona-hoshinova'] },
-          { title: 'P.E.T.', performers: ['sakamata-chloe'] },
-          { title: 'リップシンク', performers: ['murasaki-shion', 'laplus'] },
-          { title: 'エンドロール', performers: ['nekomata-okayu'] },
-          { title: '妄想感傷代償連盟', performers: ['flare'] },
-          { title: 'ヒル', performers: ['kanata'] },
-          { title: 'モザイクロール（Reloaded）', performers: ['airani-iofifteen'] },
-          { title: 'ゴーストルール', performers: ['takanashi-kiara', 'nanashi-mumei'] },
-          { title: 'ヒバナ（Reloaded）', performers: ['mori-calliope'] },
-          { title: 'プラネタリウム', performers: ['hoshimachi-suisei'] },
-          { title: '愛言葉IV', performers: ['sora'] },
         ],
       },
     ],
@@ -3801,15 +4039,15 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
       {
         name: null,
         songs: [
-          { title: 'Never Ending Midnights', performers: 'all' },
-          { title: 'SOS', performers: 'all' },
-          { title: 'Allegro', performers: 'all' },
-          { title: 'Rat A Tat', performers: 'all' },
-          { title: 'Tuning (Interlude)', performers: 'all' },
-          { title: '流星群', performers: 'all' },
-          { title: '3時12分', performers: 'all' },
-          { title: 'Stellar Stellar', performers: 'all' },
-          { title: 'Highway', performers: 'all' },
+          { title: 'Never Ending Midnights', performers: ['hoshimachi-suisei'] },
+          { title: 'SOS', performers: ['hoshimachi-suisei'] },
+          { title: 'Allegro', performers: ['hoshimachi-suisei'] },
+          { title: 'Rat A Tat', performers: ['hoshimachi-suisei'] },
+          { title: 'Tuning (Interlude)' },
+          { title: '流星群', performers: ['hoshimachi-suisei'] },
+          { title: '3時12分', performers: ['hoshimachi-suisei'] },
+          { title: 'Stellar Stellar', performers: ['hoshimachi-suisei'] },
+          { title: 'Highway', performers: ['hoshimachi-suisei'] },
         ],
       },
     ],
@@ -3833,7 +4071,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'Wicked feat. Mori Calliope',
             performers: ['mori-calliope', 'hoshimachi-suisei'],
           },
-          { title: 'Reaper vs. Sheep -Ouen ver.-', performers: ['mori-calliope', 'watame'] },
+          { title: 'Reaper vs. Sheep -Ouen ver.-', performers: ['watame'] },
           { title: '曇天羊 feat. Mori Calliope', performers: ['mori-calliope', 'watame'] },
           { title: 'いじめっ子Bully' },
           { title: 'UnAlive' },
@@ -4053,7 +4291,11 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
     ],
-    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/hololive3rdfes/' }],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololive3rdfes/' },
+      { kind: 'press', url: 'https://www.famitsu.com/news/202203/25255493.html' },
+      { kind: 'press', url: 'https://www.famitsu.com/news/202203/28256131.html' },
+    ],
   },
   'aqua-iro-in-wonderland': {
     status: 'full',
@@ -4065,15 +4307,18 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'ダダダダ天使' },
           { title: 'ディスコミュ星人' },
           { title: '秘密の扉から会いにきて' },
-          // Sung with 宝鐘マリン, がうる・ぐら, 一伊那尓栖, not in this live's guests yet (#506).
-          { title: '侵食!!地球全域全おーしゃん' },
-          // Sung with 猫又おかゆ, not in this live's guests yet (#506).
-          { title: '嗚呼、素晴らしきニャン生' },
+          {
+            title: '浸食!! 地球全域全おーしゃん',
+            performers: ['minato-aqua', 'marine', 'gawr-gura', 'ninomae-inanis'],
+          },
+          { title: '嗚呼、素晴らしきニャン生', performers: ['minato-aqua', 'nekomata-okayu'] },
           { title: 'あいわな' },
           { title: 'uni-birth' },
           { title: '海想列車' },
-          // Sung with 大空スバル, 桃鈴ねね, not in this live's guests yet (#506).
-          { title: 'つまりはいつもくじけない！' },
+          {
+            title: 'つまりはいつもくじけない！',
+            performers: ['minato-aqua', 'oozora-subaru', 'momosuzu-nene'],
+          },
           { title: 'For The Win（2022Ver.）' },
           { title: '初恋サイダー' },
           { title: '誇り高きアイドル' },
@@ -4082,7 +4327,10 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
     ],
-    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/aqua2ndlive/' }],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/aqua2ndlive/' },
+      { kind: 'official', url: 'https://bushiroad-music.com/musics/hoxb-10008/' },
+    ],
   },
   'fan-fun-island': {
     status: 'full',
@@ -4137,10 +4385,8 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: 'OUT OF FRAME',
             performers: ['hoshimachi-suisei', { name: { ja: '戌亥とこ', en: 'Inui Toko' } }],
           },
-          // Sung with AZKi, not in this live's guests yet (#506).
-          { title: 'ひかりのまち' },
-          // Sung with AZKi, not in this live's guests yet (#506).
-          { title: 'The Last Frontier' },
+          { title: 'ひかりのまち', performers: ['hoshimachi-suisei', 'azki'] },
+          { title: 'The Last Frontier', performers: ['hoshimachi-suisei', 'azki'] },
           { title: 'Starry Jet' },
           { title: 'comet -Midnight Jazz Arrange-' },
           { title: '3時12分' },
@@ -4263,6 +4509,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     shows: [
       {
         name: null,
+        // Two more items were films, so they aren't here (ほしのふるにわ, おかえり).
         songs: [
           { title: 'ヒロイック・ヒロイン' },
           { title: 'ブレンドキャラバン' },
@@ -4280,12 +4527,17 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'フレーフレーLOVE' },
           { title: 'コトバカゼ' },
           { title: '好き、泣いちゃいそうだ' },
+        ],
+        encore: [
           { title: 'Shiny Smily Story' },
           { title: '夢色アスタリスク（Dreaming! ver.）' },
           { title: 'Dream☆Story' },
         ],
       },
     ],
-    sources: [{ kind: 'press', url: 'https://lp.p.pia.jp/article/news/100544/index.html' }],
+    sources: [
+      { kind: 'press', url: 'https://lp.p.pia.jp/article/news/100544/index.html' },
+      { kind: 'press', url: 'https://panora.tokyo/archives/880' },
+    ],
   },
 };
