@@ -61,14 +61,14 @@ export const Empty: Story = {
   },
 };
 
-/** Edge: a lone view milestone at the highest tier; no anniversary today. */
+/** Edge: a lone view milestone past 100M; no anniversary today. */
 export const EdgeCases: Story = {
   args: {
-    badges: [{ kind: 'view_milestone', threshold: 100_000_000 }],
+    badges: [{ kind: 'view_milestone', threshold: 150_000_000 }],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('100M+ views');
+    await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('150M+ views');
     await expect(canvas.queryByTestId('anniversary-anniversary')).toBeNull();
   },
 };
@@ -92,7 +92,7 @@ export const Localized: Story = {
 
 /**
  * Japanese tiers above 100万, in the site's count format (`formatCount`, #378): the
- * whole number before 万 with a separator (「1,000万」, 「5,000万」), then 「1億」.
+ * whole number before 万 with a separator (「1,000万」, 「9,000万」), then 「1億」 and 「1.5億」.
  */
 export const LocalizedLargeTiers: Story = {
   args: {
@@ -102,7 +102,7 @@ export const LocalizedLargeTiers: Story = {
   },
   render: (args) => (
     <div className="flex flex-col gap-3">
-      {[10_000_000, 50_000_000, 100_000_000].map((threshold) => (
+      {[2_000_000, 10_000_000, 90_000_000, 100_000_000, 150_000_000].map((threshold) => (
         <div key={threshold} data-testid={`tier-${threshold}`}>
           <AnniversaryBadges {...args} badges={[{ kind: 'view_milestone', threshold }]} />
         </div>
@@ -112,7 +112,9 @@ export const LocalizedLargeTiers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('tier-10000000')).toHaveTextContent('1,000万+ 再生');
-    await expect(canvas.getByTestId('tier-50000000')).toHaveTextContent('5,000万+ 再生');
+    await expect(canvas.getByTestId('tier-2000000')).toHaveTextContent('200万+ 再生');
+    await expect(canvas.getByTestId('tier-90000000')).toHaveTextContent('9,000万+ 再生');
     await expect(canvas.getByTestId('tier-100000000')).toHaveTextContent('1億+ 再生');
+    await expect(canvas.getByTestId('tier-150000000')).toHaveTextContent('1.5億+ 再生');
   },
 };

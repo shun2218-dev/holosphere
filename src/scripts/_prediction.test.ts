@@ -154,9 +154,29 @@ describe('buildPredictions (Crystal Ball per-video milestone ETAs)', () => {
     expect(entry?.etaDaysLatest).toBe(6);
   });
 
-  it('SUPPRESSES a video already past the top tracked milestone', () => {
-    const huge = [150_000_000, 150_100_000, 150_200_000, 150_300_000, 150_400_000, 150_500_000];
-    const payload = buildPredictions([video('mega', huge)]);
+  /** A steady climb of `perDay` views a day, ending at `current`. */
+  const climbTo = (current: number, perDay: number) =>
+    [5, 4, 3, 2, 1, 0].map((daysAgo) => current - daysAgo * perDay);
+
+  it.each([
+    [99_999, 100_000],
+    [100_000, 500_000],
+    [1_000_000, 2_000_000],
+    [9_999_999, 10_000_000],
+    [10_000_000, 20_000_000],
+    [100_000_000, 150_000_000],
+    [150_500_000, 200_000_000],
+    [200_000_000, 250_000_000],
+    [100_000_000_000, 100_050_000_000],
+  ])('uses the shared milestones, with no top (#538): %i heads for %i', (current, target) => {
+    const perDay = Math.ceil((target - current) / 10);
+    const payload = buildPredictions([video('climb', climbTo(current, perDay))]);
+    expect(entryFor(payload, 'climb')?.targetMilestone).toBe(target);
+  });
+
+  it('still suppresses a huge video whose next milestone is past the horizon', () => {
+    // 4,950万 left at 10万 a day is ~495 days.
+    const payload = buildPredictions([video('mega', climbTo(150_500_000, 100_000))]);
     expect(entryFor(payload, 'mega')).toBeUndefined();
   });
 
