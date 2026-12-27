@@ -16,6 +16,8 @@ import type { Live } from '@/domain/live/live';
  * - An announced live moves to the past by the date in Japan. One in the Americas would
  *   move before its last show there, so settle that before adding one.
  * - After an announced live is over, check its guests and add its setlist.
+ *   A weekly job opens an Issue for it, and watches the page in `sources` that is under
+ *   hololive.hololivepro.com/events/, so add that page when there is one (#533).
  */
 export const LIVES: readonly Live[] = [
   {
