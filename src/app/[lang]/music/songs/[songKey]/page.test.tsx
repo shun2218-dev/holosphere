@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
 
+import NotFound from '../../../not-found';
 import SongHubPage, { generateMetadata, generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
@@ -69,8 +70,8 @@ const pageFor = (songKey: string) =>
     searchParams: Promise.resolve({}),
   });
 
-// The page itself throws, not a part of it under `<Suspense>`: only then is the
-// status a real 404 (#284).
+// The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+// metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
 it.each([
   'definitely-not-a-real-song-xyz',
   // A category tag, which never makes a hub.
@@ -78,21 +79,23 @@ it.each([
   // Normalizes to nothing.
   '---',
 ])('/en/music/songs/%s is not found before anything streams', async (songKey) => {
-  await expect(pageFor(songKey)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(songKey)).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', songKey }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
 });
 
 it('lets a song in the catalog through', async () => {
-  await expect(pageFor(encodeURIComponent('フォニイ'))).resolves.toBeTruthy();
+  await expect(pageFor(encodeURIComponent('フォニイ'))).resolves.not.toEqual(<NotFound />);
 });
 
 it('prerenders only a placeholder that is never a song', async () => {
   const params = generateStaticParams();
   expect(params).toHaveLength(1);
-  await expect(pageFor(params[0].songKey)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(params[0].songKey)).toEqual(<NotFound />);
 });
 
 // The streamed part draws the hub the page found, and never looks it up again: a

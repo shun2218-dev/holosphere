@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { type ReactNode, Suspense } from 'react';
+import { cache, type ReactNode, Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
@@ -87,6 +87,7 @@ import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+import NotFound from '../../not-found';
 import { SAMPLE_TALENT_ID } from '../sample-params';
 
 /** The same pictures as on `/talents`, by talent id. */
@@ -136,20 +137,29 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
+/** Whether the page exists. One answer per request, so the metadata and the page agree. */
+const isOnRoster = cache(
+  async (talentId: string): Promise<boolean> =>
+    (await getTalents()).some((entry) => entry.id === talentId),
+);
+
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
-  const { m: requestedKind } = await searchParams;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
+  // From here, not the page: see `missing/page.tsx`. The same check as the page's: the
+  // two reads are cached apart, and only one of them may know a talent just added.
+  if (!(await isOnRoster(talentId))) notFound();
   // Reuse the same scoped, per-talent cache entry the page render uses, so
   // metadata adds no extra whole-table read (and resolves the localized name).
   const data = await getTalentPageData(talentId, locale);
-  if (!data) return { title: dict.meta.talentNotFound };
+  if (!data) notFound();
   const { talent } = data.profile;
 
   // Pick the milestone to feature in the share card: the one `?m=<kind>` names (set
   // by a shared link), else the first (most-viewed comes first). The
   // milestones read is cached + talent-tagged, so this adds no extra DB cost.
+  const { m: requestedKind } = await searchParams;
   const milestones = await getTalentMilestones(talentId);
   const featured =
     (requestedKind && milestones.find((m) => m.kind === requestedKind)) || milestones[0] || null;
@@ -272,8 +282,7 @@ async function ViewsContent({
  */
 export default async function TalentAnalyticsPage({ params }: PageParams) {
   const { talentId } = await params;
-  const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentId)) notFound();
+  if (!(await isOnRoster(talentId))) return <NotFound />;
   return (
     <Suspense
       fallback={

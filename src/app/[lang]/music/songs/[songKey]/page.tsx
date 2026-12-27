@@ -48,6 +48,8 @@ import { displayTitleClass } from '@/utils/display-title';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
+import NotFound from '../../../not-found';
+
 interface PageProps {
   params: Promise<{ lang: string; songKey: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -65,8 +67,7 @@ interface ResolvedSongHub {
 /**
  * Resolve the hub for a raw `[songKey]` segment: decode → canonicalize → group.
  * Returns `null` for malformed keys, stoplisted tags, and keys no video
- * carries — the page maps all three to `notFound()`, and `generateMetadata`
- * to the default catalog title. The grouping runs over the same `use cache`
+ * carries — all three are a 404 (see `missing/page.tsx`). The grouping runs over the same `use cache`
  * reads as the catalog, so it adds no extra DB cost; React `cache()` makes the
  * page body and `generateMetadata` share one result per request (#438), so the
  * whole catalog is grouped once, not twice.
@@ -130,10 +131,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
 
-  // Malformed/unknown keys fall back to the catalog's default title — the page
-  // body is what returns the actual 404.
+  // A malformed or unknown key is a 404. From here, not the page: see `missing/page.tsx`.
   const resolved = await resolveSongHub(songKey);
-  if (!resolved) return { title: dict.meta.musicTitle };
+  if (!resolved) notFound();
   const { key, hub } = resolved;
 
   const videoCount = hub.originals.length + hub.covers.length;
@@ -191,7 +191,7 @@ function songOgImagePath(title: string, videos: number, talents: number, locale:
 export default async function SongHubPage({ params, searchParams }: PageProps) {
   const { songKey } = await params;
   const resolved = await resolveSongHub(songKey);
-  if (!resolved) notFound();
+  if (!resolved) return <NotFound />;
   return (
     <Suspense
       fallback={
