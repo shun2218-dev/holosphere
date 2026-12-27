@@ -121,7 +121,7 @@ it('shows where a live went, when it had more than one city', async () => {
 it('leaves only the songs someone sang, and links a song that has a page', async () => {
   const html = await htmlFor('6th-fes', { talent: 'hoshimachi-suisei', show: '1' });
   // Stellar Stellar, PLATONIC GIRL, and the two everyone in STAGE1 sang.
-  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*>4<\/span>曲/);
+  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*><span[^>]*>4<\/span>曲/);
   expect(html).toContain('（うち全員の曲 2曲）');
   expect(html).toContain('href="/ja/music/songs/stellar-stellar"');
   expect(html).not.toContain('data-testid="live-show-2"');
@@ -129,7 +129,7 @@ it('leaves only the songs someone sang, and links a song that has a page', async
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {
   const partial = await htmlFor('serendipity', { talent: 'vestia-zeta', show: '2' }, 'en');
-  expect(partial).toMatch(/Vestia Zeta<\/a>: <span[^>]*>0<\/span> songs confirmed/);
+  expect(partial).toMatch(/Vestia Zeta<\/a>: <span[^>]*><span[^>]*>0<\/span> songs confirmed/);
   expect(partial).not.toContain(' sang ');
   const withGuest = await htmlFor('connect-the-world', {}, 'en');
   expect(withGuest).toContain('All performers except guests');
