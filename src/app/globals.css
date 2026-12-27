@@ -61,6 +61,36 @@
   --radius-2xl: 6px;
 }
 
+/*
+ * A link with little or no room around its text (#518, #521). The link is only as wide
+ * as its content, so it still starts at the page's left edge. The box to tap and the
+ * focus ring are `::before`: centred on the content, at least 44px each way.
+ */
+@utility focus-box {
+  position: relative;
+  min-height: 2.75rem;
+  align-items: center;
+  outline-style: none;
+
+  &::before {
+    position: absolute;
+    inset-block: 0;
+    left: calc(50% - max(50% + 3px, 22px));
+    width: max(100% + 6px, 44px);
+    content: "";
+  }
+
+  &:focus-visible::before {
+    outline: 2px solid var(--color-focus);
+  }
+
+  /* Once the ring after the label shows, the focus ring opens to take it in. */
+  &:focus-visible:has([data-link-pending-ring][data-pending])::before {
+    width: calc(max(50% + 3px, 22px) + 50% + 14px);
+    transition: width 0s 100ms;
+  }
+}
+
 html {
   background: var(--hs-page);
 }

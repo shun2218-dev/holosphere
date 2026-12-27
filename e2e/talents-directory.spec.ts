@@ -187,7 +187,12 @@ test.describe('Talents directory', () => {
           '[data-testid="talent-view-switch"] a, [data-testid^="talent-branch-"], [data-testid="talent-search-form"] button',
         );
         for (const box of await targets.evaluateAll((all) =>
-          all.map((el) => el.getBoundingClientRect().toJSON()),
+          all.map((el) => {
+            // A `focus-box` link is as wide as its text: what you tap is its `::before`.
+            const box = el.getBoundingClientRect();
+            const before = Number.parseFloat(getComputedStyle(el, '::before').width) || 0;
+            return { width: Math.max(box.width, before), height: box.height };
+          }),
         )) {
           expect(box.width).toBeGreaterThanOrEqual(44);
           expect(box.height).toBeGreaterThanOrEqual(44);

@@ -204,10 +204,7 @@ function Details({
       {talent.href ? (
         <Link
           href={talent.href}
-          className={cn(
-            'inline-flex min-h-11 min-w-11 max-w-full items-center transition-colors [overflow-wrap:anywhere] hover:text-accent motion-reduce:transition-none',
-            FOCUS,
-          )}
+          className="focus-box inline-flex max-w-full transition-colors [overflow-wrap:anywhere] hover:text-accent motion-reduce:transition-none"
         >
           {talent.name}
         </Link>

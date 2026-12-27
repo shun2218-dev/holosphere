@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
+import { boxesAreRoomy, boxOf } from '@/components/ui/focus-box-checks';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentDirectoryFilters } from './TalentDirectoryFilters';
@@ -132,6 +133,70 @@ export const PendingChip: Story = {
 export const PendingChipPhone: Story = {
   ...PendingChip,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+/**
+ * Reached with the keyboard: 「ID 9」 is narrower than 44px, and still sits in the middle
+ * of its box (#521). 「すべて」 starts at the left edge, as the search does.
+ */
+export const FocusedShortLabel: Story = {
+  args: {
+    lang: 'ja',
+    locale: 'ja' as const,
+    labels: ja.talents.filters,
+    filter: { branch: 'JP' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const links = canvas.getAllByRole('link');
+    await boxesAreRoomy(links);
+    await expect(links[0].getBoundingClientRect().left).toBe(
+      canvas.getByTestId('talent-search-form').getBoundingClientRect().left,
+    );
+    const short = canvas.getByTestId('talent-branch-ID');
+    await expect(short.getBoundingClientRect().width).toBeLessThan(44);
+    canvas.getByTestId('talent-branch-EN').focus();
+    await userEvent.tab();
+    await expect(short).toHaveFocus();
+    await expect(getComputedStyle(short, '::before').outlineStyle).toBe('solid');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** The same at 320px, with one-digit counts after a search: every branch is short. */
+export const FocusedShortLabelPhone: Story = {
+  ...FocusedShortLabel,
+  args: {
+    ...FocusedShortLabel.args,
+    filter: { q: 'あ', branch: 'JP' },
+    counts: { JP: 1, EN: 4, ID: 9 },
+  },
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/**
+ * Pressed with the keyboard, where the tabs are closest: the focus ring opens to take in
+ * the ring that turns, instead of running through it, and stays off the next label.
+ */
+export const FocusedAndPendingPhone: Story = {
+  ...FocusedShortLabelPhone,
+  play: async (context) => {
+    await FocusedShortLabel.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.tab({ shift: true });
+    const pressed = canvas.getByTestId('talent-branch-EN');
+    await expect(pressed).toHaveFocus();
+    showLinkPending(pressed);
+    const ring = pressed.querySelector('[data-link-pending-ring]') as HTMLElement;
+    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    const box = boxOf(pressed);
+    // 13px: where the ring ends, after the label.
+    await expect(box.right).toBeGreaterThanOrEqual(pressed.getBoundingClientRect().right + 13);
+    // With its own 2px line, up to the next label at most.
+    await expect(box.right + 2).toBeLessThanOrEqual(
+      canvas.getByTestId('talent-branch-ID').getBoundingClientRect().left + 0.5,
+    );
+  },
 };
 
 /** The × empties the box only: the list changes with the next search. */
