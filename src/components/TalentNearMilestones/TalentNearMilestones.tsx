@@ -3,7 +3,7 @@ import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import type { HighlightVideo } from '@/domain/talent/music-highlights';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatRemaining } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export interface TalentNearMilestonesProps {
@@ -63,7 +63,7 @@ export function TalentNearMilestones({ videos, gains, locale, labels }: TalentNe
                   className="md:hidden"
                   target={formatCount(milestone.target, locale)}
                   rest={fillTemplate(g.nearRest, {
-                    count: formatCount(milestone.remaining, locale),
+                    count: formatRemaining(milestone.remaining, locale),
                   })}
                   eta={etaText(eta)}
                 />
@@ -71,7 +71,9 @@ export function TalentNearMilestones({ videos, gains, locale, labels }: TalentNe
               <Goal
                 className="text-right max-md:hidden"
                 target={formatCount(milestone.target, locale)}
-                rest={fillTemplate(g.nearRest, { count: formatCount(milestone.remaining, locale) })}
+                rest={fillTemplate(g.nearRest, {
+                  count: formatRemaining(milestone.remaining, locale),
+                })}
                 eta={etaText(eta)}
               />
             </a>

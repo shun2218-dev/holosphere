@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatCount, formatDuration, formatPeriod } from './format';
+import { formatCount, formatDuration, formatPeriod, formatRemaining } from './format';
 
 describe('formatCount', () => {
   it('writes counts below 10,000 as whole numbers with separators', () => {
@@ -9,6 +9,8 @@ describe('formatCount', () => {
     expect(formatCount(9_999, 'ja')).toBe('9,999');
     expect(formatCount(9_999, 'en')).toBe('9,999');
     expect(formatCount(1_454.4, 'ja')).toBe('1,454');
+    // Per-day averages have decimals: still cut, so not 「1万」.
+    expect(formatCount(9_999.9, 'ja')).toBe('9,999');
   });
 
   it('uses 万 and 億 in Japanese, with separators', () => {
@@ -18,21 +20,75 @@ describe('formatCount', () => {
     expect(formatCount(190_000_000, 'ja')).toBe('1.9億');
   });
 
-  it('drops the decimal once the number before the unit reaches 100', () => {
-    expect(formatCount(48_708_000, 'ja')).toBe('4,871万');
+  it('drops the decimal once the number before 万, K or M reaches 100', () => {
+    expect(formatCount(48_708_000, 'ja')).toBe('4,870万');
     expect(formatCount(1_234_000, 'ja')).toBe('123万');
-    expect(formatCount(999_600, 'ja')).toBe('100万');
-    // 99.95万 rounds up to 100万, not 「100.0万」 or 「99.9万」; 999.5K to 1M, not 「1,000K」.
-    expect(formatCount(999_500, 'ja')).toBe('100万');
-    expect(formatCount(999_500, 'en')).toBe('1M');
-    expect(formatCount(999_499, 'ja')).toBe('99.9万');
     expect(formatCount(123_456, 'en')).toBe('123K');
+    expect(formatCount(188_660_000, 'en')).toBe('188M');
+  });
+
+  it('is cut off, never rounded up (#546)', () => {
+    expect(formatCount(196_000_000, 'ja')).toBe('1.96億');
+    expect(formatCount(188_660_000, 'ja')).toBe('1.88億');
+    expect(formatCount(999_999, 'ja')).toBe('99.9万');
+    expect(formatCount(99_999_999, 'ja')).toBe('9,999万');
+    expect(formatCount(999_999, 'en')).toBe('999K');
+    expect(formatCount(1_999_999, 'en')).toBe('1.9M');
+    expect(formatCount(999_999_999, 'en')).toBe('999M');
+    expect(formatCount(1_049_999_999, 'en')).toBe('1.04B');
+  });
+
+  it('has up to two decimals for 億 and B, without zeros at the end', () => {
+    expect(formatCount(200_000_000, 'ja')).toBe('2億');
+    expect(formatCount(200_999_999, 'ja')).toBe('2億');
+    expect(formatCount(205_000_000, 'ja')).toBe('2.05億');
+    expect(formatCount(1_234_567_890, 'ja')).toBe('12.34億');
+    expect(formatCount(123_456_789_000, 'ja')).toBe('1,234.56億');
+    expect(formatCount(2_000_000_000, 'en')).toBe('2B');
+    expect(formatCount(1_234_567_890, 'en')).toBe('1.23B');
+  });
+
+  it('never slips by one from decimal arithmetic: every hundredth of 億 and B', () => {
+    expect(formatCount(115_000_000, 'ja')).toBe('1.15億');
+    for (let hundredths = 100; hundredths <= 12_000; hundredths += 1) {
+      const text = `${Math.trunc(hundredths / 100)}.${`${hundredths % 100}`.padStart(2, '0')}`
+        .replace(/0+$/, '')
+        .replace(/\.$/, '');
+      expect(formatCount(hundredths * 1_000_000, 'ja')).toBe(`${text}億`);
+      expect(formatCount(hundredths * 10_000_000, 'en')).toBe(`${text}B`);
+    }
+  });
+
+  it('cuts a negative count towards 0, and never writes -0', () => {
+    expect(formatCount(-12_999, 'ja')).toBe('-1.2万');
+    expect(formatCount(-196_000_000, 'ja')).toBe('-1.96億');
+    expect(formatCount(-1_999_999, 'en')).toBe('-1.9M');
+    expect(formatCount(-812, 'en')).toBe('-812');
+    expect(formatCount(-0.4, 'ja')).toBe('0');
   });
 
   it('uses K and M in English', () => {
     expect(formatCount(10_000, 'en')).toBe('10K');
-    expect(formatCount(49_770_000, 'en')).toBe('49.8M');
+    expect(formatCount(49_770_000, 'en')).toBe('49.7M');
     expect(formatCount(190_000_000, 'en')).toBe('190M');
+  });
+});
+
+describe('formatRemaining', () => {
+  it('is rounded up, so it never says less is left than there is (#546)', () => {
+    expect(formatRemaining(1, 'ja')).toBe('1');
+    expect(formatRemaining(9_999, 'ja')).toBe('9,999');
+    expect(formatRemaining(12_001, 'ja')).toBe('1.3万');
+    expect(formatRemaining(11_340_001, 'ja')).toBe('1,135万');
+    expect(formatRemaining(11_340_001, 'en')).toBe('11.4M');
+  });
+
+  it('leaves an exact number alone, and moves to the next unit when it gets there', () => {
+    expect(formatRemaining(4_000_000, 'ja')).toBe('400万');
+    expect(formatRemaining(6_600_000, 'en')).toBe('6.6M');
+    expect(formatRemaining(999_999, 'ja')).toBe('100万');
+    expect(formatRemaining(999_999, 'en')).toBe('1M');
+    expect(formatRemaining(99_999_999, 'ja')).toBe('1億');
   });
 });
 

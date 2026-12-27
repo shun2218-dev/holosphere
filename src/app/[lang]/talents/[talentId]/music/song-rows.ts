@@ -36,7 +36,7 @@ import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatRemaining } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -157,7 +157,9 @@ export function talentSongView(
       gain: gain === null ? null : fillTemplate(l.gain, { count: formatCount(gain, locale) }),
       milestone: milestone && {
         label: fillTemplate(l.milestone, { target: formatCount(milestone.target, locale) }),
-        remaining: fillTemplate(l.remaining, { count: formatCount(milestone.remaining, locale) }),
+        remaining: fillTemplate(l.remaining, {
+          count: formatRemaining(milestone.remaining, locale),
+        }),
         progress: milestone.progress,
         near: milestone.near,
         eta:

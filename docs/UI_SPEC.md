@@ -60,6 +60,11 @@ analytics specs. They are not negotiable; a component that violates one is wrong
    `computed_at` (`analytics_snapshots`) as **"data as of …"**. Never imply real-time
    precision we don't have. A metric whose inputs are null renders as **"—"**, never `0`
    (`0` is a real value that would lie — `YOUTUBE_ANALYTICS_SPEC.md` §3).
+   Short counts (`formatCount`, #546) are **cut off, never rounded up**, so nothing reads as
+   a milestone it hasn't reached: 1億9,600万 is `1.96億`, not `2億`. 億 and B have up to two
+   decimals; 万, K and M have one below 100 of the unit and none from there. Zeros at the
+   end are dropped (`2億`). Only what is left before a milestone (`formatRemaining`) is
+   rounded up, so it never promises the milestone too soon.
 4. **Discovery through connection.** Every chart offers a path to "who else?" / "what
    next?" — consistent **drill-in to a talent** from every Persona B view.
 5. **Reuse, don't reinvent.** Aggregation + geometry live in pure, framework-free

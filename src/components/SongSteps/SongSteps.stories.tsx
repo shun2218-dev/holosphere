@@ -38,7 +38,7 @@ const meta = {
         title: 'ビビデバ',
         date: '2024年3月22日',
         label: 'いちばん見られている歌',
-        views: '1.9億回',
+        views: '1.88億回',
         highlight: true,
       },
       {
@@ -69,7 +69,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4);
-    await expect(canvas.getByTestId('song-step-lGQDHKzLznE')).toHaveTextContent('1.9億回');
+    await expect(canvas.getByTestId('song-step-lGQDHKzLznE')).toHaveTextContent('1.88億回');
   },
 };
 

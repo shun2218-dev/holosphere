@@ -777,7 +777,7 @@ export const English: Story = {
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
       '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. Videos imported',
     );
-    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.3M views');
+    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.2M views');
     await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(
       "Tokoyami Towa's stream",
     );
