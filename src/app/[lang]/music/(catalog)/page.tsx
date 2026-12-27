@@ -14,6 +14,7 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
+import { videoOwnerIds } from '@/data/shared-channel';
 import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
@@ -40,7 +41,7 @@ import {
 import { musicCatalogHref, parseMusicSearchParams } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizedTalentName } from '@/i18n/talent-name';
+import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
@@ -195,6 +196,10 @@ async function MusicCatalog({
   const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
   const talentsById = new Map(roster.map((talent) => [talent.id, talent]));
+  const nameOf = (id: string): string => {
+    const talent = talentsById.get(id);
+    return talent ? localizedTalentName(talent, locale) : id;
+  };
   const number = new Intl.NumberFormat(locale);
 
   // The songs and talents this search is about. They ignore the filters: they
@@ -211,7 +216,6 @@ async function MusicCatalog({
   const firstVideo = topMatch ? firstPostOf(topMatch.hub) : null;
   if (topMatch && firstVideo) {
     const { key, hub } = topMatch;
-    const firstHost = talentsById.get(firstVideo.hostId);
     songMatch = {
       title: hub.displayName,
       href: songHubHref(locale, key),
@@ -220,7 +224,7 @@ async function MusicCatalog({
         videos: number.format(songVideos.length),
       }),
       first: fillTemplate(dict.music.results.songFirst, {
-        name: firstHost ? localizedTalentName(firstHost, locale) : firstVideo.hostId,
+        name: videoOwnerNames(firstVideo, nameOf, locale),
         date: formatMusicDay(firstVideo.startedAt, locale),
       }),
       art: pickSongArt(songVideos, SONG_MATCH_ART).map(({ videoId, vertical }) => ({
@@ -244,16 +248,18 @@ async function MusicCatalog({
   // dynamic (Suspense-bound) grid, never a `use cache` read.
   const now = new Date();
   const cards: VideoCardData[] = items.map((video) => {
-    const talent = talentsById.get(video.hostId);
+    // The host first: on a shared channel, a video of both names both (#532).
+    const [ownerId, coOwnerId] = videoOwnerIds(video);
     const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
     return {
       id: video.id,
       title: video.title,
       // Badge kind: 踊ってみた reads as dance, else the stored cover/original category.
       kind: songDisplayKindOf(video),
-      talentName: talent ? localizedTalentName(talent, locale) : video.hostId,
-      talentId: video.hostId,
-      talentColor: talent?.color ?? UNKNOWN_TALENT_COLOR,
+      talentName: nameOf(ownerId),
+      talentId: ownerId,
+      talentColor: talentsById.get(ownerId)?.color ?? UNKNOWN_TALENT_COLOR,
+      ...(coOwnerId ? { coOwner: { id: coOwnerId, name: nameOf(coOwnerId) } } : {}),
       startedAt: video.startedAt,
       durationMin: video.durationMin,
       viewCount: video.viewCount,

@@ -136,6 +136,23 @@ it('says what the song has, with the numbers of its buttons and cards (#445)', a
   );
 });
 
+it('names both talents of the shared channel in the summary, joined with 「と」 (#532)', async () => {
+  const joint = {
+    ...video,
+    hostId: 'fuwawa-abyssgard',
+    participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+  };
+  catalog.more = [
+    { ...joint, id: 'v2', startedAt: '2023-01-01T00:00:00Z', viewCount: 5 },
+    { ...joint, id: 'v3', startedAt: '2025-01-01T00:00:00Z', viewCount: 5000 },
+  ];
+  const key = encodeURIComponent('フォニイ');
+  expect(summaryOf(await htmlFor('ja', key))).toContain(
+    '最初に投稿したのはフワワ・アビスガードとモココ・アビスガード（2023年1月1日）で、いちばん見られているのはフワワ・アビスガードとモココ・アビスガードの動画',
+  );
+  expect(summaryOf(await htmlFor('en', key))).toContain('Fuwawa Abyssgard and Mococo Abyssgard');
+});
+
 it('says when the first video is also the most viewed, and what most of them are (#445)', async () => {
   catalog.more = [
     { ...video, id: 'v2', tags: ['original', 'フォニイ'], viewCount: 10 },

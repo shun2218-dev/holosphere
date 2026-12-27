@@ -1,3 +1,4 @@
+import { videoOwnerIds } from '@/data/shared-channel';
 import { normalizeTagKey, synonymKeysOf } from '@/ingestion/tags';
 
 import type { Stream, Talent } from '../types';
@@ -7,7 +8,8 @@ import { isShorts } from '../video/music';
 export interface TaggedStream {
   id: string;
   title: string;
-  hostId: string;
+  /** Whose video it is: the host, or both owners of a shared channel. */
+  ownerIds: readonly string[];
   startedAt: string;
   /** 0 when unknown. */
   durationMin: number;
@@ -27,7 +29,7 @@ export interface TagView {
   tag: string;
   /** Total streams carrying it, before the `limit` below is applied. */
   streamCount: number;
-  /** Everyone who hosted one of those streams, in the roster or not. */
+  /** Everyone whose own streams these are, in the roster or not. */
   hostCount: number;
   /** Most recent first, capped at `limit`. */
   recent: TaggedStream[];
@@ -87,7 +89,9 @@ export function buildTagView(
 
   const countByTalent = new Map<string, number>();
   for (const stream of matching) {
-    countByTalent.set(stream.hostId, (countByTalent.get(stream.hostId) ?? 0) + 1);
+    for (const id of videoOwnerIds(stream)) {
+      countByTalent.set(id, (countByTalent.get(id) ?? 0) + 1);
+    }
   }
 
   const recent = [...matching]
@@ -96,7 +100,7 @@ export function buildTagView(
     .map((stream) => ({
       id: stream.id,
       title: stream.title,
-      hostId: stream.hostId,
+      ownerIds: videoOwnerIds(stream),
       startedAt: stream.startedAt,
       durationMin: stream.durationMin,
       vertical: isShorts(stream),

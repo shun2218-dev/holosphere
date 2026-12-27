@@ -153,9 +153,11 @@ async function main(): Promise<void> {
       throw new Error(`Validation failed: ${issues}`);
     }
 
+    // Not always solo/--host: the rule for a shared channel can change both.
+    const credits = `${parsed.data.kind}/${parsed.data.participantIds.join('+')}`;
     if (options.dryRun) {
       console.log(
-        `[dry] would upsert ${video.id} "${parsed.data.title}" — solo/${options.host}, ` +
+        `[dry] would upsert ${video.id} "${parsed.data.title}" — ${credits}, ` +
           `tags: [${parsed.data.tags.join(', ')}] and clear its quarantine row`,
       );
       return;
@@ -168,7 +170,7 @@ async function main(): Promise<void> {
       .returning({ attempts: ingestionFailures.attempts });
 
     console.log(
-      `✓ ${video.id} "${parsed.data.title}" upserted (solo/${options.host}, ` +
+      `✓ ${video.id} "${parsed.data.title}" upserted (${credits}, ` +
         `tags: [${parsed.data.tags.join(', ')}]). ` +
         (cleared.length > 0
           ? `Cleared its quarantine row (${cleared[0].attempts} failed attempt(s)).`

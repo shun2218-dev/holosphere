@@ -53,6 +53,8 @@ export interface VideoCardData {
    * talent page itself (a self-link is noise) can omit it.
    */
   talentId?: string;
+  /** The other owner, for a video of both on a channel two talents share (#532). */
+  coOwner?: { id: string; name: string };
   /** Host brand color (hex) for the leading dot + thumbnail fallback tint. */
   talentColor: string;
   /** ISO-8601 datetime the video went live. */
@@ -220,6 +222,15 @@ export function VideoCard({
           ) : (
             <span className="py-1">{video.talentName}</span>
           )}
+          {video.coOwner ? (
+            <Link
+              href={musicTalentPath(locale, video.coOwner.id)}
+              className={CARD_LINK}
+              data-testid={`video-card-co-owner-${video.id}`}
+            >
+              {video.coOwner.name}
+            </Link>
+          ) : null}
           {showHubLink && video.songKey ? (
             <Link
               href={songHubHref(locale, video.songKey)}

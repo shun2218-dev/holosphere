@@ -36,7 +36,7 @@ import { buildSongTagStoplist, isShorts, songDisplayKindOf } from '@/domain/vide
 import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizedTalentName } from '@/i18n/talent-name';
+import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
@@ -258,7 +258,7 @@ async function SongHubContent({
       number: (value) => number.format(value),
       date: (iso) => formatMusicDate(iso, locale),
       views: (value) => formatCount(value, locale),
-      name: nameOf,
+      name: (video) => videoOwnerNames(video, nameOf, locale),
     },
     locale,
   );

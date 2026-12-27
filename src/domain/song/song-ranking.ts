@@ -11,6 +11,8 @@
  * The board answers "which songs has the roster kept singing", not "who sang it best".
  */
 
+import { videoOwnerIds } from '@/data/shared-channel';
+
 import { collectSongHub } from './song-hub';
 import type { CanonicalTag, SongGroup } from './song-tags';
 
@@ -18,6 +20,8 @@ import type { CanonicalTag, SongGroup } from './song-tags';
 export interface SongVersionRef {
   /** Hosting talent id — the singer of this version. */
   hostId: string;
+  /** Everyone on it: a shared channel's video can be both owners' (#532). */
+  participantIds: readonly string[];
   /** ISO-8601 datetime the version went live (drives the first-appearance ordering). */
   startedAt: string;
 }
@@ -75,8 +79,10 @@ export function orderedSingerIds(versions: readonly SongVersionRef[]): string[] 
   // First (earliest) appearance per host.
   const firstSeen = new Map<string, string>();
   for (const v of versions) {
-    const prior = firstSeen.get(v.hostId);
-    if (prior === undefined || v.startedAt < prior) firstSeen.set(v.hostId, v.startedAt);
+    for (const id of videoOwnerIds(v)) {
+      const prior = firstSeen.get(id);
+      if (prior === undefined || v.startedAt < prior) firstSeen.set(id, v.startedAt);
+    }
   }
   return [...firstSeen.entries()]
     .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]))
