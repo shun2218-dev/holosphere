@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /** The colours are in the code, not the database. The seed has everyone in the roster. */
 test.describe('The official penlight colour', () => {
   for (const [path, line] of [
-    ['/ja/talents/irys', '公式ペンライト: ピンク（hololive 7th fes.）'],
+    ['/ja/talents/irys', '公式ペンライト：ピンク（hololive 7th fes.）'],
     ['/en/talents/irys', 'Official penlight: Pink (hololive 7th fes.)'],
     ['/en/talents/minato-aqua', 'Official penlight: Light pink (hololive 5th fes.)'],
   ]) {

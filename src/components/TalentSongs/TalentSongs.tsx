@@ -5,7 +5,7 @@ import type { HighlightVideo } from '@/domain/talent/music-highlights';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatCountUp } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export interface TalentSongsProps {
@@ -136,7 +136,7 @@ export function TalentSongs({
                           'block h-full rounded-[2px]',
                           growth.milestone.near ? 'bg-accent' : 'bg-white/38',
                         )}
-                        style={{ width: `${Math.round(growth.milestone.progress * 100)}%` }}
+                        style={{ width: `${Math.floor(growth.milestone.progress * 100)}%` }}
                       />
                     </span>
                     <span
@@ -148,7 +148,7 @@ export function TalentSongs({
                       {'　'}
                       <span className="text-ink">
                         {fillTemplate(g.remaining, {
-                          count: formatCount(growth.milestone.remaining, locale),
+                          count: formatCountUp(growth.milestone.remaining, locale),
                         })}
                       </span>
                     </span>

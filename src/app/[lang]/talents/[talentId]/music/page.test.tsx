@@ -105,7 +105,7 @@ it('says what kinds their songs are, with the count and the newest year of the l
   expect(/data-testid="talent-music-count">([^<]+)</.exec(html)?.[1]).toBe('4');
   expect(html).toMatch(/>2026年<[\s\S]*?>3本</);
   expect(summary).toBe(
-    '兎田ぺこらの歌は、オリジナル曲と歌ってみたが2本ずつ。2026年に出た3本は、オリジナル曲が2本、歌ってみたが1本です。',
+    '兎田ぺこらの歌は、オリジナル曲と歌ってみたが2本ずつです。2026年に出た3本は、オリジナル曲が2本、歌ってみたが1本です。',
   );
 });
 

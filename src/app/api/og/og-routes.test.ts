@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import * as fonts from '@/og/fonts';
+import { OG_TAGLINE } from '@/og/tagline';
 
 import { GET as milestone } from './milestone/route';
 import { GET as song } from './song/route';
@@ -32,6 +33,23 @@ it.each([...ROUTES, ...MORE])('/api/og/%s draws a 1200 × 630 PNG', async (name,
   );
   const png = new DataView(await response.arrayBuffer());
   expect([png.getUint32(16), png.getUint32(20)]).toEqual([1200, 630]);
+});
+
+it('says it is an unofficial fan site on the Japanese cards (#531)', () => {
+  expect(OG_TAGLINE.ja).toBe('ファンが作った非公式サイト');
+});
+
+// Only the line at the bottom depends on `lang`, so the pictures differ by it alone.
+it('/api/og/milestone draws the line at the bottom in the language of `lang`', async () => {
+  const draw = async (lang: string) => {
+    const query = `?name=Test&label=Test&value=1${lang}`;
+    const response = await milestone(new Request(`https://example.com/api/og/milestone${query}`));
+    return Buffer.from(await response.arrayBuffer());
+  };
+  const [ja, en, none] = [await draw('&lang=ja'), await draw('&lang=en'), await draw('')];
+  expect(ja.equals(en)).toBe(false);
+  // Addresses shared before `lang` existed.
+  expect(none.equals(en)).toBe(true);
 });
 
 it.each(ROUTES)('/api/og/%s answers 500 when the card cannot be drawn', async (name, GET) => {

@@ -56,7 +56,11 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
     title: '星街すいせいの歌',
-    back: { label: '星街すいせい', href: '/ja/talents/hoshimachi-suisei' },
+    back: {
+      label: '星街すいせい',
+      href: '/ja/talents/hoshimachi-suisei',
+      navLabel: 'パンくずリスト',
+    },
     count: { value: '92', unit: '本' },
     summary: summaryOf('星街すいせい', songs(92, 46, 8)),
     note: ja.music.talent.note,
@@ -91,7 +95,7 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('talent-music-art').children).toHaveLength(4);
     // The kinds in a sentence (#445), without the most viewed song.
     await expect(canvas.getByTestId('talent-music-summary')).toHaveTextContent(
-      '星街すいせいの歌は、オリジナル曲と歌ってみたが46本ずつ。2026年に出た8本は、すべてオリジナル曲です。',
+      '星街すいせいの歌は、オリジナル曲と歌ってみたが46本ずつです。2026年に出た8本は、すべてオリジナル曲です。',
     );
   },
 };
@@ -100,7 +104,11 @@ export const Populated: Story = {
 export const English: Story = {
   args: {
     title: 'Hoshimachi Suisei’s songs',
-    back: { label: 'Hoshimachi Suisei', href: '/en/talents/hoshimachi-suisei' },
+    back: {
+      label: 'Hoshimachi Suisei',
+      href: '/en/talents/hoshimachi-suisei',
+      navLabel: 'Breadcrumb',
+    },
     count: { value: '30', unit: 'songs' },
     summary: summaryOf('Hoshimachi Suisei', songs(30, 4, 6), 'en'),
     note: en.music.talent.note,
@@ -139,7 +147,7 @@ export const Empty: Story = {
   parameters: { talentId: 'sorashina-sopia' },
   args: {
     title: '宙科そぴあの歌',
-    back: { label: '宙科そぴあ', href: '/ja/talents/sorashina-sopia' },
+    back: { label: '宙科そぴあ', href: '/ja/talents/sorashina-sopia', navLabel: 'パンくずリスト' },
     count: null,
     summary: null,
     note: null,

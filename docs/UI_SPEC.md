@@ -60,12 +60,29 @@ analytics specs. They are not negotiable; a component that violates one is wrong
    `computed_at` (`analytics_snapshots`) as **"data as of …"**. Never imply real-time
    precision we don't have. A metric whose inputs are null renders as **"—"**, never `0`
    (`0` is a real value that would lie — `YOUTUBE_ANALYTICS_SPEC.md` §3).
+   Short counts (`formatCount`, #546) are **cut off, never rounded up**, so nothing reads as
+   a milestone it hasn't reached: 1億9,600万 is `1.96億`, not `2億`. 億 and B have up to two
+   decimals; 万, K and M have one below 100 of the unit and none from there. Zeros at the
+   end are dropped (`2億`). Only two are rounded up (`formatCountUp`), because a lower
+   number would be untrue: what is left before a milestone, and "N or fewer"
+   (「ふだんは1.3万以下」 for 12,345). An "at least N" is cut off.
 4. **Discovery through connection.** Every chart offers a path to "who else?" / "what
    next?" — consistent **drill-in to a talent** from every Persona B view.
 5. **Reuse, don't reinvent.** Aggregation + geometry live in pure, framework-free
    `src/domain/` builders (unit-testable); components only render their output
    (`docs/visualizations.md`). Reads go through the `use cache` layer in `src/db/queries.ts`;
    **never fetch or derive whole-dataset on the request path** (`ARCHITECTURE.md` §3).
+
+### 1.0 Jumps inside a page (#548)
+
+- Every link to a section of the page it is on scrolls there smoothly. Use
+  `SectionLink`, never a bare `<a href="#…">` or Next's `Link`.
+- At once with `prefers-reduced-motion: reduce`. Going to another page, back, forward,
+  reload and moving the focus are always at once, so never set `scroll-behavior` in CSS.
+- The section stops below anything stuck to the top: set `scroll-padding-top` for the
+  page (`globals.css`) instead of working out an offset.
+- The address gets the hash, and the keyboard goes on from the section, with no ring
+  around it.
 
 ### 1.1 A talent's colours
 
@@ -274,6 +291,70 @@ After each fes., once its official list is out:
 
 Someone must check every added or changed entry against the list, which is an image.
 The tests check IDs, names and counts, so they miss two people with swapped colours.
+
+### 1.4 Controls
+
+- **Anything you press has square corners** (#522): buttons, filters, search boxes and
+  page numbers, and their placeholders while a page loads. Rounded corners are for
+  pictures and panels, circles for アバター. `rounded-label` (4px) is only for labels you
+  can't press and the focus ring of the nav's and footer's links.
+- **A filled filter that is chosen has the accent as its background, `on-accent` text and a
+  ✓**, on every page, so it doesn't depend on colour. One exception, decided by the owner
+  on 2026-12-27: the unit filter on `/talents?group=` has the accent and an ×, and no ✓.
+  The × already marks it as chosen, and it isn't one choice among several.
+- Text that only narrows a list or switches a view can stay plain text with an
+  underline, the chosen one in the accent (`/lives`, the branches).
+- Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
+  text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
+  count that is a link has › on its right (`caret-right`).
+- While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
+  and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
+  bright while the rest of the page dims (`data-nav-person`), and no line shows through
+  the dimmed faces (`data-nav-solid`) (#524).
+- A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an
+  × while there is text. The same × takes out a chosen person (`ClearChoiceLink`). All are
+  at least 44px each way (#525).
+- A plain text link that can be narrower than 44px uses `focus-box` (#521), not
+  `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
+  edge, and the box to tap and the focus ring are centred on the text.
+
+### 1.5 Japanese wording (#531)
+
+The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
+one of the forms it can find; the rest, and text outside the dictionary, need a reader.
+
+| Use | Not | Why |
+| --- | --- | --- |
+| 現在、／表示されます／確認できている／掲載します | いま、／出ます／分かっている／載せます | The owner's choice (#523) |
+| いま (before the words it belongs to: 「いま伸びている」) | 今 | 今週, 今日 and 今まで stay in kanji |
+| Shorts | ショート | YouTube's own name |
+| ほか | 他 (but その他) | One spelling |
+| いちばん | 最も | Fits the site's voice |
+| 分かる・分からない | わかる・わからない | One spelling |
+| 人 | 名 | The same counter everywhere |
+| 歌枠 | 歌枠ライブ | 「ライブ」 is another page |
+| 高評価 | いいね | YouTube's own word |
+| 大台 | マイルストーン | One word |
+| 支部 | ブランチ | The word fans use |
+| 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
+| 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
+| 検索 (a search field and its button) | 探す | 「楽曲を探す」 as an invitation is fine |
+| 閉じる | たたむ, 少なくする | One word for one action |
+| {count}人をすべて見る | すべてを出す, {count}人すべて | One word for one action |
+| タレント, タレント一覧 | ロスター | That is our word, not a visitor's |
+| 〜 (U+301C), %, + | ～ (U+FF5E), ％, ＋ | Look-alikes; ＋ stays in a formula with ÷ |
+| 出演：, a full-width colon | 出演:, a half-width one | Japanese punctuation |
+| 。 between sentences | 「 — 」 in a sentence | That is English punctuation; page titles keep it |
+| 53本, 66万回再生 | 53 本, 66万 回再生 | No space around a number, except between a name and its count: 「歌ってみた 12」 |
+| HoloSphere で, Shorts も | HoloSphereで, Shortsも | One space between an English word and a particle; none in one word (YouTubeチャンネル) or beside 、。（） |
+| hololive JP; ホロライブ alone | ホロライブ JP | English with a branch's name |
+| ファンが作った非公式サイト | ファンが作る非公式のサイト | The approved sentence (#445) |
+
+- 楽曲 is the page and its search, 曲 is one song when counting, and 歌 is a video of a
+  talent singing (not 踊ってみた, Shorts or 歌枠).
+- A link has the name of the page it goes to: 「アクティビティ」, 「コラボ」.
+- A note with a 。 inside also ends with one. Headings, buttons and a note of one short
+  phrase don't.
 
 ---
 
@@ -716,9 +797,14 @@ each music video they hosted or took part in into exactly one tab:
 - A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
   on anything else, never "other covers" on an original. Its count is every video of
   the song in the catalog, and it is left out below 2.
-- 次の大台 is the next of 10万・50万・100万・500万・1,000万・5,000万・1億・2億
-  (`view-milestones.ts`). Its line runs from the one before, and takes the accent from
-  90% of the way. A hidden count has none, and shows 「—」.
+- 次の大台 (#538) is the next of 10万・50万・100万, then every 100万 up to 1,000万, every
+  1,000万 up to 1億, and every 5,000万 from there, with no top. 20万–40万 and 60万–90万 are
+  not milestones. A song exactly on one heads for the next. `view-milestones.ts` is the
+  only definition: the badges and the activity view's 「もうすぐ大台」 use it too, though
+  the activity view shows what the last nightly job saved, and only milestones of 100万
+  or more (#542): 10万 and 50万 filled its 12 places. A song's line runs from the one
+  before, and takes the accent from 90% of the way. A hidden count has none, and shows
+  「—」.
 - Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.
 - The description counts covers and originals. With neither, it says so, and counts
   their Shorts, 歌枠 and 踊ってみた when they have some.
@@ -727,7 +813,7 @@ each music video they hosted or took part in into exactly one tab:
   hololive's three newest songs.
 - 「この7日」 (#432) is the views a video gained since the last reading on or before the
   UTC day 7 days before its latest reading, so it covers about 6 to 7+ days, not exactly
-  7. The notes say so: 「7日前の日の最後の記録から」. The nightly analytics job writes it to
+  7. The notes say so: 「7日前の最後の記録から」. The nightly analytics job writes it to
   `music_video_gains` with when the base is from (`from_at`) and the latest reading
   (`to_at`) (`src/scripts/_song-gains.ts`). It is only known when the video was read
   within 3 days before that day (its own history row, or a day the sweep ran), the same

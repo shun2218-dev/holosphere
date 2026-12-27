@@ -187,7 +187,12 @@ test.describe('Talents directory', () => {
           '[data-testid="talent-view-switch"] a, [data-testid^="talent-branch-"], [data-testid="talent-search-form"] button',
         );
         for (const box of await targets.evaluateAll((all) =>
-          all.map((el) => el.getBoundingClientRect().toJSON()),
+          all.map((el) => {
+            // A `focus-box` link is as wide as its text: what you tap is its `::before`.
+            const box = el.getBoundingClientRect();
+            const before = Number.parseFloat(getComputedStyle(el, '::before').width) || 0;
+            return { width: Math.max(box.width, before), height: box.height };
+          }),
         )) {
           expect(box.width).toBeGreaterThanOrEqual(44);
           expect(box.height).toBeGreaterThanOrEqual(44);
@@ -355,7 +360,10 @@ test.describe('Talents directory: graduated or no longer active', () => {
       const expected = matches(name);
 
       await page.getByTestId('talent-search-input').fill(name);
-      await page.getByTestId('talent-search-form').getByRole('button').click();
+      await page
+        .getByTestId('talent-search-form')
+        .getByRole('button', { name: { ja: '検索', en: 'Search' }[lang], exact: true })
+        .click();
       await expect(page).toHaveURL(/\?q=/);
       await loaded(page);
 
@@ -369,10 +377,11 @@ test.describe('Talents directory: graduated or no longer active', () => {
       }
       await expect(page.getByTestId('talent-only-ended')).toContainText(
         expected.length === 1
-          ? { ja: '卒業・活動終了に1人', en: '1 in Graduated or no longer active' }[lang]
-          : { ja: `卒業・活動終了に${expected.length}人`, en: `${expected.length} in Graduated` }[
-              lang
-            ],
+          ? { ja: '「卒業・活動終了」に1人', en: '1 in Graduated or no longer active' }[lang]
+          : {
+              ja: `「卒業・活動終了」に${expected.length}人`,
+              en: `${expected.length} in Graduated`,
+            }[lang],
       );
       await expect(page.getByTestId('talent-directory-empty')).toHaveCount(0);
       // The first rows load early, even in the last section.

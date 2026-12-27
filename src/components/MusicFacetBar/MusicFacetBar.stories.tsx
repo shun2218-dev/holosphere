@@ -144,7 +144,7 @@ export const Localized: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const karaoke = canvas.getByTestId('facet-karaoke');
-    await expect(karaoke).toHaveTextContent('歌枠も ＋480');
+    await expect(karaoke).toHaveTextContent('歌枠も +480');
     await expect(karaoke).toHaveAttribute('aria-current', 'true');
     // Toggling the active karaoke chip off returns to the bare catalog.
     await expect(karaoke).toHaveAttribute('href', '/ja/music');

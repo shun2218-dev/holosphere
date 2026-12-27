@@ -52,7 +52,7 @@ test.describe('Phone navigation', () => {
 
   test('the menu works with the keyboard, and Escape returns to its button', async ({ page }) => {
     await page.goto('/ja');
-    const nav = page.getByRole('navigation', { name: 'Primary' });
+    const nav = page.getByRole('navigation', { name: 'メインメニュー' });
     await expect(nav.getByRole('link', { name: '楽曲' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'タグ' })).toBeHidden();
 

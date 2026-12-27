@@ -53,7 +53,7 @@ const meta = {
     ],
     clearHref: null,
     allHref: `${BASE}?all=1`,
-    asOf: '楽曲全体で最後に再生数を更新した日: 2026年10月25日',
+    asOf: '楽曲の再生数は2026年10月25日に更新。',
     locale: 'ja',
     labels: ja.music.songHub.videos,
     cardLabels: ja.music.card,
@@ -129,7 +129,12 @@ export const SingleVideo: Story = {
       'href',
       '/ja/talents/0',
     );
-    await userEvent.click(canvas.getByText('ほか3人'));
+    const fold = canvas.getByText('ほか3人');
+    // Our caret, not the browser's: it points down once the names are open.
+    const caret = within(fold).getByTestId('icon-caret-down');
+    const closed = getComputedStyle(caret).rotate;
+    await userEvent.click(fold);
+    await waitFor(() => expect(getComputedStyle(caret).rotate).not.toBe(closed));
     await expect(canvas.getByRole('link', { name: 'さくらみこ' })).toBeVisible();
     await expect(canvas.queryByTestId('song-sort')).toBeNull();
     await expect(canvas.queryByTestId('song-more-phone')).toBeNull();

@@ -27,7 +27,7 @@ const SIX: CrystalBallRow[] = [
     'HTDQTpaPB88',
     '角巻わため 3rd Album『Hop Step Sheep』クロスフェード',
     ['tsunomaki-watame', '角巻わため', '#FFF29E'],
-    100_000,
+    1_000_000,
     0.6,
     1,
   ),
@@ -35,7 +35,7 @@ const SIX: CrystalBallRow[] = [
     '7eArl_Aj6uQ',
     '新曲『アイシカケ』！フルは関連動画から‼️#音乃瀬奏 #アイシカケ',
     ['otonose-kanade', '音乃瀬奏', '#FFE7B5'],
-    100_000,
+    1_000_000,
     1,
     3,
   ),
@@ -43,7 +43,7 @@ const SIX: CrystalBallRow[] = [
     '9I2joAEu_Ds',
     '放課後に自撮りしたよ🫶 #もんた界隈 #shorts #ホロライブ',
     ['hakui-koyori', '博衣こより', '#FFACD3'],
-    100_000,
+    3_000_000,
     // The soonest end has passed since the reading: any time now.
     -0.5,
     1.6,
@@ -52,7 +52,7 @@ const SIX: CrystalBallRow[] = [
     '2Z6f4XNNOls',
     'Going My Way / AZKi × 星街すいせい (official)',
     ['hoshimachi-suisei', '星街すいせい', '#50E5F9'],
-    1_000_000,
+    10_000_000,
     10,
     20,
   ),
@@ -60,7 +60,7 @@ const SIX: CrystalBallRow[] = [
     'uWcSGNdbcb8',
     '【逆凸】一週間企画4日目！夜中にいきなり『今からオフコラボ』しようと電話したら何人来てくれるのか？ぺこ！',
     ['pekora', '兎田ぺこら', '#88D2FF'],
-    1_000_000,
+    2_000_000,
     30,
     60,
   ),
@@ -68,7 +68,7 @@ const SIX: CrystalBallRow[] = [
     'oCUVQ3S23KA',
     'とある理由で入店拒否されるマリン船長#shorts',
     ['houshou-marine', '宝鐘マリン', '#FD9F8D'],
-    1_000_000,
+    150_000_000,
     95,
     140,
   ),
@@ -114,6 +114,8 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('crystal-eta-9I2joAEu_Ds')).toHaveTextContent('あと2日以内');
     await expect(canvas.getByTestId('crystal-eta-uWcSGNdbcb8')).toHaveTextContent('あと4〜9週間');
     await expect(canvas.getByTestId('crystal-eta-oCUVQ3S23KA')).toHaveTextContent('あと3〜5か月');
+    // Past 1億, every 5,000万 (#538).
+    await expect(canvas.getByTestId('crystal-tile-oCUVQ3S23KA')).toHaveTextContent('1.5億');
     await userEvent.click(canvas.getByTestId('crystal-ball-show-all'));
     await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
   },
@@ -139,7 +141,17 @@ export const Single: Story = {
   },
 };
 
-/** Nothing heading for a milestone. */
+/** Fewer than one full set: every tile at once, and no 「すべて見る」. */
+export const Few: Story = {
+  args: { rows: SIX.slice(0, 4) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(4);
+    await expect(canvas.queryByTestId('crystal-ball-show-all')).not.toBeInTheDocument();
+  },
+};
+
+/** Nothing heading for 100万 or more (#542). */
 export const Empty: Story = {
   args: { rows: [] },
   play: async ({ canvasElement }) => {
@@ -147,7 +159,16 @@ export const Empty: Story = {
   },
 };
 
-/** English: "100K views in about 1 day". */
+export const EmptyEnglish: Story = {
+  args: { rows: [], labels: en.activity.milestones, locale: 'en' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('crystal-ball-empty')).toHaveTextContent(
+      '1M views or more',
+    );
+  },
+};
+
+/** English: "1M views in about 1 day". */
 export const English: Story = {
   args: { labels: en.activity.milestones, locale: 'en' },
   play: async ({ canvasElement }) => {

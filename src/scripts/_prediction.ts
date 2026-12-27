@@ -36,20 +36,12 @@
  * Only the curated, bounded board — id, talent, current/target, the ETA *range*, and the progress
  * fraction — is emitted; raw history rows never leave this module.
  */
+import { MIN_TARGET_MILESTONE, nextViewMilestone } from '@/domain/song/view-milestones';
+
 import type { Counts } from './_metrics-delta';
 
 /** Milliseconds in one day — the slope/ETA normalization unit (per-day). */
 const MS_PER_DAY = 86_400_000;
-
-/**
- * The round-number view milestones a "Road to ___" countdown can target, ascending. The nearest
- * one strictly above a video's current views is its goal; a video already past the top rung is
- * skipped (no milestone left to chase). These are the culturally-celebrated round numbers, not an
- * arbitrary grid — overridable for tests via {@link PredictionOptions.milestones}.
- */
-export const DEFAULT_MILESTONES: readonly number[] = [
-  100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 50_000_000, 100_000_000,
-];
 
 /**
  * Minimum usable history samples before a video can be predicted at all. A least-squares slope's
@@ -160,8 +152,6 @@ export type PredictionPayload = {
 };
 
 export interface PredictionOptions {
-  /** Override the milestone ladder (tests / tuning). */
-  milestones?: readonly number[];
   /** Override {@link MIN_SAMPLES}. */
   minSamples?: number;
   /** Override {@link MIN_VIEWS_PER_DAY}. */
@@ -239,20 +229,12 @@ function linearFit(points: readonly FitPoint[]): LinearFit | null {
   return { slope, slopeStdError };
 }
 
-/** The nearest milestone strictly greater than `views`, or `null` when already past the top rung. */
-function nextMilestone(views: number, milestones: readonly number[]): number | null {
-  for (const m of milestones) {
-    if (m > views) return m;
-  }
-  return null;
-}
-
 /**
  * Reduce a video's raw samples to the regression's usable `(t, views)` points: drop any reading
  * with a hidden/absent view count or an unparseable timestamp (never coerced to 0), sort ascending
  * by time, and rebase `t` to days since the earliest usable sample. Returns the points plus the
  * latest sample's view count and timestamp (the "you are here" anchor) — or `null` when fewer than
- * `minSamples` usable points survive.
+ * `minSamples` usable points survive, or when the newest reading is hidden.
  */
 function usablePoints(
   samples: readonly PredictionSample[],
@@ -270,6 +252,8 @@ function usablePoints(
   parsed.sort((a, b) => a.ms - b.ms);
   const t0 = parsed[0].ms;
   const latest = parsed[parsed.length - 1];
+  // Hidden since its last count: that count is no longer "now", so there is nothing to count from.
+  if (samples.some((s) => s.viewCount == null && Date.parse(s.capturedAt) > latest.ms)) return null;
   const points = parsed.map((p) => ({ t: (p.ms - t0) / MS_PER_DAY, views: p.views }));
   return { points, currentViews: latest.views, latestCapturedAt: latest.iso };
 }
@@ -284,11 +268,11 @@ interface Candidate extends PredictionEntry {
  * `predictions` payload, **soonest expected crossing first**.
  *
  * A video yields a countdown only when ALL honesty gates pass: ≥ `minSamples` usable readings, a
- * time axis with spread, a fitted slope above {@link MIN_VIEWS_PER_DAY}, an unreached milestone
- * left to chase, a confidence band that stays strictly above zero (the data can *confirm* upward
- * growth), and a pessimistic ETA edge within {@link MAX_HORIZON_DAYS}. Anything that fails — a
- * plateau, a decline, a too-noisy or too-sparse history, a video already past the top milestone —
- * is silently skipped, never shown as a false-precise or implausibly-distant guess.
+ * time axis with spread, a fitted slope above {@link MIN_VIEWS_PER_DAY}, a confidence band that
+ * stays strictly above zero (the data can *confirm* upward growth), a pessimistic ETA edge
+ * within {@link MAX_HORIZON_DAYS}, and a milestone of at least {@link MIN_TARGET_MILESTONE}. Anything that fails — a plateau, a decline, a too-noisy or
+ * too-sparse history — is silently skipped, never shown as a false-precise or
+ * implausibly-distant guess.
  *
  * The emitted ETA is always the **range** `[etaDaysSoonest, etaDaysLatest]`, computed at the two
  * band edges; the central rate is used only to order the board. Accepts an empty list and a roster
@@ -298,7 +282,6 @@ export function buildPredictions(
   videos: readonly PredictionVideo[],
   options: PredictionOptions = {},
 ): PredictionPayload {
-  const milestones = options.milestones ?? DEFAULT_MILESTONES;
   const minSamples = options.minSamples ?? MIN_SAMPLES;
   const minViewsPerDay = options.minViewsPerDay ?? MIN_VIEWS_PER_DAY;
   const confidenceZ = options.confidenceZ ?? CONFIDENCE_Z;
@@ -318,9 +301,12 @@ export function buildPredictions(
     // Plateau / decline gate: a non-growing (or crawling) trend is suppressed outright.
     if (fit.slope < minViewsPerDay) continue;
 
-    // Next round-number milestone to chase; skip videos already past the top rung.
-    const target = nextMilestone(usable.currentViews, milestones);
-    if (target === null) continue;
+    // The next milestone to chase, the same one the talent pages show (#538).
+    const milestone = nextViewMilestone(usable.currentViews);
+    if (milestone === null) continue;
+    const { target, remaining } = milestone;
+    // Before the top-N cut, so larger milestones fill the board.
+    if (target < MIN_TARGET_MILESTONE) continue;
 
     // Confidence band on the slope. Floor the half-width at a fraction of the slope so a perfectly
     // linear fit still yields a *range* (never a false-precise point); the SE term widens it for
@@ -331,7 +317,6 @@ export function buildPredictions(
     const slopeHigh = fit.slope + margin;
     if (slopeLow <= 0) continue;
 
-    const remaining = target - usable.currentViews;
     const etaDaysSoonest = remaining / slopeHigh; // optimistic edge → sooner
     const etaDaysLatest = remaining / slopeLow; // pessimistic edge → later
     const etaDaysCentral = remaining / fit.slope;

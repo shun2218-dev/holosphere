@@ -102,6 +102,12 @@ describe('LIVE_SETLISTS', () => {
       expect(names).not.toContain(undefined);
       expect(new Set(names).size).toBe(names.length);
     }
+    // When every show says who was in it, together they are the whole cast.
+    if (setlist.shows.every(({ performers }) => performers)) {
+      const keyOf = (p: LivePerformer) => (typeof p === 'string' ? p : p.name.ja);
+      const inShows = setlist.shows.flatMap(({ performers = [] }) => performers.map(keyOf));
+      expect(new Set(inShows)).toEqual(new Set(live.performers.map(keyOf)));
+    }
     for (const show of setlist.shows) {
       expect(show.songs.length).toBeGreaterThan(0);
       expect(problems(show.performers ?? [])).toEqual([]);

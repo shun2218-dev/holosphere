@@ -16,7 +16,7 @@ const DAY = { day: 'numeric' } as const;
 const MONTH_DAY = { ...DAY, month: 'long' } as const;
 const FULL = { ...MONTH_DAY, year: 'numeric' } as const;
 
-/** 「2025年3月8日～9日」, "March 8 – 9, 2025": in full, for the live's own page. */
+/** 「2025年3月8日〜9日」, "March 8 – 9, 2025": in full, for the live's own page. */
 export function longLiveDate({ startDate, endDate }: Dates, locale: string): string {
   // Days, not moments: read and written in UTC, so no time zone can move them.
   const format = (options: Intl.DateTimeFormatOptions) =>
@@ -29,7 +29,7 @@ export function longLiveDate({ startDate, endDate }: Dates, locale: string): str
   const sameMonth = startDate.slice(0, 7) === endDate.slice(0, 7);
   const sameYear = startDate.slice(0, 4) === endDate.slice(0, 4);
   const rest = sameMonth ? DAY : sameYear ? MONTH_DAY : FULL;
-  return `${format(FULL).format(start)}～${format(rest).format(end)}`;
+  return `${format(FULL).format(start)}〜${format(rest).format(end)}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

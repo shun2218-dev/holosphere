@@ -20,7 +20,7 @@ describe('<CollabShare />', () => {
   it('says the newest year’s share in a sentence', () => {
     render(<CollabShare share={share} labels={ja.collabView.share} locale="ja" />);
     expect(screen.getByTestId('collab-share-headline')).toHaveTextContent(
-      '2026年は、配信の 25% がほかの人と一緒の配信',
+      '2026年は、配信の25%がコラボ',
     );
   });
 

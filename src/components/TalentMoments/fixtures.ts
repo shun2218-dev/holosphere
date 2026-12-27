@@ -79,7 +79,7 @@ export const SUISEI_MOMENTS: TalentMoment[] = (
       date: null,
       title: 'バックステージ映像ダイジェスト【#星街すいせい50万人記念ライブ】',
       videoId: 'live50',
-      value: 'いいねとコメントの率13.37%',
+      value: '高評価とコメントの割合13.37%',
       note: '（いちばん高い）',
     },
   ] satisfies Omit<TalentMoment, 'milestoneKind'>[]

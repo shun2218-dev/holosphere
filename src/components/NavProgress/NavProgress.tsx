@@ -3,6 +3,8 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
 
+// Listens for back and forward from the first page on.
+import '@/components/ScrollToHash/came-back';
 import { type NavPhase, navProgress, routeCommitted } from './nav-progress';
 
 export interface NavProgressBarProps {

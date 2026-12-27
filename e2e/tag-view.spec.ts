@@ -28,7 +28,12 @@ async function checkLayout(page: Page) {
     '[data-testid="back-to-tags"], [data-testid="tag-talents"] a, [data-testid="tag-talents"] summary, [data-testid^="tag-video-"] a[href^="/"]',
   );
   for (const box of await targets.evaluateAll((elements) =>
-    elements.map((element) => element.getBoundingClientRect().toJSON()),
+    elements.map((el) => {
+      // A `focus-box` link is as wide as its text: what you tap is its `::before`.
+      const box = el.getBoundingClientRect();
+      const before = Number.parseFloat(getComputedStyle(el, '::before').width) || 0;
+      return { width: Math.max(box.width, before), height: box.height };
+    }),
   )) {
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);

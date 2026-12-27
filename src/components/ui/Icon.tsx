@@ -9,8 +9,8 @@ import { cn } from '@/utils/cn';
  * emoji (🌟🎤✨🆕🏆🎂📈🔥💎💓💜💬🕊️♪🎮🏅), which render in platform-specific emoji
  * fonts and clash with the site's muted, monochrome line-art design. These icons
  * are **line art on `currentColor`** — they inherit the surrounding text color and
- * per-badge tint, exactly like the existing `StatGlyph`/`ShareIcon` convention
- * documented in `VideoCard.tsx`.
+ * per-badge tint. Every icon the site draws is here (#526): `no-inline-svg.test.ts`
+ * keeps new ones from being drawn inside a component.
  *
  * a11y: every icon is `aria-hidden` by default — the meaning is always carried by
  * an adjacent visible label or an sr-only note, never by the glyph alone. Pass a
@@ -24,15 +24,21 @@ export type IconName =
   | 'search' // submit a search
   | 'list' // the list view
   | 'calendar' // the calendar view
+  | 'menu' // open the phone's menu
+  | 'share' // share a record
+  | 'eye' // a view count
+  | 'sort' // the order of a list
+  | 'close' // empty a field, take a choice out, close the menu
   | 'trophy' // view milestone / most-viewed
   | 'cake' // anniversary
   | 'music-note' // thumbnail placeholder
-  | 'arrow-right' // "go to this section" affordance on link cards
+  | 'arrow-right' // after a link's words: where it goes
+  | 'caret-right' // beside a count that is a link
   | 'arrow-left' // "back to the parent" breadcrumb
   | 'arrow-up-right' // a link that leaves the site (a YouTube channel)
   | 'check' // selected facet / filter chip
   | 'caret-up' // trend rising
-  | 'caret-down'; // trend falling
+  | 'caret-down'; // opens and closes what is under it, or a list to choose from
 
 /**
  * Inner SVG geometry per icon, drawn on a 24×24 grid as line art (stroked with
@@ -76,6 +82,19 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   ),
   list: <path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
   calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  share: <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 15V3M8 7l4-4 4 4" />,
+  // The one filled icon: the owner kept its shape for now (#526, 2026-12-27).
+  eye: (
+    <path
+      d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+      fill="currentColor"
+      fillRule="evenodd"
+      stroke="none"
+    />
+  ),
+  sort: <path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4" />,
   'arrow-right': (
     <>
       <path d="M5 12h13" />
@@ -104,6 +123,7 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   // weaker than the ▲ it replaces.
   'caret-up': <path d="M4 16l8-8 8 8" />,
   'caret-down': <path d="M4 8l8 8 8-8" />,
+  'caret-right': <path d="M8 4l8 8-8 8" />,
 };
 
 /**

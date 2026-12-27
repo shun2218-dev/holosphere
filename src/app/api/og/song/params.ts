@@ -76,5 +76,5 @@ export function songOgSubtitle(
   if (talents !== null) {
     parts.push(lang === 'ja' ? `${talents}人` : talents === 1 ? '1 talent' : `${talents} talents`);
   }
-  return parts.join(' · ');
+  return parts.join(lang === 'ja' ? '、' : ' · ');
 }

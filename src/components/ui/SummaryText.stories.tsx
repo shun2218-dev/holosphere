@@ -234,7 +234,7 @@ export const BranchUnderTheName: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('hololive JP');
     await expect(canvasElement).toHaveTextContent(
-      'hololive JP には、0期生から2026年デビューのアソビ★まわり隊！まで、3のグループに3人のタレントが活動しています。',
+      'hololive JP では、0期生から2026年デビューのアソビ★まわり隊！まで、3グループの3人のタレントが活動しています。',
     );
   },
 };

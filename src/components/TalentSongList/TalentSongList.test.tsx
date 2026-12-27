@@ -58,7 +58,14 @@ const props = (over: Partial<TalentSongListProps>): TalentSongListProps => ({
   chips: [],
   chipsLabel: l.filtersAria,
   sort: { label: l.sort, options: [] },
-  search: { action: '/', q: '', hidden: [], label: l.search, submit: l.searchSubmit },
+  search: {
+    action: '/',
+    q: '',
+    hidden: [],
+    label: l.search,
+    submit: l.searchSubmit,
+    clearText: l.clearText,
+  },
   columns: l.columns,
   gainLabels: { window: l.gainWindow, none: l.gainNone },
   groups: [],
@@ -150,5 +157,18 @@ describe('「もっと見る」 past the first batch (#428)', () => {
     await waitFor(() => expect(rowCount()).toBe(24));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+});
+
+describe('the sort (#520)', () => {
+  it('has the icon instead of the word, and both controls keep the name', () => {
+    const options = [{ id: 'new', label: '新しい順', href: '/', active: true }];
+    render(<TalentSongList {...props({ sort: { label: l.sort, options } })} />);
+    expect(screen.queryByText(l.sort)).toBeNull();
+    expect(screen.getByRole('combobox', { name: l.sort })).toHaveValue('new');
+    expect(screen.getByRole('list', { name: l.sort })).toContainElement(
+      screen.getByRole('link', { name: '新しい順' }),
+    );
+    expect(screen.getByTestId('icon-sort')).toHaveAttribute('aria-hidden', 'true');
   });
 });

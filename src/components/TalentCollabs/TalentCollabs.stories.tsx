@@ -71,7 +71,7 @@ export const Populated: Story = {
       'href',
       talentPairPath('ja', 'hoshimachi-suisei', 'miko'),
     );
-    await expect(tiles[0]).toHaveTextContent('さくらみこJP 0期生・640回2人の動画を見る');
+    await expect(tiles[0]).toHaveTextContent('さくらみこJP 0期生・640回2人が出た企画を見る');
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
       'よく一緒に配信するタレント',
     );
@@ -88,12 +88,14 @@ export const PopulatedOnAPhone: Story = {
     await expect(rows).toHaveLength(5);
     await expect(rows[0]).toHaveTextContent('640回');
     await expect(rows[0]).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
-    await expect(canvas.getByText('一緒に出た企画の回数。押すと2人の動画の一覧へ')).toBeVisible();
+    await expect(
+      canvas.getByText('一緒に出た企画の回数。選ぶと、2人が出た企画の一覧へ。'),
+    ).toBeVisible();
     // 44px or more to touch.
     await expect(rows[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     // Only the shorter heading is read out.
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
-      'よく一緒に配信する',
+      'よく一緒に配信する相手',
     );
   },
 };
@@ -141,7 +143,9 @@ export const LongNames: Story = {
   play: async ({ canvasElement }) => {
     const tiles = within(canvasElement).getByTestId('collab-tiles');
     await expect(tiles.scrollWidth).toBeLessThanOrEqual(tiles.clientWidth);
-    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(/3回2人の動画を見る$/);
+    await expect(within(tiles).getAllByRole('link')[1]).toHaveTextContent(
+      /3回2人が出た企画を見る$/,
+    );
   },
 };
 

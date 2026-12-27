@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { putBack } from '@/components/SectionLink/put-back';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { boxesAreRoomy } from '@/components/ui/focus-box-checks';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_SECTIONS, talentTocItems } from '@/domain/talent/talent-frame';
 import { talentTheme } from '@/domain/talent/talent-theme';
@@ -34,33 +36,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/** The box to tap (and the focus ring) around a link: its `::before`, centred on the text. */
-const boxOf = (link: HTMLElement) => {
-  const text = link.getBoundingClientRect();
-  const width = Number.parseFloat(getComputedStyle(link, '::before').width);
-  const middle = text.left + text.width / 2;
-  return { left: middle - width / 2, right: middle + width / 2, top: text.top, width };
-};
-
-/** Each box is big enough to tap, even 「歌」, and none covers part of the next one. */
-const boxesAreRoomy = async (links: HTMLElement[]) => {
-  for (const [i, link] of links.entries()) {
-    const box = boxOf(link);
-    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    await expect(box.width).toBeGreaterThanOrEqual(44);
-    // As tall as the link, so it never reaches into the line above or below.
-    const { top, height } = getComputedStyle(link, '::before');
-    await expect(Number.parseFloat(top)).toBe(0);
-    await expect(Number.parseFloat(height)).toBe(link.getBoundingClientRect().height);
-    // A click at either end of the box reaches this link: it is where it's drawn.
-    for (const x of [box.left + 1, box.right - 1]) {
-      await expect(document.elementFromPoint(x, box.top + 22)).toBe(link);
-    }
-    const next = links[i + 1] && boxOf(links[i + 1]);
-    if (next && next.top === box.top) await expect(box.right).toBeLessThanOrEqual(next.left + 0.5);
-  }
-};
 
 /** Every section, in page order, each a link to its id. */
 export const Populated: Story = {
@@ -162,8 +137,8 @@ const clipInsets = (clip: string) => {
 /**
  * Over the backdrop's artwork, as at the top of a talent page. On a screen wider than
  * the page (1440px and up) the band runs to both edges of the window, so its ends
- * aren't seen as square corners, and it is a touch see-through, so it veils the art
- * rather than cutting a solid strip across it. Still no sideways scrolling.
+ * aren't seen as square corners. It shows only while it is stuck, so at the top it doesn't
+ * cut a strip across the art. Still no sideways scrolling.
  */
 export const OverTheBackdrop: Story = {
   decorators: [
@@ -180,10 +155,10 @@ export const OverTheBackdrop: Story = {
     const rect = nav.getBoundingClientRect();
     const band = getComputedStyle(nav, '::before');
 
-    // The band's colour: there, and a touch see-through.
-    const alpha = alphaOf(band.backgroundColor);
-    await expect(alpha).toBeGreaterThan(0.5);
-    await expect(alpha).toBeLessThan(1);
+    // Solid, but hidden until it is stuck (always there where the browser can't tell).
+    await expect(alphaOf(band.backgroundColor)).toBe(1);
+    const canTell = CSS.supports('container-type', 'scroll-state');
+    await expect(band.opacity).toBe(canTell ? '0' : '1');
 
     // The shadow is the same colour, and spreads far enough to reach the window's left
     // and right edges (a shadow can't be hit-tested, so this checks the geometry).
@@ -204,7 +179,43 @@ export const OverTheBackdrop: Story = {
   },
 };
 
-/** The same on a phone: the band already spans the screen, and nothing scrolls sideways. */
+/**
+ * Stuck to the top with text and pictures passing under it: the band is solid, so none of
+ * them show through it (#530).
+ */
+export const StuckOverContent: Story = {
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={talentTheme('#50E5F9')}>
+        <Backdrop art={[{ videoId: 'UpEPkPg8YP4', vertical: false }]} tone="faint" />
+        <PageContainer gap="md">
+          <Story />
+          <div className="text-2xl leading-loose">
+            {Array.from({ length: 60 }, (_, i) => `${i + 1} 盛り上がった動画と再生数 `).join('')}
+          </div>
+        </PageContainer>
+      </TalentTheme>
+    ),
+  ],
+  beforeEach: putBack,
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    window.scrollTo(0, 300);
+    await waitFor(() => expect(nav.getBoundingClientRect().top).toBe(0));
+    const band = getComputedStyle(nav, '::before');
+    await waitFor(() => expect(band.opacity).toBe('1'));
+    await expect(alphaOf(band.backgroundColor)).toBe(1);
+    await expect(alphaOf(parseShadow(band.boxShadow).color)).toBe(1);
+  },
+};
+
+/** The same on a phone, where the bar is two lines tall. */
+export const StuckOverContentOnAPhone: Story = {
+  ...StuckOverContent,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** At the top on a phone: the band already spans the screen, and nothing scrolls sideways. */
 export const OverTheBackdropOnAPhone: Story = {
   ...OverTheBackdrop,
   globals: { viewport: { value: 'mobile2' } },
@@ -231,12 +242,22 @@ export const FocusedFirstLink: Story = {
   },
 };
 
+/** Waits until the section has come to rest at the page's scroll padding, below the bar. */
+const landsBelowTheBar = async (section: HTMLElement) => {
+  const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+  await waitFor(
+    () => expect(Math.abs(section.getBoundingClientRect().top - padding)).toBeLessThan(2),
+    { timeout: 3000 },
+  );
+};
+
 /**
  * After going from one talent to another, Next keeps the page you left, hidden, with
  * the same section ids. Enter on a link still reaches this page's section, and the
  * keyboard goes on from there.
  */
 export const AfterAnotherTalent: Story = {
+  beforeEach: putBack,
   decorators: [
     (Story) => (
       <TalentTheme theme={talentTheme('#50E5F9')}>
@@ -262,8 +283,45 @@ export const AfterAnotherTalent: Story = {
     await userEvent.keyboard('{Enter}');
     const own = canvas.getByTestId('own-moments');
     await expect(own).toHaveFocus();
-    await waitFor(() => expect(own.getBoundingClientRect().top).toBeLessThan(window.innerHeight));
+    // To the end: a scroll cut short here can also stop the next story's.
+    await landsBelowTheBar(own);
   },
+};
+
+/**
+ * A click scrolls smoothly to the section (#548). It ends clear of the table of contents:
+ * at the page's scroll padding, just below the bar.
+ */
+export const JumpsToASection: Story = {
+  beforeEach: putBack,
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={talentTheme('#50E5F9')}>
+        <PageContainer gap="md">
+          <Story />
+          <div className="h-[120vh] shrink-0" />
+          <section id="moments" data-testid="own-moments" className="h-[150vh] shrink-0">
+            <h2 className="text-2xl">盛り上がった動画</h2>
+          </section>
+        </PageContainer>
+      </TalentTheme>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-toc-moments'));
+    const section = canvas.getByTestId('own-moments');
+    await landsBelowTheBar(section);
+    const bar = canvas.getByTestId('talent-toc').getBoundingClientRect();
+    await expect(section.getBoundingClientRect().top).toBeGreaterThanOrEqual(bar.bottom);
+    await expect(getComputedStyle(section).outlineStyle).toBe('none');
+  },
+};
+
+/** The same on a phone, where the bar is taller. */
+export const JumpsToASectionOnAPhone: Story = {
+  ...JumpsToASection,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** Only the sections with content: someone with no songs, views or games yet. */

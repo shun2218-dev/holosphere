@@ -102,7 +102,7 @@ test.describe('Unknown URLs', () => {
   }
 
   for (const [lang, heading, home] of [
-    ['ja', 'ページが見つかりません。', 'ホームへ戻る'],
+    ['ja', 'ページが見つかりません。', 'ホームに戻る'],
     ['en', 'This page could not be found.', 'Back to home'],
   ]) {
     for (const path of [`/${lang}/no-such-page`, `/${lang}/no/such/page`]) {

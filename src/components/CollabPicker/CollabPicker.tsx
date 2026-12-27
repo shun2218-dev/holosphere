@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
-import { Icon } from '@/components/ui/Icon';
+import { SearchButton } from '@/components/ui/SearchButton';
+import { SearchField } from '@/components/ui/SearchField';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentCollabHref, talentViewHref } from '@/domain/talent/talent-view';
@@ -37,7 +38,7 @@ export interface CollabPickerProps {
   selectedId: string | null;
   /** `?q=`: the search sent without JavaScript. */
   initialQuery?: string;
-  /** `?all=1`: 「すべてを出す」 followed without JavaScript. */
+  /** `?all=1`: 「すべて見る」 followed without JavaScript. */
   initialExpanded?: boolean;
   /**
    * 「タレントを1人選ぶと、…」, between the search and the branches. Left out beside the empty
@@ -46,7 +47,7 @@ export interface CollabPickerProps {
   intro?: string;
   /**
    * Beside the empty map on a PC (#491): a smaller search box, and five avatars to a row
-   * (four rows before 「すべてを出す」). A phone and a tablet are the same either way.
+   * (four rows before 「すべて見る」). A phone and a tablet are the same either way.
    */
   compact?: boolean;
   labels: CollabPickerLabels;
@@ -54,7 +55,7 @@ export interface CollabPickerProps {
   className?: string;
 }
 
-/** Ten to a row from `md`, sixteen from `lg`: two rows of each before 「すべてを出す」. */
+/** Ten to a row from `md`, sixteen from `lg`: two rows of each before 「すべて見る」. */
 const TWO_ROWS_MD = 20;
 const TWO_ROWS_LG = 32;
 /** {@link CollabPickerProps.compact} on `lg`: five to a row, four rows. */
@@ -74,7 +75,7 @@ const MORE = `mt-2 hidden min-h-11 items-center text-sm underline decoration-1 u
  * branches, and everyone's avatar. Each avatar is a link to `?talent=`, so the
  * choice is in the URL and works without JavaScript; the search and the branches
  * only narrow the avatars, here in the browser. A PC shows two rows until
- * 「すべてを出す」; a phone scrolls them sideways.
+ * 「すべて見る」; a phone scrolls them sideways.
  *
  * Without JavaScript the search is a `GET` form: the page reads `?q=` back as
  * `initialQuery`, so it narrows the list all the same.
@@ -143,11 +144,11 @@ export function CollabPicker({
   });
 
   // How many avatars are on screen: everyone on a phone (they scroll), two rows on a
-  // PC until 「すべてを出す」.
+  // PC until 「すべて見る」.
   const visible = !collapsed
     ? shown.length
     : Math.min(shown.length, tier === 'lg' ? lgRows : tier === 'md' ? mdRows : shown.length);
-  // Without JavaScript 「すべてを出す」 is a link to `?all=1`; with it, the list opens here.
+  // Without JavaScript 「すべて見る」 is a link to `?all=1`; with it, the list opens here.
   const here = selectedId ? talentCollabHref(locale, selectedId) : talentViewHref(locale, 'collab');
   const withCount = (label: string, count: number) =>
     fillTemplate(labels.withCount, { label, count: number.format(count) });
@@ -161,34 +162,28 @@ export function CollabPicker({
         role="search"
         aria-label={labels.searchLabel}
         onSubmit={(event) => event.preventDefault()}
-        className="flex w-full items-center gap-3 border-accent border-b-2 md:gap-6"
+        className="flex w-full items-center gap-3 border-accent border-b-2"
       >
         <input type="hidden" name="view" value="collab" />
         {selectedId ? <input type="hidden" name="talent" value={selectedId} /> : null}
         <label htmlFor={inputId} className="sr-only">
           {labels.searchLabel}
         </label>
-        <input
+        <SearchField
           id={inputId}
-          type="search"
           name="q"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onValueChange={setQuery}
           placeholder={labels.searchPlaceholder}
+          clearLabel={labels.clearText}
           autoComplete="off"
           className={cn(
-            'min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-1.5 font-light text-[36px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:pb-2.5 md:text-[64px] md:leading-[1.15]',
+            'pt-2 pb-1.5 font-light text-[36px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:pb-2.5 md:text-[64px] md:leading-[1.15]',
             compact && 'lg:pb-1.5 lg:text-[36px] lg:leading-[1.3]',
           )}
           data-testid="collab-picker-input"
         />
-        <button
-          type="submit"
-          aria-label={labels.searchSubmit}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 motion-reduce:transition-none md:size-12"
-        >
-          <Icon name="search" size="lg" />
-        </button>
+        <SearchButton label={labels.searchSubmit} className="size-11 md:size-12" />
       </form>
 
       {intro ? <p className="mt-2.5 text-muted text-sm md:mt-3.5 md:text-[15px]">{intro}</p> : null}
@@ -244,6 +239,7 @@ export function CollabPicker({
               <li
                 key={talent.id}
                 data-talent-id={talent.id}
+                data-nav-person=""
                 className={cn(
                   'flex w-14 shrink-0 md:w-auto',
                   collapsed && index >= lgRows && 'md:hidden',
@@ -254,7 +250,7 @@ export function CollabPicker({
                   href={talentCollabHref(locale, talent.id)}
                   aria-current={selected ? 'true' : undefined}
                   data-testid={`collab-picker-${talent.id}`}
-                  className="group relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus md:gap-1.5"
+                  className="group relative flex min-w-0 flex-1 flex-col items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus md:gap-1.5"
                 >
                   <span
                     className="relative block size-[52px] rounded-full md:size-14"
@@ -268,7 +264,7 @@ export function CollabPicker({
                   >
                     <TalentAvatar picture={talent.picture} color={talent.color} size="fill" />
                     {/* While this person's map loads (#490). */}
-                    <LinkPendingRing placement="corner" />
+                    <LinkPendingRing placement="avatar" />
                   </span>
                   <span
                     className="block max-w-full truncate text-[10px] leading-[1.3] group-hover:underline md:text-[11px]"

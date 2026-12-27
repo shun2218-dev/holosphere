@@ -73,7 +73,7 @@ export function LiveSchedule({ stops, showCount, labels }: LiveScheduleProps) {
                 <h3 className="text-[17px] leading-[1.45] md:text-xl">{stop.city}</h3>
                 <p className="mt-0.5 text-muted text-sm">
                   {stop.venue}
-                  {stop.event ? ` · ${stop.event}` : null}
+                  {stop.event ? `${labels.placeJoin}${stop.event}` : null}
                 </p>
               </div>
               {stop.guests.length > 0 ? <Guests guests={stop.guests} labels={labels} /> : null}
@@ -89,18 +89,20 @@ function Guests({
   guests,
   labels,
 }: Pick<ScheduleStop, 'guests'> & Pick<LiveScheduleProps, 'labels'>) {
+  const withFace = guests.filter((guest) => guest.id !== null);
   return (
-    <div className="flex min-w-0 items-center gap-2.5 max-md:col-start-2">
-      <span className="flex shrink-0">
-        {guests
-          .filter((guest) => guest.id !== null)
-          .map((guest, index) => (
-            <span key={guest.id} className={cn('size-10', index > 0 && '-ml-2')}>
+    // The names go under the avatars when less than 45% of the row is left for them.
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 max-md:col-start-2">
+      {withFace.length > 0 ? (
+        <span className="flex min-w-0 flex-wrap pl-2">
+          {withFace.map((guest) => (
+            <span key={guest.id} className="-ml-2 size-10">
               <TalentAvatar picture={guest.picture} color={guest.color} size="fill" />
             </span>
           ))}
-      </span>
-      <p className="min-w-0 text-muted text-sm leading-[1.4]">
+        </span>
+      ) : null}
+      <p className="min-w-0 flex-[1_1_45%] text-muted text-sm leading-[1.4]">
         <span className="sr-only">{labels.guests} </span>
         {guests.map((guest, index) => (
           <Fragment key={guest.name}>

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { boxesAreRoomy, boxOf } from '@/components/ui/focus-box-checks';
 import { talentRef, videoRef } from '@/domain/view/refs';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -48,8 +49,8 @@ const checkCards = async (canvasElement: HTMLElement) => {
   const section = canvas.getByTestId('tag-recent');
   await expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
   for (const link of canvas.queryAllByRole('link', { name: talent.name })) {
-    const { width, height } = link.getBoundingClientRect();
-    await expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    const { height } = link.getBoundingClientRect();
+    await expect(Math.min(boxOf(link).width, height)).toBeGreaterThanOrEqual(44);
   }
   const rest = [...(canvas.queryByTestId('tag-videos-rest')?.children ?? [])];
   for (const card of rest) {
@@ -196,6 +197,38 @@ export const LongAndUnknown: Story = {
     await expect(canvas.getAllByRole('link')).toHaveLength(8);
     await checkCards(canvasElement);
   },
+};
+
+/**
+ * Names narrower than 44px (「AZKi」, 「火威青」) sit in the middle of their box, and still
+ * start where the title does (#521).
+ */
+export const ShortNames: Story = {
+  args: {
+    videos: ['AZKi', 'IRyS', '火威青', '水宮枢'].map((name, index) => ({
+      ...videos(4)[index],
+      talent: talentRef(`short-${index}`, { name, color: '#245EFF' }, `/ja/talents/short-${index}`),
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const links = canvas.getAllByRole('link').filter((link) => !link.dataset.testid);
+    await expect(links).toHaveLength(4);
+    for (const link of links) {
+      link.scrollIntoView({ block: 'center' });
+      await boxesAreRoomy([link]);
+      const title = link.closest('article')?.querySelector('h3') as HTMLElement;
+      await expect(link.getBoundingClientRect().left).toBe(title.getBoundingClientRect().left);
+    }
+    links[0].focus();
+    await expect(getComputedStyle(links[0], '::before').outlineStyle).toBe('solid');
+    await checkCards(canvasElement);
+  },
+};
+
+export const ShortNamesPhone: Story = {
+  ...ShortNames,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** An id that can't have a picture always shows the placeholder, with its title. */

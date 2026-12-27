@@ -82,7 +82,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('heatmap-headline')).toHaveTextContent(
-      '配信がいちばん多いのは 土曜。時間はどの曜日も 22時台',
+      '配信がいちばん多いのは土曜。時間はどの曜日も22時台',
     );
     await userEvent.hover(canvas.getAllByTestId('heatmap-cell-5-22')[0]);
     await expect(canvas.getByTestId('heatmap-readout')).toHaveTextContent('土曜 22時台・');
@@ -132,7 +132,7 @@ export const TiedDays: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('heatmap-headline')).toHaveTextContent(
-      '配信がいちばん多いのは 土曜、日曜。',
+      '配信がいちばん多いのは土曜、日曜。',
     );
   },
 };
@@ -143,6 +143,11 @@ export const Phone: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('heatmap-grid-phone')).toBeVisible();
     await expect(within(canvasElement).getByTestId('heatmap-grid-pc')).not.toBeVisible();
+    // The second sentence starts its own line, not in the middle of a word.
+    const headline = within(canvasElement).getByTestId('heatmap-headline');
+    const hour = within(canvasElement).getByTestId('heatmap-headline-hour');
+    await expect(hour.getClientRects()).toHaveLength(1);
+    await expect(hour.getBoundingClientRect().left).toBe(headline.getBoundingClientRect().left);
   },
 };
 
@@ -155,7 +160,7 @@ export const DaysDiffer: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('heatmap-headline')).toHaveTextContent(
-      'いちばん多い時間は 土曜13時台',
+      'いちばん多い時間は土曜13時台',
     );
   },
 };

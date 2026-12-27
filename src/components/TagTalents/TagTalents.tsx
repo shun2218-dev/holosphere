@@ -57,7 +57,7 @@ export function TagTalents({ talents, hasOtherHosts = false, locale, labels }: T
       />
       {rest.length > 0 ? (
         <details className="group mt-3" data-testid="tag-talents-more">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-control border border-accent px-5 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center border border-accent px-5 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">
               {rest.length === 1
                 ? labels.showMoreOne

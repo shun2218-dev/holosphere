@@ -47,7 +47,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('fandom-pulse-headline')).toHaveTextContent(
-      'ホロライブ全体で1日あたり 2,840万回。1週間前より 6% 多い',
+      'ホロライブ全体で1日あたり2,840万回。1週間前より6%多い',
     );
     await expect(canvas.getAllByTestId('fandom-pulse-bar')).toHaveLength(15);
     await expect(canvas.queryByTestId('fandom-pulse-gap')).not.toBeInTheDocument();
@@ -68,7 +68,7 @@ export const Fewer: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('fandom-pulse-headline')).toHaveTextContent(
-      '1週間前より 45% 少ない',
+      '1週間前より45%少ない',
     );
   },
 };
@@ -78,7 +78,7 @@ export const NoWeekEarlier: Story = {
   args: { points: readings([20e6, 21e6, 22e6, 23e6, 24e6, 25e6]) },
   play: async ({ canvasElement }) => {
     const headline = within(canvasElement).getByTestId('fandom-pulse-headline');
-    await expect(headline).toHaveTextContent('ホロライブ全体で1日あたり 2,500万回。');
+    await expect(headline).toHaveTextContent('ホロライブ全体で1日あたり2,500万回。');
     await expect(headline).not.toHaveTextContent('1週間前');
   },
 };

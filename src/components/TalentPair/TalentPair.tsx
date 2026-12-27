@@ -78,6 +78,8 @@ export interface TalentPairProps {
   /** Whether `shorts` is every Short (`?shorts=all`). */
   allShorts: boolean;
   labels: TalentPairLabels;
+  /** Names the way back for screen readers. */
+  breadcrumbLabel: string;
   /** The sentence under their names (#445). */
   summaryLabels: PairSummaryLabels;
   locale: Locale;
@@ -169,7 +171,12 @@ export function TalentPair(props: TalentPairProps) {
 
   return (
     <div data-testid="talent-pair" className="flex flex-col">
-      <Breadcrumb href={talentPath(locale, first.id)} label={first.name} testId="pair-back" />
+      <Breadcrumb
+        href={talentPath(locale, first.id)}
+        label={first.name}
+        navLabel={props.breadcrumbLabel}
+        testId="pair-back"
+      />
 
       <header className="mt-2 flex flex-col gap-5 lg:mt-6 lg:grid lg:grid-cols-[328px_minmax(0,1fr)] lg:items-end lg:gap-12">
         <div className="grid grid-cols-2 gap-1.5 lg:gap-2">
@@ -678,7 +685,7 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
             data-testid="pair-more"
             className={cn(
               linkFocus,
-              'flex min-h-12 items-center justify-center gap-2 rounded-control px-8 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/10 lg:inline-flex',
+              'flex min-h-12 items-center justify-center gap-2 px-8 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/10 lg:inline-flex',
             )}
           >
             {labels.more}
@@ -787,10 +794,11 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
               data-testid={`pair-filter-${chip.host ?? 'all'}`}
               className={cn(
                 linkFocus,
-                'inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-control px-3 text-[13px] leading-snug transition-colors motion-reduce:transition-none lg:gap-2 lg:px-4 lg:text-sm',
-                current ? 'bg-ink text-on-accent' : 'bg-white/8 hover:bg-white/16',
+                'inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap px-3 text-[13px] leading-snug transition-colors motion-reduce:transition-none lg:gap-2 lg:px-4 lg:text-sm',
+                current ? 'bg-accent text-on-accent' : 'bg-white/8 hover:bg-white/16',
               )}
             >
+              {current ? <Icon name="check" /> : null}
               <span style={current ? undefined : colour(chip.person)}>{chip.label}</span>
               <span className="text-[11px] tabular-nums opacity-75 lg:text-xs">
                 {fillTemplate(labels.filterCount, { count: number.format(chip.count) })}

@@ -12,6 +12,13 @@ import { buildSongTagStoplist } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 
+/**
+ * Keys that two different songs share, so they share one page: IRyS's "TwiLight" and
+ * Towa's "Twilight", AZKi's "ERROR" and Towa's "-ERROR". A setlist can't tell which one
+ * that page is about, so it links to neither.
+ */
+const SHARED_SONG_KEYS: ReadonlySet<string> = new Set(['twilight', 'error']);
+
 type Roster = Awaited<ReturnType<typeof getTalents>>;
 
 const stoplistOf = (roster: Roster) =>
@@ -34,9 +41,10 @@ async function songKeys(): Promise<string[]> {
 }
 
 /**
- * Finds a setlist title's own page. Null when it has none, so a title never links to
- * a 404: the songs are today's catalog, grouped the way the song page finds its song
- * (same stoplist, same spellings).
+ * Finds a setlist title's own page. Null when it has none, or when that page may be
+ * about another song, so a title never links to a 404 or a wrong song. The songs are
+ * today's catalog, grouped the way the song page finds its song (same stoplist, same
+ * spellings).
  */
 export const songLinks = cache(
   async (locale: Locale): Promise<(title: string) => string | null> => {
@@ -45,7 +53,9 @@ export const songLinks = cache(
     const stoplist = stoplistOf(roster);
     return (title) => {
       const key = songOf(title, stoplist, canonicalTagForSongKey)?.key;
-      return key !== undefined && songs.has(key) ? songHubHref(locale, key) : null;
+      return key !== undefined && songs.has(key) && !SHARED_SONG_KEYS.has(key)
+        ? songHubHref(locale, key)
+        : null;
     };
   },
 );

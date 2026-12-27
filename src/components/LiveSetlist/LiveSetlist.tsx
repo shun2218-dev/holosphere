@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 
+import { ClearChoiceLink } from '@/components/ClearChoiceLink/ClearChoiceLink';
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
-import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
+import { SECTION_HEADING } from '@/components/ui/type-scale';
 import type { LivePhase } from '@/domain/live/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -18,6 +19,8 @@ export interface SetlistSong {
   number: number | null;
   /** `unknown` when no source says. Left out when it was only the artist of a solo live. */
   performers?: 'all' | 'unknown' | readonly LivePerson[];
+  /** At a solo live: the artist wasn't in it, so `performers` aren't "with" anyone. */
+  isWithoutArtist?: boolean;
 }
 
 export interface SetlistShow {
@@ -54,6 +57,7 @@ export interface LiveSetlistProps {
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 const AVATARS = 5;
+const HEADING_ID = 'live-setlist';
 
 /** The songs of a live, by show, or only the ones someone sang (#504). */
 export function LiveSetlist({
@@ -67,8 +71,9 @@ export function LiveSetlist({
 }: LiveSetlistProps) {
   const everyone = hasGuests ? labels.everyoneButGuests : labels.everyone;
   return (
-    <section aria-labelledby="live-setlist" className="mt-11 md:mt-16" data-testid="live-setlist">
-      <h2 id="live-setlist" className={SECTION_HEADING}>
+    <section aria-labelledby={HEADING_ID} className="mt-11 md:mt-16" data-testid="live-setlist">
+      {/* Takes focus once the × has taken the chosen person, and itself, away. */}
+      <h2 id={HEADING_ID} tabIndex={-1} className={cn(SECTION_HEADING, FOCUS)}>
         {labels.heading}
       </h2>
       {setlist === null ? (
@@ -92,7 +97,7 @@ export function LiveSetlist({
                   scroll={false}
                   aria-current={tab.active ? 'true' : undefined}
                   className={cn(
-                    `relative inline-flex min-h-11 min-w-11 items-center hover:text-accent ${FOCUS}`,
+                    'focus-box inline-flex hover:text-accent',
                     tab.active && 'text-accent underline decoration-1 underline-offset-8',
                   )}
                 >
@@ -162,6 +167,8 @@ function Chosen({
   const [before, figure, after] = fillTemplate(setlist.songCount === 1 ? one : other, {
     count: setlist.songCount,
   }).split(/[[\]]/);
+  // 「曲」, or the first word after the number.
+  const unit = after.match(/^\s?\S+/)?.[0] ?? '';
   return (
     <div
       className="mt-[18px] flex flex-wrap items-center gap-x-4 gap-y-1 font-light text-[17px] leading-normal md:text-xl"
@@ -176,8 +183,11 @@ function Chosen({
           {person.name}
         </Link>
         {before}
-        <span className="text-[34px] tracking-[-0.02em]">{figure}</span>
-        {after}
+        <span className="whitespace-nowrap">
+          <span className="text-[34px] tracking-[-0.02em]">{figure}</span>
+          {unit}
+        </span>
+        {after.slice(unit.length)}
         {setlist.allCount > 0 ? (
           <span className="text-muted text-sm max-md:block">
             {fillTemplate(hasGuests ? labels.ofAllButGuests : labels.ofAll, {
@@ -186,10 +196,12 @@ function Chosen({
           </span>
         ) : null}
       </p>
-      <Link href={clearHref} scroll={false} className={cn(MORE_BUTTON, 'relative font-normal')}>
-        {labels.clear}
-        <LinkPendingRing />
-      </Link>
+      <ClearChoiceLink
+        href={clearHref}
+        label={fillTemplate(labels.clearOf, { name: person.name })}
+        focusId={HEADING_ID}
+        data-testid="live-setlist-clear"
+      />
     </div>
   );
 }
@@ -256,7 +268,7 @@ function Songs({
 }
 
 function Singers({
-  song: { performers },
+  song: { performers, isWithoutArtist },
   isSolo,
   everyone,
   labels,
@@ -271,6 +283,7 @@ function Singers({
   if (performers === 'all') return <span className={place}>{everyone}</span>;
   if (performers === 'unknown') return <span className={place}>{labels.singersUnknown}</span>;
   const names = <Names people={performers} join={labels.nameJoin} />;
+  if (isSolo && isWithoutArtist) return <span className={place}>{names}</span>;
   if (isSolo) {
     const [before, after] = labels.with.split('{names}');
     return (

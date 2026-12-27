@@ -34,9 +34,9 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     videos: [
-      video('VPhLXeU25KA', '綺麗事', 9_875_000),
-      video('di9NZ6ja_mE', 'Chatter Chatter / 星街すいせい × 宝鐘マリン', 4_886_000),
-      video('DeAD2b1x3tQ', '月に向かって撃て', 4_884_000),
+      video('VPhLXeU25KA', '綺麗事', 9_925_000),
+      video('di9NZ6ja_mE', 'Chatter Chatter / 星街すいせい × 宝鐘マリン', 4_920_000),
+      video('DeAD2b1x3tQ', '月に向かって撃て', 4_915_000),
     ],
     // 7万, 3.1万 and 2.2万 a week.
     gains: weekly({ VPhLXeU25KA: 70_000, di9NZ6ja_mE: 31_000, DeAD2b1x3tQ: 22_000 }),
@@ -62,9 +62,30 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const first = canvas.getByTestId('near-milestone-VPhLXeU25KA');
-    await expect(first).toHaveTextContent('1,000万まで あと12.5万');
-    await expect(first).toHaveTextContent('いまの伸びなら約13日');
+    await expect(first).toHaveTextContent('1,000万まで あと7.5万');
+    await expect(first).toHaveTextContent('いまの伸びなら約8日');
     await expect(first).toHaveAttribute('href', 'https://www.youtube.com/watch?v=VPhLXeU25KA');
+  },
+};
+
+/** The longest counts, just short of a milestone, never read as if they were there (#546). */
+export const JustShort: Story = {
+  args: {
+    videos: [
+      video('VPhLXeU25KA', 'もうすぐ2億回の歌', 199_990_000),
+      video('di9NZ6ja_mE', 'もうすぐ1億回の歌 / 星街すいせい × 宝鐘マリン', 98_765_432),
+    ],
+    gains: weekly({ VPhLXeU25KA: 70_000, di9NZ6ja_mE: 310_000 }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = canvas.getByTestId('near-milestone-VPhLXeU25KA');
+    await expect(first).toHaveTextContent('1.99億回');
+    await expect(first).toHaveTextContent('2億まで あと1万');
+    // 1,234,568 left, rounded up.
+    await expect(canvas.getByTestId('near-milestone-di9NZ6ja_mE')).toHaveTextContent(
+      '1億まで あと124万',
+    );
   },
 };
 
@@ -73,7 +94,7 @@ export const NoGainsYet: Story = {
   args: { gains: {} },
   play: async ({ canvasElement }) => {
     const list = within(canvasElement).getByTestId('talent-near-milestones');
-    await expect(list).toHaveTextContent('500万まで あと11.4万');
+    await expect(list).toHaveTextContent('500万まで あと8万');
     await expect(list).not.toHaveTextContent('いまの伸びなら');
   },
 };
@@ -98,7 +119,7 @@ export const English: Story = {
   args: { locale: 'en', labels: labels(en) },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('near-milestone-VPhLXeU25KA')).toHaveTextContent(
-      '10M · 125K to go',
+      '10M · 75K to go',
     );
   },
 };

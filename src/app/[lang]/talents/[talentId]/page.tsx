@@ -48,7 +48,6 @@ import {
   getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
-import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { buildTalentSummary } from '@/domain/summary/talent-summary';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import {
@@ -111,7 +110,8 @@ interface PageParams {
  */
 function milestoneValueText(m: TalentMilestone, locale: Locale, viewsLabel: string): string | null {
   if (m.kind !== 'most_viewed_stream' || m.value == null) return null;
-  return `${formatCount(m.value, locale)} ${viewsLabel}`;
+  // No space between a Japanese number and its unit.
+  return `${formatCount(m.value, locale)}${locale === 'ja' ? '' : ' '}${viewsLabel}`;
 }
 
 /** Relative path to the dynamic OG image for one milestone (`metadataBase` resolves it). */
@@ -121,7 +121,7 @@ function milestoneOgPath(
   locale: Locale,
   viewsLabel: string,
 ): string {
-  const sp = new URLSearchParams({ name: talentName, label: m.label, kind: m.kind });
+  const sp = new URLSearchParams({ name: talentName, label: m.label, kind: m.kind, lang: locale });
   const value = milestoneValueText(m, locale, viewsLabel);
   if (value) sp.set('value', value);
   return `/api/og/milestone?${sp.toString()}`;
@@ -374,11 +374,6 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const entry = songsEntry(singing.singing);
   // No song yet, but karaoke streams: the 歌 section shows those.
   const showsKaraoke = !hasSongLists && entry?.kind === 'karaoke';
-  const songsNote = fillTemplate(t.songsNote, {
-    list: VIEW_MILESTONES.map((value) => formatCount(value, locale)).join(
-      dict.music.talent.footer.milestoneJoin,
-    ),
-  });
   const songLabels = {
     growth: t.songGrowth,
     count: t.views.count,
@@ -431,7 +426,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     name: talent.name,
     // Who they are (#445): the branch and the unit stay links (the unit's to the rest
     // of it, #427); the kinds are the 配信の傾向 chart's last year, and the partner the
-    // first of よく一緒に配信する, both shown further down.
+    // first of よく一緒に配信する相手, both shown further down.
     intro: buildTalentSummary(
       {
         name: talent.name,
@@ -463,7 +458,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       <CelebrationLocalTime date={next.date} template={f.celebration.local} locale={locale} />
     ) : null,
     // "Back" returns to the Talents directory, the parent of every talent (epic #222).
-    back: { label: t.backToTalents, href: talentsHref(locale) },
+    back: { label: t.backToTalents, href: talentsHref(locale), navLabel: dict.nav.breadcrumb },
     songs:
       entry === null
         ? null
@@ -669,6 +664,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         group: generation,
         count: countPeople(unitMembers.length),
       }),
+      group: generation,
       href: talentsHref(locale, { group: talent.generation }),
     },
   };
@@ -777,7 +773,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                   />
                 </div>
                 <p className="-mt-4 text-[13px] text-muted" data-testid="talent-songs-note">
-                  {songsNote}
+                  {t.songsNote}
                 </p>
               </PageSection>
             ) : null}

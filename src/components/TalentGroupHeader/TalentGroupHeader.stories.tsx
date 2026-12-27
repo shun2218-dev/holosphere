@@ -11,9 +11,9 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
     heading: 'JP アソビ★まわり隊！',
-    summary: 'ホロライブ JP・2026年9月デビューの4人',
+    summary: 'hololive JP・2026年9月デビューの4人',
     clear: { label: 'JP アソビ★まわり隊！ 4人', hint: '絞り込みを外す', href: '/ja/talents' },
-    branch: { label: 'JP 49人をすべて', href: '/ja/talents?branch=jp' },
+    branch: { label: 'JPの49人をすべて見る', href: '/ja/talents?branch=jp' },
     className: `${TALENT_GUTTER} pt-2.5 pb-6 md:pt-3 md:pb-11`,
   },
   decorators: [
@@ -51,7 +51,7 @@ export const RangeOnTheNarrowestPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   args: {
     heading: 'JP 0期生',
-    summary: 'ホロライブ JP・2017年9月〜2018年3月デビューの4人',
+    summary: 'hololive JP・2017年9月〜2018年3月デビューの4人',
     clear: { label: 'JP 0期生 4人', hint: '絞り込みを外す', href: '/ja/talents' },
   },
   play: async ({ canvasElement }) => {
@@ -67,9 +67,9 @@ export const RangeOnTheNarrowestPhone: Story = {
 export const WithGraduates: Story = {
   args: {
     heading: 'EN Myth',
-    summary: 'ホロライブ EN・2020年9月デビューの5人',
+    summary: 'hololive EN・2020年9月デビューの5人',
     clear: { label: 'EN Myth 5人', hint: '絞り込みを外す', href: '/ja/talents' },
-    branch: { label: 'EN 20人をすべて', href: '/ja/talents?branch=en' },
+    branch: { label: 'ENの20人をすべて見る', href: '/ja/talents?branch=en' },
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('talent-group-clear')).toHaveTextContent(
@@ -84,7 +84,7 @@ export const NoSummary: Story = {
     heading: 'EN Myth',
     summary: '',
     clear: { label: 'EN Myth', hint: '絞り込みを外す', href: '/ja/talents' },
-    branch: { label: 'EN 20人をすべて', href: '/ja/talents?branch=en' },
+    branch: { label: 'ENの20人をすべて見る', href: '/ja/talents?branch=en' },
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('talent-group-clear')).toBeVisible();
