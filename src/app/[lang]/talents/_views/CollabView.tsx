@@ -5,6 +5,7 @@ import { CollabEntry, type CollabSuggestedPerson } from '@/components/CollabEntr
 import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
 import { CollabShare } from '@/components/CollabShare/CollabShare';
 import { ROSTER_ORDER } from '@/data/roster-order';
+import { isSharedChannelOwner } from '@/data/shared-channel';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import {
   getBranchMatrix,
@@ -22,7 +23,7 @@ import { affiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { joinSentences } from '@/i18n/sentences';
-import { localizeTalentNames } from '@/i18n/talent-name';
+import { localizeTalentNames, sharedChannelNote } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
 const PICTURES = new Map(
@@ -151,6 +152,12 @@ export async function CollabView({
             locale={locale}
             labels={t.ego}
             {...egoProps(selected, ego, locale, from)}
+            // Why the other one on their channel isn't on the map (#541).
+            partnersNote={
+              isSharedChannelOwner(selected.id)
+                ? sharedChannelNote(dict.talent.frame.notCollab, roster, locale, selected.id)
+                : null
+            }
           />
         </>
       ) : (

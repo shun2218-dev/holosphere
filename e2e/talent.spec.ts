@@ -60,6 +60,13 @@ test.describe('Talent Detail — the frame (#385)', () => {
       );
       await expect(page.getByTestId(`collaborator-${partner}`)).toHaveCount(0);
       await expect(page.getByTestId(`summary-collaborator-${partner}`)).toHaveCount(0);
+
+      // Nor on the collab map, which has the same note.
+      await page.goto(`/en/talents?view=collab&talent=${talent}`);
+      await expect(page.getByTestId('collab-ego-partners-note')).toHaveText(
+        "Fuwawa Abyssgard and Mococo Abyssgard share one channel, so streams they do together aren't counted as collabs.",
+      );
+      await expect(page.getByTestId(`collab-ego-partner-${partner}`)).toHaveCount(0);
     }
 
     await page.goto('/en/tags/fuwamoco-morning');
