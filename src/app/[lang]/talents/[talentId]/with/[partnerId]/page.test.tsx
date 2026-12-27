@@ -8,6 +8,7 @@ import type { PairStreamFact, TalentPair } from '@/domain/talent/talent-pair';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { Talent } from '@/domain/types';
 
+import NotFound from '../../../../not-found';
 import TalentPairPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
@@ -183,14 +184,14 @@ it.each([
   ['the same id twice', 'miko', 'miko'],
   ['an id that cannot be decoded', '%E0%A4%A', 'miko'],
 ])('is not found for %s, before anything streams', async (_, talentId, partnerId) => {
-  // The page itself throws, not a part of it under `<Suspense>`: only then is the
-  // status a real 404 (#284).
-  await expect(
-    TalentPairPage({
-      params: Promise.resolve({ lang: 'en', talentId, partnerId }),
-      searchParams: Promise.resolve({}),
-    }),
-  ).rejects.toThrow('NEXT_NOT_FOUND');
+  // The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+  // metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
+  const props = {
+    params: Promise.resolve({ lang: 'en', talentId, partnerId }),
+    searchParams: Promise.resolve({}),
+  };
+  expect(await TalentPairPage(props)).toEqual(<NotFound />);
+  await expect(generateMetadata(props)).rejects.toThrow('NEXT_NOT_FOUND');
   expect(navigation.notFound).toHaveBeenCalled();
   expect(reads).toEqual([]);
 });
@@ -201,7 +202,7 @@ it('checks a known pair without reading its streams', async () => {
       params: Promise.resolve({ lang: 'en', talentId: 'hoshimachi-suisei', partnerId: 'miko' }),
       searchParams: Promise.resolve({}),
     }),
-  ).resolves.toBeTruthy();
+  ).resolves.not.toEqual(<NotFound />);
   expect(navigation.notFound).not.toHaveBeenCalled();
   expect(reads).toEqual([]);
 });

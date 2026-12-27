@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
 
+import NotFound from '../../../not-found';
 import TalentMusicPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
@@ -38,8 +39,8 @@ const pageFor = (talentId: string) =>
     searchParams: Promise.resolve({}),
   });
 
-// The page itself throws, not a part of it under `<Suspense>`: only then is the
-// status a real 404 (#284).
+// The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+// metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
 it.each([
   'no-such-talent',
   // The real id is `pekora`.
@@ -47,23 +48,24 @@ it.each([
   // Not decodable: no talent, and no crash.
   '%E0%A4%A',
 ])('/en/talents/%s/music is not found before anything streams', async (talentId) => {
-  await expect(pageFor(talentId)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(talentId)).toEqual(<NotFound />);
   expect(reads.catalog).toBe(0);
 });
 
 it('checks a known id on the roster alone, and leaves the catalog to the stream', async () => {
-  await expect(pageFor('pekora')).resolves.toBeTruthy();
+  await expect(pageFor('pekora')).resolves.not.toEqual(<NotFound />);
   expect(reads.catalog).toBe(0);
 });
 
-it('gives a not-found title to an id that cannot be decoded, without throwing', async () => {
-  const metadata = await generateMetadata({
-    params: Promise.resolve({ lang: 'en', talentId: '%E0%A4%A' }),
-    searchParams: Promise.resolve({}),
-  });
-  expect(metadata.title).toBe('Talent not found');
+it('answers 404 from the metadata, without reading songs', async () => {
+  const metadataFor = (talentId: string) =>
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', talentId }),
+      searchParams: Promise.resolve({}),
+    });
+  const notFound = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' };
+  await expect(metadataFor('%E0%A4%A')).rejects.toMatchObject(notFound);
+  await expect(metadataFor('no-such-talent')).rejects.toMatchObject(notFound);
   expect(reads.catalog).toBe(0);
 });
 

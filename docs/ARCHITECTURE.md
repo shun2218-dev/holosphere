@@ -116,6 +116,9 @@ Decisions the page keeps:
 - **An unknown id is a real 404.** The page checks the id against the cached roster
   before its `<Suspense>` boundary. A `notFound()` under `<Suspense>`, or under a
   `loading.tsx`, comes after the response has started, so its status stays 200 (#284).
+  For an unknown id, `generateMetadata` calls `notFound()` and the page returns the
+  not-found view. Both set a 404, but a `notFound()` from the page makes Next prerender
+  an empty document that only JavaScript fills in (seen in 16.5.3; `missing/page.tsx`).
   The music sub-view, the pair page, the branch page and the song hub do the same.
 - **Request-bound data under `<Suspense>`.** The data-bearing work lives under a
   Suspense boundary, because it waits for the request (`connection()`, for "today"):
@@ -161,7 +164,7 @@ must deserialize the large blob and re-run the derivations.
 ### 3.2 Root cause B — serverless `use cache` does not persist across requests
 
 This is the crux of *fast-locally / slow-in-production*. Per the Next.js 16 docs
-(`node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache.md`,
+(`node_modules/next/dist/docs/app/api-reference/directives/use-cache.md`,
 "Runtime caching considerations"):
 
 | Environment | Runtime `use cache` behavior |
@@ -268,7 +271,7 @@ already call `revalidateTag`.
 
 If, after Levers 1–2, the dashboard's *dataset-level* reads (home + `/analytics`, which
 genuinely need the full dataset) are still re-reading Neon too often on serverless, adopt
-`use cache: remote` (see `node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache-remote.md`)
+`use cache: remote` (see `node_modules/next/dist/docs/app/api-reference/directives/use-cache-remote.md`)
 with a dedicated cache handler (e.g. Vercel KV / Redis) so entries persist across
 function instances. Trade-offs to weigh in the implementation issue: a network round-trip
 per cache check + platform storage fees. **This is a secondary lever** — the per-talent

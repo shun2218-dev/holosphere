@@ -8,7 +8,6 @@
     "analyticsTitle": "アクティビティ",
     "analyticsDescription": "ホロライブ全体でいま何が起きているか：今週のお祝い、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
     "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく遊ぶゲーム、よく一緒に配信する相手。",
-    "talentNotFound": "タレントが見つかりません",
     "musicTitle": "楽曲",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
@@ -771,7 +770,6 @@
     "clearAll": "絞り込みを外す",
     "detail": {
       "back": "ライブ",
-      "notFound": "ライブが見つかりません",
       "description": "{title}（{date}）の会場、出演者、セットリスト。",
       "header": {
         "date": "日付",

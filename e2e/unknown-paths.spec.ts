@@ -50,6 +50,12 @@ const BRAND_FILES: [path: string, contentType: string][] = [
   ['/en/twitter-image', 'image/png'],
 ];
 
+/**
+ * Next streams a page's metadata to the first kind, as to a browser, and waits for it
+ * for the second, which only reads HTML. Each takes a different path to the 404.
+ */
+const CRAWLERS = ['Googlebot/2.1', 'Twitterbot/1.0'];
+
 test.describe('Brand files', () => {
   for (const [path, contentType] of BRAND_FILES) {
     test(`${path} is served as ${contentType}`, async ({ request }) => {
@@ -143,8 +149,10 @@ test.describe('Unknown URLs', () => {
   // Next renders pages for crawlers separately, not from the prerendered copy.
   for (const path of ['/ja/no-such-page', '/apix']) {
     test(`${path} is a 404 for crawlers`, async ({ request }) => {
-      const headers = { 'user-agent': 'Googlebot/2.1' };
-      expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+      for (const agent of CRAWLERS) {
+        const headers = { 'user-agent': agent };
+        expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+      }
     });
   }
 
@@ -178,6 +186,9 @@ test.describe('Unknown ids on dynamic routes are real 404s', () => {
     '/en/talents/marine/with/marine',
     '/en/branches/zz-not-a-branch',
     '/ja/branches/zz-not-a-branch',
+    '/en/lives/zz-no-such-live',
+    '/ja/lives/zz-no-such-live',
+    '/en/talents/zz-no-such-talent?m=most_viewed_stream',
   ];
 
   for (const path of UNKNOWN_IDS) {
@@ -203,10 +214,28 @@ test.describe('Unknown ids on dynamic routes are real 404s', () => {
 
   for (const path of ['/en/talents/zz-no-such-talent', '/en/music/songs/zz-no-such-song-hub-e2e']) {
     test(`${path} is a 404 for crawlers`, async ({ request }) => {
-      const headers = { 'user-agent': 'Googlebot/2.1' };
-      expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+      for (const agent of CRAWLERS) {
+        const headers = { 'user-agent': agent };
+        expect((await request.get(path, { maxRedirects: 0, headers })).status()).toBe(404);
+      }
     });
   }
+
+  test('they show the page without JavaScript', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    try {
+      const page = await context.newPage();
+      for (const path of UNKNOWN_IDS) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(
+          path.startsWith('/ja') ? 'ページが見つかりません。' : 'This page could not be found.',
+        );
+        await expect(page, path).toHaveTitle(/HoloSphere/);
+      }
+    } finally {
+      await context.close();
+    }
+  });
 
   // The check must not turn a real page away.
   for (const path of [
