@@ -9,6 +9,12 @@ import { ClearChoiceLink } from './ClearChoiceLink';
 
 const label = (name: string) => fillTemplate(ja.lives.filter.clearOf, { name });
 
+/** Whole pixels: a turning ring's box differs by tiny fractions. */
+const centreOf = (element: Element) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return [Math.round(left + width / 2), Math.round(top + height / 2)];
+};
+
 const meta = {
   title: 'Lives/ClearChoiceLink',
   component: ClearChoiceLink,
@@ -41,12 +47,16 @@ export const LongName: Story = {
   args: { label: label('エリザベス・ローズ・ブラッドフレイム') },
 };
 
-/** Pressed: the ring spins at its corner while the page loads. */
+/** Pressed: the ring spins in the place of the × while the page loads (#612). */
 export const Pending: Story = {
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByRole('link');
     showLinkPending(link);
     const ring = link.querySelector('[data-link-pending-ring]') as HTMLElement;
+    const cross = link.querySelector('svg') as SVGElement;
     await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    await waitFor(() => expect(getComputedStyle(cross).opacity).toBe('0'));
+    await expect(centreOf(ring)).toEqual(centreOf(cross));
+    await expect(centreOf(ring)).toEqual(centreOf(link));
   },
 };

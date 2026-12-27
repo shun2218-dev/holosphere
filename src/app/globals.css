@@ -231,6 +231,17 @@ table.sr-only caption {
   box-shadow: 0 0 0 2px var(--hs-page);
 }
 
+/* In an icon's place, as big as it is: the icon goes away while the ring shows (#612). */
+.link-pending-ring-icon {
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+:has(> .link-pending-ring-icon[data-pending]) > svg {
+  animation: hs-pending-out 150ms ease 100ms forwards;
+}
+
 /*
  * On an アバター (#524): a dark veil over the whole circle and a ring 40% as wide in the
  * middle. Fixed colours, not the talent's: this blue on this veil is at least 3:1 on any
@@ -276,6 +287,12 @@ table.sr-only caption {
 @keyframes hs-pending-in {
   to {
     opacity: 1;
+  }
+}
+
+@keyframes hs-pending-out {
+  to {
+    opacity: 0;
   }
 }
 
