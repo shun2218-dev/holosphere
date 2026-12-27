@@ -173,6 +173,7 @@ export async function GET(request: Request): Promise<Response> {
 
     return await shareCardResponse(
       new ImageResponse(<MilestoneCard params={params} />, { ...MILESTONE_OG_SIZE, fonts }),
+      { fonts, text: `${params.name}${params.label}${params.value ?? ''}` },
     );
   } catch (error) {
     if (isNextControlFlowError(error)) throw error;

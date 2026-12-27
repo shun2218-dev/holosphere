@@ -53,6 +53,28 @@ it.each(ROUTES)('/api/og/%s answers 500 when drawing fails halfway', async (name
   expect(error).toHaveBeenCalled();
 });
 
+// Drawn in the built-in font, so Japanese text may be empty boxes: not worth keeping.
+it.each(ROUTES)('/api/og/%s is not kept when our font is missing', async (name, GET) => {
+  vi.spyOn(fonts, 'loadOgFonts').mockResolvedValue(undefined);
+  const response = await GET(new Request(`https://example.com/api/og/${name}?title=Test`));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+it.each([
+  ['song', song, 'title'],
+  ['milestone', milestone, 'name'],
+  ['milestone', milestone, 'label'],
+  ['milestone', milestone, 'value'],
+] as const)('/api/og/%s looks at the characters of its text (%#)', async (name, GET, param) => {
+  // The fallback's fetch fails: the card has an empty box, still as a 200.
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const response = await GET(new Request(`https://example.com/api/og/${name}?${param}=한국어`));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
+});
+
 it.each(ROUTES)('/api/og/%s passes on what Next throws', async (name, GET) => {
   const signal = Object.assign(new Error('dynamic'), { digest: 'DYNAMIC_SERVER_USAGE' });
   vi.spyOn(fonts, 'loadOgFonts').mockRejectedValue(signal);

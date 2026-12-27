@@ -165,6 +165,7 @@ export async function GET(request: Request): Promise<Response> {
 
     return await shareCardResponse(
       new ImageResponse(<VideoCard params={params} />, { ...SONG_OG_SIZE, fonts }),
+      { fonts, text: params.title },
     );
   } catch (error) {
     if (isNextControlFlowError(error)) throw error;
