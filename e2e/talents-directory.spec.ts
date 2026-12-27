@@ -355,7 +355,10 @@ test.describe('Talents directory: graduated or no longer active', () => {
       const expected = matches(name);
 
       await page.getByTestId('talent-search-input').fill(name);
-      await page.getByTestId('talent-search-form').getByRole('button').click();
+      await page
+        .getByTestId('talent-search-form')
+        .getByRole('button', { name: { ja: '検索', en: 'Search' }[lang], exact: true })
+        .click();
       await expect(page).toHaveURL(/\?q=/);
       await loaded(page);
 

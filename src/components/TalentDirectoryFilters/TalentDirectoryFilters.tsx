@@ -1,7 +1,8 @@
 import Link from 'next/link';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
-import { Icon } from '@/components/ui/Icon';
+import { SearchButton } from '@/components/ui/SearchButton';
+import { SearchField } from '@/components/ui/SearchField';
 import type { TalentDirectoryFilter } from '@/domain/talent/talent-directory';
 import { talentHiddenFormParams, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES, type BranchId } from '@/domain/types';
@@ -12,7 +13,7 @@ import { cn } from '@/utils/cn';
 /**
  * The `/talents` directory's controls (epic #222, issue #224): a name search and
  * the branch chips. A Server Component with no client code of its own (only the
- * ring a pressed chip shows while its page loads, #490): the search
+ * ring a pressed chip shows while its page loads, #490, and the × in the box, #525): the search
  * is a plain `GET` form and every chip is a real `<Link>`, so the URL stays the
  * single source of truth and back/forward and shared links just work. Same
  * grammar and the same trade-offs as the music catalog's controls.
@@ -50,6 +51,7 @@ export const DEFAULT_LABELS: TalentDirectoryFiltersLabels = {
   searchLabel: 'Search talents',
   searchPlaceholder: 'Talent name',
   searchSubmit: 'Search',
+  clearText: 'Clear the text',
   branchGroup: 'Branch',
   allBranches: 'All',
   withCount: '{label} {count}',
@@ -88,7 +90,7 @@ export function TalentDirectoryFilters({
         action={`/${lang}/talents`}
         role="search"
         aria-label={labels.searchLabel}
-        className="flex w-full items-center gap-4 border-accent border-b-2"
+        className="flex w-full items-center gap-3 border-accent border-b-2"
         data-testid="talent-search-form"
       >
         {talentHiddenFormParams(filter).map(([name, value]) => (
@@ -97,22 +99,16 @@ export function TalentDirectoryFilters({
         <label htmlFor={inputId} className="sr-only">
           {labels.searchLabel}
         </label>
-        <input
+        <SearchField
           id={inputId}
-          type="search"
           name="q"
           defaultValue={filter.q ?? ''}
           placeholder={labels.searchPlaceholder}
-          className="min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-3 font-light text-[30px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:text-[60px]"
+          clearLabel={labels.clearText}
+          className="pt-2 pb-3 font-light text-[30px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:text-[60px]"
           data-testid="talent-search-input"
         />
-        <button
-          type="submit"
-          aria-label={labels.searchSubmit}
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 motion-reduce:transition-none"
-        >
-          <Icon name="search" size="lg" />
-        </button>
+        <SearchButton label={labels.searchSubmit} />
       </form>
 
       <nav
