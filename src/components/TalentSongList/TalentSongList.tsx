@@ -295,7 +295,9 @@ export function TalentSongList({
                 if (option) router.push(option.href, { scroll: false });
               }}
               className={cn(
-                'min-h-9 rounded-control bg-transparent pr-1 pl-7 text-ink lg:hidden',
+                // `appearance-none`: Safari ignores the padding otherwise, and the icon would
+                // lie over the text. It takes the browser's arrow away too.
+                'min-h-9 appearance-none rounded-control bg-transparent pr-6 pl-8 text-ink lg:hidden',
                 FOCUS,
               )}
             >
@@ -305,6 +307,7 @@ export function TalentSongList({
                 </option>
               ))}
             </select>
+            <Icon name="caret-down" className="pointer-events-none -ml-5 text-ink lg:hidden" />
           </div>
         </div>
       </div>
