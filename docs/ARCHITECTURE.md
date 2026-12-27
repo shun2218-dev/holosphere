@@ -44,6 +44,9 @@ video is hosted by its talent without the other one. Ingestion and
 `repair-shared-channel.ts` use the same rule, and there is no extra column.
 Per-talent reads and jobs ask `isOwnVideo` / `videoOwnerIds` (in SQL, `src/db/own-streams.ts`),
 not `host_id` alone. Totals over videos never do, so each video counts once there.
+They are not each other's collab partner (`channelPartnerOf`, #541). Both the live builder
+(`buildTalentProfile`) and the reader of the stored `collab_egos` row leave the other one
+out, so a row from before #541 reads the same as a new one.
 
 Key configuration facts:
 

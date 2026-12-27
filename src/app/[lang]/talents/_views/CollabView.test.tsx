@@ -64,6 +64,14 @@ it('shows the chosen talent with their partners, and not the empty map (#490)', 
   expect(html).toMatch(/data-testid="collab-ego-reselect"[^>]*>Choose someone else</);
 });
 
+it('leaves the two of one channel off each other’s map, also when one came after the other (#541)', async () => {
+  // The sample has a stream of the two together.
+  const html = await htmlOf({ locale: 'ja', talent: 'mococo-abyssgard', from: 'fuwawa-abyssgard' });
+  expect(html).toContain('data-testid="collab-ego"');
+  expect(html).not.toContain('data-testid="collab-ego-partner-fuwawa-abyssgard"');
+  expect(html).not.toContain('data-testid="collab-ego-from"');
+});
+
 it('with nobody chosen, shows the empty middle, the suggestions and the picker (#491)', async () => {
   const html = await htmlOf({ locale: 'ja' });
   expect(html).toContain('data-testid="collab-entry"');

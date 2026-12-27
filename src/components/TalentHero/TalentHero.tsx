@@ -20,6 +20,11 @@ export interface TalentHeroProps {
    */
   intro: Summary;
   /**
+   * How the count in `intro` is made, in small text right under it: for two talents on
+   * one channel, that they aren't each other's collab partner (#541).
+   */
+  introNote?: string | null;
+  /**
    * Already formatted, with the fes.: "Official penlight: Pink (hololive 7th fes.)".
    * Null when there is no official colour.
    */
@@ -76,6 +81,7 @@ const SONGS_BUTTON = cn(BUTTON, 'bg-accent px-[26px] font-medium text-on-accent'
 export function TalentHero({
   name,
   intro,
+  introNote = null,
   penlight,
   celebration = null,
   celebrationLocal = null,
@@ -120,6 +126,14 @@ export function TalentHero({
           <p data-testid="talent-intro" className="mt-4 max-w-[34em] leading-[1.7] lg:text-lg">
             <SummaryText summary={intro} />
           </p>
+          {introNote ? (
+            <p
+              data-testid="talent-intro-note"
+              className="mt-2 max-w-[34em] text-muted text-sm leading-[1.7]"
+            >
+              {introNote}
+            </p>
+          ) : null}
           {penlight ? (
             <p
               data-testid="talent-penlight"
