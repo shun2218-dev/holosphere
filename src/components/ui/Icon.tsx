@@ -24,6 +24,7 @@ export type IconName =
   | 'search' // submit a search
   | 'list' // the list view
   | 'calendar' // the calendar view
+  | 'sort' // the order of a list
   | 'trophy' // view milestone / most-viewed
   | 'cake' // anniversary
   | 'music-note' // thumbnail placeholder
@@ -76,6 +77,7 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   ),
   list: <path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
   calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
+  sort: <path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4" />,
   'arrow-right': (
     <>
       <path d="M5 12h13" />

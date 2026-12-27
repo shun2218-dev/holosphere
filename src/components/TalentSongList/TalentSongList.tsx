@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -259,9 +260,16 @@ export function TalentSongList({
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-muted">{sort.label}</span>
-            <ul className="flex gap-4 max-lg:hidden">
+          <div className="relative flex items-center text-sm lg:gap-2">
+            {/* On a phone it lies over the select, so pressing it opens the select.
+              The offset cancels the drawing's side margin, to line up with the chips.
+              A colour set on an svg itself stays in forced-colours mode, so it's set there too. */}
+            <Icon
+              name="sort"
+              size="md"
+              className="pointer-events-none text-muted forced-colors:text-[CanvasText] max-lg:absolute max-lg:-left-[2.5px]"
+            />
+            <ul aria-label={sort.label} className="flex gap-4 max-lg:hidden">
               {sort.options.map((option) => (
                 <li key={option.id}>
                   <Link
@@ -288,7 +296,9 @@ export function TalentSongList({
                 if (option) router.push(option.href, { scroll: false });
               }}
               className={cn(
-                'min-h-9 rounded-control bg-transparent pr-1 text-ink lg:hidden',
+                // `appearance-none`: Safari ignores the padding otherwise, and the icon would
+                // lie over the text. It takes the browser's arrow away too.
+                'min-h-9 appearance-none rounded-control bg-transparent pr-6 pl-8 text-ink lg:hidden',
                 FOCUS,
               )}
             >
@@ -298,6 +308,10 @@ export function TalentSongList({
                 </option>
               ))}
             </select>
+            <Icon
+              name="caret-down"
+              className="pointer-events-none -ml-5 text-ink forced-colors:text-[CanvasText] lg:hidden"
+            />
           </div>
         </div>
       </div>
