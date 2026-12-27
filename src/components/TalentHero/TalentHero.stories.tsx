@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { putBack } from '@/components/SectionLink/put-back';
 import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -93,8 +94,8 @@ const meta = {
       direction: DIRECTION,
       partner: { name: '星街すいせい', sessions: 120 },
     }),
-    penlight: '公式ペンライト: ライトピンク（hololive\u00a07th\u00a0fes.）',
-    back: { label: 'タレント一覧に戻る', href: '/ja/talents' },
+    penlight: '公式ペンライト：ライトピンク（hololive\u00a07th\u00a0fes.）',
+    back: { label: 'タレント一覧に戻る', href: '/ja/talents', navLabel: 'パンくずリスト' },
     songs: { label: '歌った曲を見る', href: '/ja/talents/miko/music' },
     art: [
       { videoId: 'XZvQ8YB01UM', vertical: true },
@@ -144,7 +145,7 @@ export const Populated: Story = {
     );
     // Plain text in the page's muted colour, never in the penlight's.
     const penlight = canvas.getByTestId('talent-penlight');
-    await expect(penlight).toHaveTextContent('公式ペンライト: ライトピンク（hololive 7th fes.）');
+    await expect(penlight).toHaveTextContent('公式ペンライト：ライトピンク（hololive 7th fes.）');
     await expect(penlight).toHaveStyle({ color: 'rgb(227, 232, 243)' });
     await expect(penlight.children).toHaveLength(0);
   },
@@ -196,7 +197,7 @@ export const OlderFes: Story = {
   args: {
     name: '湊あくあ',
     intro: introOf('ja', 'minato-aqua'),
-    penlight: '公式ペンライト: ライトピンク（hololive\u00a05th\u00a0fes.）',
+    penlight: '公式ペンライト：ライトピンク（hololive\u00a05th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
   },
 };
@@ -270,7 +271,7 @@ const wrapsBetweenParts: Story['play'] = async ({ canvasElement }) => {
   const text = canvas.getByTestId('talent-penlight').firstChild as Text;
   const end = text.data.search(/ ?[(（]/);
   for (const [from, to] of [
-    [text.data.indexOf(': ') + 2, end],
+    [text.data.search(/(?<=: |：)/), end],
     [text.data.search(/[(（]/), text.length],
   ]) {
     const range = document.createRange();
@@ -290,7 +291,7 @@ export const LongPenlightOnAPhone: Story = {
   args: {
     name: '風真いろは',
     intro: introOf('ja', 'kazama-iroha'),
-    penlight: '公式ペンライト: ライトグリーン（hololive\u00a07th\u00a0fes.）',
+    penlight: '公式ペンライト：ライトグリーン（hololive\u00a07th\u00a0fes.）',
     songs: { label: '歌った曲を見る', href: '/ja/talents/kazama-iroha/music' },
   },
   play: wrapsBetweenParts,
@@ -316,7 +317,7 @@ export const LongPenlightInEnglish: Story = {
     name: 'Aki Rosenthal',
     intro: introOf('en', 'aki-rosenthal'),
     penlight: 'Official penlight: Light green (hololive\u00a07th\u00a0fes.)',
-    back: { label: 'Back to talents', href: '/en/talents' },
+    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
     songs: { label: 'See their songs', href: '/en/talents/aki-rosenthal/music' },
   },
   play: wrapsBetweenParts,
@@ -400,6 +401,37 @@ export const NewTalentSingingInKaraoke: Story = {
   },
 };
 
+/** 「歌枠を見る」 scrolls to the songs on the same page, like the table of contents (#548). */
+export const SongsButtonScrolls: Story = {
+  args: {
+    name: '熱千めら',
+    intro: introOf('ja', 'achichi-mela'),
+    penlight: null,
+    songs: { label: '歌枠を見る（2本）', href: '#songs' },
+    art: [{ videoId: 'mela-karaoke', vertical: false }],
+  },
+  beforeEach: putBack,
+  render: (args) => (
+    <>
+      <TalentHero {...args} />
+      <div className="h-[60vh] shrink-0" />
+      <section id="songs" data-testid="songs" className="h-[150vh] shrink-0">
+        <h2 className="text-2xl">歌枠</h2>
+      </section>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-songs-link'));
+    await expect(window.location.hash).toBe('#songs');
+    const songs = canvas.getByTestId('songs');
+    await waitFor(() => expect(Math.abs(songs.getBoundingClientRect().top)).toBeLessThan(2), {
+      timeout: 3000,
+    });
+    await expect(songs).toHaveFocus();
+  },
+};
+
 /** The longest generation name in Japanese, on the narrowest phone. */
 export const LongGenerationOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
@@ -418,7 +450,7 @@ export const LongGenerationInEnglish: Story = {
     ...NewTalent.args,
     name: 'Suzuna Tsuzuri',
     intro: introOf('en', 'suzuna-tsuzuri'),
-    back: { label: 'Back to talents', href: '/en/talents' },
+    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
   },
   play: async ({ canvasElement }) => {
     const hero = within(canvasElement).getByTestId('talent-hero');
@@ -439,7 +471,7 @@ export const EnglishLongIntro: Story = {
       partner: { name: 'Gigi Murin', sessions: 147 },
     }),
     penlight: 'Official penlight: Red (hololive 7th fes.)',
-    back: { label: 'Back to talents', href: '/en/talents' },
+    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
     songs: { label: 'See their songs', href: '/en/talents/elizabeth-rose-bloodflame/music' },
     art: [],
   },
@@ -614,7 +646,7 @@ const ENGLISH_CELEBRATION = {
   intro: introOf('en', 'pekora'),
   penlight: 'Official penlight: Light blue (hololive 7th fes.)',
   celebration: 'Next celebration: birthday, January 12 in Japan (in 39 days)',
-  back: { label: 'Back to talents', href: '/en/talents' },
+  back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
   songs: { label: 'See their songs', href: '/en/talents/pekora/music' },
   channel: { ...CHANNEL, label: 'YouTube channel', newTab: '(opens in a new tab)' },
 };

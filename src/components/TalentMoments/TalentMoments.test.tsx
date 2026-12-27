@@ -94,13 +94,16 @@ describe('<TalentMoments />', () => {
         talentName="星街すいせい"
       />,
     );
-    const group = screen.getByRole('group', { name: '種類で絞る' });
+    const group = screen.getByRole('group', { name: '種類で絞り込む' });
     const all = within(group).getByRole('button', { name: 'すべて' });
     const records = within(group).getByRole('button', { name: '記録' });
     expect(all).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(records);
     expect(records).toHaveAttribute('aria-pressed', 'true');
     expect(all).toHaveAttribute('aria-pressed', 'false');
+    // The ✓ goes with it, so the choice doesn't depend on colour (#522).
+    expect(within(group).getAllByTestId('icon-check')).toHaveLength(1);
+    expect(within(records).getByTestId('icon-check')).toBeInTheDocument();
     expect(rows()).toHaveLength(3);
     expect(screen.queryByTestId('moments-show-all')).toBeNull();
   });

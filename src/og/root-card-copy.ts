@@ -19,8 +19,8 @@ export const ROOT_CARD_COPY: Record<Locale, RootCardCopy> = {
   ja: {
     headline: ['タレントの歌と数字を、', 'ひとつの場所で。'],
     sub: '楽曲・再生数の伸び・コラボ・記念日',
-    foot: 'ファンが作る非公式のサイト',
-    alt: 'HoloSphere のロゴと「タレントの歌と数字を、ひとつの場所で。」の文字。ファンが作る非公式のサイト',
+    foot: 'ファンが作った非公式サイト',
+    alt: 'HoloSphere のロゴと「タレントの歌と数字を、ひとつの場所で。」の文字。ファンが作った非公式サイト',
   },
   en: {
     headline: ['Talents’ songs and stats,', 'all in one place.'],

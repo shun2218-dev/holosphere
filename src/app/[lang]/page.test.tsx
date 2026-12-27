@@ -52,7 +52,7 @@ it('says how many songs there are to search, the すべての曲 link’s number
   const link = /href="\/ja\/music\/songs">すべての曲 ([^<]+)</.exec(html)?.[1];
   expect(link).toBe('2,949');
   expect(summaryOf(html)).toBe(
-    `ホロライブのタレントが歌ってきた${link}曲を、曲名とタレント名から探せます。`,
+    `ホロライブのタレントが歌ってきた${link}曲を、曲名やタレント名から探せます。`,
   );
 });
 

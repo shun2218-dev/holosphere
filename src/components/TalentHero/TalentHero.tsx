@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 
+import { SectionLink } from '@/components/SectionLink/SectionLink';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
 import { SummaryText } from '@/components/ui/SummaryText';
@@ -33,7 +34,8 @@ export interface TalentHeroProps {
    * viewer's clock (`CelebrationLocalTime`, #431). Filled in by the browser.
    */
   celebrationLocal?: ReactNode;
-  back: { label: string; href: string };
+  /** `navLabel` names the landmark for screen readers. */
+  back: { label: string; href: string; navLabel: string };
   /**
    * Their songs: the music page, or `#songs` on this page for someone who so far only
    * sings in karaoke streams (#427). Null when they sing nowhere.
@@ -62,7 +64,9 @@ export interface TalentHeroProps {
 }
 
 const BUTTON =
-  'inline-flex min-h-12 items-center rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
+  'inline-flex min-h-12 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
+
+const SONGS_BUTTON = cn(BUTTON, 'bg-accent px-[26px] font-medium text-on-accent');
 
 /**
  * A talent's name beside their own artwork. Render it first in `PageContainer`:
@@ -90,7 +94,12 @@ export function TalentHero({
       className="-mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between"
     >
       <header className="flex min-w-0 flex-1 flex-col items-start justify-between gap-10 px-5 pt-4 pb-7 md:px-10 lg:pb-12">
-        <Breadcrumb href={back.href} label={back.label} testId="back-to-talents" />
+        <Breadcrumb
+          href={back.href}
+          label={back.label}
+          navLabel={back.navLabel}
+          testId="back-to-talents"
+        />
         <div className="min-w-0 max-w-full">
           <h1
             className={cn(
@@ -135,12 +144,17 @@ export function TalentHero({
           {stats ? <div className="mt-5 lg:hidden">{stats}</div> : null}
           {songs || channel ? (
             <div className="mt-6 flex flex-wrap gap-3">
-              {songs ? (
-                <Link
-                  href={songs.href}
+              {songs?.href.startsWith('#') ? (
+                // A section of this page: scroll there, not Next's instant jump (#548).
+                <SectionLink
+                  section={songs.href.slice(1)}
                   data-testid="talent-songs-link"
-                  className={cn(BUTTON, 'bg-accent px-[26px] font-medium text-on-accent')}
+                  className={SONGS_BUTTON}
                 >
+                  {songs.label}
+                </SectionLink>
+              ) : songs ? (
+                <Link href={songs.href} data-testid="talent-songs-link" className={SONGS_BUTTON}>
                   {songs.label}
                 </Link>
               ) : null}

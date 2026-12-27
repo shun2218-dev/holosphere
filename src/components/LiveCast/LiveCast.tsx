@@ -60,6 +60,7 @@ export function LiveCast({ people, headCount, chosenId, canChoose, labels }: Liv
             {people.map((person, index) => (
               <li
                 key={person.id ?? person.name}
+                data-nav-person=""
                 className={cn(
                   !expanded && index >= SHOWN && 'hidden',
                   !expanded && index >= SHOWN_PHONE && index < SHOWN && 'max-md:hidden',
@@ -121,12 +122,14 @@ function Member({
         className={cn(
           'relative mx-auto mb-1.5 block aspect-square w-full max-w-[72px] rounded-full',
           chosen && 'outline outline-[3px] outline-accent outline-offset-[3px]',
-          // Only the picture fades: the names stay readable.
-          chosenId !== null && !chosen && 'opacity-55',
+          // Only the picture fades: the names stay readable. The one pressed comes back.
+          chosenId !== null &&
+            !chosen &&
+            'opacity-55 has-data-pending:opacity-100 has-data-pending:transition-opacity has-data-pending:delay-100 motion-reduce:has-data-pending:duration-0',
         )}
       >
         <TalentAvatar picture={person.picture} color={person.color} size="fill" />
-        <LinkPendingRing placement="corner" />
+        <LinkPendingRing placement="avatar" />
       </span>
       {person.name}
       {guest}

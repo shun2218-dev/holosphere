@@ -99,7 +99,7 @@ describe('<GameCategoryTrends />, in groups', () => {
     for (const band of bands) expect(band).not.toHaveAttribute('fill-opacity');
 
     const names = [
-      'そのほか（歌ってみた、オリジナル曲、踊ってみた、3D、ASMR、その他）',
+      'ほかの分類（歌ってみた、オリジナル曲、踊ってみた、3D、ASMR、その他）',
       'Shorts',
       '歌枠',
       '雑談',
@@ -108,8 +108,8 @@ describe('<GameCategoryTrends />, in groups', () => {
     expect(legend()).toEqual(names);
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.querySelector('th')?.textContent)).toEqual(names);
-    expect(rows[0]).toHaveTextContent('2配信2時間');
-    expect(rows[4]).toHaveTextContent('2配信2時間');
+    expect(rows[0]).toHaveTextContent('2本2時間');
+    expect(rows[4]).toHaveTextContent('2本2時間');
   });
 
   it('draws the outline over the separators', () => {
@@ -137,7 +137,7 @@ describe('<GameCategoryTrends />, in groups', () => {
     showGroups(streams.slice(0, 4));
     expect(screen.queryByTestId('trends-outline')).toBeNull();
     expect(legend()).toEqual(['歌枠', '雑談', 'ゲーム']);
-    expect(screen.getByRole('table')).not.toHaveTextContent('そのほか');
+    expect(screen.getByRole('table')).not.toHaveTextContent('ほかの分類');
   });
 
   it('has names for every category in both languages', () => {
@@ -285,7 +285,7 @@ describe('streams of unknown length', () => {
     expect(screen.queryByTestId('trends-time-note')).toBeNull();
     await user.click(screen.getByTestId('trends-metric-minutes'));
     expect(screen.getByTestId('trends-time-note')).toHaveTextContent(
-      '長さのわからない配信は、配信時間に含めていません。長さがすべて不明な期間は、グラフを空けています。',
+      '長さが分からない配信は、配信時間に含めていません。長さがすべて不明な期間は、グラフを空けています。',
     );
     expect(screen.getByTestId('trends-band-game').getAttribute('d')?.match(/M/g)).toHaveLength(2);
 
@@ -297,7 +297,7 @@ describe('streams of unknown length', () => {
     expect(timeCell()).toHaveTextContent('3時間');
     // The number of streams is known.
     await user.click(screen.getByTestId('trends-metric-streams'));
-    expect(slider).toHaveAttribute('aria-valuetext', '2026年2月、合計1配信。ゲーム 1配信');
+    expect(slider).toHaveAttribute('aria-valuetext', '2026年2月、合計1本。ゲーム 1本');
   });
 
   it('show as unknown for one category, beside another with a known time', async () => {
@@ -322,14 +322,14 @@ describe('streams of unknown length', () => {
     showGroups(streams.slice(0, 5));
     await user.click(screen.getByTestId('trends-metric-minutes'));
     expect(screen.getByTestId('trends-time-note')).toHaveTextContent(
-      /^長さのわからない配信は、配信時間に含めていません。$/,
+      /^長さが分からない配信は、配信時間に含めていません。$/,
     );
   });
 
   it.each([
     [
       JA,
-      '2024年1月から2024年2月までの分類ごとの合計。配信時間は、長さのわかる配信だけの合計です。',
+      '2024年1月から2024年2月までの分類ごとの合計。配信時間は、長さが分かる配信だけの合計です。',
     ],
     [
       EN,
@@ -390,7 +390,7 @@ describe('one point’s numbers', () => {
     expect(slider()).toHaveAttribute('max', '2');
     expect(slider()).toHaveAttribute(
       'aria-valuetext',
-      '2024年3月、合計3配信。そのほか 2配信、Shorts 1配信',
+      '2024年3月、合計3本。ほかの分類 2本、Shorts 1本',
     );
     expect(details()).toBeNull();
 
@@ -398,11 +398,8 @@ describe('one point’s numbers', () => {
     expect(details()).toHaveTextContent('2024年3月');
     // jsdom doesn't move a range with the arrow keys. `tags-overview.spec.ts` does.
     fireEvent.change(slider(), { target: { value: '1' } });
-    expect(slider()).toHaveAttribute(
-      'aria-valuetext',
-      '2024年2月、合計2配信。雑談 1配信、ゲーム 1配信',
-    );
-    expect(details()).toHaveTextContent('2024年2月雑談1配信ゲーム1配信合計2配信');
+    expect(slider()).toHaveAttribute('aria-valuetext', '2024年2月、合計2本。雑談 1本、ゲーム 1本');
+    expect(details()).toHaveTextContent('2024年2月雑談1本ゲーム1本合計2本');
 
     await user.keyboard('{Escape}');
     expect(details()).toBeNull();

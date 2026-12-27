@@ -25,7 +25,7 @@ const COPY: Record<Locale, { heading: string; body: string; retry: string }> = {
   },
   ja: {
     heading: 'は少し不調です',
-    body: 'ファンダムデータを読み込めませんでした。通常は一時的なものです。',
+    body: 'データを読み込めませんでした。一時的な不具合の可能性があります。',
     retry: 'もう一度試す',
   },
 };
@@ -47,7 +47,7 @@ export default function ErrorBoundary({
       <button
         type="button"
         onClick={reset}
-        className="rounded-control border border-white/20 bg-white/[0.06] px-5 py-2 text-sm font-medium transition hover:bg-white/[0.12]"
+        className="border border-white/20 bg-white/[0.06] px-5 py-2 text-sm font-medium transition hover:bg-white/[0.12]"
       >
         {copy.retry}
       </button>

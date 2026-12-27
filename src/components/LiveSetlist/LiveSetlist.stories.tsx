@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { boxesAreRoomy } from '@/components/ui/focus-box-checks';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import en from '@/i18n/dictionaries/en.json';
@@ -113,6 +114,19 @@ export const ChosenWithGuests: Story = {
   },
 };
 
+/** The number stays on one line with its 「曲」 on the narrowest phone. */
+export const ChosenWithGuestsPhone: Story = {
+  ...ChosenWithGuests,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    // By style, not by place: story tests don't load the site's font, so lines end elsewhere.
+    const together = within(canvasElement).getByText('6').parentElement as HTMLElement;
+    await expect(together).toHaveTextContent(/^6曲$/);
+    await expect(getComputedStyle(together).whiteSpace).toBe('nowrap');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /** One person's songs keep the numbers they had. */
 export const Chosen: Story = {
   args: {
@@ -141,6 +155,9 @@ export const Chosen: Story = {
       '星街すいせいが歌った曲 2曲（うち全員の曲 1曲）',
     );
     await expect(within(canvasElement).getByText('28')).toBeVisible();
+    await expect(
+      within(canvasElement).getByRole('link', { name: '星街すいせいの選択を外す' }),
+    ).toHaveAttribute('href', '/ja/lives/fes');
   },
 };
 
@@ -157,11 +174,13 @@ export const Solo: Story = {
           songs: [
             ...['B4N', 'DARE!?', 'ばかばっか'].map((title, index) => song(index + 1, title)),
             song(4, 'フクロウさん', { performers: [{ id: null, name: 'すりぃ' }] }),
+            // The guest alone, without the artist: no "with".
+            song(5, 'ゲストの曲', { performers: [towa], isWithoutArtist: true }),
           ],
           encore: [song(1, 'Soar')],
         },
       ],
-      songCount: 5,
+      songCount: 6,
       allCount: 0,
       isCertain: true,
       tabs: [],
@@ -170,6 +189,9 @@ export const Solo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/^with/)).toHaveTextContent('with すりぃ');
+    await expect(
+      canvas.getByRole('link', { name: '常闇トワ' }).parentElement,
+    ).not.toHaveTextContent('with');
     await expect(canvas.getByRole('heading', { level: 3, name: 'アンコール' })).toBeVisible();
   },
 };
@@ -275,5 +297,54 @@ export const DuringTheLive: Story = {
     await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
       'The setlist will be added after the live.',
     );
+  },
+};
+
+/** Reached with the keyboard: 「ALL」 is narrower than 44px, and sits in the middle of its box (#521). */
+export const FocusedShortTab: Story = {
+  // The page's own side room, which the box of the first tab reaches into.
+  decorators: [
+    (Story) => (
+      <div className="px-5">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByRole('navigation');
+    const links = within(nav).getAllByRole('link');
+    await boxesAreRoomy(links);
+    await expect(links[0].getBoundingClientRect().left).toBe(nav.getBoundingClientRect().left);
+    links[0].focus();
+    await expect(getComputedStyle(links[0], '::before').outlineStyle).toBe('solid');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+export const FocusedShortTabPhone: Story = {
+  ...FocusedShortTab,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** In English on a phone, with guests: the long line wraps beside the ×, never under it. */
+export const ChosenInEnglishPhone: Story = {
+  args: {
+    hasGuests: true,
+    chosen: {
+      person: { ...towa, name: 'Elizabeth Rose Bloodflame' },
+      clearHref: '/en/lives/fes',
+    },
+    labels: en.lives.detail.setlist,
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const clear = canvas.getByTestId('live-setlist-clear');
+    await expect(clear).toHaveAccessibleName('Clear the selection of Elizabeth Rose Bloodflame');
+    const line = clear.previousElementSibling as HTMLElement;
+    await expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(
+      clear.getBoundingClientRect().left,
+    );
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

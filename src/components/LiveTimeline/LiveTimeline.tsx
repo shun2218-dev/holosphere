@@ -49,6 +49,7 @@ export type LiveTimelineLabels = Pick<
   | 'moreOther'
   | 'cast'
   | 'stages'
+  | 'placeJoin'
   | 'venueUnknown'
   | 'nameJoin'
   | 'empty'
@@ -273,7 +274,7 @@ function Place({ live, labels }: Omit<RowProps, 'year'>) {
     <p className="mt-0.5 text-muted text-sm">
       {live.venue ?? labels.venueUnknown}
       {live.stageCount && live.stageCount > 1
-        ? ` · ${fillTemplate(labels.stages, { count: live.stageCount })}`
+        ? `${labels.placeJoin}${fillTemplate(labels.stages, { count: live.stageCount })}`
         : null}
     </p>
   );

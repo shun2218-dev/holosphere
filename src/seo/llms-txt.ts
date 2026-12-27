@@ -39,7 +39,7 @@ HoloSphere はファンが作った非公式サイトです。カバー株式会
 
 - **Views (再生数)**: the view count YouTube reports for a video, as of the date the page shows ("再生数は{date}に更新" / "views updated {date}"). A hidden count is shown as unknown, never as 0.
 - **Views gained on a talent's page (〜日間の再生 / Views gained over N days)**: how much the total views of the videos on their own channel grew from the first reading to the latest one; the label names the number of days. The chart below it splits the same growth into weeks; a week with no reading is shown as no record, not as zero growth. A fall in the total (a deleted or private video) counts as 0.
-- **Views gained by a song (＋N回)**: how much a song's videos gained over up to 7 days, ending at the song's latest reading. Only songs that gained views are listed.
+- **Views gained by a song (+N回)**: how much a song's videos gained over up to 7 days, ending at the song's latest reading. Only songs that gained views are listed.
 - **Collabs (コラボ, 一緒に出た企画の回数)**: the number of collab events, not videos. When several talents streamed the same event on their own channels, that is one collab. Shorts are not counted.
 - **Songs (曲)**: videos tagged as covers (歌ってみた) or originals, grouped by song title. Known alternate spellings of a title count as one song. Dance covers without singing (踊ってみた) are listed apart and do not count as songs. The music list (/music) leaves out karaoke streams (歌枠) and Shorts by default; its filters bring them in.
 - **Streams and airtime (配信, 配信時間)**: videos and live streams on a talent's own channel, and their length.

@@ -10,10 +10,7 @@ const Sample = () => (
   <div className="flex min-h-screen flex-col items-start gap-5 p-10 text-ink">
     <p className="font-light text-5xl text-accent">タレントの名前</p>
     <p className="text-muted">補助の文字</p>
-    <button
-      type="button"
-      className="min-h-12 rounded-control bg-accent px-6 font-medium text-on-accent"
-    >
+    <button type="button" className="min-h-12 bg-accent px-6 font-medium text-on-accent">
       歌った曲を見る
     </button>
   </div>

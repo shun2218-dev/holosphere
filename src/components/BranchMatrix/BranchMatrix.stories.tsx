@@ -187,7 +187,7 @@ export const WaitingForRecount: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('matrix-empty')).toHaveTextContent(
-      '数え方を変えたので、毎晩の集計で数え直すのを待っています。',
+      '数え方を変えたため、数え直しています。次の集計後に表示されます。',
     );
     await expect(canvas.queryByRole('table')).not.toBeInTheDocument();
   },

@@ -18,7 +18,7 @@
 import type { DevotionTopVideo, ReplayChapterView, TalentMilestone } from '@/db/mappers';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatCountUp } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { isKaraoke, MUSIC_SLICE_CATEGORIES } from '../video/music';
@@ -188,9 +188,9 @@ export function buildTalentMoments(
       value: fillTemplate(labels.commentsPerDay, {
         count: formatCount(Math.round(c.commentsPerDay), locale),
       }),
-      // "Usually N or fewer": the baseline rounded up, and at least 1 so it never reads "0 or fewer".
+      // "Usually N or fewer": rounded up to stay true, and at least 1 so it never reads "0 or fewer".
       note: fillTemplate(labels.usual, {
-        count: formatCount(Math.max(1, Math.ceil(c.baselineCommentsPerDay)), locale),
+        count: formatCountUp(Math.max(1, c.baselineCommentsPerDay), locale),
       }),
       milestoneKind: null,
     });

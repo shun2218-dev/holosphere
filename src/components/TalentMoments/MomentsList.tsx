@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { MomentKind, TalentMomentsLabels } from '@/domain/talent/moments';
 import { MOMENT_KINDS } from '@/domain/talent/moments';
@@ -65,27 +66,6 @@ function RowBody({ row }: { row: MomentRow }) {
         {row.note ? <span className="block text-xs text-muted">{row.note}</span> : null}
       </span>
     </>
-  );
-}
-
-/** Upload/share glyph, inline so it needs no icon font. */
-function ShareIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
-      <path d="M12 15V3" />
-      <path d="m8 7 4-4 4 4" />
-    </svg>
   );
 }
 
@@ -160,7 +140,7 @@ function MomentItem({
             rel="noopener noreferrer"
             className={cn(
               rowClass,
-              'min-w-0 flex-1 rounded-sm transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none',
+              'min-w-0 flex-1 transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none',
             )}
           >
             <RowBody row={row} />
@@ -180,9 +160,9 @@ function MomentItem({
             aria-label={fillTemplate(labels.shareAria, { title: row.title })}
             data-testid={`moment-share-${row.key}`}
             onClick={async () => setStatus(await shareRecord(row, labels, talentName))}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+            className="grid h-11 w-11 shrink-0 place-items-center text-muted transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
           >
-            <ShareIcon />
+            <Icon name="share" size="md" />
           </button>
         ) : null}
       </div>
@@ -256,10 +236,11 @@ export function MomentsList({ rows, labels, talentName, initialFilter = 'all' }:
                 setExpanded(false);
               }}
               className={cn(
-                'h-11 rounded px-3.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:px-4 sm:text-sm',
-                pressed ? 'bg-white text-page' : 'bg-white/10 text-white hover:bg-white/15',
+                'inline-flex h-11 items-center gap-1.5 px-3.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:px-4 sm:text-sm',
+                pressed ? 'bg-accent text-on-accent' : 'bg-white/10 text-white hover:bg-white/15',
               )}
             >
+              {pressed ? <Icon name="check" /> : null}
               {labels.filters[f]}
             </button>
           );

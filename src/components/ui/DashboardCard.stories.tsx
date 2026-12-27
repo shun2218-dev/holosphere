@@ -22,7 +22,7 @@ type Story = StoryObj<typeof meta>;
 export const WithSub: Story = {
   args: {
     heading: '活動中のタレント',
-    sub: 'ロスター順に並んでいます — 順位ではありません。',
+    sub: '期とデビューの順に並べています。順位ではありません。',
     children: <p>ときのそら</p>,
   },
   play: async ({ canvasElement }) => {

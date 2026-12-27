@@ -74,7 +74,7 @@ export const Populated: Story = {
       '07.27 日',
       '2026 02.27 金',
     ]);
-    await expect(canvas.getByText('ICC Sydney · SMASH!')).toBeVisible();
+    await expect(canvas.getByText('ICC Sydney・SMASH!')).toBeVisible();
     await expect(canvas.getByRole('link', { name: '出演者3' })).toHaveAttribute(
       'href',
       stops[1].guests[0].id === null ? '' : stops[1].guests[0].href,
@@ -88,6 +88,43 @@ export const Phone: Story = {
   play: async ({ canvasElement }) => {
     const root = canvasElement.ownerDocument.documentElement;
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** A whole group joined in one city, and four people in the next. */
+export const ManyGuests: Story = {
+  args: {
+    showCount: 2,
+    stops: [
+      {
+        ...stops[0],
+        guests: Array.from({ length: 8 }, (_, i) => person(i, `出演者の名前${i + 1}`)),
+      },
+      {
+        ...stops[1],
+        guests: Array.from({ length: 4 }, (_, i) => person(i, `出演者の名前${i + 1}`)),
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    await expect(within(canvasElement).getAllByTestId('talent-avatar')).toHaveLength(12);
+  },
+};
+
+/** The same on a phone: the names go under the avatars, not into a narrow column beside them. */
+export const ManyGuestsOnPhone: Story = {
+  ...ManyGuests,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async (context) => {
+    await ManyGuests.play?.(context);
+    const canvas = within(context.canvasElement);
+    const [face] = canvas.getAllByTestId('talent-avatar');
+    const [name] = canvas.getAllByRole('link');
+    await expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      face.getBoundingClientRect().bottom - 8,
+    );
   },
 };
 

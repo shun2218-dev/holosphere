@@ -43,6 +43,20 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['hoshimachi-suisei'],
         tags: ['original', 'Stellar Stellar'],
       },
+      {
+        id: 'video2',
+        title: 'TwiLight',
+        hostId: 'irys',
+        participantIds: ['irys'],
+        tags: ['original', 'TwiLight'],
+      },
+      {
+        id: 'video3',
+        title: 'ERROR',
+        hostId: 'azki',
+        participantIds: ['azki'],
+        tags: ['original', 'ERROR'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -117,7 +131,7 @@ it('shows where a live went, when it had more than one city', async () => {
   // An afternoon and an evening show in Yokohama, then two days in Tokyo.
   expect(await htmlFor('kowairo-entropy')).toContain('4公演');
   const withGuests = await htmlFor('world-tour-25');
-  expect(withGuests).toContain('ICC Sydney · SMASH!');
+  expect(withGuests).toContain('ICC Sydney・SMASH!');
   // The guests are in the schedule, so the header doesn't list them again.
   const header = withGuests.slice(0, withGuests.indexOf('data-testid="live-schedule"'));
   expect(header).not.toContain('/ja/talents/ouro-kronii');
@@ -128,15 +142,42 @@ it('shows where a live went, when it had more than one city', async () => {
 it('leaves only the songs someone sang, and links a song that has a page', async () => {
   const html = await htmlFor('6th-fes', { talent: 'hoshimachi-suisei', show: '1' });
   // Stellar Stellar, PLATONIC GIRL, and the two everyone in STAGE1 sang.
-  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*>4<\/span>曲/);
+  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*><span[^>]*>4<\/span>曲/);
   expect(html).toContain('（うち全員の曲 2曲）');
   expect(html).toContain('href="/ja/music/songs/stellar-stellar"');
   expect(html).not.toContain('data-testid="live-show-2"');
 });
 
+it('does not say a guest who sang alone at a solo live was with the artist', async () => {
+  const html = await htmlFor('new-underworld-order', {}, 'en');
+  const rowOf = (title: string) => {
+    const start = html.indexOf(title);
+    expect(start).toBeGreaterThan(-1);
+    return html.slice(start, html.indexOf('</li>', start)).replace(/<[^>]*>/g, ' ');
+  };
+  expect(rowOf('Reaper vs. Sheep')).toContain('Watame');
+  expect(rowOf('Reaper vs. Sheep')).not.toContain('with');
+  expect(rowOf('曇天羊')).toMatch(/with\s+(Tsunomaki )?Watame/);
+});
+
+it('links neither of the two songs that share one page', async () => {
+  const [irys, towa] = await Promise.all([
+    htmlFor('hope-beyond-the-stars'),
+    htmlFor('break-your-xxx'),
+  ]);
+  expect(irys).toContain('TwiLight');
+  expect(towa).toContain('Twilight');
+  expect(irys + towa).not.toContain('/music/songs/twilight');
+  const shinier = await htmlFor('shinier');
+  expect(shinier).toContain('-ERROR');
+  expect(shinier).not.toContain('/music/songs/error');
+});
+
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {
-  const partial = await htmlFor('serendipity', { talent: 'vestia-zeta', show: '2' }, 'en');
-  expect(partial).toMatch(/Vestia Zeta<\/a>: <span[^>]*>0<\/span> songs confirmed/);
+  const partial = await htmlFor('world-tour-24', { talent: 'kobo-kanaeru', show: '2' }, 'en');
+  expect(partial).toMatch(
+    /Kobo Kanaeru<\/a>: <span[^>]*><span[^>]*>0<\/span> songs<\/span> confirmed/,
+  );
   expect(partial).not.toContain(' sang ');
   const withGuest = await htmlFor('connect-the-world', {}, 'en');
   expect(withGuest).toContain('All performers except guests');

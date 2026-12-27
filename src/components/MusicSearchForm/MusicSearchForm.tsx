@@ -1,12 +1,13 @@
-import { Icon } from '@/components/ui/Icon';
+import { SearchButton } from '@/components/ui/SearchButton';
+import { SearchField } from '@/components/ui/SearchField';
 import type { MusicFilter } from '@/domain/video/music';
 import { musicHiddenFormParams } from '@/domain/video/video-url';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 
 /**
- * The catalog's free-text search (issue #155) — a plain `GET` form, zero client
- * JS: submitting navigates to `/{lang}/music?q=…`, so the URL stays the single
+ * The catalog's free-text search (issue #155) — a plain `GET` form that
+ * works without JavaScript (only the × that empties the box needs it): submitting navigates to `/{lang}/music?q=…`, so the URL stays the single
  * source of truth and the browser back button / share links just work.
  *
  * State-preservation rules (pinned by the URL-codec unit tests):
@@ -37,6 +38,7 @@ export const DEFAULT_LABELS: MusicSearchFormLabels = {
   label: 'Search music',
   placeholder: 'Song or talent',
   submit: 'Search',
+  clearText: 'Clear the text',
 };
 
 export function MusicSearchForm({
@@ -55,7 +57,7 @@ export function MusicSearchForm({
       action={basePath ?? `/${lang}/music`}
       role="search"
       aria-label={labels.label}
-      className={cn('flex w-full items-center gap-4 border-accent border-b-2', className)}
+      className={cn('flex w-full items-center gap-3 border-accent border-b-2', className)}
       data-testid="music-search-form"
     >
       {musicHiddenFormParams(filter).map(([name, value]) => (
@@ -66,25 +68,19 @@ export function MusicSearchForm({
       <label htmlFor={inputId} className="sr-only">
         {labels.label}
       </label>
-      <input
+      <SearchField
         id={inputId}
-        type="search"
         name="q"
         defaultValue={filter.q ?? ''}
         placeholder={labels.placeholder}
+        clearLabel={labels.clearText}
         className={cn(
-          'min-w-0 flex-1 appearance-none bg-transparent pt-2 pb-3 font-light text-[30px] text-ink leading-tight tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4',
+          'pt-2 pb-3 font-light text-[30px] text-ink leading-tight tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4',
           size === 'lg' ? 'md:text-[60px]' : 'md:text-[44px]',
         )}
         data-testid="music-search-input"
       />
-      <button
-        type="submit"
-        aria-label={labels.submit}
-        className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 motion-reduce:transition-none"
-      >
-        <Icon name="search" size="lg" />
-      </button>
+      <SearchButton label={labels.submit} />
     </form>
   );
 }

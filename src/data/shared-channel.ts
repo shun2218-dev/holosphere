@@ -25,6 +25,9 @@ export const SHARED_CHANNEL_VIDEOS: Readonly<Record<string, SharedChannelOwner |
   TXmrfsf9PMw: 'fuwawa-abyssgard', // キュートなカノジョ - FUWAWA ver.
   xuvZmeVhqY4: 'mococo-abyssgard', // キュートなカノジョ - MOCOCO ver.
   UrLISw5iDWU: 'fuwawa-abyssgard', // Fuwawa's first solo karaoke; the title ends 【FUWAMOCO｜告知あり】
+  // 【FUWAWA SOLO 縦型配信 VERTICAL …】: the note has no bar before it, so the title rule misses it.
+  PCYUtMzwJeo: 'fuwawa-abyssgard', // TOUHOU: MOUNTAIN OF FAITH
+  rXgdxfyLUd0: 'fuwawa-abyssgard', // DOGS ORGANIZED NEATLY
 };
 
 /**

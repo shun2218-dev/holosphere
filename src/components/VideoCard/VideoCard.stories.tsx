@@ -177,7 +177,7 @@ export const Localized: Story = {
     await expect(canvas.getByText('4分')).toBeInTheDocument();
     await expect(canvas.getByTestId('video-card-views-jacard01')).toHaveTextContent('123万');
     await expect(canvas.getByTestId('video-card-hub-jacard01')).toHaveTextContent(
-      '他のカバーを見る (5)',
+      'この曲の動画を見る（5本）',
     );
     await expect(canvas.getByTestId('video-card-hub-jacard01')).toHaveAttribute(
       'href',

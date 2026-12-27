@@ -47,7 +47,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-share-headline')).toHaveTextContent(
-      '2026年は、配信の 31% がほかの人と一緒の配信',
+      '2026年は、配信の31%がコラボ',
     );
     await expect(canvas.getAllByRole('listitem')).toHaveLength(10);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

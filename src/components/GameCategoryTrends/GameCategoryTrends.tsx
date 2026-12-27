@@ -712,7 +712,7 @@ function Toggle<T extends string>({
           aria-pressed={option === selected}
           data-testid={`${testId}-${option}`}
           className={cn(
-            'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-control px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2',
+            'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2',
             option === selected ? 'bg-accent text-on-accent' : 'bg-inset text-ink hover:bg-line',
           )}
         >

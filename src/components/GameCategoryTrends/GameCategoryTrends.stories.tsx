@@ -195,7 +195,7 @@ export const AllUnknown: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByTestId('trends-metric-minutes'));
     await expect(canvas.getByTestId('trends-empty')).toBeVisible();
-    await expect(canvas.getByRole('table')).toHaveTextContent('3配信—時間不明');
+    await expect(canvas.getByRole('table')).toHaveTextContent('3本—時間不明');
   },
 };
 

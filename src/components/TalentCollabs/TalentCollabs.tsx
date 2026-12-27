@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { Icon } from '@/components/ui/Icon';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPairPath } from '@/domain/talent/talent-url';
 import type { Locale } from '@/i18n/config';
@@ -130,9 +131,9 @@ export function TalentCollabs({
                   <span className="text-muted text-xs">{collab.generation}</span>
                 ) : null}
               </span>
-              <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm tabular-nums">
                 {countOf(collab)}
-                <span aria-hidden="true"> ›</span>
+                <Icon name="caret-right" />
               </span>
             </Link>
           </li>

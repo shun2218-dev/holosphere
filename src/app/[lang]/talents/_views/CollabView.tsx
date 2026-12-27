@@ -41,7 +41,7 @@ export interface CollabViewProps {
   talent?: string | string[];
   /** `?q=`: a search sent without JavaScript. */
   query?: string | string[];
-  /** `?all=1`: the picker's 「すべてを出す」, followed without JavaScript. */
+  /** `?all=1`: the picker's 「すべて見る」, followed without JavaScript. */
   all?: string | string[];
   /** `?from=`: who was in the middle before a partner on the map was chosen (#430). */
   from?: string | string[];

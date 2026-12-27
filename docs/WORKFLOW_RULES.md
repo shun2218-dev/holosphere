@@ -281,6 +281,11 @@ npm run db:migrate:prod   # ENV_FILE=.env.production drizzle-kit migrate
 
 ### 3.6 Merge, then smoke-check production
 
+- Vercel deploys **only `main`** automatically (`git.deploymentEnabled` in `vercel.json`,
+  #590). The Hobby plan stops all deployments, production too, when there were too many in 24
+  hours, and previews of every push used them up. CI's `verify` checks that each PR
+  builds. If a preview is really needed, start one by hand (`npx vercel`); it counts too.
+  If Vercel refuses the production deployment, the old site stays up: redeploy later.
 - Merge once **CI is green** and §3.5 is done. Thorough review already happened
   during the feature phase, so the release PR is primarily a gate for CI, the
   docs/version bump, and the migration.
