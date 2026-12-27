@@ -17,6 +17,12 @@ const plex = IBM_Plex_Sans_JP({
   subsets: ['latin'],
 });
 
+/** Never settles, so the button shows that it is trying again until the page is replaced. */
+const reload = () => {
+  window.location.reload();
+  return new Promise<void>(() => {});
+};
+
 const never = () => () => {};
 
 /** Reads the address itself: this page is outside the router, so `usePathname` is empty. */
@@ -41,7 +47,7 @@ export default function GlobalError() {
             <Logo className="text-[18px]" />
           </a>
         </header>
-        <PageError lang={lang} onRetry={() => window.location.reload()} />
+        <PageError lang={lang} onRetry={reload} />
       </body>
     </html>
   );
