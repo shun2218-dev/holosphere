@@ -147,6 +147,17 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
   useLayoutEffect(() => {
     const root = marker.current?.parentElement;
     const removed = removedIds.current;
+    const takeIdsAway = () => {
+      for (const id of idList.split('\n')) {
+        const section = root?.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (!section) continue;
+        removed.set(section, id);
+        section.removeAttribute('id');
+      }
+    };
+    // Next had dropped this page and built it again for back or forward. The browser puts
+    // the window back after this, and would go to the section instead, as above (#596).
+    if (cameBack()) takeIdsAway();
     // After the browser has put the window back, and after `popstate`.
     const timer = window.setTimeout(() => {
       for (const [section, id] of removed) section.id = id;
@@ -161,12 +172,7 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     });
     return () => {
       window.clearTimeout(timer);
-      for (const id of idList.split('\n')) {
-        const section = root?.querySelector(`[id="${CSS.escape(id)}"]`);
-        if (!section) continue;
-        removed.set(section, id);
-        section.removeAttribute('id');
-      }
+      takeIdsAway();
     };
   }, [idList]);
 
@@ -179,9 +185,8 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     const navigation = performance.getEntriesByType?.('navigation')[0] as
       | PerformanceNavigationTiming
       | undefined;
-    // How the document was loaded. It stays the same for every page a link opens after it.
-    const restores = restoresScroll(navigation?.type);
-    if (openedByAddress && restores) return;
+    // How the document was loaded: that says nothing about a page a link opens after it.
+    if (openedByAddress && restoresScroll(navigation?.type)) return;
 
     // By attribute, not `#id`: some engines answer `#id` from the whole document.
     const find = () => root.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
@@ -243,8 +248,10 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     } else {
       // A moment later, when `cameBack` can tell, and the ids of a kept page are back.
       timer = window.setTimeout(() => {
-        if (done.current || (restores && cameBack())) return;
-        if (!cameBack() && !atTheSection(placement())) window.scrollTo(0, 0);
+        // By back or forward, the browser puts the window back, also when that is the
+        // top, where this would take the reader for someone who has just arrived (#596).
+        if (done.current || cameBack()) return;
+        if (!atTheSection(placement())) window.scrollTo(0, 0);
         start();
       });
     }

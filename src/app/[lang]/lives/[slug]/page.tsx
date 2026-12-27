@@ -16,6 +16,7 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { LIVE_SETLISTS } from '@/data/live-setlists';
+import { RELEASED_SHOW_NUMBERS } from '@/data/live-show-numbers';
 import { LIVES } from '@/data/lives';
 import {
   everyoneIn,
@@ -189,7 +190,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
     setlist ? songLinks(locale) : null,
   ]);
   const isSolo = live.kind === 'solo';
-  const parsed = parseSetlistChoice(sp, live, setlist);
+  const parsed = parseSetlistChoice(sp, live, setlist, RELEASED_SHOW_NUMBERS[live.slug]);
   // Someone the database doesn't have can't be shown as chosen, so they don't narrow it.
   const asked = parsed.talentId === null ? null : personOf(parsed.talentId);
   const chosen = asked !== null && asked.id !== null ? asked : null;
@@ -198,7 +199,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
     ...parsed,
     talentId: isSolo || !setlist || !chosen ? null : chosen.id,
   };
-  const { talentId, showIndex } = choice;
+  const { talentId, showKey } = choice;
 
   const toCast = (performer: LivePerformer): CastMember => {
     const person = personOf(performer);
@@ -206,7 +207,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
       person.id === null
         ? undefined
         : livePath(locale, live.slug, {
-            showIndex,
+            showKey,
             // Choosing the chosen one again undoes it.
             talentId: person.id === talentId ? null : person.id,
           });
@@ -228,10 +229,10 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
       performers: singersOf(song, live, personOf),
       isWithoutArtist: live.kind === 'solo' && isWithoutArtist(song, live),
     });
-    const tab = (label: string, index: number | null) => ({
+    const tab = (label: string, key: string | null) => ({
       label,
-      href: livePath(locale, live.slug, { talentId, showIndex: index }),
-      active: index === showIndex,
+      href: livePath(locale, live.slug, { talentId, showKey: key }),
+      active: key === showKey,
     });
     shown = {
       isPartial: setlist.status === 'partial',
@@ -248,7 +249,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
         setlist.shows.length > 1
           ? [
               tab(t.setlist.allShows, null),
-              ...setlist.shows.map((show, index) => tab(show.name?.[locale] ?? '', index)),
+              ...setlist.shows.map(({ name, key }) => tab(name?.[locale] ?? '', key ?? null)),
             ]
           : [],
     };
@@ -274,7 +275,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
           chosen && talentId !== null
             ? {
                 person: chosen,
-                clearHref: livePath(locale, live.slug, { showIndex, talentId: null }),
+                clearHref: livePath(locale, live.slug, { showKey, talentId: null }),
               }
             : null
         }

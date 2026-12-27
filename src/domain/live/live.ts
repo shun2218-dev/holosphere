@@ -78,6 +78,11 @@ export interface LiveSong {
 
 /** One show of an event: a day, or a stage of a fes. */
 export interface LiveShow {
+  /**
+   * Its name in the URL (`?show=`), when the event had more than one: small letters,
+   * digits and hyphens, starting with a letter. Never change one that has been released.
+   */
+  key?: string;
   /** Null when the event had only one. */
   name: LocalizedText | null;
   /** Who was in this show, when it differs from the whole event. */
@@ -193,7 +198,7 @@ export interface NumberedSong extends LiveSong {
 }
 
 export interface ShowView {
-  /** Its place in the setlist, which is what the URL names. */
+  /** Its place in the setlist. */
   index: number;
   name: LocalizedText | null;
   songs: NumberedSong[];
@@ -227,8 +232,9 @@ function sang(live: Live, show: LiveShow, song: LiveSong, talentId: string): boo
 export function viewSetlist(
   live: Live,
   setlist: LiveSetlist,
-  { talentId, showIndex }: { talentId: string | null; showIndex: number | null },
+  { talentId, showKey }: { talentId: string | null; showKey: string | null },
 ): SetlistView {
+  const isChosen = ({ key }: LiveShow) => showKey === null || key === showKey;
   const shows = setlist.shows
     .map((show, index) => {
       const numbered = (songs: readonly LiveSong[]): NumberedSong[] =>
@@ -242,11 +248,11 @@ export function viewSetlist(
         encore: numbered(show.encore ?? []),
       };
     })
-    .filter((show) => showIndex === null || show.index === showIndex)
+    .filter((show) => isChosen(setlist.shows[show.index]))
     .filter((show) => show.songs.length + show.encore.length > 0);
   const songs = shows.flatMap((show) => [...show.songs, ...show.encore]);
   const all = setlist.shows
-    .filter((_, index) => showIndex === null || index === showIndex)
+    .filter(isChosen)
     .flatMap((show) => [...show.songs, ...(show.encore ?? [])]);
   return {
     shows,
