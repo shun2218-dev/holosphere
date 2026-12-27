@@ -120,3 +120,17 @@ it('says "1 video" for a year with one song, and "2 videos" for two, in English 
   expect(html).toMatch(/>2025<[\s\S]*?>1 video</);
   expect(html).not.toContain('1 videos');
 });
+
+it('names no other channel on a song of both on the shared channel (#532)', async () => {
+  const [fuwawa, mococo] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+  reads.videos = [
+    { ...song('joint', '2026-06-01', 'cover'), hostId: fuwawa, participantIds: [fuwawa, mococo] },
+    { ...song('guest', '2026-05-01', 'cover'), participantIds: ['pekora', mococo] },
+  ];
+  const stream = await renderToReadableStream(await pageFor(mococo));
+  await stream.allReady;
+  const html = (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  expect(html).toContain('Song joint');
+  expect(html).toContain('on Usada Pekora&#x27;s channel');
+  expect(html).not.toContain('on Fuwawa');
+});

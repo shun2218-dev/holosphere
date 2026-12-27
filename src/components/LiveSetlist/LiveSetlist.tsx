@@ -95,7 +95,7 @@ export function LiveSetlist({
                   scroll={false}
                   aria-current={tab.active ? 'true' : undefined}
                   className={cn(
-                    `relative inline-flex min-h-11 min-w-11 items-center hover:text-accent ${FOCUS}`,
+                    'focus-box inline-flex hover:text-accent',
                     tab.active && 'text-accent underline decoration-1 underline-offset-8',
                   )}
                 >

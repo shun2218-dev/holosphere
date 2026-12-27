@@ -18,6 +18,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
+import { isOwnVideo } from '@/data/shared-channel';
 import { buildCollabShare, type CollabShare } from '@/domain/collab/collab-share';
 import {
   COLLAB_EGOS_KEY,
@@ -90,6 +91,7 @@ import {
   toTalentMilestone,
   toTalentReplay,
 } from './mappers';
+import { ownStreams } from './own-streams';
 import {
   analyticsSnapshots,
   METRICS_SWEEPS_KEY,
@@ -318,11 +320,11 @@ export async function getTalentPageData(
   });
   if (!talentRow) return null;
 
-  // 2a. Streams this talent hosted (uses `streams_host_id_idx`).
+  // 2a. This talent's own streams (uses `streams_host_id_idx`).
   // 2b. Stream ids this talent participated in (uses `stream_participants_talent_id_idx`).
   const [hostedRows, participationRows] = await Promise.all([
     db.query.streams.findMany({
-      where: eq(streams.hostId, talentId),
+      where: ownStreams(talentId),
       columns: STREAM_FACT_COLUMNS,
       with: { participants: { columns: { talentId: true } } },
       orderBy: [asc(streams.startedAt), asc(streams.id)],
@@ -381,7 +383,7 @@ export async function getTalentPageData(
   const self = roster.find((talent) => talent.id === talentId) ?? toTalent(talentRow);
 
   const profile = buildTalentProfile(self, roster, relevantStreams);
-  const hostedStreams = relevantStreams.filter((stream) => stream.hostId === talentId);
+  const hostedStreams = relevantStreams.filter((stream) => isOwnVideo(stream, talentId));
   // Only the years: the direction is all the page shows of the trends (#388).
   const direction = buildDirection(
     buildCategoryTrends(hostedStreams, 'year').buckets,
@@ -825,7 +827,8 @@ export async function getTalentMusic(talentId: string): Promise<TalentMusicView>
     );
 
   return buildMusicHighlights(
-    rows.map((row) => toMusicVideo(row, [row.hostId])),
+    // They posted or took part in every row, so they are on it. No one else is needed.
+    rows.map((row) => toMusicVideo(row, [row.hostId, talentId])),
     talentId,
   );
 }
@@ -876,7 +879,7 @@ export async function getTalentRecentStreams(
       tags: streams.tags,
     })
     .from(streams)
-    .where(eq(streams.hostId, talentId))
+    .where(ownStreams(talentId))
     // `id` breaks ties deterministically when two uploads share a timestamp.
     .orderBy(desc(streams.startedAt), asc(streams.id))
     .limit(limit);
@@ -1025,7 +1028,7 @@ export async function getTalentTopVideos(talentId: string, limit: number): Promi
     .select({ id: streams.id, title: streams.title, viewCount: videoStats.viewCount })
     .from(streams)
     .innerJoin(videoStats, eq(videoStats.videoId, streams.id))
-    .where(and(eq(streams.hostId, talentId), isNotNull(videoStats.viewCount)))
+    .where(and(ownStreams(talentId), isNotNull(videoStats.viewCount)))
     .orderBy(desc(videoStats.viewCount), asc(streams.id))
     .limit(limit);
 

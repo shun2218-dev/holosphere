@@ -970,6 +970,27 @@ export const STREAMS: Stream[] = [
     participantIds: ['watame', 'kanata', 'towa'],
     tags: ['chatting', 'collab'],
   },
+  // The channel Fuwawa and Mococo share (#532): one video of both, and Mococo's own.
+  {
+    id: 's-016',
+    title: 'good morning【FUWAMOCO】',
+    hostId: 'fuwawa-abyssgard',
+    startedAt: '2024-03-26T15:00:00Z',
+    durationMin: 60,
+    kind: 'collab',
+    participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+    tags: ['fuwamoco-morning'],
+  },
+  {
+    id: 's-017',
+    title: 'fluffy game【MOCOCO SOLO】',
+    hostId: 'mococo-abyssgard',
+    startedAt: '2024-03-27T15:00:00Z',
+    durationMin: 80,
+    kind: 'solo',
+    participantIds: ['mococo-abyssgard'],
+    tags: ['fluffy-game'],
+  },
 ];
 
 export const HOLOLIVE_DATASET: FandomDataset = {
