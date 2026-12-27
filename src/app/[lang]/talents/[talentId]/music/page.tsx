@@ -73,14 +73,21 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
+/** Whether the page exists. The metadata and the page must give the same answer. */
+async function isOnRoster(talentId: string): Promise<boolean> {
+  return (await getTalents()).some((entry) => entry.id === talentId);
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, talentId: rawId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const talentId = talentIdOf(rawId);
 
-  const data = talentId === null ? null : await getTalentMusicData(talentId);
-  // From here, not the page: see `missing/page.tsx`.
+  // From here, not the page: see `missing/page.tsx`. Checked on the roster alone, like the
+  // page, so an unknown id is a 404 whatever happens to the catalog.
+  if (talentId === null || !(await isOnRoster(talentId))) notFound();
+  const data = await getTalentMusicData(talentId);
   if (!data) notFound();
 
   const name = localizedTalentName(data.talent, locale);
@@ -115,8 +122,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
   const { talentId: rawId } = await params;
-  const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentIdOf(rawId))) return <NotFound />;
+  const talentId = talentIdOf(rawId);
+  if (talentId === null || !(await isOnRoster(talentId))) return <NotFound />;
   return (
     <Suspense fallback={<TalentMusicSkeleton />}>
       <TalentMusicContent params={params} searchParams={searchParams} />

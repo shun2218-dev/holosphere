@@ -60,7 +60,7 @@ it.each([
 
 it('lets every branch it prerenders through', async () => {
   for (const { branch } of generateStaticParams()) {
-    await expect(pageFor(branch)).resolves.toBeTruthy();
+    await expect(pageFor(branch)).resolves.not.toEqual(<NotFound />);
   }
   expect(reads.count).toBe(0);
 });
