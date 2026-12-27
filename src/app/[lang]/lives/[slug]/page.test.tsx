@@ -128,8 +128,8 @@ it('leaves only the songs someone sang, and links a song that has a page', async
 });
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {
-  const partial = await htmlFor('serendipity', { talent: 'vestia-zeta', show: '2' }, 'en');
-  expect(partial).toMatch(/Vestia Zeta<\/a>: <span[^>]*>0<\/span> songs confirmed/);
+  const partial = await htmlFor('world-tour-24', { talent: 'kobo-kanaeru', show: '2' }, 'en');
+  expect(partial).toMatch(/Kobo Kanaeru<\/a>: <span[^>]*>0<\/span> songs confirmed/);
   expect(partial).not.toContain(' sang ');
   const withGuest = await htmlFor('connect-the-world', {}, 'en');
   expect(withGuest).toContain('All performers except guests');
