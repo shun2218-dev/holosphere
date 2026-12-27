@@ -10,14 +10,19 @@ import TalentMusicPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
 
-const reads = vi.hoisted(() => ({ catalog: 0, videos: [] as MusicVideo[] }));
+const reads = vi.hoisted(() => ({
+  catalog: 0,
+  videos: [] as MusicVideo[],
+  /** Videos on the talent's own channel. */
+  own: [] as { id: string }[],
+}));
 
 vi.mock('@/db/queries', () => ({
   getTalents: async () => TALENTS,
   getTalentKaraokeVideos: async () => [],
   getTalentSongGains: async () => ({}),
   getLatestStreamDate: async () => '2026-10-25T12:00:00Z',
-  getTalentRecentStreams: async () => [],
+  getTalentRecentStreams: async () => reads.own,
   getMusicCatalog: async () => {
     reads.catalog += 1;
     return { videos: reads.videos, statsAsOf: null };
@@ -31,6 +36,7 @@ vi.mock('next/navigation', async (original) => ({
 
 afterEach(() => {
   reads.videos = [];
+  reads.own = [];
 });
 
 const pageFor = (talentId: string) =>
@@ -139,6 +145,7 @@ it('names no other channel on a song of both on the shared channel (#532)', asyn
 
 it('says that 歌のあゆみ has no songs for someone with only Shorts, once (#529)', async () => {
   reads.videos = [{ ...song('short', '2026-06-01', 'cover'), durationMin: 1 }];
+  reads.own = [{ id: 'short' }];
   const page = await TalentMusicPage({
     params: Promise.resolve({ lang: 'ja', talentId: 'pekora' }),
     searchParams: Promise.resolve({}),
@@ -150,4 +157,23 @@ it('says that 歌のあゆみ has no songs for someone with only Shorts, once (#
   // The list opens on their Shorts, so it has something and says nothing.
   expect(html).toContain('Song short');
   expect(html).not.toContain('この条件に合う動画はありません。');
+});
+
+it('leaves an empty 歌のあゆみ out for someone only on other channels, and keeps a full one (#529)', async () => {
+  const guest = { participantIds: ['pekora', 'miko'] };
+  const htmlOf = async () => {
+    const stream = await renderToReadableStream(await pageFor('miko'));
+    await stream.allReady;
+    return (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  };
+  reads.videos = [{ ...song('short', '2026-06-01', 'cover'), ...guest, durationMin: 1 }];
+  const onlyShorts = await htmlOf();
+  expect(onlyShorts).not.toContain('data-testid="song-steps"');
+  // The page still has their list.
+  expect(onlyShorts).toContain('Song short');
+
+  reads.videos = [{ ...song('cover', '2026-06-01', 'cover'), ...guest }];
+  const withSong = await htmlOf();
+  expect(withSong).toContain('data-testid="song-step-cover"');
+  expect(withSong).not.toContain('data-testid="song-steps-empty"');
 });

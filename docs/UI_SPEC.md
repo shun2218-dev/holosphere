@@ -364,8 +364,9 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 instead, write the reason in the component's comment and in the list below.
 
 - The sentence says what isn't there, in the words of §1.5: 「まだありません」 for something that
-  can still come, 「確認できませんでした」 for something we can only look for, 「現在、…ありません」
-  for a list that changes every day.
+  can still come, 「確認できませんでした」 for something we can only look for, 「まだ確認できていません」
+  for something we can only look for and that can still come, and 「現在、…ありません」 for a list
+  that changes every day.
 - It must be true. A list that leaves something out says what (「Shorts を除いて」), and one that
   leaves out what is above it says 「ほかに」. A talent without videos on their own channel gets no
   「まだありません」, because their channel may not be counted yet: those sections are left out.
