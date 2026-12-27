@@ -1088,9 +1088,9 @@ async function main(): Promise<void> {
     console.log('Refreshing talent_milestones (most-viewed + Nth-game per talent)…');
 
     // UPSERT each talent's milestones on the (talent_id, kind) PK. Only talents that
-    // hosted ≥1 stream are visited — one with none has no milestone to write. A
-    // milestone can also go away: a video can move to the other talent of a shared
-    // channel (#532), so a kind the talent no longer has is deleted with the UPSERT.
+    // hosted ≥1 stream are visited — one with none has no milestone to write. On a shared
+    // channel a video can move to the other talent (#532), so for those two a kind they
+    // no longer have is deleted with the UPSERT.
     // Per talent (not one giant statement) so one rejected row never abandons the rest.
     for (const [talentId, milestoneAcc] of milestonesByTalent) {
       const rows = finalizeMilestones(milestoneAcc);

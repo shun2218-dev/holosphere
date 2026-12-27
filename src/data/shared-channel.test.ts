@@ -66,6 +66,20 @@ describe('sharedVideoOwners', () => {
     ).toEqual({ hostId: FUWAWA, participantIds: [FUWAWA], kind: 'solo' });
   });
 
+  it.each([
+    [
+      'PCYUtMzwJeo',
+      "【TOUHOU: MOUNTAIN OF FAITH】i'm not ⑨, i'm fuwawa 🐾 #shorts 【FUWAWA SOLO 縦型配信 VERTICAL 東方風神録】",
+    ],
+    [
+      'rXgdxfyLUd0',
+      '【DOGS ORGANIZED NEATLY】dog here, dog there, dogs everywhere 🐾 #shorts 【FUWAWA SOLO 縦型配信 VERTICAL】',
+    ],
+  ])('gives %s to Fuwawa, though the mark has a note without a bar', (id, title) => {
+    expect(ownersOfTitle(title)).toEqual(BOTH);
+    expect(sharedVideoOwners({ id, title })).toEqual([FUWAWA]);
+  });
+
   it('is not fooled by ids that are names of object properties', () => {
     expect(sharedVideoOwners({ id: 'constructor', title: 'x' })).toEqual(BOTH);
   });
