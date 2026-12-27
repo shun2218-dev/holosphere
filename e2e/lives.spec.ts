@@ -165,6 +165,7 @@ test.describe('Lives', () => {
     'promesse-de-neige',
     'world-tour-25',
     'once-upon-a-stellar',
+    'spectra-of-nova',
   ]) {
     for (const width of [320, 1280]) {
       test(`${slug} fits at ${width}px`, async ({ page }) => {
