@@ -19,6 +19,7 @@ import type { ViewGains } from './weekly-views';
 /** The sections of the main column, in page order. Each is also the section's `id`. */
 export const TALENT_SECTIONS = [
   'songs',
+  'lives',
   'views',
   'moments',
   'recent',

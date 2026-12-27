@@ -204,3 +204,60 @@ it('opens a song with a % in its name at the address its links use', async () =>
   expect(metadata.alternates?.languages).toMatchObject({ en: '/en/music/songs/100~25-love' });
   expect(JSON.stringify(metadata.openGraph)).toContain('title=100%25+Love');
 });
+
+/** A song's lives, as text by slug. */
+const livesOf = (html: string) =>
+  Object.fromEntries(
+    [...html.matchAll(/data-testid="live-([^"]+)"([\s\S]*?)<\/article>/g)].map(([, slug, row]) => [
+      slug,
+      row
+        .replace(/^[^>]*>/, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ]),
+  );
+const songNamed = (title: string): MusicVideo => ({
+  ...video,
+  id: title,
+  title,
+  tags: ['original', title],
+});
+
+it('lists the lives it was sung at, once each, newest first (#505)', async () => {
+  catalog.more = [songNamed('ビビデバ')];
+  const html = await htmlFor('ja', encodeURIComponent('ビビデバ'));
+  const lives = livesOf(html);
+  expect(Object.keys(lives).slice(0, 5)).toEqual([
+    'once-upon-a-stellar',
+    'supernova-reboot',
+    '6th-fes',
+    'supernova',
+    // By the day it was sung: Taipei, months after this tour began.
+    'world-tour-24',
+  ]);
+  expect(lives['once-upon-a-stellar']).toMatch(/^2026 09\.09、11\.12 .* 横浜、福岡 星街すいせい$/);
+  expect(lives['spectra-of-nova']).toMatch(/ 埼玉、大阪、福岡 星街すいせい ツミキ （大阪）$/);
+  expect(html).toContain('セットリストを確認できたライブだけを載せています。');
+  // Between the videos and the branches.
+  expect(html.indexOf('data-testid="song-videos"')).toBeLessThan(
+    html.indexOf('data-testid="song-lives"'),
+  );
+});
+
+it('counts a song named in a medley, and says so (#505)', async () => {
+  catalog.more = [songNamed('Newton')];
+  const lives = livesOf(await htmlFor('en', 'newton'));
+  expect(Object.values(lives).filter((row) => row.includes(' Medley '))).not.toEqual([]);
+});
+
+it.each([
+  ['zz not sung yet', 'zz-not-sung-yet'],
+  // Two songs share this page, so no live can be put on it.
+  ['TwiLight', 'twilight'],
+])('has no section for %s, which no live can be linked to (#505)', async (title, key) => {
+  catalog.more = [songNamed(title)];
+  const html = await htmlFor('ja', encodeURIComponent(key));
+  expect(html).toContain('data-testid="song-videos"');
+  expect(html).not.toContain('data-testid="song-lives"');
+});

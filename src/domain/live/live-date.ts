@@ -12,6 +12,18 @@ export function shortLiveDate({ startDate, endDate }: Dates): string {
   return month === endMonth ? `${start}–${endDay}` : `${start}–${endMonth}.${endDay}`;
 }
 
+/**
+ * Days that aren't in a row, each written short: `11.14`, `12.10`. The year is there
+ * where it changes: `07.12`, `2026.02.27`.
+ */
+export function shortLiveDates(days: readonly Dates[]): string[] {
+  const yearOf = (date: string | undefined) => date?.slice(0, 4);
+  return days.map((day, index) => {
+    const isNewYear = index > 0 && yearOf(day.startDate) !== yearOf(days[index - 1].endDate);
+    return `${isNewYear ? `${yearOf(day.startDate)}.` : ''}${shortLiveDate(day)}`;
+  });
+}
+
 const DAY = { day: 'numeric' } as const;
 const MONTH_DAY = { ...DAY, month: 'long' } as const;
 const FULL = { ...MONTH_DAY, year: 'numeric' } as const;

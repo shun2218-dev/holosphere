@@ -213,7 +213,8 @@ couldn't be confirmed only when `live-setlists.ts` has a `none` record: the day 
 the pages they looked at (#533).
 On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
 sentence that names them links to their page. A song links to its page when it has one.
-Talent and Song pages don't link back yet (#505).
+A Talent page lists their lives, and a Song page the lives it was sung at (#505). Neither has a
+section when there are none.
 
 ---
 

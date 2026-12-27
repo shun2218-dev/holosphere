@@ -5,25 +5,13 @@ import { cache } from 'react';
 
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { MUSIC_TAG, STREAMS_TAG, TALENTS_TAG } from '@/db/tags';
-import { groupSongs, songKeysByCoverage, songOf } from '@/domain/song/song-tags';
+import { songKeyOfTitle } from '@/domain/live/setlist-title';
+import { groupSongs, songKeysByCoverage } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { buildSongTagStoplist } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
-
-/**
- * Keys that two different songs share, so a setlist's title could open a page about the
- * other one, and links to neither. Kept by hand, only with cases someone has confirmed
- * (#596): a different singer doesn't mean a different song, since covers are normal.
- */
-const SHARED_SONG_KEYS: ReadonlySet<string> = new Set([
-  'twilight', // IRyS's "TwiLight" and Towa's "Twilight"
-  'error', // AZKi's "ERROR" and Towa's "-ERROR"
-  'コトノハ', // AZKi's and Roboco's own songs
-  'オレンジ', // the "Toradora!" ending theme and SMAP's song
-  '初恋', // Marine sang it in 2024; the page is about Kobo's own song from 2026
-]);
 
 type Roster = Awaited<ReturnType<typeof getTalents>>;
 
@@ -58,10 +46,8 @@ export const songLinks = cache(
     const songs = new Set(keys);
     const stoplist = stoplistOf(roster);
     return (title) => {
-      const key = songOf(title, stoplist, canonicalTagForSongKey)?.key;
-      return key !== undefined && songs.has(key) && !SHARED_SONG_KEYS.has(key)
-        ? songHubHref(locale, key)
-        : null;
+      const key = songKeyOfTitle(title, stoplist, canonicalTagForSongKey);
+      return key !== null && songs.has(key) ? songHubHref(locale, key) : null;
     };
   },
 );

@@ -7,6 +7,7 @@ import {
   CrossBranchCovers,
   type CrossBranchGroupView,
 } from '@/components/CrossBranchCovers/CrossBranchCovers';
+import { type SongLiveItem, SongLives } from '@/components/SongLives/SongLives';
 import {
   type SongVideoItem,
   SongVideos,
@@ -18,8 +19,15 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
+import { LIVE_SETLISTS } from '@/data/live-setlists';
+import { LIVES } from '@/data/lives';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
+import type { LocalizedText } from '@/domain/live/live';
+import { shortLiveDates } from '@/domain/live/live-date';
+import { livePath } from '@/domain/live/live-url';
+import { songKeyOfTitle } from '@/domain/live/setlist-title';
+import { buildSongLives, type SongLive } from '@/domain/live/song-lives';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, firstPostOf, hubVideos, type SongHub } from '@/domain/song/song-hub';
@@ -48,6 +56,7 @@ import { displayTitleClass } from '@/utils/display-title';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
+import { livePeople } from '../../../lives/live-people';
 import NotFound from '../../../not-found';
 
 interface PageProps {
@@ -61,6 +70,8 @@ interface ResolvedSongHub {
   requestedKey: string;
   hub: SongHub;
   roster: Awaited<ReturnType<typeof getTalents>>;
+  /** Tags that aren't songs: what found the hub also finds its lives. */
+  stoplist: ReadonlySet<string>;
   statsAsOf: string | null;
 }
 
@@ -97,7 +108,7 @@ const resolveSongHub = cache(async (rawSongKey: string): Promise<ResolvedSongHub
 
   const hub = collectSongHub(catalog.videos, stoplist, key, canonicalTagForSongKey);
   if (!hub) return null;
-  return { key, requestedKey, hub, roster, statsAsOf: catalog.statsAsOf };
+  return { key, requestedKey, hub, roster, stoplist, statsAsOf: catalog.statsAsOf };
 });
 
 /** "1 video" / "{n} videos" — the dictionary's own singular/plural pair. */
@@ -225,7 +236,7 @@ async function SongHubContent({
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const sh = dict.music.songHub;
-  const { key, requestedKey, hub, roster, statsAsOf } = resolved;
+  const { key, requestedKey, hub, roster, stoplist, statsAsOf } = resolved;
 
   const view = parseSongHubSearchParams(await searchParams);
 
@@ -329,6 +340,51 @@ async function SongHubContent({
     }),
   }));
 
+  // ---- Lives (#505) --------------------------------------------------------
+  // The setlists are a list kept by hand, so nothing more is read. A title is this song
+  // exactly when the live's page would link it here.
+  const songLives = buildSongLives(
+    LIVES,
+    LIVE_SETLISTS,
+    (title) => songKeyOfTitle(title, stoplist, canonicalTagForSongKey) === key,
+  );
+  const personOf = await livePeople(locale);
+  const textOf = (places: readonly LocalizedText[]) =>
+    places.map((place) => place[locale]).join(sh.lives.join);
+  const toLiveItem = ({
+    live,
+    days,
+    places,
+    isMedley,
+    singers,
+    unknownIn,
+  }: SongLive): SongLiveItem => ({
+    slug: live.slug,
+    href: livePath(locale, live.slug),
+    title: live.title,
+    date: shortLiveDates(days).join(sh.lives.join),
+    startDate: days[0].startDate,
+    place: textOf(places) || null,
+    isMedley,
+    singers:
+      singers === null
+        ? []
+        : singers.kind === 'named'
+          ? singers.people.map(({ performer, cities }) => ({
+              person: personOf(performer),
+              cities: textOf(cities) || null,
+            }))
+          : fillTemplate(sh.lives[singers.kind], { count: singers.count }),
+    unknown:
+      singers !== null && unknownIn.length === 0
+        ? null
+        : `${sh.lives.singersUnknown}${
+            unknownIn.length > 0
+              ? fillTemplate(sh.lives.inPlaces, { places: textOf(unknownIn) })
+              : ''
+          }`,
+  });
+
   const statsAsOfText = statsAsOf
     ? fillTemplate(dict.music.footer.dataAsOf, {
         date: new Intl.DateTimeFormat(locale, {
@@ -420,6 +476,8 @@ async function SongHubContent({
         cardLabels={dict.music.card}
         anniversaryLabels={dict.music.anniversary}
       />
+
+      <SongLives lives={songLives.map(toLiveItem)} labels={sh.lives} />
 
       <CrossBranchCovers groups={crossBranchGroups} labels={sh.crossBranch} />
 

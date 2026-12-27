@@ -141,6 +141,21 @@ test.describe('Lives', () => {
     await expect(page.locator('#live-setlist').filter({ visible: true })).toBeFocused();
   });
 
+  test('is reached from a talent’s page, narrowed to them (#505)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/ja/talents/ouro-kronii');
+    const lives = page.locator('section#lives');
+    await expect(lives.getByTestId('live-world-tour-25')).toContainText('シドニー');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await lives.getByTestId('talent-lives-all').click();
+    await expect(page).toHaveURL(/\/ja\/lives\?talent=ouro-kronii$/);
+    await page.goBack();
+    await lives.getByTestId('live-world-tour-25').getByRole('link').click();
+    await expect(page).toHaveURL(/\/ja\/lives\/world-tour-25\?talent=ouro-kronii$/);
+  });
+
   test('answers an unknown live with a 404', async ({ page }) => {
     expect((await page.goto('/ja/lives/no-such-live'))?.status()).toBe(404);
     expect((await page.goto('/en/lives/6th-fes'))?.status()).toBe(200);

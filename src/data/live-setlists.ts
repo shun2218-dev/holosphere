@@ -7,7 +7,9 @@ import type { SetlistRecord } from '@/domain/live/live';
  * at the official page, the artist's or label's own posts and the press, at least 35 days
  * after the last day, with that day and the pages they looked at (#533). Replace it when a
  * setlist turns up later. A title is spelled as the song's own is, also
- * where a report has it differently, so the same song reads the same everywhere.
+ * where a report has it differently, so the same song reads the same everywhere. A
+ * medley that names its songs is 「…メドレー（A、B）」, so each one links to its page and is on
+ * it (#505): no other brackets after 「メドレー」, and no 「、」 inside a song's name.
  */
 export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> = {
   regalia: {

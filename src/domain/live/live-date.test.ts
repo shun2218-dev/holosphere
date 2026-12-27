@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { countDays, longLiveDate, shortLiveDate, shortWeekday } from './live-date';
+import { countDays, longLiveDate, shortLiveDate, shortLiveDates, shortWeekday } from './live-date';
 
 const dates = (startDate: string, endDate = startDate) => ({ startDate, endDate });
 
@@ -9,6 +9,15 @@ it('leaves out of the short date what the start already says', () => {
   expect(shortLiveDate(dates('2025-08-23', '2025-08-24'))).toBe('08.23–24');
   expect(shortLiveDate(dates('2024-11-14', '2024-12-28'))).toBe('11.14–12.28');
   expect(shortLiveDate(dates('2025-07-12', '2026-02-27'))).toBe('07.12–2026.02.27');
+});
+
+it('writes days apart each on their own, with the year where it changes', () => {
+  expect(shortLiveDates([dates('2024-11-14'), dates('2024-12-10')])).toEqual(['11.14', '12.10']);
+  expect(shortLiveDates([dates('2025-08-03'), dates('2026-02-27'), dates('2026-03-01')])).toEqual([
+    '08.03',
+    '2026.02.27',
+    '03.01',
+  ]);
 });
 
 it('writes the days in full in both languages', () => {

@@ -19,6 +19,7 @@ import { LIVE_SETLISTS } from '@/data/live-setlists';
 import { RELEASED_SHOW_NUMBERS } from '@/data/live-show-numbers';
 import { LIVES } from '@/data/lives';
 import {
+  canChooseTalent,
   everyoneIn,
   headCount,
   type Live,
@@ -30,6 +31,7 @@ import {
 } from '@/domain/live/live';
 import { countDays, longLiveDate, shortLiveDate, shortWeekday } from '@/domain/live/live-date';
 import { livePath, livesPath, parseSetlistChoice } from '@/domain/live/live-url';
+import { MEDLEY_JOIN, medleyOf } from '@/domain/live/setlist-title';
 import type { RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { talentTheme } from '@/domain/talent/talent-theme';
@@ -194,10 +196,9 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
   // Someone the database doesn't have can't be shown as chosen, so they don't narrow it.
   const asked = parsed.talentId === null ? null : personOf(parsed.talentId);
   const chosen = asked !== null && asked.id !== null ? asked : null;
-  // A solo live has nobody to choose, and without a setlist there is nothing to narrow.
   const choice = {
     ...parsed,
-    talentId: isSolo || !setlist || !chosen ? null : chosen.id,
+    talentId: chosen && canChooseTalent(live, record) ? chosen.id : null,
   };
   const { talentId, showKey } = choice;
 
@@ -223,8 +224,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
   if (setlist && hrefOfSong) {
     const view = viewSetlist(live, setlist, choice);
     const toSong = (song: NumberedSong): SetlistSong => ({
-      title: song.title,
-      href: hrefOfSong(song.title),
+      ...titleOf(song.title, hrefOfSong),
       number: song.number,
       performers: singersOf(song, live, personOf),
       isWithoutArtist: live.kind === 'solo' && isWithoutArtist(song, live),
@@ -285,6 +285,24 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
       />
     </>
   );
+}
+
+/** A song links to its page. A medley's title links each song it names instead (#505). */
+function titleOf(
+  title: string,
+  hrefOfSong: (title: string) => string | null,
+): Pick<SetlistSong, 'title' | 'href' | 'parts'> {
+  const medley = medleyOf(title);
+  if (!medley) return { title, href: hrefOfSong(title) };
+  const songs = medley.songs.flatMap((song, index) => [
+    ...(index > 0 ? [{ text: MEDLEY_JOIN, href: null }] : []),
+    { text: song, href: hrefOfSong(song) },
+  ]);
+  return {
+    title,
+    href: null,
+    parts: [{ text: medley.before, href: null }, ...songs, { text: medley.after, href: null }],
+  };
 }
 
 /** Named singers, and none of them is the artist: a guest sang alone. */

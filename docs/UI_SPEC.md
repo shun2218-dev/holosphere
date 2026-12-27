@@ -342,6 +342,28 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - When a whole page fails (`PageError`, in `error.tsx` and `global-error.tsx`), the same
   icon and red go over the heading, with no band.
 
+### 1.4.2 Lives on a talent's and a song's page (#505)
+
+- The only order is the date. Never a count of someone's lives or songs, and nothing that
+  compares talents or songs. The button that opens the rest says only how many rows it opens.
+- Both lists use `LiveRow`, whose pieces `/lives` shares: the days on the left (above the
+  title on a phone), with the year only where it changes. The title's link covers the row.
+- **`TalentLives`**, right after the songs: every live to come, soonest first, then the five
+  newest past ones, then a link to all of theirs on `/lives`. A guest has a 「ゲスト」 badge.
+  Someone who joined only some stops of a tour has those cities and days, and for them it is
+  past after the last of those. "Today" is worked out for each request, never cached.
+- **`SongLives`**, after the videos: one row per live, newest first by the first day the song
+  was sung there. Five rows, then a button that opens the rest in place.
+  - Up to 10 singers are named, each a `TalentChip`; someone outside the roster is only a name.
+    More than 10 are 「出演者全員（26人）」 when they are the whole cast of those shows, or
+    「歌った人：15人」. Never name only some of them: that would pick favourites.
+  - On a tour, whoever sang it in only some of the cities has them in brackets.
+  - When no source names the singers it says so, with the show in brackets if only that one's
+    are unknown. A solo live's song without names was the artist's.
+  - 「メドレー」 is there when it was only part of a medley at that live.
+- A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
+  a title is, so a link one way always has one back.
+
 ### 1.5 Japanese wording (#531)
 
 The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
@@ -398,7 +420,8 @@ instead, write the reason in the component's comment and in the list below.
 - Never two sentences with the same meaning on one screen. When the page itself says it, it
   leaves the component out (`TagVideos`).
 - A page's table of contents links to the sections it shows, empty ones included (this replaces
-  the rule of #385 that a section without content doesn't show).
+  the rule of #385 that a section without content doesn't show). The lives are the one exception:
+  see the list below.
 - Each component has an `Empty` story that checks the sentence.
 
 These show nothing, on purpose:
@@ -406,6 +429,8 @@ These show nothing, on purpose:
 | Component | Why |
 | --- | --- |
 | `CrossBranchCovers` | With one branch, it would repeat the list of videos above it (#176) |
+| `TalentLives` | Most lives aren't a talent's own, so 「まだありません」 would read as something they lack. Its link in the table of contents goes too (#505) |
+| `SongLives` | Only lives with a confirmed setlist are known, so nobody can say that a song was never sung (#505) |
 | `BranchMembers` | No card for people who don't exist, such as a branch's graduates (#429) |
 | `TalentSection` | A filter empties many at once. The page says so when nobody is left (§1.2) |
 | `TalentMatches` | Most searches are for a song, and the list of videos says when it is empty |

@@ -98,6 +98,7 @@ test.describe('Talent Detail — the frame (#385)', () => {
     const toc = page.getByTestId('talent-toc');
     for (const [id, label] of [
       ['songs', 'Songs'],
+      ['lives', 'Lives'],
       ['views', 'Views'],
       ['moments', 'Big moments'],
       ['recent', 'Recent videos'],

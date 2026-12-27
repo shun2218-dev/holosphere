@@ -151,6 +151,14 @@ export function hasTalent(live: Live, talentId: string): boolean {
   return everyoneIn(live).includes(talentId);
 }
 
+/**
+ * Whether the live's page can narrow its setlist to one talent (`?talent=`). A solo live
+ * has nobody to choose, and without a setlist there is nothing to narrow.
+ */
+export function canChooseTalent(live: Live, record: SetlistRecord | undefined): boolean {
+  return live.kind !== 'solo' && record !== undefined && record.status !== 'none';
+}
+
 export interface LiveFilter {
   kind: LiveKind | null;
   talentId: string | null;

@@ -298,7 +298,15 @@ it('gives a talent with videos the table of contents, the summary and the number
   expect(html).toContain('data-testid="talent-toc"');
   // Every section about their own videos, linked by id, and the empty ones say so (#529).
   // Only 「最近の動画」 needs videos: this test gives it none.
-  expect(sectionsOf(html)).toEqual(['songs', 'views', 'moments', 'direction', 'games', 'collab']);
+  expect(sectionsOf(html)).toEqual([
+    'songs',
+    'lives',
+    'views',
+    'moments',
+    'direction',
+    'games',
+    'collab',
+  ]);
   expect(html).toContain(
     '>歌ってみた・オリジナル曲・歌枠の動画は、Shorts を除いてまだありません。<',
   );
@@ -849,6 +857,7 @@ it('leaves the empty song lists out for someone with no videos of their own (#52
   data.streams = [{ ...melaStream, hostId, participantIds, kind: 'collab' }];
   data.music = [melaSong('cover', 200_000, { hostId, participantIds, kind: 'collab' })];
   const html = await htmlOf('ja', 'achichi-mela');
+  // No lives either: no section, no link to it and no empty text (#505).
   expect(sectionsOf(html)).toEqual(['songs', 'collab']);
   expect(html).toContain('data-testid="top-songs"');
   expect(html).not.toMatch(/data-testid="[^"]*-empty"/);
@@ -860,5 +869,53 @@ it('gives Fuwawa and Mococo the same sections (#529)', async () => {
     ['fuwawa-abyssgard', 'mococo-abyssgard'].map((id) => htmlOf('ja', id)),
   );
   expect(sectionsOf(mococo)).toEqual(sectionsOf(fuwawa));
-  expect(sectionsOf(mococo)).toEqual(['songs', 'views', 'moments', 'direction', 'games', 'collab']);
+  expect(sectionsOf(mococo)).toEqual([
+    'songs',
+    'lives',
+    'views',
+    'moments',
+    'direction',
+    'games',
+    'collab',
+  ]);
+});
+
+/** The slugs in the ライブ section, in order. */
+const livesOf = (html: string) =>
+  [...html.matchAll(/data-testid="live-([^"]+)"/g)].map(([, slug]) => slug);
+
+it('lists every live to come and the five newest past ones (#505)', async () => {
+  data.streams = [{ ...SHARED[0], hostId: 'watame', participantIds: ['watame'] }];
+  vi.setSystemTime(new Date('2027-01-10T14:59:00Z'));
+  const html = await htmlOf('ja', 'watame');
+  expect(livesOf(html)).toEqual([
+    'music-stage-2027',
+    '8th-fes',
+    'serendipity',
+    '7th-fes',
+    '6th-fes',
+    'world-tour-24',
+    '5th-fes',
+  ]);
+  expect(html).toContain('href="/ja/lives?talent=watame"');
+  // Only a live's page with a setlist can show just their songs.
+  expect(html).toContain('href="/ja/lives/serendipity?talent=watame"');
+  expect(html).toContain('href="/ja/lives/8th-fes"');
+  expect(html).toContain('>ゲスト<');
+
+  // The day after its last one in Japan, a live is past, without a new deploy.
+  vi.setSystemTime(new Date('2027-01-10T15:00:00Z'));
+  expect(livesOf(await htmlOf('en', 'watame')).slice(0, 2)).toEqual([
+    '8th-fes',
+    'music-stage-2027',
+  ]);
+});
+
+it('gives a guest of one stop its city and day (#505)', async () => {
+  data.streams = [{ ...SHARED[0], hostId: 'ouro-kronii', participantIds: ['ouro-kronii'] }];
+  const html = await htmlOf('ja', 'ouro-kronii');
+  const row = /data-testid="live-world-tour-25"[\s\S]*?<\/li>/
+    .exec(html)?.[0]
+    .replace(/<[^>]+>/g, ' ');
+  expect(row).toMatch(/07\.12 .*ゲスト\s+シドニー/);
 });

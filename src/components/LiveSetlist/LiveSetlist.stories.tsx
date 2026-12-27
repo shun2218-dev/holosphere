@@ -348,3 +348,42 @@ export const ChosenInEnglishPhone: Story = {
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
+
+/** A medley links each song it names that has a page (#505). The title stays whole. */
+export const Medley: Story = {
+  args: {
+    setlist: {
+      isPartial: false,
+      shows: [
+        {
+          index: 0,
+          name: null,
+          songs: [
+            song(1, '星街すいせいメドレー（Newton、ソワレ）', {
+              parts: [
+                { text: '星街すいせいメドレー（', href: null },
+                { text: 'Newton', href: '/ja/music/songs/newton' },
+                { text: '、', href: null },
+                { text: 'ソワレ', href: null },
+                { text: '）', href: null },
+              ],
+            }),
+          ],
+          encore: [],
+        },
+      ],
+      songCount: 1,
+      allCount: 0,
+      isCertain: true,
+      tabs: [],
+    },
+    isSolo: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('link')).toHaveLength(1);
+    const newton = canvas.getByRole('link', { name: 'Newton' });
+    await expect(newton).toHaveAttribute('href', '/ja/music/songs/newton');
+    await expect(newton.parentElement).toHaveTextContent('星街すいせいメドレー（Newton、ソワレ）');
+  },
+};
