@@ -245,9 +245,15 @@ export const LIVES: readonly Live[] = [
     endDate: '2026-11-29',
     venue: { ja: 'オンライン配信', en: 'Online' },
     performers: ['otonose-kanade', 'ichijou-ririka', 'juufuutei-raden', 'todoroki-hajime'],
-    guests: [],
+    guests: [
+      { name: { ja: 'REAL AKIBA BOYZ', en: 'REAL AKIBA BOYZ' } },
+      { name: { ja: 'OHTORA', en: 'OHTORA' } },
+    ],
     siteUrl: 'https://x-rechord.hololivepro.com/',
-    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/x-rechord/' }],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/x-rechord/' },
+      { kind: 'press', url: 'https://www.inside-games.jp/article/2026/12/12/192568.html' },
+    ],
     reviewedOn: '2026-12-27',
   },
   {
