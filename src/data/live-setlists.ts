@@ -1,12 +1,15 @@
-import type { LiveSetlist } from '@/domain/live/live';
+import type { SetlistRecord } from '@/domain/live/live';
 
 /**
- * The setlists of the lives in `lives.ts`, by slug (#501). A live that isn't here has
- * no setlist we could confirm. A report that skips songs is not a full setlist: leave
- * it out, or mark it `partial` (#506). A title is spelled as the song's own is, also
+ * The setlists of the lives in `lives.ts`, by slug (#501). A live that isn't here
+ * hasn't been checked, and its page says so. A report that skips songs is not a full
+ * setlist: mark it `partial` (#506). Write `status: 'none'` only after someone has looked
+ * at the official page, the artist's or label's own posts and the press, at least 35 days
+ * after the last day, with that day and the pages they looked at (#533). Replace it when a
+ * setlist turns up later. A title is spelled as the song's own is, also
  * where a report has it differently, so the same song reads the same everywhere.
  */
-export const LIVE_SETLISTS: Readonly<Record<string, LiveSetlist | undefined>> = {
+export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> = {
   '6th-fes': {
     status: 'full',
     shows: [

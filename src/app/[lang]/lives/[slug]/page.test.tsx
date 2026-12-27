@@ -4,9 +4,23 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { LIVES } from '@/data/lives';
+import type { MissingSetlist } from '@/domain/live/live';
+
+import ja from '@/i18n/dictionaries/ja.json';
 
 import LivePage, { generateMetadata, generateStaticParams } from './page';
 
+// No live is recorded as checked yet, so the tests record one.
+const CHECKED = vi.hoisted(() => 'everyday-of-light');
+vi.mock('@/data/live-setlists', async (original) => {
+  const { LIVE_SETLISTS } = await original<typeof import('@/data/live-setlists')>();
+  const checked: MissingSetlist = {
+    status: 'none',
+    checkedOn: '2026-12-20',
+    sources: [{ kind: 'press', url: 'https://checked.example/live' }],
+  };
+  return { LIVE_SETLISTS: { ...LIVE_SETLISTS, [CHECKED]: checked } };
+});
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 const getTalents = vi.hoisted(() => vi.fn());
@@ -73,7 +87,17 @@ it('says the setlist comes after a live that is not over', async () => {
   const during = await at('2027-03-11T15:00:00Z');
   expect(during).toContain('公演終了後に掲載します。');
   expect(during).not.toContain('開催前です。');
-  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは確認できませんでした。');
+  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストはまだ確認できていません。');
+  // Time alone never makes it "couldn't confirm".
+  expect(await at('2029-03-14T15:00:00Z')).toContain('セットリストはまだ確認できていません。');
+});
+
+it('says the setlist could not be confirmed only when someone looked', async () => {
+  const html = await htmlFor(CHECKED);
+  expect(html).toContain(ja.lives.detail.setlist.unknown);
+  expect(html).not.toContain(ja.lives.detail.setlist.unchecked);
+  // Nothing on the page came from where nobody found anything.
+  expect(html).not.toContain('checked.example');
 });
 
 it('shows where a live went, when it had more than one city', async () => {
