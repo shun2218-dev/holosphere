@@ -268,11 +268,12 @@ export function TalentSongList({
           </ul>
           <div className="relative flex items-center text-sm lg:gap-2">
             {/* On a phone it lies over the select, so pressing it opens the select.
-              The offset cancels the drawing's side margin, to line up with the chips. */}
+              The offset cancels the drawing's side margin, to line up with the chips.
+              A colour set on an svg itself stays in forced-colours mode, so it's set there too. */}
             <Icon
               name="sort"
               size="md"
-              className="pointer-events-none text-muted max-lg:absolute max-lg:-left-[2.5px]"
+              className="pointer-events-none text-muted forced-colors:text-[CanvasText] max-lg:absolute max-lg:-left-[2.5px]"
             />
             <ul aria-label={sort.label} className="flex gap-4 max-lg:hidden">
               {sort.options.map((option) => (
@@ -313,7 +314,10 @@ export function TalentSongList({
                 </option>
               ))}
             </select>
-            <Icon name="caret-down" className="pointer-events-none -ml-5 text-ink lg:hidden" />
+            <Icon
+              name="caret-down"
+              className="pointer-events-none -ml-5 text-ink forced-colors:text-[CanvasText] lg:hidden"
+            />
           </div>
         </div>
       </div>
