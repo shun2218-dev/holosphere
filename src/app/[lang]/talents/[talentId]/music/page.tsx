@@ -416,6 +416,7 @@ async function TalentSongListSection({
       rowsHref={total > ROWS_PER_LOAD ? `${basePath}/rows?${query}` : null}
       moreLabel={l.more}
       moreFailed={l.moreFailed}
+      moreRetry={l.moreRetry}
       empty={{
         text: l.empty,
         clear: filtered ? { label: l.clear, href: href({ tab, sort: state.sort }) } : null,

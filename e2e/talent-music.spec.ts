@@ -77,6 +77,42 @@ test.describe('Talent music sub-view', () => {
     ).toBe(307);
   });
 
+  // The next batch fails, then works (#528). It needs more than the 96 songs a page
+  // sends, so it is skipped on the CI seed, which has none; there the `MoreFailed`
+  // and `MoreRetrySucceeds` stories check the same in a browser.
+  test('a failed 「もっと見る」 says so, and the same button tries again', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/music/rows?*', async (route) => {
+      calls += 1;
+      if (calls === 1) await route.fulfill({ status: 503, body: '' });
+      else await route.continue();
+    });
+    await page.goto('/ja/talents/hoshimachi-suisei/music?tab=shorts');
+    const list = page.getByTestId('talent-songs');
+    await expect(list.or(page.getByTestId('talent-music-empty'))).toBeVisible();
+    const more = page.getByTestId('talent-songs-more');
+    const rows = page.locator('[data-song-row]');
+    // A PC shows 24 rows, and the label has the number left: 「もっと見る（あと106本）」.
+    const left = (await more.isVisible()) ? (await more.innerText()).replace(/\D/g, '') : '0';
+    test.skip(24 + Number(left) <= 96, 'fewer than 97 songs in this database');
+    for (const shown of [48, 72, 96]) {
+      await more.click();
+      await expect(rows).toHaveCount(shown);
+    }
+    // Nothing is left here to show, so this press fetches.
+    await more.click();
+
+    const band = page.getByTestId('error-band');
+    await expect(band).toHaveText('続きを読み込めませんでした。');
+    await expect(more).toHaveText('もう一度読み込む', { useInnerText: true });
+    await expect(more).toBeFocused();
+    await expect(rows).toHaveCount(96);
+
+    await more.click();
+    await expect(band).toHaveCount(0);
+    await expect(page.locator('[data-song-row="96"] [data-song-title]')).toBeFocused();
+  });
+
   // 「この7日で伸びた順」 (#432) reads the nightly `music_video_gains` rollup, which the
   // CI database has from the migrations but empty: the page must answer, not fail.
   test('the 7-day sort answers, with or without gains', async ({ page, request }) => {

@@ -8,9 +8,11 @@ function fontOptions(file: string): string | undefined {
 }
 
 describe('the site font', () => {
-  it('is loaded with the same options in the layout and in Storybook', () => {
+  it('is loaded with the same options in the layout, in Storybook and on the global error page', () => {
     const layout = fontOptions('src/app/[lang]/layout.tsx');
     expect(layout).toContain("variable:'--font-plex'");
     expect(fontOptions('.storybook/preview.tsx')).toBe(layout);
+    // It replaces the layout when the layout fails (#528).
+    expect(fontOptions('src/app/global-error.tsx')).toBe(layout);
   });
 });

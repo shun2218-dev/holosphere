@@ -12,6 +12,7 @@ import ja from '@/i18n/dictionaries/ja.json';
 import { type SongGroupView, type SongRowView, TalentSongList } from './TalentSongList';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
+const MIO = TALENTS.find((talent) => talent.id === 'mio')?.color ?? '';
 const l = ja.music.talent.list;
 const e = en.music.talent.list;
 const BASE = '/ja/talents/hoshimachi-suisei/music';
@@ -147,6 +148,7 @@ const meta = {
     total: 30,
     moreLabel: l.more,
     moreFailed: l.moreFailed,
+    moreRetry: l.moreRetry,
     empty: { text: l.empty, clear: null },
   },
   decorators: [
@@ -308,20 +310,146 @@ export const StuckControlsOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
 };
 
-/** The next batch can't be loaded: say so, keep the rows, and let them try again. */
+/** Resolves the batch the story is waiting on. */
+let releaseBatch: () => void = () => {};
+
+/** Presses 「もっと見る」 through the rows already here, until a fetch fails. */
+const pressUntilFailed = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const button = canvas.getByTestId('talent-songs-more');
+  // 12 rows at a time on a phone and 24 on a PC, of the 30 here.
+  const presses = window.matchMedia('(min-width: 1024px)').matches ? 2 : 3;
+  for (let i = 0; i < presses; i += 1) {
+    button.focus();
+    await userEvent.click(button);
+  }
+  await waitFor(() => expect(canvas.getByTestId('error-band')).toBeVisible());
+  return { canvas, button };
+};
+
+/**
+ * The next batch can't be loaded (#528): a band over the button, whose label says what
+ * it does next. The rows and the focus stay, and the button doesn't move.
+ */
 export const MoreFailed: Story = {
   args: MoreFromServer.args,
   beforeEach: () => {
     const { restore } = mockFetch(async () => new Response('', { status: 503 }));
-    return restore;
+    return () => {
+      restore();
+      window.scrollTo(0, 0);
+    };
   },
+  play: async ({ canvasElement, args }) => {
+    const { canvas, button } = await pressUntilFailed(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent(args.moreFailed);
+    await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
+    await expect(button).toHaveAccessibleName(args.moreRetry);
+    await expect(button).toHaveFocus();
+    const band = canvas.getByTestId('error-band').getBoundingClientRect();
+    await expect(band.bottom).toBeLessThan(button.getBoundingClientRect().top);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    // Failing again leaves the button where it is, and says so again.
+    const top = button.getBoundingClientRect().top;
+    const said = canvas.getByText(args.moreFailed);
+    await userEvent.click(button);
+    await waitFor(() => expect(canvas.getByText(args.moreFailed)).not.toBe(said));
+    await expect(Math.abs(button.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
+    await expect(button).toHaveFocus();
+  },
+};
+
+/** The first failure adds the band, and the page scrolls by its height: the button stays put. */
+export const MoreFailedKeepsTheButtonInPlace: Story = {
+  ...MoreFailed,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByTestId('talent-songs-more'));
-    await userEvent.click(canvas.getByTestId('talent-songs-more'));
-    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(l.moreFailed));
-    await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(30);
-    await expect(canvas.getByTestId('talent-songs-more')).toBeVisible();
+    const button = canvas.getByTestId('talent-songs-more');
+    // The rest of the rows here; the next press is the one that fails.
+    await userEvent.click(button);
+    button.focus();
+    button.scrollIntoView({ block: 'center' });
+    const top = button.getBoundingClientRect().top;
+    await userEvent.click(button);
+    await waitFor(() => expect(canvas.getByTestId('error-band')).toBeVisible());
+    await expect(Math.abs(button.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
+  },
+};
+
+export const MoreFailedOnAPhone: Story = {
+  ...MoreFailed,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** On a red talent's page, where the accent is almost the same red as the band's line. */
+export const MoreFailedOnRed: Story = {
+  ...MoreFailed,
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={talentTheme(MIO)}>
+        <Story />
+      </TalentTheme>
+    ),
+  ],
+};
+
+export const MoreFailedInEnglishOnAPhone: Story = {
+  ...MoreFailed,
+  args: {
+    ...MoreFromServer.args,
+    locale: 'en',
+    moreLabel: e.more,
+    moreFailed: e.moreFailed,
+    moreRetry: e.moreRetry,
+  },
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Fails once, then waits until the story lets the batch through. */
+const failThenWait = () => {
+  let calls = 0;
+  const { restore } = mockFetch(() => {
+    calls += 1;
+    if (calls === 1) return Promise.resolve(new Response('', { status: 503 }));
+    return new Promise<Response>((resolve) => {
+      releaseBatch = () => resolve(Response.json({ groups: nextBatch(), next: null }));
+    });
+  });
+  return restore;
+};
+
+/** Trying again: the band stays, dimmed, and a ring turns after the button's label. */
+export const MoreRetrying: Story = {
+  args: MoreFromServer.args,
+  beforeEach: failThenWait,
+  play: async ({ canvasElement }) => {
+    const { canvas, button } = await pressUntilFailed(canvasElement);
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+    await expect(button).toHaveAccessibleName(l.moreRetry);
+    await expect(button).toHaveFocus();
+    const ring = button.querySelector('.link-pending-ring') as HTMLElement;
+    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    const band = canvas.getByTestId('error-band');
+    await waitFor(() => expect(getComputedStyle(band).opacity).toBe('0.55'));
+  },
+};
+
+/** It worked the second time: the band goes, and focus moves to the first new row. */
+export const MoreRetrySucceeds: Story = {
+  args: MoreFromServer.args,
+  beforeEach: failThenWait,
+  play: async ({ canvasElement }) => {
+    const { canvas, button } = await pressUntilFailed(canvasElement);
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+    releaseBatch();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        canvasElement.querySelector('[data-song-row="30"] [data-song-title]'),
+      ),
+    );
+    await expect(canvas.queryByTestId('error-band')).toBeNull();
   },
 };
 
@@ -357,9 +485,6 @@ export const MoreEndsEarly: Story = {
     await expect(canvas.queryByTestId('talent-songs-more')).toBeNull();
   },
 };
-
-/** Resolves the batch the story is waiting on. */
-let releaseBatch: () => void = () => {};
 
 /**
  * The reader moved on while the batch was loading: the rows come in, and focus

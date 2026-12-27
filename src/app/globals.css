@@ -24,6 +24,10 @@
   --hs-muted: #c3cde2;
   --hs-accent: #8fe3ff;
   --hs-on-accent: #0b1226;
+  /* Something failed (#528). The same on a talent's page: `ErrorBand.test.tsx` checks
+     both on everyone's background. */
+  --hs-error: #ff5a5a;
+  --hs-error-band: rgb(255 59 59 / 0.2);
 }
 
 /*
@@ -41,6 +45,8 @@
   --color-line: rgb(255 255 255 / 0.16);
   --color-accent: var(--hs-accent);
   --color-on-accent: var(--hs-on-accent);
+  --color-error: var(--hs-error);
+  --color-error-band: var(--hs-error-band);
   /* Follows the accent unless a subtree sets its own focus colour. */
   --color-focus: var(--hs-focus, var(--hs-accent));
 
@@ -197,7 +203,8 @@ table.sr-only caption {
 
 /*
  * The link someone pressed: a ring 3px after its label (`LinkPendingRing`), after
- * 0.1s. A link with padding after its label says how much in `--link-pad-end`.
+ * 0.1s. A link with padding after its label says how much in `--link-pad-end`. A button
+ * that is fetching has the same ring (#528).
  */
 .link-pending-ring {
   position: absolute;

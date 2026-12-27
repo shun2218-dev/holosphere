@@ -29,6 +29,7 @@ export type IconName =
   | 'eye' // a view count
   | 'sort' // the order of a list
   | 'close' // empty a field, take a choice out, close the menu
+  | 'warning' // something failed
   | 'trophy' // view milestone / most-viewed
   | 'cake' // anniversary
   | 'music-note' // thumbnail placeholder
@@ -95,6 +96,8 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     />
   ),
   sort: <path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4" />,
+  // The dot is a line of no length, drawn by its round ends.
+  warning: <path d="M12 4L21.5 20h-19zM12 10v4.5M12 17.25v.01" />,
   'arrow-right': (
     <>
       <path d="M5 12h13" />

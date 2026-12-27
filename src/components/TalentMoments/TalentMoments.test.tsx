@@ -217,7 +217,46 @@ describe('<TalentMoments />', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('moment-share-record:most_viewed_stream'));
-    expect(await screen.findByText('リンクをコピーできませんでした。')).toBeInTheDocument();
+    const first = await screen.findByText(labels.copyFailed);
+    const area = screen.getByTestId('moment-share-status-record:most_viewed_stream');
+    expect(area).toContainElement(first);
+    // Not like 「リンクをコピーしました。」: the band and its icon (#528).
+    expect(within(area).getByTestId('icon-warning')).toBeInTheDocument();
+
+    // Failing again puts the same words in anew, so they are read out again.
+    fireEvent.click(screen.getByTestId('moment-share-record:most_viewed_stream'));
+    await vi.waitFor(() => expect(screen.getByText(labels.copyFailed)).not.toBe(first));
+
+    // Then it works: only the quiet line.
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      share: undefined,
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    fireEvent.click(screen.getByTestId('moment-share-record:most_viewed_stream'));
+    expect(await screen.findByText(labels.copied)).toBeInTheDocument();
+    expect(screen.queryByTestId('error-band')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('clears the failure when the share sheet is closed the next time', async () => {
+    const failing = { writeText: vi.fn().mockRejectedValue(new Error('denied')) };
+    vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: failing });
+    render(
+      <TalentMoments
+        moments={SUISEI_MOMENTS}
+        labels={labels}
+        locale="ja"
+        talentName="星街すいせい"
+      />,
+    );
+    const button = screen.getByTestId('moment-share-record:most_viewed_stream');
+    fireEvent.click(button);
+    await screen.findByTestId('error-band');
+    const share = vi.fn().mockRejectedValue(new DOMException('', 'AbortError'));
+    vi.stubGlobal('navigator', { ...navigator, share, clipboard: failing });
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(screen.queryByTestId('error-band')).toBeNull());
     vi.unstubAllGlobals();
   });
 
