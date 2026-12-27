@@ -101,7 +101,7 @@ describe('videoOwnerNames', () => {
       hostId: 'fuwawa-abyssgard',
       participantIds: ['fuwawa-abyssgard', 'koseki-bijou', 'mococo-abyssgard'],
     };
-    expect(videoOwnerNames(video, nameOf, 'ja')).toBe('フワワ・アビスガード、モココ・アビスガード');
+    expect(videoOwnerNames(video, nameOf, 'ja')).toBe('フワワ・アビスガードとモココ・アビスガード');
     expect(
       videoOwnerNames({ hostId: 'miko', participantIds: ['miko', 'suisei'] }, nameOf, 'ja'),
     ).toBe('さくらみこ');

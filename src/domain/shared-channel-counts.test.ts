@@ -17,7 +17,7 @@ import {
 import { buildMusicRankings, groupMusicSongs } from '@/scripts/_music';
 
 import { buildBranchView } from './branch/branch-view';
-import { countCollab } from './collab/collab-sessions';
+import { countCollab, sameSession } from './collab/collab-sessions';
 import {
   accumulateCollabSnapshot,
   createCollabSnapshotAccumulator,
@@ -210,6 +210,7 @@ describe('collabs', () => {
       at(stream('m', MOCOCO, [MOCOCO, ...guests], 1)),
     ];
     expect(countCollab(two).sessions).toBe(2);
+    expect(sameSession(two[0], two[1])).toBe(false);
     // A view from another channel still joins one of them.
     expect(countCollab([two[0], at(stream('g', GUEST, guests.concat(FUWAWA), 1))]).sessions).toBe(
       1,
@@ -223,6 +224,20 @@ describe('collabs', () => {
     const pair = { first: MOCOCO, second: GUEST };
     const { summary, sessions } = buildPairData([JOINT, ELSEWHERE], pair);
     expect(summary.byHost).toEqual({ first: 1, second: 1, others: 0 });
-    expect(mainVideo(sessions[0], pair, 'first').id).toBe('joint');
+    expect(sessions).toHaveLength(2);
+
+    // One session on three channels. Whichever order the pair is in, the filter picks the
+    // shared channel's video for Mococo, though it is saved under Fuwawa.
+    const view = (id: string, hostId: string) => ({
+      ...stream(id, hostId, [FUWAWA, MOCOCO, GUEST], 1),
+      views: null,
+    });
+    const session = [view('other', 'koseki-bijou'), view('guest', GUEST), view('shared', FUWAWA)];
+    const reversed = { first: GUEST, second: MOCOCO };
+    expect(mainVideo(session, pair, 'first').id).toBe('shared');
+    expect(mainVideo(session, pair, 'second').id).toBe('guest');
+    expect(mainVideo(session, pair, 'others').id).toBe('other');
+    expect(mainVideo(session, reversed, 'first').id).toBe('guest');
+    expect(mainVideo(session, reversed, 'second').id).toBe('shared');
   });
 });

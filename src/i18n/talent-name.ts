@@ -65,17 +65,17 @@ export function videoPeopleNames(
 }
 
 /**
- * Whose video it is, by name: the host, or 「フワワ・アビスガード、モココ・アビスガード」 for a
- * video of both owners of a shared channel (#532). 「、」, because the names have a 「・」.
+ * Whose video it is, for a sentence: the host, or 「フワワ・アビスガードとモココ・アビスガード」
+ * for a video of both owners of a shared channel (#532).
  */
 export function videoOwnerNames(
   video: { hostId: string; participantIds: readonly string[] },
   nameOf: (talentId: string) => string,
   locale: Locale,
 ): string {
-  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-    videoOwnerIds(video).map(nameOf),
-  );
+  const names = videoOwnerIds(video).map(nameOf);
+  // Japanese `ListFormat` would join them with 「、」, which reads as a list.
+  return locale === 'ja' ? names.join('と') : new Intl.ListFormat(locale).format(names);
 }
 
 /**

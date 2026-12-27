@@ -337,6 +337,10 @@ Minecraft stream". Reads pre-localized `label` from the row; `value` formats per
 talents"; a talent with no qualifying milestone shows an encouraging empty state ("more to
 come"), never a zero or a deficit. Surface `computedAt` as "data as of".
 
+The nightly job deletes a kind the talent no longer has (`_milestone-write.ts`), as when
+one of ten game videos turns out to be the other's alone on a shared channel (#532). It
+deletes nothing after a read without view counts.
+
 ### 3.2 Word Cloud / favourite themes — removed
 
 The word cloud of a talent's most-used title terms shipped in Phase 1 and was taken off
@@ -665,7 +669,7 @@ Fuwawa and Mococo share one YouTube channel. The rules for whose video is whose 
   except the reason a number is missing. 「全員の配信時間」 has a shorter one at the top of
   the opened list, because the two talents' hours overlap there.
 - **Names.** A song card and a tag card show both names, each a link to that talent. A
-  solo video shows one.
+  solo video shows one. In a Japanese sentence the two are joined with 「と」.
 - **The pair page of the two** calls the channel 「2人のチャンネル」. On a page with
   someone else, it is the channel of whichever of the two is in the pair.
 

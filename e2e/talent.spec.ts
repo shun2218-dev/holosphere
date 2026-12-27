@@ -1,6 +1,30 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Talent Detail — the frame (#385)', () => {
+  test('a shared channel’s videos are on both pages, a solo one only on its talent’s (#532)', async ({
+    page,
+  }) => {
+    // Seeded: `s-016` is of both, and saved under Fuwawa; `s-017` is Mococo's alone.
+    for (const [talent, partner, own] of [
+      ['mococo-abyssgard', 'fuwawa-abyssgard', ['s-017', 's-016']],
+      ['fuwawa-abyssgard', 'mococo-abyssgard', ['s-016']],
+    ] as const) {
+      await page.goto(`/en/talents/${talent}`);
+      await expect(page.getByTestId('talent-channel-note')).toContainText(
+        'Fuwawa Abyssgard and Mococo Abyssgard share one YouTube channel.',
+      );
+      const links = page.getByTestId('recent-videos').locator('a[href*="watch?v="]');
+      const ids = await links.evaluateAll((all) =>
+        all.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get('v')),
+      );
+      expect([...new Set(ids)]).toEqual(own);
+      await expect(page.getByTestId(`collaborator-${partner}`)).toBeVisible();
+    }
+
+    await page.goto('/en/tags/fuwamoco-morning');
+    await expect(page.getByTestId('tag-summary')).toHaveText('1 stream, 2 hosts');
+  });
+
   test('a talent with videos gets the table of contents, the summary and the sections', async ({
     page,
   }) => {

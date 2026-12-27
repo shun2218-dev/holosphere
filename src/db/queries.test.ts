@@ -1,4 +1,4 @@
-import type { SQL } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -80,8 +80,10 @@ import {
   getTalentGrowth,
   getTalentKaraokeVideos,
   getTalentMomentVideos,
+  getTalentMusic,
   getTalentPageData,
   getTalentPairData,
+  getTalentRecentStreams,
   getTalentReplay,
   getTalentSongGains,
   getTalents,
@@ -91,6 +93,16 @@ import {
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+/** `ownStreams` for an owner of the shared channel (#532), as Drizzle builds it. */
+const SHARED_OWN_SQL =
+  '("streams"."host_id" = $1 or ("streams"."host_id" in ($2, $3) and exists (select 1 from stream_participants own_sp where own_sp.stream_id = "streams"."id" and own_sp.talent_id = $4)))';
+const SHARED_OWN_PARAMS = [
+  'mococo-abyssgard',
+  'fuwawa-abyssgard',
+  'mococo-abyssgard',
+  'mococo-abyssgard',
+];
 
 describe('getTalents', () => {
   it('maps rows to domain talents and tags the cache as "talents"', async () => {
@@ -416,6 +428,11 @@ describe('getTalentPageData', () => {
         const { sql, params } = new PgDialect().sqlToQuery(where);
         let matches: (row: Row) => boolean;
         if (/^"streams"\."host_id" = \$1$/.test(sql)) matches = (row) => row.hostId === params[0];
+        else if (sql === SHARED_OWN_SQL)
+          matches = (row) =>
+            row.hostId === params[0] ||
+            (params.slice(1, 3).includes(row.hostId) &&
+              row.participants.some((entry) => entry.talentId === params[3]));
         else if (/^"streams"\."id" in \([$\d, ]+\)$/.test(sql))
           matches = (row) => params.includes(row.id);
         else throw new Error(`serveStreams can't answer: ${sql}`);
@@ -504,6 +521,62 @@ describe('getTalentPageData', () => {
       years: [2025],
       latestAt: '2025-12-19T00:00:00.000Z',
     });
+  });
+
+  it('counts the shared channel’s videos they are on as their own (#532)', async () => {
+    const [FUWAWA, MOCOCO] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+    const shared = (id: string, hostId: string, ids: string[], day: number) => ({
+      ...s1,
+      id,
+      hostId,
+      kind: ids.length > 1 ? 'collab' : 'solo',
+      startedAt: new Date(`2026-10-0${day}T00:00:00Z`),
+      participants: ids.map((talentId) => ({ talentId })),
+    });
+    serveStreams([
+      shared('joint', FUWAWA, [FUWAWA, MOCOCO], 1),
+      shared('fuwawa-solo', FUWAWA, [FUWAWA], 2),
+      shared('mococo-solo', MOCOCO, [MOCOCO], 3),
+      shared('elsewhere', 'marine', ['marine', FUWAWA, MOCOCO], 4),
+    ]);
+    for (const [id, solo] of [
+      [FUWAWA, 'fuwawa-solo'],
+      [MOCOCO, 'mococo-solo'],
+    ]) {
+      dbMock.streamsFindMany.mockClear();
+      dbMock.talentsFindFirst.mockResolvedValue({ ...pekora, id });
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+
+      const data = await getTalentPageData(id, 'en');
+
+      expect(data?.profile).toMatchObject({ hostedStreamCount: 2, guestAppearanceCount: 1 });
+      // The first read alone finds their own, so the second is only for guest spots.
+      const [own, guest] = await readRows();
+      expect(own.map((row) => row.id)).toEqual(['joint', solo]);
+      expect(guest.map((row) => row.id)).toEqual(['elsewhere']);
+    }
+  });
+
+  it('counts the shared channel’s videos in the direction of both (#532)', async () => {
+    const [FUWAWA, MOCOCO] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+    // Ten is the fewest a year needs, so leaving one out would show no direction.
+    serveStreams(
+      Array.from({ length: 10 }, (_, i) => ({
+        ...s1,
+        id: `joint-${i}`,
+        hostId: FUWAWA,
+        startedAt: new Date(`2026-10-${10 + i}T00:00:00Z`),
+        participants: [{ talentId: FUWAWA }, { talentId: MOCOCO }],
+      })),
+    );
+    for (const id of [FUWAWA, MOCOCO]) {
+      dbMock.talentsFindFirst.mockResolvedValue({ ...pekora, id });
+      dbMock.talentsFindMany.mockResolvedValue([marine]);
+      expect((await getTalentPageData(id, 'en'))?.direction).toMatchObject({
+        years: [2026],
+        latestAt: '2026-10-19T00:00:00.000Z',
+      });
+    }
   });
 
   describe('the streams it reads (#289)', () => {
@@ -927,15 +1000,8 @@ describe('getTalentTopVideos', () => {
     const calls = serveSelect([]);
     await getTalentTopVideos('mococo-abyssgard', 5);
     const where = toSql(calls.where[0]);
-    expect(where.sql).toBe(
-      '(("streams"."host_id" = $1 or ("streams"."host_id" in ($2, $3) and exists (select 1 from stream_participants own_sp where own_sp.stream_id = "streams"."id" and own_sp.talent_id = $4))) and "video_stats"."view_count" is not null)',
-    );
-    expect(where.params).toEqual([
-      'mococo-abyssgard',
-      'fuwawa-abyssgard',
-      'mococo-abyssgard',
-      'mococo-abyssgard',
-    ]);
+    expect(where.sql).toBe(`(${SHARED_OWN_SQL} and "video_stats"."view_count" is not null)`);
+    expect(where.params).toEqual(SHARED_OWN_PARAMS);
   });
 
   it('returns an empty list for a talent with no counted videos', async () => {
@@ -1138,5 +1204,68 @@ describe('getTalentSongGains', () => {
   it('is empty while the rollup is empty (right after the migration)', async () => {
     serveGains([]);
     expect(await getTalentSongGains('suisei')).toEqual({});
+  });
+});
+
+describe('getTalentRecentStreams', () => {
+  const whereFor = async (talentId: string) => {
+    let where: unknown;
+    const chain = {
+      where: (condition: unknown) => {
+        where = condition;
+        return chain;
+      },
+      orderBy: () => chain,
+      limit: async () => [],
+    };
+    dbMock.selectFrom.mockReturnValue(chain);
+    await getTalentRecentStreams(talentId);
+    return new PgDialect().sqlToQuery(where as SQL);
+  };
+
+  it('reads the videos they hosted, and the shared channel’s they are on (#532)', async () => {
+    expect(await whereFor('pekora')).toMatchObject({
+      sql: '"streams"."host_id" = $1',
+      params: ['pekora'],
+    });
+    expect(await whereFor('mococo-abyssgard')).toMatchObject({
+      sql: SHARED_OWN_SQL,
+      params: SHARED_OWN_PARAMS,
+    });
+  });
+});
+
+describe('getTalentMusic', () => {
+  it('takes a song of both on the shared channel as their own (#532)', async () => {
+    const row = (id: string, hostId: string, viewCount: number) => ({
+      id,
+      title: id,
+      hostId,
+      startedAt: new Date('2026-10-01T00:00:00Z'),
+      durationMin: 4,
+      kind: 'collab',
+      tags: ['cover', id],
+      viewCount,
+      likeCount: null,
+      commentCount: null,
+    });
+    const chain = {
+      leftJoin: () => chain,
+      // The second `where` is the subquery's; both are given to `inArray` or awaited.
+      where: () =>
+        Object.assign(
+          Promise.resolve([
+            row('elsewhere', 'nerissa-ravencroft', 900),
+            row('joint', 'fuwawa-abyssgard', 100),
+          ]),
+          { getSQL: () => sql`select 1` },
+        ),
+    };
+    dbMock.selectFrom.mockReturnValue(chain);
+
+    const { art } = await getTalentMusic('mococo-abyssgard');
+
+    // Their own come first, though the other has more views.
+    expect(art[0].videoId).toBe('joint');
   });
 });
