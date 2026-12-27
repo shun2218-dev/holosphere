@@ -281,7 +281,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
         />
 
         <div className="mt-6 flex flex-col gap-14 lg:mt-10">
-          <SongSteps heading={t.steps.heading} steps={steps} />
+          <SongSteps heading={t.steps.heading} steps={steps} empty={t.steps.empty} />
           <Suspense fallback={<div className="h-96" aria-busy="true" {...loadingPlaceholder} />}>
             <TalentSongListSection
               locale={locale}

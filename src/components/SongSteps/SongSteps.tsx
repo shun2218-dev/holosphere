@@ -18,20 +18,34 @@ export interface SongStepsProps {
   /** 「歌のあゆみ」 */
   heading: string;
   steps: readonly SongStepView[];
+  /** Said under the heading when there are no steps (#529). */
+  empty: string;
 }
 
 /**
  * 歌のあゆみ (#428): a few turning points in a talent's songs, oldest first. Only
  * their own songs, and no ranks. Pictures in a row on a PC; a line of dots on a
- * phone. Each opens the video on YouTube. Nothing when there are no steps.
+ * phone. Each opens the video on YouTube. With no steps, it says so.
  */
-export function SongSteps({ heading, steps }: SongStepsProps) {
-  if (steps.length === 0) return null;
+export function SongSteps({ heading, steps, empty }: SongStepsProps) {
+  const title = (
+    <h2 id="song-steps-heading" className="font-light text-2xl tracking-[-0.02em]">
+      {heading}
+    </h2>
+  );
+  if (steps.length === 0) {
+    return (
+      <section aria-labelledby="song-steps-heading" data-testid="song-steps">
+        {title}
+        <p className="mt-4 text-muted text-sm" data-testid="song-steps-empty">
+          {empty}
+        </p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="song-steps-heading" data-testid="song-steps">
-      <h2 id="song-steps-heading" className="font-light text-2xl tracking-[-0.02em]">
-        {heading}
-      </h2>
+      {title}
       <ol className="relative mt-5 flex flex-col gap-5 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-white/20 before:content-[''] lg:grid lg:grid-cols-4 lg:gap-x-5 lg:before:hidden">
         {steps.map((step) => (
           <li key={step.videoId} className="relative min-w-0 pl-7 lg:pl-0">

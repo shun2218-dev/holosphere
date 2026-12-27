@@ -18,7 +18,7 @@ export interface KaraokeVideo {
 }
 
 export interface TalentKaraokeProps {
-  /** Newest first. Hidden when empty. */
+  /** Newest first. */
   videos: readonly KaraokeVideo[];
   /** The heading's id: the page's 歌 section is named by it. */
   headingId: string;
@@ -47,7 +47,8 @@ function formatDay(iso: string, locale: Locale): string {
 /**
  * The 歌 section for someone with no cover or original song yet, who sings in
  * karaoke streams (#427): says so, and shows those streams. When their first song
- * comes out, the page shows their songs here instead.
+ * comes out, the page shows their songs here instead. With no karaoke stream either, it
+ * says that they have none of these yet (#529).
  */
 export function TalentKaraoke({
   videos,
@@ -58,15 +59,27 @@ export function TalentKaraoke({
   newTab,
   all = null,
 }: TalentKaraokeProps) {
-  if (videos.length === 0) return null;
+  const title = (
+    <h2
+      id={headingId}
+      className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
+    >
+      {labels.heading}
+    </h2>
+  );
+  if (videos.length === 0) {
+    return (
+      <div data-testid="talent-karaoke">
+        {title}
+        <p className="mt-4 text-muted text-sm" data-testid="talent-karaoke-empty">
+          {labels.empty}
+        </p>
+      </div>
+    );
+  }
   return (
     <div data-testid="talent-karaoke">
-      <h2
-        id={headingId}
-        className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
-      >
-        {labels.heading}
-      </h2>
+      {title}
       <p className="mt-3 text-sm leading-[1.8]">{labels.lead}</p>
       <ul className="mt-5 grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
         {videos.map((video) => (

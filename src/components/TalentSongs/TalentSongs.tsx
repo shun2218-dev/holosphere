@@ -13,6 +13,8 @@ export interface TalentSongsProps {
   id: string;
   heading: string;
   videos: readonly HighlightVideo[];
+  /** Said under the heading when there are no videos (#529). */
+  empty: string;
   /**
    * `three`: large cards, side by side on a PC and scrolled sideways on a phone, with
    * 「この7日」 after the gain. `four`: two per row on a phone, four on a PC.
@@ -32,26 +34,39 @@ export interface TalentSongsProps {
 
 /**
  * A few of one talent's own songs (#432): the views, the last 7 days' gain, and how far
- * the song is from the round number before its next one (`view-milestones.ts`). Hidden
- * when there are none.
+ * the song is from the round number before its next one (`view-milestones.ts`). With
+ * none, it says so.
  */
 export function TalentSongs({
   id,
   heading,
   videos,
+  empty,
   columns,
   gains,
   locale,
   labels,
 }: TalentSongsProps) {
-  if (videos.length === 0) return null;
+  const title = (
+    <h2 id={id} className="font-light text-[22px] tracking-[-0.02em] md:text-2xl">
+      {heading}
+    </h2>
+  );
+  if (videos.length === 0) {
+    return (
+      <section aria-labelledby={id} data-testid={id}>
+        {title}
+        <p className="mt-4 text-muted text-sm" data-testid={`${id}-empty`}>
+          {empty}
+        </p>
+      </section>
+    );
+  }
   const large = columns === 'three';
   const g = labels.growth;
   return (
     <section aria-labelledby={id} data-testid={id}>
-      <h2 id={id} className="font-light text-[22px] tracking-[-0.02em] md:text-2xl">
-        {heading}
-      </h2>
+      {title}
       <ul
         className={cn(
           'mt-4 md:mt-5',

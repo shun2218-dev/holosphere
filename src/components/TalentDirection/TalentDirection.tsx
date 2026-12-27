@@ -11,7 +11,7 @@ import { fillTemplate } from '@/utils/template';
 export type TalentDirectionLabels = Dictionary['talent']['direction'];
 
 export interface TalentDirectionProps {
-  /** Null when there are too few videos to describe: nothing is rendered. */
+  /** Null when no year has enough videos to describe: one line says so (#529). */
   direction: Direction | null;
   locale: Locale;
   labels: TalentDirectionLabels;
@@ -19,12 +19,25 @@ export interface TalentDirectionProps {
   activityHref?: string;
 }
 
+const HEADING = 'font-light text-[26px] leading-[1.4] tracking-[-0.03em] md:text-4xl';
+
 /**
  * Each kind's share of a talent's own videos in the last year shown, beside their own past.
  * Nobody else's numbers appear. Every chart has its own scale, and says so.
  */
 export function TalentDirection({ direction, locale, labels, activityHref }: TalentDirectionProps) {
-  if (!direction) return null;
+  if (!direction) {
+    return (
+      <section aria-labelledby="talent-direction" data-testid="talent-direction">
+        <h2 id="talent-direction" className={HEADING}>
+          {labels.headingEmpty}
+        </h2>
+        <p className="mt-4 text-muted text-sm" data-testid="talent-direction-empty">
+          {labels.empty}
+        </p>
+      </section>
+    );
+  }
   const { years, latestAt, rows, highest } = direction;
   const latestYear = years[years.length - 1];
   const percent = sharePercent(locale);
@@ -41,10 +54,7 @@ export function TalentDirection({ direction, locale, labels, activityHref }: Tal
 
   return (
     <section aria-labelledby="talent-direction" data-testid="talent-direction">
-      <h2
-        id="talent-direction"
-        className="font-light text-[26px] leading-[1.4] tracking-[-0.03em] md:text-4xl"
-      >
+      <h2 id="talent-direction" className={HEADING}>
         {highest
           ? fillTemplate(labels.highest, {
               year: latestYear,

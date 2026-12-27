@@ -47,8 +47,7 @@ const ROWS = 5;
  * The talents someone streams with most (#388): their picture, their name in their
  * own colour, their generation and how many collabs the two were both in (回, #426).
  * Each one links to the videos the two were both in (#400); that page links to theirs.
- * Tiles on wider screens, a list on phones. Renders nothing when there are none, so the
- * page can leave the section out.
+ * Tiles on wider screens, a list on phones. With none, it says so (#529).
  */
 export function TalentCollabs({
   talentId,
@@ -58,7 +57,26 @@ export function TalentCollabs({
   locale,
   className,
 }: TalentCollabsProps) {
-  if (collabs.length === 0) return null;
+  const title = (
+    <h2
+      id={headingId}
+      className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
+    >
+      {/* The long heading doesn't fit on one line of a phone. */}
+      <span className="sm:hidden">{labels.headingShort}</span>
+      <span className="hidden sm:inline">{labels.heading}</span>
+    </h2>
+  );
+  if (collabs.length === 0) {
+    return (
+      <div className={className} data-testid="talent-collabs">
+        {title}
+        <p className="mt-4 text-muted text-sm" data-testid="talent-collabs-empty">
+          {labels.empty}
+        </p>
+      </div>
+    );
+  }
   const number = new Intl.NumberFormat(locale);
   const countOf = (collab: TalentCollab) =>
     fillTemplate(collab.sessions === 1 ? labels.countOne : labels.countOther, {
@@ -72,14 +90,7 @@ export function TalentCollabs({
 
   return (
     <div className={className} data-testid="talent-collabs">
-      <h2
-        id={headingId}
-        className="font-light text-[28px] leading-[1.3] tracking-[-0.03em] lg:text-4xl"
-      >
-        {/* The long heading doesn't fit on one line of a phone. */}
-        <span className="sm:hidden">{labels.headingShort}</span>
-        <span className="hidden sm:inline">{labels.heading}</span>
-      </h2>
+      {title}
       <p className="mt-1 text-muted text-xs sm:mt-1.5 sm:text-[13px]">
         <span className="sm:hidden">{labels.subPhone}</span>
         <span className="hidden sm:inline">{labels.sub}</span>

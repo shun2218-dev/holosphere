@@ -136,3 +136,18 @@ it('names no other channel on a song of both on the shared channel (#532)', asyn
   expect(html).toContain('on Usada Pekora&#x27;s channel');
   expect(html).not.toContain('on Fuwawa');
 });
+
+it('says that 歌のあゆみ has no songs for someone with only Shorts, once (#529)', async () => {
+  reads.videos = [{ ...song('short', '2026-06-01', 'cover'), durationMin: 1 }];
+  const page = await TalentMusicPage({
+    params: Promise.resolve({ lang: 'ja', talentId: 'pekora' }),
+    searchParams: Promise.resolve({}),
+  });
+  const stream = await renderToReadableStream(page);
+  await stream.allReady;
+  const html = (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  expect(html).toContain('>歌のあゆみに掲載できる歌はまだありません。<');
+  // The list opens on their Shorts, so it has something and says nothing.
+  expect(html).toContain('Song short');
+  expect(html).not.toContain('この条件に合う動画はありません。');
+});

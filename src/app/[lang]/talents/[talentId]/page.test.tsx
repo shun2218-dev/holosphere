@@ -272,6 +272,14 @@ it("lists the others in the unit, and the talent's YouTube channel", async () =>
   );
 });
 
+/** The sections on the page, in order. The table of contents must link to just these. */
+const sectionsOf = (html: string) => {
+  const sections = [...html.matchAll(/data-testid="talent-section-([^"]+)"/g)].map(([, id]) => id);
+  const links = [...html.matchAll(/data-testid="talent-toc-([^"]+)"/g)].map(([, id]) => id);
+  expect(links).toEqual(sections);
+  return sections;
+};
+
 it('gives a talent with videos the table of contents, the summary and the numbers', async () => {
   const host = 'hoshimachi-suisei';
   data.streams = [
@@ -288,14 +296,14 @@ it('gives a talent with videos the table of contents, the summary and the number
   ];
   const html = await htmlOf('ja', host);
   expect(html).toContain('data-testid="talent-toc"');
-  // Only the sections with content, linked by id.
-  for (const id of ['views', 'moments', 'games', 'collab']) {
-    expect(html).toContain(`href="#${id}"`);
-    expect(html).toContain(`id="${id}"`);
-  }
-  for (const id of ['songs', 'recent', 'direction']) {
-    expect(html).not.toContain(`href="#${id}"`);
-  }
+  // Every section about their own videos, linked by id, and the empty ones say so (#529).
+  // Only 「最近の動画」 needs videos: this test gives it none.
+  expect(sectionsOf(html)).toEqual(['songs', 'views', 'moments', 'direction', 'games', 'collab']);
+  expect(html).toContain(
+    '>歌ってみた・オリジナル曲・歌枠の動画は、Shorts を除いてまだありません。<',
+  );
+  expect(html).toContain('>動画の内訳<');
+  expect(html).toContain('>動画が10本以上の年がまだないため、内訳を表示できません。<');
   expect(html).toContain('data-testid="summary-collaborator-miko"');
   // Her own stream, with a guest, isn't an appearance in someone else's.
   expect(guestSpotsOf(html)).toBe('0');
@@ -352,8 +360,9 @@ it("gives someone who has only appeared in others' streams the normal page, not 
   expect(html).toContain('data-testid="summary-collaborator-hyakuto-kyoko"');
   expect(guestSpotsOf(html)).toBe('1');
   // No videos of her own: no sections about them.
-  expect(html).not.toContain('href="#moments"');
-  expect(html).not.toContain('href="#views"');
+  expect(sectionsOf(html)).toEqual(['collab']);
+  // Her channel may only be missing here, so nothing says that she has no videos (#529).
+  expect(html).not.toMatch(/data-testid="[^"]*-empty"/);
 });
 
 it('keeps the empty state when other talents have streams she is not on', async () => {
@@ -585,8 +594,12 @@ it('says when the songs are only Shorts, opening their Shorts tab (#427)', async
   expect(html).toMatch(
     /data-testid="talent-songs-link"[^>]*href="\/ja\/talents\/achichi-mela\/music\?tab=shorts">歌った曲を見る（Shorts）</,
   );
-  // No song to list: no 歌 section.
-  expect(html).not.toContain('id="songs"');
+  // No song to list: the 歌 section says so, and that Shorts don't count (#529).
+  expect(html).toContain('<section id="songs" aria-labelledby="karaoke-heading"');
+  expect(html).toContain(
+    '>歌ってみた・オリジナル曲・歌枠の動画は、Shorts を除いてまだありません。<',
+  );
+  expect(html).not.toContain('data-testid="talent-karaoke-all"');
 });
 
 it('counts a karaoke Short as a sung Short, so it still gets a way in (#427)', async () => {
@@ -792,4 +805,60 @@ it('has the two as partners on someone else’s page, with no note (#541)', asyn
 it('has no note about a shared channel for anyone else (#532)', async () => {
   withDirection('hoshimachi-suisei', 34);
   expect(await htmlOf('ja', 'hoshimachi-suisei')).not.toContain('channel-note');
+});
+
+/** A song on her channel or, with `hostId`, on someone else's. */
+const melaSong = (id: string, viewCount: number | null, more: Partial<MusicVideo> = {}) => ({
+  ...karaokeStream(id, 4),
+  tags: ['cover'],
+  viewCount,
+  ...more,
+});
+
+it('says which of the song lists are empty, each once (#529)', async () => {
+  data.streams = [melaStream];
+  data.music = [melaSong('cover', 200_000)];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('<section id="songs" aria-labelledby="top-songs"');
+  expect(html.match(/>オリジナル曲はまだありません。</g)).toHaveLength(1);
+  expect(html.match(/>現在、大台に届きそうな歌はありません。</g)).toHaveLength(1);
+  expect(html).not.toContain('data-testid="top-songs-empty"');
+  expect(html).not.toContain('data-testid="talent-karaoke-empty"');
+});
+
+it('says 「ほかに」 when a card above is already close to its milestone (#529)', async () => {
+  data.streams = [melaStream];
+  // 99万: close to 100万, and shown in よく見られている歌.
+  data.music = [melaSong('cover', 990_000)];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('>現在、ほかに大台に届きそうな歌はありません。<');
+  expect(html).not.toContain('>現在、大台に届きそうな歌はありません。<');
+});
+
+it("doesn't say there are no songs when only their view counts are missing (#529)", async () => {
+  data.streams = [melaStream];
+  data.music = [melaSong('cover', null)];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(html).toContain('>再生数が確認できた歌はまだありません。<');
+  expect(html).not.toContain('data-testid="talent-karaoke-empty"');
+});
+
+it('leaves the empty song lists out for someone with no videos of their own (#529)', async () => {
+  const hostId = 'hyakuto-kyoko';
+  const participantIds = [hostId, 'achichi-mela'];
+  data.streams = [{ ...melaStream, hostId, participantIds, kind: 'collab' }];
+  data.music = [melaSong('cover', 200_000, { hostId, participantIds, kind: 'collab' })];
+  const html = await htmlOf('ja', 'achichi-mela');
+  expect(sectionsOf(html)).toEqual(['songs', 'collab']);
+  expect(html).toContain('data-testid="top-songs"');
+  expect(html).not.toMatch(/data-testid="[^"]*-empty"/);
+});
+
+it('gives Fuwawa and Mococo the same sections (#529)', async () => {
+  data.streams = SHARED;
+  const [fuwawa, mococo] = await Promise.all(
+    ['fuwawa-abyssgard', 'mococo-abyssgard'].map((id) => htmlOf('ja', id)),
+  );
+  expect(sectionsOf(mococo)).toEqual(sectionsOf(fuwawa));
+  expect(sectionsOf(mococo)).toEqual(['songs', 'views', 'moments', 'direction', 'games', 'collab']);
 });

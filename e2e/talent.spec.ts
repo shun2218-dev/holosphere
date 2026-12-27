@@ -97,18 +97,27 @@ test.describe('Talent Detail — the frame (#385)', () => {
     // contents. Named, so the test fails if a section and its link disappear together.
     const toc = page.getByTestId('talent-toc');
     for (const [id, label] of [
+      ['songs', 'Songs'],
       ['views', 'Views'],
       ['moments', 'Big moments'],
       ['recent', 'Recent videos'],
+      ['direction', 'What they stream'],
       ['games', 'Games'],
       ['collab', 'Collabs'],
     ]) {
-      await expect(toc.getByRole('link', { name: label })).toHaveAttribute('href', `#${id}`);
+      await expect(toc.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+        'href',
+        `#${id}`,
+      );
       await expect(page.locator(`section#${id}`)).toHaveCount(1);
     }
-    // No songs in the seed: no songs section and no link to it.
-    await expect(toc.getByRole('link', { name: 'Songs' })).toHaveCount(0);
-    await expect(page.locator('section#songs')).toHaveCount(0);
+    // No songs in the seed, and no year with 10 videos: both sections say so (#529).
+    await expect(page.locator('section#songs')).toContainText(
+      'No covers, original songs or karaoke streams yet, apart from any Shorts.',
+    );
+    await expect(page.locator('section#direction')).toContainText(
+      'There is no year with 10 or more videos yet',
+    );
 
     // The views section shows its empty state until the rollup has points.
     const views = page.locator('section#views');
