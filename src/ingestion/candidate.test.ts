@@ -6,6 +6,7 @@ const video: VideoDetails = {
   id: 'vid1',
   title: 'Collab stream',
   description: '',
+  channelId: 'UC-host',
   channelTitle: 'Pekora Ch.',
   startedAt: '2026-06-01T10:00:00Z',
   durationMin: 90,

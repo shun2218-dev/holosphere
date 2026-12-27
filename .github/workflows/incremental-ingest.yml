@@ -83,7 +83,7 @@ jobs:
                 "${auth[@]}" -H 'Content-Type: application/json' \
                 -d "{\"channelId\":\"${channel_id}\"}" \
                 "${APP_URL}/api/ingestion/poll"); then
-              echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, geminiFailed, quotaExhausted, invalid, dbFailed}' <<<"${summary}")"
+              echo "${channel_id}: $(jq -c '{ingested, skippedExisting, skippedQuarantined, deferred, geminiFailed, quotaExhausted, invalid, dbFailed, skippedOtherChannel}' <<<"${summary}")"
               summaries=$(jq --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
             else
               http_failed=$((http_failed + 1))
@@ -99,6 +99,7 @@ jobs:
             skippedQuarantined: (map(.skippedQuarantined // 0) | add // 0),
             deferred: (map(.deferred) | add // 0),
             skippedNotFinished: (map(.skippedNotFinished) | add // 0),
+            skippedOtherChannel: (map(.skippedOtherChannel // 0) | add // 0),
             geminiFailed: (map(.geminiFailed) | add // 0),
             quotaExhausted: (map(.quotaExhausted // 0) | add // 0),
             quotaReason: ([.[].quotaReason // empty]
