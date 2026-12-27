@@ -103,7 +103,7 @@
       "partnersAll": "{count}人をすべて見る",
       "partnersClose": "閉じる",
       "talentPage": "{name}のページへ",
-      "note": "近くに並ぶほど、一緒に出た企画が多いタレントです。アバターを選ぶと、真ん中に移ります。数を押すと、2人が出た企画の一覧へ。",
+      "note": "一緒に出た企画が多いタレントほど、近くに並びます。アバターを選ぶと、真ん中に移ります。数を押すと、2人が出た企画の一覧へ。",
       "notePhone": "名前は相手のページへ。数を押すと、2人が出た企画の一覧へ。",
       "pairLink": "{name}と{partner}が一緒に出た企画{count}回の一覧へ",
       "pairLinkOne": "{name}と{partner}が一緒に出た企画1回の一覧へ",
@@ -948,7 +948,7 @@
       "rankSeparator": "・",
       "showMore": "{count}本まで見る",
       "emptyRecent": "いつもより伸びている動画は、まだありません。再生数の更新が進むと、ここに表示されます。",
-      "emptyComeback": "現在、また伸びている昔の動画はありません。"
+      "emptyComeback": "現在、再び伸びている昔の動画はありません。"
     },
     "milestones": {
       "heading": "もうすぐ大台",
