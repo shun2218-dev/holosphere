@@ -11,7 +11,8 @@ import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import type { Stream } from '@/domain/types';
 import type { MusicVideo } from '@/domain/video/music';
 
-import TalentPage from './page';
+import NotFound from '../../not-found';
+import TalentPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
 // Outside Next there is no request to wait for.
@@ -442,16 +443,20 @@ const pageFor = (talentId: string) =>
     searchParams: Promise.resolve({}),
   });
 
-// The page itself throws, not a part of it under `<Suspense>`: only then is the
-// status a real 404 (#284).
+// The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+// metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
 it.each([
   'no-such-talent',
   // The real id is `pekora`.
   'usada-pekora',
 ])('/en/talents/%s is not found before anything streams', async (talentId) => {
-  await expect(pageFor(talentId)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(talentId)).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', talentId }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
 });
 
 it('checks a known id without waiting for the rest of the page', async () => {
