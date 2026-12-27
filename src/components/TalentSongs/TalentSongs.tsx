@@ -136,7 +136,7 @@ export function TalentSongs({
                           'block h-full rounded-[2px]',
                           growth.milestone.near ? 'bg-accent' : 'bg-white/38',
                         )}
-                        style={{ width: `${Math.round(growth.milestone.progress * 100)}%` }}
+                        style={{ width: `${Math.floor(growth.milestone.progress * 100)}%` }}
                       />
                     </span>
                     <span

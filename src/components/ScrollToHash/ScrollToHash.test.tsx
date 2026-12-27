@@ -361,12 +361,12 @@ describe('ScrollToHash', () => {
       setScrollY(64);
     });
 
-    it('goes to the section, from the top', () => {
+    it('goes to the section at once, from the top', () => {
       renderOnClient(page(false));
       expect(scrolled).toEqual([]);
       vi.advanceTimersByTime(1);
       expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
-      expect(scrolled.map(({ id }) => id)).toEqual(['moments']);
+      expect(scrolled).toEqual([{ id: 'moments', options: { behavior: 'auto', block: 'start' } }]);
     });
 
     it('waits for what is still loading', async () => {

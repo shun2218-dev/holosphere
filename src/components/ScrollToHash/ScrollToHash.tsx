@@ -101,7 +101,8 @@ export interface ScrollToHashProps {
  * (the page's `scroll-padding-top` keeps it clear of the sticky table of contents).
  *
  * It looks only inside the element it is placed in (the page's `<main>`), both for the
- * section and for what is still loading. Smooth only without `prefers-reduced-motion`.
+ * section and for what is still loading. Smooth only on a page opened by its address, and
+ * without `prefers-reduced-motion`.
  * Nothing without a hash, after a reload or back/forward (the browser restores the
  * reader's place), for a hash that a jump inside the page made, and nothing once the
  * reader has moved on: scrolled, tapped or typed (before this started, too), the window
@@ -219,7 +220,9 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
       // putting back an earlier place, say), and not to the section: leave it.
       if (window.scrollY !== startY && !atTheSection(placement())) return;
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      // Going to another page is at once (UI_SPEC §1.0): only a shared link's is smooth.
+      const smooth = openedByAddress && !reduce;
+      target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     }
 
     function start() {

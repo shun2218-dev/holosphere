@@ -174,11 +174,13 @@ export const Solo: Story = {
           songs: [
             ...['B4N', 'DARE!?', 'ばかばっか'].map((title, index) => song(index + 1, title)),
             song(4, 'フクロウさん', { performers: [{ id: null, name: 'すりぃ' }] }),
+            // The guest alone, without the artist: no "with".
+            song(5, 'ゲストの曲', { performers: [towa], isWithoutArtist: true }),
           ],
           encore: [song(1, 'Soar')],
         },
       ],
-      songCount: 5,
+      songCount: 6,
       allCount: 0,
       isCertain: true,
       tabs: [],
@@ -187,6 +189,9 @@ export const Solo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/^with/)).toHaveTextContent('with すりぃ');
+    await expect(
+      canvas.getByRole('link', { name: '常闇トワ' }).parentElement,
+    ).not.toHaveTextContent('with');
     await expect(canvas.getByRole('heading', { level: 3, name: 'アンコール' })).toBeVisible();
   },
 };

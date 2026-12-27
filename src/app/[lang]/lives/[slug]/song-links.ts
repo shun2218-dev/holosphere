@@ -13,10 +13,11 @@ import type { Locale } from '@/i18n/config';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 
 /**
- * Two different songs that share one key, so one page: IRyS's "TwiLight" and Towa's
- * "Twilight". A setlist can't tell which one that page is about, so it links to neither.
+ * Keys that two different songs share, so they share one page: IRyS's "TwiLight" and
+ * Towa's "Twilight", AZKi's "ERROR" and Towa's "-ERROR". A setlist can't tell which one
+ * that page is about, so it links to neither.
  */
-const SHARED_SONG_KEYS: ReadonlySet<string> = new Set(['twilight']);
+const SHARED_SONG_KEYS: ReadonlySet<string> = new Set(['twilight', 'error']);
 
 type Roster = Awaited<ReturnType<typeof getTalents>>;
 
