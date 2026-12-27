@@ -290,7 +290,7 @@ function MoreLink({
         href={href}
         scroll={false}
         data-testid={testId}
-        className="inline-flex min-h-12 items-center rounded-control border border-accent px-6 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+        className="inline-flex min-h-12 items-center border border-accent px-6 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
       >
         {children}
       </Link>

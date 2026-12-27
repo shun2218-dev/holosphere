@@ -125,6 +125,32 @@ describe('pairTheme', () => {
     });
   });
 
+  // The chosen filter on the pair page (#522): its count is at 75% on the accent.
+  it('keeps the chosen filter’s dimmed count readable for every pair of talents', () => {
+    const dimmed = (text: string, background: string) =>
+      `#${[1, 3, 5]
+        .map((at) => {
+          const [t, b] = [text, background].map((hex) =>
+            Number.parseInt(hex.slice(at, at + 2), 16),
+          );
+          return Math.round(t * 0.75 + b * 0.25)
+            .toString(16)
+            .padStart(2, '0');
+        })
+        .join('')}`;
+    const failing: string[] = [];
+    for (const one of TALENTS) {
+      for (const other of TALENTS) {
+        if (one.id === other.id) continue;
+        const page = pairTheme(one.color, other.color)?.page;
+        if (!page) throw new Error(`no theme for ${one.id} and ${other.id}`);
+        const ratio = contrastRatio(dimmed(page.onAccent, page.accent), page.accent);
+        if (ratio < 4.5) failing.push(`${one.id}/${other.id}: ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(failing).toEqual([]);
+  });
+
   // Every pair of talents (and the extreme colours), at both ends of the gradient and
   // along it: the text, the muted text, both names and the text on the accent pass AA.
   it('can be read everywhere on the gradient, for every pair of talents', () => {

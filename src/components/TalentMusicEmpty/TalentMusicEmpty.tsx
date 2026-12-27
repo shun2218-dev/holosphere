@@ -50,7 +50,7 @@ export function TalentMusicEmpty({ heading, body, recent, newSongs }: TalentMusi
           href={recent.href}
           data-testid="talent-music-recent-link"
           className={cn(
-            'mt-6 inline-flex min-h-12 items-center justify-center rounded-control bg-accent px-[26px] font-medium text-on-accent max-sm:w-full',
+            'mt-6 inline-flex min-h-12 items-center justify-center bg-accent px-[26px] font-medium text-on-accent max-sm:w-full',
             FOCUS,
           )}
         >

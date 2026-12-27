@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { MomentKind, TalentMomentsLabels } from '@/domain/talent/moments';
 import { MOMENT_KINDS } from '@/domain/talent/moments';
@@ -160,7 +161,7 @@ function MomentItem({
             rel="noopener noreferrer"
             className={cn(
               rowClass,
-              'min-w-0 flex-1 rounded-sm transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none',
+              'min-w-0 flex-1 transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none',
             )}
           >
             <RowBody row={row} />
@@ -180,7 +181,7 @@ function MomentItem({
             aria-label={fillTemplate(labels.shareAria, { title: row.title })}
             data-testid={`moment-share-${row.key}`}
             onClick={async () => setStatus(await shareRecord(row, labels, talentName))}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+            className="grid h-11 w-11 shrink-0 place-items-center text-muted transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
           >
             <ShareIcon />
           </button>
@@ -256,10 +257,11 @@ export function MomentsList({ rows, labels, talentName, initialFilter = 'all' }:
                 setExpanded(false);
               }}
               className={cn(
-                'h-11 rounded px-3.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:px-4 sm:text-sm',
-                pressed ? 'bg-white text-page' : 'bg-white/10 text-white hover:bg-white/15',
+                'inline-flex h-11 items-center gap-1.5 px-3.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:px-4 sm:text-sm',
+                pressed ? 'bg-accent text-on-accent' : 'bg-white/10 text-white hover:bg-white/15',
               )}
             >
+              {pressed ? <Icon name="check" /> : null}
               {labels.filters[f]}
             </button>
           );

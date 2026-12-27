@@ -275,6 +275,21 @@ After each fes., once its official list is out:
 Someone must check every added or changed entry against the list, which is an image.
 The tests check IDs, names and counts, so they miss two people with swapped colours.
 
+### 1.4 Controls
+
+- **Anything you press has square corners** (#522): buttons, filters, search boxes and
+  page numbers, and their placeholders while a page loads. Rounded corners are for
+  pictures and panels, circles for アバター. `rounded-label` (4px) is only for labels you
+  can't press and the focus ring of the nav's and footer's links.
+- **A filled filter that is chosen has the accent as its background, `on-accent` text and a
+  ✓**, on every page, so it doesn't depend on colour. The unit filter on
+  `/talents?group=` has an × instead of the ✓: pressing it removes the filter.
+- Text that only narrows a list or switches a view can stay plain text with an
+  underline, the chosen one in the accent (`/lives`, the branches).
+- A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an
+  × while there is text. The same × takes out a chosen person (`ClearChoiceLink`). All are
+  at least 44px each way (#525).
+
 ---
 
 ## 2. Target audiences

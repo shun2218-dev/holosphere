@@ -179,6 +179,10 @@ export const Populated: Story = {
       'page',
     );
     await expect(canvas.getByRole('heading', { level: 3, name: /2026年/ })).toBeVisible();
+    // The chosen chip is square, with a ✓ besides the accent (#522).
+    const chosen = canvas.getByTestId('talent-songs-chip-all');
+    await expect(within(chosen).getByTestId('icon-check')).toBeVisible();
+    await expect(getComputedStyle(chosen).borderRadius).toBe('0px');
     // 24 rows on a PC at first; the phone hides 12 of them with CSS.
     await expect(canvasElement.querySelectorAll('[data-song-row]')).toHaveLength(24);
     await userEvent.click(canvas.getByTestId('talent-songs-more'));
