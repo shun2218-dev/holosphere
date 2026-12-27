@@ -337,6 +337,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   to the first new row.
 - While trying again, the band stays, dimmed, and a ring (`link-pending-ring`) turns after
   the button's label. The band goes as soon as more rows show.
+- When a whole page fails (`PageError`, in `error.tsx` and `global-error.tsx`), the same
+  icon and red go over the heading, with no band.
 
 ### 1.5 Japanese wording (#531)
 

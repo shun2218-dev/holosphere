@@ -43,7 +43,7 @@ const USES: Record<IconName, { group: Group; meaning: string; sizes: readonly Ic
   check: { group: 'show', meaning: '選択中', sizes: ['text'] },
   'caret-down': { group: 'show', meaning: '折りたたみ、選択欄', sizes: ['text'] },
   'caret-up': { group: 'show', meaning: '伸びている', sizes: ['text'] },
-  warning: { group: 'show', meaning: '失敗した', sizes: ['sm', 'md'] },
+  warning: { group: 'show', meaning: '失敗した', sizes: ['sm', 'md', 'xl'] },
   eye: { group: 'show', meaning: '再生数（これだけ塗りつぶし）', sizes: ['xs'] },
   trophy: { group: 'decorate', meaning: '記録', sizes: ['text'] },
   cake: { group: 'decorate', meaning: '記念日', sizes: ['text'] },
