@@ -96,6 +96,20 @@ export interface LiveSetlist {
   sources: readonly LiveSource[];
 }
 
+/**
+ * Someone looked for a setlist and found none (#533). It takes the setlist's place, so a
+ * live can't have both. A live with neither hasn't been checked, however long ago it was.
+ */
+export interface MissingSetlist {
+  status: 'none';
+  /** The day in Japan someone looked: at least `CHECK_AFTER_DAYS` after the last day. */
+  checkedOn: string;
+  /** The pages they looked at. At least one, or nobody could check it again. */
+  sources: readonly [LiveSource, ...LiveSource[]];
+}
+
+export type SetlistRecord = LiveSetlist | MissingSetlist;
+
 /** `today` is the date in Japan. A live is `on` from its first day to its last. */
 export type LivePhase = 'before' | 'on' | 'past';
 

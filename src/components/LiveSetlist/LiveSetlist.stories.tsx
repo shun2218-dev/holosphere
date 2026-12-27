@@ -65,6 +65,7 @@ const meta = {
         { label: 'STAGE2', href: '/ja/lives/fes?show=2', active: false },
       ],
     },
+    wasChecked: false,
     chosen: null,
     isSolo: false,
     hasGuests: false,
@@ -81,7 +82,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Stellar Stellar' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'PLATONIC GIRL' })).toBeNull();
-    await expect(canvas.getByText('歌った人は未確認')).toBeVisible();
+    await expect(canvas.getByText('歌った人は確認できていません')).toBeVisible();
     await expect(canvas.getAllByRole('link', { name: '常闇トワ' })[0]).toHaveAttribute(
       'href',
       '/ja/talents/towa',
@@ -209,7 +210,9 @@ export const NoSongs: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('live-setlist-none')).toBeVisible();
+    await expect(canvas.getByTestId('live-setlist-none')).toHaveTextContent(
+      '常闇トワが歌ったと確認できた曲はありません。',
+    );
     // Not 「歌った曲 0曲」: we don't know that.
     await expect(canvas.getByTestId('live-setlist-chosen')).toHaveTextContent(
       '常闇トワが歌ったと確認できた曲 0曲',
@@ -217,11 +220,41 @@ export const NoSongs: Story = {
   },
 };
 
-/** No setlist that a source we trust confirms. */
+/** It's over, and nobody has looked for the setlist yet. It says so however long ago it was. */
 export const Empty: Story = {
   args: { setlist: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toBeVisible();
+    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
+      'セットリストはまだ確認できていません。',
+    );
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { setlist: null, labels: en.lives.detail.setlist },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
+      'We haven’t confirmed the setlist yet.',
+    );
+  },
+};
+
+/** Someone looked, and there was none (#533). */
+export const CheckedAndNone: Story = {
+  args: { setlist: null, wasChecked: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
+      ja.lives.detail.setlist.unknown,
+    );
+  },
+};
+
+export const CheckedAndNoneEnglish: Story = {
+  args: { setlist: null, wasChecked: true, labels: en.lives.detail.setlist },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
+      en.lives.detail.setlist.unknown,
+    );
   },
 };
 
@@ -230,7 +263,7 @@ export const BeforeTheLive: Story = {
   args: { setlist: null, phase: 'before' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
-      '開催前です。公演のあとに載せます。',
+      'このライブは開催前です。公演終了後に掲載します。',
     );
   },
 };
