@@ -439,6 +439,34 @@ it('shows a record from the milestones, dated in Japan time, with a share button
   expect(moments).toContain('aria-label="「ビビデバ / 星街すいせい(official)」の記録を共有"');
 });
 
+it.each([
+  ['ja', '120万回再生'],
+  ['en', '1.2M views'],
+] as const)('sends the language and the count to the /%s share card (#531)', async (lang, value) => {
+  data.milestones = [
+    {
+      kind: 'most_viewed_stream',
+      label: 'Most-viewed stream',
+      streamId: 'bibi',
+      value: 1_200_000,
+      achievedAt: '2024-03-21T15:30:00Z',
+      computedAt: '2026-12-01T00:00:00Z',
+    },
+  ];
+  const { openGraph } = await generateMetadata({
+    params: Promise.resolve({ lang, talentId: 'hoshimachi-suisei' }),
+    searchParams: Promise.resolve({}),
+  });
+  const [image] = [openGraph?.images ?? []].flat();
+  const url = new URL(
+    String(image && typeof image === 'object' && 'url' in image ? image.url : image),
+    'https://example.com',
+  );
+  expect(url.pathname).toBe('/api/og/milestone');
+  expect(url.searchParams.get('lang')).toBe(lang);
+  expect(url.searchParams.get('value')).toBe(value);
+});
+
 /** What the page itself does with an id, before anything under `<Suspense>` runs. */
 const pageFor = (talentId: string) =>
   TalentPage({

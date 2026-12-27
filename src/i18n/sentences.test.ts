@@ -19,9 +19,9 @@ const entries = (value: unknown, key = ''): [string, string][] =>
 const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[] = [
   { find: /ブランチ/, say: '支部' },
   { find: /ショート/, say: 'Shorts' },
-  // `music.intro` isn't on any page.
-  { find: /フィルタ/, say: '絞り込み', except: ['music.intro'] },
-  { find: /歌枠ライブ/, say: '歌枠', except: ['music.intro'] },
+  { find: /フィルタ/, say: '絞り込み' },
+  { find: /絞り込みを?解除/, say: '絞り込みを外す' },
+  { find: /歌枠ライブ/, say: '歌枠' },
   { find: /最も/, say: 'いちばん' },
   { find: /ロスター/, say: 'タレント, タレント一覧' },
   { find: /グルーピング/, say: 'まとめる' },
@@ -29,13 +29,19 @@ const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[]
   // A dash is for page titles: 「{name} — 楽曲」.
   { find: / — /, say: '。', except: ['meta.rootTitle', 'meta.talentMusicTitle'] },
   { find: /マイルストーン/, say: '大台' },
+  { find: /わか[るらりっ]/, say: '分かる, 分からない' },
+  { find: /回視聴/, say: '回再生' },
+  // After a number only: 「曲名」 and 「名前」 are fine.
+  { find: /[\d}\]]\s*名/, say: '人' },
   { find: /いま、/, say: '現在、' },
   { find: /％/, say: '%' },
   // The formula, beside 「÷」.
   { find: /＋/, say: '+', except: ['engagementByTag.sub'] },
   { find: /～/, say: '〜 (U+301C)' },
-  { find: /[\p{sc=Hira}\p{sc=Kana}\p{sc=Han}ー]:/u, say: '：' },
-  { find: /[\d}\]] (?:本|回|人|曲)/, say: 'no space before the unit' },
+  { find: /[\p{sc=Hira}\p{sc=Kana}\p{sc=Han}ー]\s*:/u, say: '：' },
+  { find: /\s：|：\s/, say: '： with no space beside it' },
+  // `\s` has the no-break and full-width spaces too.
+  { find: /[\d}\]]\s+(?:本|回|人|曲)/, say: 'no space before the unit' },
 ];
 
 /** Every string in a dictionary. */
