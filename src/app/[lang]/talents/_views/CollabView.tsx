@@ -207,7 +207,8 @@ export async function CollabView({
 /**
  * The chosen talent and their partners (`getCollabEgo`): the talent page's own builder
  * and its `collaborators`, so the counts and the order are worked out the same way as on
- * their page (and the collab graph's edges — `ego-map.test.ts`). They are as of the
+ * their page (and the collab graph's edges — `ego-map.test.ts` — but for the two who
+ * share a channel, #541). They are as of the
  * last nightly analytics run (#490, like `branch_matrix`), so for a few hours after new
  * videos come in, their page can be ahead. With `from`, the two's count from the same
  * list (all of it, not only the map's eight), worked out as on the pair page.
