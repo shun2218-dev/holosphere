@@ -20,8 +20,8 @@ describe('global-error.tsx (#528)', () => {
   });
 
   it.each([
-    ['/en/music', 'en', 'HoloSphere is having a moment'],
-    ['/ja/talents/sora', 'ja', 'HoloSphere は少し不調です'],
+    ['/en/music', 'en', 'This page couldn’t be shown'],
+    ['/ja/talents/sora', 'ja', 'ページを表示できませんでした'],
   ])('at %s, is in the language of the address', (pathname, lang, heading) => {
     openAt(pathname);
     expect(document.documentElement).toHaveAttribute('lang', lang);

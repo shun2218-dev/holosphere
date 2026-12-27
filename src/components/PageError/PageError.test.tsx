@@ -15,7 +15,7 @@ describe('error.tsx (#528)', () => {
     const retry = vi.fn();
     render(<ErrorBoundary error={new Error('x')} retry={retry} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'HoloSphere は少し不調です',
+      'ページを表示できませんでした',
     );
     expect(screen.getByTestId('icon-warning')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'もう一度試す' }));
@@ -25,7 +25,7 @@ describe('error.tsx (#528)', () => {
   it('is in the language of the address', () => {
     pathname = '/en/music';
     render(<ErrorBoundary error={null} retry={vi.fn()} />);
-    expect(screen.getByRole('heading')).toHaveTextContent('HoloSphere is having a moment');
+    expect(screen.getByRole('heading')).toHaveTextContent('This page couldn’t be shown');
   });
 
   describe('each failure', () => {

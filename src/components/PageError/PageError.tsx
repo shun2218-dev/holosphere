@@ -12,12 +12,12 @@ import type { Locale } from '@/i18n/config';
  */
 const COPY: Record<Locale, { heading: string; body: readonly string[]; retry: string }> = {
   en: {
-    heading: 'is having a moment',
+    heading: 'This page couldn’t be shown',
     body: ['We couldn’t load the fandom data right now.', 'This is usually temporary.'],
     retry: 'Try again',
   },
   ja: {
-    heading: 'は少し不調です',
+    heading: 'ページを表示できませんでした',
     body: ['データを読み込めませんでした。', '一時的な不具合の可能性があります。'],
     retry: 'もう一度試す',
   },
@@ -74,7 +74,7 @@ export function PageError({ lang, onRetry }: PageErrorProps) {
   return (
     <main className="mx-auto flex min-h-[60vh] w-full max-w-[1280px] flex-1 flex-col items-center justify-center gap-4 px-5 py-12 text-center text-ink md:px-10">
       <Icon name="warning" size="xl" className="text-error forced-colors:text-[CanvasText]" />
-      <h1 className="font-medium text-2xl tracking-tight">HoloSphere {copy.heading}</h1>
+      <h1 className="font-medium text-2xl tracking-tight">{copy.heading}</h1>
       <LiveMessage turn={turn} busy={!said}>
         <p className="max-w-md text-muted">
           {/* A line each, so no line ends in the middle of a word. */}

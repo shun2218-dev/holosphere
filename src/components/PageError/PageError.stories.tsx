@@ -24,7 +24,9 @@ type Story = StoryObj<typeof meta>;
 export const Japanese: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('HoloSphere');
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
+      args.lang === 'ja' ? 'ページを表示できませんでした' : 'This page couldn’t be shown',
+    );
     await expect(getComputedStyle(canvas.getByTestId('icon-warning')).color).toBe(
       'rgb(255, 90, 90)',
     );
