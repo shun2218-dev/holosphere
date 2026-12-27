@@ -35,6 +35,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The box to tap (and the focus ring) around a link: its `::before`, centred on the text. */
+const boxOf = (link: HTMLElement) => {
+  const text = link.getBoundingClientRect();
+  const width = Number.parseFloat(getComputedStyle(link, '::before').width);
+  const middle = text.left + text.width / 2;
+  return { left: middle - width / 2, right: middle + width / 2, top: text.top, width };
+};
+
+/** Each box is big enough to tap, even 「歌」, and none covers part of the next one. */
+const boxesAreRoomy = async (links: HTMLElement[]) => {
+  for (const [i, link] of links.entries()) {
+    const box = boxOf(link);
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(box.width).toBeGreaterThanOrEqual(44);
+    // A click at either end of the box reaches this link: it is where it's drawn.
+    for (const x of [box.left + 1, box.right - 1]) {
+      await expect(document.elementFromPoint(x, box.top + 22)).toBe(link);
+    }
+    const next = links[i + 1] && boxOf(links[i + 1]);
+    if (next && next.top === box.top) await expect(box.right).toBeLessThanOrEqual(next.left + 0.5);
+  }
+};
+
 /** Every section, in page order, each a link to its id. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
@@ -44,11 +67,10 @@ export const Populated: Story = {
       TALENT_SECTIONS.map((id) => `#${id}`),
     );
     await expect(nav).toHaveStyle({ position: 'sticky' });
-    // Big enough to tap, even 「歌」.
-    for (const link of links) {
-      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      await expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    }
+    await boxesAreRoomy(links);
+    // The first label starts where the page's content does.
+    const list = within(nav).getByRole('list');
+    await expect(links[0].getBoundingClientRect().left).toBe(list.getBoundingClientRect().left);
   },
 };
 
@@ -64,6 +86,7 @@ export const OnAPhone: Story = {
         .map((link) => Math.round(link.getBoundingClientRect().top)),
     );
     await expect(tops.size).toBeGreaterThan(1);
+    await boxesAreRoomy(within(nav).getAllByRole('link'));
   },
 };
 
@@ -183,21 +206,21 @@ export const OverTheBackdropOnAPhone: Story = {
   globals: { viewport: { value: 'mobile2' } },
 };
 
-/** The first link reached with the keyboard: its focus ring shows whole, top included. */
+/** The first link reached with the keyboard: its focus ring is centred on 「歌」 and shows whole. */
 export const FocusedFirstLink: Story = {
   decorators: OverTheBackdrop.decorators,
   play: async ({ canvasElement }) => {
     const first = within(canvasElement).getAllByRole('link')[0];
     await userEvent.tab();
     await expect(first).toHaveFocus();
-    await expect(getComputedStyle(first).outlineStyle).toBe('solid');
+    await expect(getComputedStyle(first, '::before').outlineStyle).toBe('solid');
     // Nothing on the table of contents itself clips it.
     const nav = within(canvasElement).getByTestId('talent-toc');
     await expect(getComputedStyle(nav).clipPath).toBe('none');
     await expect(getComputedStyle(nav).overflow).toBe('visible');
     // And with the bar stuck at the very top of the window, the ring's top edge still
     // fits inside it, not above the window.
-    const ring = Number.parseFloat(getComputedStyle(first).outlineWidth);
+    const ring = Number.parseFloat(getComputedStyle(first, '::before').outlineWidth);
     await expect(
       first.getBoundingClientRect().top - nav.getBoundingClientRect().top,
     ).toBeGreaterThanOrEqual(ring);
