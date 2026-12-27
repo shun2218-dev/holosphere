@@ -491,10 +491,10 @@ export const EdgeCases: Story = {
         rows: [
           row('lGQDHKzLznE', 'ビビデバ', {
             date: '2024年3月22日',
-            views: '2.1億回',
+            views: '2.05億回',
             target: '2.5億まで',
-            remaining: 'あと4,000万',
-            progress: 0.2,
+            remaining: 'あと4,500万',
+            progress: 0.1,
             hub: null,
           }),
           row('missing', 'とても長い曲名'.repeat(10), {

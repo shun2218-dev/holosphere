@@ -114,11 +114,28 @@ describe('the milestones in words', () => {
     [OKU, '1.5億', '150M'],
     [1.5 * OKU, '2億', '200M'],
     [2 * OKU, '2.5億', '250M'],
-    [10 * OKU, '10.5億', '1.1B'],
+    [10 * OKU, '10.5億', '1.05B'],
+    [100 * OKU, '100.5億', '10.05B'],
   ])('%i is heading for %s / %s', (views, japanese, english) => {
     const target = nextViewMilestone(views)?.target ?? 0;
     expect(formatCount(target, 'ja')).toBe(japanese);
     expect(formatCount(target, 'en')).toBe(english);
+  });
+
+  it.each(['ja', 'en'] as const)('never read as reached one view early (#546, %s)', (locale) => {
+    let previous = '';
+    // Past 100億, so past 1B and 10B too.
+    for (
+      let rung = 100_000;
+      rung <= 120 * OKU;
+      rung = nextViewMilestone(rung)?.target ?? Infinity
+    ) {
+      const text = formatCount(rung, locale);
+      expect(formatCount(rung - 1, locale)).not.toBe(text);
+      expect(formatCount(rung + 1, locale)).toBe(text);
+      expect(text).not.toBe(previous);
+      previous = text;
+    }
   });
 
   it.each([
