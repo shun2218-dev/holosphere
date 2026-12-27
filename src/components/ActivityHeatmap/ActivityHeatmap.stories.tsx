@@ -143,6 +143,11 @@ export const Phone: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('heatmap-grid-phone')).toBeVisible();
     await expect(within(canvasElement).getByTestId('heatmap-grid-pc')).not.toBeVisible();
+    // The second sentence starts its own line, not in the middle of a word.
+    const headline = within(canvasElement).getByTestId('heatmap-headline');
+    const hour = within(canvasElement).getByTestId('heatmap-headline-hour');
+    await expect(hour.getClientRects()).toHaveLength(1);
+    await expect(hour.getBoundingClientRect().left).toBe(headline.getBoundingClientRect().left);
   },
 };
 
