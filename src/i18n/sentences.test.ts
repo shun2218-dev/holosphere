@@ -23,6 +23,11 @@ const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[]
   { find: /フィルタ/, say: '絞り込み', except: ['music.intro'] },
   { find: /歌枠ライブ/, say: '歌枠', except: ['music.intro'] },
   { find: /最も/, say: 'いちばん' },
+  { find: /ロスター/, say: 'タレント, タレント一覧' },
+  { find: /グルーピング/, say: 'まとめる' },
+  { find: /ジョブ/, say: '集計' },
+  // A dash is for page titles: 「{name} — 楽曲」.
+  { find: / — /, say: '。', except: ['meta.rootTitle', 'meta.talentMusicTitle'] },
   { find: /マイルストーン/, say: '大台' },
   { find: /いま、/, say: '現在、' },
   { find: /％/, say: '%' },

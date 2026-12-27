@@ -185,7 +185,7 @@ it('says what they stream most and who with, with the numbers the page shows (#4
     ).exec(html)?.[1];
   expect(shareOf('game')).toBe('42.6');
   expect(shareOf('music')).toBe('34.0');
-  // …and the first of よく一緒に配信する.
+  // …and the first of よく一緒に配信する相手.
   const count = /data-testid="summary-collaborator-miko"[\s\S]*?tabular-nums">([^<]+)</.exec(
     html,
   )?.[1];

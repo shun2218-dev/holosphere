@@ -58,7 +58,7 @@ describe('<CelebrationCalendar />', () => {
 
   it('leads with the next one when nobody is celebrated today', () => {
     renderAt(ROSTER.slice(1), '2026-12-04');
-    expect(screen.getByTestId('celebration-lead-anya')).toHaveTextContent('次は・12月5日・明日');
+    expect(screen.getByTestId('celebration-lead-anya')).toHaveTextContent('次は12月5日・明日');
     expect(screen.getByTestId('celebration-row-shion')).toHaveTextContent('12月8日・火');
   });
 

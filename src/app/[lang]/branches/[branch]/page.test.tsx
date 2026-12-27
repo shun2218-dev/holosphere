@@ -70,7 +70,7 @@ it('says how many are active in how many groups, with the members number (#445)'
   // Each group in the list once, as the list labels them.
   const groups = new Set([...html.matchAll(/>JP ([^<]+)<\/span>/g)].map((match) => match[1])).size;
   expect(summaryOf(html)).toBe(
-    `hololive JP には、0期生から2026年デビューのアソビ★まわり隊！まで、${groups}のグループに${members}人のタレントが活動しています。`,
+    `hololive JP では、0期生から2026年デビューのアソビ★まわり隊！まで、${groups}グループの${members}人のタレントが活動しています。`,
   );
 });
 

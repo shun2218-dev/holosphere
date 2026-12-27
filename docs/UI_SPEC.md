@@ -744,7 +744,7 @@ each music video they hosted or took part in into exactly one tab:
   hololive's three newest songs.
 - 「この7日」 (#432) is the views a video gained since the last reading on or before the
   UTC day 7 days before its latest reading, so it covers about 6 to 7+ days, not exactly
-  7. The notes say so: 「7日前の日の最後の記録から」. The nightly analytics job writes it to
+  7. The notes say so: 「7日前の最後の記録から」. The nightly analytics job writes it to
   `music_video_gains` with when the base is from (`from_at`) and the latest reading
   (`to_at`) (`src/scripts/_song-gains.ts`). It is only known when the video was read
   within 3 days before that day (its own history row, or a day the sweep ran), the same

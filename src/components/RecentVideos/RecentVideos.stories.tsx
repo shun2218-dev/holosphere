@@ -167,7 +167,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('recent-videos-empty')).toHaveTextContent(
-      'まだアップロードが記録されていません。',
+      '最近の動画はまだありません。',
     );
     await expect(canvas.queryByTestId('recent-videos')).toBeNull();
   },

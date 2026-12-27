@@ -31,7 +31,9 @@ describe('<TalentGames />', () => {
       'href',
       tagPath('ja', 'テトリス99'),
     );
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('よく遊ぶゲームとトピック');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'よく配信するゲームとトピック',
+    );
   });
 
   it('counts one video in the singular in English', () => {

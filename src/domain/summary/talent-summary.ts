@@ -23,7 +23,7 @@ export interface TalentSummaryInput {
   debutYear: number;
   /** The 配信の傾向 section's data; null when it isn't shown. */
   direction: TalentDirection | null;
-  /** First of よく一緒に配信する: who, and how many collabs. Null when nobody. */
+  /** First of よく一緒に配信する相手: who, and how many collabs. Null when nobody. */
   partner: { name: string; sessions: number } | null;
   /**
    * They graduated or ended their activities (`ENDED_ACTIVITIES`): the sentence is
@@ -38,7 +38,7 @@ export interface TalentSummaryInput {
  * what most of their videos were in the chart's last year, and who they stream with
  * most. It doesn't repeat the numbers right under it (views, streams, appearances).
  * The shares are the 配信の傾向 chart's, written the same way; the partner and count
- * are the first of よく一緒に配信する. For someone whose activity ended, the chart's
+ * are the first of よく一緒に配信する相手. For someone whose activity ended, the chart's
  * last year is their last one with videos, so its clause is in the past too.
  */
 export function buildTalentSummary(

@@ -417,7 +417,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     name: talent.name,
     // Who they are (#445): the branch and the unit stay links (the unit's to the rest
     // of it, #427); the kinds are the 配信の傾向 chart's last year, and the partner the
-    // first of よく一緒に配信する, both shown further down.
+    // first of よく一緒に配信する相手, both shown further down.
     intro: buildTalentSummary(
       {
         name: talent.name,

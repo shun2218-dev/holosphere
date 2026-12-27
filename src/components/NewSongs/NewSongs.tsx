@@ -21,7 +21,7 @@ export interface NewSongsProps {
   /** The heading's id: the home page shows this twice, once per screen size. */
   id: string;
   heading: string;
-  /** 「公開日の新しい順。オリジナル曲も歌ってみたも。」 */
+  /** 「公開日の新しい順。オリジナル曲と歌ってみたの両方を並べています。」 */
   lead: string;
   songs: readonly NewSongItem[];
   /** The catalog, newest first. */

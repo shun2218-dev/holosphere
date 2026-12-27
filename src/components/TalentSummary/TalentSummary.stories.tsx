@@ -54,7 +54,7 @@ const meta = {
       collaborator('noel', '280回'),
       collaborator('oozora-subaru', '259回'),
     ],
-    collaboratorsHeading: 'よく一緒に配信する',
+    collaboratorsHeading: 'よく一緒に配信する相手',
     note: ['動画は2026年10月25日まで取り込み済み', '再生数は2026年12月2日に更新'],
     label: 'まとめ',
   },
@@ -104,7 +104,7 @@ export const NoCollaborators: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText('よく一緒に配信する')).toBeNull();
+    await expect(canvas.queryByText('よく一緒に配信する相手')).toBeNull();
     await expect(canvas.getAllByRole('definition')[0]).toHaveTextContent(/^集計中$/);
   },
 };

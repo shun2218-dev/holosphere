@@ -61,7 +61,7 @@ describe('<FandomPulse />', () => {
     );
     const caption = screen.getByTestId('fandom-pulse-caption');
     expect(caption).toHaveTextContent('11月20日から12月4日までの4回の記録。');
-    expect(caption).toHaveTextContent('点線のところは記録がない期間。');
+    expect(caption).toHaveTextContent('点線は、記録がない期間です。');
   });
 
   it('never calls the other half of the day a week before', () => {

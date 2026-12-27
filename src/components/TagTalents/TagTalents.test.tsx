@@ -58,7 +58,11 @@ describe('<TagTalents />', () => {
   });
 
   it.each([
-    [inJapanese, '順位ではありません。タレント一覧にいない配信者は、含めていません。', '2人'],
+    [
+      inJapanese,
+      '順位ではありません。タレント一覧に掲載していない配信者は、含めていません。',
+      '2人',
+    ],
     [
       inEnglish,
       'This is not a ranking. Hosts who aren’t on the Talents page aren’t included.',

@@ -240,6 +240,8 @@ describe('<CollabPicker />', () => {
     renderPicker();
     await user.click(screen.getByTestId('collab-picker-branch-ID'));
     const id = talents.filter((t) => t.branch === 'ID').length;
-    expect(screen.getByText(`横にスクロールで${id}人。名前を打つと絞り込み。`)).toBeInTheDocument();
+    expect(
+      screen.getByText(`横にスクロールすると${id}人を見られます。名前を入力すると絞り込めます。`),
+    ).toBeInTheDocument();
   });
 });

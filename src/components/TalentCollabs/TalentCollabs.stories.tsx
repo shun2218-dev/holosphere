@@ -95,7 +95,7 @@ export const PopulatedOnAPhone: Story = {
     await expect(rows[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     // Only the shorter heading is read out.
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveAccessibleName(
-      'よく一緒に配信する',
+      'よく一緒に配信する相手',
     );
   },
 };

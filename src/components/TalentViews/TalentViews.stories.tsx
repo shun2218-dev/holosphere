@@ -255,7 +255,7 @@ export const OneWeekOnly: Story = {
     await expect(canvas.getByRole('img')).toHaveAccessibleName(
       '増えた再生数の棒グラフ。11月29日〜12月2日 12.4万回',
     );
-    // Not a whole week, and nothing to compare it with: no 「いちばん多かった週」.
+    // Not a whole week, and nothing to compare it with: no 「いちばん増えたのは」.
     await expect(canvas.queryByTestId('talent-views-peak')).toBeNull();
   },
 };

@@ -535,7 +535,7 @@ describe('buildBranchSummary', () => {
       member('d', 'asobimawaritai'),
     ];
     expect(text(members)).toBe(
-      'hololive JP には、0期生から2026年デビューのアソビ★まわり隊！まで、3のグループに4人のタレントが活動しています。',
+      'hololive JP では、0期生から2026年デビューのアソビ★まわり隊！まで、3グループの4人のタレントが活動しています。',
     );
     expect(text(members, 'en')).toBe(
       'hololive JP has 4 active talents in 3 groups, from Gen 0 to アソビ★まわり隊！ (debuted 2026).',
@@ -549,7 +549,7 @@ describe('buildBranchSummary', () => {
 
   it('leaves the range out when the newest is in the first group', () => {
     expect(text([member('c', 'gen0'), member('a', 'gen1')])).toBe(
-      'hololive JP には、2のグループに2人のタレントが活動しています。',
+      'hololive JP では、2グループの2人のタレントが活動しています。',
     );
   });
 });
