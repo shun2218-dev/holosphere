@@ -109,7 +109,7 @@ export function FacetChip({
       aria-current={selected ? 'true' : undefined}
       data-testid={testId}
       className={cn(
-        'inline-flex min-h-11 items-center gap-1.5 rounded-control px-4 text-sm tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 motion-reduce:transition-none',
+        'inline-flex min-h-11 items-center gap-1.5 px-4 text-sm tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 motion-reduce:transition-none',
         selected ? 'bg-accent font-medium text-on-accent' : 'bg-inset text-ink hover:bg-line',
       )}
     >

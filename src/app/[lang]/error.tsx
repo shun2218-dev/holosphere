@@ -47,7 +47,7 @@ export default function ErrorBoundary({
       <button
         type="button"
         onClick={reset}
-        className="rounded-control border border-white/20 bg-white/[0.06] px-5 py-2 text-sm font-medium transition hover:bg-white/[0.12]"
+        className="border border-white/20 bg-white/[0.06] px-5 py-2 text-sm font-medium transition hover:bg-white/[0.12]"
       >
         {copy.retry}
       </button>

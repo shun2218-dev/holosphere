@@ -34,7 +34,7 @@ export function NavBrand({
       href={`/${lang}`}
       aria-label={homeLabel}
       data-testid="nav-brand"
-      className="flex min-h-11 min-w-11 items-center rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      className="flex min-h-11 min-w-11 items-center rounded-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
     >
       <Logo markOnlyWhenNarrow className={cn('shrink-0 text-[18px]', className)} />
     </Link>

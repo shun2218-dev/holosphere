@@ -16,7 +16,7 @@ export interface TalentGroupHeaderProps {
 }
 
 const CHIP =
-  'inline-flex min-h-11 items-center gap-3 rounded-control px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
+  'inline-flex min-h-11 items-center gap-3 px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
 
 /**
  * The top of `/talents?group=…` (#427): where the unit name on a talent's page
@@ -43,7 +43,7 @@ export function TalentGroupHeader({
         <Link
           href={clear.href}
           data-testid="talent-group-clear"
-          className={cn(CHIP, 'bg-ink font-medium text-page')}
+          className={cn(CHIP, 'bg-accent font-medium text-on-accent')}
         >
           {clear.label}
           <Icon name="close" size="sm" />

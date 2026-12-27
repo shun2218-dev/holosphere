@@ -62,7 +62,7 @@ export interface TalentHeroProps {
 }
 
 const BUTTON =
-  'inline-flex min-h-12 items-center rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
+  'inline-flex min-h-12 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
 
 /**
  * A talent's name beside their own artwork. Render it first in `PageContainer`:

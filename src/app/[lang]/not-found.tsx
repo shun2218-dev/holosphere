@@ -27,7 +27,7 @@ export default function NotFound() {
       <h1 className="font-light text-4xl leading-tight tracking-[-0.03em]">{copy.heading}</h1>
       <Link
         href={`/${lang}`}
-        className="inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+        className="inline-flex min-h-12 items-center bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
       >
         {copy.home}
       </Link>

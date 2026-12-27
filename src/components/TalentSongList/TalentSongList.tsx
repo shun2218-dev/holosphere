@@ -164,7 +164,7 @@ export function TalentSongList({
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
-      className="flex items-center gap-2 rounded-control border border-white/25 pl-3 focus-within:border-white/60 lg:w-[280px]"
+      className="flex items-center gap-2 border border-white/25 pl-3 focus-within:border-white/60 lg:w-[280px]"
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
@@ -255,18 +255,21 @@ export function TalentSongList({
                   aria-current={chip.active ? 'true' : undefined}
                   data-testid={`talent-songs-chip-${chip.id}`}
                   className={cn(
-                    'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm',
+                    'flex min-h-11 items-center gap-1.5 px-4 text-sm',
                     FOCUS,
-                    chip.active ? 'bg-ink text-page' : 'bg-white/10 text-ink hover:bg-white/16',
+                    chip.active
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-white/10 text-ink hover:bg-white/16',
                   )}
                 >
+                  {chip.active ? <Icon name="check" /> : null}
                   {chip.label}
                   <span className="tabular-nums">{chip.count}</span>
                 </Link>
               </li>
             ))}
           </ul>
-          <div className="relative flex items-center text-sm lg:gap-2">
+          <div className="relative flex shrink-0 items-center whitespace-nowrap text-sm lg:gap-2">
             {/* On a phone it lies over the select, so pressing it opens the select.
               The offset cancels the drawing's side margin, to line up with the chips.
               A colour set on an svg itself stays in forced-colours mode, so it's set there too. */}
@@ -304,7 +307,7 @@ export function TalentSongList({
               className={cn(
                 // `appearance-none`: Safari ignores the padding otherwise, and the icon would
                 // lie over the text. It takes the browser's arrow away too.
-                'min-h-9 appearance-none rounded-control bg-transparent pr-6 pl-8 text-ink lg:hidden',
+                'min-h-9 appearance-none bg-transparent pr-6 pl-8 text-ink lg:hidden',
                 FOCUS,
               )}
             >
@@ -562,12 +565,13 @@ function SongRows({
 
 /**
  * Row links stop below the sticky tabs and chips when focus scrolls to them, so
- * the focused link is never hidden under the bar (WCAG 2.4.11).
+ * the focused link is never hidden under the bar (WCAG 2.4.11). The bar is 223px at its
+ * tallest: a phone with the search open. The rest is for the focus ring.
  */
-const BELOW_BAR = 'scroll-mt-56';
+const BELOW_BAR = 'scroll-mt-60';
 
 const MORE =
-  'mt-8 inline-flex min-h-12 items-center justify-center rounded-control px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
+  'mt-8 inline-flex min-h-12 items-center justify-center px-6 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/5 max-lg:w-full';
 
 /** A PC row: picture, song, views, the last 7 days, the next milestone. */
 const ROW_COLUMNS = 'grid-cols-[160px_minmax(0,1fr)_128px_96px_210px]';

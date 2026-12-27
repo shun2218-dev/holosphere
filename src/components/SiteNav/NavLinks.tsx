@@ -59,7 +59,7 @@ export function NavLinks({ lang, labels, pathname, only, withTestIds = false }: 
               aria-current={active ? 'page' : undefined}
               data-testid={withTestIds ? `nav-${link.id}` : undefined}
               className={cn(
-                'flex min-h-11 items-center rounded-control text-[15px] transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
+                'flex min-h-11 items-center rounded-label text-[15px] transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
                 active ? 'text-accent underline decoration-1 underline-offset-8' : 'text-ink',
               )}
             >

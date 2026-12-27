@@ -24,8 +24,8 @@ export default function Loading() {
       {/* The search box: an underline, and nothing in it yet. */}
       <div className="h-[60px] border-accent border-b-2 md:h-[77px]" />
       <div className="flex flex-col gap-2">
-        <div className="h-8 w-72 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
-        <div className="h-8 w-96 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+        <div className="h-11 w-72 max-w-full animate-pulse bg-white/5 motion-reduce:animate-none" />
+        <div className="h-11 w-96 max-w-full animate-pulse bg-white/5 motion-reduce:animate-none" />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
         {CARD_SKELETONS.map((id) => (

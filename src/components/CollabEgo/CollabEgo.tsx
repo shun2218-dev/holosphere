@@ -283,14 +283,14 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                     </Link>
                     {/* The two's page (HPL-pc). A phone's map has no counts: the list has.
                         Its 44px to tap is in the layout, so it never reaches over the
-                        name's link (#448); the pill is drawn inside it. */}
+                        name's link (#448); the box is drawn inside it. */}
                     <Link
                       href={talentPairPath(locale, centre.id, p.id)}
                       aria-label={pairLabel(p, p.sessions)}
                       data-testid={`collab-ego-pair-${p.id}`}
-                      className="hidden min-h-11 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:inline-flex"
+                      className="hidden min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:inline-flex"
                     >
-                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
+                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
                         {count(p.sessions)}
                         <span aria-hidden="true">›</span>
                       </span>
@@ -544,7 +544,7 @@ function PartnerRows({
             href={pairHref(p)}
             aria-label={pairLabel(p, p.sessions)}
             data-testid={`${rowTestId}-pair-${p.id}`}
-            className="inline-flex min-h-11 min-w-[88px] items-center justify-end gap-1 whitespace-nowrap rounded-control bg-white/8 px-3 font-light text-lg tabular-nums hover:bg-white/16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus lg:min-w-[110px] lg:text-xl"
+            className="inline-flex min-h-11 min-w-[88px] items-center justify-end gap-1 whitespace-nowrap bg-white/8 px-3 font-light text-lg tabular-nums hover:bg-white/16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus lg:min-w-[110px] lg:text-xl"
           >
             {number.format(p.sessions)}
             <span className="text-xs lg:text-[13px]">{unit}</span>
