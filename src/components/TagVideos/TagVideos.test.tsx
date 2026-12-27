@@ -19,7 +19,7 @@ const videos = (count: number, patch: Partial<TagVideoItem> = {}): TagVideoItem[
     ...patch,
   }));
 const show = (items: TagVideoItem[]) =>
-  render(<TagVideos videos={items} locale="ja" labels={ja.tag.videos} />);
+  render(<TagVideos videos={items} locale="ja" labels={ja.tag.videos} empty={ja.tag.empty} />);
 
 describe('<TagVideos />', () => {
   it.each([
@@ -91,7 +91,14 @@ describe('<TagVideos />', () => {
   });
 
   it('shows an unknown length as a dash, never as 0', () => {
-    render(<TagVideos videos={videos(1, { durationMin: 0 })} locale="en" labels={en.tag.videos} />);
+    render(
+      <TagVideos
+        videos={videos(1, { durationMin: 0 })}
+        locale="en"
+        labels={en.tag.videos}
+        empty={en.tag.empty}
+      />,
+    );
     const card = within(screen.getByTestId('tag-video-v0'));
     expect(card.getByText('—')).toHaveAttribute('aria-hidden', 'true');
     expect(card.getByText('length unknown')).toHaveClass('sr-only');

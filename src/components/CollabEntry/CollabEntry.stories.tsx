@@ -214,12 +214,13 @@ export const One: Story = {
   },
 };
 
-/** Nobody had a collab in the last 30 days: only the empty middle and the picker, no caption. */
+/** Nobody had a collab in the last 30 days: one line in the caption’s place, the empty middle and the picker. */
 export const Nobody: Story = {
   args: { suggestions: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-entry-centre')).toBeVisible();
+    await expect(canvas.getByText('この30日のコラボは確認できませんでした。')).toBeVisible();
     await expect(canvas.queryByTestId('collab-entry-caption')).not.toBeInTheDocument();
     await expect(canvas.queryByTestId('collab-entry-suggestions')).not.toBeInTheDocument();
     await expect(canvas.getByTestId('collab-picker')).toBeVisible();
@@ -325,5 +326,18 @@ export const EnglishPhone320: Story = {
     await expect(text && text.width <= box.width && text.height <= box.height).toBe(true);
     await namesClear(canvasElement);
     await fitsTheScreen();
+  },
+};
+
+/** Nobody, in English on the narrowest phone: the line stays on one line, inside the page. */
+export const NobodyEnglishPhone320: Story = {
+  args: { suggestions: [], labels: en.collabView.entry, locale: 'en', picker: englishPicker },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    const line = within(canvasElement).getByText('No collabs found in the last 30 days.');
+    await expect(line).toBeVisible();
+    const box = line.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(0);
+    await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };

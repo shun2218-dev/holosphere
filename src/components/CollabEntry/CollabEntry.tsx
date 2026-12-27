@@ -32,6 +32,10 @@ export interface CollabEntryProps {
   className?: string;
 }
 
+/** The line at the top of the map: who the people round it are, or that there is nobody. */
+const CAPTION =
+  'absolute top-[3%] left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] text-muted sm:text-[13px]';
+
 const pct = (units: number): string => `${(units / EGO_BOX) * 100}%`;
 
 /**
@@ -44,8 +48,8 @@ const pct = (units: number): string => `${(units / EGO_BOX) * 100}%`;
  * in the middle (the picker's own link); the picker sits beside the map on a PC and
  * below it on a phone.
  *
- * With nobody to suggest, only the empty middle and the picker: no caption over an empty
- * ring. A Server Component with no client code of its own.
+ * With nobody to suggest, a line in the caption's place says that there were no collabs
+ * (#529), above the empty middle. A Server Component with no client code of its own.
  */
 export function CollabEntry({ suggestions, picker, labels, locale, className }: CollabEntryProps) {
   const places = entryPlaces(suggestions.length);
@@ -99,11 +103,7 @@ export function CollabEntry({ suggestions, picker, labels, locale, className }: 
 
           {suggestions.length > 0 ? (
             <>
-              <p
-                id={captionId}
-                className="absolute top-[3%] left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] text-muted sm:text-[13px]"
-                data-testid="collab-entry-caption"
-              >
+              <p id={captionId} className={CAPTION} data-testid="collab-entry-caption">
                 {labels.caption}
               </p>
               <ul aria-labelledby={captionId} data-testid="collab-entry-suggestions">
@@ -144,7 +144,11 @@ export function CollabEntry({ suggestions, picker, labels, locale, className }: 
                 ))}
               </ul>
             </>
-          ) : null}
+          ) : (
+            <p className={CAPTION} data-testid="collab-entry-empty">
+              {labels.empty}
+            </p>
+          )}
 
           {/* The empty middle, where the chosen one will be: the size of a chosen centre. */}
           <span

@@ -25,6 +25,8 @@ export interface TagVideosProps {
   videos: readonly TagVideoItem[];
   locale: Locale;
   labels: TagVideosLabels;
+  /** Said under the heading when there are no videos (#529): the page's own text. */
+  empty: string;
 }
 
 /** Four videos are two rows of two, so the fourth isn't alone below the others. */
@@ -46,21 +48,36 @@ const ART_FOCUS =
  * A tag's newest videos: three large ones that reach the page's edges, then rows on
  * phones, three columns from `md` and four from `lg`. Every card in the rows and
  * columns is the same, and the last row may have empty cells. The order is only by date.
- * Picking a video opens it on YouTube (`docs/OOUI_MODEL.md` §3.3).
+ * Picking a video opens it on YouTube (`docs/OOUI_MODEL.md` §3.3). With no videos, the
+ * page says so itself and leaves this out, so the text never shows twice.
  */
-export function TagVideos({ videos, locale, labels }: TagVideosProps) {
+export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
   const large = videos.slice(0, largeCount(videos.length));
   const rest = videos.slice(large.length);
   const single = large.length === 1;
 
+  const title = (
+    <h2
+      id="tag-videos"
+      className="px-5 pb-3 font-light text-2xl leading-normal tracking-[-0.02em] md:px-10 md:pb-4"
+    >
+      {labels.heading}
+    </h2>
+  );
+  if (videos.length === 0) {
+    return (
+      <section aria-labelledby="tag-videos" data-testid="tag-recent">
+        {title}
+        <p className="px-5 text-muted text-sm md:px-10" data-testid="tag-videos-empty">
+          {empty}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="tag-videos" data-testid="tag-recent">
-      <h2
-        id="tag-videos"
-        className="px-5 pb-3 font-light text-2xl leading-normal tracking-[-0.02em] md:px-10 md:pb-4"
-      >
-        {labels.heading}
-      </h2>
+      {title}
       <ul
         className={cn('grid gap-x-1 gap-y-6', LARGE_COLUMNS[large.length])}
         data-testid="tag-videos-large"
