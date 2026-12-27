@@ -116,7 +116,7 @@ export interface ScrollToHashProps {
  * way back, the page shows again before the browser puts the window back, and with a
  * hash in the address and its section there, browsers go to the section instead of to
  * where the reader was. Next looks for a link's section before the ids are back, so after
- * a link this goes there itself, at once, as Next does on a page it hasn't kept.
+ * a link this goes there itself, at once.
  */
 export function ScrollToHash({ ids }: ScrollToHashProps) {
   const marker = useRef<HTMLSpanElement>(null);

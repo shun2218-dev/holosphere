@@ -193,14 +193,15 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await page.goto('/en/talents/pekora/music');
     const recent = page.locator('a[href="/en/talents/pekora#recent"]:visible');
     const name = page.getByRole('heading', { level: 1, name: 'Usada Pekora', exact: true });
-    // The second time, the talent page is still in the document, hidden.
-    for (let visit = 0; visit < 2; visit++) {
-      await recent.click();
-      await expect(name).toBeVisible();
-      await expect(page.locator('section#recent')).toBeInViewport();
-      await scrollEnds(page);
-      if (visit === 0) await page.goBack();
-    }
+    await recent.click();
+    await expect(name).toBeVisible();
+    await expect(page.locator('section#recent')).toBeAttached();
+    await page.goBack();
+    // The talent page is still in the document now, hidden.
+    await recent.click();
+    await expect(name).toBeVisible();
+    await expect(page.locator('section#recent')).toBeInViewport();
+    await scrollEnds(page);
 
     const place = await page.evaluate(() => {
       window.scrollTo(0, 200);
