@@ -2,7 +2,7 @@ import 'server-only';
 
 import { eq, inArray } from 'drizzle-orm';
 import { revalidateTag } from 'next/cache';
-
+import { assertSharedOwnersKnown } from '@/data/shared-channel';
 import { db } from '@/db/client';
 import { ingestStream } from '@/db/ingest';
 import { streams, talents } from '@/db/schema';
@@ -153,6 +153,13 @@ export async function POST(request: Request): Promise<Response> {
   const rosterRows = await db.select({ id: talents.id, name: talents.name }).from(talents);
   const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
   const rosterIds = new Set(roster.keys());
+  // Before any API call, so that failing on every poll costs nothing (#532).
+  try {
+    assertSharedOwnersKnown(hostId, rosterIds);
+  } catch (error) {
+    console.error(`[ingestion/poll] ${message(error)}`);
+    return failedBeforeVideosList(503, message(error));
+  }
 
   // Candidate ids: those the scheduler pulled from RSS, else read the feed here.
   let candidateIds: string[];

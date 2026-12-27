@@ -103,7 +103,7 @@ describe('buildTagView', () => {
     const view = buildTagView([...streams, unknown], roster, 'minecraft');
     expect(view.streamCount).toBe(4);
     expect(view.hostCount).toBe(3);
-    expect(view.recent[0].hostId).toBe('not-in-roster');
+    expect(view.recent[0].ownerIds).toEqual(['not-in-roster']);
     expect(view.talents.map((t) => t.talentId)).toEqual(['early', 'late']);
   });
 

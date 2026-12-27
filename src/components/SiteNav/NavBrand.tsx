@@ -18,7 +18,7 @@ export interface NavBrandProps {
  * and the layout's `<Suspense>` fallback so the two header frames never drift.
  * `shrink-0` keeps it intact while other row items collapse on narrow viewports;
  * narrower than 360px it shows the mark only, so the nav links still fit (#439),
- * and `min-w-11` keeps the link a 44px tap target around the 28px mark.
+ * and `focus-box` keeps a 44px box to tap centred on the 28px mark (#521).
  *
  * Since the home hub landed (epic #222, issue #225) the brand is also the way
  * back to it — the usual convention, and it keeps Home out of the nav's link
@@ -34,7 +34,7 @@ export function NavBrand({
       href={`/${lang}`}
       aria-label={homeLabel}
       data-testid="nav-brand"
-      className="flex min-h-11 min-w-11 items-center rounded-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      className="focus-box flex before:rounded-label"
     >
       <Logo markOnlyWhenNarrow className={cn('shrink-0 text-[18px]', className)} />
     </Link>

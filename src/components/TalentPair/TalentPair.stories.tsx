@@ -813,3 +813,58 @@ export const SameEventInEnglishOnAPhone: Story = {
     );
   },
 };
+
+const FUWAMOCO: PairOfTalents = { first: 'mococo-abyssgard', second: 'fuwawa-abyssgard' };
+/** Mostly the shared channel's videos, which are saved under Fuwawa, and one elsewhere. */
+const FUWAMOCO_STREAMS: PairStreamFact[] = [
+  ...Array.from({ length: 5 }, (_, i) =>
+    fact(
+      `fuwamoco-${i}`,
+      `2026-0${i + 1}-10T12:00:00Z`,
+      'fuwawa-abyssgard',
+      `【FUWAMOCO MORNING】episode ${i + 1}`,
+      40,
+      90_000 + i,
+    ),
+  ),
+  fact(
+    'advent',
+    '2025-11-02T12:00:00Z',
+    'nerissa-ravencroft',
+    '【#holoAdvent】offcollab',
+    120,
+    5_000,
+  ),
+];
+
+/** The two who share a channel (#532): it is both of theirs, so no single name is on it. */
+export const SharedChannel: Story = {
+  args: {
+    ...people(FUWAMOCO.first, FUWAMOCO.second),
+    ...view(FUWAMOCO_STREAMS, FUWAMOCO),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
+    await expect(filter.map((chip) => chip.textContent)).toEqual([
+      'すべて6回',
+      '2人のチャンネル5回',
+      'ほかの人の配信1回',
+    ]);
+    await expect(canvas.getByTestId('pair-row-host-fuwamoco-0')).toHaveTextContent(
+      '2人のチャンネル',
+    );
+    await expect(canvas.queryByText('フワワ・アビスガードの配信')).toBeNull();
+  },
+};
+
+export const SharedChannelEnglishPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    ...people(FUWAMOCO.first, FUWAMOCO.second, 'en'),
+    ...view(FUWAMOCO_STREAMS, FUWAMOCO, {}, 'en'),
+    labels: en.talent.pair,
+    summaryLabels: en.summary.pair,
+    locale: 'en',
+  },
+};
