@@ -251,8 +251,10 @@
         "everyone": "出演者全員（{count}人）",
         "everyoneButGuests": "ゲストを除く出演者全員（{count}人）",
         "many": "歌った人：{count}人",
+        "medleySungBy": "メドレーを歌った人：",
+        "medleyMany": "{count}人",
         "more": "残りの{count}件を見る",
-        "note": "セットリストを確認できたライブだけを載せています。",
+        "note": "セットリストを確認できたライブだけを掲載しています。",
         "join": "、"
       }
     },

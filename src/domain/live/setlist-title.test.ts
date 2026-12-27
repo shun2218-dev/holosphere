@@ -30,15 +30,45 @@ describe('medleyOf', () => {
     expect(medleyOf(title)).toBeNull();
   });
 
+  it.each([
+    ['失礼しますが、RIP♡、オーバード', ['失礼しますが、RIP♡', 'オーバード']],
+    ['ソワレ、天球、彗星は夜を跨いで', ['ソワレ', '天球、彗星は夜を跨いで']],
+    ['のんびりと、、ソワレ', ['のんびりと、', 'ソワレ']],
+    // Only the start of one is a song of its own.
+    ['天球、ソワレ', ['天球', 'ソワレ']],
+  ])('keeps a name with a 「、」 whole in %s', (names, songs) => {
+    expect(medleyOf(`メドレー（${names}）`)?.songs).toEqual(songs);
+  });
+
+  const titles = Object.values(LIVE_SETLISTS).flatMap((setlist) =>
+    setlist && setlist.status !== 'none'
+      ? setlist.shows.flatMap(({ songs, encore = [] }) =>
+          [...songs, ...encore].map(({ title }) => title),
+        )
+      : [],
+  );
+  const medleys = [...new Set(titles.filter((title) => /メドレー|medley/i.test(title)))];
+
+  it('never names a piece of a song in the setlists that has a 「、」', () => {
+    const whole = [
+      ...new Set(
+        titles.filter(
+          // Two songs at once: neither a song's name nor a medley.
+          (title) => title.includes(MEDLEY_JOIN) && !/メドレー|マッシュアップ/.test(title),
+        ),
+      ),
+    ];
+    expect(whole).toContain('失礼しますが、RIP♡');
+    const pieces = new Set(whole.flatMap((title) => title.split(MEDLEY_JOIN)));
+    const named = medleys.flatMap((title) => medleyOf(title)?.songs ?? []);
+    expect(named.filter((song) => pieces.has(song))).toEqual([]);
+    // Nor would the next medley with any of them: each is known.
+    for (const title of whole) {
+      expect(medleyOf(`メドレー（A、${title}、B）`)?.songs).toEqual(['A', title, 'B']);
+    }
+  });
+
   it('reads every medley in the setlists that names its songs', () => {
-    const titles = Object.values(LIVE_SETLISTS).flatMap((setlist) =>
-      setlist && setlist.status !== 'none'
-        ? setlist.shows.flatMap(({ songs, encore = [] }) =>
-            [...songs, ...encore].map(({ title }) => title),
-          )
-        : [],
-    );
-    const medleys = [...new Set(titles.filter((title) => /メドレー|medley/i.test(title)))];
     expect(medleys.filter((title) => medleyOf(title) === null).toSorted()).toEqual([
       // No source names their songs.
       'Myth Medley',

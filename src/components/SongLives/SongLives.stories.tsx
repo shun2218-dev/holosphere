@@ -30,6 +30,7 @@ const live = (
   date: startDate.slice(5).replace('-', '.'),
   place: null,
   isMedley: false,
+  isSharedMedley: false,
   singers: by(suisei),
   unknown: null,
   ...over,
@@ -159,6 +160,39 @@ export const SpecialRows: Story = {
   },
 };
 
+/** A medley more than one person sang: they are the medley's singers, not each this song's. */
+export const SharedMedleys: Story = {
+  args: {
+    lives: [
+      live('two', 'hololive 7th fes. Ridin’ on Dreams', '2026-03-06', {
+        isMedley: true,
+        isSharedMedley: true,
+        singers: by(person('towa', '常闇トワ'), person('mori-calliope', '森カリオペ')),
+      }),
+      live('everyone', 'Operation: Heartful Cuties', '2025-12-01', {
+        isMedley: true,
+        isSharedMedley: true,
+        singers: '出演者全員（12人）',
+      }),
+      live('alone', 'さくらみこ 2nd Live', '2024-10-29', { isMedley: true }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fits(canvasElement);
+    const singers = canvas.getByRole('list', { name: 'メドレーを歌った人：' });
+    await expect(within(singers).getAllByRole('link')).toHaveLength(2);
+    await expect(canvas.getByText('メドレーを歌った人：出演者全員（12人）')).toBeVisible();
+    // One singer sang all of it.
+    await expect(canvas.getByTestId('live-alone')).not.toHaveTextContent('歌った人');
+  },
+};
+
+export const SharedMedleysOnAPhone: Story = {
+  ...SharedMedleys,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
 /** English with ten long names, on the narrowest phone. */
 export const LongNamesInEnglish: Story = {
   args: {
@@ -172,6 +206,7 @@ export const LongNamesInEnglish: Story = {
           date: '08.24, 2026.02.27',
           place: 'Kuala Lumpur, Taipei',
           isMedley: true,
+          isSharedMedley: true,
           singers: [
             ...by(
               ...TALENTS.toSorted((a, b) => b.name.length - a.name.length)

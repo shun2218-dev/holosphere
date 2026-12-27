@@ -912,6 +912,14 @@ it('lists every live to come and the five newest past ones (#505)', async () => 
   ]);
 });
 
+it('opens the whole setlist when no song there is theirs (#505)', async () => {
+  data.streams = [
+    { ...SHARED[0], hostId: 'natsuiro-matsuri', participantIds: ['natsuiro-matsuri'] },
+  ];
+  const html = await htmlOf('ja', 'natsuiro-matsuri');
+  expect(html).toContain('href="/ja/lives/world-tour-25"');
+});
+
 it('gives a guest of one stop its city and day (#505)', async () => {
   data.streams = [{ ...SHARED[0], hostId: 'ouro-kronii', participantIds: ['ouro-kronii'] }];
   const html = await htmlOf('ja', 'ouro-kronii');

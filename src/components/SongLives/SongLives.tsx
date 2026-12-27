@@ -10,6 +10,8 @@ export interface SongLiveItem extends LiveRowData {
   /** The cities or stages, when they say more than the date. */
   place: string | null;
   isMedley: boolean;
+  /** More than one person sang the medley, so nobody is said to have sung this song. */
+  isSharedMedley: boolean;
   /** Who sang it, each with the cities when it wasn't all of them. Or how many, in words. */
   singers: readonly { person: LivePerson; cities: string | null }[] | string;
   /** Said after the singers when no source names them all. */
@@ -63,30 +65,42 @@ export function SongLives({ lives, labels }: SongLivesProps) {
 }
 
 function Singers({
-  live: { singers, unknown },
+  live: { slug, isSharedMedley, singers, unknown },
   labels,
 }: { live: SongLiveItem } & Pick<SongLivesProps, 'labels'>) {
   return (
     <>
       {typeof singers === 'string' ? (
-        <p className="mt-0.5 text-muted text-sm">{singers}</p>
+        <p className="mt-0.5 text-muted text-sm">
+          {isSharedMedley ? `${labels.medleySungBy}${singers}` : singers}
+        </p>
       ) : singers.length > 0 ? (
-        // Above the title's link, which covers the row.
-        <ul className="relative z-20 mt-1 flex w-fit flex-wrap gap-x-3.5 gap-y-1">
-          {singers.map(({ person, cities }) => (
-            <li
-              key={person.id ?? person.name}
-              className="flex min-w-0 max-w-full flex-wrap items-center text-muted text-sm"
-            >
-              {person.id === null ? (
-                person.name
-              ) : (
-                <TalentChip talent={person} className="min-w-0" />
-              )}
-              {cities ? <span>{fillTemplate(labels.inPlaces, { places: cities })}</span> : null}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-1 flex flex-wrap gap-x-1 gap-y-1">
+          {isSharedMedley ? (
+            <span id={`${slug}-medley`} className="text-muted text-sm">
+              {labels.medleySungBy}
+            </span>
+          ) : null}
+          <ul
+            aria-labelledby={isSharedMedley ? `${slug}-medley` : undefined}
+            // Above the title's link, which covers the row.
+            className="relative z-20 flex min-w-0 flex-wrap gap-x-3.5 gap-y-1"
+          >
+            {singers.map(({ person, cities }) => (
+              <li
+                key={person.id ?? person.name}
+                className="flex min-w-0 max-w-full flex-wrap items-center text-muted text-sm"
+              >
+                {person.id === null ? (
+                  person.name
+                ) : (
+                  <TalentChip talent={person} className="min-w-0" />
+                )}
+                {cities ? <span>{fillTemplate(labels.inPlaces, { places: cities })}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {unknown ? <p className="mt-0.5 text-muted text-sm">{unknown}</p> : null}
     </>

@@ -85,6 +85,8 @@ export interface LiveShow {
   key?: string;
   /** Null when the event had only one. */
   name: LocalizedText | null;
+  /** The day in Japan it was, when a source says so and its name doesn't (a stage of a fes). */
+  date?: string;
   /** Who was in this show, when it differs from the whole event. */
   performers?: readonly LivePerformer[];
   songs: readonly LiveSong[];
@@ -220,6 +222,16 @@ export interface SetlistView {
   allCount: number;
   /** Every song in these shows is listed, and a source says who sang each. */
   isCertain: boolean;
+}
+
+/** Whether the live's page has a song to show when narrowed to them (#505). */
+export function hasSongsOf(
+  live: Live,
+  record: SetlistRecord | undefined,
+  talentId: string,
+): boolean {
+  if (!canChooseTalent(live, record) || !record || record.status === 'none') return false;
+  return viewSetlist(live, record, { talentId, showKey: null }).songCount > 0;
 }
 
 /** Whether a source says they sang it. A song nobody is named for is nobody's. */

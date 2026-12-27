@@ -355,12 +355,16 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - **`SongLives`**, after the videos: one row per live, newest first by the first day the song
   was sung there. Five rows, then a button that opens the rest in place.
   - Up to 10 singers are named, each a `TalentChip`; someone outside the roster is only a name.
-    More than 10 are 「出演者全員（26人）」 when they are the whole cast of those shows, or
-    「歌った人：15人」. Never name only some of them: that would pick favourites.
+    More than 10 are 「出演者全員（26人）」 when they are the whole cast of those shows,
+    「ゲストを除く出演者全員（17人）」 when the live had guests, or 「歌った人：15人」. Never name only some of them: that would pick favourites.
   - On a tour, whoever sang it in only some of the cities has them in brackets.
   - When no source names the singers it says so, with the show in brackets if only that one's
     are unknown. A solo live's song without names was the artist's.
-  - 「メドレー」 is there when it was only part of a medley at that live.
+  - 「メドレー」 is there when it was only part of a medley at that live. When more than one
+    person sang the medley, 「メドレーを歌った人：」 comes before the names, 「出演者全員（n人）」 or
+    the number: no source says who sang which of its songs. One singer sang all of it, so
+    their name stands alone.
+  - A song with a 「、」 in its name must be in `TITLES_WITH_JOIN`, or a medley splits it.
 - A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
   a title is, so a link one way always has one back.
 

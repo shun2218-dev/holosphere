@@ -51,7 +51,7 @@ import {
   getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
-import { canChooseTalent } from '@/domain/live/live';
+import { hasSongsOf } from '@/domain/live/live';
 import { shortLiveDates } from '@/domain/live/live-date';
 import { livePath, livesPath } from '@/domain/live/live-url';
 import { buildTalentLives, type TalentLive } from '@/domain/live/talent-lives';
@@ -637,7 +637,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const toLiveItem = ({ live, isGuest, days, cities }: TalentLive): TalentLiveItem => ({
     slug: live.slug,
     href: livePath(locale, live.slug, {
-      talentId: canChooseTalent(live, LIVE_SETLISTS[live.slug]) ? talentId : null,
+      talentId: hasSongsOf(live, LIVE_SETLISTS[live.slug], talentId) ? talentId : null,
     }),
     title: live.title,
     date: shortLiveDates(days).join(t.lives.join),

@@ -251,6 +251,8 @@
         "everyone": "All {count} performers",
         "everyoneButGuests": "All {count} performers except guests",
         "many": "{count} singers",
+        "medleySungBy": "Medley sung by: ",
+        "medleyMany": "{count} singers",
         "more": "Show {count} more",
         "note": "Only lives with a confirmed setlist are listed.",
         "join": ", "

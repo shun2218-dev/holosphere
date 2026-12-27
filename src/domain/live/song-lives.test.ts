@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_SETLISTS } from '@/data/live-setlists';
 import { LIVES } from '@/data/lives';
 
-import type { Live, LiveSetlist, LiveShow, LiveSong, LiveStop } from './live';
-import { buildSongLives, showPlace } from './song-lives';
+import type { Live, LiveSetlist, LiveShow, LiveSong, LiveStop, SetlistRecord } from './live';
+import { indexSongLives, showPlace } from './song-lives';
 
 const text = (value: string) => ({ ja: value, en: value });
 function live(slug: string, startDate: string, over: Partial<Live> = {}): Live {
@@ -35,39 +35,39 @@ const show = (name: string | null, ...songs: LiveSong[]): LiveShow => ({
 });
 const full = (...shows: LiveShow[]): LiveSetlist => ({ status: 'full', shows, sources: [] });
 
+/** The lives of "A" in the index. */
+const livesOfA = (lives: readonly Live[], setlists: Record<string, SetlistRecord>) =>
+  indexSongLives(lives, setlists, (title) => title).get('A') ?? [];
+
 /** The lives of "A", which is what every setlist here is about. */
 const livesOf = (one: Live, ...shows: LiveShow[]) =>
-  buildSongLives([one], { [one.slug]: full(...shows) }, (title) => title === 'A');
+  livesOfA([one], { [one.slug]: full(...shows) });
 const people = (count: number) => Array.from({ length: count }, (_, index) => `t${index}`);
 const named = (...ids: string[]) => ({
   kind: 'named',
   people: ids.map((performer) => ({ performer, cities: [] })),
 });
 
-describe('buildSongLives', () => {
+describe('indexSongLives', () => {
   it('has each live once, newest first, and none without the song or a setlist', () => {
     const lives = ['2024-01-01', '2026-01-01', '2025-01-01', '2023-01-01', '2022-01-01'].map(
       (day) => live(`live-${day.slice(0, 4)}`, day),
     );
-    const found = buildSongLives(
-      lives,
-      {
-        'live-2024': full(show(null, { title: 'A' }, { title: 'A' })),
-        'live-2025': {
-          ...full(show(null)),
-          status: 'partial',
-          shows: [show(null, { title: 'A' })],
-        },
-        'live-2026': { ...full(show(null)), shows: [{ ...show(null), encore: [{ title: 'A' }] }] },
-        'live-2023': full(show(null, { title: 'B' })),
-        'live-2022': {
-          status: 'none',
-          checkedOn: '2022-03-01',
-          sources: [{ kind: 'press', url: 'https://example.com/live' }],
-        },
+    const found = livesOfA(lives, {
+      'live-2024': full(show(null, { title: 'A' }, { title: 'A' })),
+      'live-2025': {
+        ...full(show(null)),
+        status: 'partial',
+        shows: [show(null, { title: 'A' })],
       },
-      (title) => title === 'A',
-    );
+      'live-2026': { ...full(show(null)), shows: [{ ...show(null), encore: [{ title: 'A' }] }] },
+      'live-2023': full(show(null, { title: 'B' })),
+      'live-2022': {
+        status: 'none',
+        checkedOn: '2022-03-01',
+        sources: [{ kind: 'press', url: 'https://example.com/live' }],
+      },
+    });
     expect(found.map((one) => one.live.slug)).toEqual(['live-2026', 'live-2025', 'live-2024']);
   });
 
@@ -91,6 +91,31 @@ describe('buildSongLives', () => {
     expect(livesOf(one, show(null, medley))[0].isMedley).toBe(true);
     expect(livesOf(one, show(null, medley, { title: 'A' }))[0].isMedley).toBe(false);
     expect(livesOf(one, show(null, { title: 'メドレー（B、C）' }))).toEqual([]);
+  });
+
+  it('says when more than one person shared the medley', () => {
+    const one = live('one', '2025-01-01');
+    const medley = (performers: LiveSong['performers']) => ({
+      title: 'メドレー（B、A）',
+      performers,
+    });
+    const isShared = (...songs: LiveSong[]) => livesOf(one, show(null, ...songs))[0].isSharedMedley;
+    expect(isShared(medley(['sora', 'azki']))).toBe(true);
+    expect(isShared(medley('all'))).toBe(true);
+    expect(isShared(medley(['sora']))).toBe(false);
+    expect(isShared(medley(undefined))).toBe(false);
+    expect(isShared({ title: 'A', performers: ['sora', 'azki'] })).toBe(false);
+  });
+
+  it('has no live yet that mixes a shared medley with singing the song by itself', () => {
+    // 「メドレーを歌った人：」 would be wrong for whoever sang the song by itself.
+    const index = indexSongLives(LIVES, LIVE_SETLISTS, (title) => title);
+    const mixed = [...index].flatMap(([title, found]) =>
+      found
+        .filter(({ isSharedMedley, isMedley }) => isSharedMedley && !isMedley)
+        .map((one) => `${one.live.slug} ${title}`),
+    );
+    expect(mixed).toEqual([]);
   });
 
   it('puts the city beside whoever sang it only there', () => {
@@ -178,6 +203,23 @@ describe('showPlace', () => {
         place: text(name),
       });
     }
+  });
+
+  it('has the day a stage has of its own', () => {
+    const fes = live('fes', '2020-12-21', { endDate: '2020-12-22' });
+    expect(showPlace(fes, { ...show('STAGE2'), date: '2020-12-22' })).toEqual({
+      days: { startDate: '2020-12-22', endDate: '2020-12-22' },
+      place: text('STAGE2'),
+      city: null,
+    });
+    const outside = LIVES.flatMap((one) => {
+      const setlist = LIVE_SETLISTS[one.slug];
+      if (!setlist || setlist.status === 'none') return [];
+      return setlist.shows.filter(
+        ({ date }) => date !== undefined && (date < one.startDate || date > one.endDate),
+      );
+    });
+    expect(outside).toEqual([]);
   });
 
   it('reads the city, and the day when the stop had more', () => {

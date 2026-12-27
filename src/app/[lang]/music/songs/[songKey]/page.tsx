@@ -19,15 +19,12 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
-import { LIVE_SETLISTS } from '@/data/live-setlists';
-import { LIVES } from '@/data/lives';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import type { LocalizedText } from '@/domain/live/live';
 import { shortLiveDates } from '@/domain/live/live-date';
 import { livePath } from '@/domain/live/live-url';
-import { songKeyOfTitle } from '@/domain/live/setlist-title';
-import { buildSongLives, type SongLive } from '@/domain/live/song-lives';
+import type { SongLive } from '@/domain/live/song-lives';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { collectSongHub, firstPostOf, hubVideos, type SongHub } from '@/domain/song/song-hub';
@@ -58,6 +55,7 @@ import { fillTemplate } from '@/utils/template';
 
 import { livePeople } from '../../../lives/live-people';
 import NotFound from '../../../not-found';
+import { songLivesOf } from './song-lives';
 
 interface PageProps {
   params: Promise<{ lang: string; songKey: string }>;
@@ -341,13 +339,8 @@ async function SongHubContent({
   }));
 
   // ---- Lives (#505) --------------------------------------------------------
-  // The setlists are a list kept by hand, so nothing more is read. A title is this song
-  // exactly when the live's page would link it here.
-  const songLives = buildSongLives(
-    LIVES,
-    LIVE_SETLISTS,
-    (title) => songKeyOfTitle(title, stoplist, canonicalTagForSongKey) === key,
-  );
+  // The setlists are a list kept by hand, so nothing more is read.
+  const songLives = songLivesOf(key, stoplist);
   const personOf = await livePeople(locale);
   const textOf = (places: readonly LocalizedText[]) =>
     places.map((place) => place[locale]).join(sh.lives.join);
@@ -356,6 +349,7 @@ async function SongHubContent({
     days,
     places,
     isMedley,
+    isSharedMedley,
     singers,
     unknownIn,
   }: SongLive): SongLiveItem => ({
@@ -366,6 +360,7 @@ async function SongHubContent({
     startDate: days[0].startDate,
     place: textOf(places) || null,
     isMedley,
+    isSharedMedley,
     singers:
       singers === null
         ? []
@@ -374,7 +369,11 @@ async function SongHubContent({
               person: personOf(performer),
               cities: textOf(cities) || null,
             }))
-          : fillTemplate(sh.lives[singers.kind], { count: singers.count }),
+          : fillTemplate(
+              // 「歌った人：」 is said once: a shared medley has its own words for it.
+              sh.lives[isSharedMedley && singers.kind === 'many' ? 'medleyMany' : singers.kind],
+              { count: singers.count },
+            ),
     unknown:
       singers !== null && unknownIn.length === 0
         ? null

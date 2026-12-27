@@ -38,10 +38,44 @@ export interface MedleyTitle {
 /** Between two songs of a medley, in every language: titles aren't translated. */
 export const MEDLEY_JOIN = '、';
 
+/**
+ * Songs with a 「、」 in their own name. A medley's title joins its songs with one, so without
+ * this list the name would come apart. The test fails for a setlist's title that is missing;
+ * add one by hand when it is only ever sung in a medley.
+ */
+const TITLES_WITH_JOIN = [
+  'アデュー、サロー',
+  'こちら、幸福安心委員会です。',
+  'のんびりと、',
+  'また、おかえり。',
+  '世界は巡り、やがて君のものになる',
+  '嗚呼、素晴らしきニャン生',
+  '天球、彗星は夜を跨いで',
+  '失礼しますが、RIP♡',
+  '好き、泣いちゃいそうだ',
+  '宵の余、良い！',
+  '未だ、青い',
+  '私、アイドル宣言',
+  'LOVE受信、ヒクツ発信',
+];
+
+/** The songs in 「A、B」, each name whole. */
+function splitSongs(names: string): string[] {
+  const pieces = names.split(MEDLEY_JOIN);
+  const songs: string[] = [];
+  while (pieces.length > 0) {
+    const whole = TITLES_WITH_JOIN.map((title) => title.split(MEDLEY_JOIN)).find((title) =>
+      title.every((piece, index) => piece === pieces[index]),
+    );
+    songs.push(pieces.splice(0, whole?.length ?? 1).join(MEDLEY_JOIN));
+  }
+  return songs;
+}
+
 /** The songs a medley's title names. Null for any other title, or when it names none. */
 export function medleyOf(title: string): MedleyTitle | null {
   const match = /^(.*メドレー[^（）]*（)(.+)(）)$/.exec(title);
   if (!match) return null;
   const [, before, songs, after] = match;
-  return { before, songs: songs.split(MEDLEY_JOIN), after };
+  return { before, songs: splitSongs(songs), after };
 }

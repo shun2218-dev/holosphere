@@ -238,7 +238,7 @@ it('lists the lives it was sung at, once each, newest first (#505)', async () =>
   ]);
   expect(lives['once-upon-a-stellar']).toMatch(/^2026 09\.09、11\.12 .* 横浜、福岡 星街すいせい$/);
   expect(lives['spectra-of-nova']).toMatch(/ 埼玉、大阪、福岡 星街すいせい ツミキ （大阪）$/);
-  expect(html).toContain('セットリストを確認できたライブだけを載せています。');
+  expect(html).toContain('セットリストを確認できたライブだけを掲載しています。');
   // Between the videos and the branches.
   expect(html.indexOf('data-testid="song-videos"')).toBeLessThan(
     html.indexOf('data-testid="song-lives"'),
@@ -249,6 +249,12 @@ it('counts a song named in a medley, and says so (#505)', async () => {
   catalog.more = [songNamed('Newton')];
   const lives = livesOf(await htmlFor('en', 'newton'));
   expect(Object.values(lives).filter((row) => row.includes(' Medley '))).not.toEqual([]);
+});
+
+it('says who sang a shared medley, not that each of them sang the song (#505)', async () => {
+  catalog.more = [songNamed('失礼しますが、RIP♡')];
+  const lives = livesOf(await htmlFor('ja', encodeURIComponent('失礼しますが、rip♡')));
+  expect(lives['6th-fes']).toMatch(/メドレー .*メドレーを歌った人： 鷹嶺ルイ 森カリオペ$/);
 });
 
 it.each([
