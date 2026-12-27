@@ -473,7 +473,7 @@ function FromRow({
           {/* Stays with the last word where the label wraps on a phone. */}
           <span className="whitespace-nowrap">
             {'\u2060'}
-            <Icon name="arrow-right" className="ml-1 inline" />
+            <Icon name="arrow-right" className="ml-1" />
           </span>
         </span>
       </Link>

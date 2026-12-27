@@ -660,6 +660,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         group: generation,
         count: countPeople(unitMembers.length),
       }),
+      group: generation,
       href: talentsHref(locale, { group: talent.generation }),
     },
   };

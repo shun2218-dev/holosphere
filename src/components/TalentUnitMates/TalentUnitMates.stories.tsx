@@ -38,7 +38,11 @@ const meta = {
   args: {
     heading: 'JP アソビ★まわり隊！のほかの3人',
     mates: MATES,
-    all: { label: 'JP アソビ★まわり隊！の4人を一覧で', href: '/ja/talents?group=asobimawaritai' },
+    all: {
+      label: 'JP アソビ★まわり隊！の4人を一覧で',
+      group: 'JP アソビ★まわり隊！',
+      href: '/ja/talents?group=asobimawaritai',
+    },
     layout: 'grid',
     headingId: 'unit-mates',
   },
@@ -58,6 +62,20 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** The unit's name in the link is on one line, and the arrow is on the line of the last word. */
+async function expectWholeName(canvasElement: HTMLElement, group: string) {
+  const link = within(canvasElement).getByTestId('talent-unit-all-list');
+  const linesOf = (node: Node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  };
+  await expect(linesOf(within(link).getByText(group))).toBe(1);
+  const label = link.getBoundingClientRect();
+  const arrow = within(link).getByTestId('icon-arrow-right').getBoundingClientRect();
+  await expect(label.bottom - arrow.bottom).toBeLessThan(20);
+}
 
 /** On a phone, after the views: three pictures in a row, and the way to all four. */
 export const Grid: Story = {
@@ -94,6 +112,23 @@ export const List: Story = {
       await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
     await expect(canvas.getByText('2026年9月24日デビュー')).toBeVisible();
+    await expectWholeName(canvasElement, 'JP アソビ★まわり隊！');
+  },
+};
+
+/** In English the name comes last: if the line is full, the whole name moves down. */
+export const ListEnglish: Story = {
+  args: {
+    layout: 'list',
+    heading: 'The other 3 in JP ASOBI★MAWARI-TAI!',
+    all: {
+      label: 'All 4 in JP ASOBI★MAWARI-TAI!',
+      group: 'JP ASOBI★MAWARI-TAI!',
+      href: '/en/talents?group=asobimawaritai',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expectWholeName(canvasElement, 'JP ASOBI★MAWARI-TAI!');
   },
 };
 
@@ -122,7 +157,11 @@ export const OneWithoutPictureLongName: Story = {
         debutShort: 'Debuted Jun 22',
       },
     ],
-    all: { label: 'All 4 in EN Justice', href: '/en/talents?group=en_justice' },
+    all: {
+      label: 'All 4 in EN Justice',
+      group: 'EN Justice',
+      href: '/en/talents?group=en_justice',
+    },
   },
   play: async ({ canvasElement }) => {
     const section = within(canvasElement).getByTestId('talent-unit-mates-list');

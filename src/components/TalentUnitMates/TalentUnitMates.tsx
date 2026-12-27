@@ -24,7 +24,12 @@ export interface TalentUnitMatesProps {
   /** The others in their unit or generation, in roster order. Hidden when empty. */
   mates: readonly UnitMate[];
   /** The whole unit on `/talents`: 「JP アソビ★まわり隊！の4人を一覧で」. */
-  all: { label: string; href: string };
+  all: {
+    label: string;
+    /** The unit's name as it is in `label`: 「JP アソビ★まわり隊！」. Kept on one line. */
+    group: string;
+    href: string;
+  };
   /**
    * `list`: a row per person with a round avatar, for the PC summary column.
    * `grid`: three pictures in a row, for a phone.
@@ -44,6 +49,7 @@ const FOCUS =
 export function TalentUnitMates({ heading, mates, all, layout, headingId }: TalentUnitMatesProps) {
   if (mates.length === 0) return null;
   const isList = layout === 'list';
+  const [beforeGroup = '', ...afterGroup] = all.label.split(all.group);
   return (
     <section aria-labelledby={headingId} data-testid={`talent-unit-mates-${layout}`}>
       <h2
@@ -104,13 +110,17 @@ export function TalentUnitMates({ heading, mates, all, layout, headingId }: Tale
           FOCUS,
         )}
       >
-        {/* The label can fill the 240px column: it breaks between words, and the arrow
-            stays with its last word. */}
-        <span className="text-balance break-keep [overflow-wrap:anywhere]">
-          {all.label}
+        {/* The label can fill the 240px column. A line can break at the 「★」 in a unit's
+            name, so the name is a box of its own: it moves to the next line whole, and
+            breaks only when it is wider than the column. A box doesn't get the link's
+            underline, so it draws the same one. The arrow stays with the last word. */}
+        <span className="break-keep [overflow-wrap:anywhere]">
+          {beforeGroup}
+          <span className="inline-block underline decoration-white/40">{all.group}</span>
+          {afterGroup.join(all.group)}
           <span className="whitespace-nowrap">
             {'\u2060'}
-            <Icon name="arrow-right" className="ml-1 inline" />
+            <Icon name="arrow-right" className="ml-1" />
           </span>
         </span>
       </Link>
