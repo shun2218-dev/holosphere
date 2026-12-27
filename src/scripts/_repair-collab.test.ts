@@ -85,4 +85,16 @@ describe('planCollabRepairs', () => {
     ];
     expect(planCollabRepairs(rows, lookup)).toEqual([]);
   });
+
+  it('keeps both owners of a shared channel on their cover (#532)', () => {
+    const rows: CollabRow[] = [
+      {
+        id: 'v6',
+        title: '怪物 covered by the fluffy one, Mococo Abyssgard',
+        hostId: 'fuwawa-abyssgard',
+        participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+      },
+    ];
+    expect(planCollabRepairs(rows, () => ['Mococo Abyssgard'])).toEqual([]);
+  });
 });

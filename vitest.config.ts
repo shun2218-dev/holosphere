@@ -35,6 +35,9 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'jsdom',
+          // The Storybook project's plugin defines Next's build flags for this project too.
+          // With this one on, `next/og` loads modules that only exist in a Next build.
+          env: { __NEXT_CACHE_COMPONENTS: '' },
           globals: true,
           setupFiles: ['./vitest.setup.ts'],
           include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],

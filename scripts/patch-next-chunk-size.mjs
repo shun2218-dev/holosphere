@@ -16,10 +16,12 @@
  *               `progressiveChunkSize` from the postponed state.
  * Next's HTML prerender (next/dist/server/app-render/app-render.js, the
  * `prerenderToReadableStream`/`resume` calls) passes no `progressiveChunkSize` and has no
- * option for it — 16.2.7 and 16.5.1 alike. The prerender saves `nextSegmentId` in the
+ * option for it — 16.2.7 and 16.5.3 alike. The prerender saves `nextSegmentId` in the
  * postponed state *before* outlined boundaries take their ids, so the resume hands out the
  * same `S:n` ids again: the page's content shows up twice in the DOM, and without
  * JavaScript an outlined boundary (e.g. the nav on /ja/tags) stays `hidden`.
+ * 16.5.3 no longer hands out the same ids, but without this patch the nav on most pages
+ * is still outlined, so it stays `hidden` without JavaScript.
  *
  * Fix: make the default 1 MiB, so prerendered shells never cross the threshold. A
  * shell over 1 MiB would still hit the bug; no page is near that today (the largest

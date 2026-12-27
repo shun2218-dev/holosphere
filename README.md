@@ -23,7 +23,7 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 | --- | --- | --- | --- |
 | ドメイン | `src/domain/` | フレームワークに依存しない、純粋な集計と幾何計算（React も DOM も使わない） | Vitest（`unit`、jsdom） |
 | データ（フィクスチャ） | `src/data/` | 基準となるサンプルデータ。DB のシード、テスト、Storybook に使う | — |
-| 永続化 | `src/db/` | Drizzle のスキーマと、Postgres の行をドメインモデルに変換するキャッシュ付き（`use cache`）の読み込み。Server Action による更新 | Vitest（DB はモック） |
+| 永続化 | `src/db/` | Drizzle のスキーマと、Postgres の行をドメインモデルに変換するキャッシュ付き（`use cache`）の読み込み | Vitest（DB はモック） |
 | コンポーネント | `src/components/` | ドメインの出力を描く、薄くアクセシブルな SVG/DOM | Vitest RTL + Storybook の play テスト |
 | ページ | `src/app/` | サーバーで組み立てるダッシュボード（Postgres から読む非同期 RSC） | Playwright E2E |
 
@@ -87,6 +87,15 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 - `/talents/[talentId]/music` — そのタレントの曲です。件数、歌のあゆみ、タブ
   （歌 / 踊ってみた / Shorts / 歌枠）に分けた一覧があります。再生数で並べるときは、
   そのタレント自身の曲どうしだけで比べます（no-shaming の決まり）。
+
+**ライブ**
+
+- `/lives` — ソロライブ、fes.、グループの公演、ツアーの一覧です。「これから」を先頭に、
+  年ごとに並べます。種類（`?kind=`）と出演者（`?talent=`）で絞り込めます。
+  `?view=calendar` は、1年分のカレンダーです。
+- `/lives/[slug]` — 1つのライブです。日程、会場、ゲスト、出演者、セットリスト、確認に
+  使ったページがあります。データは `src/data/lives.ts` と `src/data/live-setlists.ts` に
+  手で書き、データベースには入れません（曲のページへのリンクだけ、曲のカタログを読みます）。
 
 **ブランチとタグ**
 
@@ -171,7 +180,8 @@ npm run db:seed        # Seed the DB from the fixture
 ランタイムの中にある React Fizz の既定の `progressiveChunkSize` を 1 MiB に上げます。
 これがないと、12,800 バイトを超えるプリレンダーのシェルで、PPR の再開時に `S:n` の ID が
 重なります。その結果、内容が2回出たり、JavaScript なしでは隠れたままになったりします
-（#459）。パターンがファイルごとにちょうど1回見つからないと、インストールが失敗します
+（#459）。Next 16.5.3 では ID は重なりませんが、ナビが隠れたままになるので、まだ必要です。
+パターンがファイルごとにちょうど1回見つからないと、インストールが失敗します
 （Next を上げたあとなど）。そのときは、新しい Next でこの不具合がまだあるかを確かめてから、
 スクリプトを直してください。
 
@@ -375,6 +385,25 @@ GitHub のワークフローは無効のままです。キャッチアップと�
 取り込みをオンにしても、すべての抜けが埋まるわけではありません。理由はそのガイドに
 あります。
 
+### セットリストの確認（週1回、GitHub Actions）
+
+[`setlist-check.yml`](.github/workflows/setlist-check.yml) は、毎週月曜 10:23（日本時間）に、
+終わった公演のうち `src/data/live-setlists.ts` に記録がないものを見ます（#533）。人に確認を
+頼む Issue を作るだけで、サイトのデータは変えません。DB、YouTube API、シークレットは使いません。
+
+- 公式のイベントページに公演のレポートが載ったら、Issue を作ります。
+- 公式のイベントページがない公演は、最終日から7日で Issue を作ります。
+- 35日たってもレポートがなければ、最後の確認を頼む Issue を作ります。
+- Issue は1つの公演に1つだけで、閉じても作り直しません。1回の実行で作るのは5件までです。
+- 対象は、最終日が 2026-11-23 以降の公演です。それより前の公演は #506 で見ます。
+- サイトを読めないときや、ページが途中で切れているか別の形のときは、実行が失敗して通知が
+  届きます。記録がないまま閉じた Issue があると、実行の画面に警告が出ます。
+
+手動の実行（**Actions → Setlist check → Run workflow**）は、初めは作る予定の Issue を
+表示するだけです。手元では `npx tsx src/scripts/check-setlists.ts` で同じ確認ができます（手元から Issue は作れません）。
+GitHub は、リポジトリに約60日動きがないとスケジュールを止めます。そのときは Actions の
+画面で有効に戻してください。
+
 ## 本番の差分取り込み
 
 この節は GitHub Actions での設定を説明します。スケジュールがオンのときは、新しく
@@ -472,6 +501,25 @@ JSON や形が違う）で終わるたびに、poll は `ingestion_failures`（�
 npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId> \
   --tags game,Minecraft            # ENV_FILE=.env.production to target prod
 ```
+
+### 2人で1つのチャンネル（フワワとモココ）
+
+[`src/data/shared-channel.ts`](src/data/shared-channel.ts) が、動画ごとに誰のものかを
+決めます。順番は、手で管理する一覧（`SHARED_CHANNEL_VIDEOS`）、題名のはっきりした印
+（`【FUWAWA SOLO】`、`- MOCOCO ver.` など）、どちらもなければ2人です。新しい動画には
+取り込みのときに効きます。一覧を変えたら、保存済みの動画を下のスクリプトで直します。
+
+```bash
+# --env .env.production for prod
+npx tsx src/scripts/repair-shared-channel.ts                          # writes only a plan file
+npx tsx src/scripts/repair-shared-channel.ts --apply <plan file>      # makes exactly those changes
+npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>    # shows the undo; --write does it
+```
+
+実行するたびに、変更の前と後の値を別々の JSON ファイルに残します。本番では、最初の
+実行で出たファイルをオーナーに見てもらい、承認されたファイルを `--apply` に渡します。
+データがそのあと変わっていて同じ変更にならないときは、何も書かずに止まります。
+`--revert` は、直したときのままの動画だけを元に戻します。タレントごとの再生数などは、次の夜の集計で変わります。
 
 ### 監視
 

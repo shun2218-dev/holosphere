@@ -40,7 +40,7 @@ import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
-
+import NotFound from '../../not-found';
 import { livePeople } from '../live-people';
 import { songLinks } from './song-links';
 
@@ -65,7 +65,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const t = (await getDictionary(locale)).lives.detail;
   const live = LIVES_BY_SLUG.get(slug);
-  if (!live) return { title: t.notFound };
+  // From here, not the page: see `missing/page.tsx`.
+  if (!live) notFound();
   return pageMetadata({
     locale,
     path: `/lives/${live.slug}`,
@@ -91,7 +92,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function LivePage({ params, searchParams }: PageProps) {
   const { lang, slug } = await params;
   const live = LIVES_BY_SLUG.get(slug);
-  if (!live) notFound();
+  if (!live) return <NotFound />;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const [dict, personOf] = await Promise.all([getDictionary(locale), livePeople(locale)]);
   const t = dict.lives.detail;
@@ -175,7 +176,8 @@ interface CastAndSetlistProps {
 
 async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetlistProps) {
   const t = dict.lives.detail;
-  const setlist = LIVE_SETLISTS[live.slug];
+  const record = LIVE_SETLISTS[live.slug];
+  const setlist = record?.status === 'none' ? undefined : record;
   const [sp, personOf, hrefOfSong] = await Promise.all([
     searchParams,
     livePeople(locale),
@@ -261,6 +263,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
         // `searchParams` was read above, so this runs for each request, not at build time.
         phase={livePhase(live, japanToday(new Date()))}
         setlist={shown}
+        wasChecked={record?.status === 'none'}
         chosen={
           chosen && talentId !== null
             ? {
@@ -302,8 +305,11 @@ function Sources({
   locale: Locale;
   labels: Dictionary['lives']['detail']['sources'];
 }) {
+  const setlist = LIVE_SETLISTS[live.slug];
+  // Pages where nobody found a setlist are kept in the data, but nothing here came from them.
+  const found = setlist && setlist.status !== 'none' ? setlist.sources : [];
   const sources = new Map<string, LiveSource>(
-    [...live.sources, ...(LIVE_SETLISTS[live.slug]?.sources ?? [])].map((one) => [one.url, one]),
+    [...live.sources, ...found].map((one) => [one.url, one]),
   );
   const reviewed = longLiveDate({ startDate: live.reviewedOn, endDate: live.reviewedOn }, locale);
   return (

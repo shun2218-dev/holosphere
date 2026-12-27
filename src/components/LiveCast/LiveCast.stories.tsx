@@ -88,6 +88,6 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: '出演者 28人' })).toBeVisible();
-    await expect(canvas.getByText('出演者の名前は未確認です。')).toBeVisible();
+    await expect(canvas.getByText('出演者の名前は確認できていません。')).toBeVisible();
   },
 };

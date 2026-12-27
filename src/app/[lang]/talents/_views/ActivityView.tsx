@@ -30,7 +30,7 @@ import { talentPath } from '@/domain/talent/talent-url';
 import { withObjectRefs } from '@/domain/view/board-rows';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizeTalentNames } from '@/i18n/talent-name';
+import { localizeTalentNames, sharedChannelNote } from '@/i18n/talent-name';
 import { fillTemplate } from '@/utils/template';
 
 const PICTURES = Object.fromEntries(
@@ -140,6 +140,15 @@ export async function ActivityView({ locale }: { locale: Locale }) {
       })
     : t.intro;
 
+  const airtimeEntries = airtimeLeaderboardFromTotals(talents, airtime.entries);
+  // Only when both are in the list: otherwise there is nothing to explain.
+  const airtimeIds = new Set(airtimeEntries.map((entry) => entry.talentId));
+  const channelNote = sharedChannelNote(
+    t.airtime.sharedChannel,
+    roster.filter((talent) => airtimeIds.has(talent.id)),
+    locale,
+  );
+
   return (
     <div className="w-full max-w-[1080px] text-ink" data-testid="activity-view">
       <GradientBackdrop />
@@ -185,7 +194,8 @@ export async function ActivityView({ locale }: { locale: Locale }) {
       />
       <AirtimeLeaderboard
         className={SECTION}
-        entries={airtimeLeaderboardFromTotals(talents, airtime.entries)}
+        entries={airtimeEntries}
+        channelNote={channelNote}
         sortNames={new Map(roster.map((talent) => [talent.id, talent.name]))}
         labels={t.airtime}
         locale={locale}

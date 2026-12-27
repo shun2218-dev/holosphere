@@ -4,9 +4,24 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import { LIVES } from '@/data/lives';
+import type { MissingSetlist } from '@/domain/live/live';
 
+import ja from '@/i18n/dictionaries/ja.json';
+
+import NotFound from '../../not-found';
 import LivePage, { generateMetadata, generateStaticParams } from './page';
 
+// No live is recorded as checked yet, so the tests record one.
+const CHECKED = vi.hoisted(() => 'everyday-of-light');
+vi.mock('@/data/live-setlists', async (original) => {
+  const { LIVE_SETLISTS } = await original<typeof import('@/data/live-setlists')>();
+  const checked: MissingSetlist = {
+    status: 'none',
+    checkedOn: '2026-12-20',
+    sources: [{ kind: 'press', url: 'https://checked.example/live' }],
+  };
+  return { LIVE_SETLISTS: { ...LIVE_SETLISTS, [CHECKED]: checked } };
+});
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 const getTalents = vi.hoisted(() => vi.fn());
@@ -47,10 +62,16 @@ async function htmlFor(...args: Parameters<typeof pageFor>) {
 }
 
 it('is not found before anything streams, for a slug it does not have', async () => {
-  await expect(pageFor('no-such-live')).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
-  for (const { slug } of generateStaticParams()) await expect(pageFor(slug)).resolves.toBeTruthy();
+  // A real 404 takes both: see `missing/page.tsx`.
+  expect(await pageFor('no-such-live')).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'ja', slug: 'no-such-live' }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+  for (const { slug } of generateStaticParams())
+    await expect(pageFor(slug)).resolves.not.toEqual(<NotFound />);
 });
 
 it.each(['ja', 'en'])('renders every live in %s', async (lang) => {
@@ -67,11 +88,23 @@ it('says the setlist comes after a live that is not over', async () => {
     vi.setSystemTime(new Date(now));
     return htmlFor('8th-fes');
   };
-  expect(await at('2027-03-11T14:59:00Z')).toContain('開催前です。公演のあとに載せます。');
+  expect(await at('2027-03-11T14:59:00Z')).toContain(
+    'このライブは開催前です。公演終了後に掲載します。',
+  );
   const during = await at('2027-03-11T15:00:00Z');
-  expect(during).toContain('公演のあとに載せます。');
+  expect(during).toContain('公演終了後に掲載します。');
   expect(during).not.toContain('開催前です。');
-  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは未確認です。');
+  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストはまだ確認できていません。');
+  // Time alone never makes it "couldn't confirm".
+  expect(await at('2029-03-14T15:00:00Z')).toContain('セットリストはまだ確認できていません。');
+});
+
+it('says the setlist could not be confirmed only when someone looked', async () => {
+  const html = await htmlFor(CHECKED);
+  expect(html).toContain(ja.lives.detail.setlist.unknown);
+  expect(html).not.toContain(ja.lives.detail.setlist.unchecked);
+  // Nothing on the page came from where nobody found anything.
+  expect(html).not.toContain('checked.example');
 });
 
 it('shows where a live went, when it had more than one city', async () => {

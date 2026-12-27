@@ -14,6 +14,7 @@
  * read, while the day it started on (a run across midnight) has only part of its readings.
  */
 
+import { channelHostOf } from '@/data/shared-channel';
 import { METRICS_SWEEPS_KEY } from '@/db/schema';
 
 /** `analytics_snapshots.key` of the run log (defined beside the table). No page reads it. */
@@ -106,7 +107,8 @@ export interface SweepVideo {
  * The talents a complete run did not measure. A talent is measured when every batch holding
  * one of their videos was answered and saved (`settled`; a video missing from the answer is
  * settled — it is private or removed, not unread), and at least one of their videos came back
- * (`read`). Sorted, for a stable payload.
+ * (`read`). Both owners of a shared channel are measured as one, under its first owner
+ * (#532). Sorted, for a stable payload.
  */
 export function unmeasuredHostsOf(
   videos: readonly SweepVideo[],
@@ -116,10 +118,11 @@ export function unmeasuredHostsOf(
   const failed = new Set<string>();
   const anyRead = new Set<string>();
   for (const video of videos) {
-    if (!settled.has(video.id)) failed.add(video.hostId);
-    if (read.has(video.id)) anyRead.add(video.hostId);
+    const host = channelHostOf(video.hostId);
+    if (!settled.has(video.id)) failed.add(host);
+    if (read.has(video.id)) anyRead.add(host);
   }
-  const hosts = new Set(videos.map((v) => v.hostId));
+  const hosts = new Set(videos.map((v) => channelHostOf(v.hostId)));
   return [...hosts].filter((h) => failed.has(h) || !anyRead.has(h)).sort();
 }
 
@@ -164,9 +167,10 @@ export function buildSweepDays(runs: readonly SweepRun[], legacyDays: Iterable<s
     siteDays,
     loggedFrom,
     daysFor(talentId) {
+      const host = channelHostOf(talentId);
       const days = new Set(legacy);
       for (const run of complete) {
-        if (!run.unmeasuredHosts.includes(talentId)) days.add(dayOf(run.finishedAt));
+        if (!run.unmeasuredHosts.includes(host)) days.add(dayOf(run.finishedAt));
       }
       return [...days].sort();
     },

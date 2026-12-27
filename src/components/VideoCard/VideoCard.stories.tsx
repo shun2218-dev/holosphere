@@ -238,3 +238,45 @@ export const TalentLink: Story = {
     );
   },
 };
+
+const SHARED: VideoCardData = {
+  ...COVER,
+  id: 'Yr1EI_jYBB8',
+  title: '【MV】怪物／KAIBUTSU  (Cover)【FUWAMOCO】',
+  talentName: 'フワワ・アビスガード',
+  talentId: 'fuwawa-abyssgard',
+  talentColor: '#67B2FF',
+  coOwner: { id: 'mococo-abyssgard', name: 'モココ・アビスガード' },
+  songKey: '怪物',
+  coverCount: 12,
+};
+
+/** A video of both talents who share a channel (#532): two names, each to their own page. */
+export const SharedChannel: Story = {
+  args: { video: SHARED, locale: 'ja', labels: ja.music.card },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'フワワ・アビスガード' })).toHaveAttribute(
+      'href',
+      '/ja/talents/fuwawa-abyssgard/music',
+    );
+    await expect(canvas.getByRole('link', { name: 'モココ・アビスガード' })).toHaveAttribute(
+      'href',
+      '/ja/talents/mococo-abyssgard/music',
+    );
+    const card = canvas.getByTestId('video-card-Yr1EI_jYBB8');
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  },
+};
+
+/** The same on a phone, in English. */
+export const SharedChannelPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    video: {
+      ...SHARED,
+      talentName: 'Fuwawa Abyssgard',
+      coOwner: { id: 'mococo-abyssgard', name: 'Mococo Abyssgard' },
+    },
+  },
+};

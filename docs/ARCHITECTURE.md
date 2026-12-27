@@ -35,7 +35,15 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
-| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead, and incremental ingest has run there every 2 hours since 2026-12-04; catch-up and normalize tags are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
+| **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five of these workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead, and incremental ingest has run there every 2 hours since 2026-12-04; catch-up and normalize tags are off there too. AWS takes over one job at a time, once the operator turns it on (§6). `setlist-check.yml` (weekly, #533) stays on GitHub: it reads the official site's event pages and opens Issues, and never touches the database or YouTube. Vercel Cron is **not** used (Hobby plan = once/day max). |
+
+**One channel for two talents (#532).** Fuwawa and Mococo share one YouTube channel.
+`src/data/shared-channel.ts` decides whose each video is (hand-kept list, then strict title
+marks, then both). A video of both is hosted by Fuwawa with both as participants; a solo
+video is hosted by its talent without the other one. Ingestion and
+`repair-shared-channel.ts` use the same rule, and there is no extra column.
+Per-talent reads and jobs ask `isOwnVideo` / `videoOwnerIds` (in SQL, `src/db/own-streams.ts`),
+not `host_id` alone. Totals over videos never do, so each video counts once there.
 
 Key configuration facts:
 
@@ -52,11 +60,15 @@ Key configuration facts:
   `next start` returns 404, so local and CI tests can't catch it.
   Don't rely on `notFound()` in the root `[lang]/layout.tsx`: it returns a 500,
   because Next renders `[lang]/not-found.tsx` inside the same layout.
+- `next.config.ts` also sets the response headers, from `src/security/response-headers.ts`
+  (#562): no sniffing, no framing, a short referrer for other sites, unused browser features
+  off, and a CSP for framing, the base address, plugins and forms. `/storybook` may be framed
+  by the site itself, because Storybook shows stories in a frame. The two rules never match
+  the same address. Vercel adds HSTS.
 - Cache tags live in `src/db/tags.ts`: `TALENTS_TAG`, `STREAMS_TAG`, `ANALYTICS_TAG`,
   `MUSIC_TAG` and `talentTag(id)`. The ingestion endpoints revalidate only `STREAMS_TAG`,
-  `POST /api/revalidate-analytics` only `ANALYTICS_TAG`, and the roster update in
-  `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
-  `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
+  and `POST /api/revalidate-analytics` only `ANALYTICS_TAG`. Nothing revalidates
+  `TALENTS_TAG`, `MUSIC_TAG` or `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
   "データベースのタレントを更新する" in the [README](../README.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
@@ -108,6 +120,9 @@ Decisions the page keeps:
 - **An unknown id is a real 404.** The page checks the id against the cached roster
   before its `<Suspense>` boundary. A `notFound()` under `<Suspense>`, or under a
   `loading.tsx`, comes after the response has started, so its status stays 200 (#284).
+  For an unknown id, `generateMetadata` calls `notFound()` and the page returns the
+  not-found view. Both set a 404, but a `notFound()` from the page makes Next prerender
+  an empty document that only JavaScript fills in (seen in 16.5.3; `missing/page.tsx`).
   The music sub-view, the pair page, the branch page and the song hub do the same.
 - **Request-bound data under `<Suspense>`.** The data-bearing work lives under a
   Suspense boundary, because it waits for the request (`connection()`, for "today"):
@@ -153,7 +168,7 @@ must deserialize the large blob and re-run the derivations.
 ### 3.2 Root cause B — serverless `use cache` does not persist across requests
 
 This is the crux of *fast-locally / slow-in-production*. Per the Next.js 16 docs
-(`node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache.md`,
+(`node_modules/next/dist/docs/app/api-reference/directives/use-cache.md`,
 "Runtime caching considerations"):
 
 | Environment | Runtime `use cache` behavior |
@@ -260,7 +275,7 @@ already call `revalidateTag`.
 
 If, after Levers 1–2, the dashboard's *dataset-level* reads (home + `/analytics`, which
 genuinely need the full dataset) are still re-reading Neon too often on serverless, adopt
-`use cache: remote` (see `node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache-remote.md`)
+`use cache: remote` (see `node_modules/next/dist/docs/app/api-reference/directives/use-cache-remote.md`)
 with a dedicated cache handler (e.g. Vercel KV / Redis) so entries persist across
 function instances. Trade-offs to weigh in the implementation issue: a network round-trip
 per cache check + platform storage fees. **This is a secondary lever** — the per-talent

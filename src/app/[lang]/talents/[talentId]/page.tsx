@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { type ReactNode, Suspense } from 'react';
+import { cache, type ReactNode, Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
@@ -29,6 +29,7 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { findPenlight } from '@/data/penlight-colors';
+import { channelIdOf, isSharedChannelOwner } from '@/data/shared-channel';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import type { TalentMilestone } from '@/db/mappers';
 import {
@@ -79,7 +80,7 @@ import { isShorts } from '@/domain/video/music';
 import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizedTalentName } from '@/i18n/talent-name';
+import { localizedTalentName, sharedChannelNote } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildTalentJsonLd } from '@/seo/json-ld';
@@ -87,6 +88,7 @@ import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+import NotFound from '../../not-found';
 import { SAMPLE_TALENT_ID } from '../sample-params';
 
 /** The same pictures as on `/talents`, by talent id. */
@@ -136,20 +138,29 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
+/** Whether the page exists. One answer per request, so the metadata and the page agree. */
+const isOnRoster = cache(
+  async (talentId: string): Promise<boolean> =>
+    (await getTalents()).some((entry) => entry.id === talentId),
+);
+
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
-  const { m: requestedKind } = await searchParams;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
+  // From here, not the page: see `missing/page.tsx`. The same check as the page's: the
+  // two reads are cached apart, and only one of them may know a talent just added.
+  if (!(await isOnRoster(talentId))) notFound();
   // Reuse the same scoped, per-talent cache entry the page render uses, so
   // metadata adds no extra whole-table read (and resolves the localized name).
   const data = await getTalentPageData(talentId, locale);
-  if (!data) return { title: dict.meta.talentNotFound };
+  if (!data) notFound();
   const { talent } = data.profile;
 
   // Pick the milestone to feature in the share card: the one `?m=<kind>` names (set
   // by a shared link), else the first (most-viewed comes first). The
   // milestones read is cached + talent-tagged, so this adds no extra DB cost.
+  const { m: requestedKind } = await searchParams;
   const milestones = await getTalentMilestones(talentId);
   const featured =
     (requestedKind && milestones.find((m) => m.kind === requestedKind)) || milestones[0] || null;
@@ -272,8 +283,7 @@ async function ViewsContent({
  */
 export default async function TalentAnalyticsPage({ params }: PageParams) {
   const { talentId } = await params;
-  const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentId)) notFound();
+  if (!(await isOnRoster(talentId))) return <NotFound />;
   return (
     <Suspense
       fallback={
@@ -412,6 +422,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const generation = affiliationLabel(talent.generation, locale);
   const affiliation = affiliationParts(talent.generation, locale);
 
+  const channelId = channelIdOf(talent);
+  const channelNote = isSharedChannelOwner(talentId)
+    ? sharedChannelNote(f.sharedChannel, roster, locale)
+    : null;
+
   const hero = {
     name: talent.name,
     // Who they are (#445): the branch and the unit stay links (the unit's to the rest
@@ -464,11 +479,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 entry.kind === 'shorts' ? { tab: 'shorts' } : {},
               ),
             },
-    channel: talent.youtubeChannelId
+    channel: channelId
       ? {
           label: f.channel,
           shortLabel: f.channelShort,
-          href: `https://www.youtube.com/channel/${encodeURIComponent(talent.youtubeChannelId)}`,
+          href: `https://www.youtube.com/channel/${encodeURIComponent(channelId)}`,
           newTab: f.newTab,
         }
       : null,
@@ -666,7 +681,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
         <TalentHero
           {...hero}
-          stats={<TalentStatRow stats={phoneStats} label={t.statsAria} note={statsNote} />}
+          stats={
+            <TalentStatRow
+              stats={phoneStats}
+              label={t.statsAria}
+              note={statsNote}
+              channelNote={channelNote}
+            />
+          }
         />
 
         <TalentToc items={toc} label={f.toc.aria} />
@@ -683,6 +705,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               stats={stats}
               statsLabel={t.statsAria}
               statsNote={statsNote}
+              channelNote={channelNote}
               collaborators={profile.collaborators.slice(0, 5).map((c) => ({
                 id: c.talentId,
                 name: c.name,
