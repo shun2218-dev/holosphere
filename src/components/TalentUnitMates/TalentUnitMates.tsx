@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { Icon } from '@/components/ui/Icon';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { cn } from '@/utils/cn';
 
@@ -99,12 +100,19 @@ export function TalentUnitMates({ heading, mates, all, layout, headingId }: Tale
         href={all.href}
         data-testid={`talent-unit-all-${layout}`}
         className={cn(
-          'mt-3 inline-flex min-h-11 items-center gap-1 text-sm underline decoration-white/40 underline-offset-4 hover:text-accent',
+          'mt-3 inline-flex min-h-11 items-center text-sm underline decoration-white/40 underline-offset-4 hover:text-accent',
           FOCUS,
         )}
       >
-        {all.label}
-        <span aria-hidden="true">›</span>
+        {/* The label can fill the 240px column: it breaks between words, and the arrow
+            stays with its last word. */}
+        <span className="text-balance break-keep [overflow-wrap:anywhere]">
+          {all.label}
+          <span className="whitespace-nowrap">
+            {'\u2060'}
+            <Icon name="arrow-right" className="ml-1 inline" />
+          </span>
+        </span>
       </Link>
     </section>
   );

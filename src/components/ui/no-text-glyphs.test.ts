@@ -24,12 +24,17 @@ import { describe, expect, it } from 'vitest';
  *   - Glyphs inside *comments*. `a → b` is this codebase's idiom for "maps to"
  *     and appears in well over a hundred doc blocks.
  *   - Typography that is not a symbol: the `·` separator, the `—` used as a
- *     no-value placeholder, and the `×` in "3× its usual pace". Those are text,
+ *     no-value placeholder, and the `×` in "3× its usual pace" (a
+ *     dictionary string). Those are text,
  *     and an SVG in their place would be wrong.
  */
 
-/** Symbols that must be icons: arrows, the selected-state check, trend carets. */
-const GLYPHS = /[→←↑↓⟶⟵➡⬅✓✔☑▲▼△▽↗↘]/;
+/** Symbols that must be icons: arrows, the selected-state check, carets, the ×, the menu. */
+const GLYPHS = /[→←↑↓⟶⟵➡⬅✓✔☑▲▼△▽↗↘▶◀›‹»«×✕✖☰]/;
+/** The dictionaries may also say 「‹ は前の日」 and "3× its usual pace". */
+const DICTIONARY_GLYPHS = /[→←↑↓⟶⟵➡⬅✓✔☑▲▼△▽↗↘▶◀»«✕✖☰]/;
+/** 「‹」 and 「›」 there mean the day before and after, and its caption quotes them as text. */
+const TEXT_GLYPH_FILES = ['src/components/ActivityHeatmap/ActivityHeatmap.tsx'];
 const UI_ROOTS = ['src/components', 'src/app'];
 
 /** Every `.tsx` under `dir`, excluding tests and stories (fixtures may use anything). */
@@ -56,17 +61,19 @@ function stripComments(source: string): string {
 }
 
 /** Collect `path:line  text` for every line of `source` holding a bare glyph. */
-function glyphLines(file: string, source: string): string[] {
+function glyphLines(file: string, source: string, glyphs = GLYPHS): string[] {
   return source
     .split('\n')
-    .map((line, i) => (GLYPHS.test(line) ? `${file}:${i + 1}  ${line.trim()}` : null))
+    .map((line, i) => (glyphs.test(line) ? `${file}:${i + 1}  ${line.trim()}` : null))
     .filter((hit): hit is string => hit !== null);
 }
 
 describe('no text glyphs in rendered UI', () => {
   it('uses an <Icon /> instead of a text glyph', () => {
     const offenders = UI_ROOTS.flatMap((root) =>
-      tsxFiles(root).flatMap((file) => glyphLines(file, stripComments(readFileSync(file, 'utf8')))),
+      tsxFiles(root)
+        .filter((file) => !TEXT_GLYPH_FILES.includes(file))
+        .flatMap((file) => glyphLines(file, stripComments(readFileSync(file, 'utf8')))),
     );
     expect(offenders).toEqual([]);
   });
@@ -74,7 +81,7 @@ describe('no text glyphs in rendered UI', () => {
   it('keeps glyphs out of the locale dictionaries', () => {
     const offenders = ['en', 'ja'].flatMap((locale) => {
       const file = `src/i18n/dictionaries/${locale}.json`;
-      return glyphLines(file, readFileSync(file, 'utf8'));
+      return glyphLines(file, readFileSync(file, 'utf8'), DICTIONARY_GLYPHS);
     });
     expect(offenders).toEqual([]);
   });

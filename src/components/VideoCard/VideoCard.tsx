@@ -4,6 +4,7 @@ import {
   AnniversaryBadges,
   type AnniversaryLabels,
 } from '@/components/AnniversaryBadges/AnniversaryBadges';
+import { Icon } from '@/components/ui/Icon';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
@@ -102,25 +103,6 @@ export function formatMusicDate(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
-/** An SVG rather than an emoji, so it takes the text colour everywhere. */
-function ViewsGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-3.5 w-3.5 shrink-0"
-      fill="currentColor"
-      data-testid="stat-icon-views"
-    >
-      <path
-        d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
-        fillRule="evenodd"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
 /**
  * A view count. `value: null` renders "—" + a sr-only note —
  * never 0. Exported for the song page (issue #156) so the
@@ -141,7 +123,7 @@ export function MusicStat({
 }) {
   return (
     <span className="inline-flex items-center gap-1 tabular-nums" data-testid={testId}>
-      <ViewsGlyph />
+      <Icon name="eye" size="xs" />
       <VisuallyHidden as="span">{label}</VisuallyHidden>
       {value == null ? (
         <>

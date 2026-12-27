@@ -90,7 +90,7 @@ const headingSize = (name: string): string =>
  * A Server Component with no client code of its own. One place, one meaning (#430,
  * design HPL, L-B): a partner's アバター and name on the map put them in the middle
  * (`?talent=`, with `?from=` the one before); a row's name in the list opens their
- * page; every count (「361回 ›」, on the map from `sm` and in the list) opens the two's
+ * page; every count (「361回」, on the map from `sm` and in the list) opens the two's
  * page (`/talents/[centre]/with/[partner]`).
  */
 export function CollabEgo({ centre, map, from, labels, locale, className }: CollabEgoProps) {
@@ -296,7 +296,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                     >
                       <span className="inline-flex items-center gap-0.5 whitespace-nowrap bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
                         {count(p.sessions)}
-                        <span aria-hidden="true">›</span>
+                        <Icon name="caret-right" />
                       </span>
                     </Link>
                   </span>
@@ -469,7 +469,12 @@ function FromRow({
           </span>
         </span>
         <span className="text-[13px] underline underline-offset-4 group-hover:text-accent">
-          {labels.fromPair} ›
+          {labels.fromPair}
+          {/* Stays with the last word where the label wraps on a phone. */}
+          <span className="whitespace-nowrap">
+            {'\u2060'}
+            <Icon name="arrow-right" className="ml-1 inline" />
+          </span>
         </span>
       </Link>
       <Link
@@ -553,9 +558,7 @@ function PartnerRows({
           >
             {number.format(p.sessions)}
             <span className="text-xs lg:text-[13px]">{unit}</span>
-            <span aria-hidden="true" className="ml-1 text-muted text-sm">
-              ›
-            </span>
+            <Icon name="caret-right" className="ml-1 text-muted text-xs" />
           </Link>
         </li>
       ))}
