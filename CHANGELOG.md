@@ -11,6 +11,37 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-12-27
+
+### Added
+
+- **Setlists for almost every past live** (#506). Of 72 past lives, 61 now have the whole setlist
+  and 7 the songs we could confirm. The performers and venues of hololive 2nd fes. and Bloom, are
+  filled in, and the guests missing from 25 lives, with the songs they sang.
+- **Jumps inside a page scroll smoothly** (#548). With "reduce motion" on, they stay instant.
+
+### Changed
+
+- **Milestones** (#538, #542, #546): 100K, 500K and 1M views, then every 1M up to 10M, every 10M
+  up to 100M, and every 50M after that, defined in one place (`view-milestones.ts`). "Almost
+  there" on Activity starts at 1M. View counts are rounded down, so nothing looks reached early,
+  and Japanese counts from 1億 show two decimals.
+- **Square controls** (#520, #522, #525): the sort label is an icon, chosen filters use the accent
+  colour and a check mark, and every clear or remove button is the same, larger ×.
+- **The avatar you press on the collab map** gets a dark veil and a ring while the next page
+  loads (#524).
+- **Every icon comes from `Icon`** (#526), and Storybook groups its list by use.
+- **Wording** (#531): the Japanese texts say one thing one way, and tests keep the rules. The
+  descriptions for search engines use the same words as the pages.
+- Vercel deploys only `main` automatically (#590).
+
+### Fixed
+
+- List text no longer shows through the bar that sticks to the top of a talent page (#530).
+- A link to a section of a talent page lands on it on the first visit too (#584).
+- Short links have their text in the middle of the focus box (#521).
+- Setlists don't link IRyS's "TwiLight" or Towa's "Twilight": the two share one song page.
+
 ## [1.31.0] - 2026-12-27
 
 ### Added
