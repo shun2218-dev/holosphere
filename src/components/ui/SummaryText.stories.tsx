@@ -88,8 +88,30 @@ const inSentence: NonNullable<Story['decorators']> = [
 export const Song: Story = {
   decorators: inSentence,
   play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('br')).toBeNull();
     await expect(within(canvasElement).getByTestId('summary')).toHaveTextContent(
       'ビビデバには、ホロライブの33人による動画が52本あり、そのうち31本が踊ってみたです。最初に投稿したのは星街すいせい（2024年3月22日）で、その動画がいちばん見られています（1.9億回）。',
+    );
+  },
+};
+
+/** Two sentences on two lines, as on a talent's page (#540). The song's stay on one. */
+export const TwoLines: Story = {
+  decorators: inSentence,
+  args: {
+    summary: [
+      { text: 'さくらみこ', nowrap: true },
+      { text: 'は、0期生のタレントです。' },
+      { text: '', lineBreak: true },
+      { text: '2026年', nowrap: true },
+      { text: 'の動画は、ゲームがいちばん多いです。' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const summary = within(canvasElement).getByTestId('summary');
+    await expect(summary.querySelectorAll('br')).toHaveLength(1);
+    await expect(summary.innerText).toBe(
+      'さくらみこは、0期生のタレントです。\n2026年の動画は、ゲームがいちばん多いです。',
     );
   },
 };

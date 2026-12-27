@@ -89,6 +89,24 @@ describe('buildTalentSummary', () => {
     );
   });
 
+  it('starts the second sentence on a new line, and only then (#540)', () => {
+    const breaks = (more: Partial<TalentSummaryInput>, locale: 'ja' | 'en' = 'ja') =>
+      buildTalentSummary(talent(more), (locale === 'ja' ? ja : en).summary.talent, locale).flatMap(
+        (part, index, parts) =>
+          part.lineBreak
+            ? [[summaryText(parts.slice(0, index)).slice(-1), part.text, parts[index + 1]?.text]]
+            : [],
+      );
+    expect(breaks({})).toEqual([['。', '', '2026年']]);
+    expect(breaks({ direction: null })).toHaveLength(1);
+    expect(breaks({ partner: null })).toHaveLength(1);
+    expect(breaks({ ended: true })).toHaveLength(1);
+    // English keeps the space, so copied text doesn't run together.
+    expect(breaks({ debut: 'June 22, 2024' }, 'en')).toEqual([['.', ' ', expect.any(String)]]);
+    // One sentence: no break and no empty line.
+    expect(breaks({ direction: null, partner: null })).toEqual([]);
+  });
+
   it('keeps the branch and unit as links', () => {
     const parts = buildTalentSummary(talent(), ja.summary.talent, 'ja');
     expect(parts.filter((part) => part.href).map((part) => part.testId)).toEqual([
