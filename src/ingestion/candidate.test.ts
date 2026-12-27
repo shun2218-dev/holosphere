@@ -93,8 +93,17 @@ describe('buildStreamCandidate', () => {
       });
     });
 
-    it('adds no talent that the database does not have', () => {
-      expect(build('good morning', [FUWAWA], new Set([FUWAWA])).participantIds).toEqual([FUWAWA]);
+    it.each([
+      [FUWAWA, MOCOCO],
+      [MOCOCO, FUWAWA],
+    ])('saves nothing while the database has %s without %s', (known, missing) => {
+      expect(() => build('good morning', [FUWAWA], new Set([known]))).toThrow(missing);
+    });
+
+    it('needs neither for the videos of other channels', () => {
+      expect(
+        buildStreamCandidate(video, 'pekora', { participantIds: [], tags: [] }, rosterIds).hostId,
+      ).toBe('pekora');
     });
   });
 });

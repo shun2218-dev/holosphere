@@ -5,7 +5,7 @@
  * the result is still validated/normalised by `streamIngestSchema` before it is
  * persisted.
  */
-import { SHARED_CHANNEL, sharedVideoCredits } from '@/data/shared-channel';
+import { assertSharedOwnersKnown, sharedVideoCredits } from '@/data/shared-channel';
 import type { Stream, StreamKind } from '@/domain/types';
 
 import { stripPhantomParticipants, type TalentNameLookup } from './_decollab';
@@ -30,7 +30,8 @@ const unique = <T>(items: T[]): T[] => Array.from(new Set(items));
  * this step.
  *
  * On the channel two talents share, who the video belongs to comes last and isn't left
- * to Gemini: `@/data/shared-channel` sets the host and which of the two take part.
+ * to Gemini: `@/data/shared-channel` sets the host and which of the two take part. It
+ * throws when the roster lacks one of them, so nothing wrong is saved.
  */
 export function buildStreamCandidate(
   video: VideoDetails,
@@ -45,10 +46,13 @@ export function buildStreamCandidate(
     ? stripPhantomParticipants(video.title, hostId, rosterFiltered, talentNames, rosterNames)
     : rosterFiltered;
   const kind: StreamKind = performerIds.length > 1 ? 'collab' : 'solo';
-  // Both owners must exist in the database, or the save would fail on a foreign key.
-  const shared = SHARED_CHANNEL.owners.every((id) => rosterIds.has(id))
-    ? sharedVideoCredits({ id: video.id, title: video.title, hostId, participantIds: performerIds })
-    : null;
+  assertSharedOwnersKnown(hostId, rosterIds);
+  const shared = sharedVideoCredits({
+    id: video.id,
+    title: video.title,
+    hostId,
+    participantIds: performerIds,
+  });
   const tags = unique(
     meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64),
   ).slice(0, 64);

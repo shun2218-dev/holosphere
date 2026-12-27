@@ -41,6 +41,19 @@ export function isSharedChannelOwner(talentId: string): talentId is SharedChanne
   return (SHARED_CHANNEL.owners as readonly string[]).includes(talentId);
 }
 
+/**
+ * Stop before saving when the host shares the channel but `talentIds` (the database's
+ * roster) lacks one of the two. Their videos would be saved under the wrong talent, and
+ * a saved video is never fetched again. After the roster is fixed, they can be.
+ */
+export function assertSharedOwnersKnown(hostId: string, talentIds: ReadonlySet<string>): void {
+  if (!isSharedChannelOwner(hostId)) return;
+  const missing = SHARED_CHANNEL.owners.filter((id) => !talentIds.has(id));
+  if (missing.length > 0) {
+    throw new Error(`The talents table lacks ${missing.join(', ')}, who share a channel (#532).`);
+  }
+}
+
 /** Who a video of the shared channel belongs to: the list, then the title, then both. */
 export function sharedVideoOwners(video: {
   id: string;

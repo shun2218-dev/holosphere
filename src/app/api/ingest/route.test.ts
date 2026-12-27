@@ -153,4 +153,21 @@ describe('POST /api/ingest — the channel two talents share (#532)', () => {
       }),
     );
   });
+
+  it('drops the added owner’s id from the tags too', async () => {
+    await POST(
+      makeRequest(
+        {
+          ...validStream,
+          title: 'good morning ruffians!',
+          hostId: 'fuwawa-abyssgard',
+          kind: 'solo',
+          participantIds: ['fuwawa-abyssgard'],
+          tags: ['chatting', 'mococo-abyssgard', 'fuwawa-abyssgard'],
+        },
+        authHeader,
+      ),
+    );
+    expect(h.ingestStream).toHaveBeenCalledWith(expect.objectContaining({ tags: ['chatting'] }));
+  });
 });
