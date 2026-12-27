@@ -67,11 +67,13 @@ it('says the setlist comes after a live that is not over', async () => {
     vi.setSystemTime(new Date(now));
     return htmlFor('8th-fes');
   };
-  expect(await at('2027-03-11T14:59:00Z')).toContain('開催前です。公演のあとに載せます。');
+  expect(await at('2027-03-11T14:59:00Z')).toContain(
+    'このライブは開催前です。公演終了後に掲載します。',
+  );
   const during = await at('2027-03-11T15:00:00Z');
-  expect(during).toContain('公演のあとに載せます。');
+  expect(during).toContain('公演終了後に掲載します。');
   expect(during).not.toContain('開催前です。');
-  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは未確認です。');
+  expect(await at('2027-03-14T15:00:00Z')).toContain('セットリストは確認できませんでした。');
 });
 
 it('shows where a live went, when it had more than one city', async () => {

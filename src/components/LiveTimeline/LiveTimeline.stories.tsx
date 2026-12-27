@@ -190,7 +190,7 @@ export const NamesUnconfirmed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('28人が出演')).toBeVisible();
-    await expect(canvas.getByText('会場は未確認')).toBeVisible();
+    await expect(canvas.getByText('会場は確認できていません')).toBeVisible();
     await expect(canvas.queryAllByTestId('talent-avatar')).toHaveLength(0);
   },
 };

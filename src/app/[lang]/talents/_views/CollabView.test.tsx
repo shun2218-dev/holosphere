@@ -68,7 +68,7 @@ it('with nobody chosen, shows the empty middle, the suggestions and the picker (
   const html = await htmlOf({ locale: 'ja' });
   expect(html).toContain('data-testid="collab-entry"');
   expect(html).toContain('data-testid="collab-entry-centre"');
-  expect(html).toContain('この30日でコラボが多い人');
+  expect(html).toContain('この30日でコラボが多いタレント');
   expect(html).toContain('data-testid="collab-picker"');
   expect(html).not.toContain('data-testid="collab-ego"');
   // No whole-roster graph any more.
