@@ -14,7 +14,7 @@ const DOCS = readdirSync('docs', { recursive: true, encoding: 'utf8' })
 function textOf(markdown: string): string {
   return markdown
     .replace(/^([ >]*)(`{3,}|~{3,}).*\n(?:.*\n)*?\1\2[`~]* *$/gm, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+    .replace(/<!--[\s\S]*?-->/g, ' ');
 }
 
 /** Relative targets of `[a](b "title")`, `[a](<b>)`, `[a]: b` and `<a href="b">`. */
