@@ -31,8 +31,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **Song and milestone share images are kept by the CDN** for a day (#561, #564), and only
   briefly or not at all when a font was missing. A picture that can't be drawn is a 500, not a
   broken 200.
-- `refresh-analytics.ts` deletes a talent's milestones that no longer apply. It deletes nothing
-  on a day when view counts couldn't be read.
+- `refresh-analytics.ts` deletes Fuwawa's or Mococo's milestones that no longer apply, because
+  a video can move from one to the other. It deletes nobody else's, and nothing on a day when
+  view counts couldn't be read.
 
 ### Fixed
 
