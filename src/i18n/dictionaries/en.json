@@ -808,6 +808,7 @@
         "partial": "Only the songs we know of, in the order the official report mentions them.",
         "showsAria": "Shows",
         "allShows": "ALL",
+        "unchecked": "We haven’t confirmed the setlist yet.",
         "selectedHint": "Selected",
         "sangOne": " sang [1] song",
         "sangOther": " sang [{count}] songs",

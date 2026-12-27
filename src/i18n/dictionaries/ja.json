@@ -808,6 +808,7 @@
         "partial": "確認できている曲だけを掲載しています。公式レポートに出てきた順です。",
         "showsAria": "公演",
         "allShows": "ALL",
+        "unchecked": "セットリストはまだ確認できていません。",
         "selectedHint": "選択中",
         "sangOne": "が歌った曲 [1]曲",
         "sangOther": "が歌った曲 [{count}]曲",

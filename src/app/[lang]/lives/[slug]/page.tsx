@@ -175,7 +175,8 @@ interface CastAndSetlistProps {
 
 async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetlistProps) {
   const t = dict.lives.detail;
-  const setlist = LIVE_SETLISTS[live.slug];
+  const record = LIVE_SETLISTS[live.slug];
+  const setlist = record?.status === 'none' ? undefined : record;
   const [sp, personOf, hrefOfSong] = await Promise.all([
     searchParams,
     livePeople(locale),
@@ -261,6 +262,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
         // `searchParams` was read above, so this runs for each request, not at build time.
         phase={livePhase(live, japanToday(new Date()))}
         setlist={shown}
+        wasChecked={record?.status === 'none'}
         chosen={
           chosen && talentId !== null
             ? {
@@ -302,8 +304,11 @@ function Sources({
   locale: Locale;
   labels: Dictionary['lives']['detail']['sources'];
 }) {
+  const setlist = LIVE_SETLISTS[live.slug];
+  // Pages where nobody found a setlist are kept in the data, but nothing here came from them.
+  const found = setlist && setlist.status !== 'none' ? setlist.sources : [];
   const sources = new Map<string, LiveSource>(
-    [...live.sources, ...(LIVE_SETLISTS[live.slug]?.sources ?? [])].map((one) => [one.url, one]),
+    [...live.sources, ...found].map((one) => [one.url, one]),
   );
   const reviewed = longLiveDate({ startDate: live.reviewedOn, endDate: live.reviewedOn }, locale);
   return (
