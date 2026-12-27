@@ -184,9 +184,13 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.locator('#moments-heading')).toBeVisible();
     await tocHydrated(page);
     await recordScroll(page);
+    const start = await page.evaluate(() => window.scrollY);
     await toc.getByRole('link', { name: 'Big moments' }).click();
     await scrollEnds(page);
-    expect((await recorded(page)).length).toBeGreaterThan(3);
+    // Seen on the way: a busy computer draws few steps, but a jump at once has none.
+    const end = await page.evaluate(() => window.scrollY);
+    const way = (await recorded(page)).map((y) => (y - start) / (end - start));
+    expect(way.filter((part) => part > 0.02 && part < 0.95).length).toBeGreaterThan(0);
     await expect(page.locator('section#moments')).toBeFocused();
 
     // Somewhere else on the page, then another page, and back.
@@ -210,6 +214,39 @@ test.describe('Talent Detail — the frame (#385)', () => {
     // No places in between: at the top, or already there.
     expect((await recorded(page)).filter((y) => y !== 0 && y !== place)).toEqual([]);
   });
+
+  for (const reload of [false, true]) {
+    test(`a link to a section works on a page opened for the first time, from a scrolled page${reload ? ', after a reload' : ''} (#584)`, async ({
+      page,
+    }) => {
+      // Next has the talent page's skeleton after this, which is where it went wrong.
+      const prefetched = () =>
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/en/talents/pekora' &&
+            !!response.request().headers()['next-router-segment-prefetch']?.endsWith('/__PAGE__'),
+        );
+      let skeleton = prefetched();
+      await page.goto('/en/talents/pekora/music');
+      await (await skeleton).finished();
+      if (reload) {
+        skeleton = prefetched();
+        await page.reload();
+        await (await skeleton).finished();
+      }
+      const recent = page.locator('a[href="/en/talents/pekora#recent"]:visible');
+      await expect(recent).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 150));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      // From the page itself: Playwright's own click could scroll first.
+      await recent.evaluate((link: HTMLElement) => link.click());
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Usada Pekora', exact: true }),
+      ).toBeVisible();
+      await expect(page.locator('section#recent')).toBeInViewport();
+      await scrollEnds(page);
+    });
+  }
 
   test('a link to a section works on a page Next kept hidden, and back still keeps the place (#548)', async ({
     page,
