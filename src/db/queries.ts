@@ -394,9 +394,8 @@ export async function getTalentPageData(
  * One talent's milestone records, for the 盛り上がった動画 list (#387) and the share card.
  *
  * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
- * per kind), tagged with the precise `talentTag(id)` so the nightly analytics job's
- * UPSERTs invalidate exactly this entry — and the coarse `TALENTS_TAG` so existing
- * roster invalidation still busts it. Ordered by `kind` (`most_viewed_stream`
+ * per kind). `ANALYTICS_TAG` lets the nightly job's `revalidateTag` refresh it; the
+ * precise `talentTag(id)` is additive for future fine-grained invalidation. Ordered by `kind` (`most_viewed_stream`
  * before `nth_game_stream`) for a stable card order; returns `[]` when the talent
  * has no milestone yet (the component renders an encouraging empty state, never a
  * deficit).
@@ -428,8 +427,8 @@ export async function getTalentMilestones(talentId: string): Promise<TalentMiles
  * 90-day window to under two sweeps. The nightly rollup reads history under a per-video cap (a
  * job-side concern) and stores the finished series, so the request path is one small row.
  *
- * Tagged with the precise `talentTag(id)` + coarse `ANALYTICS_TAG`/`STREAMS_TAG`, so both the
- * nightly cache-bust and ingestion/admin invalidation refresh it. Returns the empty series —
+ * The coarse `ANALYTICS_TAG`/`STREAMS_TAG` let both the nightly cache-bust and ingestion's
+ * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future. Returns the empty series —
  * `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
  * that has not populated history, or a fresh database), so the component renders its
  * encouraging empty state.
@@ -634,9 +633,8 @@ export async function getPredictions(): Promise<PredictionsView> {
  * `talent_devotion` row the nightly job UPSERTs.
  *
  * A tiny, per-talent scoped read of the precomputed rollup — never a per-request derivation
- * over `video_stats` (ARCHITECTURE §3). Tagged with the precise `talentTag(id)` so the nightly
- * UPSERT invalidates exactly this entry, and the coarse `STREAMS_TAG` so ingestion/admin
- * invalidation still busts it (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
+ * over `video_stats` (ARCHITECTURE §3). The coarse `STREAMS_TAG` lets ingestion's
+ * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
  * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
  * like-rate record (`topVideo`) feeds the 盛り上がった動画 list (#387); this read is a
  * pure table lookup. Returns the empty view
