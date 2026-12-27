@@ -43,6 +43,13 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['hoshimachi-suisei'],
         tags: ['original', 'Stellar Stellar'],
       },
+      {
+        id: 'video2',
+        title: 'TwiLight',
+        hostId: 'irys',
+        participantIds: ['irys'],
+        tags: ['original', 'TwiLight'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -132,6 +139,16 @@ it('leaves only the songs someone sang, and links a song that has a page', async
   expect(html).toContain('（うち全員の曲 2曲）');
   expect(html).toContain('href="/ja/music/songs/stellar-stellar"');
   expect(html).not.toContain('data-testid="live-show-2"');
+});
+
+it('links neither of the two songs that share one page', async () => {
+  const [irys, towa] = await Promise.all([
+    htmlFor('hope-beyond-the-stars'),
+    htmlFor('break-your-xxx'),
+  ]);
+  expect(irys).toContain('TwiLight');
+  expect(towa).toContain('Twilight');
+  expect(irys + towa).not.toContain('/music/songs/twilight');
 });
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {

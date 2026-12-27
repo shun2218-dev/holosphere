@@ -7,7 +7,7 @@
     "orbitDescription": "ホロライブのタレントが、誰とよく一緒に配信しているか。タレント1人を真ん中にした図と、支部を越えたコラボ、年ごとのコラボの割合。",
     "analyticsTitle": "アクティビティ",
     "analyticsDescription": "ホロライブ全体でいま何が起きているか：今週のお祝い、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
-    "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく遊ぶゲーム、よく一緒に配信する相手。",
+    "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく配信するゲームとトピック、よく一緒に配信する相手。",
     "musicTitle": "楽曲",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
@@ -25,7 +25,7 @@
     "talentsTitle": "タレント",
     "talentsDescription": "ホロライブの全タレントの一覧。名前で検索したり、支部で絞り込んだりして、それぞれの配信のデータや楽曲のページへ移れます。",
     "talentPairTitle": "{first}と{second}",
-    "talentPairDescription": "{first}と{second}が一緒に出た配信の一覧。新しい順に、どちらの配信かで絞り込めます。",
+    "talentPairDescription": "{first}と{second}の2人が出た企画の一覧。新しい順に、どちらの配信かで絞り込めます。",
     "tagDescription": "ホロライブで「{tag}」タグが付いた配信と、その配信をしたタレント。"
   },
   "nav": {
@@ -813,7 +813,7 @@
         "unknown": "セットリストは確認できませんでした。",
         "before": "このライブは開催前です。公演終了後に掲載します。",
         "on": "公演終了後に掲載します。",
-        "partial": "確認できている曲だけを掲載しています。公式レポートに出てきた順です。",
+        "partial": "確認できている曲だけを、出典に出てきた順に掲載しています。",
         "showsAria": "公演",
         "allShows": "ALL",
         "unchecked": "セットリストはまだ確認できていません。",
