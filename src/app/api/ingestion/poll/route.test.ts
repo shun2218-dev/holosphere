@@ -3,6 +3,7 @@ import path from 'node:path';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SHARED_CHANNEL } from '@/data/shared-channel';
 import type { VideoDetails } from '@/ingestion/youtube';
 
 vi.mock('server-only', () => ({}));
@@ -17,7 +18,7 @@ const h = vi.hoisted(() => {
   /** Per-test fixture rows + a log of the failure-marker writes the route makes. */
   const state = {
     hostRows: [] as Array<{ id: string }>,
-    rosterRows: [] as Array<{ id: string; name: string }>,
+    rosterRows: [] as Array<{ id: string; name: string; channelId?: string }>,
     existingRows: [] as Array<{ id: string }>,
     failureRows: [] as Array<{ videoId: string; attempts: number }>,
     /** The values of each saved marker write, in the order of `markerWrite` below. */
@@ -113,9 +114,9 @@ const READS: Operation[] = [
   },
   {
     name: 'roster read',
-    sql: () => 'select "id", "name" from "talents"',
+    sql: () => 'select "id", "name", "youtube_channel_id" from "talents"',
     params: () => [],
-    run: () => h.state.rosterRows.map((row) => [row.id, row.name]),
+    run: () => h.state.rosterRows.map((row) => [row.id, row.name, row.channelId ?? null]),
   },
   {
     name: 'saved-stream read',
@@ -202,6 +203,7 @@ const makeVideo = (id: string): VideoDetails => ({
   id,
   title: `Stream ${id}`,
   description: 'desc',
+  channelId: CHANNEL,
   channelTitle: 'Shiranui Flare Ch.',
   startedAt: '2026-06-10T11:00:00Z',
   durationMin: 95,
@@ -227,7 +229,7 @@ beforeEach(() => {
   process.env.GEMINI_API_KEY = 'gm-key';
 
   h.state.hostRows = [{ id: 'flare' }];
-  h.state.rosterRows = [{ id: 'flare', name: 'Shiranui Flare' }];
+  h.state.rosterRows = [{ id: 'flare', name: 'Shiranui Flare', channelId: CHANNEL }];
   h.state.existingRows = [];
   h.state.failureRows = [];
   h.state.failureUpserts = [];
@@ -281,6 +283,97 @@ describe('POST /api/ingestion/poll — database reads', () => {
 
     expect(h.extract.mock.calls[0]?.[1]).toBe('flare');
     expect(h.extract.mock.calls[0]?.[2]).toEqual(new Map([['flare', 'Shiranui Flare']]));
+  });
+});
+
+// A channel's feed can list a collab that another channel uploaded.
+describe('POST /api/ingestion/poll — videos from other channels (#583)', () => {
+  const NOEL_CHANNEL = 'UCdyqAaZDKHXg4Ahi7VENThQ';
+  const [FUWAWA, MOCOCO] = SHARED_CHANNEL.owners;
+  const from = (id: string, channelId: string, title = `Stream ${id}`): VideoDetails => ({
+    ...makeVideo(id),
+    channelId,
+    title,
+  });
+  const pollFeed = async (videos: VideoDetails[]) => {
+    h.fetchRss.mockResolvedValue(videos.map(({ id }) => id));
+    h.fetchDetails.mockResolvedValue({ videos, failedCount: 0 });
+    const res = await POST(makeRequest({ channelId: CHANNEL }));
+    expect(res.status).toBe(200);
+    return res.json();
+  };
+  const saved = () => h.ingestStream.mock.calls.map(([stream]) => stream);
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.state.rosterRows.push(
+      { id: 'noel', name: 'Shirogane Noel', channelId: NOEL_CHANNEL },
+      { id: FUWAWA, name: 'Fuwawa Abyssgard', channelId: SHARED_CHANNEL.channelId },
+      { id: MOCOCO, name: 'Mococo Abyssgard' },
+    );
+    h.extract.mockResolvedValue({ participantIds: ['flare'], tags: [] });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saves a collab as the uploader’s, and tells Gemini so', async () => {
+    const summary = await pollFeed([from('collab', NOEL_CHANNEL), makeVideo('own')]);
+
+    expect(summary).toMatchObject({ hostId: 'flare', ingested: 2, skippedOtherChannel: 0 });
+    expect(saved()).toMatchObject([
+      { id: 'collab', hostId: 'noel', participantIds: ['noel', 'flare'], kind: 'collab' },
+      { id: 'own', hostId: 'flare', participantIds: ['flare'], kind: 'solo' },
+    ]);
+    expect(h.extract.mock.calls.map((call) => call[1])).toEqual(['noel', 'flare']);
+  });
+
+  it('skips and counts a video from a channel outside the roster, without Gemini', async () => {
+    const summary = await pollFeed([from('outside', 'UC-outside'), makeVideo('own')]);
+
+    // None of the counts that fail the ingest job go up.
+    expect(summary).toMatchObject({
+      candidates: 2,
+      processed: 2,
+      ingested: 1,
+      ingestedIds: ['own'],
+      skippedOtherChannel: 1,
+      skippedNotFinished: 0,
+      deferred: 0,
+      youtubeFailed: 0,
+      geminiFailed: 0,
+      invalid: 0,
+      dbFailed: 0,
+    });
+    expect(h.extract).toHaveBeenCalledTimes(1);
+    expect(h.state.failureUpserts).toEqual([]);
+  });
+
+  it('lets the shared-channel rule decide who is on a video of the two', async () => {
+    await pollFeed([
+      from('both', SHARED_CHANNEL.channelId),
+      from('solo', SHARED_CHANNEL.channelId, 'Song - MOCOCO ver.'),
+    ]);
+
+    expect(saved()).toMatchObject([
+      { id: 'both', hostId: FUWAWA, participantIds: [FUWAWA, MOCOCO, 'flare'] },
+      { id: 'solo', hostId: MOCOCO, participantIds: [MOCOCO, 'flare'] },
+    ]);
+  });
+
+  it('skips a video of the two while the roster lacks one, instead of crashing', async () => {
+    h.state.rosterRows.pop();
+    const summary = await pollFeed([from('both', SHARED_CHANNEL.channelId), makeVideo('own')]);
+
+    expect(summary).toMatchObject({ ingestedIds: ['own'], skippedOtherChannel: 1 });
+  });
+
+  it("saves the uploader's channel in the failure marker", async () => {
+    h.extract.mockRejectedValue(new HttpError(422, 'blocked'));
+    await pollFeed([from('collab', NOEL_CHANNEL)]);
+
+    expect(h.state.failureUpserts.map((params) => params[1])).toEqual([NOEL_CHANNEL]);
   });
 });
 

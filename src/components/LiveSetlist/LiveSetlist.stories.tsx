@@ -62,8 +62,8 @@ const meta = {
       isCertain: false,
       tabs: [
         { label: 'ALL', href: '/ja/lives/fes', active: true },
-        { label: 'STAGE1', href: '/ja/lives/fes?show=1', active: false },
-        { label: 'STAGE2', href: '/ja/lives/fes?show=2', active: false },
+        { label: 'STAGE1', href: '/ja/lives/fes?show=stage1', active: false },
+        { label: 'STAGE2', href: '/ja/lives/fes?show=stage2', active: false },
       ],
     },
     wasChecked: false,

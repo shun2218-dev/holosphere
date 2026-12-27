@@ -82,8 +82,10 @@ GET https://www.googleapis.com/youtube/v3/videos
 ```
 
 - **Ingestion** (existing, `src/ingestion/youtube.ts` `fetchVideoDetails`): `snippet`
-  (title, description, channelTitle, publishedAt), `contentDetails` (ISO-8601 duration),
+  (title, description, channelId, channelTitle, publishedAt), `contentDetails` (ISO-8601 duration),
   `liveStreamingDetails` (`actualStartTime`).
+- **`snippet.channelId` decides the host** (#583), never the feed or list a video was found
+  in: a feed can list a collab that another channel uploaded.
 - **Metrics refresh** (new, see [ARCHITECTURE §6](./ARCHITECTURE.md)): `part=statistics`
   → `viewCount`, `likeCount`, `commentCount`, `favoriteCount`. UPSERT into `video_stats`.
 - **Counts may be missing.** `likeCount`/`commentCount` can be hidden by the uploader and

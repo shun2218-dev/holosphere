@@ -59,6 +59,10 @@
 #   a usable answer, but that count also includes failure markers that couldn't be
 #   saved. MAX_GEMINI_FAILED is a separate limit.
 #
+# `skippedOtherChannel` is only reported: videos in a feed that a channel outside the
+# roster uploaded, which the site doesn't save (#583). It never fails the run, and site
+# versions from before #583 don't send it.
+#
 # Required: APP_URL (https origin) and INGEST_API_KEY.
 # Optional limits: the run fails when a count reaches its limit.
 #   MAX_YOUTUBE_FAILED=1  MAX_GEMINI_FAILED=10  MAX_QUOTA_EXHAUSTED=1
@@ -167,7 +171,7 @@ while IFS= read -r channel_id; do
     continue
   fi
 
-  echo "${channel_id}: $(jq -c '{candidates, ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed, answerCheck}' <<<"${summary}")"
+  echo "${channel_id}: $(jq -c '{candidates, ingested, skippedExisting, skippedQuarantined, deferred, youtubeFailed, geminiFailed, quotaExhausted, invalid, dbFailed, answerCheck, skippedOtherChannel}' <<<"${summary}")"
   summaries=$(jq -c --argjson s "${summary}" '. + [$s]' <<<"${summaries}")
 done <<<"${channel_ids}"
 
@@ -182,6 +186,7 @@ agg=$(jq -c '
     skippedQuarantined: total(.skippedQuarantined // 0),
     deferred: total(.deferred),
     skippedNotFinished: total(.skippedNotFinished),
+    skippedOtherChannel: total(.skippedOtherChannel | numbers),
     youtubeFailed: total(.youtubeFailed),
     geminiFailed: total(.geminiFailed),
     quotaExhausted: total(.quotaExhausted // 0),

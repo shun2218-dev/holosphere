@@ -788,6 +788,7 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
       const source = {
         id: 'vid1',
         description: '',
+        channelId: 'UC-host',
         channelTitle: 'Pekora Ch.',
         startedAt: '2026-06-01T10:00:00Z',
         ...details,

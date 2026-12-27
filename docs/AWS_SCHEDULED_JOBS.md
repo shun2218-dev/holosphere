@@ -71,7 +71,8 @@ EventBridge Scheduler ──▶ CodeBuild (one project per job) ──▶ the jo
   `ingestedIds` is neither a list nor an object, the workflow polls the other channels,
   then fails. **It can still succeed if `ingestedIds` is an object, such as `{}`, or if
   counts are missing**, which it treats as 0. On AWS, `ingestedIds` must be a list of
-  text, and only `skippedQuarantined` and `quotaExhausted` may be missing. It also fails
+  text, and only `skippedQuarantined`, `quotaExhausted` and `skippedOtherChannel` may be
+  missing. The last one is only reported and has no limit (#583). It also fails
   on AWS if `youtubeFailed` is 1 or more (`MAX_YOUTUBE_FAILED=1`, which GitHub doesn't
   have) or missing, or if even one poll response is lost. It also fails if any channel's
   RSS feed can't be read, or if no feed has any videos (§8). `answerCheck` must be
