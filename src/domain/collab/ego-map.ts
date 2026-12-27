@@ -8,7 +8,8 @@
  * The partner counts are not computed here: the caller passes the talent's
  * collaborators from `buildTalentProfile`, the same list (and order) the talent
  * page's collaborators section shows. That is also what `buildCollaborationGraph`
- * puts on the edge between the two — `ego-map.test.ts` pins that they agree.
+ * puts on the edge between the two — `ego-map.test.ts` pins that they agree. Only the
+ * graph has an edge between the two who share a channel (#541).
  *
  * Coordinates are in a square box {@link EGO_BOX} units wide, centre at its middle,
  * so the component can place everything in percentages and the map scales with its

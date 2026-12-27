@@ -64,6 +64,52 @@ it('shows the chosen talent with their partners, and not the empty map (#490)', 
   expect(html).toMatch(/data-testid="collab-ego-reselect"[^>]*>Choose someone else</);
 });
 
+it('leaves the two of one channel off each other’s map, also when one came after the other (#541)', async () => {
+  // The sample has a stream of the two together.
+  const html = await htmlOf({ locale: 'ja', talent: 'mococo-abyssgard', from: 'fuwawa-abyssgard' });
+  expect(html).toContain('data-testid="collab-ego"');
+  expect(html).not.toContain('data-testid="collab-ego-partner-fuwawa-abyssgard"');
+  expect(html).not.toContain('data-testid="collab-ego-from"');
+});
+
+/** The note on why the other one on their channel isn't on the map. */
+const partnersNoteOf = (html: string) =>
+  /data-testid="collab-ego-partners-note"[^>]*>([^<]*)</.exec(html)?.[1]?.replaceAll('&#x27;', "'");
+
+it.each([
+  [
+    'ja',
+    'fuwawa-abyssgard',
+    'モココ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+  ],
+  [
+    'ja',
+    'mococo-abyssgard',
+    'フワワ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+  ],
+  [
+    'en',
+    'fuwawa-abyssgard',
+    "Fuwawa Abyssgard and Mococo Abyssgard share one channel, so streams they do together aren't counted as collabs.",
+  ],
+  [
+    'en',
+    'mococo-abyssgard',
+    "Fuwawa Abyssgard and Mococo Abyssgard share one channel, so streams they do together aren't counted as collabs.",
+  ],
+] as const)('/%s: the map with %s in the middle says why the other isn’t on it (#541)', async (locale, talent, note) => {
+  expect(partnersNoteOf(await htmlOf({ locale, talent }))).toBe(note);
+});
+
+it.each(['ja', 'en'] as const)('/%s: no such note for anyone else (#541)', async (locale) => {
+  // One with the two among possible partners, one without, and nobody chosen.
+  for (const talent of ['koseki-bijou', 'pekora', undefined]) {
+    const html = await htmlOf({ locale, talent });
+    expect(html).toContain(talent ? 'data-testid="collab-ego"' : 'data-testid="collab-entry"');
+    expect(partnersNoteOf(html)).toBeUndefined();
+  }
+});
+
 it('with nobody chosen, shows the empty middle, the suggestions and the picker (#491)', async () => {
   const html = await htmlOf({ locale: 'ja' });
   expect(html).toContain('data-testid="collab-entry"');

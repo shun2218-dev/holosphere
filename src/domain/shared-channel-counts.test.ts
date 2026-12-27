@@ -20,7 +20,10 @@ import { buildBranchView } from './branch/branch-view';
 import { countCollab, sameSession } from './collab/collab-sessions';
 import {
   accumulateCollabSnapshot,
+  type CollabEgosPayload,
   createCollabSnapshotAccumulator,
+  egoFromProfile,
+  egoFromSnapshot,
   finalizeCollabSnapshot,
 } from './collab/collab-snapshot';
 import { crossBranchOf } from './song/cross-branch';
@@ -128,6 +131,47 @@ describe('per talent: both owners have the video', () => {
   it('lists both as singers', () => {
     expect(orderedSingerIds([JOINT])).toEqual([FUWAWA, MOCOCO]);
     expect(orderedSingerIds([MOCOCO_SOLO])).toEqual([MOCOCO]);
+  });
+});
+
+describe('they are not each other’s collab partner (#541)', () => {
+  const partnersOf = (id: string, limit?: number) =>
+    buildTalentProfile(talentOf(id), TALENTS, STREAMS, {
+      collaboratorsLimit: limit,
+    }).collaborators.map(({ talentId, sessions }) => [talentId, sessions]);
+
+  it.each([FUWAWA, MOCOCO])('%s has the next partner instead, within the limit', (id) => {
+    expect(partnersOf(id)).toEqual([[GUEST, 1]]);
+    expect(partnersOf(id, 1)).toEqual([[GUEST, 1]]);
+  });
+
+  it('both are still partners of someone else', () => {
+    expect(partnersOf(GUEST)).toEqual([
+      [FUWAWA, 1],
+      [MOCOCO, 1],
+    ]);
+  });
+
+  it('is so on the map from a row stored before this, until the next nightly run', () => {
+    const acc = createCollabSnapshotAccumulator();
+    for (const one of STREAMS) accumulateCollabSnapshot(acc, one);
+    const now: CollabEgosPayload = finalizeCollabSnapshot(
+      acc,
+      TALENTS,
+      new Date('2026-10-10'),
+    ).egos;
+    const before = structuredClone(now);
+    before.talents[FUWAWA].partners[MOCOCO] = 1026;
+    before.talents[MOCOCO].partners[FUWAWA] = 1026;
+    for (const id of [FUWAWA, MOCOCO, GUEST]) {
+      const live = egoFromProfile(
+        buildTalentProfile(talentOf(id), TALENTS, STREAMS, {
+          collaboratorsLimit: Number.POSITIVE_INFINITY,
+        }),
+      );
+      expect(egoFromSnapshot(before, id, TALENTS)).toEqual(live);
+      expect(egoFromSnapshot(now, id, TALENTS)).toEqual(live);
+    }
   });
 });
 

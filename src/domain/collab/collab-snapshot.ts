@@ -24,7 +24,7 @@
  * note shows, which comes from the same run), so a row from a stopped job is old but
  * never claims old collabs as recent.
  */
-import { videoOwnerIds } from '@/data/shared-channel';
+import { channelPartnerOf, videoOwnerIds } from '@/data/shared-channel';
 import { buildTalentProfile, type Collaborator } from '../talent/talent-profile';
 import type { GenerationId, StreamFacts, Talent } from '../types';
 import {
@@ -357,6 +357,9 @@ export function suggestionsFromSnapshot(
  * (localized) talents ({@link egoFromProfile}): names and colours from the roster, and
  * the map's order ({@link byMapOrder}). Null when the snapshot was built for
  * another roster or doesn't know the talent.
+ *
+ * The other talent on a shared channel is left out here too (#541): a row stored before
+ * that has them, and it is read until the next nightly run.
  */
 export function egoFromSnapshot(
   payload: CollabEgosPayload,
@@ -367,7 +370,9 @@ export function egoFromSnapshot(
   if (!Object.hasOwn(payload.talents, talentId)) return null;
   const counts = payload.talents[talentId];
   const byId = new Map(talents.map((talent) => [talent.id, talent]));
+  const channelPartner = channelPartnerOf(talentId);
   const collaborators = Object.entries(counts.partners)
+    .filter(([id]) => id !== channelPartner)
     .map(([id, sessions]): CollabEgoPartner => {
       const other = byId.get(id);
       return {

@@ -11,7 +11,7 @@
  * (host or guest). Airtime is credited to hosted streams only, matching the
  * leaderboard's host-only convention so the two views agree.
  */
-import { isOwnVideo } from '@/data/shared-channel';
+import { channelPartnerOf, isOwnVideo } from '@/data/shared-channel';
 import { canonicalizeTag } from '@/ingestion/tags';
 
 import { type CollabCount, countCollab } from '../collab/collab-sessions';
@@ -81,7 +81,8 @@ export interface TalentProfile {
   topGames: TopGame[];
   /**
    * Most-frequent collaborators across all appearances, by sessions. Someone with only
-   * Shorts together isn't here: they have no session.
+   * Shorts together isn't here: they have no session. Nor is the other talent on a
+   * shared channel (#541), and the limit counts without them.
    */
   collaborators: Collaborator[];
 }
@@ -106,6 +107,7 @@ export function buildTalentProfile(
   options: TalentProfileOptions = {},
 ): TalentProfile {
   const byId = new Map(talents.map((t) => [t.id, t]));
+  const channelPartner = channelPartnerOf(talent.id);
 
   let hostedStreamCount = 0;
   let hostedMinutes = 0;
@@ -132,7 +134,7 @@ export function buildTalentProfile(
     // Collaborators: anyone else who shared this stream with the talent.
     if (isParticipant) {
       for (const id of new Set(stream.participantIds)) {
-        if (id === talent.id) continue;
+        if (id === talent.id || id === channelPartner) continue;
         const shared = collabMap.get(id);
         if (shared) shared.push(stream);
         else collabMap.set(id, [stream]);

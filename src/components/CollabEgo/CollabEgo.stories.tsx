@@ -9,6 +9,7 @@ import {
 import { TALENTS } from '@/data/hololive';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
+import { sharedChannelNote } from '@/i18n/talent-name';
 
 import { CollabEgo } from './CollabEgo';
 import { egoFixture, SUISEI_PARTNERS } from './ego-fixture';
@@ -83,6 +84,8 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-ego-name')).toHaveTextContent('星街すいせい');
+    // Nobody is missing from her map, so nothing explains it (#541).
+    await expect(canvas.queryByTestId('collab-ego-partners-note')).toBeNull();
     // On a PC, how to read the map.
     await expect(
       canvas.getByText(/^一緒に出た企画が多いタレントほど、近くに並びます。アバターを選ぶと、/),
@@ -560,5 +563,99 @@ export const PendingSmallestWhitePhone: Story = {
       within(canvasElement).getByTestId(`collab-ego-partner-${smallest.id}`),
     );
     await fitsTheScreen();
+  },
+};
+
+/** The eight they stream with most, apart from each other. */
+const FUWAWA_PARTNERS = [
+  ['koseki-bijou', 190],
+  ['nerissa-ravencroft', 172],
+  ['shiori-novella', 150],
+  ['hakos-baelz', 60],
+  ['ouro-kronii', 44],
+  ['ceres-fauna', 38],
+  ['takanashi-kiara', 30],
+  ['mori-calliope', 25],
+] as const;
+
+/** The note is right under the one on how to read the map, in the same small text. */
+const expectPartnersNote = async (canvasElement: HTMLElement, text: string) => {
+  const canvas = within(canvasElement);
+  const note = canvas.getByTestId('collab-ego-partners-note');
+  const reading = canvas.getByTestId('collab-ego-note');
+  await expect(note).toBeVisible();
+  await expect(note).toHaveTextContent(text);
+  await expect(reading.nextElementSibling).toBe(note);
+  const look = (element: Element) => {
+    const { color, fontSize } = getComputedStyle(element);
+    return { color, fontSize };
+  };
+  await expect(look(note)).toEqual(look(reading));
+  await fitsTheScreen();
+};
+
+/**
+ * Fuwawa in the middle: the two share one channel, so Mococo isn't on the map, and a note
+ * says why (#541).
+ */
+export const SharedChannel: Story = {
+  args: {
+    ...egoFixture(TALENTS, 'fuwawa-abyssgard', FUWAWA_PARTNERS),
+    partnersNote: sharedChannelNote(ja.talent.frame.notCollab, TALENTS, 'ja', 'fuwawa-abyssgard'),
+  },
+  play: async ({ canvasElement }) => {
+    await expectPartnersNote(
+      canvasElement,
+      'モココ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+    );
+  },
+};
+
+/** Mococo in the middle, on the narrowest phone. */
+export const SharedChannelPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    ...egoFixture(TALENTS, 'mococo-abyssgard', FUWAWA_PARTNERS),
+    partnersNote: sharedChannelNote(ja.talent.frame.notCollab, TALENTS, 'ja', 'mococo-abyssgard'),
+  },
+  play: async ({ canvasElement }) => {
+    await expectPartnersNote(
+      canvasElement,
+      'フワワ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+    );
+  },
+};
+
+/** The same in English: one note for both. */
+export const SharedChannelEnglish: Story = {
+  args: {
+    ...egoFixture(TALENTS, 'fuwawa-abyssgard', FUWAWA_PARTNERS, 'en'),
+    labels: en.collabView.ego,
+    locale: 'en',
+    partnersNote: sharedChannelNote(en.talent.frame.notCollab, TALENTS, 'en', 'fuwawa-abyssgard'),
+  },
+  play: async ({ canvasElement }) => {
+    await expectPartnersNote(
+      canvasElement,
+      "Fuwawa Abyssgard and Mococo Abyssgard share one channel, so streams they do together aren't counted as collabs.",
+    );
+  },
+};
+
+/** Nobody else found: the note still says why the other one isn't there. */
+export const SharedChannelNoPartners: Story = {
+  args: {
+    ...SharedChannel.args,
+    ...egoFixture(TALENTS, 'fuwawa-abyssgard', [], 'ja', {
+      guestAppearances: 0,
+      hostedStreams: 12,
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('collab-ego-none')).toBeVisible();
+    await expectPartnersNote(
+      canvasElement,
+      'モココ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+    );
   },
 };

@@ -46,6 +46,11 @@ export interface CollabEgoProps {
    * design HPL). Left out when nobody was, or the two have none.
    */
   from?: { person: EgoPerson; sessions: number } | null;
+  /**
+   * Why someone isn't on the map: for two talents on one channel, that they aren't each
+   * other's collab partner (#541). The same text as under the intro on their pages.
+   */
+  partnersNote?: string | null;
   labels: CollabEgoLabels;
   locale: Locale;
   className?: string;
@@ -93,7 +98,15 @@ const headingSize = (name: string): string =>
  * page; every count (「361回」, on the map from `sm` and in the list) opens the two's
  * page (`/talents/[centre]/with/[partner]`).
  */
-export function CollabEgo({ centre, map, from, labels, locale, className }: CollabEgoProps) {
+export function CollabEgo({
+  centre,
+  map,
+  from,
+  partnersNote = null,
+  labels,
+  locale,
+  className,
+}: CollabEgoProps) {
   const number = new Intl.NumberFormat(locale);
   const count = (value: number) => `${number.format(value)}${labels.countUnit}`;
   const headingId = 'collab-ego-heading';
@@ -414,6 +427,11 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               {labels.reselect}
             </Link>
           </p>
+          {partnersNote ? (
+            <p className="mt-2 text-[13px] text-muted" data-testid="collab-ego-partners-note">
+              {partnersNote}
+            </p>
+          ) : null}
         </div>
       </section>
     </div>

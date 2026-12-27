@@ -14,6 +14,7 @@ import { talentTheme } from '@/domain/talent/talent-theme';
 import { affiliationParts } from '@/i18n/affiliation-label';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
+import { sharedChannelNote } from '@/i18n/talent-name';
 
 import { CelebrationLocalTime } from './CelebrationLocalTime';
 import { TalentHero } from './TalentHero';
@@ -84,6 +85,22 @@ const NEWCOMER_DIRECTION: TalentDirection = {
   highest: null,
 };
 
+/** The second sentence starts at the left edge of a line of its own (#540). */
+const expectTwoLines = async (canvasElement: HTMLElement) => {
+  const intro = within(canvasElement).getByTestId('talent-intro');
+  const breaks = intro.querySelectorAll('br');
+  await expect(breaks).toHaveLength(1);
+  const before = document.createRange();
+  before.setStart(intro, 0);
+  before.setEndBefore(breaks[0]);
+  const after = document.createRange();
+  after.setStartAfter(breaks[0]);
+  after.setEnd(intro, intro.childNodes.length);
+  const [first] = [...after.getClientRects()].filter(({ width }) => width > 0);
+  await expect(Math.round(first.left)).toBe(Math.round(intro.getBoundingClientRect().left));
+  await expect(first.top).toBeGreaterThanOrEqual(before.getBoundingClientRect().bottom - 1);
+};
+
 const meta = {
   title: 'Talent/TalentHero',
   component: TalentHero,
@@ -121,6 +138,7 @@ type Story = StoryObj<typeof meta>;
 /** Two vertical pictures fill the picture area, with nothing cut off. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     const title = canvas.getByRole('heading', { level: 1 });
     await expect(title).toHaveTextContent('さくらみこ');
@@ -230,6 +248,7 @@ export const Graduate: Story = {
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const intro = within(canvasElement).getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
       '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は配信をしていません。2024年の動画はゲーム（51.2%）と歌と踊り（25.4%）が多く、よく一緒に配信していたのは紫咲シオン（212回）です。',
@@ -249,6 +268,7 @@ export const GraduateInEnglish: Story = {
     songs: { label: 'See their songs', href: '/en/talents/minato-aqua/music' },
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
       'Minato Aqua debuted on August 8, 2018 with hololive JP’s Gen 2 and is no longer streaming. Many of their videos in 2024 were games (51.2%) or song and dance (25.4%), and they streamed most often with Murasaki Shion (212 collabs).',
     );
@@ -260,6 +280,7 @@ export const GraduateOnAPhone: Story = {
   ...Graduate,
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
   },
@@ -333,6 +354,9 @@ export const NewTalent: Story = {
     art: [],
   },
   play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('talent-intro-note')).toBeNull();
+    // One sentence: no break after it (#540).
+    await expect(canvasElement.querySelector('[data-testid="talent-intro"] br')).toBeNull();
     const canvas = within(canvasElement);
     // No videos yet: only who she is.
     await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
@@ -385,6 +409,7 @@ export const NewTalentSingingInKaraoke: Story = {
     ),
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-unit-link')).toHaveAttribute(
       'href',
@@ -476,6 +501,7 @@ export const EnglishLongIntro: Story = {
     art: [],
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     const intro = canvas.getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
@@ -491,6 +517,7 @@ export const EnglishLongIntroOnAPhone: Story = {
   ...EnglishLongIntro,
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     const hero = canvas.getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
@@ -509,6 +536,7 @@ export const NoPartner: Story = {
     intro: introOf('ja', 'miko', { direction: NEWCOMER_DIRECTION }),
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
       /2018年8月1日にデビューしました。2026年の動画はゲームがいちばん多いです（50\.0%）。$/,
     );
@@ -760,5 +788,124 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('talent-songs-link')).toBeNull();
     await expect(canvas.queryByTestId('talent-hero-art')).toBeNull();
+  },
+};
+
+/** Fuwawa's 配信の傾向: games, then song and dance. */
+const FUWAWA_DIRECTION: TalentDirection = {
+  years: [2025, 2026],
+  latestAt: '2026-12-03T12:00:00Z',
+  rows: [
+    { group: 'game', shares: [50, 54.2], max: 54.2 },
+    { group: 'music', shares: [20, 17.5], max: 20 },
+    { group: 'chatting', shares: [15, 12], max: 15 },
+  ],
+  highest: null,
+};
+
+/** What the two pages share: the note on who the videos belong to (#532), with the numbers. */
+const sharedStats = (lang: 'ja' | 'en') => (
+  <TalentStatRow
+    label={lang === 'ja' ? '主な数字' : 'Main numbers'}
+    stats={[
+      {
+        label: lang === 'ja' ? '90日の再生' : '90-day views',
+        value: '+898',
+        unit: lang === 'ja' ? '万' : 'K',
+      },
+      { label: lang === 'ja' ? '自分の配信' : 'Own streams', value: '1,026', unit: '' },
+      { label: lang === 'ja' ? 'ほかへの出演' : 'Guest spots', value: '430', unit: '' },
+    ]}
+    channelNote={sharedChannelNote(
+      (lang === 'ja' ? ja : en).talent.frame.sharedChannel,
+      TALENTS,
+      lang,
+    )}
+  />
+);
+const introNoteOf = (lang: 'ja' | 'en', id: string) =>
+  sharedChannelNote((lang === 'ja' ? ja : en).talent.frame.notCollab, TALENTS, lang, id);
+
+/** The note is right under the intro and above the penlight, smaller, and nothing overflows. */
+const expectIntroNote = async (canvasElement: HTMLElement, text: string) => {
+  const canvas = within(canvasElement);
+  const note = canvas.getByTestId('talent-intro-note');
+  await expect(note).toHaveTextContent(text);
+  await expect(canvas.getByTestId('talent-intro').nextElementSibling).toBe(note);
+  await expect(note.nextElementSibling).toBe(canvas.getByTestId('talent-penlight'));
+  const size = (element: Element) => Number.parseFloat(getComputedStyle(element).fontSize);
+  await expect(size(note)).toBeLessThan(size(canvas.getByTestId('talent-intro')));
+  const hero = canvas.getByTestId('talent-hero');
+  await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+};
+
+/**
+ * Fuwawa shares a channel with Mococo, so they aren't each other's collab partner (#541):
+ * the intro names the next one, and the note under it says why.
+ */
+export const SharedChannel: Story = {
+  args: {
+    name: 'フワワ・アビスガード',
+    intro: introOf('ja', 'fuwawa-abyssgard', {
+      direction: FUWAWA_DIRECTION,
+      partner: { name: '古石ビジュー', sessions: 190 },
+    }),
+    introNote: introNoteOf('ja', 'fuwawa-abyssgard'),
+    penlight: '公式ペンライト：ライトブルー（hololive\u00a07th\u00a0fes.）',
+    celebration: '次のお祝い　デビュー4周年、7月31日（あと240日）',
+    channel: CHANNEL,
+    stats: sharedStats('ja'),
+  },
+  play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
+    await expectIntroNote(
+      canvasElement,
+      'モココ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+    );
+  },
+};
+
+/** Mococo's, on the narrowest phone, with the note on whose videos they are under the numbers. */
+export const SharedChannelOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    ...SharedChannel.args,
+    name: 'モココ・アビスガード',
+    intro: introOf('ja', 'mococo-abyssgard', {
+      partner: { name: '古石ビジュー', sessions: 182 },
+    }),
+    introNote: introNoteOf('ja', 'mococo-abyssgard'),
+    penlight: '公式ペンライト：ライトピンク（hololive\u00a07th\u00a0fes.）',
+  },
+  play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
+    await expectIntroNote(
+      canvasElement,
+      'フワワ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+    );
+    await expect(within(canvasElement).getByTestId('talent-stat-row-channel-note')).toBeVisible();
+  },
+};
+
+/** The same in English: one note for both pages. */
+export const SharedChannelInEnglish: Story = {
+  args: {
+    ...ENGLISH_CELEBRATION,
+    name: 'Fuwawa Abyssgard',
+    intro: introOf('en', 'fuwawa-abyssgard', {
+      direction: FUWAWA_DIRECTION,
+      partner: { name: 'Koseki Bijou', sessions: 190 },
+    }),
+    introNote: introNoteOf('en', 'fuwawa-abyssgard'),
+    celebration: 'Next celebration: 4th debut anniversary, July 31 in Japan (in 240 days)',
+    songs: { label: 'See their songs', href: '/en/talents/fuwawa-abyssgard/music' },
+    stats: sharedStats('en'),
+  },
+  play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
+    await expectIntroNote(
+      canvasElement,
+      "Fuwawa Abyssgard and Mococo Abyssgard share one channel, so streams they do together aren't counted as collabs.",
+    );
   },
 };

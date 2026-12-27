@@ -749,6 +749,12 @@ Fuwawa and Mococo share one YouTube channel. The rules for whose video is whose 
 - **The note.** Both talent pages say this under the numbers, before anything else there
   except the reason a number is missing. 「全員の配信時間」 has a shorter one at the top of
   the opened list, because the two talents' hours overlap there.
+- **Not collab partners (#541).** On either page, the intro names the next most frequent
+  partner, both partner lists leave the other one out, and so does the collab map with
+  either in the middle. A smaller note right under the intro, above the penlight, says
+  why. The map with either in the middle has the same note, under the one on how to read
+  it. Someone else's list and map still show the two apart, with no note. The pair page and the whole
+  site's collab counts (30 days, branches, share, songs) keep their videos together.
 - **Names.** A song card and a tag card show both names, each a link to that talent. A
   solo video shows one. In a Japanese sentence the two are joined with 「と」.
 - **The pair page of the two** calls the channel 「2人のチャンネル」. On a page with

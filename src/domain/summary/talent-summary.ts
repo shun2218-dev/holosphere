@@ -1,8 +1,9 @@
 import type { Locale } from '@/i18n/config';
+import { sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
 
 import { type DirectionGroup, sharePercent, type TalentDirection } from '../talent/direction';
-import { countOf, joinSummaries, type SummaryPart, summaryOf } from './summary';
+import { countOf, type SummaryPart, summaryOf } from './summary';
 
 export type TalentSummaryLabels = Dictionary['summary']['talent'];
 
@@ -40,6 +41,8 @@ export interface TalentSummaryInput {
  * The shares are the 配信の傾向 chart's, written the same way; the partner and count
  * are the first of よく一緒に配信する相手. For someone whose activity ended, the chart's
  * last year is their last one with videos, so its clause is in the past too.
+ * The second sentence starts a new line (#540). English keeps the space before the
+ * break, so copied or read text doesn't run together.
  */
 export function buildTalentSummary(
   input: TalentSummaryInput,
@@ -111,7 +114,7 @@ export function buildTalentSummary(
     after === undefined
       ? summaryOf(template, values)
       : [...summaryOf(before, values), ...period, ...summaryOf(after, values)];
-  return joinSummaries(locale, intro, second);
+  return [...intro, { text: sentenceGap(locale), lineBreak: true }, ...second];
 }
 
 /**
