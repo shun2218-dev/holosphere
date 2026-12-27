@@ -18,7 +18,7 @@ function AfterEffects({ children }: { children: ReactNode }) {
 }
 
 const meta = {
-  title: 'Navigation/SiteNav',
+  title: 'Site/SiteNav',
   component: SiteNav,
   parameters: {
     layout: 'fullscreen',
@@ -36,6 +36,7 @@ export const English: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('nav-talents')).toHaveAttribute('href', '/en/talents');
     await expect(canvas.getByTestId('nav-music')).toHaveAttribute('href', '/en/music');
+    await expect(canvas.getByTestId('nav-lives')).toHaveAttribute('href', '/en/lives');
     await expect(canvas.getByTestId('nav-tags')).toHaveAttribute('href', '/en/tags');
     // Nothing is current on the hub itself.
     await expect(canvas.getByTestId('nav-talents')).not.toHaveAttribute('aria-current');
@@ -57,7 +58,7 @@ export const Japanese: Story = {
   },
 };
 
-/** Phone width: two sections in the bar, Tags and the language switch in the menu. */
+/** Phone width: two sections in the bar, Lives, Tags and the language switch in the menu. */
 export const MobileMenu: Story = {
   args: { lang: 'ja', labels: ja.nav },
   parameters: { nextjs: { appDirectory: true, navigation: { pathname: '/ja/music' } } },
@@ -86,6 +87,7 @@ export const MobileMenu: Story = {
     toggle.click();
     await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));
     await expect(panel).toHaveClass('flex');
+    await expect(panel).toHaveTextContent(ja.nav.lives);
     await expect(panel).toHaveTextContent(ja.nav.tags);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));

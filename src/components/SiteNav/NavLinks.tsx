@@ -6,6 +6,7 @@ import { cn } from '@/utils/cn';
 export interface NavLinksLabels {
   talents: string;
   music: string;
+  lives: string;
   tags: string;
 }
 
@@ -26,7 +27,7 @@ export interface NavLinksProps {
 }
 
 /**
- * The Music / Talents / Tags primary links — one per object with a collection
+ * The Music / Talents / Lives / Tags primary links — one per object with a collection
  * (`docs/OOUI_MODEL.md` §3). `Analytics` and `Orbit` are gone: they named a
  * purpose and a visualization, and both are now presentations of the talent
  * collection reached from the view switch on `/talents`. Pure + presentational
@@ -40,6 +41,7 @@ export function NavLinks({ lang, labels, pathname, only, withTestIds = false }: 
   const all = [
     { id: 'music', href: `/${lang}/music`, label: labels.music },
     { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
+    { id: 'lives', href: `/${lang}/lives`, label: labels.lives },
     { id: 'tags', href: `/${lang}/tags`, label: labels.tags },
   ] as const;
   const links = only ? all.filter((link) => only.includes(link.id)) : all;

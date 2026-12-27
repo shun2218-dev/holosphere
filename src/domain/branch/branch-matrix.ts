@@ -163,17 +163,6 @@ function observedYears(streams: readonly { startedAt: string }[]): number[] {
 }
 
 /**
- * Build the branch × branch collaboration matrix over every stream (all time). Only
- * `collab` streams count.
- */
-export function buildBranchCollabMatrix(
-  talents: readonly { id: string; generation: GenerationId }[],
-  streams: readonly Stream[],
-): BranchCollabMatrix {
-  return branchMatrixFromCollabs(branchOfRoster(talents), streams, []).all;
-}
-
-/**
  * A matrix with no observations — what the page renders while the nightly
  * `branch_matrix` snapshot is absent (#190). Zero-filled rather than absent so the
  * component can distinguish "nothing computed yet" (`max === 0`, no years) from a

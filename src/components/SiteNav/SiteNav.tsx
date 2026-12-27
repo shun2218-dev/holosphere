@@ -16,6 +16,7 @@ export interface SiteNavLabels {
   home: string;
   talents: string;
   music: string;
+  lives: string;
   tags: string;
   language: string;
   /** Accessible name for the mobile hamburger toggle. */
@@ -27,6 +28,7 @@ const DEFAULT_LABELS: SiteNavLabels = {
   home: 'HoloSphere home',
   talents: 'Talents',
   music: 'Music',
+  lives: 'Lives',
   tags: 'Tags',
   language: 'Language',
   menu: 'Menu',
@@ -73,14 +75,15 @@ function MenuIcon({ open }: { open: boolean }) {
  * the presentational `NavBrand` / `NavLinks` / `LocaleSwitch` parts.
  *
  * It has no background of its own, so a page's artwork can run up behind it.
- * Below `md` the two main sections stay in the bar; Tags and the language switch
- * move into the menu. At `md`+ everything is inline. The desktop bar carries the
+ * Below `md` the two main sections stay in the bar; Lives, Tags and the language
+ * switch move into the menu. At `md`+ everything is inline. The desktop bar carries the
  * test ids; the mobile parts do not, so each id resolves uniquely.
  */
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
   const { open, toggle, menuId, triggerRef } = useHeaderMenu();
-  const navLabels = { talents: labels.talents, music: labels.music, tags: labels.tags };
+  const { talents, music, lives, tags } = labels;
+  const navLabels = { talents, music, lives, tags };
 
   return (
     <header className="relative z-40">
@@ -104,7 +107,6 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
             />
             <Button
               ref={triggerRef}
-              variant="icon"
               className="-mr-3"
               aria-label={labels.menu}
               aria-expanded={open}
@@ -122,7 +124,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
           id={menuId}
           className={cn('items-center justify-between pb-4 md:hidden', open ? 'flex' : 'hidden')}
         >
-          <NavLinks lang={lang} labels={navLabels} pathname={pathname} only={['tags']} />
+          <NavLinks lang={lang} labels={navLabels} pathname={pathname} only={['lives', 'tags']} />
           <LocaleSwitch lang={lang} pathname={pathname} label={labels.language} />
         </div>
       </nav>

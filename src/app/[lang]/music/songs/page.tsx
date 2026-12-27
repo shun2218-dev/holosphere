@@ -114,7 +114,7 @@ async function SongCollection({
 
   if (songs.length === 0) {
     return (
-      <Card as="p" padding="sm" className="text-sm text-muted" data-testid="songs-empty">
+      <Card as="p" className="text-sm text-muted" data-testid="songs-empty">
         {t.empty}
       </Card>
     );

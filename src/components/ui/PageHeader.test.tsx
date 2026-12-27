@@ -5,8 +5,8 @@ import { PageHeader } from './PageHeader';
 
 describe('PageHeader', () => {
   it('renders the title as the level-1 heading', () => {
-    render(<PageHeader title="Analytics" />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Analytics' })).toBeInTheDocument();
+    render(<PageHeader title="Songs" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Songs' })).toBeInTheDocument();
   });
 
   it('renders the intro paragraph when provided', () => {

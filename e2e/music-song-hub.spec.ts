@@ -6,7 +6,7 @@ import { songHubHref } from '../src/domain/song/song-url';
 /**
  * Smoke journeys for the song hub `/music/songs/[songKey]` (epic #153, issue
  * #156). Like `music.spec.ts`, e2e stays a thin smoke layer — the grouping /
- * lineage matrix lives in Vitest (`src/domain/song-hub.test.ts`,
+ * lineage matrix lives in Vitest (`src/domain/song/song-hub.test.ts`,
  * `song-lineage.test.ts`, `music-url.test.ts`) and the Storybook play tests
  * (`SongVideos`, `SongWall`).
  *

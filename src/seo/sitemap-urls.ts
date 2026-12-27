@@ -58,6 +58,8 @@ const STATIC_PAGES: readonly PageDef[] = [
   // The tag overview. Individual tag views are NOT enumerated — that vocabulary
   // is unbounded and grows with every ingest.
   { path: '/tags', changeFrequency: 'daily', priority: 0.6, freshness: 'none' },
+  // Lives: kept by hand in `src/data/lives.ts`, a few new ones a month.
+  { path: '/lives', changeFrequency: 'weekly', priority: 0.6, freshness: 'none' },
   // One page per branch. A closed vocabulary of three, so these are enumerable
   // here rather than derived — unlike tags, whose vocabulary is unbounded and
   // therefore deliberately absent from the sitemap.
@@ -84,6 +86,8 @@ export interface SitemapInput {
   talentIds: readonly string[];
   /** Talents with something on their music page ({@link talentsWithMusic}) → `/talents/<id>/music`. */
   talentMusicIds?: readonly string[];
+  /** Every live → `/lives/<slug>`. */
+  liveSlugs?: readonly string[];
   /** Every song with a page, most covered first → `/music/songs/<key>`. */
   songKeys?: readonly string[];
   /** When home, `/music` and `/music/songs` last changed: the nightly song rollup. */
@@ -112,6 +116,7 @@ export function buildSitemapEntries({
   siteUrl,
   talentIds,
   talentMusicIds = [],
+  liveSlugs = [],
   songKeys = [],
   musicUpdatedAt = null,
 }: SitemapInput): MetadataRoute.Sitemap {
@@ -128,6 +133,12 @@ export function buildSitemapEntries({
     ...talentMusicIds.map((id) => ({
       path: `/talents/${encode(id)}/music`,
       changeFrequency: 'weekly' as const,
+      priority: 0.5,
+      freshness: 'none' as const,
+    })),
+    ...liveSlugs.map((slug) => ({
+      path: `/lives/${encode(slug)}`,
+      changeFrequency: 'monthly' as const,
       priority: 0.5,
       freshness: 'none' as const,
     })),

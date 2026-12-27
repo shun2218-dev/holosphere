@@ -53,7 +53,7 @@ const UNKNOWN: Stream[] = [60, 0, 120].map((durationMin, month) => ({
 }));
 
 const meta = {
-  title: 'Visualizations/GameCategoryTrends',
+  title: 'Tags/GameCategoryTrends',
   component: GameCategoryTrends,
   parameters: { layout: 'fullscreen' },
   decorators: [

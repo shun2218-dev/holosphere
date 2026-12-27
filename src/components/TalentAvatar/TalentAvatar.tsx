@@ -11,10 +11,16 @@ const SIZES = {
   lg: 'size-[88px] rounded-full md:size-28',
   /** A circle as wide as its box, which sets the size: the collab map's varied sizes. */
   fill: 'size-full rounded-full',
+  /** A 64px square, for a row of someone's lives. */
+  square: 'size-16',
+  /** A small square, for a live in the calendar: 48px on phones, 40px from `sm`. */
+  squareSm: 'size-12 sm:size-10',
   /** A 48 × 64 picture, for a row on a phone. */
   row: 'w-12 aspect-[3/4] rounded',
   /** A 3:4 picture as wide as its column, for a tile. */
   tile: 'w-full aspect-[3/4]',
+  /** The same, for a wall of small ones: it loads a smaller file. */
+  wall: 'w-full aspect-[3/4]',
 } as const;
 
 export interface TalentAvatarProps {
@@ -31,7 +37,7 @@ export interface TalentAvatarProps {
  * Decorative: the name is always next to it.
  */
 export function TalentAvatar({ picture, color, size = 'md' }: TalentAvatarProps) {
-  const isCircle = size === 'sm' || size === 'md' || size === 'lg' || size === 'fill';
+  const isPortrait = size === 'row' || size === 'tile' || size === 'wall';
   const panel = (
     <span
       data-testid="talent-avatar-colour"
@@ -50,11 +56,11 @@ export function TalentAvatar({ picture, color, size = 'md' }: TalentAvatarProps)
           videoId={picture.videoId}
           shape="fill"
           // `fill` crops to the square below `sm` and to 3:4 from it. A circle is the
-          // square at every width, and the other sizes are 3:4 at every width.
+          // square at every width, and the portrait sizes are 3:4 at every width.
           crop={
-            isCircle
-              ? { ...picture.crop, y: picture.crop.squareY }
-              : { ...picture.crop, squareY: picture.crop.y }
+            isPortrait
+              ? { ...picture.crop, squareY: picture.crop.y }
+              : { ...picture.crop, y: picture.crop.squareY }
           }
           size={size === 'tile' ? 'lg' : 'md'}
           fallback={panel}

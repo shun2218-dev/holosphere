@@ -196,7 +196,7 @@ async function BranchContent({ params }: PageProps) {
       />
 
       {view.members.length + view.ended.length === 0 ? (
-        <Card as="p" padding="sm" className="text-sm text-muted" data-testid="branch-empty">
+        <Card as="p" className="text-sm text-muted" data-testid="branch-empty">
           {t.empty}
         </Card>
       ) : (

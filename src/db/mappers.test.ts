@@ -4,7 +4,6 @@ import { emptyBranchMatrixByYear } from '@/domain/branch/branch-matrix';
 import {
   type AnalyticsSnapshotRow,
   type MilestoneRow,
-  type MusicSongRow,
   type MusicVideoRow,
   type StreamRow,
   type TalentReplayRow,
@@ -13,7 +12,6 @@ import {
   toComebacks,
   toFandomPulse,
   toMusicRankings,
-  toMusicSong,
   toMusicVideo,
   toNowRising,
   toPredictions,
@@ -450,64 +448,6 @@ describe('toMusicVideo', () => {
 
   it('rejects an invalid stream kind', () => {
     expect(() => toMusicVideo({ ...musicRow, kind: 'duet' }, [])).toThrow(/Invalid stream kind/);
-  });
-});
-
-describe('toMusicSong', () => {
-  const songVideos = [
-    {
-      videoId: 'v1',
-      hostId: 'suisei',
-      kind: 'cover',
-      startedAt: '2023-01-01T00:00:00Z',
-      viewCount: 3000,
-    },
-    {
-      videoId: 'v2',
-      hostId: 'miko',
-      kind: 'cover',
-      startedAt: '2023-02-01T00:00:00Z',
-      viewCount: null,
-    },
-  ];
-  const songRow: MusicSongRow = {
-    songKey: 'フォニイ',
-    displayName: 'フォニイ',
-    videoCount: 2,
-    talentCount: 3,
-    totalViews: 5000,
-    originalCount: 0,
-    coverCount: 2,
-    videos: songVideos,
-    computedAt: new Date('2026-07-19T05:30:00Z'),
-  };
-
-  it('maps a row into the exact view, with ISO computedAt and nullable totalViews', () => {
-    expect(toMusicSong(songRow)).toEqual({
-      songKey: 'フォニイ',
-      displayName: 'フォニイ',
-      videoCount: 2,
-      talentCount: 3,
-      totalViews: 5000,
-      originalCount: 0,
-      coverCount: 2,
-      videos: songVideos,
-      computedAt: '2026-07-19T05:30:00.000Z',
-    });
-  });
-
-  it('returns null for an absent song (the notFound signal)', () => {
-    expect(toMusicSong(null)).toBeNull();
-    expect(toMusicSong(undefined)).toBeNull();
-  });
-
-  it('drops malformed video refs rather than crashing, and tolerates a non-array', () => {
-    const dirty = toMusicSong({
-      ...songRow,
-      videos: [songVideos[0], { videoId: 'bad' }, 'nope'],
-    });
-    expect(dirty?.videos).toEqual([songVideos[0]]);
-    expect(toMusicSong({ ...songRow, videos: null })?.videos).toEqual([]);
   });
 });
 

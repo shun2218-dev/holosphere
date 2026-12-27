@@ -61,6 +61,8 @@ test.describe('Phone navigation', () => {
     await page.keyboard.press('Enter');
     await expect(nav.getByRole('link', { name: 'タグ' })).toBeVisible();
     await page.keyboard.press('Tab');
+    await expect(nav.getByRole('link', { name: 'ライブ' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(nav.getByRole('link', { name: 'タグ' })).toBeFocused();
 
     await page.keyboard.press('Escape');
@@ -90,13 +92,9 @@ test.describe('Collab view (#418)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
     await expect(page.getByTestId('collab-entry-centre')).toBeVisible();
     await expect(page.getByTestId('collab-picker')).toBeVisible();
-    // No whole-roster graph any more (#491).
-    await expect(page.getByTestId('collaboration-graph')).toHaveCount(0);
     await expect(page.getByTestId('collab-ego')).toHaveCount(0);
     await expect(page.getByTestId('branch-matrix')).toBeVisible();
     await expect(page.getByTestId('collab-share')).toBeVisible();
-    // The stream-activity timeline moved out (#418).
-    await expect(page.getByTestId('stream-timeline')).toHaveCount(0);
   });
 
   test('a suggestion round the empty middle becomes the middle, and 「選び直す」 comes back (#491)', async ({
@@ -104,7 +102,9 @@ test.describe('Collab view (#418)', () => {
   }) => {
     await page.goto('/ja/talents?view=collab');
     await expect(page.getByTestId('collab-entry-centre')).toHaveText(/誰を中心に\s*しますか/);
-    await expect(page.getByTestId('collab-entry-caption')).toHaveText('この30日でコラボが多い人');
+    await expect(page.getByTestId('collab-entry-caption')).toHaveText(
+      'この30日でコラボが多いタレント',
+    );
     // The 30 days up to the seed's newest stream: eight people, in roster order, not by
     // count (OOUI_MODEL §6.1). Pekora had the most, and isn't first.
     const suggestions = page.locator('[data-testid^="collab-entry-suggestion-"]');

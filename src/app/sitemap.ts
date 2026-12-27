@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 
+import { LIVES } from '@/data/lives';
 import {
   getMusicCatalog,
   getMusicRankings,
@@ -15,7 +16,7 @@ import { getSiteUrl } from '@/site';
 
 /**
  * Dynamic sitemap (`/sitemap.xml`): home, the collections, the branches, every
- * talent and their music page, and every song, for every locale with hreflang
+ * talent and their music page, every live, and every song, for every locale with hreflang
  * alternates (see {@link buildSitemapEntries}).
  *
  * Every read is one the pages already make, from the same hourly `use cache`
@@ -60,6 +61,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     siteUrl: getSiteUrl(),
     talentIds,
     talentMusicIds,
+    liveSlugs: LIVES.map(({ slug }) => slug),
     songKeys: songKeysByCoverage(songs),
     musicUpdatedAt: rankings.computedAt,
   });

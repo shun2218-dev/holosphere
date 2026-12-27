@@ -22,7 +22,7 @@ const yearsOf = (percents: number[]) =>
   );
 
 const meta = {
-  title: 'Visualizations/CollabShare',
+  title: 'Collab/CollabShare',
   component: CollabShare,
   parameters: { layout: 'fullscreen' },
   decorators: [

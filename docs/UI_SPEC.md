@@ -69,8 +69,9 @@ analytics specs. They are not negotiable; a component that violates one is wrong
 
 ### 1.1 A talent's colours
 
-The talent page and its music view use the talent's own colours. Every other page
-uses the site's, except for the names on `/talents` (§1.2). Only the colours
+The talent page, its music view and the page of a solo live (`/lives/[slug]`, #504)
+use the talent's own colours. Every other page uses the site's, except for the names
+on `/talents` (§1.2). Only the colours
 change, never the type, layout or logo.
 
 - Everyone's colour is the lighter one (淡) in the official site's design, from the

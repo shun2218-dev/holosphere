@@ -11,7 +11,7 @@ import { normalizeForSearch } from '../src/domain/video/music';
 /**
  * Smoke journeys for the `/talents` directory (epic #222, issue #224). Like the
  * music suite, e2e stays a thin smoke layer — the exhaustive matrix lives in
- * Vitest (`src/domain/talent-directory.test.ts`, `talent-url.test.ts`) and the
+ * Vitest (`src/domain/talent/talent-directory.test.ts`, `talent-url.test.ts`) and the
  * Storybook play tests.
  *
  * Data-independence: CI seeds the demo dataset, so the roster size differs from

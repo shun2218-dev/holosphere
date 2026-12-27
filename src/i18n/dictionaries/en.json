@@ -35,6 +35,7 @@
     "language": "Language",
     "menu": "Menu",
     "talents": "Talents",
+    "lives": "Lives",
     "tags": "Tags"
   },
   "home": {
@@ -718,6 +719,123 @@
     "countLineOne": "1 song",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
     "backToMusic": "Back to Music"
+  },
+  "lives": {
+    "title": "Lives",
+    "intro": "Solo lives, fes. and group lives: what’s coming and what’s past.",
+    "metaDescription": "hololive solo lives, fes., group lives and tours, past and upcoming: dates, venues and performers, searchable by performer.",
+    "filter": {
+      "label": "Filter by performer",
+      "submit": "Search",
+      "matchesAria": "Matching performers",
+      "noMatch": "No performer by that name.",
+      "matchCountOne": "1 performer found",
+      "matchCountOther": "{count} performers found",
+      "selected": "Lives with {name}",
+      "clear": "Remove"
+    },
+    "kinds": {
+      "aria": "Kind of live",
+      "all": "ALL",
+      "solo": "SOLO",
+      "group": "GROUP",
+      "fes": "FES.",
+      "tour": "TOUR",
+      "withCount": "{label} {count}",
+      "selectedHint": "Selected"
+    },
+    "views": {
+      "aria": "View",
+      "list": "List",
+      "calendar": "Calendar"
+    },
+    "calendar": {
+      "yearLink": "Calendar for {year}",
+      "nonePlanned": "Nothing planned",
+      "none": "No lives"
+    },
+    "upcoming": "Upcoming",
+    "yearCountOne": "1 live",
+    "yearCountOther": "{count} lives",
+    "performersOne": "1 performer",
+    "performersOther": "{count} performers",
+    "moreOne": "+1 more",
+    "moreOther": "+{count} more",
+    "cast": "With {names}",
+    "stages": "{count} shows",
+    "venueUnknown": "Venue not confirmed",
+    "nameJoin": ", ",
+    "empty": "No lives match.",
+    "clearAll": "Clear filters",
+    "detail": {
+      "back": "Lives",
+      "notFound": "Live not found",
+      "description": "The venue, performers and setlist of {title} ({date}).",
+      "header": {
+        "date": "Date",
+        "venue": "Venue",
+        "venueUnknown": "Not confirmed",
+        "cities": "{count} cities",
+        "guests": "Guests",
+        "official": "Official",
+        "site": "Event site",
+        "newTab": " (opens in a new tab)",
+        "nameJoin": ", "
+      },
+      "schedule": {
+        "heading": "Schedule",
+        "countOne": "1 show",
+        "countOther": "{count} shows",
+        "guests": "Guests:",
+        "nameJoin": ", "
+      },
+      "cast": {
+        "heading": "Performers",
+        "countOne": "1 person",
+        "countOther": "{count} people",
+        "choose": "Choose someone to see only the songs they sang.",
+        "namesUnknown": "The performers’ names aren’t confirmed.",
+        "guest": "Guest",
+        "chosen": "Selected",
+        "showAll": "Show all {count}",
+        "showFewer": "Show fewer"
+      },
+      "setlist": {
+        "heading": "Setlist",
+        "unknown": "The setlist isn’t confirmed.",
+        "before": "This live hasn’t happened yet. The setlist will be added afterwards.",
+        "on": "The setlist will be added after the live.",
+        "partial": "Only the songs we know of, in the order the official report mentions them.",
+        "showsAria": "Shows",
+        "allShows": "ALL",
+        "unchecked": "We haven’t confirmed the setlist yet.",
+        "selectedHint": "Selected",
+        "sangOne": " sang [1] song",
+        "sangOther": " sang [{count}] songs",
+        "knownOne": ": [1] song confirmed",
+        "knownOther": ": [{count}] songs confirmed",
+        "ofAll": " ({count} with everyone)",
+        "ofAllButGuests": " ({count} with everyone except guests)",
+        "clear": "Clear",
+        "none": "No songs are confirmed as theirs.",
+        "encore": "Encore",
+        "encoreOf": "{show} encore",
+        "encoreNumber": "EN{number}",
+        "everyone": "Everyone",
+        "everyoneButGuests": "All performers except guests",
+        "singersUnknown": "Singers not confirmed",
+        "with": "with {names}",
+        "nameJoin": ", "
+      },
+      "sources": {
+        "label": "Sources:",
+        "official": "Official page",
+        "cast": "Official cast list",
+        "post": "The artist’s post on X",
+        "press": "Press ({host})",
+        "reviewed": "Checked {date}"
+      }
+    }
   },
   "tags": {
     "title": "Tags",

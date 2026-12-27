@@ -94,8 +94,6 @@ export interface CollabCount {
   shorts: number;
 }
 
-export const ZERO_COLLAB_COUNT: CollabCount = { sessions: 0, videos: 0, shorts: 0 };
-
 const SHORTS_HASHTAG = /#shorts/i;
 
 /** A Short: tagged, a minute or less, or `#shorts` within YouTube's three minutes. */

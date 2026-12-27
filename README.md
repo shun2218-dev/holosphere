@@ -39,7 +39,7 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 - `collab/ego-map.ts` — `buildEgoMap` → 1人のタレントの相手を、その周りに並べる（#418）。
 - `collab/collab-share.ts` — `buildCollabShare` → 年ごとのコラボ配信の割合。
 - `heatmap.ts` — `buildActivityHeatmap` → 曜日 × 時間帯の表（日本時間）。
-- `branch/branch-matrix.ts` — `buildBranchCollabMatrix` → ブランチ間のコラボの表。
+- `branch/branch-matrix.ts` — `buildBranchMatrixByYear` → ブランチ間のコラボの表。
 - `talent/leaderboard.ts` — `buildAirtimeLeaderboard` → ホストした配信時間でタレントを並べる。
 - `talent/calendar.ts` — `buildCelebrationCalendar` → 近づいている誕生日とデビュー記念日。
 - `talent/talent-theme.ts` — `talentTheme` → タレントのページの色。読みやすいコントラストにする。
@@ -87,6 +87,15 @@ Vercel Postgres + Drizzle ORM、TypeScript で作っています。
 - `/talents/[talentId]/music` — そのタレントの曲です。件数、歌のあゆみ、タブ
   （歌 / 踊ってみた / Shorts / 歌枠）に分けた一覧があります。再生数で並べるときは、
   そのタレント自身の曲どうしだけで比べます（no-shaming の決まり）。
+
+**ライブ**
+
+- `/lives` — ソロライブ、fes.、グループの公演、ツアーの一覧です。「これから」を先頭に、
+  年ごとに並べます。種類（`?kind=`）と出演者（`?talent=`）で絞り込めます。
+  `?view=calendar` は、1年分のカレンダーです。
+- `/lives/[slug]` — 1つのライブです。日程、会場、ゲスト、出演者、セットリスト、確認に
+  使ったページがあります。データは `src/data/lives.ts` と `src/data/live-setlists.ts` に
+  手で書き、データベースには入れません（曲のページへのリンクだけ、曲のカタログを読みます）。
 
 **ブランチとタグ**
 
@@ -374,6 +383,25 @@ GitHub のワークフローは無効のままです。キャッチアップと�
 [`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) に従ってください。
 取り込みをオンにしても、すべての抜けが埋まるわけではありません。理由はそのガイドに
 あります。
+
+### セットリストの確認（週1回、GitHub Actions）
+
+[`setlist-check.yml`](.github/workflows/setlist-check.yml) は、毎週月曜 10:23（日本時間）に、
+終わった公演のうち `src/data/live-setlists.ts` に記録がないものを見ます（#533）。人に確認を
+頼む Issue を作るだけで、サイトのデータは変えません。DB、YouTube API、シークレットは使いません。
+
+- 公式のイベントページに公演のレポートが載ったら、Issue を作ります。
+- 公式のイベントページがない公演は、最終日から7日で Issue を作ります。
+- 35日たってもレポートがなければ、最後の確認を頼む Issue を作ります。
+- Issue は1つの公演に1つだけで、閉じても作り直しません。1回の実行で作るのは5件までです。
+- 対象は、最終日が 2026-11-23 以降の公演です。それより前の公演は #506 で見ます。
+- サイトを読めないときや、ページが途中で切れているか別の形のときは、実行が失敗して通知が
+  届きます。記録がないまま閉じた Issue があると、実行の画面に警告が出ます。
+
+手動の実行（**Actions → Setlist check → Run workflow**）は、初めは作る予定の Issue を
+表示するだけです。手元では `npx tsx src/scripts/check-setlists.ts` で同じ確認ができます（手元から Issue は作れません）。
+GitHub は、リポジトリに約60日動きがないとスケジュールを止めます。そのときは Actions の
+画面で有効に戻してください。
 
 ## 本番の差分取り込み
 

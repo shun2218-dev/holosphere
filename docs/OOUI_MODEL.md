@@ -1,6 +1,6 @@
 # HoloSphere — Object Model & View Matrix (OOUI)
 
-_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-11-30 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
+_Status: normative · Audience: contributors (human + AI agents) · Last updated: 2026-12-27 · Tracks: [#241](https://github.com/shun2218-dev/holosphere/issues/241)_
 
 This document is the **canon for HoloSphere's object-oriented UI (OOUI)**. It names the
 objects the product is made of, fixes the views each object gets, and defines how a visitor
@@ -73,6 +73,7 @@ An object is first-class when a visitor can meaningfully **name it, list it, and
 | **Video** | YouTube video id | One upload — a cover, an original song, or an archived stream. |
 | **Branch** | `BranchId` (`JP` / `EN` / `ID`) | A hololive branch. Has members and a collective history. |
 | **Tag** | tag string (game, category, or theme) | What a Video is about. Already the axis of three boards. |
+| **Live** | `slug` in `src/data/lives.ts` | A solo live, group live, fes. or tour, past (#501) or announced (#511). Kept by hand with its sources, not in the database. |
 
 **Stream vs Video.** The DB has one table (`streams`) covering both archived live streams and
 uploads. They are the **same object** at the UI level: one YouTube video id, one page. The UI
@@ -195,12 +196,30 @@ axis, not the talent. They are not views of the roster and could not move to
 `/talents?view=…` without recreating the same category error one level down. `/tags` is
 where they belong: the collection view of the object they are actually about.
 
+### 3.6 Live
+
+| View | Old URL | Target URL | Status |
+| --- | --- | --- | --- |
+| Collection | — | `/{lang}/lives` (`?kind=`, `?talent=`; `?view=calendar`, `?year=`) | ✅ (#503, #512) |
+| Single | — | `/{lang}/lives/{slug}` (`?talent=`, `?show=`) | ✅ (#504) |
+
+The ones still to come are first, soonest first (#511). The past ones follow, newest first, under
+each year; there is no other order. `?view=calendar` shows one year as twelve months (#512): the
+next live's year, unless `?year=` asks for another. A tour's own page has a row for each city (#510). A live is past the day after its last day, in Japan. What isn't confirmed is said to be
+unconfirmed: a live whose performers' names aren't known shows how many there were.
+A past live without a setlist says it hasn't been confirmed yet, however long ago it was. It says it
+couldn't be confirmed only when `live-setlists.ts` has a `none` record: the day someone looked and
+the pages they looked at (#533).
+On the single view, choosing a performer narrows the setlist (selection, §4 rule 2); the
+sentence that names them links to their page. A song links to its page when it has one.
+Talent and Song pages don't link back yet (#505).
+
 ---
 
 ## 4. Navigation graph
 
 Every arrow below can be followed in the shipped UI. The header also links every page to
-Home, `/music`, `/talents` and `/tags`. An object shown without a link to its own view
+Home, `/music`, `/talents`, `/lives` and `/tags`. An object shown without a link to its own view
 is a defect. Known gaps are listed after the rules.
 
 ```
