@@ -18,7 +18,10 @@
  * use ON CONFLICT DO NOTHING (composite PKs whose rows are immutable once written;
  * existing rows are kept); everything else DO UPDATE. Nothing is ever deleted from
  * the target — this is an additive UPSERT, so only the INSERT order matters (parents
- * before children); there is no TRUNCATE/DELETE pass to order. The fixture's sample
+ * before children); there is no TRUNCATE/DELETE pass to order. The one exception is the
+ * channel Fuwawa and Mococo share (#532): its videos get the host, kind and owners of
+ * `@/data/shared-channel`, so an old local row can't undo `repair-shared-channel.ts`.
+ * The fixture's sample
  * streams (`s-001`-style ids from `HOLOLIVE_DATASET`) are EXCLUDED by default so
  * production only carries real YouTube data — pass --include-fixture to copy them too.
  * FK-child rows that reference an excluded stream are skipped (video_stats_history) or
@@ -55,6 +58,7 @@ import {
 } from '@/db/schema';
 import { COLLAB_SNAPSHOT_KEYS } from '@/domain/collab/collab-snapshot';
 
+import { copySharedStream, isSharedChannelRow } from './_copy-shared-channel';
 import { describe, urlFromEnvFile } from './_db-env';
 import { METRICS_SWEEPS_KEY } from './_sweep-log';
 
@@ -193,6 +197,12 @@ async function main(): Promise<void> {
       : streamRowsAll.filter((row) => !fixtureStreamIds.has(row.id));
     const copiedStreamIds = new Set(streamRows.map((row) => row.id));
     const participantRows = participantRowsAll.filter((row) => copiedStreamIds.has(row.streamId));
+    // The shared channel's videos are copied apart, with their participants (#532).
+    const sharedStreamRows = streamRows.filter(isSharedChannelRow);
+    const sharedParticipants = new Map<string, typeof participantRows>(
+      sharedStreamRows.map((row) => [row.id, []]),
+    );
+    for (const row of participantRows) sharedParticipants.get(row.streamId)?.push(row);
 
     // FK-child tables keyed on a stream id: a row pointing at a stream we are NOT
     // copying (an excluded fixture stream) would violate the FK on INSERT. Drop such
@@ -231,7 +241,8 @@ async function main(): Promise<void> {
       return;
     }
 
-    // ---- Write in FK order, batched UPSERTs. Nothing is ever deleted.
+    // ---- Write in FK order, batched UPSERTs. Nothing is ever deleted,
+    // except the wrong owner of a shared channel's video.
     const copyBatched = async <T>(
       label: string,
       rows: T[],
@@ -269,22 +280,34 @@ async function main(): Promise<void> {
         });
     });
 
-    await copyBatched('streams', streamRows, async (batch) => {
-      await target
-        .insert(streams)
-        .values(batch)
-        .onConflictDoUpdate({
-          target: streams.id,
-          set: {
-            title: excluded(streams.title),
-            hostId: excluded(streams.hostId),
-            startedAt: excluded(streams.startedAt),
-            durationMin: excluded(streams.durationMin),
-            kind: excluded(streams.kind),
-            tags: excluded(streams.tags),
-            rawTags: excluded(streams.rawTags),
-          },
-        });
+    await copyBatched(
+      'streams',
+      streamRows.filter((row) => !isSharedChannelRow(row)),
+      async (batch) => {
+        await target
+          .insert(streams)
+          .values(batch)
+          .onConflictDoUpdate({
+            target: streams.id,
+            set: {
+              title: excluded(streams.title),
+              hostId: excluded(streams.hostId),
+              startedAt: excluded(streams.startedAt),
+              durationMin: excluded(streams.durationMin),
+              kind: excluded(streams.kind),
+              tags: excluded(streams.tags),
+              rawTags: excluded(streams.rawTags),
+            },
+          });
+      },
+    );
+
+    await copyBatched('streams (shared channel)', sharedStreamRows, async (batch) => {
+      for (const row of batch) {
+        await target.transaction((tx) =>
+          copySharedStream(tx, row, sharedParticipants.get(row.id) ?? []),
+        );
+      }
     });
 
     await copyBatched('video_stats_history', historyRows, async (batch) => {
@@ -309,11 +332,15 @@ async function main(): Promise<void> {
         });
     });
 
-    await copyBatched('stream_participants', participantRows, async (batch) => {
-      // Composite-PK edges: keep whatever the target already has (e.g. a fresher
-      // extraction the scheduler just wrote) and only add what is missing.
-      await target.insert(streamParticipants).values(batch).onConflictDoNothing();
-    });
+    await copyBatched(
+      'stream_participants',
+      participantRows.filter((row) => !sharedParticipants.has(row.streamId)),
+      async (batch) => {
+        // Composite-PK edges: keep whatever the target already has (e.g. a fresher
+        // extraction the scheduler just wrote) and only add what is missing.
+        await target.insert(streamParticipants).values(batch).onConflictDoNothing();
+      },
+    );
 
     await copyBatched('tag_aliases', aliasRows, async (batch) => {
       await target

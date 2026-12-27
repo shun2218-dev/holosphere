@@ -37,6 +37,8 @@ export interface TalentSummaryProps {
    * been recorded. Null otherwise.
    */
   statsNote?: string | null;
+  /** Under the numbers, for a talent who shares their channel: what is in them (#532). */
+  channelNote?: string | null;
   /** At most five, most shared first. */
   collaborators: readonly SummaryCollaborator[];
   collaboratorsHeading: string;
@@ -60,6 +62,7 @@ export function TalentSummary({
   stats,
   statsLabel,
   statsNote = null,
+  channelNote = null,
   collaborators,
   collaboratorsHeading,
   note,
@@ -88,6 +91,11 @@ export function TalentSummary({
       {statsNote ? (
         <p data-testid="talent-stats-note" className="-mt-3 text-muted text-xs leading-[1.8]">
           {statsNote}
+        </p>
+      ) : null}
+      {channelNote ? (
+        <p data-testid="talent-channel-note" className="-mt-3 text-muted text-xs leading-[1.8]">
+          {channelNote}
         </p>
       ) : null}
       {collaborators.length > 0 ? (
@@ -136,10 +144,17 @@ export interface TalentStatRowProps {
   label: string;
   /** Under the row: why a number shows 「集計中」 (#427). */
   note?: string | null;
+  /** Under the row, for a talent who shares their channel (#532). */
+  channelNote?: string | null;
 }
 
 /** The numbers in a row of three, under the hero on a phone. */
-export function TalentStatRow({ stats, label, note = null }: TalentStatRowProps) {
+export function TalentStatRow({
+  stats,
+  label,
+  note = null,
+  channelNote = null,
+}: TalentStatRowProps) {
   const row = (
     <dl aria-label={label} data-testid="talent-stat-row" className="grid grid-cols-3 gap-2">
       {stats.map((stat) => (
@@ -153,13 +168,23 @@ export function TalentStatRow({ stats, label, note = null }: TalentStatRowProps)
       ))}
     </dl>
   );
-  if (!note) return row;
+  if (!note && !channelNote) return row;
   return (
     <div>
       {row}
-      <p data-testid="talent-stat-row-note" className="mt-2 text-muted text-xs leading-[1.8]">
-        {note}
-      </p>
+      {note ? (
+        <p data-testid="talent-stat-row-note" className="mt-2 text-muted text-xs leading-[1.8]">
+          {note}
+        </p>
+      ) : null}
+      {channelNote ? (
+        <p
+          data-testid="talent-stat-row-channel-note"
+          className="mt-2 text-muted text-xs leading-[1.8]"
+        >
+          {channelNote}
+        </p>
+      ) : null}
     </div>
   );
 }

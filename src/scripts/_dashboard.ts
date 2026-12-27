@@ -24,6 +24,7 @@
  * live roster (`airtimeLeaderboardFromTotals`), which is ~90 rows of work.
  */
 
+import { videoOwnerIds } from '@/data/shared-channel';
 import {
   type BranchMatrixByYear,
   type BranchMatrixVideo,
@@ -249,16 +250,18 @@ export function createAirtimeAccumulator(): AirtimeAccumulator {
 /**
  * Credit one stream's minutes to its **host** — the same attribution rule
  * `buildAirtimeLeaderboard` uses (crediting participants would count a collab's minutes
- * once per attendee). Negative durations clamp to 0.
+ * once per attendee; both owners of a shared channel get theirs, #532). Negative durations clamp to 0.
  */
 export function accumulateAirtime(acc: AirtimeAccumulator, stream: DashboardStream): void {
-  let entry = acc.totals.get(stream.hostId);
-  if (!entry) {
-    entry = { streamCount: 0, liveMinutes: 0 };
-    acc.totals.set(stream.hostId, entry);
+  for (const talentId of videoOwnerIds(stream)) {
+    let entry = acc.totals.get(talentId);
+    if (!entry) {
+      entry = { streamCount: 0, liveMinutes: 0 };
+      acc.totals.set(talentId, entry);
+    }
+    entry.streamCount += 1;
+    entry.liveMinutes += Math.max(0, stream.durationMin);
   }
-  entry.streamCount += 1;
-  entry.liveMinutes += Math.max(0, stream.durationMin);
 }
 
 /**

@@ -427,6 +427,15 @@ describe('POST /api/ingestion/poll — YouTube failures (#323)', () => {
       },
     ],
     [
+      503,
+      'The talents table lacks mococo-abyssgard, who share a channel (#532).',
+      () => {
+        h.state.hostRows = [{ id: 'fuwawa-abyssgard' }];
+        h.state.rosterRows = [{ id: 'fuwawa-abyssgard', name: 'Fuwawa Abyssgard' }];
+        return makeRequest({ channelId: CHANNEL });
+      },
+    ],
+    [
       502,
       'Could not read the channel feed: RSS HTTP 500',
       () => {
