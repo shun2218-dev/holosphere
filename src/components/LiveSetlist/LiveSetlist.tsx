@@ -30,7 +30,7 @@ export interface SetlistShow {
 export interface LiveSetlistProps {
   /** Before it's over there is no setlist to confirm, so it says when it comes. */
   phase: LivePhase;
-  /** Null when no source we trust has one. */
+  /** Null when we have none: `wasChecked` says whether anyone has looked. */
   setlist: {
     isPartial: boolean;
     shows: readonly SetlistShow[];
@@ -41,6 +41,8 @@ export interface LiveSetlistProps {
     /** Every show, for the tabs. Empty when there was only one. */
     tabs: readonly { label: string; href: string; active: boolean }[];
   } | null;
+  /** Someone looked for a setlist after the live and found none. Time alone never sets it. */
+  wasChecked: boolean;
   /** Whose songs these are, when someone is chosen. */
   chosen: { person: Extract<LivePerson, { id: string }>; clearHref: string } | null;
   /** Two columns, and only the guests named. */
@@ -57,6 +59,7 @@ const AVATARS = 5;
 export function LiveSetlist({
   phase,
   setlist,
+  wasChecked,
   chosen,
   isSolo,
   hasGuests,
@@ -70,7 +73,7 @@ export function LiveSetlist({
       </h2>
       {setlist === null ? (
         <p className="mt-3 text-muted" data-testid="live-setlist-unknown">
-          {phase === 'past' ? labels.unknown : labels[phase]}
+          {phase !== 'past' ? labels[phase] : wasChecked ? labels.unknown : labels.unchecked}
         </p>
       ) : (
         <>
