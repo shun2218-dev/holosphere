@@ -1,8 +1,9 @@
 # HoloSphere
 
 ホロライブの歌、タレント、ライブを探せるサイトです。**非公式のファンサイトです。**
-カバー株式会社とホロライブプロダクションとは関係ありません。サイトは、GitHub の
-このリポジトリの About にあるリンクから開けます。
+カバー株式会社とホロライブプロダクションとは関係ありません。
+
+サイト: <https://holosphere-eta.vercel.app>
 
 ## 見られるもの
 
@@ -16,18 +17,15 @@
 
 ## 使っている技術
 
-Next.js 16（App Router + Cache Components）、React 19、Tailwind CSS v4、
-Postgres（Neon）+ Drizzle ORM、TypeScript。
+Next.js 16（App Router + Cache Components）、React 19、Tailwind CSS v4、Postgres（Neon）+ Drizzle ORM、TypeScript。
 
-| フォルダー | 中身 |
-| --- | --- |
-| `src/app/` | ページと API |
-| `src/components/` | 画面の部品と、その Storybook |
-| `src/domain/` | 集計などの計算 |
-| `src/db/`、`drizzle/` | データベースの読み書き、スキーマ、マイグレーション |
-| `src/data/` | 手で管理するデータ（名簿、ライブなど） |
-| `src/ingestion/`、`src/scripts/` | YouTube からの取り込み、運用のスクリプト |
-| `infra/aws/`、`.github/workflows/` | 定期実行のジョブと CI |
+- `src/app/` — ページと API
+- `src/components/` — 画面の部品と、その Storybook
+- `src/domain/` — 集計などの計算
+- `src/db/`、`drizzle/` — データベースの読み書き、スキーマ、マイグレーション
+- `src/data/` — 手で管理するデータ（名簿、ライブなど）
+- `src/ingestion/`、`src/scripts/` — YouTube からの取り込み、運用のスクリプト
+- `infra/aws/`、`.github/workflows/` — 定期実行のジョブと CI
 
 ## 始め方
 
@@ -57,8 +55,7 @@ Node.js 24（CI と同じ）と Docker を使います。
    ```
 
 http://localhost:3000 で開けます。サンプルのデータは少ないので、空の欄があります。
-止め方や、集計の欄を埋める方法は
-[開発ガイド](docs/DEVELOPMENT.md#ローカルのデータベースと開発)にあります。
+止め方や、集計の欄を埋める方法は [開発ガイド](docs/DEVELOPMENT.md#ローカルのデータベースと開発)にあります。
 
 ## よく使うコマンド
 
