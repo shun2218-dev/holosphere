@@ -112,8 +112,8 @@ import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from '.
  * Each function is a Cache Components (`use cache`) entry point:
  *   - `cacheLife('hours')` gives ISR-style time-based revalidation — the data
  *     changes a few times a day at most, so an hourly window is appropriate.
- *   - `cacheTag(...)` lets the mutation layer invalidate precisely (per entity)
- *     via `updateTag`/`revalidateTag` instead of blowing away the whole route.
+ *   - `cacheTag(...)` lets the ingestion and analytics endpoints invalidate precisely
+ *     (per entity) via `revalidateTag` instead of blowing away the whole route.
  *
  * The Drizzle query builder fully parameterizes every value, so these reads are
  * not susceptible to SQL injection. Results are mapped into the exact domain
@@ -307,9 +307,8 @@ export async function getTalentPageData(
 ): Promise<TalentPageData | null> {
   'use cache';
   cacheLife('hours');
-  // Coarse tags keep existing ingestion/admin invalidation (`revalidateTag`/
-  // `updateTag` on STREAMS_TAG/TALENTS_TAG) busting this entry; the precise
-  // per-talent tag is additive for future fine-grained invalidation.
+  // The coarse tags keep ingestion's `revalidateTag(STREAMS_TAG)` busting this entry;
+  // the precise per-talent tag is additive for future fine-grained invalidation.
   cacheTag(TALENTS_TAG, STREAMS_TAG, talentTag(talentId));
 
   // 1. The subject talent. Absent → signal not-found to the caller.

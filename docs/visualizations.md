@@ -107,8 +107,8 @@ on the server and passes plain, serializable data to the components.
 
 - Reads are cached with the Next 16 **`use cache`** directive
   (`cacheLife('hours')`, per-entity `cacheTag`), giving ISR-style revalidation.
-- Mutations go through Server Actions ([`src/db/actions.ts`](../src/db/actions.ts))
-  which invalidate the relevant tag via `updateTag`.
+- Pages only read. The ingestion endpoints, the nightly jobs and the scripts write;
+  see [`ARCHITECTURE.md`](./ARCHITECTURE.md) §1 for which cache tags they refresh.
 
 See the [README](../README.md) for local database setup (Docker) and the schema
 in [`src/db/schema.ts`](../src/db/schema.ts).
