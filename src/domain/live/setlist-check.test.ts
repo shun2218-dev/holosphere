@@ -28,6 +28,17 @@ describe('checkProblems', () => {
     ]);
   });
 
+  it.each([
+    'http://example.com/',
+    'https://',
+    'example.com',
+    '',
+  ])('needs an https address for each page, not "%s"', (url) => {
+    const pages = [...sources, { kind: 'press', url }] as const;
+    const check = { checkedOn: '2026-12-12', sources: pages };
+    expect(checkProblems(live, check, today)).toEqual(['a page is not an https address']);
+  });
+
   it.each(['', '2026-12', '2026-13-01', '2027-02-30'])('needs a real date, not "%s"', (day) => {
     expect(checkProblems(live, { checkedOn: day, sources }, today)).toEqual([
       'checkedOn is not a date',
