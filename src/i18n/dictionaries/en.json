@@ -34,6 +34,8 @@
     "music": "Music",
     "language": "Language",
     "menu": "Menu",
+    "main": "Primary",
+    "breadcrumb": "Breadcrumb",
     "talents": "Talents",
     "lives": "Lives",
     "tags": "Tags"
@@ -715,6 +717,7 @@
     "versionsOne": "1 version",
     "singers": "{count} singers",
     "singersOne": "1 singer",
+    "reachJoin": " · ",
     "countLine": "{count} songs",
     "countLineOne": "1 song",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
@@ -763,6 +766,7 @@
     "moreOther": "+{count} more",
     "cast": "With {names}",
     "stages": "{count} shows",
+    "placeJoin": " · ",
     "venueUnknown": "Venue not confirmed",
     "nameJoin": ", ",
     "empty": "No lives match.",
@@ -783,6 +787,7 @@
         "nameJoin": ", "
       },
       "schedule": {
+        "placeJoin": " · ",
         "heading": "Schedule",
         "countOne": "1 show",
         "countOther": "{count} shows",
@@ -827,7 +832,8 @@
         "nameJoin": ", "
       },
       "sources": {
-        "label": "Sources:",
+        "join": " · ",
+        "label": "Sources: ",
         "official": "Official page",
         "cast": "Official cast list",
         "post": "The artist’s post on X",

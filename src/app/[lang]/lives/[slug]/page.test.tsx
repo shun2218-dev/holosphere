@@ -86,7 +86,7 @@ it('shows where a live went, when it had more than one city', async () => {
   // An afternoon and an evening show in Yokohama, then two days in Tokyo.
   expect(await htmlFor('kowairo-entropy')).toContain('4公演');
   const withGuests = await htmlFor('world-tour-25');
-  expect(withGuests).toContain('ICC Sydney · SMASH!');
+  expect(withGuests).toContain('ICC Sydney・SMASH!');
   // The guests are in the schedule, so the header doesn't list them again.
   const header = withGuests.slice(0, withGuests.indexOf('data-testid="live-schedule"'));
   expect(header).not.toContain('/ja/talents/ouro-kronii');

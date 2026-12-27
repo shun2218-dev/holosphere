@@ -12,6 +12,8 @@
  * test.
  */
 
+import type { Locale } from '@/i18n/config';
+
 export const MILESTONE_OG_SIZE = { width: 1200, height: 630 } as const;
 
 export interface MilestoneOgParams {
@@ -27,6 +29,8 @@ export interface MilestoneOgParams {
   accent: string;
   /** Short uppercase brand tag shown in the pill. */
   tag: string;
+  /** For the line at the bottom. URLs shared before `lang` existed get English. */
+  lang: Locale;
 }
 
 const NAME_MAX = 60;
@@ -64,5 +68,6 @@ export function parseMilestoneOgParams(searchParams: URLSearchParams): Milestone
     kind: known ? rawKind : 'default',
     accent: style.accent,
     tag: style.tag,
+    lang: searchParams.get('lang') === 'ja' ? 'ja' : 'en',
   };
 }

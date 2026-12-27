@@ -35,9 +35,9 @@ describe('<EngagementByTag />', () => {
       `/ja/tags/${encodeURIComponent('歌枠')}`,
     ]);
     expect(links.map((link) => link.textContent)).toEqual([
-      'Crystar 26%、11配信',
-      'AC/DC 100%?# 25.4%、1配信',
-      '歌枠 25%、1,234配信',
+      'Crystar 26%、11本',
+      'AC/DC 100%?# 25.4%、1本',
+      '歌枠 25%、1,234本',
     ]);
   });
 
@@ -66,7 +66,7 @@ describe('<EngagementByTag />', () => {
     expect(screen.getByText(/「（高評価＋コメント）÷再生数」の中央値/)).toBeInTheDocument();
     const notes = screen.getByTestId('engagement-notes');
     expect(notes).toHaveTextContent(
-      '5配信未満のタグは除いています。タレント名だと確認できているタグは除いています。2026年10月25日時点',
+      '5本未満のタグは除いています。タレント名だと確認できているタグは除いています。2026年10月25日時点',
     );
     expect(notes).toHaveTextContent('再生数、高評価、コメント数がそろっている配信だけ');
     unmount();

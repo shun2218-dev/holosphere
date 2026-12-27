@@ -133,7 +133,12 @@ async function TagContent({ params }: PageProps) {
       />
       {newest ? <Backdrop art={[{ videoId: newest.id, vertical: newest.vertical }]} /> : null}
       <div className={HEAD}>
-        <Breadcrumb href={`/${locale}/tags`} label={t.backToTags} testId="back-to-tags" />
+        <Breadcrumb
+          href={`/${locale}/tags`}
+          label={t.backToTags}
+          navLabel={dict.nav.breadcrumb}
+          testId="back-to-tags"
+        />
         <h1
           className={cn(
             'mt-5 font-light text-accent [overflow-wrap:anywhere]',

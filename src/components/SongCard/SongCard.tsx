@@ -13,6 +13,8 @@ export interface SongCardLabels {
   singers: string;
   /** One talent has sung it: "1 singer" in English. */
   singersOne: string;
+  /** Between the two. */
+  reachJoin: string;
 }
 
 export const DEFAULT_LABELS: SongCardLabels = {
@@ -20,6 +22,7 @@ export const DEFAULT_LABELS: SongCardLabels = {
   versionsOne: '1 version',
   singers: '{count} singers',
   singersOne: '1 singer',
+  reachJoin: ' · ',
 };
 
 export interface SongCardProps {
@@ -60,7 +63,7 @@ export function SongCard({
       : fillTemplate(labels.versions, { count: versionCount });
   const singers =
     singerCount === 1 ? labels.singersOne : fillTemplate(labels.singers, { count: singerCount });
-  const reach = `${versions} · ${singers}`;
+  const reach = `${versions}${labels.reachJoin}${singers}`;
 
   const body = (
     <>

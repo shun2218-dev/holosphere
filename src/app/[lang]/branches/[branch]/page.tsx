@@ -180,7 +180,12 @@ async function BranchContent({ params }: PageProps) {
           })}
         />
       ) : null}
-      <Breadcrumb href={talentsHref(locale)} label={t.backToTalents} testId="back-to-talents" />
+      <Breadcrumb
+        href={talentsHref(locale)}
+        label={t.backToTalents}
+        navLabel={dict.nav.breadcrumb}
+        testId="back-to-talents"
+      />
 
       <PageHeader
         title={`hololive ${label}`}

@@ -52,6 +52,12 @@ describe('parseMilestoneOgParams', () => {
     expect(p.label).toBe('100回目のマイクラ配信');
   });
 
+  it('knows Japanese; an unknown language, or none, is English', () => {
+    expect(parse('lang=ja').lang).toBe('ja');
+    expect(parse('lang=fr').lang).toBe('en');
+    expect(parse('').lang).toBe('en');
+  });
+
   it('exposes the standard 1200×630 OG size', () => {
     expect(MILESTONE_OG_SIZE).toEqual({ width: 1200, height: 630 });
   });

@@ -141,19 +141,19 @@ export const TieEdgeCase: Story = {
 /** Japanese copy — every string is passed in (the component holds no hardcoded copy). */
 export const Localized: Story = {
   args: {
-    heading: '今伸びている歌',
-    sub: '観測開始以降、最も視聴が伸びている曲。',
+    heading: 'いま伸びている歌',
+    sub: '各曲の最新の記録までの最大7日間に増えた再生数',
     rows: [
-      risingRow('idol', 'アイドル', '120万 再生 · 4本'),
-      risingRow('phony', 'フォニイ', '34万 再生 · 3本'),
+      risingRow('idol', 'アイドル', '120万回再生'),
+      risingRow('phony', 'フォニイ', '34万回再生'),
     ],
     since: '2026年6月14日から計測',
-    dataAsOf: '2026年7月19日 時点',
-    listAria: '急上昇中の曲',
+    dataAsOf: '2026年7月19日に集計',
+    listAria: 'いま伸びている歌',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('今伸びている歌')).toBeVisible();
+    await expect(canvas.getByText('いま伸びている歌')).toBeVisible();
     await expect(canvas.getByTestId('song-ranking-since')).toHaveTextContent('計測');
   },
 };

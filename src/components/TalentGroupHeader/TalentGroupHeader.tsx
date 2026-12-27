@@ -5,11 +5,11 @@ import { cn } from '@/utils/cn';
 export interface TalentGroupHeaderProps {
   /** The unit or generation: 「アソビ★まわり隊！」. */
   heading: string;
-  /** Already formatted: 「ホロライブ JP・2026年9月デビューの4人」. Empty for none. */
+  /** Already formatted: 「hololive JP・2026年9月デビューの4人」. Empty for none. */
   summary: string;
   /** The filter, and the link that removes it: 「アソビ★まわり隊！ 4人 ×」. */
   clear: { label: string; hint: string; href: string };
-  /** Their whole branch: 「JP 49人をすべて」. */
+  /** Their whole branch: 「JPの49人をすべて見る」. */
   branch: { label: string; href: string };
   className?: string;
 }

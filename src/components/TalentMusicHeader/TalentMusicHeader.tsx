@@ -8,7 +8,8 @@ import { cn } from '@/utils/cn';
 export interface TalentMusicHeaderProps {
   /** 「星街すいせいの歌」 */
   title: string;
-  back: { label: string; href: string };
+  /** `navLabel` names the landmark for screen readers. */
+  back: { label: string; href: string; navLabel: string };
   /**
    * The number of songs, already formatted, and its unit: 「92」「本」. The same
    * number as the 歌 tab. Null when they have none.
@@ -48,7 +49,12 @@ export function TalentMusicHeader({
       className="-mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between"
     >
       <header className="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-6 md:px-10 lg:pt-10 lg:pb-8">
-        <Breadcrumb href={back.href} label={back.label} testId="talent-music-back" />
+        <Breadcrumb
+          href={back.href}
+          label={back.label}
+          navLabel={back.navLabel}
+          testId="talent-music-back"
+        />
         <div className="min-w-0">
           <h1 className="break-keep font-light text-[40px] text-accent leading-[1.15] tracking-[-0.03em] [overflow-wrap:anywhere] md:text-[56px]">
             {title}

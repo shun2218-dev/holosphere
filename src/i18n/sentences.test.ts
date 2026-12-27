@@ -4,6 +4,35 @@ import en from './dictionaries/en.json';
 import ja from './dictionaries/ja.json';
 import { findJoinedSentences, joinSentences, sentenceGap, storyJoinedSentences } from './sentences';
 
+/** Every string in a dictionary, with its key: `lives.detail.back`. */
+const entries = (value: unknown, key = ''): [string, string][] =>
+  typeof value === 'string'
+    ? [[key, value]]
+    : value && typeof value === 'object'
+      ? Object.entries(value).flatMap(([k, v]) => entries(v, key ? `${key}.${k}` : k))
+      : [];
+
+/**
+ * Words and marks the Japanese site doesn't use, and what it says instead: the house
+ * style in `docs/UI_SPEC.md` §1.4 (#531). `except` lists the keys that may have them.
+ */
+const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[] = [
+  { find: /ブランチ/, say: '支部' },
+  { find: /ショート/, say: 'Shorts' },
+  // `music.intro` isn't on any page.
+  { find: /フィルタ/, say: '絞り込み', except: ['music.intro'] },
+  { find: /歌枠ライブ/, say: '歌枠', except: ['music.intro'] },
+  { find: /最も/, say: 'いちばん' },
+  { find: /マイルストーン/, say: '大台' },
+  { find: /いま、/, say: '現在、' },
+  { find: /％/, say: '%' },
+  // The formula, beside 「÷」.
+  { find: /＋/, say: '+', except: ['engagementByTag.sub'] },
+  { find: /～/, say: '〜 (U+301C)' },
+  { find: /[\p{sc=Hira}\p{sc=Kana}\p{sc=Han}ー]:/u, say: '：' },
+  { find: /[\d}\]] (?:本|回|人|曲)/, say: 'no space before the unit' },
+];
+
 /** Every string in a dictionary. */
 const strings = (value: unknown): string[] =>
   typeof value === 'string'
@@ -141,5 +170,12 @@ describe('the Japanese dictionary', () => {
     // English strings that follow another sentence may start with a space
     // (" Hosts who aren't…"); the Japanese ones must not, or 「。」 gets a gap.
     expect(strings(ja).filter((s) => /^ \p{L}/u.test(s))).toEqual([]);
+  });
+
+  it.each(NOT_OUR_WORDS)('never says $find, but $say (#531)', ({ find, except = [] }) => {
+    const found = entries(ja).filter(([, text]) => find.test(text));
+    expect(found.filter(([key]) => !except.includes(key))).toEqual([]);
+    // An exception that is no longer needed goes.
+    expect(found.map(([key]) => key)).toEqual(expect.arrayContaining([...except]));
   });
 });

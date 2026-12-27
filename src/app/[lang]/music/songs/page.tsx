@@ -68,7 +68,12 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
           { name: t.title, path: `/${locale}/music/songs` },
         ])}
       />
-      <Breadcrumb href={`/${locale}/music`} label={t.backToMusic} testId="back-to-music" />
+      <Breadcrumb
+        href={`/${locale}/music`}
+        label={t.backToMusic}
+        navLabel={dict.nav.breadcrumb}
+        testId="back-to-music"
+      />
       <PageHeader title={t.title} intro={t.intro} />
       <Suspense
         fallback={
@@ -152,6 +157,7 @@ async function SongCollection({
                 versionsOne: t.versionsOne,
                 singers: t.singers,
                 singersOne: t.singersOne,
+                reachJoin: t.reachJoin,
               }}
             />
           </li>

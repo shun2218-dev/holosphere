@@ -50,6 +50,7 @@ export const Japanese: Story = {
   parameters: { nextjs: { appDirectory: true, navigation: { pathname: '/ja/tags' } } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible();
     await expect(canvas.getByTestId('nav-talents')).toHaveTextContent(ja.nav.talents);
     await expect(canvas.getByTestId('nav-music')).toHaveTextContent(ja.nav.music);
     await expect(canvas.getByTestId('nav-tags')).toHaveTextContent(ja.nav.tags);

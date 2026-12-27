@@ -73,7 +73,7 @@ export function LiveSchedule({ stops, showCount, labels }: LiveScheduleProps) {
                 <h3 className="text-[17px] leading-[1.45] md:text-xl">{stop.city}</h3>
                 <p className="mt-0.5 text-muted text-sm">
                   {stop.venue}
-                  {stop.event ? ` · ${stop.event}` : null}
+                  {stop.event ? `${labels.placeJoin}${stop.event}` : null}
                 </p>
               </div>
               {stop.guests.length > 0 ? <Guests guests={stop.guests} labels={labels} /> : null}

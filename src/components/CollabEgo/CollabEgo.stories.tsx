@@ -158,7 +158,7 @@ export const AfterChoosingAPartner: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-ego-from')).toHaveTextContent(
-      '星街すいせいとさくらみこ361回2人の配信を見る ›',
+      '星街すいせいとさくらみこ361回2人が出た企画を見る ›',
     );
     await expect(canvas.getByTestId('collab-ego-from-pair')).toHaveAttribute(
       'href',
@@ -191,7 +191,7 @@ export const AfterChoosingAPartnerPhone: Story = {
   },
 };
 
-/** On a phone: name first, then the map, then five rows and 「8人すべて」. */
+/** On a phone: name first, then the map, then five rows and 「8人をすべて見る」. */
 export const Phone: Story = {
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
@@ -201,7 +201,7 @@ export const Phone: Story = {
     await expect(rows.getByTestId('collab-ego-row-watame')).not.toBeVisible();
     await labelsClear(canvasElement);
     await namesClearOfAvatars(canvasElement);
-    await userEvent.click(canvas.getByText('8人すべて'));
+    await userEvent.click(canvas.getByText('8人をすべて見る'));
     const more = within(canvas.getByTestId('collab-ego-more'));
     await expect(more.getByTestId('collab-ego-more-row-watame')).toBeVisible();
     // The control stays, now saying 「閉じる」, and closes the list again.

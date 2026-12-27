@@ -51,7 +51,7 @@ export interface CollabEgoProps {
   className?: string;
 }
 
-/** Rows a phone shows before 「8人すべて」. */
+/** Rows a phone shows before 「8人をすべて見る」. */
 const PHONE_ROWS = 5;
 
 const pct = (units: number): string => `${(units / EGO_BOX) * 100}%`;
@@ -353,7 +353,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               />
               {partners.length > PHONE_ROWS ? (
                 <details className="group lg:hidden" data-testid="collab-ego-more">
-                  {/* Stays in both states: 「8人すべて」 to open, 「閉じる」 to close. */}
+                  {/* Stays in both states: 「8人をすべて見る」 to open, 「閉じる」 to close. */}
                   <summary
                     className={cn(
                       LINK,

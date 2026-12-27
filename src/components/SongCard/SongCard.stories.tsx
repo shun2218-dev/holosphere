@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { songRef } from '@/domain/view/refs';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { SongCard } from './SongCard';
 
@@ -61,6 +62,19 @@ export const TwoVersionsOneSinger: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('2 versions · 1 singer')).toBeInTheDocument();
+  },
+};
+
+/** 「動画53本、33人」 (#531). */
+export const Japanese: Story = {
+  args: {
+    song: songRef('king', 'KING', '/ja/music/songs/king'),
+    versionCount: 53,
+    singerCount: 33,
+    labels: ja.songs,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('動画53本、33人')).toBeInTheDocument();
   },
 };
 

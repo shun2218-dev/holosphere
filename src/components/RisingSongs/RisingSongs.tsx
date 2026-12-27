@@ -4,7 +4,7 @@ export interface RisingSongItem {
   songKey: string;
   title: string;
   href: string;
-  /** Localized gain, e.g. "＋53.8万回". */
+  /** Localized gain, e.g. "+53.8万回". */
   gain: string;
 }
 

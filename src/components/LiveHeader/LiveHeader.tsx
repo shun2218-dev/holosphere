@@ -9,7 +9,7 @@ import { cn } from '@/utils/cn';
 
 export interface LiveHeaderProps {
   title: string;
-  /** 「2025年3月8日～9日」 */
+  /** 「2025年3月8日〜9日」 */
   date: string;
   /** The first day, `YYYY-MM-DD`. */
   startDate: string;

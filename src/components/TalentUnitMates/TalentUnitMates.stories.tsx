@@ -38,7 +38,10 @@ const meta = {
   args: {
     heading: 'JP アソビ★まわり隊！のほかの3人',
     mates: MATES,
-    all: { label: 'JP アソビ★まわり隊！の4人を一覧で', href: '/ja/talents?group=asobimawaritai' },
+    all: {
+      label: 'JP アソビ★まわり隊！の4人を一覧で見る',
+      href: '/ja/talents?group=asobimawaritai',
+    },
     layout: 'grid',
     headingId: 'unit-mates',
   },

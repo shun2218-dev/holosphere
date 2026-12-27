@@ -119,7 +119,12 @@ export default async function LivePage({ params, searchParams }: PageProps) {
             tone={theme ? 'faint' : 'site'}
           />
         ) : null}
-        <Breadcrumb href={livesPath(locale)} label={t.back} testId="back-to-lives" />
+        <Breadcrumb
+          href={livesPath(locale)}
+          label={t.back}
+          navLabel={dict.nav.breadcrumb}
+          testId="back-to-lives"
+        />
         <LiveHeader
           title={live.title}
           date={longLiveDate(live, locale)}
@@ -308,7 +313,7 @@ function Sources({
   const reviewed = longLiveDate({ startDate: live.reviewedOn, endDate: live.reviewedOn }, locale);
   return (
     <p className="mt-9 text-[13px] text-muted" data-testid="live-sources">
-      {labels.label}{' '}
+      {labels.label}
       {[...sources.values()].map(({ url, kind }) => (
         <span key={url}>
           <a
@@ -321,7 +326,7 @@ function Sources({
               ? fillTemplate(labels.press, { host: new URL(url).hostname.replace(/^www\./, '') })
               : labels[kind]}
           </a>
-          {' · '}
+          {labels.join}
         </span>
       ))}
       {fillTemplate(labels.reviewed, { date: reviewed })}

@@ -112,9 +112,9 @@ const penlightOf = async (lang: string, talentId: string) => {
 };
 
 it.each([
-  ['ja', 'irys', '公式ペンライト: ピンク（hololive 7th fes.）'],
+  ['ja', 'irys', '公式ペンライト：ピンク（hololive 7th fes.）'],
   ['en', 'irys', 'Official penlight: Pink (hololive 7th fes.)'],
-  ['ja', 'nanashi-mumei', '公式ペンライト: ライトグリーン（hololive 6th fes.）'],
+  ['ja', 'nanashi-mumei', '公式ペンライト：ライトグリーン（hololive 6th fes.）'],
   ['en', 'minato-aqua', 'Official penlight: Light pink (hololive 5th fes.)'],
 ])('/%s/talents/%s shows the colour with the fes. it is from', async (lang, id, line) => {
   expect(await penlightOf(lang, id)).toBe(line);
@@ -616,7 +616,7 @@ it("lists a new talent's unit, and links the unit to all of it (#427)", async ()
     expect(html).toContain(`data-testid="talent-unit-mates-${layout}"`);
     expect(html).toMatch(
       new RegExp(
-        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai">JP アソビ★まわり隊！の4人を一覧で<`,
+        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai">JP アソビ★まわり隊！の4人を一覧で見る<`,
       ),
     );
   }

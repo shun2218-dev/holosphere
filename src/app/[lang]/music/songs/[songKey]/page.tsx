@@ -368,7 +368,12 @@ async function SongHubContent({
 
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
         <header className="flex min-w-0 flex-1 flex-col items-start">
-          <Breadcrumb href={`/${locale}/music`} label={sh.backToMusic} testId="back-to-music" />
+          <Breadcrumb
+            href={`/${locale}/music`}
+            label={sh.backToMusic}
+            navLabel={dict.nav.breadcrumb}
+            testId="back-to-music"
+          />
           <h1
             className={cn(
               'mt-5 font-light text-accent [overflow-wrap:anywhere]',

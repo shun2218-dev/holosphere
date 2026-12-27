@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 
 /**
  * {@link fillTemplate} for values that are elements: a headline sentence whose
- * figures are set large (`配信がいちばん多いのは {day}。…`). The words stay in the
+ * figures are set large (`配信がいちばん多いのは{day}。…`). The words stay in the
  * dictionary and in their order for each language; only the values are styled.
  * Unknown tokens resolve to nothing.
  */

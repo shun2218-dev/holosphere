@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 
 import { loadOgFonts, OG_FONT_FAMILY } from '@/og/fonts';
+import { OG_TAGLINE } from '@/og/tagline';
 
 import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } from './params';
 
@@ -130,7 +131,7 @@ function VideoCard({ params }: { params: SongOgParams }) {
           color: 'rgba(255,255,255,0.45)',
         }}
       >
-        <div style={{ display: 'flex' }}>Hololive activity & analytics</div>
+        <div style={{ display: 'flex' }}>{OG_TAGLINE[params.lang]}</div>
         <div style={{ display: 'flex' }}>holosphere</div>
       </div>
     </div>

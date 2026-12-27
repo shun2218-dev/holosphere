@@ -74,7 +74,7 @@ export const Populated: Story = {
       '07.27 日',
       '2026 02.27 金',
     ]);
-    await expect(canvas.getByText('ICC Sydney · SMASH!')).toBeVisible();
+    await expect(canvas.getByText('ICC Sydney・SMASH!')).toBeVisible();
     await expect(canvas.getByRole('link', { name: '出演者3' })).toHaveAttribute(
       'href',
       stops[1].guests[0].id === null ? '' : stops[1].guests[0].href,

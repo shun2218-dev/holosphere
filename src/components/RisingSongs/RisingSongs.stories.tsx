@@ -15,7 +15,7 @@ const meta = {
   component: RisingSongs,
   parameters: { nextjs: { appDirectory: true } },
   args: {
-    heading: '再生数が伸びている歌',
+    heading: 'いま伸びている歌',
     note: '各曲の最新の記録までの最大7日間に増えた再生数。2026年10月25日に集計',
     songs: [],
   },
@@ -34,9 +34,9 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   args: {
     songs: [
-      song('ハートにピース', '＋101.5万回'),
-      song('きゃぴ', '＋63万回'),
-      song('ビビデバ', '＋53.8万回'),
+      song('ハートにピース', '+101.5万回'),
+      song('きゃぴ', '+63万回'),
+      song('ビビデバ', '+53.8万回'),
     ],
   },
 };
@@ -45,7 +45,7 @@ export const Populated: Story = {
 export const LongTitle: Story = {
   args: {
     note: null,
-    songs: [song('とても長い曲名がここに入っても数字を押し出さずに省略されます', '＋1.2万回')],
+    songs: [song('とても長い曲名がここに入っても数字を押し出さずに省略されます', '+1.2万回')],
   },
 };
 

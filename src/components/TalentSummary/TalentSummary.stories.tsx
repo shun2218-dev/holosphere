@@ -184,7 +184,7 @@ export const NewTalent: Story = {
         heading="JP アソビ★まわり隊！のほかの3人"
         mates={['sorashina-sopia', 'suzuna-tsuzuri', 'hyakuto-kyoko'].map(mate)}
         all={{
-          label: 'JP アソビ★まわり隊！の4人を一覧で',
+          label: 'JP アソビ★まわり隊！の4人を一覧で見る',
           href: '/ja/talents?group=asobimawaritai',
         }}
         layout="list"

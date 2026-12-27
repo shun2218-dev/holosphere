@@ -14,7 +14,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
  */
 const COPY: Record<Locale, { heading: string; home: string }> = {
   en: { heading: 'This page could not be found.', home: 'Back to home' },
-  ja: { heading: 'ページが見つかりません。', home: 'ホームへ戻る' },
+  ja: { heading: 'ページが見つかりません。', home: 'ホームに戻る' },
 };
 
 export default function NotFound() {
