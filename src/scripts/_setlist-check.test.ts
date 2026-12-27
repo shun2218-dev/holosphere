@@ -291,6 +291,9 @@ describe('checkIssuesIn', () => {
     expect(slugs(issue({ user: stranger }))).toEqual([]);
     expect(slugs(issue({ user: stranger, author_association: 'CONTRIBUTOR' }))).toEqual([]);
     expect(slugs(issue({ user: null }))).toEqual([]);
+    // Another app's bot, or a person with the job's name.
+    expect(slugs(issue({ user: { login: 'other[bot]', type: 'Bot' } }))).toEqual([]);
+    expect(slugs(issue({ user: { ...bot, type: 'User' } }))).toEqual([]);
   });
 
   it("counts the owner's only with the title, not one that quotes a marker", () => {

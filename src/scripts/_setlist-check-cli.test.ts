@@ -56,6 +56,15 @@ describe('runCli', () => {
     expect(lines.at(-1)).toContain('would open');
   });
 
+  it('asks for every Issue, closed ones and later pages too', async () => {
+    // Missing one would open a second Issue for the same live.
+    const { gh, run } = setUp();
+    await run([]);
+    const [args] = gh.mock.calls[0];
+    expect(args).toContain('--paginate');
+    expect(args.join(' ')).toMatch(/\/issues\?(\S+&)?state=all\b/);
+  });
+
   it('opens the Issue with --create in GitHub Actions, with its text only in the input', async () => {
     const { lines, posts, run } = setUp();
     await run(['--create'], ACTIONS);
