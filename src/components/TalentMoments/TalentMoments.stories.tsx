@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
+import { buildTalentMoments } from '@/domain/talent/moments';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -91,6 +92,48 @@ export const English: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Big moments');
     await expect(canvas.getByRole('button', { name: 'MVs & songs' })).toBeInTheDocument();
+  },
+};
+
+/** 129,999 comments a day on a video that usually gets 12,345, as the page builds the row. */
+const largeSpike = (dict: typeof ja, locale: 'ja' | 'en') =>
+  buildTalentMoments(
+    {
+      chapters: [
+        {
+          videoId: 'large',
+          title: 'ビビデバ / 星街すいせい(official)',
+          startedAt: '2026-10-14T15:30:00.000Z',
+          endedAt: '2026-10-15T15:30:00.000Z',
+          commentsPerDay: 129_999,
+          baselineCommentsPerDay: 12_345,
+          spikeRatio: 10.5,
+        },
+      ],
+      milestones: [],
+      topVideo: null,
+      videos: [],
+    },
+    dict.talentMoments,
+    locale,
+  );
+
+/** The spike is cut off; 「ふだんは1.3万以下」 is rounded up, or it would be untrue (#546). */
+export const LargeCounts: Story = {
+  args: { moments: largeSpike(ja, 'ja') },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByTestId('moment-spike:large');
+    await expect(row).toHaveTextContent('1日12.9万コメント');
+    await expect(row).toHaveTextContent('（ふだんは1.3万以下）');
+  },
+};
+
+export const LargeCountsEnglish: Story = {
+  args: { moments: largeSpike(en, 'en'), labels: en.talentMoments, locale: 'en' },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByTestId('moment-spike:large');
+    await expect(row).toHaveTextContent('129K comments a day');
+    await expect(row).toHaveTextContent('(usually 12.4K or fewer)');
   },
 };
 

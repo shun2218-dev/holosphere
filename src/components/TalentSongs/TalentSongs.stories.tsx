@@ -65,7 +65,7 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('top-songs-views-lGQDHKzLznE')).toHaveTextContent('1.9億回');
+    await expect(canvas.getByTestId('top-songs-views-lGQDHKzLznE')).toHaveTextContent('1.93億回');
     await expect(canvas.getByTestId('top-songs-gain-lGQDHKzLznE')).toHaveTextContent(
       '+41万 この7日',
     );
@@ -144,6 +144,44 @@ export const EdgeCases: Story = {
     await expect(canvas.getByTestId('top-songs-milestone-8ZP5eqm4JqM')).toHaveTextContent(
       '10万まで あと1',
     );
+  },
+};
+
+/**
+ * Just short of a milestone, the count never reads as if it were there (#546):
+ * 「1.96億回」 and 「1.99億回」 beside 「2億まで」, and 「2億」 only from 2億.
+ */
+export const JustShort: Story = {
+  args: {
+    columns: 'four',
+    videos: [
+      video('short', 'あと400万回の歌', 196_000_000),
+      video('one', 'あと1回の歌', 199_999_999),
+      video('there', 'ちょうど2億回の歌', 200_000_000),
+      video('small', 'あと1回で200万回の歌', 1_999_999),
+    ],
+    gains: weekly({ short: 410_000, one: 1_234_567, there: 123_456_789, small: 12_000 }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('top-songs-views-short')).toHaveTextContent('1.96億回');
+    await expect(canvas.getByTestId('top-songs-milestone-short')).toHaveTextContent(
+      '2億まで あと400万',
+    );
+    await expect(canvas.getByTestId('top-songs-views-one')).toHaveTextContent('1.99億回');
+    await expect(canvas.getByTestId('top-songs-views-there')).toHaveTextContent('2億回');
+    await expect(canvas.getByTestId('top-songs-views-small')).toHaveTextContent('199万回');
+  },
+};
+
+export const JustShortEnglish: Story = {
+  args: { ...JustShort.args, locale: 'en', labels: labels(en) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('top-songs-views-short')).toHaveTextContent('196M views');
+    await expect(canvas.getByTestId('top-songs-views-one')).toHaveTextContent('199M views');
+    await expect(canvas.getByTestId('top-songs-views-there')).toHaveTextContent('200M views');
+    await expect(canvas.getByTestId('top-songs-views-small')).toHaveTextContent('1.9M views');
   },
 };
 

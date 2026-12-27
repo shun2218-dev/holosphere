@@ -68,6 +68,27 @@ export const Populated: Story = {
   },
 };
 
+/** The longest counts, just short of a milestone, never read as if they were there (#546). */
+export const JustShort: Story = {
+  args: {
+    videos: [
+      video('VPhLXeU25KA', 'もうすぐ2億回の歌', 199_990_000),
+      video('di9NZ6ja_mE', 'もうすぐ1億回の歌 / 星街すいせい × 宝鐘マリン', 98_765_432),
+    ],
+    gains: weekly({ VPhLXeU25KA: 70_000, di9NZ6ja_mE: 310_000 }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = canvas.getByTestId('near-milestone-VPhLXeU25KA');
+    await expect(first).toHaveTextContent('1.99億回');
+    await expect(first).toHaveTextContent('2億まで あと1万');
+    // 1,234,568 left, rounded up.
+    await expect(canvas.getByTestId('near-milestone-di9NZ6ja_mE')).toHaveTextContent(
+      '1億まで あと124万',
+    );
+  },
+};
+
 /** The rollup is empty right after the release: the round numbers, no estimates. */
 export const NoGainsYet: Story = {
   args: { gains: {} },

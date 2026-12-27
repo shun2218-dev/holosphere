@@ -51,7 +51,7 @@ describe('viewGainStat', () => {
       days: 90,
     });
     expect(viewGainStat({ total: 49_770_000, days: 41 }, 'en')).toEqual({
-      value: '+49.8',
+      value: '+49.7',
       unit: 'M',
       days: 41,
     });
