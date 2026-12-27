@@ -83,8 +83,8 @@ describe('<TalentCollabs />', () => {
     expect(screen.getAllByTestId('talent-avatar-colour')).toHaveLength(2);
   });
 
-  it('renders nothing when there is no one', () => {
-    const { container } = render(
+  it('says so when there is no one (#529)', () => {
+    render(
       <TalentCollabs
         talentId="suisei"
         collabs={[]}
@@ -93,6 +93,8 @@ describe('<TalentCollabs />', () => {
         locale="ja"
       />,
     );
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByTestId('talent-collabs-empty')).toHaveTextContent(ja.talent.collabs.empty);
+    // Nothing to count: no note on how collabs are counted.
+    expect(screen.queryByText(ja.talent.collabs.sub)).toBeNull();
   });
 });

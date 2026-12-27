@@ -29,20 +29,21 @@ test.describe('Home hub', () => {
     await expect(page).toHaveURL(/\/en$/);
   });
 
-  // The CI seed has no music, so 新しい歌 (#432) is hidden there; with songs it is
-  // headed and leads to the catalog, newest first. Either way the page renders.
-  test('新しい歌 is headed and leads to the catalog when there are songs', async ({ page }) => {
+  // The CI seed has no music, so 新しい歌 (#432) says so there (#529); with songs it leads
+  // to the catalog, newest first.
+  test('新しい歌 leads to the catalog, or says that there are no songs yet', async ({ page }) => {
     await page.goto('/ja');
     await expect(page.getByRole('heading', { name: /HoloSphere/i, level: 1 })).toBeVisible();
     const section = page.getByTestId('new-songs');
-    if ((await section.count()) > 0) {
-      await expect(section.getByRole('heading', { level: 2, name: '新しい歌' })).toBeVisible();
+    await expect(section.getByRole('heading', { level: 2, name: '新しい歌' })).toBeVisible();
+    const empty = page.getByTestId('new-songs-empty');
+    if ((await empty.count()) === 0) {
       await expect(section.getByRole('link', { name: '新しい順にすべて見る' })).toHaveAttribute(
         'href',
         /^\/ja\/music/,
       );
     } else {
-      await expect(page.getByTestId('new-songs-phone')).toHaveCount(0);
+      await expect(empty).toHaveText('新しい歌はまだありません。');
     }
   });
 });

@@ -52,10 +52,9 @@ describe('<TalentGames />', () => {
     expect(screen.getByText('1,200 videos')).toBeInTheDocument();
   });
 
-  it('renders nothing when there are no games', () => {
-    const { container } = render(
-      <TalentGames headingId="h" labels={ja.talent.games} locale="ja" games={[]} />,
-    );
-    expect(container).toBeEmptyDOMElement();
+  it('says so when there are no games (#529)', () => {
+    render(<TalentGames headingId="h" labels={ja.talent.games} locale="ja" games={[]} />);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(ja.talent.games.heading);
+    expect(screen.getByTestId('talent-games-empty')).toHaveTextContent(ja.talent.games.empty);
   });
 });

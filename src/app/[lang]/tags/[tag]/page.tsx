@@ -173,20 +173,19 @@ async function TagContent({ params }: PageProps) {
             })}
             locale={locale}
             labels={t.videos}
+            empty={t.empty}
           />
-          {view.talents.length > 0 ? (
-            <div className="mx-5 mt-10 border-line border-t pt-8 md:mx-10 md:mt-16 md:pt-12">
-              <TagTalents
-                talents={view.talents.map(({ talentId, streamCount }) => ({
-                  ...refFor(talentId),
-                  streamCount,
-                }))}
-                hasOtherHosts={view.hostCount > view.talents.length}
-                locale={locale}
-                labels={t.talents}
-              />
-            </div>
-          ) : null}
+          <div className="mx-5 mt-10 border-line border-t pt-8 md:mx-10 md:mt-16 md:pt-12">
+            <TagTalents
+              talents={view.talents.map(({ talentId, streamCount }) => ({
+                ...refFor(talentId),
+                streamCount,
+              }))}
+              hasOtherHosts={view.hostCount > view.talents.length}
+              locale={locale}
+              labels={t.talents}
+            />
+          </div>
         </div>
       ) : null}
     </main>

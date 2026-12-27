@@ -258,6 +258,9 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
         : null,
     highlight: kinds.includes('most_viewed'),
   }));
+  // Without videos on their own channel, 「まだありません」 could be untrue: the channel may not
+  // be counted yet, so the section is left out, as on the talent page (#529).
+  const showsSteps = steps.length > 0 || (await getTalentRecentStreams(talentId)).length > 0;
 
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
@@ -281,7 +284,9 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
         />
 
         <div className="mt-6 flex flex-col gap-14 lg:mt-10">
-          <SongSteps heading={t.steps.heading} steps={steps} />
+          {showsSteps ? (
+            <SongSteps heading={t.steps.heading} steps={steps} empty={t.steps.empty} />
+          ) : null}
           <Suspense fallback={<div className="h-96" aria-busy="true" {...loadingPlaceholder} />}>
             <TalentSongListSection
               locale={locale}

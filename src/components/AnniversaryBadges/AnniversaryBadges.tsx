@@ -44,6 +44,7 @@ const BADGE_STYLE: Record<AnniversaryBadge['kind'], { icon: IconName; tone: Badg
   view_milestone: { icon: 'trophy', tone: 'amber' },
 };
 
+/** Marks on a video's card. Most videos have none, so without any it shows nothing (#529). */
 export function AnniversaryBadges({
   badges,
   locale = 'en',

@@ -343,7 +343,10 @@ export const SomeSections: Story = {
   },
 };
 
-/** No sections: nothing at all, not an empty bar, and no scroll padding. */
+/**
+ * No sections: nothing at all, on purpose, because its links would go nowhere (#529). Not an
+ * empty bar, and no scroll padding.
+ */
 export const Empty: Story = {
   args: { items: [] },
   play: async ({ canvasElement }) => {

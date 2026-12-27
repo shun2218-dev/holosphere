@@ -6,7 +6,10 @@ export interface TalentMatchesProps {
   talents: readonly { id: string; name: string; color: string; href: string }[];
 }
 
-/** Talents whose name matches a search. Hidden when none do. */
+/**
+ * Talents whose name matches a search. Hidden when none do, on purpose (#529): most searches
+ * are for a song, and the list of videos below says when it is empty too.
+ */
 export function TalentMatches({ heading, talents }: TalentMatchesProps) {
   if (talents.length === 0) return null;
   return (

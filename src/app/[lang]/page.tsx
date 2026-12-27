@@ -63,7 +63,8 @@ const LINK =
  *
  * Every read is a shared `use cache` query and nothing here depends on the
  * request, so the page still prerenders. With an empty database the counts are
- * zero and the song sections disappear; search always works.
+ * zero, 「新しい歌」 and 「いま伸びている歌」 say that they have none (#529), and search
+ * always works.
  */
 export default async function Home({ params }: PageParams) {
   const { lang } = await params;
@@ -165,6 +166,7 @@ export default async function Home({ params }: PageParams) {
   const newSongs = {
     heading: n.heading,
     lead: n.lead,
+    empty: n.empty,
     more: { label: n.more, href: musicCatalogHref(locale) },
     note: catalog.statsAsOf
       ? fillTemplate(n.note, { date: dateOf(catalog.statsAsOf, true) })
@@ -226,7 +228,12 @@ export default async function Home({ params }: PageParams) {
 
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-10 px-5 py-12 md:gap-16 md:px-10 md:pt-14">
         <NewSongs id="new-songs" className="max-md:hidden" {...newSongs} />
-        <RisingSongs heading={t.risingHeading} songs={rising} note={risingNote} />
+        <RisingSongs
+          heading={t.risingHeading}
+          songs={rising}
+          empty={t.risingEmpty}
+          note={risingNote}
+        />
         <nav aria-label={t.moreAria}>
           <ul className="flex flex-wrap gap-x-7">
             {more.map((link) => (

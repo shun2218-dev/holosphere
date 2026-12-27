@@ -11,7 +11,8 @@ const OFFSETS = ['lg:-mt-[60px]', '', 'lg:-mt-[30px]'];
 
 /**
  * A song's pictures beside its title. Decorative: every video is also in the
- * list below, with its name. Pointing at a picture dims the others.
+ * list below, with its name. Pointing at a picture dims the others. Being decoration, it
+ * shows nothing without pictures (#529).
  */
 export function SongWall({ columns }: SongWallProps) {
   if (columns.length === 0) return null;

@@ -11,6 +11,8 @@ export interface TalentNearMilestonesProps {
   videos: readonly HighlightVideo[];
   /** Views each video gained in its last 7 days, by id (#432), for the estimate. */
   gains: SongGains;
+  /** A song shown above is close to its own, so the empty text says 「ほかに」. */
+  otherNear?: boolean;
   locale: Locale;
   labels: {
     growth: Dictionary['talent']['songGrowth'];
@@ -22,25 +24,43 @@ export interface TalentNearMilestonesProps {
 /**
  * 「もうすぐ大台」 on the talent page (#432): only their own songs, unlike the activity
  * view's list of everyone's. The round number, what is left, and at the last 7 days'
- * pace about how many days. A song without a gain has no estimate. Hidden when no song
- * is close.
+ * pace about how many days. A song without a gain has no estimate. With no song
+ * close, it says so (#529).
  */
-export function TalentNearMilestones({ videos, gains, locale, labels }: TalentNearMilestonesProps) {
+export function TalentNearMilestones({
+  videos,
+  gains,
+  otherNear = false,
+  locale,
+  labels,
+}: TalentNearMilestonesProps) {
   const rows = videos.flatMap((video) => {
     const growth = songGrowth(video.viewCount, gains, video.id);
     return growth.milestone && video.viewCount !== null
       ? [{ video, views: video.viewCount, milestone: growth.milestone, eta: growth.etaDays }]
       : [];
   });
-  if (rows.length === 0) return null;
   const g = labels.growth;
+  const title = (
+    <h2 id="near-milestones" className="font-normal text-[17px] md:text-lg">
+      {g.nearHeading}
+    </h2>
+  );
+  if (rows.length === 0) {
+    return (
+      <section aria-labelledby="near-milestones" data-testid="talent-near-milestones">
+        {title}
+        <p className="mt-2 text-muted text-sm" data-testid="talent-near-milestones-empty">
+          {otherNear ? g.nearEmptyOther : g.nearEmpty}
+        </p>
+      </section>
+    );
+  }
   const etaText = (days: number | null) =>
     days === null ? null : fillTemplate(days === 1 ? g.etaOne : g.eta, { days });
   return (
     <section aria-labelledby="near-milestones" data-testid="talent-near-milestones">
-      <h2 id="near-milestones" className="font-normal text-[17px] md:text-lg">
-        {g.nearHeading}
-      </h2>
+      {title}
       <ol className="mt-1">
         {rows.map(({ video, views, milestone, eta }) => (
           <li key={video.id} className="border-white/14 border-t">

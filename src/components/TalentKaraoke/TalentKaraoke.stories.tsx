@@ -90,11 +90,26 @@ export const OnAPhone: Story = {
   },
 };
 
-/** No karaoke stream: nothing at all (the page then has no 歌 section). */
+/** No song and no karaoke stream: one line, which leaves room for Shorts. */
 export const Empty: Story = {
   args: { videos: [], all: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('talent-karaoke')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('歌');
+    await expect(
+      canvas.getByText('歌ってみた・オリジナル曲・歌枠の動画は、Shorts を除いてまだありません。'),
+    ).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { videos: [], all: null, locale: 'en', labels: en.talent.karaoke },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Songs');
+    await expect(
+      canvas.getByText('No covers, original songs or karaoke streams yet, apart from any Shorts.'),
+    ).toBeVisible();
   },
 };
 

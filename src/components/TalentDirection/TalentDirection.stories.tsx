@@ -245,10 +245,27 @@ export const SingleYear: Story = {
   },
 };
 
-/** Too few videos: nothing at all, rather than a misleading chart. */
+/** No year with 10 videos: one line and a heading without a year, not a misleading chart. */
 export const Empty: Story = {
   args: { direction: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('talent-direction')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('動画の内訳');
+    await expect(
+      canvas.getByText('動画が10本以上の年がまだないため、内訳を表示できません。'),
+    ).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { direction: null, locale: 'en', labels: en.talent.direction },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Videos by kind');
+    await expect(
+      canvas.getByText(
+        'There is no year with 10 or more videos yet, so the breakdown can’t be shown.',
+      ),
+    ).toBeVisible();
   },
 };

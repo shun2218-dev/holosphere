@@ -124,10 +124,42 @@ export const English: Story = {
   },
 };
 
-/** No song is close: nothing at all. */
+/** No song is close: one line. */
 export const Empty: Story = {
   args: { videos: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('talent-near-milestones')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('もうすぐ大台');
+    await expect(canvas.getByText('現在、大台に届きそうな歌はありません。')).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { videos: [], locale: 'en', labels: labels(en) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Close to a milestone',
+    );
+    await expect(canvas.getByText('No songs are close to a milestone right now.')).toBeVisible();
+  },
+};
+
+/** No other song is close, but one of the cards above is: 「ほかに」, so the two agree. */
+export const EmptyWithACardNear: Story = {
+  args: { videos: [], otherNear: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('現在、ほかに大台に届きそうな歌はありません。'),
+    ).toBeVisible();
+  },
+};
+
+export const EmptyWithACardNearEnglish: Story = {
+  args: { videos: [], otherNear: true, locale: 'en', labels: labels(en) },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('No other songs are close to a milestone right now.'),
+    ).toBeVisible();
   },
 };

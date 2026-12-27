@@ -5,6 +5,8 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
 
 import { SongSteps } from './SongSteps';
 
@@ -16,6 +18,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     heading: '歌のあゆみ',
+    empty: ja.music.talent.steps.empty,
     steps: [
       {
         videoId: 'sm4KMKurd8E',
@@ -89,9 +92,21 @@ export const OneSong: Story = {
   },
 };
 
+/** Only Shorts or karaoke streams: one line. */
 export const Empty: Story = {
   args: { steps: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('song-steps')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('歌のあゆみ');
+    await expect(canvas.getByText('歌のあゆみに掲載できる歌はまだありません。')).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { steps: [], heading: en.music.talent.steps.heading, empty: en.music.talent.steps.empty },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Their songs so far');
+    await expect(canvas.getByText('No songs to show here yet.')).toBeVisible();
   },
 };

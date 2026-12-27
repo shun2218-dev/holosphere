@@ -24,6 +24,8 @@ export interface NewSongsProps {
   /** 「公開日の新しい順。オリジナル曲と歌ってみたの両方を並べています。」 */
   lead: string;
   songs: readonly NewSongItem[];
+  /** Said under the heading when there are no songs (#529). */
+  empty: string;
   /** The catalog, newest first. */
   more: { label: string; href: string };
   /** What is left out, and when the views were read. */
@@ -37,10 +39,33 @@ const FOCUS =
 /**
  * 「新しい歌」 on the home page (#432): the newest songs, originals and covers alike,
  * each with a badge saying which. Five in a row on a PC; on a phone they scroll
- * sideways, the next card peeking in. Hidden when there are none.
+ * sideways, the next card peeking in. With none, it only says so.
  */
-export function NewSongs({ id, heading, lead, songs, more, note, className }: NewSongsProps) {
-  if (songs.length === 0) return null;
+export function NewSongs({
+  id,
+  heading,
+  lead,
+  songs,
+  empty,
+  more,
+  note,
+  className,
+}: NewSongsProps) {
+  const title = (
+    <h2 id={id} className="font-light text-[26px] tracking-[-0.02em] md:text-[32px]">
+      {heading}
+    </h2>
+  );
+  if (songs.length === 0) {
+    return (
+      <section aria-labelledby={id} data-testid={id} className={className}>
+        {title}
+        <p className="mt-4 text-muted text-sm" data-testid={`${id}-empty`}>
+          {empty}
+        </p>
+      </section>
+    );
+  }
   const moreLink = (
     <Link
       href={more.href}
@@ -56,9 +81,7 @@ export function NewSongs({ id, heading, lead, songs, more, note, className }: Ne
   return (
     <section aria-labelledby={id} data-testid={id} className={className}>
       <div className="flex flex-wrap items-baseline gap-x-5 md:flex-nowrap">
-        <h2 id={id} className="font-light text-[26px] tracking-[-0.02em] md:text-[32px]">
-          {heading}
-        </h2>
+        {title}
         <p className="w-full text-[13px] text-muted md:w-auto md:text-sm">{lead}</p>
         <div className="ml-auto shrink-0 max-md:hidden">{moreLink}</div>
       </div>

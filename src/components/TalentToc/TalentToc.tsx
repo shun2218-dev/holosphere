@@ -3,7 +3,7 @@ import type { TocItem } from '@/domain/talent/talent-frame';
 import { STICKY_BAND } from '@/utils/sticky-band';
 
 export interface TalentTocProps {
-  /** From `talentTocItems`: only the sections with content, in page order. */
+  /** From `talentTocItems`: only the sections on the page, in page order. */
   items: readonly TocItem[];
   /** 「このページの目次」 */
   label: string;
@@ -13,7 +13,7 @@ export interface TalentTocProps {
  * The talent page's table of contents. It sticks to the top of the window while the
  * page scrolls, and wraps onto more lines on a phone. The links scroll smoothly
  * (`SectionLink`), and are plain `#id` links without JavaScript. Nothing when there
- * are no sections.
+ * are no sections: a list of links to nowhere (#529).
  */
 export function TalentToc({ items, label }: TalentTocProps) {
   if (items.length === 0) return null;

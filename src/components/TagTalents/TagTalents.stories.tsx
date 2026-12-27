@@ -133,10 +133,27 @@ export const LongNames: Story = {
   },
 };
 
-/** The page leaves out this section when no talent is known. */
+/** No host is a known talent: one line, without 「0人」 or the note on the order. */
 export const Empty: Story = {
   args: { talents: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('link')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('配信したタレント');
+    await expect(
+      canvas.getByText('このタグの配信をしたタレントは確認できませんでした。'),
+    ).toBeVisible();
+    await expect(canvas.queryByText(/0人|デビュー順/)).toBeNull();
+    await expect(canvas.queryByRole('link')).toBeNull();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { talents: [], locale: 'en', labels: en.tag.talents },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('Streamed by');
+    await expect(
+      canvas.getByText('No talents on the Talents page have streamed this tag.'),
+    ).toBeVisible();
   },
 };

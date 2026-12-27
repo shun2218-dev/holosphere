@@ -149,11 +149,30 @@ export const LongNames: Story = {
   },
 };
 
-/** No one: nothing at all, so the page leaves the section out. */
+/** No one: one line, without the note on how collabs are counted. */
 export const Empty: Story = {
   args: { collabs: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('talent-collabs')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'よく一緒に配信するタレント',
+    );
+    await expect(
+      canvas.getByText('ほかのタレントと一緒に出た企画は、Shorts を除いてまだ確認できていません。'),
+    ).toBeVisible();
+  },
+};
+
+export const EmptyEnglish: Story = {
+  args: { collabs: [], locale: 'en' as const, labels: en.talent.collabs },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Talents they stream with most',
+    );
+    await expect(
+      canvas.getByText('No collabs with other talents found yet, apart from any Shorts.'),
+    ).toBeVisible();
   },
 };
 

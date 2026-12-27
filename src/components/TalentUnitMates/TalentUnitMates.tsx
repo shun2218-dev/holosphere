@@ -44,7 +44,8 @@ const FOCUS =
 
 /**
  * The people a new talent debuted with (#427), on their page: a way to the rest of
- * the unit. In roster order, never by a number.
+ * the unit. In roster order, never by a number. Hidden for everyone else, on purpose
+ * (#529): it is only for new talents, so nothing is missing.
  */
 export function TalentUnitMates({ heading, mates, all, layout, headingId }: TalentUnitMatesProps) {
   if (mates.length === 0) return null;
