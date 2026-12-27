@@ -57,7 +57,7 @@ describe('parseSongOgParams', () => {
 
 describe('songOgSubtitle', () => {
   it.each([
-    ['covers=7&talents=5&lang=ja', 'カバー7本 · 5人'],
+    ['covers=7&talents=5&lang=ja', 'カバー7本、5人'],
     ['covers=7&talents=5&lang=en', '7 covers · 5 talents'],
     ['covers=1', '1 cover'],
     ['covers=0', '0 covers'],
@@ -78,7 +78,7 @@ describe('songOgSubtitle', () => {
 
   it('composes Japanese counters', () => {
     expect(songOgSubtitle({ videos: 12, covers: null, talents: 8, lang: 'ja' })).toBe(
-      '動画12本 · 8人',
+      '動画12本、8人',
     );
   });
 

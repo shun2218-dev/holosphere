@@ -33,10 +33,8 @@ export function TalentToc({ items, label }: TalentTocProps) {
             <SectionLink
               section={item.id}
               data-testid={`talent-toc-${item.id}`}
-              // The box to tap and the focus ring are `::before`, centred on the text and at
-              // least 44px wide. The link itself is only as wide as its text, so a short
-              // first label (「歌」) still starts at the page's left edge.
-              className="relative flex min-h-11 items-center text-muted underline-offset-4 outline-none before:absolute before:inset-y-0 before:left-1/2 before:w-[max(100%+6px,44px)] before:-translate-x-1/2 before:content-[''] hover:text-ink hover:underline focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:outline-focus"
+              // `focus-box`: a short first label (「歌」) still starts at the page's left edge.
+              className="focus-box flex text-muted underline-offset-4 hover:text-ink hover:underline"
             >
               {item.label}
             </SectionLink>

@@ -227,7 +227,7 @@ function view(
   locale: Locale = 'ja',
 ): Omit<
   TalentPairProps,
-  'first' | 'second' | 'importedThrough' | 'labels' | 'summaryLabels' | 'locale'
+  'first' | 'second' | 'importedThrough' | 'labels' | 'breadcrumbLabel' | 'summaryLabels' | 'locale'
 > {
   const data = buildPairData(facts, pair);
   const small = isSmallPair(data.summary);
@@ -266,6 +266,7 @@ const meta = {
     ...view(STREAMS, SUISEI_MIKO_PAIR),
     importedThrough: '2026-12-04T10:00:00Z',
     labels: ja.talent.pair,
+    breadcrumbLabel: ja.nav.breadcrumb,
     summaryLabels: ja.summary.pair,
     locale: 'ja' as const,
   },
@@ -303,7 +304,7 @@ export const Populated: Story = {
     );
     // …so the period is no longer in the note.
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      /^動画は350本（うち Shorts 8本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。動画は2026年12月4日まで取り込み済み。$/,
+      /^動画は350本（うち Shorts 8本）。同じ企画をそれぞれのチャンネルで配信したときは、1回と数えます。動画は2026年12月4日まで取り込み済み。$/,
     );
     // Every year's number over its bar; the most and the latest stand out.
     await expect(canvas.getByTestId('pair-years-peak')).toHaveTextContent(
@@ -314,7 +315,7 @@ export const Populated: Story = {
     await expect(canvas.getByText('2026年は12月4日まで。Shorts は入っていません。')).toBeVisible();
     // The highlights.
     await expect(canvas.getByTestId('pair-first-collab')).toHaveTextContent(
-      '最初のコラボ【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】（新しいタブで開きます）さくらみこの配信・ほかに2つの視点2019年7月23日',
+      '最初のコラボ【さくらみこ視点】Project Winter×ホロライブ【#雪山ホロ人狼】（新しいタブで開きます）さくらみこの配信・ほかの視点2本2019年7月23日',
     );
     await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent(
       'いちばん見られた回アニマル / miComet(cover)（新しいタブで開きます）星街すいせいのチャンネル・2022年1月27日1,726万回再生',
@@ -368,7 +369,7 @@ export const Populated: Story = {
     await expect(
       within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
     ).toHaveLength(6);
-    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('8本すべて見る');
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('8本をすべて見る');
     await expect(canvas.getByRole('heading', { level: 2, name: 'Shorts' })).toBeVisible();
   },
 };
@@ -445,7 +446,7 @@ export const SecondPageOfAFilter: Story = {
     await expect(
       within(canvas.getByTestId('pair-filter')).getAllByTestId('icon-check'),
     ).toHaveLength(1);
-    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('31〜60回目（168回中）');
+    await expect(canvas.getByTestId('pair-range')).toHaveTextContent('168回のうち31〜60');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko?host=miko#pair-list',
@@ -472,7 +473,7 @@ export const AllShorts: Story = {
     await expect(
       within(canvas.getByTestId('pair-shorts-list')).getAllByRole('listitem'),
     ).toHaveLength(8);
-    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('少なくする');
+    await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveTextContent('閉じる');
     await expect(canvas.getByTestId('pair-shorts-toggle')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko#pair-shorts',
@@ -571,7 +572,7 @@ export const SmallPair: Story = {
     const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
     await expect(rows).toHaveLength(2);
     await expect(rows[0]).toHaveTextContent('2026年12月3日・百灯キョーコの配信');
-    await expect(canvas.getByTestId('pair-all-shown')).toHaveTextContent('これで全部です。');
+    await expect(canvas.getByTestId('pair-all-shown')).toHaveTextContent('すべて表示しています。');
   },
 };
 
@@ -636,7 +637,7 @@ export const SameEventFromSeveralChannels: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('pair-count')).toHaveTextContent('一緒に出た企画1回');
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
-      '動画は4本（うち Shorts 1本）。同じ企画を何人かがそれぞれの枠で配信したときは、1回と数えます。',
+      '動画は4本（うち Shorts 1本）。同じ企画をそれぞれのチャンネルで配信したときは、1回と数えます。',
     );
     const rows = within(canvas.getByTestId('pair-rows')).getAllByRole('listitem');
     await expect(rows).toHaveLength(1);
@@ -766,6 +767,7 @@ const IN_ENGLISH = {
   first: ENGLISH.first,
   second: ENGLISH.second,
   labels: en.talent.pair,
+  breadcrumbLabel: en.nav.breadcrumb,
   summaryLabels: en.summary.pair,
   locale: 'en',
 } satisfies Partial<TalentPairProps>;

@@ -110,23 +110,6 @@ export interface TalentSongListProps {
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2';
 
-function SearchGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-    >
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M16 16l4.5 4.5" />
-    </svg>
-  );
-}
-
 /**
  * A talent's songs (#428), one tab at a time. The tabs, chips, sort and search are
  * links and a GET form, so the URL holds the view; they stick to the top while the
@@ -170,7 +153,7 @@ export function TalentSongList({
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <SearchGlyph />
+      <Icon name="search" size="sm" />
       <SearchField
         inputRef={phone ? phoneInput : undefined}
         name="q"
@@ -237,7 +220,7 @@ export function TalentSongList({
               FOCUS,
             )}
           >
-            <SearchGlyph />
+            <Icon name="search" size="sm" />
           </button>
           <div className="mb-2 max-lg:hidden">{searchForm(false)}</div>
         </div>

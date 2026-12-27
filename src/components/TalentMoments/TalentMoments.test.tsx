@@ -94,7 +94,7 @@ describe('<TalentMoments />', () => {
         talentName="星街すいせい"
       />,
     );
-    const group = screen.getByRole('group', { name: '種類で絞る' });
+    const group = screen.getByRole('group', { name: '種類で絞り込む' });
     const all = within(group).getByRole('button', { name: 'すべて' });
     const records = within(group).getByRole('button', { name: '記録' });
     expect(all).toHaveAttribute('aria-pressed', 'true');

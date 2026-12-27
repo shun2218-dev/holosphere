@@ -86,7 +86,9 @@ export const OtherHosts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading')).toHaveTextContent('2人');
-    await expect(canvas.getByText(/タレント一覧にいない配信者は、含めていません/)).toBeVisible();
+    await expect(
+      canvas.getByText(/タレント一覧に掲載していない配信者は、含めていません/),
+    ).toBeVisible();
     await checkLinks(canvasElement);
   },
 };

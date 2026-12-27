@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og';
 
 import { loadOgFonts, OG_FONT_FAMILY } from '@/og/fonts';
 import { shareCardError, shareCardResponse } from '@/og/share-card';
+import { OG_TAGLINE } from '@/og/tagline';
 
 import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } from './params';
 
@@ -32,7 +33,7 @@ import { MILESTONE_OG_SIZE, type MilestoneOgParams, parseMilestoneOgParams } fro
 const FONT_FAMILY = OG_FONT_FAMILY;
 
 function MilestoneCard({ params }: { params: MilestoneOgParams }) {
-  const { name, label, value, accent, tag } = params;
+  const { name, label, value, accent, tag, lang } = params;
   return (
     <div
       style={{
@@ -138,7 +139,7 @@ function MilestoneCard({ params }: { params: MilestoneOgParams }) {
           color: 'rgba(255,255,255,0.45)',
         }}
       >
-        <div style={{ display: 'flex' }}>Hololive activity & analytics</div>
+        <div style={{ display: 'flex' }}>{OG_TAGLINE[lang]}</div>
         <div style={{ display: 'flex' }}>holosphere</div>
       </div>
     </div>

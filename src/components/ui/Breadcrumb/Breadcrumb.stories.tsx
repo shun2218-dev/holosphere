@@ -22,7 +22,12 @@ type Story = StoryObj<typeof meta>;
 
 /** From a talent's page back to the roster directory. */
 export const BackToTalents: Story = {
-  args: { href: '/en/talents', label: 'Back to talents', testId: 'back-to-talents' },
+  args: {
+    href: '/en/talents',
+    label: 'Back to talents',
+    navLabel: 'Breadcrumb',
+    testId: 'back-to-talents',
+  },
   play: async ({ canvasElement }) => {
     const nav = within(canvasElement).getByRole('navigation', { name: 'Breadcrumb' });
     await expect(nav).toBeInTheDocument();
@@ -36,7 +41,7 @@ export const BackToTalents: Story = {
  * plain 20px link would put them. What follows doesn't cover its lower edge.
  */
 export const WithContentBelow: Story = {
-  args: { href: '/en/talents', label: 'Back to talents' },
+  args: { href: '/en/talents', label: 'Back to talents', navLabel: 'Breadcrumb' },
   decorators: [
     (Story) => (
       <div className="grid grid-cols-2 gap-4">
@@ -83,7 +88,7 @@ export const WithContentBelow: Story = {
 
 /** From a song hub back to the catalog. */
 export const BackToMusic: Story = {
-  args: { href: '/en/music', label: 'Back to Music' },
+  args: { href: '/en/music', label: 'Back to Music', navLabel: 'Breadcrumb' },
 };
 
 /**
@@ -91,7 +96,12 @@ export const BackToMusic: Story = {
  * stays a single inline link with the arrow tight against the first character.
  */
 export const Japanese: Story = {
-  args: { href: '/ja/talents', label: 'タレント一覧に戻る' },
+  args: { href: '/ja/talents', label: 'タレント一覧に戻る', navLabel: 'パンくずリスト' },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('navigation', { name: 'パンくずリスト' }),
+    ).toBeInTheDocument();
+  },
 };
 
 /**
@@ -102,6 +112,7 @@ export const LongLabel: Story = {
   args: {
     href: '/en/music',
     label: 'Back to the full music catalog, including covers, originals and karaoke',
+    navLabel: 'Breadcrumb',
   },
   decorators: [
     (Story) => (

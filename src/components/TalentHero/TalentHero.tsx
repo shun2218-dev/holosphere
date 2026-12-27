@@ -34,7 +34,8 @@ export interface TalentHeroProps {
    * viewer's clock (`CelebrationLocalTime`, #431). Filled in by the browser.
    */
   celebrationLocal?: ReactNode;
-  back: { label: string; href: string };
+  /** `navLabel` names the landmark for screen readers. */
+  back: { label: string; href: string; navLabel: string };
   /**
    * Their songs: the music page, or `#songs` on this page for someone who so far only
    * sings in karaoke streams (#427). Null when they sing nowhere.
@@ -93,7 +94,12 @@ export function TalentHero({
       className="-mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between"
     >
       <header className="flex min-w-0 flex-1 flex-col items-start justify-between gap-10 px-5 pt-4 pb-7 md:px-10 lg:pb-12">
-        <Breadcrumb href={back.href} label={back.label} testId="back-to-talents" />
+        <Breadcrumb
+          href={back.href}
+          label={back.label}
+          navLabel={back.navLabel}
+          testId="back-to-talents"
+        />
         <div className="min-w-0 max-w-full">
           <h1
             className={cn(

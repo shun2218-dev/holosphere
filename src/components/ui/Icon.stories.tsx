@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import { ICON_NAMES, Icon } from './Icon';
+import { ICON_NAMES, Icon, type IconName, type IconSize } from './Icon';
 
 const meta = {
   title: 'UI/Icon',
@@ -18,19 +18,91 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The full registry, at a large size, so every glyph can be eyeballed. */
+type Group = 'move' | 'act' | 'show' | 'decorate';
+
+const GROUPS: Record<Group, string> = {
+  move: '移動',
+  act: '操作',
+  show: '表示と状態',
+  decorate: '飾り',
+};
+
+/** What each icon says, and the sizes the site draws it at. A new name won't compile without one. */
+const USES: Record<IconName, { group: Group; meaning: string; sizes: readonly IconSize[] }> = {
+  'arrow-right': { group: 'move', meaning: '言葉のリンクの後ろ。その先へ進む', sizes: ['text'] },
+  'caret-right': { group: 'move', meaning: '数の右。その数の内訳へ進む', sizes: ['text'] },
+  'arrow-left': { group: 'move', meaning: '前のページや前の月に戻る', sizes: ['text'] },
+  'arrow-up-right': { group: 'move', meaning: 'サイトの外へ出る', sizes: ['text'] },
+  search: { group: 'act', meaning: '検索する', sizes: ['sm', 'lg'] },
+  close: { group: 'act', meaning: '入力を消す、選択を外す、閉じる', sizes: ['sm', 'md', 'lg'] },
+  menu: { group: 'act', meaning: 'メニューを開く', sizes: ['md'] },
+  share: { group: 'act', meaning: '共有する', sizes: ['md'] },
+  sort: { group: 'act', meaning: '並べ替える', sizes: ['md'] },
+  list: { group: 'show', meaning: '一覧で見る', sizes: ['lg'] },
+  calendar: { group: 'show', meaning: 'カレンダーで見る', sizes: ['lg'] },
+  check: { group: 'show', meaning: '選択中', sizes: ['text'] },
+  'caret-down': { group: 'show', meaning: '折りたたみ、選択欄', sizes: ['text'] },
+  'caret-up': { group: 'show', meaning: '伸びている', sizes: ['text'] },
+  eye: { group: 'show', meaning: '再生数（これだけ塗りつぶし）', sizes: ['xs'] },
+  trophy: { group: 'decorate', meaning: '記録', sizes: ['text'] },
+  cake: { group: 'decorate', meaning: '記念日', sizes: ['text'] },
+  'music-note': { group: 'decorate', meaning: '画像がないとき', sizes: ['xl'] },
+};
+
+/**
+ * Every icon the site draws, by what it is for: large, then at the sizes it is used
+ * at. Under them, the marks that aren't here, and why (#526).
+ */
 export const AllIcons: Story = {
   args: { name: 'search' },
   render: () => (
-    <ul className="grid grid-cols-4 gap-6 text-muted sm:grid-cols-6">
-      {ICON_NAMES.map((name) => (
-        <li key={name} className="flex flex-col items-center gap-2 text-center">
-          <Icon name={name} size="xl" />
-          <span className="text-[10px] text-muted">{name}</span>
-        </li>
+    <div className="flex flex-col gap-10">
+      {(Object.keys(GROUPS) as Group[]).map((group) => (
+        <section key={group} aria-label={GROUPS[group]}>
+          <h2 className="border-line border-b pb-2 text-lg">{GROUPS[group]}</h2>
+          <ul className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            {ICON_NAMES.filter((name) => USES[name].group === group).map((name) => (
+              <li key={name} className="flex items-center gap-4">
+                <Icon name={name} size="xl" />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="block">{name}</span>
+                  <span className="block text-muted text-xs">{USES[name].meaning}</span>
+                </span>
+                <span className="flex items-center gap-2 text-muted text-xs">
+                  {USES[name].sizes.map((size) => (
+                    <span key={size} className="flex items-center gap-1">
+                      <Icon name={name} size={size} />
+                      {size}
+                    </span>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+      <section aria-label="ここにないもの" className="text-sm">
+        <h2 className="border-line border-b pb-2 text-lg">ここにないもの</h2>
+        <ul className="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-muted">
+          <li>ロゴ: UI/Logo</li>
+          <li>読み込み中の輪: Site/LinkPendingRing（CSS の動き）</li>
+          <li>図とグラフの線や形: それぞれの部品</li>
+          <li>時差の「‹」「›」: 前の日と次の日の記号。説明文でも文字として使う</li>
+          <li>検索欄の ×: スクリプトが動く前だけ、ブラウザのもの</li>
+        </ul>
+      </section>
+    </div>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const name of ICON_NAMES) await expect(canvas.getByText(name)).toBeVisible();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+export const AllIconsOnAPhone: Story = {
+  ...AllIcons,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** Inline sizing: an icon defaults to `1em`, so it tracks the surrounding text. */

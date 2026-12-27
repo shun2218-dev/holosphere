@@ -60,14 +60,14 @@ describe('<BranchMatrix />', () => {
   it('says the JP–EN count in a sentence, then the other pairs', () => {
     render(<BranchMatrix matrixByYear={matrixOf(STREAMS)} labels={labels} locale="ja" />);
     expect(screen.getByTestId('matrix-headline')).toHaveTextContent(
-      'JPとENが一緒に出た企画は 2回。JPとIDは0回、ENとIDは1回。',
+      'JPとENが一緒に出た企画は2回。JPとIDは0回、ENとIDは1回。',
     );
   });
 
   it('is a table of numbers with the branches on both sides', () => {
     render(<BranchMatrix matrixByYear={matrixOf(STREAMS)} labels={labels} locale="ja" />);
     const [head, ...rows] = screen.getAllByRole('row');
-    expect(cellsOf(head)).toEqual(['ブランチ', 'JP', 'EN', 'ID']);
+    expect(cellsOf(head)).toEqual(['支部', 'JP', 'EN', 'ID']);
     expect(rows.map(cellsOf)).toEqual([
       ['JP', '1', '2', '0'],
       ['EN', '2', '0', '1'],
@@ -99,7 +99,7 @@ describe('<BranchMatrix />', () => {
     await user.click(screen.getByTestId('matrix-year-2025'));
     expect(screen.getByTestId('matrix-year-2025')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('matrix-year-all')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByTestId('matrix-headline')).toHaveTextContent('JPとENが一緒に出た企画は 1回');
+    expect(screen.getByTestId('matrix-headline')).toHaveTextContent('JPとENが一緒に出た企画は1回');
     expect(screen.getByRole('table')).toHaveAccessibleName(/2025年/);
   });
 
@@ -145,7 +145,7 @@ describe('<BranchMatrix />', () => {
         computedAt="2026-12-03T18:30:00Z"
       />,
     );
-    expect(screen.getByTestId('matrix-computed-at')).toHaveTextContent('集計日: 2026年12月4日');
+    expect(screen.getByTestId('matrix-computed-at')).toHaveTextContent('2026年12月4日に集計。');
   });
 
   it('leaves the date out when it is unknown or unreadable', () => {
@@ -186,7 +186,7 @@ describe('<BranchMatrix />', () => {
   it('still shows a matrix that was stored while DEV_IS was a branch', () => {
     render(<BranchMatrix matrixByYear={STORED_BEFORE_MERGE} labels={labels} locale="ja" />);
     const [head, ...rows] = screen.getAllByRole('row');
-    expect(cellsOf(head)).toEqual(['ブランチ', ...OLD_BRANCHES]);
+    expect(cellsOf(head)).toEqual(['支部', ...OLD_BRANCHES]);
     expect(rows.map(cellsOf)).toEqual(
       OLD_BRANCHES.map((branch, row) => [branch, ...OLD_COUNTS[row].map(String)]),
     );

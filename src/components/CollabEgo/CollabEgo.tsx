@@ -51,7 +51,7 @@ export interface CollabEgoProps {
   className?: string;
 }
 
-/** Rows a phone shows before 「8人すべて」. */
+/** Rows a phone shows before 「8人をすべて見る」. */
 const PHONE_ROWS = 5;
 
 const pct = (units: number): string => `${(units / EGO_BOX) * 100}%`;
@@ -90,7 +90,7 @@ const headingSize = (name: string): string =>
  * A Server Component with no client code of its own. One place, one meaning (#430,
  * design HPL, L-B): a partner's アバター and name on the map put them in the middle
  * (`?talent=`, with `?from=` the one before); a row's name in the list opens their
- * page; every count (「361回 ›」, on the map from `sm` and in the list) opens the two's
+ * page; every count (「361回」, on the map from `sm` and in the list) opens the two's
  * page (`/talents/[centre]/with/[partner]`).
  */
 export function CollabEgo({ centre, map, from, labels, locale, className }: CollabEgoProps) {
@@ -232,7 +232,10 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               return (
                 <div
                   key={p.talentId}
-                  className="group absolute w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 sm:w-[calc(var(--s)*0.1%)]"
+                  data-nav-person=""
+                  data-nav-solid=""
+                  // The page's colour, for while the page dims: the line behind stays hidden.
+                  className="group absolute rounded-full bg-page w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 sm:w-[calc(var(--s)*0.1%)]"
                   style={{ left: pct(p.x), top: pct(p.y), '--s': p.size } as CSSProperties}
                 >
                   <Link
@@ -252,7 +255,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                       <TalentAvatar picture={p.picture} color={p.color} size="fill" />
                     </span>
                     {/* While their map loads (#490). */}
-                    <LinkPendingRing placement="corner" />
+                    <LinkPendingRing placement="avatar" />
                   </Link>
                   {/* Below the avatar in the lower half, above it in the upper half:
                     never towards the middle, so near-equal partners can't cover it. On
@@ -280,6 +283,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                       style={nameStyle(p.color)}
                     >
                       {p.name}
+                      <LinkPendingRing placement="none" />
                     </Link>
                     {/* The two's page (HPL-pc). A phone's map has no counts: the list has.
                         Its 44px to tap is in the layout, so it never reaches over the
@@ -292,7 +296,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                     >
                       <span className="inline-flex items-center gap-0.5 whitespace-nowrap bg-white/8 px-2 text-muted text-xs tabular-nums leading-6 group-hover:bg-ink group-hover:text-on-accent">
                         {count(p.sessions)}
-                        <span aria-hidden="true">›</span>
+                        <Icon name="caret-right" />
                       </span>
                     </Link>
                   </span>
@@ -301,7 +305,8 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
             })}
 
             <span
-              className="absolute top-1/2 left-1/2 block w-[19%] -translate-x-1/2 -translate-y-1/2 rounded-full sm:w-[16.7%]"
+              data-nav-solid=""
+              className="absolute top-1/2 left-1/2 block w-[19%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-page sm:w-[16.7%]"
               data-testid="collab-ego-centre"
             >
               <span
@@ -353,7 +358,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               />
               {partners.length > PHONE_ROWS ? (
                 <details className="group lg:hidden" data-testid="collab-ego-more">
-                  {/* Stays in both states: 「8人すべて」 to open, 「閉じる」 to close. */}
+                  {/* Stays in both states: 「8人をすべて見る」 to open, 「閉じる」 to close. */}
                   <summary
                     className={cn(
                       LINK,
@@ -464,7 +469,12 @@ function FromRow({
           </span>
         </span>
         <span className="text-[13px] underline underline-offset-4 group-hover:text-accent">
-          {labels.fromPair} ›
+          {labels.fromPair}
+          {/* Stays with the last word where the label wraps on a phone. */}
+          <span className="whitespace-nowrap">
+            {'\u2060'}
+            <Icon name="arrow-right" className="ml-1" />
+          </span>
         </span>
       </Link>
       <Link
@@ -548,9 +558,7 @@ function PartnerRows({
           >
             {number.format(p.sessions)}
             <span className="text-xs lg:text-[13px]">{unit}</span>
-            <span aria-hidden="true" className="ml-1 text-muted text-sm">
-              ›
-            </span>
+            <Icon name="caret-right" className="ml-1 text-muted text-xs" />
           </Link>
         </li>
       ))}

@@ -60,14 +60,14 @@ describe('<ActivityHeatmap />', () => {
   it('says the busiest weekday and the hour that is busiest on every day', () => {
     renderIt(grid((weekday, hour) => (hour === 22 ? 10 + weekday : 1)));
     expect(screen.getByTestId('heatmap-headline')).toHaveTextContent(
-      '配信がいちばん多いのは 日曜。時間はどの曜日も 22時台',
+      '配信がいちばん多いのは日曜。時間はどの曜日も22時台',
     );
   });
 
   it('names the busiest square when the days differ', () => {
     renderIt(grid((weekday, hour) => (weekday === 5 && hour === 13 ? 50 : hour === 22 ? 10 : 0)));
     expect(screen.getByTestId('heatmap-headline')).toHaveTextContent(
-      'いちばん多いのは 土曜。いちばん多い時間は 土曜13時台',
+      'いちばん多いのは土曜。いちばん多い時間は土曜13時台',
     );
   });
 
@@ -125,7 +125,7 @@ describe('<ActivityHeatmap />', () => {
   it('says every weekday that ties for the most (#419 review)', () => {
     renderIt(grid((weekday, hour) => (hour === 22 && (weekday === 5 || weekday === 6) ? 9 : 0)));
     expect(screen.getByTestId('heatmap-headline')).toHaveTextContent(
-      '配信がいちばん多いのは 土曜、日曜。',
+      '配信がいちばん多いのは土曜、日曜。',
     );
   });
 

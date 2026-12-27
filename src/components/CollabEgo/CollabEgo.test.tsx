@@ -35,7 +35,7 @@ describe('<CollabEgo />', () => {
     expect(miko).toHaveAccessibleName('さくらみこ、一緒に出た企画641回。さくらみこを真ん中にする');
     const pair = screen.getByTestId('collab-ego-pair-miko');
     expect(pair).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
-    expect(pair).toHaveTextContent('641回›');
+    expect(pair).toHaveTextContent('641回');
     expect(pair).toHaveAccessibleName('星街すいせいとさくらみこが一緒に出た企画641回の一覧へ');
   });
 
@@ -67,7 +67,7 @@ describe('<CollabEgo />', () => {
       />,
     );
     const row = screen.getByTestId('collab-ego-from');
-    expect(row).toHaveTextContent('星街すいせいとさくらみこ361回2人の配信を見る ›');
+    expect(row).toHaveTextContent('星街すいせいとさくらみこ361回2人が出た企画を見る\u2060');
     expect(screen.getByTestId('collab-ego-from-pair')).toHaveAttribute(
       'href',
       '/ja/talents/hoshimachi-suisei/with/miko',
@@ -171,7 +171,7 @@ describe('<CollabEgo />', () => {
     expect(screen.getAllByTestId('collab-ego-more-row-watame')).toHaveLength(1);
   });
 
-  it('offers 「8人すべて」 only when there are more than five', () => {
+  it('offers 「8人をすべて見る」 only when there are more than five', () => {
     renderEgo(egoFixture(TALENTS, 'hoshimachi-suisei', SUISEI_PARTNERS.slice(0, 5)));
     expect(screen.queryByTestId('collab-ego-more')).not.toBeInTheDocument();
   });

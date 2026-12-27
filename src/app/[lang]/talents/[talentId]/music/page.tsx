@@ -158,6 +158,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   const back = {
     label: fillTemplate(t.backToTalent, { name }),
     href: talentPath(locale, talentId),
+    navLabel: dict.nav.breadcrumb,
   };
   const title = fillTemplate(t.title, { name });
   const breadcrumb = (

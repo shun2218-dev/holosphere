@@ -93,7 +93,7 @@ function rowDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Loc
   });
 }
 
-/** 「今日・12月4日」, or 「次は・12月5日・明日」 when nobody is celebrated today. */
+/** 「今日・12月4日」, or 「次は12月5日・明日」 when nobody is celebrated today. */
 function leadDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
   const date = formatDate(entry.date, locale);
   const weekday = formatWeekday(entry.date, locale);

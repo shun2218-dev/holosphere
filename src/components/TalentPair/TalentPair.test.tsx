@@ -66,6 +66,7 @@ function renderRows(
       shorts={[]}
       allShorts={false}
       labels={ja.talent.pair}
+      breadcrumbLabel={ja.nav.breadcrumb}
       summaryLabels={ja.summary.pair}
       locale="ja"
     />,
@@ -108,7 +109,7 @@ describe('<TalentPair /> rows', () => {
     renderRows(person('miko', 'さくらみこ', null), person('suisei', '星街すいせい', null));
     // Four collabs: not small, so the sort and filters are there.
     expect(screen.getByTestId('pair-sort')).toBeInTheDocument();
-    expect(screen.getByTestId('pair-all-shown')).toHaveTextContent('これで全部です。');
+    expect(screen.getByTestId('pair-all-shown')).toHaveTextContent('すべて表示しています。');
   });
 
   it('keeps the filter note to the phone when the chips don’t overlap (#448)', () => {

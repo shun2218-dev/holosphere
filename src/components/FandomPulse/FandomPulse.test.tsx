@@ -25,7 +25,7 @@ describe('<FandomPulse />', () => {
       point('2026-12-03T21:00:00Z', 21_000_000),
     ]);
     expect(screen.getByTestId('fandom-pulse-headline')).toHaveTextContent(
-      'ホロライブ全体で1日あたり 2,100万回。1週間前より 5% 多い',
+      'ホロライブ全体で1日あたり2,100万回。1週間前より5%多い',
     );
   });
 
@@ -61,7 +61,7 @@ describe('<FandomPulse />', () => {
     );
     const caption = screen.getByTestId('fandom-pulse-caption');
     expect(caption).toHaveTextContent('11月20日から12月4日までの4回の記録。');
-    expect(caption).toHaveTextContent('点線のところは記録がない期間。');
+    expect(caption).toHaveTextContent('点線は、記録がない期間です。');
   });
 
   it('never calls the other half of the day a week before', () => {

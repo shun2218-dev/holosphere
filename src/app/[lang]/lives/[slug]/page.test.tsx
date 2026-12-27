@@ -43,6 +43,13 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['hoshimachi-suisei'],
         tags: ['original', 'Stellar Stellar'],
       },
+      {
+        id: 'video2',
+        title: 'TwiLight',
+        hostId: 'irys',
+        participantIds: ['irys'],
+        tags: ['original', 'TwiLight'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -117,7 +124,7 @@ it('shows where a live went, when it had more than one city', async () => {
   // An afternoon and an evening show in Yokohama, then two days in Tokyo.
   expect(await htmlFor('kowairo-entropy')).toContain('4公演');
   const withGuests = await htmlFor('world-tour-25');
-  expect(withGuests).toContain('ICC Sydney · SMASH!');
+  expect(withGuests).toContain('ICC Sydney・SMASH!');
   // The guests are in the schedule, so the header doesn't list them again.
   const header = withGuests.slice(0, withGuests.indexOf('data-testid="live-schedule"'));
   expect(header).not.toContain('/ja/talents/ouro-kronii');
@@ -134,10 +141,20 @@ it('leaves only the songs someone sang, and links a song that has a page', async
   expect(html).not.toContain('data-testid="live-show-2"');
 });
 
+it('links neither of the two songs that share one page', async () => {
+  const [irys, towa] = await Promise.all([
+    htmlFor('hope-beyond-the-stars'),
+    htmlFor('break-your-xxx'),
+  ]);
+  expect(irys).toContain('TwiLight');
+  expect(towa).toContain('Twilight');
+  expect(irys + towa).not.toContain('/music/songs/twilight');
+});
+
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {
-  const partial = await htmlFor('serendipity', { talent: 'vestia-zeta', show: '2' }, 'en');
+  const partial = await htmlFor('world-tour-24', { talent: 'kobo-kanaeru', show: '2' }, 'en');
   expect(partial).toMatch(
-    /Vestia Zeta<\/a>: <span[^>]*><span[^>]*>0<\/span> songs<\/span> confirmed/,
+    /Kobo Kanaeru<\/a>: <span[^>]*><span[^>]*>0<\/span> songs<\/span> confirmed/,
   );
   expect(partial).not.toContain(' sang ');
   const withGuest = await htmlFor('connect-the-world', {}, 'en');

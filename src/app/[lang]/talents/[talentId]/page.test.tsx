@@ -116,9 +116,9 @@ const penlightOf = async (lang: string, talentId: string) => {
 };
 
 it.each([
-  ['ja', 'irys', '公式ペンライト: ピンク（hololive 7th fes.）'],
+  ['ja', 'irys', '公式ペンライト：ピンク（hololive 7th fes.）'],
   ['en', 'irys', 'Official penlight: Pink (hololive 7th fes.)'],
-  ['ja', 'nanashi-mumei', '公式ペンライト: ライトグリーン（hololive 6th fes.）'],
+  ['ja', 'nanashi-mumei', '公式ペンライト：ライトグリーン（hololive 6th fes.）'],
   ['en', 'minato-aqua', 'Official penlight: Light pink (hololive 5th fes.)'],
 ])('/%s/talents/%s shows the colour with the fes. it is from', async (lang, id, line) => {
   expect(await penlightOf(lang, id)).toBe(line);
@@ -189,7 +189,7 @@ it('says what they stream most and who with, with the numbers the page shows (#4
     ).exec(html)?.[1];
   expect(shareOf('game')).toBe('42.6');
   expect(shareOf('music')).toBe('34.0');
-  // …and the first of よく一緒に配信する.
+  // …and the first of よく一緒に配信する相手.
   const count = /data-testid="summary-collaborator-miko"[\s\S]*?tabular-nums">([^<]+)</.exec(
     html,
   )?.[1];
@@ -439,6 +439,34 @@ it('shows a record from the milestones, dated in Japan time, with a share button
   expect(moments).toContain('aria-label="「ビビデバ / 星街すいせい(official)」の記録を共有"');
 });
 
+it.each([
+  ['ja', '120万回再生'],
+  ['en', '1.2M views'],
+] as const)('sends the language and the count to the /%s share card (#531)', async (lang, value) => {
+  data.milestones = [
+    {
+      kind: 'most_viewed_stream',
+      label: 'Most-viewed stream',
+      streamId: 'bibi',
+      value: 1_200_000,
+      achievedAt: '2024-03-21T15:30:00Z',
+      computedAt: '2026-12-01T00:00:00Z',
+    },
+  ];
+  const { openGraph } = await generateMetadata({
+    params: Promise.resolve({ lang, talentId: 'hoshimachi-suisei' }),
+    searchParams: Promise.resolve({}),
+  });
+  const [image] = [openGraph?.images ?? []].flat();
+  const url = new URL(
+    String(image && typeof image === 'object' && 'url' in image ? image.url : image),
+    'https://example.com',
+  );
+  expect(url.pathname).toBe('/api/og/milestone');
+  expect(url.searchParams.get('lang')).toBe(lang);
+  expect(url.searchParams.get('value')).toBe(value);
+});
+
 /** What the page itself does with an id, before anything under `<Suspense>` runs. */
 const pageFor = (talentId: string) =>
   TalentPage({
@@ -637,7 +665,7 @@ it("lists a new talent's unit, and links the unit to all of it (#427)", async ()
     expect(html).toContain(`data-testid="talent-unit-mates-${layout}"`);
     expect(html).toMatch(
       new RegExp(
-        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai">JP アソビ★まわり隊！の4人を一覧で<`,
+        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai"><span[^>]*><span[^>]*>JP アソビ★まわり隊！</span>の4人を一覧で見る<`,
       ),
     );
   }

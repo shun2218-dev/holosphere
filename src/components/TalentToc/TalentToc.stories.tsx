@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { putBack } from '@/components/SectionLink/put-back';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { boxesAreRoomy } from '@/components/ui/focus-box-checks';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_SECTIONS, talentTocItems } from '@/domain/talent/talent-frame';
 import { talentTheme } from '@/domain/talent/talent-theme';
@@ -35,33 +36,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/** The box to tap (and the focus ring) around a link: its `::before`, centred on the text. */
-const boxOf = (link: HTMLElement) => {
-  const text = link.getBoundingClientRect();
-  const width = Number.parseFloat(getComputedStyle(link, '::before').width);
-  const middle = text.left + text.width / 2;
-  return { left: middle - width / 2, right: middle + width / 2, top: text.top, width };
-};
-
-/** Each box is big enough to tap, even 「歌」, and none covers part of the next one. */
-const boxesAreRoomy = async (links: HTMLElement[]) => {
-  for (const [i, link] of links.entries()) {
-    const box = boxOf(link);
-    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    await expect(box.width).toBeGreaterThanOrEqual(44);
-    // As tall as the link, so it never reaches into the line above or below.
-    const { top, height } = getComputedStyle(link, '::before');
-    await expect(Number.parseFloat(top)).toBe(0);
-    await expect(Number.parseFloat(height)).toBe(link.getBoundingClientRect().height);
-    // A click at either end of the box reaches this link: it is where it's drawn.
-    for (const x of [box.left + 1, box.right - 1]) {
-      await expect(document.elementFromPoint(x, box.top + 22)).toBe(link);
-    }
-    const next = links[i + 1] && boxOf(links[i + 1]);
-    if (next && next.top === box.top) await expect(box.right).toBeLessThanOrEqual(next.left + 0.5);
-  }
-};
 
 /** Every section, in page order, each a link to its id. */
 export const Populated: Story = {

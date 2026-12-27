@@ -7,7 +7,7 @@
     "orbitDescription": "Who each hololive talent streams with most: a map around one talent, collabs across branches, and the share of collabs each year.",
     "analyticsTitle": "Activity",
     "analyticsDescription": "What's happening across hololive: this week's celebrations, videos picking up, milestones, how fast views are growing, and when streams start.",
-    "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, top games, and who they stream with most.",
+    "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, the games and topics they stream most, and who they stream with most.",
     "musicTitle": "Music",
     "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
     "songHubDescription": "“{name}” on HoloSphere: {videos} from {talents}, in posting order.",
@@ -33,6 +33,8 @@
     "music": "Music",
     "language": "Language",
     "menu": "Menu",
+    "main": "Primary",
+    "breadcrumb": "Breadcrumb",
     "talents": "Talents",
     "lives": "Lives",
     "tags": "Tags"
@@ -151,7 +153,6 @@
   },
   "music": {
     "title": "Music",
-    "intro": "Covers and original songs from across the roster — search by song or talent and trace how each song is passed on. Karaoke stream archives and Shorts are left out by default; use the filters to bring them in.",
     "search": {
       "label": "Search music",
       "placeholder": "Song or talent",
@@ -719,6 +720,7 @@
     "versionsOne": "1 version",
     "singers": "{count} singers",
     "singersOne": "1 singer",
+    "reachJoin": " · ",
     "countLine": "{count} songs",
     "countLineOne": "1 song",
     "empty": "No songs derived yet — they appear here after the nightly job runs.",
@@ -768,6 +770,7 @@
     "moreOther": "+{count} more",
     "cast": "With {names}",
     "stages": "{count} shows",
+    "placeJoin": " · ",
     "venueUnknown": "Venue not confirmed",
     "nameJoin": ", ",
     "empty": "No lives match.",
@@ -787,6 +790,7 @@
         "nameJoin": ", "
       },
       "schedule": {
+        "placeJoin": " · ",
         "heading": "Schedule",
         "countOne": "1 show",
         "countOther": "{count} shows",
@@ -809,7 +813,7 @@
         "unknown": "The setlist isn’t confirmed.",
         "before": "This live hasn’t happened yet. The setlist will be added afterwards.",
         "on": "The setlist will be added after the live.",
-        "partial": "Only the songs we know of, in the order the official report mentions them.",
+        "partial": "Only the songs we know of, in the order our sources mention them.",
         "showsAria": "Shows",
         "allShows": "ALL",
         "unchecked": "We haven’t confirmed the setlist yet.",
@@ -832,7 +836,8 @@
         "nameJoin": ", "
       },
       "sources": {
-        "label": "Sources:",
+        "join": " · ",
+        "label": "Sources: ",
         "official": "Official page",
         "cast": "Official cast list",
         "post": "The artist’s post on X",

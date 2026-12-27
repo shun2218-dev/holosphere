@@ -81,7 +81,7 @@ export const Selected: Story = {
   args: { selected: watame, choice: { kind: 'fes', view: 'calendar', year: 2024 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('出演者: 角巻わため')).toBeInTheDocument();
+    await expect(canvas.getByText('出演者：角巻わため')).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: '角巻わための絞り込みを外す' })).toBeVisible();
     await expect(canvas.getByTestId('live-performer-clear')).toHaveAttribute(
       'href',

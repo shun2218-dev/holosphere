@@ -139,7 +139,7 @@ describe('<RecentVideos />', () => {
   it('says so in one line when there is nothing yet', () => {
     renderJa([]);
     expect(screen.getByTestId('recent-videos-empty')).toHaveTextContent(
-      'まだアップロードが記録されていません。',
+      '最近の動画はまだありません。',
     );
     expect(screen.queryByTestId('recent-videos')).toBeNull();
   });
