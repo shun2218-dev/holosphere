@@ -87,6 +87,7 @@ import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+import NotFound from '../../not-found';
 import { SAMPLE_TALENT_ID } from '../sample-params';
 
 /** The same pictures as on `/talents`, by talent id. */
@@ -138,18 +139,19 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
-  const { m: requestedKind } = await searchParams;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   // Reuse the same scoped, per-talent cache entry the page render uses, so
   // metadata adds no extra whole-table read (and resolves the localized name).
   const data = await getTalentPageData(talentId, locale);
-  if (!data) return { title: dict.meta.talentNotFound };
+  // From here, not the page: see `missing/page.tsx`.
+  if (!data) notFound();
   const { talent } = data.profile;
 
   // Pick the milestone to feature in the share card: the one `?m=<kind>` names (set
   // by a shared link), else the first (most-viewed comes first). The
   // milestones read is cached + talent-tagged, so this adds no extra DB cost.
+  const { m: requestedKind } = await searchParams;
   const milestones = await getTalentMilestones(talentId);
   const featured =
     (requestedKind && milestones.find((m) => m.kind === requestedKind)) || milestones[0] || null;
@@ -273,7 +275,7 @@ async function ViewsContent({
 export default async function TalentAnalyticsPage({ params }: PageParams) {
   const { talentId } = await params;
   const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentId)) notFound();
+  if (!roster.some((entry) => entry.id === talentId)) return <NotFound />;
   return (
     <Suspense
       fallback={

@@ -35,6 +35,7 @@ import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
+import NotFound from '../../../../not-found';
 import { SAMPLE_PARTNER_ID, SAMPLE_TALENT_ID } from '../../../sample-params';
 
 interface PageProps {
@@ -81,7 +82,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const found = await findPair(talentId, partnerId);
-  if (!found) return { title: dict.meta.talentNotFound };
+  // From here, not the page: see `missing/page.tsx`.
+  if (!found) notFound();
   const names = {
     first: localizedTalentName(found.first, locale),
     second: localizedTalentName(found.second, locale),
@@ -112,7 +114,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function TalentPairPage({ params, searchParams }: PageProps) {
   const { talentId, partnerId } = await params;
-  if (!(await findPair(talentId, partnerId))) notFound();
+  if (!(await findPair(talentId, partnerId))) return <NotFound />;
   return (
     <Suspense
       fallback={

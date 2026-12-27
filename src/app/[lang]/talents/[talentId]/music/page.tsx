@@ -49,6 +49,7 @@ import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+import NotFound from '../../../not-found';
 import { SAMPLE_TALENT_ID } from '../../sample-params';
 import { formatters, getTalentMusicData, type TalentMusicData, talentSongView } from './song-rows';
 
@@ -79,7 +80,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const talentId = talentIdOf(rawId);
 
   const data = talentId === null ? null : await getTalentMusicData(talentId);
-  if (!data) return { title: dict.meta.talentNotFound };
+  // From here, not the page: see `missing/page.tsx`.
+  if (!data) notFound();
 
   const name = localizedTalentName(data.talent, locale);
   return pageMetadata({
@@ -114,7 +116,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
   const { talentId: rawId } = await params;
   const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentIdOf(rawId))) notFound();
+  if (!roster.some((entry) => entry.id === talentIdOf(rawId))) return <NotFound />;
   return (
     <Suspense fallback={<TalentMusicSkeleton />}>
       <TalentMusicContent params={params} searchParams={searchParams} />

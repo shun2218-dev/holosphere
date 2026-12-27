@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { Stream, Talent } from '@/domain/types';
 
-import BranchPage, { generateStaticParams } from './page';
+import NotFound from '../../not-found';
+import BranchPage, { generateMetadata, generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
 
@@ -43,16 +44,17 @@ const summaryOf = (html: string) =>
     .exec(html)?.[1]
     .replace(/<[^>]+>/g, '');
 
-// The page itself throws, not a part of it under `<Suspense>`: only then is the
-// status a real 404 (#284).
+// The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+// metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
 it.each([
   'no-such-branch',
   'jpn',
   'dev',
 ])('/en/branches/%s is not found before anything streams', async (branch) => {
-  await expect(pageFor(branch)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(branch)).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({ params: Promise.resolve({ lang: 'en', branch }) }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
   expect(reads.count).toBe(0);
 });
 
