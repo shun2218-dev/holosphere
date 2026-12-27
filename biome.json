@@ -13,6 +13,7 @@
       "scripts/patch-next-chunk-size*",
       "scripts/release/**",
       "scripts/ai/*.test.ts",
+      "scripts/docs/**",
       ".storybook/**",
       "*.ts",
       "*.mts",
