@@ -8,7 +8,7 @@ const milestone = (kind: string): Milestone =>
   ({ kind, label: kind, streamId: 'v', value: 1, achievedAt: null }) as Milestone;
 
 /** The statements it sends, inside a transaction or not. */
-async function statements(milestones: Milestone[]) {
+async function statements(milestones: Milestone[], talentId = 'fuwawa-abyssgard') {
   const sent: { sql: string; params: unknown[] }[] = [];
   const db = drizzle(async (sql, params) => {
     sent.push({ sql, params });
@@ -19,7 +19,7 @@ async function statements(milestones: Milestone[]) {
     transactions += 1;
     await run(db);
   };
-  await replaceMilestones({ transaction } as never, 'fuwawa-abyssgard', milestones);
+  await replaceMilestones({ transaction } as never, talentId, milestones);
   return { sent, transactions };
 }
 
@@ -37,6 +37,11 @@ describe('replaceMilestones', () => {
 
   it('deletes nothing after a read without view counts', async () => {
     const { sent } = await statements([milestone(NTH_GAME_STREAM)]);
+    expect(sent.map(({ sql }) => sql.split(' ')[0])).toEqual(['insert']);
+  });
+
+  it("keeps every milestone of a talent who doesn't share a channel", async () => {
+    const { sent } = await statements([milestone(MOST_VIEWED_STREAM)], 'pekora');
     expect(sent.map(({ sql }) => sql.split(' ')[0])).toEqual(['insert']);
   });
 
