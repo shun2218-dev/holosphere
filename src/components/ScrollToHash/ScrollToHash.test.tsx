@@ -397,6 +397,22 @@ describe('ScrollToHash', () => {
       unmount();
     });
 
+    it.each([
+      'before',
+      'after',
+    ])('leaves a reader who went back to the top there, with `popstate` %s it shows (#596)', (when) => {
+      arrivedBy('navigate');
+      setScrollY(0);
+      const pop = () => window.dispatchEvent(new PopStateEvent('popstate'));
+      if (when === 'before') pop();
+      const { unmount } = renderOnClient(page(false));
+      if (when === 'after') pop();
+      vi.advanceTimersByTime(10_000);
+      expect(scrolled).toEqual([]);
+      window.history.replaceState(null, '', '/music');
+      unmount();
+    });
+
     it('does not start from the top when the window is at the section already', () => {
       sectionTop = 0;
       renderOnClient(page(false));

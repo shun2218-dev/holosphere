@@ -57,6 +57,13 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['azki'],
         tags: ['original', 'ERROR'],
       },
+      {
+        id: 'video4',
+        title: '初恋',
+        hostId: 'kobo-kanaeru',
+        participantIds: ['kobo-kanaeru'],
+        tags: ['original', '初恋'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -160,6 +167,15 @@ it('does not say a guest who sang alone at a solo live was with the artist', asy
   expect(rowOf('曇天羊')).toMatch(/with\s+(Tsunomaki )?Watame/);
 });
 
+it('opens the same stop from an old numbered link and from its name (#596)', async () => {
+  const open = (show: string) => htmlFor('world-tour-25', { show }, 'en');
+  const [byNumber, byName] = await Promise.all([open('4'), open('seoul')]);
+  for (const html of [byNumber, byName]) {
+    expect(html).toMatch(/<a[^>]*aria-current="[^"]*"[^>]*>(<[^>]*>)*Seoul/);
+    expect(html).toContain('/en/lives/world-tour-25?show=hong-kong');
+  }
+});
+
 it('links neither of the two songs that share one page', async () => {
   const [irys, towa] = await Promise.all([
     htmlFor('hope-beyond-the-stars'),
@@ -171,6 +187,10 @@ it('links neither of the two songs that share one page', async () => {
   const shinier = await htmlFor('shinier');
   expect(shinier).toContain('-ERROR');
   expect(shinier).not.toContain('/music/songs/error');
+  // Another song with the same title (#596).
+  const marine = await htmlFor('ahoy-youre-all-pirates');
+  expect(marine).toContain('初恋');
+  expect(marine).not.toContain(encodeURIComponent('初恋'));
 });
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {

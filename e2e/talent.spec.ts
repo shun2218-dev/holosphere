@@ -287,6 +287,35 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
   });
 
+  test('back to a section’s address keeps the reader at the top, after Next has dropped the page (#596)', async ({
+    page,
+  }) => {
+    await page.goto('/en/talents/pekora/music');
+    await page.locator('a[href="/en/talents/pekora#recent"]:visible').click();
+    const section = page.locator('section#recent');
+    await expect(section).toBeInViewport();
+    await scrollEnds(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // Next keeps three pages: after these, it has to build the talent page again.
+    const others = ['music', 'lives', 'tags'];
+    for (const path of others) {
+      await page
+        .locator(`header a[href="/en/${path}"]:visible`)
+        .first()
+        .evaluate((link: HTMLElement) => link.click());
+      await expect(page).toHaveURL(new RegExp(`/en/${path}$`));
+      await expect(page.locator('h1:visible')).toBeVisible();
+    }
+    await expect(section).toHaveCount(0);
+    for (const _ of others) await page.goBack();
+    await expect(page).toHaveURL(/#recent$/);
+    await expect(section).toBeVisible();
+    // Long enough for the page to have gone to the section, if it was going to.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   test('a jump inside the page is at once with reduced motion (#548)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/en/talents/pekora');

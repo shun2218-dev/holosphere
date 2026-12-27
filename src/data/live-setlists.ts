@@ -85,8 +85,13 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
   'everyday-of-light': {
     status: 'partial',
     shows: [
-      { name: { ja: '昼公演', en: 'Matinee' }, songs: [{ title: 'そんな雨の日には' }] },
       {
+        key: 'matinee',
+        name: { ja: '昼公演', en: 'Matinee' },
+        songs: [{ title: 'そんな雨の日には' }],
+      },
+      {
+        key: 'evening',
         name: { ja: '夜公演', en: 'Evening' },
         songs: [
           { title: 'マルゴトミライ' },
@@ -201,6 +206,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'partial',
     shows: [
       {
+        key: 'yokohama-september-9',
         name: { ja: '横浜（9月9日）', en: 'Yokohama (September 9)' },
         songs: [
           { title: 'プリマドンナ', performers: ['hoshimachi-suisei'] },
@@ -226,6 +232,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'fukuoka-november-12',
         name: { ja: '福岡（11月12日）', en: 'Fukuoka (November 12)' },
         songs: [
           { title: 'プリマドンナ', performers: ['hoshimachi-suisei'] },
@@ -343,6 +350,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'partial',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         songs: [
           { title: 'HINOTORI', performers: ['takanashi-kiara'] },
@@ -371,6 +379,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         songs: [
           { title: 'TAKO∞TAKOVER', performers: ['ninomae-inanis'] },
@@ -396,6 +405,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'stage1',
         name: { ja: 'STAGE1', en: 'STAGE1' },
         performers: [
           'fubuki',
@@ -450,6 +460,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'stage2',
         name: { ja: 'STAGE2', en: 'STAGE2' },
         performers: [
           'sora',
@@ -559,6 +570,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'stage3',
         name: { ja: 'STAGE3', en: 'STAGE3' },
         performers: [
           'azki',
@@ -678,6 +690,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'stage4',
         name: { ja: 'STAGE4', en: 'STAGE4' },
         performers: [
           'roboco',
@@ -780,6 +793,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         songs: [
           { title: 'あいあいあいあい♡あいらぶゆー', performers: 'all' },
@@ -812,6 +826,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         songs: [
           { title: 'よくばり電脳ガール', performers: 'all' },
@@ -868,6 +883,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'stage1',
         name: { ja: 'STAGE1', en: 'STAGE1' },
         performers: [
           'hoshimachi-suisei',
@@ -945,6 +961,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'stage2',
         name: { ja: 'STAGE2', en: 'STAGE2' },
         performers: [
           'murasaki-shion',
@@ -1014,6 +1031,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'creators-stage',
         name: { ja: 'CREATORS’ STAGE', en: 'CREATORS’ STAGE' },
         performers: [
           'sora',
@@ -1084,6 +1102,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'stage3',
         name: { ja: 'STAGE3', en: 'STAGE3' },
         performers: [
           'sora',
@@ -1303,6 +1322,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         songs: [
           { title: 'All for One', performers: 'all' },
@@ -1357,6 +1377,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         encore: [{ title: 'Odyssey', performers: 'all' }],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         songs: [
           {
@@ -1457,6 +1478,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'partial',
     shows: [
       {
+        key: 'sydney',
         name: { ja: 'シドニー', en: 'Sydney' },
         songs: [
           { title: 'Dance Monkey', performers: ['irys', 'ouro-kronii', 'hakos-baelz'] },
@@ -1464,6 +1486,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'hong-kong',
         name: { ja: '香港', en: 'Hong Kong' },
         songs: [
           { title: 'キラメキライダー☆' },
@@ -1471,6 +1494,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'vancouver',
         name: { ja: 'バンクーバー', en: 'Vancouver' },
         songs: [
           { title: 'Capture the Moment' },
@@ -1482,10 +1506,12 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'seoul',
         name: { ja: 'ソウル', en: 'Seoul' },
         songs: [{ title: 'FANCY -Japanese ver.-', performers: ['azki', 'kanata'] }],
       },
       {
+        key: 'kuala-lumpur',
         name: { ja: 'クアラルンプール', en: 'Kuala Lumpur' },
         songs: [
           { title: 'ALiCE&u', performers: ['ayunda-risu'] },
@@ -1494,6 +1520,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'taipei',
         name: { ja: '台北', en: 'Taipei' },
         songs: [
           { title: 'Capture the Moment', performers: 'all' },
@@ -1707,6 +1734,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         songs: [
           { title: 'Ahoy!! 我ら宝鐘海賊団☆' },
@@ -1734,6 +1762,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         songs: [
           { title: 'マリン出航！！' },
@@ -1767,6 +1796,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'saitama',
         name: { ja: '埼玉', en: 'Saitama' },
         songs: [
           { title: '駆けろ', performers: ['hoshimachi-suisei'] },
@@ -1805,6 +1835,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'osaka',
         name: { ja: '大阪', en: 'Osaka' },
         songs: [
           { title: '駆けろ', performers: ['hoshimachi-suisei'] },
@@ -1842,6 +1873,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'fukuoka',
         name: { ja: '福岡', en: 'Fukuoka' },
         songs: [
           { title: '駆けろ', performers: ['hoshimachi-suisei'] },
@@ -1923,6 +1955,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         songs: [
           {
@@ -1969,6 +2002,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         encore: [{ title: 'Connect the World', performers: 'all' }],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         songs: [
           {
@@ -2017,6 +2051,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'partial',
     shows: [
       {
+        key: 'jakarta',
         name: { ja: 'ジャカルタ', en: 'Jakarta' },
         songs: [
           { title: 'Our Bright Parade', performers: 'all' },
@@ -2040,16 +2075,19 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'singapore',
         name: { ja: 'シンガポール', en: 'Singapore' },
         songs: [{ title: 'Connect', performers: ['azki', 'watame'] }],
       },
       {
+        key: 'atlanta',
         name: { ja: 'アトランタ', en: 'Atlanta' },
         songs: [
           { title: 'Magia', performers: ['ninomae-inanis', 'takanashi-kiara', 'hakos-baelz'] },
         ],
       },
       {
+        key: 'kuala-lumpur',
         name: { ja: 'クアラルンプール', en: 'Kuala Lumpur' },
         songs: [
           {
@@ -2059,6 +2097,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'taipei',
         name: { ja: '台北', en: 'Taipei' },
         songs: [
           { title: '青春アーカイブ', performers: 'all' },
@@ -2105,6 +2144,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'partial',
     shows: [
       {
+        key: 'yokohama-matinee',
         name: { ja: '横浜 昼公演', en: 'Yokohama, matinee' },
         songs: [
           { title: 'Lazy' },
@@ -2126,6 +2166,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'yokohama-evening',
         name: { ja: '横浜 夜公演', en: 'Yokohama, evening' },
         songs: [
           { title: 'Lazy' },
@@ -2155,6 +2196,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'hololive-stage1',
         name: { ja: 'hololive stage1', en: 'hololive stage1' },
         performers: [
           'aki-rosenthal',
@@ -2220,6 +2262,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'hololive-stage2',
         name: { ja: 'hololive stage2', en: 'hololive stage2' },
         performers: [
           'sora',
@@ -2278,6 +2321,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'honeyworks-stage',
         name: { ja: 'HoneyWorks stage', en: 'HoneyWorks stage' },
         performers: [
           'sora',
@@ -2380,6 +2424,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'hololive-stage3',
         name: { ja: 'hololive stage3', en: 'hololive stage3' },
         performers: [
           'roboco',
@@ -2508,6 +2553,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'matinee',
         name: { ja: '昼公演', en: 'Matinee' },
         songs: [
           { title: 'せーので！' },
@@ -2528,6 +2574,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'evening',
         name: { ja: '夜公演', en: 'Evening' },
         songs: [
           { title: 'せーので！', performers: 'all' },
@@ -2585,6 +2632,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'partial',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         songs: [
           {
@@ -2632,6 +2680,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         encore: [{ title: 'All for One', performers: 'all' }],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         songs: [
           {
@@ -3043,6 +3092,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'matinee',
         name: { ja: '昼公演', en: 'Matinee' },
         songs: [
           { title: '太陽系デスコ' },
@@ -3063,6 +3113,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         encore: [{ title: 'ヒロイック・ヒロイン' }, { title: 'KumoHurray!' }],
       },
       {
+        key: 'evening',
         name: { ja: '夜公演', en: 'Evening' },
         songs: [
           { title: 'エイリアンエイリアン' },
@@ -3280,6 +3331,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     // The last five of each day were the opening act, so a song everyone else sang isn't `all`.
     shows: [
       {
+        key: 'stage1',
         name: { ja: 'STAGE1', en: 'STAGE1' },
         performers: [
           'sora',
@@ -3381,6 +3433,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'stage2',
         name: { ja: 'STAGE2', en: 'STAGE2' },
         performers: [
           'fubuki',
@@ -3661,6 +3714,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'hololive-stage-day1',
         name: { ja: 'hololive stage DAY1', en: 'hololive stage DAY1' },
         performers: [
           'sora',
@@ -3805,6 +3859,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'holo27-stage',
         name: { ja: 'holo*27 stage', en: 'holo*27 stage' },
         performers: [
           'sora',
@@ -3862,6 +3917,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'hololive-stage-day2',
         name: { ja: 'hololive stage DAY2', en: 'hololive stage DAY2' },
         performers: [
           'hoshimachi-suisei',
@@ -3989,6 +4045,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'matinee',
         name: { ja: '昼公演', en: 'Matinee' },
         songs: [
           { title: 'ぐるぐる・ラブストーリー' },
@@ -4008,6 +4065,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         encore: [{ title: 'ケ・セラ・ソラ！' }, { title: 'ポラリスソラリス' }],
       },
       {
+        key: 'evening',
         name: { ja: '夜公演', en: 'Evening' },
         songs: [
           { title: 'Dream☆Story' },
@@ -4100,6 +4158,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     status: 'full',
     shows: [
       {
+        key: 'day1',
         name: { ja: 'DAY1', en: 'DAY1' },
         performers: [
           'miko',
@@ -4195,6 +4254,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         ],
       },
       {
+        key: 'day2',
         name: { ja: 'DAY2', en: 'DAY2' },
         performers: [
           'sora',

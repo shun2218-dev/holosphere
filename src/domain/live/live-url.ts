@@ -51,26 +51,31 @@ export function parseLiveChoice(params: RawSearchParams, lives: readonly Live[])
 
 export interface SetlistChoice {
   talentId: string | null;
-  showIndex: number | null;
+  /** The `key` of a show. */
+  showKey: string | null;
 }
 
-/** `?talent=watame&show=2`. The show counts from 1. */
+/** `?talent=watame&show=day2`. */
 export function livePath(lang: string, slug: string, choice?: Partial<SetlistChoice>): string {
-  const show = choice?.showIndex == null ? null : String(choice.showIndex + 1);
-  return `/${lang}/lives/${encodeURIComponent(slug)}${query({ talent: choice?.talentId, show })}`;
+  return `/${lang}/lives/${encodeURIComponent(slug)}${query({ talent: choice?.talentId, show: choice?.showKey })}`;
 }
 
+/**
+ * `releasedNumbers`: the keys that older links name by number, from 1
+ * (`RELEASED_SHOW_NUMBERS`). They don't move when a show is added (#596).
+ */
 export function parseSetlistChoice(
   params: RawSearchParams,
   live: Live,
   setlist: LiveSetlist | undefined,
+  releasedNumbers: readonly string[] = [],
 ): SetlistChoice {
   const talentId = first(params.talent);
   const show = first(params.show);
-  const showIndex = show && /^[1-9]\d?$/.test(show) ? Number(show) - 1 : null;
+  const showKey = show && /^[1-9]\d?$/.test(show) ? releasedNumbers[Number(show) - 1] : show;
   return {
     talentId: talentId && everyoneIn(live).includes(talentId) ? talentId : null,
-    showIndex: showIndex !== null && setlist?.shows[showIndex] ? showIndex : null,
+    showKey: showKey && setlist?.shows.some(({ key }) => key === showKey) ? showKey : null,
   };
 }
 

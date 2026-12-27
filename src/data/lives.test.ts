@@ -6,6 +6,7 @@ import { japanToday } from '@/domain/talent/next-celebration';
 
 import { TALENTS } from './hololive';
 import { LIVE_SETLISTS } from './live-setlists';
+import { RELEASED_SHOW_NUMBERS } from './live-show-numbers';
 import { LIVES } from './lives';
 
 const roster = new Set(TALENTS.map(({ id }) => id));
@@ -83,6 +84,16 @@ describe('LIVE_SETLISTS', () => {
     expect(Object.keys(LIVE_SETLISTS).filter((slug) => !slugs.has(slug))).toEqual([]);
   });
 
+  it('still has every show that an old link names by its number (#596)', () => {
+    for (const [slug, keys = []] of Object.entries(RELEASED_SHOW_NUMBERS)) {
+      const setlist = LIVE_SETLISTS[slug];
+      const now = setlist && setlist.status !== 'none' ? setlist.shows.map(({ key }) => key) : [];
+      expect([slug, now]).toEqual([slug, expect.arrayContaining([...keys])]);
+    }
+    // One spot check of the order itself, which must never change.
+    expect(RELEASED_SHOW_NUMBERS['world-tour-25']?.[3]).toBe('seoul');
+  });
+
   it.each(
     Object.entries(LIVE_SETLISTS),
   )('%s names songs and people that fit the live', (slug, setlist) => {
@@ -101,6 +112,10 @@ describe('LIVE_SETLISTS', () => {
       const names = setlist.shows.map(({ name }) => name?.ja);
       expect(names).not.toContain(undefined);
       expect(new Set(names).size).toBe(names.length);
+      // And a key for its link, which can't be read as a number from an old one (#596).
+      const keys = setlist.shows.map(({ key }) => key);
+      for (const key of keys) expect(key).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
+      expect(new Set(keys).size).toBe(keys.length);
     }
     // When every show says who was in it, together they are the whole cast.
     if (setlist.shows.every(({ performers }) => performers)) {
