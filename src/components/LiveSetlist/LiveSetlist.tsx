@@ -108,9 +108,9 @@ export function LiveSetlist({
               {labels.partial}
             </p>
           ) : null}
-          {setlist.songCount === 0 ? (
+          {chosen && setlist.songCount === 0 ? (
             <p className="mt-5" data-testid="live-setlist-none">
-              {labels.none}
+              {fillTemplate(labels.none, { name: chosen.person.name })}
             </p>
           ) : null}
           {setlist.shows.map((show) => (

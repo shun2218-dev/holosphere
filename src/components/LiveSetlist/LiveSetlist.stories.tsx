@@ -82,7 +82,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Stellar Stellar' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'PLATONIC GIRL' })).toBeNull();
-    await expect(canvas.getByText('歌った人は未確認')).toBeVisible();
+    await expect(canvas.getByText('歌った人は確認できていません')).toBeVisible();
     await expect(canvas.getAllByRole('link', { name: '常闇トワ' })[0]).toHaveAttribute(
       'href',
       '/ja/talents/towa',
@@ -210,7 +210,9 @@ export const NoSongs: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('live-setlist-none')).toBeVisible();
+    await expect(canvas.getByTestId('live-setlist-none')).toHaveTextContent(
+      '常闇トワが歌ったと確認できた曲はありません。',
+    );
     // Not 「歌った曲 0曲」: we don't know that.
     await expect(canvas.getByTestId('live-setlist-chosen')).toHaveTextContent(
       '常闇トワが歌ったと確認できた曲 0曲',
@@ -261,7 +263,7 @@ export const BeforeTheLive: Story = {
   args: { setlist: null, phase: 'before' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
-      '開催前です。公演のあとに載せます。',
+      'このライブは開催前です。公演終了後に掲載します。',
     );
   },
 };
