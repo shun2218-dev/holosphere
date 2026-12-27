@@ -1,6 +1,5 @@
 import { revalidateTag } from 'next/cache';
 
-import { sharedVideoCredits } from '@/data/shared-channel';
 import { ingestStream } from '@/db/ingest';
 import { STREAMS_TAG } from '@/db/tags';
 import { isIngestAuthorized } from '@/ingestion/auth';
@@ -51,8 +50,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    // The same rule as the other ingestion paths for the channel two talents share (#532).
-    await ingestStream({ ...parsed.data, ...sharedVideoCredits(parsed.data) });
+    await ingestStream(parsed.data);
   } catch (error) {
     // An unknown hostId/participant is a client error (bad reference), not a
     // server fault — surface it as 422 without echoing DB internals.

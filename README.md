@@ -481,12 +481,16 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
 取り込みのときに効きます。一覧を変えたら、保存済みの動画を下のスクリプトで直します。
 
 ```bash
-npx tsx src/scripts/repair-shared-channel.ts            # shows the changes, writes nothing
-npx tsx src/scripts/repair-shared-channel.ts --apply    # --env .env.production for prod
+# --env .env.production for prod
+npx tsx src/scripts/repair-shared-channel.ts                          # writes only a plan file
+npx tsx src/scripts/repair-shared-channel.ts --apply <plan file>      # makes exactly those changes
+npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>    # shows the undo; --write does it
 ```
 
-どちらも、変更の前と後の値を JSON ファイルに残します。本番で `--apply` を付ける前に、
-オーナーの承認をもらってください。タレントごとの再生数などは、次の夜の集計で変わります。
+実行するたびに、変更の前と後の値を別々の JSON ファイルに残します。本番では、最初の
+実行で出たファイルをオーナーに見てもらい、承認されたファイルを `--apply` に渡します。
+データがそのあと変わっていて同じ変更にならないときは、何も書かずに止まります。
+`--revert` は、直したときのままの動画だけを元に戻します。タレントごとの再生数などは、次の夜の集計で変わります。
 
 ### 監視
 
