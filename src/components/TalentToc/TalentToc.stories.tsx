@@ -49,6 +49,10 @@ const boxesAreRoomy = async (links: HTMLElement[]) => {
     const box = boxOf(link);
     await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(box.width).toBeGreaterThanOrEqual(44);
+    // As tall as the link, so it never reaches into the line above or below.
+    const { top, height } = getComputedStyle(link, '::before');
+    await expect(Number.parseFloat(top)).toBe(0);
+    await expect(Number.parseFloat(height)).toBe(link.getBoundingClientRect().height);
     // A click at either end of the box reaches this link: it is where it's drawn.
     for (const x of [box.left + 1, box.right - 1]) {
       await expect(document.elementFromPoint(x, box.top + 22)).toBe(link);
