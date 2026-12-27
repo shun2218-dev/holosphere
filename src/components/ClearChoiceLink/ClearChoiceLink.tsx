@@ -73,10 +73,10 @@ export function ClearChoiceLink({
       data-testid={testId}
       className="grid size-11 shrink-0 place-items-center text-ink hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
     >
-      {/* The ring sits at the drawing's corner, not the 44px box's. */}
+      {/* The ring takes the drawing's place, not the 44px box's. */}
       <span className="relative grid">
         <Icon name="close" size="lg" />
-        <LinkPendingRing placement="corner" />
+        <LinkPendingRing placement="icon" />
       </span>
     </Link>
   );

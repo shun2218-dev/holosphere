@@ -6,17 +6,19 @@ export interface LinkPendingRingProps {
   /**
    * Where it sits in its link, which must be `relative`. `end`: just after the label,
    * for tabs and chips. `corner`: on an icon's top right corner, on the page's colour.
+   * `icon`: in place of the icon beside it, which fades out (#612).
    * `avatar`: over a round アバター, a dark veil with the ring in the middle (#524). The
    * element around everything about that person must have `data-nav-person`: it stays
    * bright while the page dims, and a press on any of its links marks the アバター.
    * `none`: draws nothing, for such a link that isn't on the アバター, like the name.
    */
-  placement?: 'end' | 'corner' | 'avatar' | 'none';
+  placement?: 'end' | 'corner' | 'icon' | 'avatar' | 'none';
 }
 
 const CLASSES = {
   end: 'link-pending-ring',
   corner: 'link-pending-ring link-pending-ring-corner',
+  icon: 'link-pending-ring link-pending-ring-icon',
   avatar: 'link-pending-avatar',
   none: 'hidden',
 } as const;
