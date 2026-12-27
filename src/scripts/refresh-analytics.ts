@@ -73,6 +73,7 @@ import { arrayOverlaps, asc, eq, gt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
+import { channelHostOf, videoOwnerIds } from '@/data/shared-channel';
 import {
   analyticsSnapshots,
   musicSongs,
@@ -82,7 +83,6 @@ import {
   streams,
   talentDevotion,
   talentGrowth,
-  talentMilestones,
   talentReplay,
   talents,
   videoStats,
@@ -131,6 +131,7 @@ import {
   finalizeDevotion,
 } from './_devotion';
 import { buildFandomPulse, type FandomPulseVideo, MAX_PULSE_POINTS } from './_fandom-pulse';
+import { replaceMilestones } from './_milestone-write';
 import {
   accumulateMilestoneStream,
   createAccumulator,
@@ -148,9 +149,10 @@ import {
 } from './_music';
 import { buildNowRising, MAX_SPARK_POINTS, type NowRisingVideo } from './_now-rising';
 import { buildPredictions, type PredictionVideo } from './_prediction';
-import { buildReplay, type ReplayVideo } from './_replay';
+import { buildReplay } from './_replay';
 import { buildSongGains, GAIN_WINDOW_DAYS, type SongGainInput } from './_song-gains';
 import { buildSweepDays, METRICS_SWEEPS_KEY, parseSweepRuns, type SweepDays } from './_sweep-log';
+import { fetchTalentHistory, GROWTH_LOOKBACK_DAYS } from './_talent-history';
 import type { VelocitySample } from './_velocity';
 
 // Default to .env.local; set ENV_FILE=.env.production to target another DB.
@@ -234,23 +236,6 @@ const PREDICTION_ACTIVE_DAYS = 7;
  * needs ≥ `MIN_SAMPLES` usable readings, and these ~16 rows span ≈ a week at the twice-daily cadence.
  */
 const PREDICTION_HISTORY_ROWS = 16;
-/**
- * Most-recent history rows fetched **per video** for the two per-talent rollups that read a
- * talent's whole catalogue: the Resonance Replay (#133) and the growth series (#190). The replay
- * downsamples to ≤ `MAX_FRAMES` keyframes and the growth series windows to its display range, so
- * this only bounds how far back each video's series can reach — and with delta-on-change history
- * that span is most of a video's tracked life (at daily sweeps, ~200 days). Capped per video (not
- * per talent) so one prolific catalogue can't blow up memory, mirroring the windowed boards'
- * per-video `row_number` cap. No recency filter: both rollups tell the *whole* journey, not just
- * what is active now.
- */
-const TALENT_HISTORY_ROWS_PER_VIDEO = 200;
-/**
- * How far back (days) the growth series reads every reading and every day the metrics sweep ran
- * (#393). Covers the series' 90-day window, the 7-day velocity look-back before it and slack.
- * Further back, the per-video row cap applies and a day only keeps the points it already has.
- */
-const GROWTH_LOOKBACK_DAYS = 120;
 /** `analytics_snapshots.key` for the music rising/new-arrivals boards (#158). */
 const MUSIC_RANKINGS_KEY = 'music_rankings';
 /** Rows per INSERT chunk when rebuilding `music_songs` — bounds the pg bind-parameter count. */
@@ -578,135 +563,6 @@ async function fetchPredictionInputs(db: Db): Promise<PredictionVideo[]> {
 }
 
 /**
- * One raw `db.execute` row from the per-talent Replay history query — the counts plus the stream
- * title for the racer label / chapter caption (pg returns int8 as text). No host column: the query
- * is already scoped to one talent.
- */
-type RawReplayRow = {
-  video_id: string;
-  captured_at: Date | string;
-  view_count: string | null;
-  like_count: string | null;
-  comment_count: string | null;
-  title: string;
-  started_at: Date | string;
-};
-
-/**
- * One talent's history, as the two per-talent rollups read it. Replay gets each video's newest
- * {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows, as before. Growth also gets every reading in the last
- * {@link GROWTH_LOOKBACK_DAYS} days and the last one before them (#393), and each publish time.
- */
-interface TalentHistory {
-  replay: ReplayVideo[];
-  growth: GrowthSample[];
-  publishedAt: Map<string, string>;
-}
-
-/**
- * Fetch one talent's hosted videos' history for the Resonance Replay ({@link buildReplay}) and the
- * growth series ({@link buildGrowthSeries}, #190) in one read, so the job's heaviest query is not
- * run twice.
- *
- * A row is kept when any of these hold:
- * - it is among the video's newest {@link TALENT_HISTORY_ROWS_PER_VIDEO} rows — the whole-journey
- *   cap the replay has always used, so one prolific catalogue can't blow up memory;
- * - it is inside the last {@link GROWTH_LOOKBACK_DAYS} days (#393). The cap alone could drop
- *   in-window readings of a busy video, and the growth series would then carry the oldest kept
- *   reading back over them and lose real gains. The days bound it: at two sweeps a day, at most
- *   ~240 rows a video, and only for videos that changed on every sweep;
- * - it is the video's last reading before those days, so the window starts from a real total.
- *
- * Only the capped rows go to the replay, so its frames are unchanged. Counts arrive as int8 text
- * and are coerced; a hidden like/comment stays `null`. Rows arrive grouped by `video_id`
- * (ORDER BY `video_id, captured_at`), so consecutive rows fold into one video's ascending list.
- *
- * Each of the three is its own range scan of the `(video_id, captured_at)` PK index per video
- * (#415): the newest rows (`LIMIT`), the rows since the bound, and the one row before it. So a
- * video's rows older than all three are never read, and the read does not grow with the whole
- * history (before #415, two window functions ran over every row of every video first). A row
- * picked by more than one is returned once, kept for the replay when the cap picked it.
- */
-async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHistory> {
-  const result = await db.execute<RawReplayRow & { in_cap: boolean }>(sql`
-    WITH videos AS (
-      SELECT id, title, started_at FROM streams WHERE host_id = ${talentId}
-    ),
-    bound AS (
-      SELECT now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day') AS since
-    ),
-    picked AS (
-      SELECT c.video_id, c.captured_at, c.view_count, c.like_count, c.comment_count,
-             true AS in_cap
-      FROM videos v
-      CROSS JOIN LATERAL (
-        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
-        FROM video_stats_history h
-        WHERE h.video_id = v.id
-        ORDER BY h.captured_at DESC
-        LIMIT ${TALENT_HISTORY_ROWS_PER_VIDEO}
-      ) c
-      UNION ALL
-      SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count,
-             false AS in_cap
-      FROM videos v
-      CROSS JOIN bound b
-      JOIN video_stats_history h ON h.video_id = v.id AND h.captured_at >= b.since
-      UNION ALL
-      SELECT p.video_id, p.captured_at, p.view_count, p.like_count, p.comment_count,
-             false AS in_cap
-      FROM videos v
-      CROSS JOIN bound b
-      CROSS JOIN LATERAL (
-        SELECT h.video_id, h.captured_at, h.view_count, h.like_count, h.comment_count
-        FROM video_stats_history h
-        WHERE h.video_id = v.id AND h.captured_at < b.since
-        ORDER BY h.captured_at DESC
-        LIMIT 1
-      ) p
-    )
-    SELECT
-      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
-      v.started_at, bool_or(r.in_cap) AS in_cap
-    FROM picked r
-    JOIN videos v ON v.id = r.video_id
-    GROUP BY
-      r.video_id, r.captured_at, r.view_count, r.like_count, r.comment_count, v.title,
-      v.started_at
-    ORDER BY r.video_id, r.captured_at ASC
-  `);
-
-  const replay = new Map<string, ReplayVideo & { samples: VelocitySample[] }>();
-  const growth: GrowthSample[] = [];
-  const publishedAt = new Map<string, string>();
-  for (const row of result.rows) {
-    const sample: VelocitySample = {
-      capturedAt: new Date(row.captured_at).toISOString(),
-      viewCount: toNumber(row.view_count),
-      likeCount: toNumber(row.like_count),
-      commentCount: toNumber(row.comment_count),
-    };
-    growth.push({ videoId: row.video_id, ...sample });
-    if (!publishedAt.has(row.video_id)) {
-      publishedAt.set(row.video_id, new Date(row.started_at).toISOString());
-    }
-    if (!row.in_cap) continue;
-    let video = replay.get(row.video_id);
-    if (!video) {
-      video = {
-        videoId: row.video_id,
-        title: row.title,
-        samples: [],
-        publishedAt: publishedAt.get(row.video_id) ?? null,
-      };
-      replay.set(row.video_id, video);
-    }
-    video.samples.push(sample);
-  }
-  return { replay: [...replay.values()], growth, publishedAt };
-}
-
-/**
  * The days the metrics sweep measured (#393, #412, #415), from its run log (`_sweep-log.ts`): a
  * day counts when a run that reached every video finished on it, and for a talent only when that
  * run also read their videos. One small row.
@@ -743,6 +599,7 @@ async function fetchSweepDays(db: Db): Promise<SweepDays> {
  * When each talent's hosted videos were last measured: `max(video_stats.fetched_at)` per host
  * (#393). Every sweep stamps `fetched_at` on the videos it read, changed or not, so this is the
  * talent page's "views updated" date — the latest history row is only the latest *change*.
+ * Keyed by `channelHostOf`: a shared channel is measured as one.
  */
 async function fetchMeasuredAtByTalent(db: Db): Promise<Map<string, string>> {
   const result = await db.execute<{ host_id: string; measured_at: Date | string | null }>(sql`
@@ -753,9 +610,10 @@ async function fetchMeasuredAtByTalent(db: Db): Promise<Map<string, string>> {
   `);
   const byTalent = new Map<string, string>();
   for (const row of result.rows) {
-    if (row.measured_at !== null) {
-      byTalent.set(row.host_id, new Date(row.measured_at).toISOString());
-    }
+    if (row.measured_at === null) continue;
+    const host = channelHostOf(row.host_id);
+    const measuredAt = new Date(row.measured_at).toISOString();
+    if (measuredAt > (byTalent.get(host) ?? '')) byTalent.set(host, measuredAt);
   }
   return byTalent;
 }
@@ -1178,33 +1036,37 @@ async function main(): Promise<void> {
 
         if (!rosterIds.has(row.hostId)) continue; // host not in roster (shouldn't happen via FK)
 
-        let milestoneAcc = milestonesByTalent.get(row.hostId);
-        if (!milestoneAcc) {
-          milestoneAcc = createAccumulator();
-          milestonesByTalent.set(row.hostId, milestoneAcc);
-        }
-        accumulateMilestoneStream(milestoneAcc, {
-          id: row.id,
-          startedAt: row.startedAt,
-          tags: row.tags,
-          viewCount: row.viewCount,
-        });
+        // The host, or both owners of a shared channel (#532). Only these two folds are
+        // per talent: everything else in this loop counts the video once.
+        for (const ownerId of videoOwnerIds(row)) {
+          let milestoneAcc = milestonesByTalent.get(ownerId);
+          if (!milestoneAcc) {
+            milestoneAcc = createAccumulator();
+            milestonesByTalent.set(ownerId, milestoneAcc);
+          }
+          accumulateMilestoneStream(milestoneAcc, {
+            id: row.id,
+            startedAt: row.startedAt,
+            tags: row.tags,
+            viewCount: row.viewCount,
+          });
 
-        // Per-talent Devotion Index (#112): fold this upload's latest counts into the
-        // host's view-weighted warmth/conversation ratios. Null-safe — a hidden count is
-        // excluded from its ratio (never coerced to 0) inside the pure accumulator.
-        let devotionAcc = devotionByTalent.get(row.hostId);
-        if (!devotionAcc) {
-          devotionAcc = createDevotionAccumulator();
-          devotionByTalent.set(row.hostId, devotionAcc);
+          // Per-talent Devotion Index (#112): fold this upload's latest counts into the
+          // talent's view-weighted warmth/conversation ratios. Null-safe — a hidden count is
+          // excluded from its ratio (never coerced to 0) inside the pure accumulator.
+          let devotionAcc = devotionByTalent.get(ownerId);
+          if (!devotionAcc) {
+            devotionAcc = createDevotionAccumulator();
+            devotionByTalent.set(ownerId, devotionAcc);
+          }
+          accumulateDevotion(devotionAcc, {
+            videoId: row.id,
+            title: row.title,
+            viewCount: row.viewCount,
+            likeCount: row.likeCount,
+            commentCount: row.commentCount,
+          });
         }
-        accumulateDevotion(devotionAcc, {
-          videoId: row.id,
-          title: row.title,
-          viewCount: row.viewCount,
-          likeCount: row.likeCount,
-          commentCount: row.commentCount,
-        });
 
         // Macro associations (cross-talent, whole-dataset): tag → engagement density
         // (null-safe per §3.1, so hidden/zero-view streams are excluded) and the
@@ -1227,27 +1089,15 @@ async function main(): Promise<void> {
 
     // UPSERT each talent's milestones on the (talent_id, kind) PK. Only talents that
     // hosted ≥1 stream are visited — one with none has no milestone to write. A
-    // personal best is monotonic (once earned it is never lost; counts only grow), so
-    // an in-place UPSERT keeps "one current row per kind" fresh without a stale sweep.
+    // milestone can also go away: a video can move to the other talent of a shared
+    // channel (#532), so a kind the talent no longer has is deleted with the UPSERT.
     // Per talent (not one giant statement) so one rejected row never abandons the rest.
     for (const [talentId, milestoneAcc] of milestonesByTalent) {
-      const rows = finalizeMilestones(milestoneAcc).map((m) => ({ talentId, ...m }));
+      const rows = finalizeMilestones(milestoneAcc);
       if (rows.length === 0) continue;
 
       try {
-        await db
-          .insert(talentMilestones)
-          .values(rows)
-          .onConflictDoUpdate({
-            target: [talentMilestones.talentId, talentMilestones.kind],
-            set: {
-              label: sql`excluded.label`,
-              streamId: sql`excluded.stream_id`,
-              value: sql`excluded.value`,
-              achievedAt: sql`excluded.achieved_at`,
-              computedAt: sql`now()`,
-            },
-          });
+        await replaceMilestones(db, talentId, rows);
         counts.talentsWithMilestones += 1;
         counts.milestonesWritten += rows.length;
       } catch (error) {
@@ -1344,7 +1194,7 @@ async function main(): Promise<void> {
           publishedAt: history.publishedAt,
           sweepDays: sweep.daysFor(talentId),
           sweepDaysOnlyFrom: sweep.loggedFrom,
-          measuredAt: measuredAtByTalent.get(talentId) ?? null,
+          measuredAt: measuredAtByTalent.get(channelHostOf(talentId)) ?? null,
         });
         // Written with fewer than two points too, when their videos were measured: the page
         // shows the "updated" date, and the gain stays empty (#393).

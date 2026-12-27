@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { TALENTS } from '@/data/hololive';
 import type { Talent } from '@/domain/types';
 
-import { localizedTalentName, localizeTalentNames, videoPeopleNames } from './talent-name';
+import {
+  localizedTalentName,
+  localizeTalentNames,
+  sharedChannelNote,
+  videoOwnerNames,
+  videoPeopleNames,
+} from './talent-name';
 
 const fubuki: Talent = {
   id: 'fubuki',
@@ -82,5 +89,30 @@ describe('videoPeopleNames', () => {
   it('leaves out anyone not on the roster', () => {
     expect(names(['guest', 'a'])).toBe('aさん');
     expect(names(['guest'])).toBe('');
+  });
+});
+
+describe('videoOwnerNames', () => {
+  const nameOf = (id: string) =>
+    localizedTalentName(TALENTS.find((talent) => talent.id === id) ?? { name: id }, 'ja');
+
+  it('names both owners of a shared channel, but never a guest (#532)', () => {
+    const video = {
+      hostId: 'fuwawa-abyssgard',
+      participantIds: ['fuwawa-abyssgard', 'koseki-bijou', 'mococo-abyssgard'],
+    };
+    expect(videoOwnerNames(video, nameOf, 'ja')).toBe('フワワ・アビスガードとモココ・アビスガード');
+    expect(
+      videoOwnerNames({ hostId: 'miko', participantIds: ['miko', 'suisei'] }, nameOf, 'ja'),
+    ).toBe('さくらみこ');
+  });
+});
+
+describe('sharedChannelNote', () => {
+  it('names both in the page’s language, and is null when one is missing', () => {
+    expect(sharedChannelNote('{first} & {second}', TALENTS, 'en')).toBe(
+      'Fuwawa Abyssgard & Mococo Abyssgard',
+    );
+    expect(sharedChannelNote('{first}', TALENTS.slice(0, 1), 'ja')).toBeNull();
   });
 });

@@ -5,11 +5,14 @@
  * Airtime is credited to the stream's host only: `durationMin` belongs to the
  * channel that aired it, so crediting every participant would count a collab's
  * minutes once per attendee. (A separate "collab appearances" metric could
- * credit participants without this double-counting.)
+ * credit participants without this double-counting.) A video of both owners of a
+ * shared channel is in both their rows (#532), so never add the rows up.
  *
  * Pure and deterministic; results are sorted by live-minutes, then stream count,
  * then name, so ties are stable.
  */
+import { videoOwnerIds } from '@/data/shared-channel';
+
 import {
   BRANCHES,
   type BranchId,
@@ -101,13 +104,15 @@ export function buildAirtimeLeaderboard(
 ): AirtimeEntry[] {
   const totals = new Map<string, AirtimeTotals>();
   for (const stream of streams) {
-    let entry = totals.get(stream.hostId);
-    if (!entry) {
-      entry = { talentId: stream.hostId, streamCount: 0, liveMinutes: 0 };
-      totals.set(stream.hostId, entry);
+    for (const talentId of videoOwnerIds(stream)) {
+      let entry = totals.get(talentId);
+      if (!entry) {
+        entry = { talentId, streamCount: 0, liveMinutes: 0 };
+        totals.set(talentId, entry);
+      }
+      entry.streamCount += 1;
+      entry.liveMinutes += Math.max(0, stream.durationMin);
     }
-    entry.streamCount += 1;
-    entry.liveMinutes += Math.max(0, stream.durationMin);
   }
 
   return airtimeLeaderboardFromTotals(talents, [...totals.values()], options);

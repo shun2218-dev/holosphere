@@ -42,6 +42,8 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 marks, then both). A video of both is hosted by Fuwawa with both as participants; a solo
 video is hosted by its talent without the other one. Ingestion and
 `repair-shared-channel.ts` use the same rule, and there is no extra column.
+Per-talent reads and jobs ask `isOwnVideo` / `videoOwnerIds` (in SQL, `src/db/own-streams.ts`),
+not `host_id` alone. Totals over videos never do, so each video counts once there.
 
 Key configuration facts:
 

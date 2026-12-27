@@ -5,7 +5,7 @@ import { HOLOLIVE_DATASET } from '@/data/hololive';
 import { buildAirtimeLeaderboard } from '@/domain/talent/leaderboard';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
-import { localizeTalentNames } from '@/i18n/talent-name';
+import { localizeTalentNames, sharedChannelNote } from '@/i18n/talent-name';
 
 import { AirtimeLeaderboard } from './AirtimeLeaderboard';
 
@@ -95,6 +95,47 @@ export const Empty: Story = {
 export const English: Story = {
   args: {
     entries: buildAirtimeLeaderboard(HOLOLIVE_DATASET.talents, HOLOLIVE_DATASET.streams),
+    labels: en.activity.airtime,
+    locale: 'en',
+  },
+  play: Opened.play,
+};
+
+const { talents: ROSTER, streams: STREAMS } = HOLOLIVE_DATASET;
+/** One stream of both on the shared channel, so it is in both rows. */
+const SHARED_STREAM = {
+  ...STREAMS[0],
+  id: 'shared',
+  hostId: 'fuwawa-abyssgard',
+  participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+};
+
+/** Two talents share a channel (#532): the note says their hours overlap. */
+export const SharedChannel: Story = {
+  args: {
+    entries: buildAirtimeLeaderboard(localizeTalentNames(ROSTER, 'ja'), [
+      ...STREAMS,
+      SHARED_STREAM,
+    ]),
+    channelNote: sharedChannelNote(ja.activity.airtime.sharedChannel, ROSTER, 'ja'),
+  },
+  play: async (context) => {
+    await Opened.play?.(context);
+    const canvas = within(context.canvasElement);
+    await expect(canvas.getByTestId('airtime-channel-note')).toHaveTextContent(
+      'フワワ・アビスガードとモココ・アビスガードの配信時間には、2人の同じ配信が入っています。',
+    );
+    await expect(canvas.getByTestId('leaderboard-row-fuwawa-abyssgard')).toBeVisible();
+    await expect(canvas.getByTestId('leaderboard-row-mococo-abyssgard')).toBeVisible();
+  },
+};
+
+/** The same on a phone, in English. */
+export const SharedChannelPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    entries: buildAirtimeLeaderboard(ROSTER, [...STREAMS, SHARED_STREAM]),
+    channelNote: sharedChannelNote(en.activity.airtime.sharedChannel, ROSTER, 'en'),
     labels: en.activity.airtime,
     locale: 'en',
   },

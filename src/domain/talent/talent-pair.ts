@@ -20,6 +20,8 @@
  * Pure and framework-free, like every `src/domain` module.
  */
 
+import { isSharedChannelOwner } from '@/data/shared-channel';
+
 /** The shape Next.js delivers after `await searchParams`. */
 export type RawPairSearchParams = Record<string, string | string[] | undefined>;
 
@@ -180,6 +182,11 @@ export function canonicalPair(one: string, other: string): TalentPair {
 export function pairHostOf(hostId: string, pair: TalentPair): PairHost {
   if (hostId === pair.first) return 'first';
   if (hostId === pair.second) return 'second';
+  // Both of the pair are on the video, so on the shared channel it is this owner's own.
+  if (isSharedChannelOwner(hostId)) {
+    if (isSharedChannelOwner(pair.first)) return 'first';
+    if (isSharedChannelOwner(pair.second)) return 'second';
+  }
   return 'others';
 }
 
@@ -262,8 +269,8 @@ export function mainVideo(
     : undefined;
   return (
     filtered ??
-    session.find((video) => video.hostId === canonical.first) ??
-    session.find((video) => video.hostId === canonical.second) ??
+    session.find((video) => pairHostOf(video.hostId, canonical) === 'first') ??
+    session.find((video) => pairHostOf(video.hostId, canonical) === 'second') ??
     session[0]
   );
 }
