@@ -295,8 +295,10 @@ npm run db:migrate:prod   # ENV_FILE=.env.production drizzle-kit migrate
   Deployments started with the `vercel` command may be missing from this count.
 
   ```bash
-  gh api "repos/shun2218-dev/holosphere/deployments?per_page=100" \
-    --jq '[.[]|select((.created_at|fromdate) > (now-86400))]|length'
+  for page in 1 2 3; do
+    gh api "repos/shun2218-dev/holosphere/deployments?per_page=100&page=$page" \
+      --jq '.[]|select((.created_at|fromdate) > (now-86400))|.id'
+  done | wc -l
   ```
 
 - Merge once **CI is green** and §3.5 is done. Thorough review already happened
