@@ -13,6 +13,7 @@ import { TalentGames } from '@/components/TalentGames/TalentGames';
 import { CelebrationLocalTime } from '@/components/TalentHero/CelebrationLocalTime';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
 import { TalentKaraoke } from '@/components/TalentKaraoke/TalentKaraoke';
+import { type TalentLiveItem, TalentLives } from '@/components/TalentLives/TalentLives';
 import { TalentMoments } from '@/components/TalentMoments/TalentMoments';
 import { TalentNearMilestones } from '@/components/TalentNearMilestones/TalentNearMilestones';
 import { TalentSongs } from '@/components/TalentSongs/TalentSongs';
@@ -28,6 +29,8 @@ import { TalentViews } from '@/components/TalentViews/TalentViews';
 import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
+import { LIVE_SETLISTS } from '@/data/live-setlists';
+import { LIVES } from '@/data/lives';
 import { findPenlight } from '@/data/penlight-colors';
 import { channelIdOf, isSharedChannelOwner } from '@/data/shared-channel';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -48,6 +51,10 @@ import {
   getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
+import { hasSongsOf } from '@/domain/live/live';
+import { shortLiveDates } from '@/domain/live/live-date';
+import { livePath, livesPath } from '@/domain/live/live-url';
+import { buildTalentLives, type TalentLive } from '@/domain/live/talent-lives';
 import { nextViewMilestone } from '@/domain/song/view-milestones';
 import { buildTalentSummary } from '@/domain/summary/talent-summary';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
@@ -95,6 +102,9 @@ import { SAMPLE_TALENT_ID } from '../sample-params';
 const PICTURES = new Map(
   TALENT_PICTURES.map(({ talentId, videoId, crop }) => [talentId, { videoId, crop }]),
 );
+
+/** How many past lives the ライブ section lists (#505). `/lives` has the rest. */
+const PAST_LIVES = 5;
 
 /** People who graduated or ended their activities aren't listed as a unit's members. */
 const ENDED_IDS = new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId));
@@ -621,10 +631,30 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     { ...stats[2], label: f.stats.appearancesShort },
   ];
 
+  // From a list kept by hand, so nothing is read. Counted from the request's day, like
+  // `/lives`: a cached "today" would leave a past live under 「これから」 (#505).
+  const lives = buildTalentLives(LIVES, talentId, today);
+  const toLiveItem = ({ live, isGuest, days, cities }: TalentLive): TalentLiveItem => ({
+    slug: live.slug,
+    href: livePath(locale, live.slug, {
+      talentId: hasSongsOf(live, LIVE_SETLISTS[live.slug], talentId) ? talentId : null,
+    }),
+    title: live.title,
+    date: shortLiveDates(days).join(t.lives.join),
+    startDate: days[0].startDate,
+    place:
+      cities?.map((city) => city[locale]).join(t.lives.join) ??
+      live.venue?.[locale] ??
+      dict.lives.venueUnknown,
+    isGuest,
+  });
+
   // Someone with their own videos has every section, and an empty one says so (#529).
+  // Only the lives are left out when there are none (UI_SPEC §1.6).
   const toc = talentTocItems(
     {
       songs: hasOwnVideos || showsKaraoke || (hasSongs && (showsTop || showsOriginals)),
+      lives: lives.upcoming.length + lives.past.length > 0,
       views: hasOwnVideos,
       moments: hasOwnVideos,
       recent: recent.length > 0,
@@ -798,6 +828,19 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                 <p className="-mt-4 text-[13px] text-muted" data-testid="talent-songs-note">
                   {t.songsNote}
                 </p>
+              </PageSection>
+            ) : null}
+
+            {shows.has('lives') ? (
+              <PageSection id="lives" labelledBy="lives-heading">
+                <TalentLives
+                  name={talent.name}
+                  upcoming={lives.upcoming.map(toLiveItem)}
+                  past={lives.past.slice(0, PAST_LIVES).map(toLiveItem)}
+                  allHref={livesPath(locale, { talentId })}
+                  headingId="lives-heading"
+                  labels={t.lives}
+                />
               </PageSection>
             ) : null}
 

@@ -59,6 +59,13 @@ vi.mock('@/db/queries', () => ({
       },
       {
         id: 'video4',
+        title: 'BERSERKER',
+        hostId: 'irys',
+        participantIds: ['irys'],
+        tags: ['original', 'BERSERKER'],
+      },
+      {
+        id: 'video8',
         title: '初恋',
         hostId: 'kobo-kanaeru',
         participantIds: ['kobo-kanaeru'],
@@ -254,4 +261,14 @@ it('has its own title, date and canonical', async () => {
   expect(metadata.title).toBe('hololive 6th fes. Color Rise Harmony');
   expect(metadata.description).toContain('March 8');
   expect(metadata.alternates?.canonical).toMatch(/\/en\/lives\/6th-fes$/);
+});
+
+it('links each song a medley names, and not the ones without a page (#505)', async () => {
+  // None of these is in the catalog.
+  const none = await htmlFor('spectra-of-nova');
+  expect(none).toContain('メドレー（NEXT COLOR PLANET、Starry Jet）');
+  const html = await htmlFor('hope-beyond-the-stars');
+  expect(html).toMatch(
+    /IRyS ROCKメドレー（HERE COMES HOPE、<a [^>]*href="\/ja\/music\/songs\/berserker"[^>]*>BERSERKER<\/a>、LIVING DEAD）/,
+  );
 });

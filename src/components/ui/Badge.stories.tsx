@@ -29,6 +29,7 @@ export const Default: Story = {
 const TONES: [BadgeTone, string, string, number][] = [
   ['amber', '#fee685', '#ffd230', 0.15],
   ['rose', '#ffccd3', '#ffa1ad', 0.15],
+  ['plain', '#ffffff', '#ffffff', 0.12],
 ];
 
 /** The colours each tone really paints, not just its class names. */

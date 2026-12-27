@@ -242,6 +242,20 @@
         "clear": "Clear filters",
         "more": "Show {count} more",
         "empty": "No videos match these filters."
+      },
+      "lives": {
+        "heading": "Sung live",
+        "medley": "Medley",
+        "singersUnknown": "Singers not confirmed",
+        "inPlaces": " ({places})",
+        "everyone": "All {count} performers",
+        "everyoneButGuests": "All {count} performers except guests",
+        "many": "{count} singers",
+        "medleySungBy": "Medley sung by: ",
+        "medleyMany": "{count} singers",
+        "more": "Show {count} more",
+        "note": "Only lives with a confirmed setlist are listed.",
+        "join": ", "
       }
     },
     "talent": {
@@ -359,6 +373,7 @@
       "toc": {
         "aria": "On this page",
         "songs": "Songs",
+        "lives": "Lives",
         "views": "Views",
         "moments": "Big moments",
         "recent": "Recent videos",
@@ -505,6 +520,14 @@
     "recentOriginals": "Recent original songs",
     "recentOriginalsEmpty": "No original songs yet, apart from any Shorts.",
     "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The days are an estimate from how fast a song is growing now.",
+    "lives": {
+      "heading": "Lives",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "guest": "Guest",
+      "all": "See all of {name}’s lives",
+      "join": ", "
+    },
     "songGrowth": {
       "gain": "+{count}",
       "window": "last 7 days",

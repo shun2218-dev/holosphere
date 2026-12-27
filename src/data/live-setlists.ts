@@ -7,7 +7,10 @@ import type { SetlistRecord } from '@/domain/live/live';
  * at the official page, the artist's or label's own posts and the press, at least 35 days
  * after the last day, with that day and the pages they looked at (#533). Replace it when a
  * setlist turns up later. A title is spelled as the song's own is, also
- * where a report has it differently, so the same song reads the same everywhere.
+ * where a report has it differently, so the same song reads the same everywhere. A
+ * medley that names its songs is 「…メドレー（A、B）」, so each one links to its page and is on
+ * it (#505): no other brackets after 「メドレー」, and a song with a 「、」 in its name must be in
+ * `TITLES_WITH_JOIN` (`setlist-title.ts`).
  */
 export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> = {
   regalia: {
@@ -1018,7 +1021,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: '最強女神†ウーサペコラ', performers: ['pekora'] },
           { title: '魔眼ウインク', performers: ['takane-lui'] },
           {
-            title: '鷹嶺ルイ・森カリオペメドレー（失礼しますが、RIP♡オーバード）',
+            title: '鷹嶺ルイ・森カリオペメドレー（失礼しますが、RIP♡、オーバード）',
             performers: ['takane-lui', 'mori-calliope'],
           },
           { title: '片羽', performers: ['kanata'] },
@@ -3329,10 +3332,12 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
   '2nd-fes': {
     status: 'full',
     // The last five of each day were the opening act, so a song everyone else sang isn't `all`.
+    // One stage a day: the official reports call them the first and the second day.
     shows: [
       {
         key: 'stage1',
         name: { ja: 'STAGE1', en: 'STAGE1' },
+        date: '2020-12-21',
         performers: [
           'sora',
           'azki',
@@ -3435,6 +3440,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
       {
         key: 'stage2',
         name: { ja: 'STAGE2', en: 'STAGE2' },
+        date: '2020-12-22',
         performers: [
           'fubuki',
           'natsuiro-matsuri',

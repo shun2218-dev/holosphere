@@ -23,11 +23,12 @@ export function TalentToc({ items, label }: TalentTocProps) {
       data-testid="talent-toc"
       // `globals.css` keeps scroll targets clear of it while this is on the page.
       data-talent-toc=""
+      // 20px between labels keeps the 44px box of 「歌」 off the one of 「ライブ」.
       // The list's 2px top padding is room for the top edge of a focus ring when this is
       // stuck at the very top of the window.
       className={STICKY_BAND}
     >
-      <ul className="flex flex-wrap gap-x-[18px] border-white/18 border-b pt-0.5 text-sm md:gap-x-7">
+      <ul className="flex flex-wrap gap-x-5 border-white/18 border-b pt-0.5 text-sm md:gap-x-7">
         {items.map((item) => (
           <li key={item.id}>
             <SectionLink

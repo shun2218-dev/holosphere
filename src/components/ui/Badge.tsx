@@ -6,6 +6,8 @@ import { cn } from '@/utils/cn';
 const BADGE_TONE = {
   amber: 'bg-amber-300/15 text-amber-200',
   rose: 'bg-rose-300/15 text-rose-200',
+  /** A plain fact, in the page's own ink: 「ゲスト」 (#505). */
+  plain: 'bg-inset text-ink',
 } as const;
 
 export type BadgeTone = keyof typeof BADGE_TONE;
@@ -15,7 +17,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone: BadgeTone;
 }
 
-/** A small label that isn't interactive: a video's anniversary or its views. */
+/** A small label that isn't interactive: a video's anniversary or its views, or a guest at a live. */
 export function Badge({ tone, className, children, ...rest }: BadgeProps) {
   return (
     <span
