@@ -9,12 +9,7 @@ import { talentTheme } from '@/domain/talent/talent-theme';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import {
-  type SongGroupView,
-  type SongRowView,
-  TalentSongList,
-  type TalentSongListProps,
-} from './TalentSongList';
+import { type SongGroupView, type SongRowView, TalentSongList } from './TalentSongList';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
 const l = ja.music.talent.list;
@@ -764,20 +759,24 @@ export const InEnglishOnAPhone: Story = {
 export const Searched: Story = {
   args: {
     search: {
-      ...inEnglish.search,
+      action: BASE,
       q: 'とても長い曲名を入れたとき',
-    } as TalentSongListProps['search'],
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+    },
   },
   play: async ({ canvasElement }) => {
     const form = within(within(canvasElement).getByTestId('talent-songs-search'));
-    const clear = form.getByRole('button', { name: e.clearText }).getBoundingClientRect();
-    const submit = form.getByRole('button', { name: e.searchSubmit }).getBoundingClientRect();
+    const clear = form.getByRole('button', { name: l.clearText }).getBoundingClientRect();
+    const submit = form.getByRole('button', { name: l.searchSubmit }).getBoundingClientRect();
     for (const box of [clear, submit]) {
       await expect(box.width).toBeGreaterThanOrEqual(44);
       await expect(box.height).toBeGreaterThanOrEqual(44);
     }
     await expect(clear.right).toBeLessThanOrEqual(submit.left);
-    await userEvent.click(form.getByRole('button', { name: e.clearText }));
+    await userEvent.click(form.getByRole('button', { name: l.clearText }));
     await expect(form.getByRole('searchbox')).toHaveFocus();
     await expect(form.getByRole('searchbox')).toHaveValue('');
   },
