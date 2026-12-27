@@ -105,9 +105,9 @@ const htmlOf = async (lang: string, talentId: string) => {
   return text.replaceAll('<!-- -->', '');
 };
 
-/** The PC summary's 「ほかの人の配信への出演」 number. */
+/** The PC summary's 「ほかの人の配信・動画への出演」 number. */
 const guestSpotsOf = (html: string) =>
-  /ほかの人の配信への出演<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
+  /ほかの人の配信・動画への出演<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
 
 /** The penlight line with normal spaces, or undefined when there is none. */
 const penlightOf = async (lang: string, talentId: string) => {
@@ -720,7 +720,8 @@ const SHARED: Stream[] = [
     tags: ['Minecraft'],
   },
 ];
-const hostedOf = (html: string) => /自分のチャンネルの配信<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
+const hostedOf = (html: string) =>
+  /自分のチャンネルの配信・動画<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
 
 it.each([
   ['fuwawa-abyssgard', '2'],

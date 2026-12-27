@@ -401,7 +401,7 @@ export const NewTalentSingingInKaraoke: Story = {
         label="主な数字"
         stats={[
           { label: '90日の再生', value: '集計中', unit: '' },
-          { label: '自分の配信', value: '15', unit: '本' },
+          { label: '自分の配信・動画', value: '15', unit: '本' },
           { label: 'ほかへの出演', value: '9', unit: '本' },
         ]}
         note="いま見られる再生数は2026年12月4日の分だけです。2日分の再生数がそろうと、増えた数を出します。"
@@ -600,7 +600,7 @@ export const NumbersOnAPhone: Story = {
         label="主な数字"
         stats={[
           { label: '90日の再生', value: '+1,203', unit: '万' },
-          { label: '自分の配信', value: '1,987', unit: '本' },
+          { label: '自分の配信・動画', value: '1,987', unit: '本' },
           { label: 'ほかへの出演', value: '1,420', unit: '回' },
         ]}
       />
@@ -813,7 +813,7 @@ const sharedStats = (lang: 'ja' | 'en') => (
         value: '+898',
         unit: lang === 'ja' ? '万' : 'K',
       },
-      { label: lang === 'ja' ? '自分の配信' : 'Own streams', value: '1,026', unit: '' },
+      { label: lang === 'ja' ? '自分の配信・動画' : 'Own streams', value: '1,026', unit: '' },
       { label: lang === 'ja' ? 'ほかへの出演' : 'Guest spots', value: '430', unit: '' },
     ]}
     channelNote={sharedChannelNote(

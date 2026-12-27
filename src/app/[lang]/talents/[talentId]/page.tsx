@@ -608,6 +608,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       label: f.stats.airtime,
       value: formatHours(profile.hostedMinutes, locale),
       unit: f.stats.unitHours,
+      note: f.stats.airtimeNote,
     },
   ];
   const phoneStats: TalentStat[] = [

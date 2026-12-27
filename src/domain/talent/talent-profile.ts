@@ -66,7 +66,7 @@ export interface TalentProfile {
   appearanceCount: number;
   /**
    * Streams on someone else's channel that this talent was on: a participant, not the
-   * host. 「ほかの人の配信への出演」 on their page.
+   * host. 「ほかの人の配信・動画への出演」 on their page.
    */
   guestAppearanceCount: number;
   /** ISO datetime of the earliest / latest hosted stream (null when none). */

@@ -22,7 +22,7 @@ export const Populated: Story = {
   args: {
     children: (
       <>
-        <p className="text-muted text-xs">配信数</p>
+        <p className="text-muted text-xs">配信・動画の数</p>
         <p className="mt-1 font-semibold text-2xl tabular-nums">81,234</p>
       </>
     ),

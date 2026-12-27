@@ -6,6 +6,8 @@ export interface BranchStat {
   label: string;
   /** Already formatted: `212`, `81,234`, `159,816時間`. */
   value: string;
+  /** Small, under the value: what the number includes (#555). */
+  note?: string;
 }
 
 export interface BranchStatsProps {
@@ -35,6 +37,7 @@ export function BranchStats({ stats, ariaLabel }: BranchStatsProps) {
           >
             {stat.value}
           </p>
+          {stat.note ? <p className="mt-1 text-muted text-xs leading-[1.8]">{stat.note}</p> : null}
         </Card>
       ))}
     </section>
