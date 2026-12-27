@@ -352,11 +352,13 @@ must be closed by hand.
 
 ### 3.8 Sync `develop` and clean up
 
-- Once production looks fine, open a PR to merge the release branch **back into `develop`**, so the version bump
-  and any release-time fixes are not lost. `develop` is protected on GitHub, so you
-  can't push the merge directly. Merge the PR once `verify` passes.
+- Open a PR to merge the release **back into `develop`**, so the version bump and any
+  release-time fixes are not lost. GitHub has already deleted the release branch (below),
+  so push a branch such as `chore/sync-vX.Y.Z` from `main` for it. `develop` is protected
+  on GitHub, so you can't push the merge directly. Merge the PR once `verify` passes.
 - **Delete merged branches** (feature, fix, chore, and release) to keep the
-  repository clean:
+  repository clean. GitHub deletes a PR's branch when the PR merges. Delete any that is
+  left there, and the local branch with its worktree:
 
 ```bash
 git push origin --delete <merged-branch>   # delete remote
