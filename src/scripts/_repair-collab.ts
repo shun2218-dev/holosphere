@@ -7,6 +7,7 @@
  * that should be removed. Kept pure (no DB, no I/O) so it is unit-testable and so
  * the runner stays a thin transactional shell.
  */
+import { isSharedChannelOwner, sharedVideoCredits } from '@/data/shared-channel';
 import { stripPhantomParticipants, type TalentNameLookup } from '@/ingestion/_decollab';
 
 /** One existing `collab` stream with its full participant set (host included). */
@@ -46,12 +47,18 @@ export function planCollabRepairs(
   const repairs: CollabRepair[] = [];
 
   for (const row of rows) {
-    const remaining = stripPhantomParticipants(
+    const stripped = stripPhantomParticipants(
       row.title,
       row.hostId,
       row.participantIds,
       names,
       rosterNames,
+    );
+    // The other owner of a shared channel is on its videos by rule, not by the title, so
+    // never strip them (#532). This only puts back what the filter removed.
+    const owners = sharedVideoCredits(row)?.participantIds ?? [];
+    const remaining = row.participantIds.filter(
+      (id) => stripped.includes(id) || (owners.includes(id) && isSharedChannelOwner(id)),
     );
     if (remaining.length === row.participantIds.length) continue; // nothing stripped
 
