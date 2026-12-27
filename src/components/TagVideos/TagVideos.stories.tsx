@@ -217,3 +217,39 @@ export const Empty: Story = {
     await expect(canvas.queryByTestId('tag-videos-rest')).toBeNull();
   },
 };
+
+const owner = (id: string, name: string, color: string, lang: string) =>
+  talentRef(id, { name, color }, `/${lang}/talents/${id}`);
+
+/** Videos of both talents who share a channel (#532): two names, each its own link. */
+export const SharedChannel: Story = {
+  args: {
+    videos: videos(7, {
+      talent: owner('fuwawa-abyssgard', 'フワワ・アビスガード', '#67B2FF', 'ja'),
+      coOwner: owner('mococo-abyssgard', 'モココ・アビスガード', '#F7A6CA', 'ja'),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    await checkCards(canvasElement);
+    const links = within(canvasElement).getAllByRole('link', { name: 'モココ・アビスガード' });
+    await expect(links).toHaveLength(7);
+    for (const link of links) {
+      await expect(link).toHaveAttribute('href', '/ja/talents/mococo-abyssgard');
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+  },
+};
+
+/** The same on a phone, in English. */
+export const SharedChannelPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    videos: videos(7, {
+      talent: owner('fuwawa-abyssgard', 'Fuwawa Abyssgard', '#67B2FF', 'en'),
+      coOwner: owner('mococo-abyssgard', 'Mococo Abyssgard', '#F7A6CA', 'en'),
+    }),
+    locale: 'en',
+    labels: en.tag.videos,
+  },
+  play: async ({ canvasElement }) => checkCards(canvasElement),
+};

@@ -375,6 +375,7 @@
       },
       "viewsPending": "いま見られる再生数は{date}の分だけです。2日分の再生数がそろうと、増えた数を出します。",
       "viewsPendingNone": "2日分の再生数がそろうと、増えた数を出します。",
+      "sharedChannel": "{first}と{second}は、同じYouTubeチャンネルを使っています。動画と数字は、両方のページに表示されます。ソロと確認できた動画は、そのタレントのページだけに表示されます。",
       "mates": {
         "heading": "{group}のほかの{count}",
         "all": "{group}の{count}を一覧で"
@@ -564,6 +565,7 @@
       "columnLength": "長さ",
       "hostOf": "{name}の配信",
       "hostOthers": "ほかの人の配信",
+      "sharedChannel": "2人のチャンネル",
       "separator": "・",
       "views": "{count}回再生",
       "viewsUnknown": "再生数は不明",
@@ -1016,6 +1018,7 @@
       "streamsOne": "1本",
       "streamsOther": "{count}本",
       "separator": "・",
+      "sharedChannel": "{first}と{second}の配信時間には、2人の同じ配信が入っています。",
       "empty": "まだ配信時間の記録がありません。"
     }
   },

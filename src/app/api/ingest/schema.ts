@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 
+import { sharedVideoCredits } from '@/data/shared-channel';
 import { normalizeTags } from '@/domain/tag/tags';
 import type { Stream } from '@/domain/types';
 import { canonicalizeIngestTag } from '@/ingestion/tags';
@@ -67,12 +68,16 @@ export const streamIngestSchema = z
   // marked `foldOnIngest` are folded first (#383), so a new video tagged `テトリス99` is
   // stored as `Tetris 99`. No other synonym is applied here: none of these map to a
   // category, so the category slots and music classification are unchanged.
-  .transform(
-    (stream): Stream => ({
+  //
+  // Before that, whose video it is on the channel two talents share (#532): a talent's own
+  // id is dropped from the tags, so the tags need the final participants.
+  .transform((input): Stream => {
+    const stream = { ...input, ...sharedVideoCredits(input) };
+    return {
       ...stream,
       tags: normalizeTags(stream.tags.map(canonicalizeIngestTag), stream.participantIds),
-    }),
-  );
+    };
+  });
 
 export type StreamIngestInput = z.infer<typeof streamIngestSchema>;
 

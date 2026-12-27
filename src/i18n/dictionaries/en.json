@@ -375,6 +375,7 @@
       },
       "viewsPending": "Only {date}'s view totals so far. Gains show once there are view totals for two days.",
       "viewsPendingNone": "Gains show once there are view totals for two days.",
+      "sharedChannel": "{first} and {second} share one YouTube channel. Its videos and numbers appear on both pages. Videos confirmed as solo appear only on that talent's page.",
       "mates": {
         "heading": "The other {count} in {group}",
         "all": "All {count} in {group}"
@@ -564,6 +565,7 @@
       "columnLength": "Length",
       "hostOf": "{name}'s stream",
       "hostOthers": "Someone else's stream",
+      "sharedChannel": "Their shared channel",
       "separator": " · ",
       "views": "{count} views",
       "viewsUnknown": "Views not known",
@@ -1024,6 +1026,7 @@
       "streamsOne": "1 stream",
       "streamsOther": "{count} streams",
       "separator": " · ",
+      "sharedChannel": "{first}'s and {second}'s hours include the same shared streams.",
       "empty": "No airtime to show yet."
     }
   },

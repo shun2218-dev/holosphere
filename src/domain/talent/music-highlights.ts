@@ -3,6 +3,8 @@
  * videos; the only ordering by views is among their own songs.
  */
 
+import { isOwnVideo } from '@/data/shared-channel';
+
 import { buildOshiTop } from '../song/oshi-song-top';
 import { nextViewMilestone } from '../song/view-milestones';
 import {
@@ -127,7 +129,7 @@ export function buildMusicHighlights(
   const songs = listSongs(newest);
 
   // Two vertical pictures, or one landscape. Never both: they don't line up.
-  const own = newest.filter((video) => video.hostId === talentId);
+  const own = newest.filter((video) => isOwnVideo(video, talentId));
   const vertical = own.filter(isShorts).slice(0, VERTICAL_ART);
   const art = vertical.length > 0 ? vertical : own.slice(0, 1);
   const { singing, karaoke } = countSinging(newest);
