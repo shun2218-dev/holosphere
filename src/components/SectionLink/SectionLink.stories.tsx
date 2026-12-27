@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { PageContainer } from '@/components/ui/PageContainer';
 
+import { putBack } from './put-back';
 import { SectionLink } from './SectionLink';
 
 const meta = {
@@ -10,15 +11,7 @@ const meta = {
   component: SectionLink,
   parameters: { layout: 'fullscreen' },
   args: { section: 'moments', children: '盛り上がった動画', className: 'underline' },
-  // A jump changes the address and the scroll: put both back for the next story.
-  beforeEach: () => {
-    const before = window.location.href;
-    window.scrollTo(0, 0);
-    return () => {
-      window.history.replaceState(null, '', before);
-      window.scrollTo(0, 0);
-    };
-  },
+  beforeEach: putBack,
   decorators: [
     (Story) => (
       <PageContainer>

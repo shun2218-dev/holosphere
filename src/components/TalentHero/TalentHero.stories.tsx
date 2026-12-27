@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { putBack } from '@/components/SectionLink/put-back';
 import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -409,14 +410,7 @@ export const SongsButtonScrolls: Story = {
     songs: { label: '歌枠を見る（2本）', href: '#songs' },
     art: [{ videoId: 'mela-karaoke', vertical: false }],
   },
-  beforeEach: () => {
-    const before = window.location.href;
-    window.scrollTo(0, 0);
-    return () => {
-      window.history.replaceState(null, '', before);
-      window.scrollTo(0, 0);
-    };
-  },
+  beforeEach: putBack,
   render: (args) => (
     <>
       <TalentHero {...args} />

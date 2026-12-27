@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { putBack } from '@/components/SectionLink/put-back';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_SECTIONS, talentTocItems } from '@/domain/talent/talent-frame';
@@ -229,16 +230,6 @@ export const FocusedFirstLink: Story = {
       first.getBoundingClientRect().top - nav.getBoundingClientRect().top,
     ).toBeGreaterThanOrEqual(ring);
   },
-};
-
-/** Puts the address and the scroll back after a story that jumps. */
-const putBack = () => {
-  const before = window.location.href;
-  window.scrollTo(0, 0);
-  return () => {
-    window.history.replaceState(null, '', before);
-    window.scrollTo(0, 0);
-  };
 };
 
 /** Waits until the section has come to rest at the page's scroll padding, below the bar. */
