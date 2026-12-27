@@ -24,6 +24,11 @@ const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[]
   { find: /歌枠ライブ/, say: '歌枠' },
   { find: /最も/, say: 'いちばん' },
   { find: /ロスター/, say: 'タレント, タレント一覧' },
+  // Not 「YouTubeチャンネル」, one word, nor 「HoloSphere、」.
+  {
+    find: /(?:HoloSphere|Shorts|YouTube|hololive)[でをはがもとにのへや]|[とや](?:HoloSphere|Shorts|YouTube|hololive)/,
+    say: 'a space between an English word and a particle',
+  },
   { find: /グルーピング/, say: 'まとめる' },
   { find: /ジョブ/, say: '集計' },
   // A dash is for page titles: 「{name} — 楽曲」.
