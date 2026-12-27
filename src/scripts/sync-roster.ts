@@ -34,7 +34,7 @@ const HELP = `Compare the roster with a database's talents table. Writes nothing
 
 If a new talent's generation is new too, don't add them until the release that knows
 it is live and nothing uses the old code: it can't read the roster with them in it. To
-roll back that release, undo them first. See the same section of README.md as below.
+roll back that release, undo them first. See docs/ROSTER_SYNC.md.
 
 Steps (for production: --env .env.production --remote, with the owner's approval
 before the first step, and again for step 4):
@@ -56,8 +56,8 @@ undone it locally, with the SQL saved from the LOCAL run. Never run production's
 undo SQL there. If you don't have the local SQL, or it stops, don't copy.
 
 The site doesn't show changes straight away, and the same is true after an undo.
-See "データベースのタレントを更新する" in README.md. It also explains why your
-local database must match before you use copy-local-to-prod.ts.
+See docs/ROSTER_SYNC.md. It also explains why your local database must match before
+you use copy-local-to-prod.ts.
 `;
 
 async function main(): Promise<void> {
