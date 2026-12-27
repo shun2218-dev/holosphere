@@ -144,7 +144,12 @@ async function BranchContent({ params }: PageProps) {
   const stats: BranchStat[] = [
     { id: 'members', label: t.statMembers, value: number.format(view.members.length) },
     { id: 'streams', label: t.statStreams, value: number.format(view.streamCount) },
-    { id: 'airtime', label: t.statAirtime, value: formatDuration(view.liveMinutes, locale) },
+    {
+      id: 'airtime',
+      label: t.statAirtime,
+      value: formatDuration(view.liveMinutes, locale),
+      note: t.airtimeNote,
+    },
   ];
 
   // The branch in a sentence (#445): the members stat, and the groups of the list.

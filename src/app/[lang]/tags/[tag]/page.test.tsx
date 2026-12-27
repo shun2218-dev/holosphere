@@ -47,7 +47,7 @@ describe('a tag’s page', () => {
     );
 
     const ja = await show('ja');
-    expect(ja.summary).toBe('4本の配信、配信者3人');
+    expect(ja.summary).toBe('配信・動画4本、配信者3人');
     expect(ja.heading).toBe('配信したタレント 2人');
     expect(ja.text).toContain('タレント一覧に掲載していない配信者は、含めていません。');
 
@@ -87,7 +87,7 @@ describe('a tag’s page', () => {
     data.talents = [];
     data.streams = [stream('a', 'x'), stream('b', 'y')];
     const { summary, heading, text } = await show('ja');
-    expect(summary).toBe('2本の配信、配信者2人');
+    expect(summary).toBe('配信・動画2本、配信者2人');
     expect(heading).toBe('配信したタレント');
     expect(text).toContain('>このタグの配信をしたタレントは確認できませんでした。<');
   });
