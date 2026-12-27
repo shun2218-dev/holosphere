@@ -982,7 +982,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
             title: "森カリオペメドレー（Make 'Em Afraid、FLASH BANG DONMAI）",
             performers: ['mori-calliope'],
           },
-          { title: 'I I I', performers: ['marine', 'kobo-kanaeru'] },
+          { title: 'III', performers: ['marine', 'kobo-kanaeru'] },
           { title: 'Color Rise Harmony', performers: 'all' },
         ],
       },
@@ -1046,7 +1046,7 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
           { title: 'ぎゅーどんかーにばる！', performers: ['oozora-subaru', 'noel'] },
           { title: 'もぐもぐYUMMY！', performers: ['nekomata-okayu'] },
           { title: 'SPARKS', performers: ['takanashi-kiara', 'irys'] },
-          { title: 'I I I', performers: ['marine', 'kobo-kanaeru'] },
+          { title: 'III', performers: ['marine', 'kobo-kanaeru'] },
           { title: 'High Tide', performers: ['moona-hoshinova', 'airani-iofifteen'] },
           { title: 'Palette', performers: ['towa'] },
           { title: '夜光通信', performers: ['nakiri-ayame', 'mio'] },
@@ -1139,6 +1139,476 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
         url: 'https://www.4gamers.com.tw/news/detail/70596/hololive-super-expo-2025-concert-playlist',
       },
     ],
+  },
+  flashpoint: {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'フィーリングラデーション', performers: 'all' },
+          { title: 'bvdiz', performers: 'all' },
+          { title: 'SKAVLA', performers: 'all' },
+          { title: 'ビリラビリラ', performers: ['todoroki-hajime'] },
+          { title: 'Bangarang', performers: ['ichijou-ririka', 'otonose-kanade'] },
+          { title: 'LAKI MODE', performers: ['otonose-kanade', 'todoroki-hajime'] },
+          { title: '泡沫メイビー', performers: 'all' },
+          { title: '2co1', performers: ['juufuutei-raden', 'todoroki-hajime'] },
+          { title: 'SUPER DUPER', performers: ['ichijou-ririka', 'juufuutei-raden'] },
+          { title: 'アワータイムイエロー', performers: 'all' },
+          { title: 'Happiness phenomenon', performers: ['ichijou-ririka'] },
+          { title: 'ミッドサマーシトラス Snapshot ver.', performers: 'all' },
+          { title: '落噺', performers: ['juufuutei-raden'] },
+          { title: 'Cheerful Vibes Echo', performers: ['otonose-kanade'] },
+          { title: 'シンメトリー', performers: 'all' },
+          { title: 'サクラミラージュ Snapshot ver.', performers: 'all' },
+          { title: 'Flashpoint', performers: 'all' },
+        ],
+        encore: [
+          { title: 'XOVERLINE', performers: 'all' },
+          { title: '瞬間ハートビート', performers: 'all' },
+        ],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/flashpoint/' }],
+  },
+  departure: {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: '未来カンパネラ' },
+          {
+            title:
+              '初期曲メドレー（Creating world、リアルメランコリー、フェリシア、I can’t control myself、ひかりのまち、Fake.Fake.Fake）',
+          },
+          { title: 'from A to Z (Re:arrange ver.)' },
+          { title: 'without U (Re:arrange ver.)' },
+          { title: 'Intersection' },
+          { title: '画面の中の君が好き' },
+          { title: 'オーバーライト' },
+          { title: 'フロンティアローカス (Re:arrange ver.)' },
+          { title: '青い夢 (Re:arrange ver.)' },
+          { title: 'afterglow' },
+          { title: 'canopus' },
+          { title: 'ω猫' },
+          { title: 'エンドロールは終わらない' },
+          { title: 'いのち(2024 ver.)' },
+          // Sung with 星街すいせい, not in this live's guests yet (#506).
+          { title: 'The Last Frontier – 5th fes. Live ver. -' },
+          // Sung with 星街すいせい, not in this live's guests yet (#506).
+          { title: 'Going My Way' },
+          { title: '白明' },
+          { title: '雨のち晴れ晴れ' },
+        ],
+        encore: [{ title: 'オキドキ' }, { title: 'Farewell' }],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/departure/' }],
+  },
+  shinier: {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: '-ERROR' },
+          { title: 'Twilight' },
+          { title: 'Palette' },
+          { title: '凛' },
+          { title: 'AKUMA' },
+          { title: 'バズビバザヴ' },
+          { title: 'My Abyss' },
+          { title: 'Purple Disease' },
+          { title: '心の在処はすぐ傍に' },
+          { title: '処方箋' },
+          { title: '命の洗濯' },
+          { title: 'TRUTH' },
+          { title: 'S.T.Y.' },
+          { title: 'ChewyChewy feat.nqrse' },
+          { title: 'Present Day' },
+          { title: 'シルベ' },
+          { title: 'New Order' },
+        ],
+        encore: [{ title: 'ライメイ' }, { title: '不可視' }],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/shinier/' }],
+  },
+  'our-sparkle': {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'Howling' },
+          { title: '深く紺になる' },
+          { title: 'Colorful Universe' },
+          { title: '夜明けのメロウ' },
+          { title: 'ナイトループ' },
+          { title: 'たんぽぽ' },
+          { title: 'カメリア' },
+          { title: '至上主義アドトラック' },
+          // Sung with 白上フブキ, not in this live's guests yet (#506).
+          { title: 'わくわくエブリデイ' },
+          // Sung with 白上フブキ, not in this live's guests yet (#506).
+          { title: 'KONKON Beats' },
+          { title: '小心旅行' },
+          { title: '夏宿り' },
+          { title: 'little pack' },
+          // Sung with さくらみこ, 大空スバル, not in this live's guests yet (#506).
+          { title: 'ハッピー☆フィーバー！ホロライブ' },
+          // Sung with さくらみこ, 大空スバル, not in this live's guests yet (#506).
+          { title: '光になれ！' },
+          // Sung with 白上フブキ, さくらみこ, 大空スバル, not in this live's guests yet (#506).
+          { title: 'ドッタバッタ珍道中！' },
+          { title: 'けものへんの女' },
+          { title: '夜光通信' },
+          { title: 'Sirius' },
+          { title: 'セツナライト・スパークル' },
+        ],
+        encore: [{ title: 'Shiny Smily Story' }, { title: '君と星の夜に' }],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/our-sparkle/' }],
+  },
+  'all-for-one': {
+    status: 'full',
+    shows: [
+      {
+        name: { ja: 'DAY1', en: 'DAY1' },
+        songs: [
+          { title: 'All for One', performers: 'all' },
+          {
+            title: 'Genesis',
+            performers: [
+              'shiori-novella',
+              'koseki-bijou',
+              'nerissa-ravencroft',
+              'fuwawa-abyssgard',
+              'mococo-abyssgard',
+            ],
+          },
+          { title: 'TEMARI', performers: ['ninomae-inanis'] },
+          {
+            title: 'ABOVE BELOW',
+            performers: [
+              'elizabeth-rose-bloodflame',
+              'gigi-murin',
+              'cecilia-immergreen',
+              'raora-panthera',
+            ],
+          },
+          // Sung with 大空スバル, not in this live's guests yet (#506).
+          { title: 'HOT DUCK！' },
+          { title: 'R×R×R', performers: ['mori-calliope', 'hakos-baelz'] },
+          // Sung with 常闇トワ, not in this live's guests yet (#506).
+          { title: 'Gravity' },
+          { title: 'Wind-Up', performers: ['cecilia-immergreen'] },
+          { title: 'Gacha×Gacha ADVENTURE!', performers: ['raora-panthera'] },
+          { title: 'In My Feelings', performers: ['nerissa-ravencroft'] },
+          // Sung with アユンダ・リス, not in this live's guests yet (#506).
+          { title: 'ALiCE&u' },
+          { title: 'DIAMOND GIRLFRIEND feat. MOTSU', performers: ['irys'] },
+          { title: 'Howling', performers: ['fuwawa-abyssgard', 'mococo-abyssgard'] },
+          // Sung with クレイジー・オリー, not in this live's guests yet (#506).
+          { title: 'Countach' },
+          {
+            title: 'MONSTER',
+            performers: ['ninomae-inanis', 'ouro-kronii', 'shiori-novella', 'gigi-murin'],
+          },
+          { title: 'メドレー（PERFUME、TASTY）', performers: ['takanashi-kiara'] },
+          { title: 'Stellar Stellar', performers: ['elizabeth-rose-bloodflame'] },
+          {
+            title: '青春アーカイブ',
+            performers: ['mori-calliope', 'takanashi-kiara', 'ninomae-inanis'],
+          },
+          { title: 'Connect the World', performers: 'all' },
+        ],
+        encore: [{ title: 'Odyssey', performers: 'all' }],
+      },
+      {
+        name: { ja: 'DAY2', en: 'DAY2' },
+        songs: [
+          {
+            title: 'START AGAIN',
+            performers: [
+              'mori-calliope',
+              'irys',
+              'nerissa-ravencroft',
+              'elizabeth-rose-bloodflame',
+            ],
+          },
+          { title: '幽霊船戦', performers: ['koseki-bijou'] },
+          { title: 'Wonky Monkey', performers: ['gigi-murin'] },
+          { title: 'CHIMERA', performers: ['takanashi-kiara', 'irys'] },
+          { title: 'Lifetime Showtime', performers: ['fuwawa-abyssgard', 'mococo-abyssgard'] },
+          { title: 'AKUMA', performers: ['shiori-novella'] },
+          // Sung with アユンダ・リス, not in this live's guests yet (#506).
+          { title: 'Suspect' },
+          { title: 'La Roja（Arrange ver.）', performers: ['hakos-baelz'] },
+          { title: 'DO U', performers: ['ouro-kronii'] },
+          {
+            title: 'シャルイース',
+            performers: [
+              'ninomae-inanis',
+              'fuwawa-abyssgard',
+              'mococo-abyssgard',
+              'cecilia-immergreen',
+            ],
+          },
+          { title: 'フィーリングラデーション', performers: ['irys', 'ouro-kronii', 'hakos-baelz'] },
+          // Sung with 大空スバル, not in this live's guests yet (#506).
+          { title: 'ネコカブリーナ' },
+          // Sung with クレイジー・オリー, not in this live's guests yet (#506).
+          { title: 'High Tide' },
+          { title: 'III', performers: ['nerissa-ravencroft', 'gigi-murin'] },
+          {
+            title: 'メドレー（end of a life、Seeing Stars feat. Lotus Juice、Dead On Arrival）',
+            performers: ['mori-calliope'],
+          },
+          {
+            title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。',
+            performers: ['koseki-bijou', 'cecilia-immergreen', 'raora-panthera'],
+          },
+          // Sung with 常闇トワ, not in this live's guests yet (#506).
+          { title: 'Queen of the Night' },
+          { title: 'Odyssey', performers: 'all' },
+        ],
+        encore: [
+          { title: 'キラメキライダー☆ (English ver.)', performers: 'all' },
+          { title: 'All for One', performers: 'all' },
+        ],
+      },
+    ],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/all-for-one/' },
+      { kind: 'official', url: 'https://hololive.hololivepro.com/en/events/all-for-one/' },
+      {
+        kind: 'press',
+        url: 'https://www.theouterhaven.net/hololives-all-for-one-concert-a-diamond-stellar-stellar-experience/',
+      },
+    ],
+  },
+  'lock-on': {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'Knock it out!' },
+          { title: 'おらくる' },
+          { title: 'インキャララバイ' },
+          { title: 'テレキャスタービーボーイ' },
+          { title: '睡キャン界隈' },
+          { title: '別世界' },
+          { title: '十万億土' },
+          { title: 'DA・LI・LA' },
+          { title: 'きゅーぴっど。' },
+          { title: 'セルフサービス' },
+          // Sung with AZKi, not in this live's guests yet (#506).
+          { title: '至上主義アドトラック' },
+          // Sung with AZKi, not in this live's guests yet (#506).
+          { title: '三つ葉の結びめ' },
+          { title: 'Last-resort' },
+          { title: 'アイドル' },
+          { title: '片羽' },
+          { title: 'わたしのせいだ' },
+        ],
+        encore: [
+          { title: '特者生存ワンダラダー!!' },
+          { title: 'Shiny Smily Story' },
+          { title: '世界で一番のアイドル' },
+        ],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/lock-on/' }],
+  },
+  'world-tour-25': {
+    status: 'partial',
+    shows: [
+      {
+        name: { ja: 'シドニー', en: 'Sydney' },
+        songs: [
+          { title: 'Dance Monkey', performers: ['irys', 'ouro-kronii', 'hakos-baelz'] },
+          { title: 'LIVE IT LOUD!' },
+        ],
+      },
+      {
+        name: { ja: '香港', en: 'Hong Kong' },
+        songs: [
+          { title: 'キラメキライダー☆' },
+          { title: '千本桜', performers: ['sora', 'miko', 'momosuzu-nene'] },
+        ],
+      },
+      {
+        name: { ja: 'バンクーバー', en: 'Vancouver' },
+        songs: [
+          { title: 'Capture the Moment' },
+          {
+            title: 'Wannabe',
+            performers: ['fuwawa-abyssgard', 'mococo-abyssgard', 'nerissa-ravencroft'],
+          },
+          { title: 'Shiny Smily Story' },
+        ],
+      },
+      {
+        name: { ja: 'ソウル', en: 'Seoul' },
+        songs: [{ title: 'FANCY -Japanese ver.-', performers: ['azki', 'kanata'] }],
+      },
+      {
+        name: { ja: 'クアラルンプール', en: 'Kuala Lumpur' },
+        songs: [
+          { title: 'ALiCE&u', performers: ['ayunda-risu'] },
+          { title: 'Never Gonna Give You Up', performers: ['elizabeth-rose-bloodflame'] },
+          { title: 'All I Want for Christmas is You' },
+        ],
+      },
+      {
+        name: { ja: '台北', en: 'Taipei' },
+        songs: [
+          { title: 'SUPERNOVA', performers: ['fubuki'] },
+          {
+            title: 'I’m Your Treasure Box ＊あなたは マリンせんちょうを たからばこからみつけた。',
+            performers: ['marine'],
+          },
+          { title: 'Shiny Smily Story' },
+        ],
+      },
+    ],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/hololivestage25/' },
+    ],
+  },
+  personyarespect: {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'あっかんべ' },
+          { title: 'デコグラデーション' },
+          { title: 'ネコカブリーナ' },
+          { title: 'Rainy' },
+          { title: 'flos' },
+          { title: '琥珀糖' },
+          { title: 'Lazyroop' },
+          // Sung with 白上フブキ, 大神ミオ, 戌神ころね, not in this live's guests yet (#506).
+          { title: 'We are GAMERS !!!!' },
+          // Sung with 白上フブキ, 大神ミオ, 戌神ころね, not in this live's guests yet (#506).
+          { title: 'もぐもぐYUMMY！' },
+          { title: 'ガザニア' },
+          { title: '毒杯スワロウ' },
+          { title: '青い傷' },
+          { title: 'Grrr Grrr Tummy' },
+          { title: '謙虚っち' },
+          { title: 'パボ' },
+          { title: 'デタバレネコ' },
+          { title: 'つらい思いをさせてごめんね' },
+          { title: 'エンドロール' },
+          { title: 'また、おかえり。' },
+          { title: 'カミサマ・ネコサマ' },
+        ],
+        encore: [{ title: '大嫌いがもっともっと積もるまで' }, { title: 'キスだけでいいからね' }],
+      },
+    ],
+    sources: [
+      { kind: 'official', url: 'https://hololive.hololivepro.com/events/personyarespect/' },
+    ],
+  },
+  grimoire: {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'MERA MERA' },
+          { title: '未来島 ~Future Island~' },
+          { title: 'Yona Yona Journey' },
+          { title: 'NEZUMI Scheme' },
+          { title: 'FLASH BANG' },
+          { title: 'Make ‘Em Afraid' },
+          { title: 'Cult Following' },
+          { title: 'SNEAKING (revenge)' },
+          { title: 'six feet under' },
+          { title: 'DONMAI' },
+          { title: 'Wanted, Wasted' },
+          { title: 'Overkill' },
+          { title: 'Last Days' },
+          { title: 'skeletons' },
+          { title: 'through the blue' },
+          { title: 'Taste of Death' },
+          { title: 'タイド' },
+          { title: 'Go-Getters' },
+        ],
+        encore: [
+          { title: 'Scuffed Up Age' },
+          { title: 'glass slipper' },
+          { title: 'Black Sheep' },
+          { title: 'Left for Dead Lullaby' },
+        ],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/grimoire/' }],
+  },
+  'fbkingdom-anthem': {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'Say!ファンファーレ!' },
+          { title: 'Hi Fine FOX!!' },
+          { title: '閃光のように' },
+          { title: 'キミノスキピ' },
+          { title: 'ブリにゃんモードはピピピのピ♡' },
+          { title: 'KINGWORLD' },
+          // Sung with 星街すいせい, さくらみこ, not in this live's guests yet (#506).
+          { title: 'スターライトパレード' },
+          // Sung with 星街すいせい, さくらみこ, not in this live's guests yet (#506).
+          { title: 'クラクラ' },
+          { title: 'ワンダーフューチャー！' },
+          { title: 'HAPPY BANG!' },
+          { title: '僕らの星座' },
+          { title: '星空コンフェッティ' },
+          { title: 'えんじょい the わーるど！' },
+          { title: 'KONKON Beats' },
+          { title: 'ストーリーテラー' },
+          { title: 'SUPERNOVA' },
+        ],
+        encore: [{ title: 'グローエンブレイス' }, { title: 'LETTER☆彡' }],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/fbkingdom_live/' }],
+  },
+  supernova: {
+    status: 'full',
+    shows: [
+      {
+        name: null,
+        songs: [
+          { title: 'ビビデバ' },
+          { title: 'TRUE GIRL SHOW' },
+          { title: 'Newton' },
+          { title: '綺麗事' },
+          { title: '褪せたハナミドリ' },
+          { title: 'ムーンライト' },
+          { title: 'ビーナスバグ' },
+          { title: 'Caramel Pain' },
+          { title: 'AWAKE' },
+          { title: '先駆者' },
+          { title: 'ザイオン' },
+          { title: '繭と心' },
+          { title: 'comet -TAKU INOUE Remix-' },
+          { title: 'Stellar Stellar' },
+          { title: 'NEXT COLOR PLANET' },
+          { title: 'Orbital Period' },
+        ],
+        encore: [{ title: 'キラメキライダー☆' }, { title: 'Bluerose' }, { title: 'ソワレ' }],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/supernova/' }],
   },
   rebellion: {
     status: 'full',
