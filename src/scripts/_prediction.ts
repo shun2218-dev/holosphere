@@ -36,7 +36,7 @@
  * Only the curated, bounded board — id, talent, current/target, the ETA *range*, and the progress
  * fraction — is emitted; raw history rows never leave this module.
  */
-import { nextViewMilestone } from '@/domain/song/view-milestones';
+import { MIN_TARGET_MILESTONE, nextViewMilestone } from '@/domain/song/view-milestones';
 
 import type { Counts } from './_metrics-delta';
 
@@ -83,12 +83,6 @@ export const MIN_RELATIVE_MARGIN = 0.15;
  * the horizon and drops out.
  */
 export const MAX_HORIZON_DAYS = 180;
-
-/**
- * The smallest milestone the board lists (#542). 10万 and 50万 are reached so often that they
- * filled it. Only for this board: the talent pages still show every milestone.
- */
-export const MIN_TARGET_MILESTONE = 1_000_000;
 
 /** How many countdowns the curated board keeps (soonest-crossing first). */
 export const TOP_N = 12;
@@ -240,7 +234,7 @@ function linearFit(points: readonly FitPoint[]): LinearFit | null {
  * with a hidden/absent view count or an unparseable timestamp (never coerced to 0), sort ascending
  * by time, and rebase `t` to days since the earliest usable sample. Returns the points plus the
  * latest sample's view count and timestamp (the "you are here" anchor) — or `null` when fewer than
- * `minSamples` usable points survive.
+ * `minSamples` usable points survive, or when the newest reading is hidden.
  */
 function usablePoints(
   samples: readonly PredictionSample[],
@@ -258,6 +252,8 @@ function usablePoints(
   parsed.sort((a, b) => a.ms - b.ms);
   const t0 = parsed[0].ms;
   const latest = parsed[parsed.length - 1];
+  // Hidden since its last count: that count is no longer "now", so there is nothing to count from.
+  if (samples.some((s) => s.viewCount == null && Date.parse(s.capturedAt) > latest.ms)) return null;
   const points = parsed.map((p) => ({ t: (p.ms - t0) / MS_PER_DAY, views: p.views }));
   return { points, currentViews: latest.views, latestCapturedAt: latest.iso };
 }

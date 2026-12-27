@@ -19,6 +19,8 @@ export interface SetlistSong {
   number: number | null;
   /** `unknown` when no source says. Left out when it was only the artist of a solo live. */
   performers?: 'all' | 'unknown' | readonly LivePerson[];
+  /** At a solo live: the artist wasn't in it, so `performers` aren't "with" anyone. */
+  isWithoutArtist?: boolean;
 }
 
 export interface SetlistShow {
@@ -266,7 +268,7 @@ function Songs({
 }
 
 function Singers({
-  song: { performers },
+  song: { performers, isWithoutArtist },
   isSolo,
   everyone,
   labels,
@@ -281,6 +283,7 @@ function Singers({
   if (performers === 'all') return <span className={place}>{everyone}</span>;
   if (performers === 'unknown') return <span className={place}>{labels.singersUnknown}</span>;
   const names = <Names people={performers} join={labels.nameJoin} />;
+  if (isSolo && isWithoutArtist) return <span className={place}>{names}</span>;
   if (isSolo) {
     const [before, after] = labels.with.split('{names}');
     return (

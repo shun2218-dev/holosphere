@@ -50,6 +50,13 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['irys'],
         tags: ['original', 'TwiLight'],
       },
+      {
+        id: 'video3',
+        title: 'ERROR',
+        hostId: 'azki',
+        participantIds: ['azki'],
+        tags: ['original', 'ERROR'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -141,6 +148,18 @@ it('leaves only the songs someone sang, and links a song that has a page', async
   expect(html).not.toContain('data-testid="live-show-2"');
 });
 
+it('does not say a guest who sang alone at a solo live was with the artist', async () => {
+  const html = await htmlFor('new-underworld-order', {}, 'en');
+  const rowOf = (title: string) => {
+    const start = html.indexOf(title);
+    expect(start).toBeGreaterThan(-1);
+    return html.slice(start, html.indexOf('</li>', start)).replace(/<[^>]*>/g, ' ');
+  };
+  expect(rowOf('Reaper vs. Sheep')).toContain('Watame');
+  expect(rowOf('Reaper vs. Sheep')).not.toContain('with');
+  expect(rowOf('曇天羊')).toMatch(/with\s+(Tsunomaki )?Watame/);
+});
+
 it('links neither of the two songs that share one page', async () => {
   const [irys, towa] = await Promise.all([
     htmlFor('hope-beyond-the-stars'),
@@ -149,6 +168,9 @@ it('links neither of the two songs that share one page', async () => {
   expect(irys).toContain('TwiLight');
   expect(towa).toContain('Twilight');
   expect(irys + towa).not.toContain('/music/songs/twilight');
+  const shinier = await htmlFor('shinier');
+  expect(shinier).toContain('-ERROR');
+  expect(shinier).not.toContain('/music/songs/error');
 });
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {

@@ -4,7 +4,7 @@ import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { formatCount } from '@/utils/format';
 
-import { nextViewMilestone, reachedViewMilestone } from './view-milestones';
+import { isCurrentTarget, nextViewMilestone, reachedViewMilestone } from './view-milestones';
 
 const MAN = 10_000;
 const OKU = 100_000_000;
@@ -158,5 +158,18 @@ describe('the milestones in words', () => {
       expect(note).toMatch(rule);
       expect(note).not.toContain('{list}');
     }
+  });
+});
+
+describe('isCurrentTarget', () => {
+  it.each([
+    [2_000_000, 1_900_000, true],
+    [1_000_000, 950_000, true],
+    // Saved with the milestones before #538.
+    [5_000_000, 1_900_000, false],
+    // Under the smallest one the board lists.
+    [500_000, 480_000, false],
+  ])('%i for a video at %i: %s', (target, views, expected) => {
+    expect(isCurrentTarget(target, views)).toBe(expected);
   });
 });

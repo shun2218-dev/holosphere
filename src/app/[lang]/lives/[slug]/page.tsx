@@ -226,6 +226,7 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
       href: hrefOfSong(song.title),
       number: song.number,
       performers: singersOf(song, live, personOf),
+      isWithoutArtist: live.kind === 'solo' && isWithoutArtist(song, live),
     });
     const tab = (label: string, index: number | null) => ({
       label,
@@ -282,6 +283,14 @@ async function CastAndSetlist({ live, locale, dict, searchParams }: CastAndSetli
         labels={t.setlist}
       />
     </>
+  );
+}
+
+/** Named singers, and none of them is the artist: a guest sang alone. */
+function isWithoutArtist({ performers }: NumberedSong, live: Live): boolean {
+  return (
+    Array.isArray(performers) &&
+    !performers.some((performer) => live.performers.includes(performer))
   );
 }
 

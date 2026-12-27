@@ -17,7 +17,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **Setlists for almost every past live** (#506). Of 72 past lives, 61 now have the whole setlist
   and 7 the songs we could confirm. The performers and venues of hololive 2nd fes. and Bloom, are
-  filled in, and the guests missing from 25 lives, with the songs they sang.
+  filled in, and the guests missing from 29 lives, with the songs they sang.
 - **Jumps inside a page scroll smoothly** (#548). With "reduce motion" on, they stay instant.
 
 ### Changed
@@ -40,7 +40,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - List text no longer shows through the bar that sticks to the top of a talent page (#530).
 - A link to a section of a talent page lands on it on the first visit too (#584).
 - Short links have their text in the middle of the focus box (#521).
-- Setlists don't link IRyS's "TwiLight" or Towa's "Twilight": the two share one song page.
+- Setlists don't link songs that share one song page with a different song: IRyS's "TwiLight" and
+  Towa's "Twilight", AZKi's "ERROR" and Towa's "-ERROR".
+- "Almost there" leaves out saved estimates for a milestone that is no longer the next one, and
+  makes none for a video whose view count is hidden now.
+- Progress bars towards a milestone are full only when it is reached.
 
 ## [1.31.0] - 2026-12-27
 

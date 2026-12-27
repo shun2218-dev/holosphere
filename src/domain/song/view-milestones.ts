@@ -22,6 +22,12 @@ const BANDS = [
 /** From this share of the way there, a song is close: its line takes the accent. */
 export const NEAR_MILESTONE = 0.9;
 
+/**
+ * The smallest milestone the activity view's board lists (#542). 10万 and 50万 are reached so
+ * often that they filled it. Only for that board: the talent pages still show every milestone.
+ */
+export const MIN_TARGET_MILESTONE = 1_000_000;
+
 export interface NextViewMilestone {
   /** The next round number above the views. */
   target: number;
@@ -47,6 +53,14 @@ export function nextViewMilestone(views: number | null): NextViewMilestone | nul
   const { reached, next } = milestonesAround(views);
   const progress = Math.max(0, (views - reached) / (next - reached));
   return { target: next, remaining: next - views, progress, near: progress >= NEAR_MILESTONE };
+}
+
+/**
+ * Whether a saved countdown is one this code would make. The nightly job's row can be older
+ * than the milestones, and its estimate only fits the target it was made for.
+ */
+export function isCurrentTarget(target: number, views: number): boolean {
+  return target >= MIN_TARGET_MILESTONE && nextViewMilestone(views)?.target === target;
 }
 
 /** The highest milestone reached. Null for a hidden count, or below the first one. */

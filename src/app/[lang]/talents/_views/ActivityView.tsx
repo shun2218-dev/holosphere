@@ -24,6 +24,7 @@ import {
 import { activityHeatmapFromSnapshot } from '@/domain/analytics';
 import { buildActivityHeatmap } from '@/domain/heatmap';
 import { etaFromNow } from '@/domain/milestone-eta';
+import { isCurrentTarget } from '@/domain/song/view-milestones';
 import { airtimeLeaderboardFromTotals } from '@/domain/talent/leaderboard';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { talentPath } from '@/domain/talent/talent-url';
@@ -111,7 +112,9 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   // but counted from now rather than from the video's reading, which can be days old.
   // A video whose whole range has passed has probably got there, so it isn't shown.
   const milestoneRows: CrystalBallRow[] = withObjectRefs(
-    predictions.entries,
+    predictions.entries.filter((entry) =>
+      isCurrentTarget(entry.targetMilestone, entry.currentViews),
+    ),
     talentsById,
     talentLink,
   )

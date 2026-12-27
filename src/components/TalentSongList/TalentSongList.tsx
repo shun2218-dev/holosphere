@@ -670,7 +670,7 @@ function SongRow({
             <div aria-hidden="true" className="mt-1.5 h-[3px] w-full max-w-[210px] bg-white/15">
               <div
                 className={cn('h-full', row.milestone.near ? 'bg-accent' : 'bg-white/40')}
-                style={{ width: `${Math.round(row.milestone.progress * 100)}%` }}
+                style={{ width: `${Math.floor(row.milestone.progress * 100)}%` }}
               />
             </div>
             {row.milestone.eta ? (

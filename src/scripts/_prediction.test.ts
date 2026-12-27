@@ -128,6 +128,13 @@ describe('buildPredictions (Crystal Ball per-video milestone ETAs)', () => {
     expect(entry?.targetMilestone).toBe(1_000_000);
   });
 
+  it('SUPPRESSES when the newest reading is hidden: the last count is no longer now', () => {
+    const payload = buildPredictions([
+      video('hidden-now', [840_000, 860_000, 880_000, 900_000, null]),
+    ]);
+    expect(entryFor(payload, 'hidden-now')).toBeUndefined();
+  });
+
   it('SUPPRESSES when hidden readings drop the usable count below MIN_SAMPLES', () => {
     const payload = buildPredictions([
       video('mostly-hidden', [800_000, null, null, null, 880_000, 900_000]),
