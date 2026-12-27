@@ -140,6 +140,9 @@ export const Chosen: Story = {
       '星街すいせいが歌った曲 2曲（うち全員の曲 1曲）',
     );
     await expect(within(canvasElement).getByText('28')).toBeVisible();
+    await expect(
+      within(canvasElement).getByRole('link', { name: '星街すいせいの選択を外す' }),
+    ).toHaveAttribute('href', '/ja/lives/fes');
   },
 };
 
@@ -242,5 +245,28 @@ export const DuringTheLive: Story = {
     await expect(within(canvasElement).getByTestId('live-setlist-unknown')).toHaveTextContent(
       'The setlist will be added after the live.',
     );
+  },
+};
+
+/** In English on a phone, with guests: the long line wraps beside the ×, never under it. */
+export const ChosenInEnglishPhone: Story = {
+  args: {
+    hasGuests: true,
+    chosen: {
+      person: { ...towa, name: 'Elizabeth Rose Bloodflame' },
+      clearHref: '/en/lives/fes',
+    },
+    labels: en.lives.detail.setlist,
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const clear = canvas.getByTestId('live-setlist-clear');
+    await expect(clear).toHaveAccessibleName('Clear the selection of Elizabeth Rose Bloodflame');
+    const line = clear.previousElementSibling as HTMLElement;
+    await expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(
+      clear.getBoundingClientRect().left,
+    );
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

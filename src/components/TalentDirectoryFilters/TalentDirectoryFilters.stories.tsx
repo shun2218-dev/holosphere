@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -131,5 +131,26 @@ export const PendingChip: Story = {
 /** The same on a phone, where the chips are closer together. */
 export const PendingChipPhone: Story = {
   ...PendingChip,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** The × empties the box only: the list changes with the next search. */
+export const Cleared: Story = {
+  args: {
+    lang: 'ja',
+    locale: 'ja' as const,
+    labels: ja.talents.filters,
+    filter: { q: 'ふぶき' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: '入力を消す' }));
+    await expect(canvas.getByRole('searchbox')).toHaveValue('');
+    await expect(canvas.getByRole('searchbox')).toHaveFocus();
+  },
+};
+
+export const LongSearchPhone: Story = {
+  args: { filter: { q: 'Hoshimachi Suisei and everyone else' } },
   globals: { viewport: { value: 'mobile1' } },
 };

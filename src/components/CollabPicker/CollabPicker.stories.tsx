@@ -236,3 +236,16 @@ export const PendingPhone: Story = {
   ...Pending,
   globals: { viewport: { value: 'mobile1' } },
 };
+
+/** The × empties the search: everyone is back, and focus is in the box. */
+export const Cleared: Story = {
+  args: { initialQuery: 'ぺこ' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = within(canvas.getByTestId('collab-picker-list'));
+    await expect(list.getAllByRole('link')).toHaveLength(1);
+    await userEvent.click(canvas.getByRole('button', { name: ja.collabView.picker.clearText }));
+    await expect(list.getAllByRole('listitem').length).toBeGreaterThan(1);
+    await expect(canvas.getByRole('searchbox')).toHaveFocus();
+  },
+};

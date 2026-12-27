@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 
+import { ClearChoiceLink } from '@/components/ClearChoiceLink/ClearChoiceLink';
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
-import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
+import { SECTION_HEADING } from '@/components/ui/type-scale';
 import type { LivePhase } from '@/domain/live/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -52,6 +53,7 @@ export interface LiveSetlistProps {
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 const AVATARS = 5;
+const HEADING_ID = 'live-setlist';
 
 /** The songs of a live, by show, or only the ones someone sang (#504). */
 export function LiveSetlist({
@@ -64,8 +66,9 @@ export function LiveSetlist({
 }: LiveSetlistProps) {
   const everyone = hasGuests ? labels.everyoneButGuests : labels.everyone;
   return (
-    <section aria-labelledby="live-setlist" className="mt-11 md:mt-16" data-testid="live-setlist">
-      <h2 id="live-setlist" className={SECTION_HEADING}>
+    <section aria-labelledby={HEADING_ID} className="mt-11 md:mt-16" data-testid="live-setlist">
+      {/* Takes focus once the × has taken the chosen person, and itself, away. */}
+      <h2 id={HEADING_ID} tabIndex={-1} className={cn(SECTION_HEADING, FOCUS)}>
         {labels.heading}
       </h2>
       {setlist === null ? (
@@ -183,10 +186,12 @@ function Chosen({
           </span>
         ) : null}
       </p>
-      <Link href={clearHref} scroll={false} className={cn(MORE_BUTTON, 'relative font-normal')}>
-        {labels.clear}
-        <LinkPendingRing />
-      </Link>
+      <ClearChoiceLink
+        href={clearHref}
+        label={fillTemplate(labels.clearOf, { name: person.name })}
+        focusId={HEADING_ID}
+        data-testid="live-setlist-clear"
+      />
     </div>
   );
 }

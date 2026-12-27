@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { SearchField } from '@/components/ui/SearchField';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -82,6 +83,8 @@ export interface TalentSongListProps {
     hidden: readonly [string, string][];
     label: string;
     submit: string;
+    /** Names the × that empties the box. */
+    clearText: string;
   };
   columns: { song: string; views: string; gain: string; milestone: string };
   /** 「この7日」 after a phone row's gain, and what 「—」 reads out as. */
@@ -161,22 +164,25 @@ export function TalentSongList({
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
-      className="flex min-h-10 items-center gap-2 rounded-control border border-white/25 px-3 focus-within:border-white/60 lg:w-[280px]"
+      className="flex items-center gap-2 rounded-control border border-white/25 pl-3 focus-within:border-white/60 lg:w-[280px]"
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <SearchGlyph />
-      <input
-        ref={phone ? phoneInput : undefined}
-        type="search"
+      <SearchField
+        inputRef={phone ? phoneInput : undefined}
         name="q"
         defaultValue={search.q}
         placeholder={search.label}
         aria-label={search.label}
-        className="min-w-0 flex-1 bg-transparent py-2 text-sm placeholder:text-muted focus:outline-none"
+        clearLabel={search.clearText}
+        className="min-h-11 text-sm placeholder:text-muted focus:outline-none"
       />
-      <button type="submit" className={cn('shrink-0 text-muted text-sm hover:text-ink', FOCUS)}>
+      <button
+        type="submit"
+        className="-ml-2 min-h-11 min-w-11 shrink-0 px-3 text-muted text-sm hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      >
         {search.submit}
       </button>
     </form>

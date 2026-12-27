@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/utils/cn';
 
 export interface TalentGroupHeaderProps {
@@ -7,7 +8,7 @@ export interface TalentGroupHeaderProps {
   heading: string;
   /** Already formatted: 「ホロライブ JP・2026年9月デビューの4人」. Empty for none. */
   summary: string;
-  /** The filter, and the link that removes it: 「アソビ★まわり隊！ 4人 ×」. */
+  /** The filter, and the link that removes it: 「アソビ★まわり隊！ 4人」, with an × after it. */
   clear: { label: string; hint: string; href: string };
   /** Their whole branch: 「JP 49人をすべて」. */
   branch: { label: string; href: string };
@@ -45,7 +46,7 @@ export function TalentGroupHeader({
           className={cn(CHIP, 'bg-ink font-medium text-page')}
         >
           {clear.label}
-          <span aria-hidden="true">×</span>
+          <Icon name="close" size="sm" />
           <span className="sr-only"> — {clear.hint}</span>
         </Link>
         <Link

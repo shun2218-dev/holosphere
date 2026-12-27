@@ -9,7 +9,12 @@ import { talentTheme } from '@/domain/talent/talent-theme';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { type SongGroupView, type SongRowView, TalentSongList } from './TalentSongList';
+import {
+  type SongGroupView,
+  type SongRowView,
+  TalentSongList,
+  type TalentSongListProps,
+} from './TalentSongList';
 
 const SUISEI = TALENTS.find((talent) => talent.id === 'hoshimachi-suisei')?.color ?? '';
 const l = ja.music.talent.list;
@@ -133,7 +138,14 @@ const meta = {
         { id: 'gain', label: 'この7日で伸びた順', href: `${BASE}?sort=gain`, active: false },
       ],
     },
-    search: { action: BASE, q: '', hidden: [], label: l.search, submit: l.searchSubmit },
+    search: {
+      action: BASE,
+      q: '',
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+    },
     columns: l.columns,
     gainLabels: { window: l.gainWindow, none: l.gainNone },
     groups: many(),
@@ -595,7 +607,14 @@ export const SortedByGain: Story = {
 /** A search that finds nothing: say so, and offer to clear it. */
 export const NothingMatches: Story = {
   args: {
-    search: { action: BASE, q: 'ないきょく', hidden: [], label: l.search, submit: l.searchSubmit },
+    search: {
+      action: BASE,
+      q: 'ないきょく',
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+    },
     chips: [{ id: 'all', label: 'すべて', count: '0', href: BASE, active: true }],
     groups: [],
     total: 0,
@@ -668,7 +687,14 @@ const inEnglish: Story['args'] = {
       { id: 'gain', label: e.sorts.gain, href: `${EN_BASE}?sort=gain`, active: false },
     ],
   },
-  search: { action: EN_BASE, q: '', hidden: [], label: e.search, submit: e.searchSubmit },
+  search: {
+    action: EN_BASE,
+    q: '',
+    hidden: [],
+    label: e.search,
+    submit: e.searchSubmit,
+    clearText: e.clearText,
+  },
   columns: e.columns,
   gainLabels: { window: e.gainWindow, none: e.gainNone },
   groups: [
@@ -724,4 +750,27 @@ export const SortOnAPhone: Story = {
 export const InEnglishOnAPhone: Story = {
   args: inEnglish,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+/** The × and 「探す」 are both 44px or more, and don't overlap (#525). */
+export const Searched: Story = {
+  args: {
+    search: {
+      ...inEnglish.search,
+      q: 'とても長い曲名を入れたとき',
+    } as TalentSongListProps['search'],
+  },
+  play: async ({ canvasElement }) => {
+    const form = within(within(canvasElement).getByTestId('talent-songs-search'));
+    const clear = form.getByRole('button', { name: e.clearText }).getBoundingClientRect();
+    const submit = form.getByRole('button', { name: e.searchSubmit }).getBoundingClientRect();
+    for (const box of [clear, submit]) {
+      await expect(box.width).toBeGreaterThanOrEqual(44);
+      await expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(clear.right).toBeLessThanOrEqual(submit.left);
+    await userEvent.click(form.getByRole('button', { name: e.clearText }));
+    await expect(form.getByRole('searchbox')).toHaveFocus();
+    await expect(form.getByRole('searchbox')).toHaveValue('');
+  },
 };

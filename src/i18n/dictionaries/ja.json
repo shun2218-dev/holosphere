@@ -70,6 +70,7 @@
       "searchLabel": "タレントを検索",
       "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
+      "clearText": "入力を消す",
       "branchGroup": "ブランチ",
       "allBranches": "すべて",
       "withCount": "{label} {count}",
@@ -155,7 +156,8 @@
     "search": {
       "label": "楽曲を検索",
       "placeholder": "曲名・タレント名",
-      "submit": "検索"
+      "submit": "検索",
+      "clearText": "入力を消す"
     },
     "facets": {
       "filtersAria": "楽曲フィルタ",
@@ -275,6 +277,7 @@
         },
         "search": "曲名で探す",
         "searchSubmit": "探す",
+        "clearText": "入力を消す",
         "columns": {
           "song": "曲",
           "views": "再生数",
@@ -600,6 +603,7 @@
       "searchLabel": "タレントを検索",
       "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
+      "clearText": "入力を消す",
       "branchGroup": "支部",
       "allBranches": "すべて",
       "withCount": "{label} {count}",
@@ -727,12 +731,13 @@
     "filter": {
       "label": "出演者名で絞り込む",
       "submit": "探す",
+      "clearText": "入力を消す",
       "matchesAria": "名前の合う出演者",
       "noMatch": "この名前の出演者は見つかりません。",
       "matchCountOne": "1人見つかりました",
       "matchCountOther": "{count}人見つかりました",
       "selected": "出演者: {name}",
-      "clear": "外す"
+      "clearOf": "{name}の絞り込みを外す"
     },
     "kinds": {
       "aria": "公演の種類",
@@ -815,7 +820,7 @@
         "knownOther": "が歌ったと確認できた曲 [{count}]曲",
         "ofAll": "（うち全員の曲 {count}曲）",
         "ofAllButGuests": "（うちゲストを除く全員の曲 {count}曲）",
-        "clear": "選択を外す",
+        "clearOf": "{name}の選択を外す",
         "none": "この人が歌ったと確認できた曲はありません。",
         "encore": "アンコール",
         "encoreOf": "{show} アンコール",

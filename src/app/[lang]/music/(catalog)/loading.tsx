@@ -6,7 +6,7 @@ const CARD_SKELETONS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 /**
  * Streaming fallback for the music catalog route. With Cache Components this is
  * prefetched, so navigating to /music feels instant while the cached catalog
- * read resolves. Mirrors the real page's frame — title block, search pill,
+ * read resolves. Mirrors the real page's frame — title block, search box,
  * filter-chip rows, then the 2/3/4-column card grid — so nothing shifts when
  * the content lands.
  *
@@ -21,7 +21,8 @@ export default function Loading() {
         <div className="h-10 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
         <div className="h-4 w-full max-w-2xl animate-pulse rounded bg-white/5 motion-reduce:animate-none" />
       </div>
-      <div className="h-10 w-full max-w-xl animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+      {/* The search box: an underline, and nothing in it yet. */}
+      <div className="h-[60px] border-accent border-b-2 md:h-[77px]" />
       <div className="flex flex-col gap-2">
         <div className="h-8 w-72 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
         <div className="h-8 w-96 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />

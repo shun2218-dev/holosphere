@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -81,4 +81,15 @@ export const Large: Story = { args: { size: 'lg' } };
 /** A long query scrolls inside the field and never pushes the button out. */
 export const LongQuery: Story = {
   args: { filter: { q: 'とても長い検索語を入力しても検索ボタンを押し出しません'.repeat(2) } },
+};
+
+/** The × empties the box only: the results change with the next search. */
+export const Cleared: Story = {
+  args: { lang: 'ja', labels: ja.music.search, filter: { q: 'フォニイ' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: '入力を消す' }));
+    await expect(canvas.getByRole('searchbox')).toHaveValue('');
+    await expect(canvas.getByRole('searchbox')).toHaveFocus();
+  },
 };

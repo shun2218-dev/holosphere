@@ -21,8 +21,14 @@ test.describe('Lives', () => {
     await page.getByTestId('live-performer-clear').click();
     await expect(page).toHaveURL(/\/ja\/lives\?kind=solo$/);
     await expect(page.getByTestId('live-performer-input')).toHaveValue('');
+    // Pressing the × moves focus to the field that came back (#525)…
+    await expect(page.getByTestId('live-performer-input')).toBeFocused();
     await page.goBack();
     await expect(page.getByTestId('live-performer-selected')).toBeVisible();
+    // …but Back and Forward don't.
+    await page.goForward();
+    await expect(page.getByTestId('live-performer-input')).toBeVisible();
+    await expect(page.getByTestId('live-performer-input')).not.toBeFocused();
   });
 
   test('switches to the calendar, where the years and filters stay in the address', async ({
@@ -97,6 +103,11 @@ test.describe('Lives', () => {
     await setlist.getByRole('link', { name: 'STAGE1' }).click();
     await expect(page).toHaveURL(/talent=hoshimachi-suisei&show=1$/);
     await expect(setlist.getByRole('listitem')).toHaveCount(4);
+
+    await page.getByTestId('live-setlist-clear').click();
+    await expect(page).toHaveURL(/\/ja\/lives\/6th-fes\?show=1$/);
+    await expect(page.getByTestId('live-setlist-chosen')).toHaveCount(0);
+    await expect(setlist.getByRole('heading', { level: 2 })).toBeFocused();
 
     await page.getByTestId('back-to-lives').click();
     await expect(page).toHaveURL(/\/ja\/lives$/);

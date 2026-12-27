@@ -1,0 +1,98 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+
+import { SearchButton } from './SearchButton';
+import { SearchField } from './SearchField';
+
+const meta = {
+  title: 'UI/SearchField',
+  component: SearchField,
+  args: {
+    'aria-label': '楽曲を検索',
+    placeholder: '曲名・タレント名',
+    clearLabel: '入力を消す',
+    className: 'py-2 text-[30px] font-light',
+  },
+  decorators: [
+    (Story) => (
+      <div className="p-8">
+        <form
+          className="flex items-center gap-3 border-accent border-b-2"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <Story />
+          <SearchButton label="検索" />
+        </form>
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof SearchField>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Nothing to empty, so no ×. */
+export const Empty: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('button', { name: '入力を消す' })).toBeNull();
+  },
+};
+
+/** The × is 44px each way and clear of the search button. */
+export const WithText: Story = {
+  args: { defaultValue: 'ぺこ' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const clear = (
+      await canvas.findByRole('button', { name: '入力を消す' })
+    ).getBoundingClientRect();
+    const search = canvas.getByRole('button', { name: '検索' }).getBoundingClientRect();
+    await expect(clear.width).toBeGreaterThanOrEqual(44);
+    await expect(clear.height).toBeGreaterThanOrEqual(44);
+    await expect(clear.right).toBeLessThanOrEqual(search.left);
+  },
+};
+
+/** Long text stops at the ×, on the narrowest phone too. */
+export const LongText: Story = {
+  args: { defaultValue: 'とても長い検索語を入力しても、消すボタンも検索ボタンも押し出しません' },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const clear = await canvas.findByRole('button', { name: '入力を消す' });
+    await expect(canvas.getByRole('searchbox').getBoundingClientRect().right).toBeLessThanOrEqual(
+      clear.getBoundingClientRect().left,
+    );
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** Emptied from the keyboard: Tab reaches the ×, and focus goes back to the field. */
+export const Cleared: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('searchbox');
+    await userEvent.type(field, 'みこ');
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: '入力を消す' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(field).toHaveValue('');
+    await expect(field).toHaveFocus();
+    await expect(canvas.queryByRole('button', { name: '入力を消す' })).toBeNull();
+  },
+};
+
+/** A field whose parent holds the text, such as one that filters as you type. */
+export const Controlled: Story = {
+  render: function Controlled(args) {
+    const [text, setText] = useState('みこ');
+    return <SearchField {...args} value={text} onValueChange={setText} />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: '入力を消す' }));
+    await expect(canvas.getByRole('searchbox')).toHaveValue('');
+    await expect(canvas.getByRole('searchbox')).toHaveFocus();
+  },
+};
