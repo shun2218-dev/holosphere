@@ -11,8 +11,15 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-27
+
 ### Changed
 
+- **Fuwawa and Mococo aren't each other's collab partner** (#541). They share one channel, so their
+  intros and lists name the next talent instead, and so does the collab map with either in the
+  middle. A short note on their pages and by the map says why. The counts for other talents, the
+  two's own page and the whole site stay as they were.
+- **A line break after the first sentence of a talent's intro** (#540).
 - **The README is short again** (#552): what the site is, how to start and where to read more.
   The details are in `docs/DEVELOPMENT.md`, `docs/PAGES.md`, `docs/ROSTER_SYNC.md` and
   `docs/DATA_OPERATIONS.md`. `npm test` checks its size and the links in `docs/`.
