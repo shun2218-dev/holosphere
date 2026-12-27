@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 
 import { loadOgFonts, OG_FONT_FAMILY } from '@/og/fonts';
+import { shareCardError, shareCardResponse } from '@/og/share-card';
 
 import { parseSongOgParams, SONG_OG_SIZE, type SongOgParams, songOgSubtitle } from './params';
 
@@ -162,13 +163,12 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const fonts = await loadOgFonts();
 
-    return new ImageResponse(<VideoCard params={params} />, {
-      ...SONG_OG_SIZE,
-      fonts,
-    });
+    return await shareCardResponse(
+      new ImageResponse(<VideoCard params={params} />, { ...SONG_OG_SIZE, fonts }),
+    );
   } catch (error) {
     if (isNextControlFlowError(error)) throw error;
     console.error('[og/song] failed to render image', error);
-    return new Response('Failed to generate image', { status: 500 });
+    return shareCardError();
   }
 }

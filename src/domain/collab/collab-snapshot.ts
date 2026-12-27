@@ -364,8 +364,8 @@ export function egoFromSnapshot(
   talents: readonly Talent[],
 ): CollabEgoData | null {
   if (!sameIds(Object.keys(payload.talents), talents)) return null;
+  if (!Object.hasOwn(payload.talents, talentId)) return null;
   const counts = payload.talents[talentId];
-  if (!counts) return null;
   const byId = new Map(talents.map((talent) => [talent.id, talent]));
   const collaborators = Object.entries(counts.partners)
     .map(([id, sessions]): CollabEgoPartner => {

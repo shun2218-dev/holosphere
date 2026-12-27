@@ -243,6 +243,24 @@ test.describe('Known URLs are not caught by the 404 rewrites', () => {
     });
   }
 
+  // A card says what its address says, so a CDN may keep it a day, like the default card.
+  for (const path of [
+    '/api/og/song?title=ビビデバ&videos=52&talents=33&lang=ja',
+    '/api/og/song?title=BIBBIDIBA&videos=52&talents=33&lang=en',
+    '/api/og/milestone?label=Test&kind=most_viewed_stream',
+    // Not on the list of kinds: drawn in the default style.
+    '/api/og/milestone?label=Test&kind=constructor',
+  ]) {
+    test(`${path} is a whole picture a CDN may keep`, async ({ request }) => {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status()).toBe(200);
+      expect(res.headers()['cache-control']).toBe(
+        'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800',
+      );
+      expect((await res.body()).length).toBeGreaterThan(10_000);
+    });
+  }
+
   for (const [path, status, location] of [
     ['/', 307, '/ja'],
     ['/xx', 307, '/ja/xx'],

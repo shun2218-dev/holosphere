@@ -235,6 +235,7 @@ describe('when the page does not use a snapshot', () => {
   it('has no partners for an id it does not know', () => {
     const egos = parseCollabEgosPayload(snapshot.egos);
     expect(egos && egoFromSnapshot(egos, 'nobody', talents)).toBeNull();
+    expect(egos && egoFromSnapshot(egos, 'constructor', talents)).toBeNull();
   });
 
   it('ignores a damaged row of the current version, so the page builds it instead', () => {

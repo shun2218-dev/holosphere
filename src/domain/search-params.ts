@@ -22,12 +22,13 @@ export type RawSearchParams = Record<string, string | string[] | undefined>;
  * picks the same value the page does (`Object.fromEntries` would keep the last).
  */
 export function rawSearchParamsOf(params: URLSearchParams): RawSearchParams {
-  const raw: Record<string, string | string[]> = {};
-  for (const key of new Set(params.keys())) {
-    const values = params.getAll(key);
-    raw[key] = values.length === 1 ? values[0] : values;
-  }
-  return raw;
+  // `fromEntries` makes every name an own key, which `raw[key] = …` doesn't for all names.
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key);
+      return [key, values.length === 1 ? values[0] : values];
+    }),
+  );
 }
 
 /** A repeated param (`?type=a&type=b`) keeps its first value, matching `URLSearchParams.get`. */

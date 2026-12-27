@@ -37,6 +37,14 @@ describe('parseMilestoneOgParams', () => {
     expect(p.tag).toBe('MILESTONE');
   });
 
+  it.each([
+    '__proto__',
+    'constructor',
+    'toString',
+  ])('treats a name every object has (%s) as an unknown kind', (kind) => {
+    expect(parse(`kind=${kind}`)).toEqual(parse('kind=ranked_first_overall'));
+  });
+
   it('clamps an over-long label and appends an ellipsis', () => {
     const long = 'x'.repeat(200);
     const p = parse(`label=${long}`);
