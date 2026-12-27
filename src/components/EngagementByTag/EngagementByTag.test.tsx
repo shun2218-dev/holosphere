@@ -66,7 +66,7 @@ describe('<EngagementByTag />', () => {
     expect(screen.getByText(/「（高評価＋コメント）÷再生数」の中央値/)).toBeInTheDocument();
     const notes = screen.getByTestId('engagement-notes');
     expect(notes).toHaveTextContent(
-      '5配信未満のタグは除いています。タレント名だと分かっているタグは除いています。2026年10月25日時点',
+      '5配信未満のタグは除いています。タレント名だと確認できているタグは除いています。2026年10月25日時点',
     );
     expect(notes).toHaveTextContent('再生数、高評価、コメント数がそろっている配信だけ');
     unmount();

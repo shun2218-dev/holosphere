@@ -65,7 +65,7 @@ export const Default: Story = {
       '/ja/tags/AC%2FDC%20100~25%3F%23',
     );
     await expect(canvas.getByTestId('engagement-notes')).toHaveTextContent(
-      'タレント名だと分かっているタグは除いています。',
+      'タレント名だと確認できているタグは除いています。',
     );
     await checkLinks(canvasElement);
   },

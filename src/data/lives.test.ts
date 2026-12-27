@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { everyoneIn, type LivePerformer } from '@/domain/live/live';
+import { checkProblems } from '@/domain/live/setlist-check';
+import { japanToday } from '@/domain/talent/next-celebration';
 
 import { TALENTS } from './hololive';
 import { LIVE_SETLISTS } from './live-setlists';
@@ -86,6 +88,10 @@ describe('LIVE_SETLISTS', () => {
   )('%s names songs and people that fit the live', (slug, setlist) => {
     const live = LIVES.find((l) => l.slug === slug);
     if (!live || !setlist) throw new Error(`${slug} isn't in LIVES`);
+    if (setlist.status === 'none') {
+      expect(checkProblems(live, setlist, japanToday(new Date()))).toEqual([]);
+      return;
+    }
     const cast = everyoneIn(live);
 
     expect(setlist.sources.length).toBeGreaterThan(0);

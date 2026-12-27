@@ -238,7 +238,7 @@ it.each([
     'ja',
     'achichi-mela',
     '動画はまだ集計していません',
-    'このサイトは今、2026年10月25日までの動画を取り込んでいます。Achichi Melaの歌や配信は、次の取り込みから出ます。',
+    'このサイトは現在、2026年10月25日までの動画を取り込んでいます。Achichi Melaの歌や配信は、次の取り込みから表示されます。',
   ],
   [
     'en',
@@ -492,7 +492,7 @@ it('takes someone who only sings in karaoke streams to them, on the page (#427)'
 
   expect(html).toMatch(/data-testid="talent-songs-link"[^>]*href="#songs">歌枠を見る（2本）</);
   expect(html).toContain('<section id="songs" aria-labelledby="karaoke-heading"');
-  expect(html).toContain('>歌ってみた・オリジナル曲はまだありません。いまは歌枠で歌っています。<');
+  expect(html).toContain('>歌ってみた・オリジナル曲はまだありません。現在は歌枠で歌っています。<');
   expect(html).toContain('data-testid="talent-karaoke-k1"');
   expect(html).toContain('>歌枠・11月30日・2時間1分・33.8万回<');
   // A new tab, said like the hero's YouTube link.
@@ -578,7 +578,7 @@ it('says 集計中 and which day the chart has, in Japan time, instead of a dash
   const views = streamedInto(html, 'views');
   expect(views).toContain('>まだ増え方を出せません<');
   expect(views).toContain(
-    '>増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は2026年12月2日の分だけなので、2日分そろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。<',
+    '>増えた数は、2つの日の再生数の差で出します。いまこの図で見られる再生数は2026年12月2日の分だけなので、2日分そろうと、ここに週ごとの棒が表示されます（デビューは2026年9月24日）。<',
   );
 });
 
@@ -601,7 +601,7 @@ it('says only what is needed, not that nothing is recorded, when the chart is em
   expect(html).toContain('再生数は2026年12月2日に更新');
   expect(html).toContain('>2日分の再生数がそろうと、増えた数を出します。<');
   expect(streamedInto(html, 'views')).toContain(
-    '>増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が出ます（デビューは2026年9月24日）。<',
+    '>増えた数は、2つの日の再生数の差で出します。2日分の再生数がそろうと、ここに週ごとの棒が表示されます（デビューは2026年9月24日）。<',
   );
   expect(html).not.toContain('記録していません');
 });
