@@ -13,6 +13,12 @@ describe('rawSearchParamsOf', () => {
     );
   });
 
+  it('keeps every name as an own key', () => {
+    const raw = rawSearchParamsOf(new URLSearchParams('__proto__=a&__proto__=b&q=c'));
+    expect(Object.keys(raw)).toEqual(['__proto__', 'q']);
+    expect(Object.getPrototypeOf(raw)).toBe(Object.prototype);
+  });
+
   it('an empty query is an empty record', () => {
     expect(rawSearchParamsOf(new URLSearchParams(''))).toEqual({});
   });

@@ -34,6 +34,8 @@ import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatDuration } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
+import NotFound from '../../not-found';
+
 interface PageProps {
   params: Promise<{ lang: string; branch: string }>;
 }
@@ -54,7 +56,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const branch = parseBranchParam(rawBranch);
-  if (!branch) return { title: dict.talents.heading };
+  // From here, not the page: see `missing/page.tsx`.
+  if (!branch) notFound();
 
   const label = BRANCH_LABELS[branch];
   return pageMetadata({
@@ -90,7 +93,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function BranchPage({ params }: PageProps) {
   const { branch } = await params;
-  if (!parseBranchParam(branch)) notFound();
+  if (!parseBranchParam(branch)) return <NotFound />;
   return (
     <Suspense
       fallback={

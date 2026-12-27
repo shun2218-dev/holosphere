@@ -314,7 +314,8 @@ describe('buildSongSummary', () => {
     number: number('ja'),
     date: (iso: string) => iso.slice(0, 10),
     views: (value: number) => `${value}`,
-    name: (id: string) => ({ suisei: '星街すいせい', miko: 'さくらみこ' })[id] ?? id,
+    name: ({ hostId }: MusicVideo) =>
+      ({ suisei: '星街すいせい', miko: 'さくらみこ' })[hostId] ?? hostId,
   };
   const text = (videos: MusicVideo[], talents = 2) =>
     summaryText(buildSongSummary('ビビデバ', videos, talents, ja.summary.song, format, 'ja'));
@@ -351,7 +352,10 @@ describe('buildSongSummary', () => {
         videos,
         2,
         en.summary.song,
-        { ...format, name: (id) => (id === 'miko' ? 'Sakura Miko' : 'Hoshimachi Suisei') },
+        {
+          ...format,
+          name: ({ hostId }) => (hostId === 'miko' ? 'Sakura Miko' : 'Hoshimachi Suisei'),
+        },
         'en',
       ),
     );

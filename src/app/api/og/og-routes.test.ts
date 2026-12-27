@@ -11,14 +11,25 @@ const ROUTES = [
   ['song', song, '?title=ビビデバ&videos=52&talents=33&lang=ja'],
 ] as const;
 
+/** The same cards in English, and a kind that isn't on the list. */
+const MORE = [
+  ['milestone', milestone, '?name=Sakura Miko&label=Most-viewed stream&value=1.2M views'],
+  ['song', song, '?title=BIBBIDIBA&videos=52&talents=33&lang=en'],
+  ['milestone', milestone, '?label=Test&kind=__proto__'],
+  ['milestone', milestone, '?label=Test&kind=constructor'],
+] as const;
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it.each(ROUTES)('/api/og/%s draws a 1200 × 630 PNG', async (name, GET, query) => {
+it.each([...ROUTES, ...MORE])('/api/og/%s draws a 1200 × 630 PNG', async (name, GET, query) => {
   const response = await GET(new Request(`https://example.com/api/og/${name}${query}`));
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('image/png');
+  expect(response.headers.get('cache-control')).toBe(
+    'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800',
+  );
   const png = new DataView(await response.arrayBuffer());
   expect([png.getUint32(16), png.getUint32(20)]).toEqual([1200, 630]);
 });
@@ -28,7 +39,40 @@ it.each(ROUTES)('/api/og/%s answers 500 when the card cannot be drawn', async (n
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const response = await GET(new Request(`https://example.com/api/og/${name}`));
   expect(response.status).toBe(500);
+  expect(response.headers.get('cache-control')).toBe('no-store');
   expect(error).toHaveBeenCalled();
+});
+
+// The fonts load, but the drawing itself fails: this used to be a 200 with no picture.
+it.each(ROUTES)('/api/og/%s answers 500 when drawing fails halfway', async (name, GET) => {
+  vi.spyOn(fonts, 'loadOgFonts').mockResolvedValue([]);
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const response = await GET(new Request(`https://example.com/api/og/${name}`));
+  expect(response.status).toBe(500);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(error).toHaveBeenCalled();
+});
+
+// Drawn in the built-in font, so Japanese text may be empty boxes: not worth keeping.
+it.each(ROUTES)('/api/og/%s is not kept when our font is missing', async (name, GET) => {
+  vi.spyOn(fonts, 'loadOgFonts').mockResolvedValue(undefined);
+  const response = await GET(new Request(`https://example.com/api/og/${name}?title=Test`));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+it.each([
+  ['song', song, 'title'],
+  ['milestone', milestone, 'name'],
+  ['milestone', milestone, 'label'],
+  ['milestone', milestone, 'value'],
+] as const)('/api/og/%s looks at the characters of its text (%#)', async (name, GET, param) => {
+  // The fallback's fetch fails: the card has an empty box, still as a 200.
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const response = await GET(new Request(`https://example.com/api/og/${name}?${param}=한국어`));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
 });
 
 it.each(ROUTES)('/api/og/%s passes on what Next throws', async (name, GET) => {

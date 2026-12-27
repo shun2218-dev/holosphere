@@ -2,10 +2,15 @@ import type { NextConfig } from 'next';
 
 import { talentAliasRedirects } from './src/data/talent-slug-aliases';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/config';
+import { RESPONSE_HEADERS } from './src/security/response-headers';
 
 const LOCALE_PATTERN = LOCALES.join('|');
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return RESPONSE_HEADERS;
+  },
   async redirects() {
     return [
       // Talent detail pages moved `/analytics/[talentId]` → `/talents/[talentId]`
@@ -59,6 +64,12 @@ const nextConfig: NextConfig = {
   // reads are wrapped in `use cache` (see src/db/queries.ts), so the route is
   // prerendered into a static shell and revalidated on the `cacheLife` window.
   cacheComponents: true,
+  // Links prefetch as before. Partial Prefetching changes what each link loads ahead,
+  // so adopt it as its own change. Unset, every build logs a warning.
+  partialPrefetching: false,
+  // AGENTS.md is written by hand: stop `next dev` from adding its own blocks to it.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   images: {
     // Music-page thumbnails (epic #153) are derived from the video id as
     // `https://i.ytimg.com/vi/{id}/hqdefault.jpg` — zero YouTube API quota.

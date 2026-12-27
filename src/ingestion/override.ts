@@ -3,7 +3,8 @@
  * getting blocked, empty or unusable answers (quarantined in
  * `ingestion_failures`). Everything Gemini would have provided is substituted
  * deterministically: participants collapse to the host alone (so `kind` is
- * `solo`), and tags are whatever the operator supplies. **A collab loses its other
+ * `solo`; on a channel two talents share, `@/data/shared-channel` decides who is on it),
+ * and tags are whatever the operator supplies. **A collab loses its other
  * participants**, so don't use this to recover good videos after an outage. All
  * other fields come from the YouTube API as usual. Built on the shared
  * `buildStreamCandidate` so the assembled shape can never drift from the two

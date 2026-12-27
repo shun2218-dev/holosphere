@@ -5,6 +5,7 @@
  * the result is still validated/normalised by `streamIngestSchema` before it is
  * persisted.
  */
+import { assertSharedOwnersKnown, sharedVideoCredits } from '@/data/shared-channel';
 import type { Stream, StreamKind } from '@/domain/types';
 
 import { stripPhantomParticipants, type TalentNameLookup } from './_decollab';
@@ -27,6 +28,10 @@ const unique = <T>(items: T[]): T[] => Array.from(new Set(items));
  * credited beside another roster member from an isolated source credit. Callers
  * without a name lookup (e.g. the override path, which already forces solo) skip
  * this step.
+ *
+ * On the channel two talents share, who the video belongs to comes last and isn't left
+ * to Gemini: `@/data/shared-channel` sets the host and which of the two take part. It
+ * throws when the roster lacks one of them, so nothing wrong is saved.
  */
 export function buildStreamCandidate(
   video: VideoDetails,
@@ -37,10 +42,17 @@ export function buildStreamCandidate(
   rosterNames?: readonly string[],
 ): Stream {
   const rosterFiltered = unique([hostId, ...meta.participantIds.filter((id) => rosterIds.has(id))]);
-  const participantIds = talentNames
+  const performerIds = talentNames
     ? stripPhantomParticipants(video.title, hostId, rosterFiltered, talentNames, rosterNames)
     : rosterFiltered;
-  const kind: StreamKind = participantIds.length > 1 ? 'collab' : 'solo';
+  const kind: StreamKind = performerIds.length > 1 ? 'collab' : 'solo';
+  assertSharedOwnersKnown(hostId, rosterIds);
+  const shared = sharedVideoCredits({
+    id: video.id,
+    title: video.title,
+    hostId,
+    participantIds: performerIds,
+  });
   const tags = unique(
     meta.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0 && tag.length <= 64),
   ).slice(0, 64);
@@ -48,11 +60,11 @@ export function buildStreamCandidate(
   return {
     id: video.id,
     title: video.title,
-    hostId,
+    hostId: shared?.hostId ?? hostId,
     startedAt: video.startedAt,
     durationMin: video.durationMin,
-    kind,
-    participantIds,
+    kind: shared?.kind ?? kind,
+    participantIds: shared?.participantIds ?? performerIds,
     tags,
     // Persisted for audit (the evidence behind the participant/kind decision).
     description: video.description,

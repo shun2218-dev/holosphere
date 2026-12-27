@@ -58,8 +58,9 @@ export function parseMilestoneOgParams(searchParams: URLSearchParams): Milestone
   const value = clamp(searchParams.get('value'), VALUE_MAX) || null;
 
   const rawKind = searchParams.get('kind') ?? '';
-  const known = KIND_STYLE[rawKind];
-  const style = known ?? DEFAULT_STYLE;
+  // Own keys only: a plain lookup would also find what every object inherits.
+  const known = Object.hasOwn(KIND_STYLE, rawKind);
+  const style = known ? KIND_STYLE[rawKind] : DEFAULT_STYLE;
 
   return {
     name,

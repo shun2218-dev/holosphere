@@ -8,6 +8,7 @@ import type { MissingSetlist } from '@/domain/live/live';
 
 import ja from '@/i18n/dictionaries/ja.json';
 
+import NotFound from '../../not-found';
 import LivePage, { generateMetadata, generateStaticParams } from './page';
 
 // No live is recorded as checked yet, so the tests record one.
@@ -61,10 +62,16 @@ async function htmlFor(...args: Parameters<typeof pageFor>) {
 }
 
 it('is not found before anything streams, for a slug it does not have', async () => {
-  await expect(pageFor('no-such-live')).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
-  for (const { slug } of generateStaticParams()) await expect(pageFor(slug)).resolves.toBeTruthy();
+  // A real 404 takes both: see `missing/page.tsx`.
+  expect(await pageFor('no-such-live')).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'ja', slug: 'no-such-live' }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+  for (const { slug } of generateStaticParams())
+    await expect(pageFor(slug)).resolves.not.toEqual(<NotFound />);
 });
 
 it.each(['ja', 'en'])('renders every live in %s', async (lang) => {
