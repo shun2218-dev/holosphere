@@ -2,10 +2,15 @@ import type { NextConfig } from 'next';
 
 import { talentAliasRedirects } from './src/data/talent-slug-aliases';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/config';
+import { RESPONSE_HEADERS } from './src/security/response-headers';
 
 const LOCALE_PATTERN = LOCALES.join('|');
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return RESPONSE_HEADERS;
+  },
   async redirects() {
     return [
       // Talent detail pages moved `/analytics/[talentId]` → `/talents/[talentId]`
