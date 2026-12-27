@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { Activity } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +8,7 @@ import {
   type Placement,
   restoresScroll,
   ScrollToHash,
+  SECTION_JUMP_KEY,
   stillWhereTheyLanded,
 } from './ScrollToHash';
 
@@ -311,5 +313,88 @@ describe('ScrollToHash', () => {
     rerender(withIds([...IDS]));
     vi.advanceTimersByTime(10_000);
     expect(scrolled).toHaveLength(1);
+  });
+
+  it('leaves an address made by a jump inside the page alone (#548)', () => {
+    window.history.replaceState({ [SECTION_JUMP_KEY]: true }, '', '/#moments');
+    render(page(false));
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  describe('on a page Next kept hidden (#548)', () => {
+    const inActivity = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>{page(false)}</Activity>
+    );
+    const ids = () => [...document.querySelectorAll('section')].map((section) => section.id);
+    /** Shows it, leaves it for another page, then runs `goThere` and shows it again. */
+    const leaveAndShow = (goThere: () => void) => {
+      const { rerender } = render(inActivity('visible'));
+      vi.advanceTimersByTime(1);
+      window.history.replaceState(null, '', '/music');
+      rerender(inActivity('hidden'));
+      goThere();
+      rerender(inActivity('visible'));
+      return rerender;
+    };
+    const popTo = (url: string) => {
+      window.history.replaceState(null, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    const linkTo = (url: string) => window.history.replaceState(null, '', url);
+
+    it('takes the ids away while it is hidden, and puts them back a moment after', () => {
+      const { rerender } = render(inActivity('visible'));
+      const shown = ids();
+      expect(shown).toContain('moments');
+      rerender(inActivity('hidden'));
+      expect(ids().filter(Boolean)).toEqual([]);
+      rerender(inActivity('visible'));
+      // Not yet: the browser is about to put the window back.
+      expect(ids().filter(Boolean)).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(ids()).toEqual(shown);
+    });
+
+    it.each([
+      ['a link', () => linkTo('/#moments')],
+      ['a link, with the hash twice', () => linkTo('/#moments#moments')],
+      [
+        'a link, after going back to another page',
+        () => {
+          popTo('/music');
+          linkTo('/#moments');
+        },
+      ],
+    ])('goes to the section at once: %s', (_name, goThere) => {
+      leaveAndShow(goThere);
+      expect(scrolled).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(scrolled).toEqual([{ id: 'moments', options: undefined }]);
+    });
+
+    it('leaves the window to the browser on the way back', () => {
+      leaveAndShow(() => popTo('/#moments'));
+      vi.advanceTimersByTime(1);
+      expect(scrolled).toEqual([]);
+    });
+
+    it('does so also when `popstate` comes after the page has shown', () => {
+      leaveAndShow(() => linkTo('/#moments'));
+      popTo('/#moments');
+      vi.advanceTimersByTime(1);
+      expect(scrolled).toEqual([]);
+    });
+
+    it('takes a link for a link even after an earlier way back to the same address', () => {
+      const rerender = leaveAndShow(() => popTo('/#moments'));
+      vi.advanceTimersByTime(1);
+      linkTo('/music');
+      rerender(inActivity('hidden'));
+      linkTo('/#moments');
+      rerender(inActivity('visible'));
+      vi.advanceTimersByTime(1);
+      expect(scrolled).toEqual([{ id: 'moments', options: undefined }]);
+    });
   });
 });

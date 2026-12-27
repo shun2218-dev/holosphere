@@ -1,9 +1,25 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** Anything still streaming in: a `<Suspense>` fallback marks itself busy. */
 export const PENDING_SELECTOR = '[aria-busy="true"]';
+
+/**
+ * On the history entry a jump inside the page makes (`jumpToSection`). Coming back to it
+ * from another page, the browser returns the reader to where they left, so this mustn't
+ * take its hash for a shared link's (#548).
+ */
+export const SECTION_JUMP_KEY = 'sectionJump';
+
+/** Back and forward so far: how many, and where the last one went. */
+const traversal = { count: 0, href: '' };
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    traversal.count += 1;
+    traversal.href = window.location.href;
+  });
+}
 
 /** Give up waiting for the page to settle after this long, and scroll anyway. */
 const MAX_WAIT_MS = 8000;
@@ -16,7 +32,8 @@ export function hashTarget(hash: string, ids: readonly string[]): string | null 
   if (!hash.startsWith('#') || hash.length < 2) return null;
   let id: string;
   try {
-    id = decodeURIComponent(hash.slice(1));
+    // Next writes `#recent#recent` when a link to another page is followed again.
+    id = decodeURIComponent(hash.split('#')[1]);
   } catch {
     return null;
   }
@@ -33,6 +50,19 @@ export interface Placement {
   viewportHeight: number;
   /** Scrolled as far down as the page goes. */
   atBottom: boolean;
+}
+
+/** Where the window is now, for this section. */
+export function placementOf(section: Element | null): Placement {
+  const root = document.documentElement;
+  const scroller = document.scrollingElement ?? root;
+  return {
+    scrollY: window.scrollY,
+    targetTop: section?.getBoundingClientRect().top ?? null,
+    padding: Number.parseFloat(getComputedStyle(root).scrollPaddingTop) || 0,
+    viewportHeight: window.innerHeight,
+    atBottom: window.scrollY + window.innerHeight >= scroller.scrollHeight - 2,
+  };
 }
 
 /**
@@ -78,20 +108,59 @@ export interface ScrollToHashProps {
  * It looks only inside the element it is placed in (the page's `<main>`), both for the
  * section and for what is still loading. Smooth only without `prefers-reduced-motion`.
  * Nothing without a hash, after a reload or back/forward (the browser restores the
- * reader's place), and nothing once the reader has moved on: scrolled, tapped or typed
- * (before this started, too), the window moved some other way while it waited, or the
- * address changed to another hash.
+ * reader's place), for a hash that a jump inside the page made, and nothing once the
+ * reader has moved on: scrolled, tapped or typed (before this started, too), the window
+ * moved some other way while it waited, or the address changed to another hash.
+ *
+ * It also takes the sections' ids away while Next keeps the page hidden (#548). On the
+ * way back, the page shows again before the browser puts the window back, and with a
+ * hash in the address and its section there, browsers go to the section instead of to
+ * where the reader was. Next looks for a link's section before the ids are back, so after
+ * a link this goes there itself, at once.
  */
 export function ScrollToHash({ ids }: ScrollToHashProps) {
   const marker = useRef<HTMLSpanElement>(null);
   // The effect runs again only when the ids themselves change, not a new array of them.
   const idList = ids.join('\n');
+  const removedIds = useRef(new Map<Element, string>());
+  /** `traversal.count` when the page was hidden; null once it has shown again. */
+  const hiddenAt = useRef<number | null>(null);
+
+  // A layout effect: undone in the same step that hides the page.
+  useLayoutEffect(() => {
+    const root = marker.current?.parentElement;
+    const removed = removedIds.current;
+    // After the browser has put the window back, and after `popstate`, which Chromium can
+    // send only once the page has shown.
+    const timer = window.setTimeout(() => {
+      for (const [section, id] of removed) section.id = id;
+      removed.clear();
+      const { href, hash } = window.location;
+      const byLink =
+        hiddenAt.current !== null &&
+        (traversal.count === hiddenAt.current || traversal.href !== href);
+      hiddenAt.current = null;
+      const id = byLink && hashTarget(hash, idList.split('\n'));
+      if (id) root?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView();
+    });
+    return () => {
+      hiddenAt.current ??= traversal.count;
+      window.clearTimeout(timer);
+      for (const id of idList.split('\n')) {
+        const section = root?.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (!section) continue;
+        removed.set(section, id);
+        section.removeAttribute('id');
+      }
+    };
+  }, [idList]);
 
   useEffect(() => {
     const known = idList.split('\n');
     const id = hashTarget(window.location.hash, known);
     const root = marker.current?.parentElement;
     if (!id || !root) return;
+    if (window.history.state?.[SECTION_JUMP_KEY]) return;
     const navigation = performance.getEntriesByType?.('navigation')[0] as
       | PerformanceNavigationTiming
       | undefined;
@@ -100,18 +169,7 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     // By attribute, not `#id`: some engines answer `#id` from the whole document.
     const find = () => root.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
     const loading = () => root.querySelector(PENDING_SELECTOR) !== null;
-    const padding =
-      Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    const placement = (): Placement => {
-      const scroller = document.scrollingElement ?? document.documentElement;
-      return {
-        scrollY: window.scrollY,
-        targetTop: find()?.getBoundingClientRect().top ?? null,
-        padding,
-        viewportHeight: window.innerHeight,
-        atBottom: window.scrollY + window.innerHeight >= scroller.scrollHeight - 2,
-      };
-    };
+    const placement = () => placementOf(find());
 
     // Scrolled while the page was still loading, before this ran: leave them there.
     if (!stillWhereTheyLanded(placement())) return;

@@ -73,6 +73,17 @@ analytics specs. They are not negotiable; a component that violates one is wrong
    (`docs/visualizations.md`). Reads go through the `use cache` layer in `src/db/queries.ts`;
    **never fetch or derive whole-dataset on the request path** (`ARCHITECTURE.md` §3).
 
+### 1.0 Jumps inside a page (#548)
+
+- Every link to a section of the page it is on scrolls there smoothly. Use
+  `SectionLink`, never a bare `<a href="#…">` or Next's `Link`.
+- At once with `prefers-reduced-motion: reduce`. Going to another page, back, forward,
+  reload and moving the focus are always at once, so never set `scroll-behavior` in CSS.
+- The section stops below anything stuck to the top: set `scroll-padding-top` for the
+  page (`globals.css`) instead of working out an offset.
+- The address gets the hash, and the keyboard goes on from the section, with no ring
+  around it.
+
 ### 1.1 A talent's colours
 
 The talent page, its music view and the page of a solo live (`/lives/[slug]`, #504)

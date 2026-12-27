@@ -20,13 +20,14 @@ describe('TalentToc', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it("leaves the link to the browser when this page's section is the document's", () => {
+  it('scrolls smoothly to the section, on a page of its own too', () => {
     render(<Page testId="own" />);
     const scroll = vi.fn();
     screen.getByTestId('own').scrollIntoView = scroll;
     const click = fireEvent.click(screen.getByTestId('talent-toc-moments'));
-    expect(click).toBe(true); // not prevented
-    expect(scroll).not.toHaveBeenCalled();
+    expect(click).toBe(false); // prevented
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(window.location.hash).toBe('#moments');
   });
 
   it("scrolls to this page's section when a hidden page's comes first", () => {
