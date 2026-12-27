@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 
+import { SectionLink } from '@/components/SectionLink/SectionLink';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
 import { SummaryText } from '@/components/ui/SummaryText';
@@ -63,6 +64,8 @@ export interface TalentHeroProps {
 
 const BUTTON =
   'inline-flex min-h-12 items-center rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
+
+const SONGS_BUTTON = cn(BUTTON, 'bg-accent px-[26px] font-medium text-on-accent');
 
 /**
  * A talent's name beside their own artwork. Render it first in `PageContainer`:
@@ -135,12 +138,17 @@ export function TalentHero({
           {stats ? <div className="mt-5 lg:hidden">{stats}</div> : null}
           {songs || channel ? (
             <div className="mt-6 flex flex-wrap gap-3">
-              {songs ? (
-                <Link
-                  href={songs.href}
+              {songs?.href.startsWith('#') ? (
+                // A section of this page: scroll there, not Next's instant jump (#548).
+                <SectionLink
+                  section={songs.href.slice(1)}
                   data-testid="talent-songs-link"
-                  className={cn(BUTTON, 'bg-accent px-[26px] font-medium text-on-accent')}
+                  className={SONGS_BUTTON}
                 >
+                  {songs.label}
+                </SectionLink>
+              ) : songs ? (
+                <Link href={songs.href} data-testid="talent-songs-link" className={SONGS_BUTTON}>
                   {songs.label}
                 </Link>
               ) : null}

@@ -1,4 +1,39 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * Waits for a smooth scroll to end: the section named by the address is at the page's
+ * scroll padding (or the page can't scroll further), and the window has stopped.
+ */
+const scrollEnds = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        const main = [...document.querySelectorAll('main')].find(
+          (m) => m.getClientRects().length > 0,
+        );
+        const read = () => main?.querySelector(`[id="${id}"]`)?.getBoundingClientRect().top;
+        const top = read();
+        if (top === undefined) return false;
+        // A few frames in the same place.
+        for (let i = 0; i < 5; i++) {
+          await new Promise(requestAnimationFrame);
+          if (read() !== top) return false;
+        }
+        const root = document.documentElement;
+        const padding = Number.parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+        const atEnd = window.scrollY + window.innerHeight >= root.scrollHeight - 2;
+        return Math.abs(top - padding) < 2 || (atEnd && top > padding);
+      }),
+    )
+    .toBe(true);
+
+/** Until React has hydrated the table of contents, a click is the browser's own jump. */
+const tocHydrated = (page: Page) =>
+  page.waitForFunction(() => {
+    const link = document.querySelector('[data-testid="talent-toc-moments"]');
+    return link !== null && Object.keys(link).some((key) => key.startsWith('__reactProps'));
+  });
 
 test.describe('Talent Detail — the frame (#385)', () => {
   test('a talent with videos gets the table of contents, the summary and the sections', async ({
@@ -100,8 +135,66 @@ test.describe('Talent Detail — the frame (#385)', () => {
       const sectionBox = await moments.boundingBox();
       return tocBox && sectionBox ? sectionBox.y - (tocBox.y + tocBox.height) : Number.NaN;
     };
-    await expect.poll(gap).toBeGreaterThanOrEqual(0);
-    expect(await gap()).toBeLessThan(40);
+    await scrollEnds(page);
+    const settled = await gap();
+    expect(settled).toBeGreaterThanOrEqual(0);
+    expect(settled).toBeLessThan(40);
+  });
+
+  /** Records the window's place at every scroll event from now on. */
+  const recordScroll = (page: Page) =>
+    page.evaluate(() => {
+      const places: number[] = [];
+      Object.assign(window, { places });
+      window.addEventListener('scroll', () => places.push(window.scrollY));
+    });
+  const recorded = (page: Page) =>
+    page.evaluate(() => (window as unknown as { places: number[] }).places);
+
+  test('a jump inside the page is smooth; back is at once, to where the reader was (#548)', async ({
+    page,
+  }) => {
+    await page.goto('/en/talents/pekora');
+    const toc = page.getByTestId('talent-toc');
+    await expect(page.locator('#moments-heading')).toBeVisible();
+    await tocHydrated(page);
+    await recordScroll(page);
+    await toc.getByRole('link', { name: 'Big moments' }).click();
+    await scrollEnds(page);
+    expect((await recorded(page)).length).toBeGreaterThan(3);
+    await expect(page.locator('section#moments')).toBeFocused();
+
+    // Somewhere else on the page, then another page, and back.
+    const place = await page.evaluate(() => {
+      window.scrollTo(0, 200);
+      return window.scrollY;
+    });
+    // From the page itself: Playwright's own click would scroll up to the link first.
+    await page
+      .locator('header')
+      .first()
+      .getByRole('link', { name: 'Talents' })
+      .first()
+      .evaluate((link: HTMLElement) => link.click());
+    await expect(page).toHaveURL(/\/en\/talents$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Talents' })).toBeVisible();
+    await page.evaluate(() => (window as unknown as { places: number[] }).places.splice(0));
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Usada Pekora' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+    // No places in between: at the top, or already there.
+    expect((await recorded(page)).filter((y) => y !== 0 && y !== place)).toEqual([]);
+  });
+
+  test('a jump inside the page is at once with reduced motion (#548)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en/talents/pekora');
+    await expect(page.locator('#moments-heading')).toBeVisible();
+    await tocHydrated(page);
+    await recordScroll(page);
+    await page.getByTestId('talent-toc').getByRole('link', { name: 'Big moments' }).click();
+    await scrollEnds(page);
+    expect(new Set(await recorded(page)).size).toBe(1);
   });
 
   test('a shared link to a section opens at that section, under the table of contents (#398)', async ({

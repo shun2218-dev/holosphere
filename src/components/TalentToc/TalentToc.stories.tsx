@@ -231,12 +231,32 @@ export const FocusedFirstLink: Story = {
   },
 };
 
+/** Puts the address and the scroll back after a story that jumps. */
+const putBack = () => {
+  const before = window.location.href;
+  window.scrollTo(0, 0);
+  return () => {
+    window.history.replaceState(null, '', before);
+    window.scrollTo(0, 0);
+  };
+};
+
+/** Waits until the section has come to rest at the page's scroll padding, below the bar. */
+const landsBelowTheBar = async (section: HTMLElement) => {
+  const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+  await waitFor(
+    () => expect(Math.abs(section.getBoundingClientRect().top - padding)).toBeLessThan(2),
+    { timeout: 3000 },
+  );
+};
+
 /**
  * After going from one talent to another, Next keeps the page you left, hidden, with
  * the same section ids. Enter on a link still reaches this page's section, and the
  * keyboard goes on from there.
  */
 export const AfterAnotherTalent: Story = {
+  beforeEach: putBack,
   decorators: [
     (Story) => (
       <TalentTheme theme={talentTheme('#50E5F9')}>
@@ -262,8 +282,45 @@ export const AfterAnotherTalent: Story = {
     await userEvent.keyboard('{Enter}');
     const own = canvas.getByTestId('own-moments');
     await expect(own).toHaveFocus();
-    await waitFor(() => expect(own.getBoundingClientRect().top).toBeLessThan(window.innerHeight));
+    // To the end: a scroll cut short here can also stop the next story's.
+    await landsBelowTheBar(own);
   },
+};
+
+/**
+ * A click scrolls smoothly to the section (#548). It ends clear of the table of contents:
+ * at the page's scroll padding, just below the bar.
+ */
+export const JumpsToASection: Story = {
+  beforeEach: putBack,
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={talentTheme('#50E5F9')}>
+        <PageContainer gap="md">
+          <Story />
+          <div className="h-[120vh] shrink-0" />
+          <section id="moments" data-testid="own-moments" className="h-[150vh] shrink-0">
+            <h2 className="text-2xl">盛り上がった動画</h2>
+          </section>
+        </PageContainer>
+      </TalentTheme>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-toc-moments'));
+    const section = canvas.getByTestId('own-moments');
+    await landsBelowTheBar(section);
+    const bar = canvas.getByTestId('talent-toc').getBoundingClientRect();
+    await expect(section.getBoundingClientRect().top).toBeGreaterThanOrEqual(bar.bottom);
+    await expect(getComputedStyle(section).outlineStyle).toBe('none');
+  },
+};
+
+/** The same on a phone, where the bar is taller. */
+export const JumpsToASectionOnAPhone: Story = {
+  ...JumpsToASection,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** Only the sections with content: someone with no songs, views or games yet. */

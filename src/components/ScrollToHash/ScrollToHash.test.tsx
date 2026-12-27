@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { Activity } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +8,7 @@ import {
   type Placement,
   restoresScroll,
   ScrollToHash,
+  SECTION_JUMP_KEY,
   stillWhereTheyLanded,
 } from './ScrollToHash';
 
@@ -311,5 +313,29 @@ describe('ScrollToHash', () => {
     rerender(withIds([...IDS]));
     vi.advanceTimersByTime(10_000);
     expect(scrolled).toHaveLength(1);
+  });
+
+  it('leaves an address made by a jump inside the page alone (#548)', () => {
+    window.history.replaceState({ [SECTION_JUMP_KEY]: true }, '', '/#moments');
+    render(page(false));
+    vi.advanceTimersByTime(10_000);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('takes the ids away while the page is hidden, and puts them back a moment after (#548)', () => {
+    const inActivity = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>{page(false)}</Activity>
+    );
+    const ids = () => [...document.querySelectorAll('section')].map((section) => section.id);
+    const { rerender } = render(inActivity('visible'));
+    const shown = ids();
+    expect(shown).toContain('moments');
+    rerender(inActivity('hidden'));
+    expect(ids().filter(Boolean)).toEqual([]);
+    rerender(inActivity('visible'));
+    // Not yet: the browser is about to put the window back.
+    expect(ids().filter(Boolean)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(ids()).toEqual(shown);
   });
 });

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
@@ -397,6 +397,44 @@ export const NewTalentSingingInKaraoke: Story = {
     await expect(canvas.getByTestId('talent-stat-row-note')).toBeVisible();
     const hero = canvas.getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+/** 「歌枠を見る」 scrolls to the songs on the same page, like the table of contents (#548). */
+export const SongsButtonScrolls: Story = {
+  args: {
+    name: '熱千めら',
+    intro: introOf('ja', 'achichi-mela'),
+    penlight: null,
+    songs: { label: '歌枠を見る（2本）', href: '#songs' },
+    art: [{ videoId: 'mela-karaoke', vertical: false }],
+  },
+  beforeEach: () => {
+    const before = window.location.href;
+    window.scrollTo(0, 0);
+    return () => {
+      window.history.replaceState(null, '', before);
+      window.scrollTo(0, 0);
+    };
+  },
+  render: (args) => (
+    <>
+      <TalentHero {...args} />
+      <div className="h-[60vh] shrink-0" />
+      <section id="songs" data-testid="songs" className="h-[150vh] shrink-0">
+        <h2 className="text-2xl">歌枠</h2>
+      </section>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('talent-songs-link'));
+    await expect(window.location.hash).toBe('#songs');
+    const songs = canvas.getByTestId('songs');
+    await waitFor(() => expect(Math.abs(songs.getBoundingClientRect().top)).toBeLessThan(2), {
+      timeout: 3000,
+    });
+    await expect(songs).toHaveFocus();
   },
 };
 
