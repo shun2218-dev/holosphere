@@ -225,6 +225,46 @@ export const OutsideGuestAndNoPicture: Story = {
   },
 };
 
+/** With a talent chosen, a tour has only their days and cities: one, and two in different years. */
+export const PartOfATour: Story = {
+  args: {
+    years: [
+      {
+        year: '2025',
+        lives: [
+          live({
+            slug: 'two-cities',
+            title: 'A tour they joined in two cities',
+            date: '12.20、2026.02.27',
+            startDate: '2025-12-20',
+            venue: 'クアラルンプール、台北',
+            people: everyone.slice(0, 9),
+          }),
+          live({
+            slug: 'one-city',
+            title: 'hololive English / Indonesia World Tour ’25',
+            date: '07.12',
+            startDate: '2025-07-12',
+            venue: 'シドニー',
+            people: everyone.slice(0, 9),
+          }),
+        ],
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('シドニー')).toBeVisible();
+    // The longest dates don't reach the title beside them.
+    const row = within(canvas.getByTestId('live-two-cities'));
+    const date = row.getByText('12.20、2026.02.27');
+    const title = row.getByRole('heading', { level: 3 });
+    await expect(date.getBoundingClientRect().left + date.scrollWidth).toBeLessThan(
+      title.getBoundingClientRect().left,
+    );
+  },
+};
+
 /** The filters leave nothing: it says so, and links to the whole list. */
 export const Empty: Story = {
   args: { years: [] },

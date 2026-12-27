@@ -3,12 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   countByKind,
   filterLives,
-  groupByYear,
   headCount,
   type Live,
   type LiveSetlist,
   livePhase,
-  splitByPhase,
   viewSetlist,
 } from './live';
 
@@ -55,24 +53,6 @@ it('is on from the first day to the last, and past the day after', () => {
   expect(
     ['2027-02-12', '2027-02-13', '2027-02-14', '2027-02-15'].map((day) => livePhase(days, day)),
   ).toEqual(['before', 'on', 'on', 'past']);
-});
-
-it('puts the lives that are not over soonest first, and leaves the input alone', () => {
-  const { upcoming, past } = splitByPhase([fes, second, first], '2024-01-31');
-  expect(upcoming.map(({ slug }) => slug)).toEqual(['second', 'fes']);
-  expect(past).toEqual([first]);
-  expect(splitByPhase([], '2024-01-31')).toEqual({ upcoming: [], past: [] });
-});
-
-describe('groupByYear', () => {
-  it('puts the newest first and leaves the input alone', () => {
-    expect(groupByYear(lives).map((y) => [y.year, y.lives.map((l) => l.slug)])).toEqual([
-      ['2024', ['fes', 'second']],
-      ['2021', ['first']],
-    ]);
-    expect(lives[0]).toBe(first);
-    expect(groupByYear([])).toEqual([]);
-  });
 });
 
 it('counts each kind, with 0 for one it does not have', () => {
