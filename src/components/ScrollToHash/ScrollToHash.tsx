@@ -12,6 +12,15 @@ export const PENDING_SELECTOR = '[aria-busy="true"]';
  */
 export const SECTION_JUMP_KEY = 'sectionJump';
 
+/** Back and forward so far: how many, and where the last one went. */
+const traversal = { count: 0, href: '' };
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    traversal.count += 1;
+    traversal.href = window.location.href;
+  });
+}
+
 /** Give up waiting for the page to settle after this long, and scroll anyway. */
 const MAX_WAIT_MS = 8000;
 
@@ -23,7 +32,8 @@ export function hashTarget(hash: string, ids: readonly string[]): string | null 
   if (!hash.startsWith('#') || hash.length < 2) return null;
   let id: string;
   try {
-    id = decodeURIComponent(hash.slice(1));
+    // Next writes `#recent#recent` when a link to another page is followed again.
+    id = decodeURIComponent(hash.split('#')[1]);
   } catch {
     return null;
   }
@@ -105,24 +115,36 @@ export interface ScrollToHashProps {
  * It also takes the sections' ids away while Next keeps the page hidden (#548). On the
  * way back, the page shows again before the browser puts the window back, and with a
  * hash in the address and its section there, browsers go to the section instead of to
- * where the reader was.
+ * where the reader was. Next looks for a link's section before the ids are back, so after
+ * a link this goes there itself, at once, as Next does on a page it hasn't kept.
  */
 export function ScrollToHash({ ids }: ScrollToHashProps) {
   const marker = useRef<HTMLSpanElement>(null);
   // The effect runs again only when the ids themselves change, not a new array of them.
   const idList = ids.join('\n');
   const removedIds = useRef(new Map<Element, string>());
+  /** `traversal.count` when the page was hidden; null once it has shown again. */
+  const hiddenAt = useRef<number | null>(null);
 
   // A layout effect: undone in the same step that hides the page.
   useLayoutEffect(() => {
     const root = marker.current?.parentElement;
     const removed = removedIds.current;
-    // After the browser has put the window back.
+    // After the browser has put the window back, and after `popstate`, which Chromium can
+    // send only once the page has shown.
     const timer = window.setTimeout(() => {
       for (const [section, id] of removed) section.id = id;
       removed.clear();
+      const { href, hash } = window.location;
+      const byLink =
+        hiddenAt.current !== null &&
+        (traversal.count === hiddenAt.current || traversal.href !== href);
+      hiddenAt.current = null;
+      const id = byLink && hashTarget(hash, idList.split('\n'));
+      if (id) root?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView();
     });
     return () => {
+      hiddenAt.current ??= traversal.count;
       window.clearTimeout(timer);
       for (const id of idList.split('\n')) {
         const section = root?.querySelector(`[id="${CSS.escape(id)}"]`);

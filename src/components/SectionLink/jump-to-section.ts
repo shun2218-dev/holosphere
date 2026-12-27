@@ -15,42 +15,52 @@ let stopFollowing: (() => void) | null = null;
 
 /**
  * Scrolls to the section. When something above it loads on the way and moves it, scrolls
- * on to its new place, until the page has loaded and come to rest. Any input from the
- * reader ends this: from then on, the window is theirs.
+ * on to its new place, until the page has loaded. Any input from the reader ends this, and
+ * so does the window leaving the section without one (a tap on the iOS status bar, a screen
+ * reader, find in page): from then on, the window is theirs.
  */
 function scrollTo(section: HTMLElement, page: HTMLElement) {
   stopFollowing?.();
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // Where the section is in the document, however far the window has scrolled.
   const place = () => section.getBoundingClientRect().top + window.scrollY;
-  let aimedAt = place();
-  // `scrollIntoView` keeps to the page's `scroll-padding-top`, as a plain link does.
-  const scroll = () =>
-    section.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'start' });
+  let aimedAt = 0;
+  let arrived = false;
 
+  const scroll = () => {
+    aimedAt = place();
+    // `scrollIntoView` keeps to the page's `scroll-padding-top`, as a plain link does.
+    section.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'start' });
+    arrived = atTheSection(placementOf(section));
+  };
+  const hasMoved = () => Math.abs(place() - aimedAt) >= 1;
+  const onScroll = () => {
+    if (atTheSection(placementOf(section))) {
+      arrived = true;
+      if (!page.querySelector(PENDING_SELECTOR)) stop();
+    } else if (arrived && !hasMoved()) {
+      stop();
+    }
+  };
   const observer =
     typeof ResizeObserver === 'undefined'
       ? null
       : new ResizeObserver(() => {
-          if (Math.abs(place() - aimedAt) < 1) return;
-          aimedAt = place();
-          scroll();
+          // Next has hidden the page: it must not scroll when it shows again.
+          if (section.getClientRects().length === 0) stop();
+          else if (hasMoved()) scroll();
         });
   const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'popstate'] as const;
   const stop = () => {
     observer?.disconnect();
     window.clearTimeout(timer);
     for (const type of inputs) window.removeEventListener(type, stop);
-    document.removeEventListener('scrollend', onScrollEnd);
+    document.removeEventListener('scroll', onScroll);
     stopFollowing = null;
-  };
-  // Not at the end of an earlier scroll, which can still be reported after this began.
-  const onScrollEnd = () => {
-    if (atTheSection(placementOf(section)) && !page.querySelector(PENDING_SELECTOR)) stop();
   };
   const timer = window.setTimeout(stop, MAX_FOLLOW_MS);
   for (const type of inputs) window.addEventListener(type, stop, { passive: true });
-  document.addEventListener('scrollend', onScrollEnd);
+  document.addEventListener('scroll', onScroll, { passive: true });
   observer?.observe(page);
   stopFollowing = stop;
 

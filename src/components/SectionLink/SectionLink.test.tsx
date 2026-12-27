@@ -20,14 +20,16 @@ function Page({ loading = false }: { loading?: boolean }) {
 describe('SectionLink', () => {
   let scrolled: Array<{ element: Element; options: ScrollIntoViewOptions; hash: string }>;
   let sectionTop: number;
+  let shown: boolean;
   let resized: () => void;
-  const { scrollIntoView, getBoundingClientRect } = Element.prototype;
+  const { scrollIntoView, getBoundingClientRect, getClientRects } = Element.prototype;
   const { matchMedia } = window;
 
   beforeEach(() => {
     vi.useFakeTimers();
     scrolled = [];
     sectionTop = 900;
+    shown = true;
     resized = () => {};
     Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
       scrolled.push({
@@ -37,6 +39,7 @@ describe('SectionLink', () => {
       });
     };
     Element.prototype.getBoundingClientRect = () => ({ top: sectionTop }) as DOMRect;
+    Element.prototype.getClientRects = () => ({ length: shown ? 1 : 0 }) as DOMRectList;
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -58,7 +61,9 @@ describe('SectionLink', () => {
     vi.unstubAllGlobals();
     Element.prototype.scrollIntoView = scrollIntoView;
     Element.prototype.getBoundingClientRect = getBoundingClientRect;
+    Element.prototype.getClientRects = getClientRects;
     window.matchMedia = matchMedia;
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
     window.history.replaceState(null, '', '/');
   });
 
@@ -159,12 +164,16 @@ describe('SectionLink', () => {
     expect(scrolled).toHaveLength(1);
   });
 
-  /** The scroll has stopped with the section at the top of the window. */
-  const arrive = () => {
-    sectionTop = 0;
-    resized();
-    document.dispatchEvent(new Event('scrollend'));
+  /** The window moves until the section is at `top`; its place in the page is the same. */
+  const scrollUntil = (top: number) => {
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: window.scrollY + sectionTop - top,
+    });
+    sectionTop = top;
+    fireEvent.scroll(document);
   };
+  const arrive = () => scrollUntil(0);
 
   it('stops once it has arrived', () => {
     render(<Page />);
@@ -186,16 +195,51 @@ describe('SectionLink', () => {
     expect(scrolled).toHaveLength(before + 1);
   });
 
-  it('is not stopped by the end of an earlier scroll', () => {
+  it('leaves the window alone when it moves after arriving, with no input to say so', () => {
+    render(<Page loading />);
+    fireEvent.click(screen.getByTestId('link'));
+    arrive();
+    // A tap on the iOS status bar, a screen reader, find in page, the scrollbar.
+    scrollUntil(-700);
+    sectionTop = 1400;
+    resized();
+    expect(scrolled).toHaveLength(1);
+  });
+
+  it('does not take content moving the section for the reader', () => {
+    render(<Page loading />);
+    fireEvent.click(screen.getByTestId('link'));
+    arrive();
+    // The scroll event comes before the resize is reported.
+    sectionTop = 500;
+    fireEvent.scroll(document);
+    resized();
+    expect(scrolled).toHaveLength(2);
+  });
+
+  it('ends when the page is hidden, and does not scroll it when it shows again', () => {
+    render(<Page loading />);
+    fireEvent.click(screen.getByTestId('link'));
+    shown = false;
+    sectionTop = 0;
+    resized();
+    shown = true;
+    sectionTop = 1400;
+    resized();
+    expect(scrolled).toHaveLength(1);
+  });
+
+  it('is not stopped on the way there', () => {
     render(<Page />);
     fireEvent.click(screen.getByTestId('link'));
-    document.dispatchEvent(new Event('scrollend'));
+    // Still below the window.
+    scrollUntil(800);
     sectionTop = 1400;
     resized();
     expect(scrolled).toHaveLength(2);
   });
 
-  it('stops after a while even without a `scrollend`', () => {
+  it('stops after a while even if it never arrives', () => {
     render(<Page />);
     fireEvent.click(screen.getByTestId('link'));
     act(() => vi.advanceTimersByTime(8000));
