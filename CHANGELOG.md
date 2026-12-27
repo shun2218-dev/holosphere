@@ -17,7 +17,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **The way to the lives from talents and songs** (#505). A talent's page lists every live to come
   and their five latest, and a song's page the lives it was sung at, who sang it, and whether it
-  was in a medley. Each song in a medley has its own link in the setlists.
+  was in a medley. In the setlists, the songs in a medley link to their own pages, when they have one.
 - **A sentence where there is no data yet** (#529). Sections of talent pages, tags, the home page
   and the collab map keep their heading and say so, instead of leaving a gap or going away.
 - **`find-wrong-hosts.ts`** looks for stored videos under the wrong talent. It only reads.
@@ -40,6 +40,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - Going back to a page puts it where it was, not at the section in its address (#596).
 - Setlists don't link 初恋, コトノハ or オレンジ to a page that is about another song or mixes two (#596).
 - hololive 2nd fes. has the day of each stage (#505).
+- The ring on the × that clears a filter is in the middle of it, in its place (#612).
+- AZKi 8th LiVE has its venue: it was online only (#611).
 
 ## [1.33.0] - 2026-12-27
 
