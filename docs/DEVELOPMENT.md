@@ -7,14 +7,15 @@
 | 層 | 場所 | 役割 | テスト |
 | --- | --- | --- | --- |
 | ドメイン | `src/domain/` | フレームワークに依存しない、純粋な集計と幾何計算（React も DOM も使わない） | Vitest（`unit`、jsdom） |
-| データ（フィクスチャ） | `src/data/` | 基準となるサンプルデータ。DB のシード、テスト、Storybook に使う | — |
+| データ | `src/data/` | 手で管理するデータ（名簿、ライブ、セットリスト、写真など）と、シード、テスト、Storybook に使うサンプルの配信 | Vitest |
 | 永続化 | `src/db/` | Drizzle のスキーマと、Postgres の行をドメインモデルに変換するキャッシュ付き（`use cache`）の読み込み | Vitest（DB はモック） |
 | コンポーネント | `src/components/` | ドメインの出力を描く、薄くアクセシブルな SVG/DOM | Vitest RTL + Storybook の play テスト |
 | ページ | `src/app/` | サーバーで組み立てるダッシュボード（Postgres から読む非同期 RSC） | Playwright E2E |
 
 `src/domain/` は、各ビルダーが表す**オブジェクト**ごとに分けています
-（`talent/`、`song/`、`video/`、`branch/`、`tag/`）。オブジェクトではなく、
-*関係、時系列、幾何*を表すモジュールはルートに置きます。
+（`talent/`、`song/`、`video/`、`branch/`、`tag/`、`live/`）。コラボという*関係*は
+`collab/`、ページの短いまとめの文は `summary/`、画面に渡す形は `view/` です。ほかの
+*関係と時系列*のモジュールはルートに置きます。
 [`docs/OOUI_MODEL.md`](./OOUI_MODEL.md) の §7 を見てください。
 
 主なドメインモジュール:
@@ -39,8 +40,11 @@
 ```bash
 npm run dev            # Next dev server
 npm run build          # Production build
+npm start              # Serve the production build
+npm run start:local    # The same, with VERCEL unset (uses the TCP database driver)
 npm test               # Unit + component tests (Vitest, jsdom)
 npm run test:stories   # Storybook story interaction tests (browser)
+npm run test:watch     # Unit + component tests, watching for changes
 npm run test:all       # Both Vitest projects
 npm run coverage       # Unit coverage
 npm run test:e2e       # Playwright E2E (builds + serves on :3100)
@@ -48,9 +52,12 @@ npm run lint           # Biome lint + format check (CI gate)
 npm run lint:fix       # Biome: apply safe fixes + organize imports
 npm run format         # Biome: format in place
 npm run storybook      # Storybook dev server on :6006
+npm run build-storybook  # Build Storybook
 npm run db:generate    # Generate a Drizzle migration from the schema
 npm run db:migrate     # Apply migrations
-npm run db:seed        # Seed the DB from the fixture
+npm run db:migrate:prod  # Apply migrations to production: only in a release (WORKFLOW_RULES.md §3.5)
+npm run db:push        # Push the schema to the DB without a migration
+npm run db:seed        # Wipe the local DB, then seed it from the fixture
 ```
 
 `npm install` / `npm ci`（と、`prebuild` を通して `npm run build`）は
@@ -67,7 +74,7 @@ npm run db:seed        # Seed the DB from the fixture
 
 Lint と整形には [Biome](https://biomejs.dev) を使います（設定は
 [`biome.json`](../biome.json)）。CI では型チェックの前に `npm run lint` が動きます。
-対象は `src/`、`e2e/`、`.storybook/` と、ルートの設定ファイルです。設定はこの
+対象は `src/`、`e2e/`、`.storybook/`、`scripts/` の一部、ルートの設定ファイルです。設定はこの
 リポジトリの書き方（シングルクォート、セミコロン、2スペース、末尾のカンマ）に
 合わせています。
 
@@ -81,32 +88,25 @@ Lint と整形には [Biome](https://biomejs.dev) を使います（設定は
 
 ## ローカルのデータベースと開発
 
-本番は **Vercel Postgres** を使います。ローカルの開発では、[`compose.yaml`](../compose.yaml)
-が2つのコンテナを用意します。**Postgres** のデータベースと、取り込みの流れに使う
-セルフホストの **n8n** です。`docker compose up -d` 1回で両方が起動します。
+起動の手順と `.env.local` の中身は [README](../README.md#始め方) にあります。本番のデータベースは
+Neon の Postgres です。ローカルでは、[`compose.yaml`](../compose.yaml) が2つのコンテナを
+用意します。**Postgres** のデータベースと、取り込みの流れに使うセルフホストの **n8n** です。
 
-```bash
-docker compose up -d     # start Postgres (:5432) and n8n (:5678)
-npm run db:migrate       # apply the schema
-npm run db:seed          # load the fixture (78 talents / 15 streams)
-npm run dev
-```
-
-起動すると、n8n には **http://localhost:5678** で入れます。[取り込み用 webhook](./DATA_OPERATIONS.md#取り込み用-webhook) に
+n8n には **http://localhost:5678** で入れます。[取り込み用 webhook](./DATA_OPERATIONS.md#取り込み用-webhook) に
 POST するワークフローを、ここで作って動かします。ワークフローのデータは名前付き
 ボリューム `n8n_data` に保存され、コンテナを再起動しても残ります。
 
-接続文字列と取り込み用のシークレットを書いた `.env.local` を作ります。
+毎晩のジョブが作る表は、シードのあとも空です。集計の欄を埋めるときは、次を実行します
+（`.env.local` のデータベースに書き込みます）。
 
 ```bash
-POSTGRES_URL=postgres://postgres:postgres@localhost:5432/holosphere
-INGEST_API_KEY=replace-with-a-long-random-secret
+npx tsx src/scripts/refresh-analytics.ts
 ```
 
 止めるときは `docker compose down` です（データは名前付きボリュームに残ります。
 `-v` を付けると消えます。このとき、Postgres のデータと保存した n8n のワークフローの
 **両方**が消えます）。Vercel では `@vercel/postgres` のサーバーレスドライバーを使い、
-ローカルと CI では TCP で `node-postgres` を使います。どちらも同じ `POSTGRES_URL` に
+ローカルと CI では TCP で `node-postgres` を使います。どちらも `POSTGRES_URL` に
 つなぎます。
 
 [`vercel.json`](../vercel.json) は、関数を本番のデータベースと同じシンガポール
@@ -115,20 +115,10 @@ Hobby プランで使えるリージョンは1つだけです。
 
 ## ブランチと CI
 
-**`main` と `develop` への直接の push は禁止です。** 変更はすべて、レビューした
-プルリクエストで入れます。
-
-> GitHub は、管理者も含めて、両方のブランチを保護しています。変更には、`verify` の
-> チェックが通った PR が必要です。承認は要りません。force push と削除はできません。
-> リポジトリで管理している `pre-push` フックも、直接の push を手元で止めます。
-> クローンしたら、次を実行してください。
->
-> ```bash
-> bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
-> ```
-
-流れ: `feature/*`、`fix/*`、`chore/*` のブランチ → `develop` への PR → レビュー →
-マージ（[`docs/WORKFLOW_RULES.md`](./WORKFLOW_RULES.md)）。
+GitHub は、管理者も含めて、`main` と `develop` を保護しています。変更には、`verify` の
+チェックが通った PR が必要です。承認は要りません。force push と削除はできません。
+リポジトリで管理している `pre-push` フック（[README](../README.md#始め方) の手順1で設定）も、
+直接の push を手元で止めます。PR の進め方は [`WORKFLOW_RULES.md`](./WORKFLOW_RULES.md) にあります。
 
 CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR ごとに、lint、型チェック、
 ユニットとコンポーネントのテスト、テスト用データベースでのマイグレーション、シード、

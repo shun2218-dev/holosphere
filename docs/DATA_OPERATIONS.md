@@ -21,12 +21,17 @@ curl -X POST http://localhost:3000/api/ingest \
 ```
 
 レスポンス: 成功は `200`、認証できないときは `401`、JSON が壊れているときは `400`、
-スキーマの検証に失敗したときは `422` です。
+スキーマの検証に失敗したときと、名簿にいないタレントを指しているときは `422`、
+保存に失敗したときは `500` です。
 
 ## 本番の差分取り込み
 
-この節は GitHub Actions での設定を説明します。スケジュールがオンのときは、新しく
-終わった配信を **GitHub Actions のスケジューラー**
+**今動いているのは AWS 版で、GitHub のワークフローは無効です。** 両方をオンにしないで
+ください。どのジョブがどこで動き、何が承認されているかは
+[AWS のガイド](./AWS_SCHEDULED_JOBS.md) にあります。
+
+この節は、戻すときのために残している GitHub Actions での設定を説明します。
+スケジュールがオンのときは、新しく終わった配信を **GitHub Actions のスケジューラー**
 （[`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml)、2時間ごと）が
 自動で取り込みます。`/api/ingestion/channels` を GET し、名簿の約77チャンネルそれぞれに
 `/api/ingestion/poll` を **1つずつ順番に** POST します（並列にすると、Vercel Hobby の
@@ -58,6 +63,7 @@ Gemini の答えについての2つのチェック（#355）もその1つです�
 | `APP_URL`（シークレットか変数） | incremental-ingest。refresh-analytics（任意） | デプロイのオリジン。例: `https://holosphere.example.com`。末尾のスラッシュは要りません。 |
 | `YOUTUBE_API_KEY`（シークレット） | catchup-sweep、refresh-metrics | YouTube Data API のキー。 |
 | `GEMINI_API_KEY`（シークレット） | catchup-sweep | バックフィル CLI 用の Gemini API のキー。 |
+| `GEMINI_MODEL`（変数、任意） | catchup-sweep | Gemini のモデル。Vercel で設定しているときは、同じ値にします（#356）。 |
 | `PROD_POSTGRES_URL`（シークレット） | catchup-sweep、refresh-metrics、refresh-analytics、normalize-tags | 本番の Postgres の接続文字列（スクリプトは TCP で書き込みます）。 |
 
 ### キャッチアップ（RSS の範囲）
@@ -163,18 +169,15 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>    # shows th
   実行が遅れただけでも失敗することがあります。スケジュールが知らないうちに無効に
   なったことに気づくためのものです（GitHub は、リポジトリに約60日動きがないと cron を
   無効にします）。GitHub の実行しか見ないので、AWS での取り込みには使えません（#314）。
-- ダッシュボードに「データの最終更新」（`started_at` の最大値、最後に成功した実行）を
-  出すことは、今後の作業としてありえます。今はステップサマリーで運用に足りています。
+- 取り込んだ最新の配信の日付は、コラボの画面の注記などに出ます。最後に成功した実行を
+  出す画面はありません。GitHub ではステップサマリー、AWS ではビルドのログで確かめます。
 
 ### 一連の流れを最初から最後まで確かめる
 
-> **今はこの手順を実行しないでください。** GitHub Actions を使いますが、差分取り込みは
-> そこではオフのままにする必要があります。承認されているのは AWS でだけで、
-> [`docs/AWS_SCHEDULED_JOBS.md`](./AWS_SCHEDULED_JOBS.md) の条件（#349 を含む）を
-> 満たしてからです。スケジュールには #325 と #355 も必要です。`main` に #355 の
-> スクリプトが入ったら、テスト実行も、#355 を含むサイトが公開されるまで待ちます。
-> そこで確かめるときは、そのガイドに従ってください。キャッチアップはどこでも承認されて
-> いません。この手順は、1回の流れがどう動くかの参考として残しています。
+> **今はこの手順を実行しないでください。** GitHub Actions を使いますが、差分取り込みが
+> 承認されているのは AWS でだけです。キャッチアップはどこでも承認されていません。AWS で
+> 確かめるときは、条件も手順も [AWS のガイド](./AWS_SCHEDULED_JOBS.md#7-turn-github-off-then-run-a-job-once)に
+> 従ってください。この手順は、1回の流れがどう動くかの参考として残しています。
 
 1. 上のシークレットを設定し、**Actions → Incremental ingest → Run workflow** を
    実行します。すべてのチャンネルに poll するはずです。新しく終わった VOD は、

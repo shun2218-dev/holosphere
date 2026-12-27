@@ -1,118 +1,113 @@
 # HoloSphere
 
-ホロライブ（VTuber）の歌とファン向けデータを検索できるガイドです。曲のページ、
-タレントのページ、コラボの画面があります。コラボの画面では、1人のタレントを中心に、
-よく一緒に配信する人を周りに並べます。ほかに、全体のつながりを表す**軌道マップ**、
-ブランチをまたぐコラボ、年ごとのコラボの割合も見られます。
+ホロライブの歌、タレント、ライブを探せるサイトです。**非公式のファンサイトです。**
+カバー株式会社とホロライブプロダクションとは関係ありません。サイトは、GitHub の
+このリポジトリの About にあるリンクから開けます。
+
+## 見られるもの
+
+- **曲** — 歌ってみたとオリジナル曲の検索、1つの曲のすべての動画、再生数が伸びている曲
+- **タレント** — 名簿、1人ずつのページ、よく一緒に配信する人、全体の最近の動き
+- **ライブ** — これからの公演と過去の公演の日程、出演者、セットリスト
+- **タグ** — ゲームや話題ごとの配信
+- **ブランチ** — JP、EN、ID それぞれのメンバーと配信量
+
+ページごとの説明は [`docs/PAGES.md`](docs/PAGES.md) にあります。
+
+## 使っている技術
 
 Next.js 16（App Router + Cache Components）、React 19、Tailwind CSS v4、
-Vercel Postgres + Drizzle ORM、TypeScript で作っています。
+Postgres（Neon）+ Drizzle ORM、TypeScript。
 
-> **可視化について知りたいときは** [`docs/visualizations.md`](docs/visualizations.md)
-> を見てください。コラボのグラフと、コラボ画面のマップの開発者向け仕様です。
->
-> **UI の構造について知りたいときは** [`docs/OOUI_MODEL.md`](docs/OOUI_MODEL.md)
-> を見てください。プロダクトを作るオブジェクト、それぞれのビュー、そのつながり方を
-> まとめています。
+| フォルダー | 中身 |
+| --- | --- |
+| `src/app/` | ページと API |
+| `src/components/` | 画面の部品と、その Storybook |
+| `src/domain/` | 集計などの計算 |
+| `src/db/`、`drizzle/` | データベースの読み書き、スキーマ、マイグレーション |
+| `src/data/` | 手で管理するデータ（名簿、ライブなど） |
+| `src/ingestion/`、`src/scripts/` | YouTube からの取り込み、運用のスクリプト |
+| `infra/aws/`、`.github/workflows/` | 定期実行のジョブと CI |
 
-## アーキテクチャ
+## 始め方
 
-[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#アーキテクチャ) にあります。各ページの説明は [`docs/PAGES.md`](docs/PAGES.md) です。
+Node.js 24（CI と同じ）と Docker を使います。
 
-## スクリプト
+1. パッケージを入れ、push を守るフックを設定します。
 
-[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#スクリプト) にあります。
+   ```bash
+   npm install
+   bash scripts/setup-hooks.sh   # sets core.hooksPath=.githooks
+   ```
 
-## Lint と整形
+2. `.env.local` を作ります。これはローカルのコンテナ用の値です。
 
-[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#lint-と整形) にあります。
+   ```bash
+   POSTGRES_URL=postgres://postgres:postgres@localhost:5432/holosphere
+   INGEST_API_KEY=replace-with-a-long-random-secret
+   ```
 
-## ローカルのデータベースと開発
+3. データベースを用意して、起動します。
 
-[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#ローカルのデータベースと開発) にあります。
+   ```bash
+   docker compose up -d     # start Postgres (:5432) and n8n (:5678)
+   npm run db:migrate       # apply the schema
+   npm run db:seed          # wipe the local data, then load the sample data
+   npm run dev
+   ```
 
-### データベースのタレントを更新する
+http://localhost:3000 で開けます。サンプルのデータは少ないので、空の欄があります。
+止め方や、集計の欄を埋める方法は
+[開発ガイド](docs/DEVELOPMENT.md#ローカルのデータベースと開発)にあります。
 
-[`docs/ROSTER_SYNC.md`](docs/ROSTER_SYNC.md) にあります。
+## よく使うコマンド
 
-## 取り込み用 webhook
+| コマンド | すること |
+| --- | --- |
+| `npm run dev` | 開発用サーバー |
+| `npm run storybook` | Storybook（:6006） |
+| `npm run lint` | Lint と整形の確認 |
+| `npm run lint:fix` | Lint と整形を直す |
+| `npx tsc --noEmit` | 型チェック |
+| `npm test` | ユニットとコンポーネントのテスト |
+| `npm run test:stories` | ストーリーのテスト |
+| `npm run test:e2e` | E2E テスト |
 
-[`docs/DATA_OPERATIONS.md`](docs/DATA_OPERATIONS.md#取り込み用-webhook) にあります。
+残りは[開発ガイド](docs/DEVELOPMENT.md#スクリプト)にあります。
 
-## 定期実行ジョブ: GitHub Actions と AWS
+## 変更の進め方
 
-**メトリクスと集計は AWS で動いています**（EventBridge Scheduler → CodeBuild）。
-メトリクスは 2026-12-02 01:23 JST から、集計は同じ日の 13:24 JST からです。
-GitHub のワークフロー（`refresh-metrics.yml`、`refresh-analytics.yml`）は無効です。
-**差分取り込みは AWS で動いています**。2026-12-04 から2時間ごとです（オーナーが承認）。
-GitHub のワークフローは無効のままです。キャッチアップとタグの正規化は、GitHub Actions
-では無効で、AWS のスケジュールもオフです。AWS へは1つずつ移します。AWS の2つの
-スタックは 2026-12-01 に作りました（今の状態は #322 にあります）。**メトリクスと集計**は
-承認済みです。**差分取り込み**も承認済みですが、AWS でだけ、かつ #308 と #323 の修正が
-公開され、Gemini のモデル変更（#349）が終わってからです。スケジュールは、#325 と #355 の
-修正が公開されるまでオフのままにしてください。`main` に #355 のスクリプトが入ったら、
-テスト実行も、#355 を含むサイトが公開されるまで待ちます。キャッチアップとタグの正規化は
-承認されていません。ジョブを移すときは、GitHub のワークフローをオフにし、GitHub に
-終わっていない実行がなくなるまで待ち、AWS で1回テストしてから、AWS のスケジュールを
-オンにします。両方をオンのままにしないでください。ワークフローのファイルは、戻すときの
-ために残しています。設定、ジョブの移し方、戻し方は
-[`docs/AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) に従ってください。
-取り込みをオンにしても、すべての抜けが埋まるわけではありません。理由はそのガイドに
-あります。
+- `main` と `develop` に直接 push しません。
+- Issue を作り、`develop` から分けたブランチで直し、`develop` への PR を出します。
+- 手順とリリースのしかたは [`docs/WORKFLOW_RULES.md`](docs/WORKFLOW_RULES.md) に従います。
 
-### セットリストの確認（週1回、GitHub Actions）
+## ドキュメントの地図
 
-[`docs/DATA_OPERATIONS.md`](docs/DATA_OPERATIONS.md#セットリストの確認週1回github-actions) にあります。
+**開発する人**
 
-## 本番の差分取り込み
+- [`DEVELOPMENT.md`](docs/DEVELOPMENT.md) — コードの構成、コマンド、ローカルの環境、CI
+- [`PAGES.md`](docs/PAGES.md) — 各ページの内容と、読むデータ
+- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 全体の設計、キャッシュ、性能
+- [`WORKFLOW_RULES.md`](docs/WORKFLOW_RULES.md) — Issue からリリースまでの決まり
+- [`YOUTUBE_API_RULES.md`](docs/YOUTUBE_API_RULES.md) — YouTube API を使うときの決まり
+- [`AI_ROLES_PLAYBOOK.md`](docs/AI_ROLES_PLAYBOOK.md) — AI の役割分担
+- [`CHANGELOG.md`](CHANGELOG.md) — 版ごとの変更
 
-[`docs/DATA_OPERATIONS.md`](docs/DATA_OPERATIONS.md#本番の差分取り込み) にあります。
+**画面を作る人**
 
-## Git の進め方
+- [`OOUI_MODEL.md`](docs/OOUI_MODEL.md) — オブジェクト、URL、用語の基準
+- [`UI_SPEC.md`](docs/UI_SPEC.md) — 画面と見た目の仕様
+- [`UX_STRATEGY.md`](docs/UX_STRATEGY.md) — 使う人の像と、大事にすること
+- [`visualizations.md`](docs/visualizations.md) — コラボの画面の仕様
 
-ブランチの保護、`pre-push` フック、CI は [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#ブランチと-ci) にあります。
+**運用する人**
 
-### リリースの流れ
+- [`DATA_OPERATIONS.md`](docs/DATA_OPERATIONS.md) — 取り込み、失敗した動画、監視、セットリストの確認
+- [`ROSTER_SYNC.md`](docs/ROSTER_SYNC.md) — データベースのタレントの更新
+- [`AWS_SCHEDULED_JOBS.md`](docs/AWS_SCHEDULED_JOBS.md) — 定期実行のジョブの今の状態と手順
 
-`main` は本番のブランチです。Vercel はこれをデプロイし、スケジュールされたワークフローは
-ここからしか動かず、AWS のジョブはこの最新のコミットを実行します。リリースは
-リリースブランチを通します。
+**設計と検討の記録**（今の動きと違うことがあります）
 
-1. `develop` から `release/vX.Y.Z` を作ります。
-2. そのブランチで `npm version X.Y.Z --no-git-tag-version` を実行し、
-   [`CHANGELOG.md`](CHANGELOG.md) にたまった **Unreleased** の項目を、新しい
-   バージョンの見出しの下に移します。`chore(release): vX.Y.Z` としてコミットします。
-3. `release/vX.Y.Z` → `main` の PR を作ります。
-4. **リリースにマイグレーションが含まれるときは**（`git diff --name-only main...release/vX.Y.Z
-   -- drizzle/` が空でないとき）、リリースブランチをチェックアウトし、CI が通った状態で、
-   マージの**前に** `npm run db:migrate:prod` で本番の Neon に適用します。マージすると
-   すぐにデプロイされるので、あとからスキーマを適用すると、新しいコードが古いスキーマに
-   当たる時間ができます。
-5. CI が通ったらマージします。Vercel がマージから本番をデプロイします。そのあと
-   スモークチェックをします。新しい画面をそれぞれ開き、新しいルートと廃止したルートは
-   `curl -I` で確かめます（ブラウザーはリダイレクトをたどるので、308 が 200 で返って
-   きても気づけません）。毎晩のジョブが埋める派生テーブルは、そのジョブが動くまで
-   空です。
-6. マージコミットに `vX.Y.Z` のタグを付け、changelog のその節をノートにした GitHub
-   Release を公開します。公開すると `.github/workflows/close-released-issues.yml` が動き、
-   リリースに入った PR が closing keyword（`Closes #n`）で挙げた issue を閉じます。
-   デフォルトブランチが `main` なので、`develop` に PR をマージしたときには GitHub は
-   閉じません。keyword は行頭に書いたものだけを読みます。そのあとも `gh issue list` で、
-   リリースしたのに開いたままの issue（keyword のない PR のもの）がないか確かめ、あれば
-   手で閉じます。
-7. 本番に問題がないことを確かめたら、リリースブランチを `develop` に戻す PR を作ります。
-   バージョンの更新と changelog を `develop` にも入れるためです。
-
-ふだんは、動きを変える `develop` への PR ごとに、`CHANGELOG.md` の **Unreleased** に
-1行足してください。
-
-## 既知の制限
-
-- **タイムラインの軸は順序だけを表し、時間の長さには比例しません。** 空いた期間は
-  省くので、数週間の空きも1目盛りになります。観測された活動を詰めて見せるためです。
-  時間に比例する軸は今後の作業です。
-- **ソロとコラボは色で分けています**（凡例付き）。模様やテクスチャでも分けると、
-  色覚の多様性への対応がよくなります。
-- **グラフのノードのラベル**は、ごちゃつかないように、ホバーか選択したときだけ
-  出します。そのため、目で見る人には常には見えません（すべてのデータは各ノードの
-  `aria-label` にあります）。
+- [`incremental-ingestion-design.md`](docs/incremental-ingestion-design.md) — 差分取り込みの設計
+- [`YOUTUBE_ANALYTICS_SPEC.md`](docs/YOUTUBE_ANALYTICS_SPEC.md) — 数字を集める仕組みの設計。タレントを順位で比べない決まりは今も使う
+- [`planning/`](docs/planning/)、[`spikes/`](docs/spikes/) — 過去の検討の記録
