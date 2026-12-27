@@ -239,6 +239,7 @@ export function CollabPicker({
               <li
                 key={talent.id}
                 data-talent-id={talent.id}
+                data-nav-person=""
                 className={cn(
                   'flex w-14 shrink-0 md:w-auto',
                   collapsed && index >= lgRows && 'md:hidden',
@@ -263,7 +264,7 @@ export function CollabPicker({
                   >
                     <TalentAvatar picture={talent.picture} color={talent.color} size="fill" />
                     {/* While this person's map loads (#490). */}
-                    <LinkPendingRing placement="corner" />
+                    <LinkPendingRing placement="avatar" />
                   </span>
                   <span
                     className="block max-w-full truncate text-[10px] leading-[1.3] group-hover:underline md:text-[11px]"
