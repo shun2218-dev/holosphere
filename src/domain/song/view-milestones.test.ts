@@ -19,12 +19,9 @@ const LADDER = [
 
 describe('the milestones', () => {
   it('are exactly the decided ones: 20万–40万 and 60万–90万 are not among them', () => {
-    const climbed: number[] = [];
-    for (let views = 0; views < 3 * OKU; ) {
-      views = nextViewMilestone(views)?.target ?? Number.POSITIVE_INFINITY;
-      climbed.push(views);
-    }
-    expect(climbed).toEqual(LADDER);
+    // From 0 and then from each milestone, the next one is the next in the list.
+    const starts = [0, ...LADDER.slice(0, -1)];
+    expect(starts.map((views) => nextViewMilestone(views)?.target)).toEqual(LADDER);
   });
 
   it.each(
@@ -124,17 +121,25 @@ describe('the milestones in words', () => {
     expect(formatCount(target, 'en')).toBe(english);
   });
 
-  it('the notes on the pages name every place the spacing changes', () => {
-    for (const [dict, locale] of [
-      [ja, 'ja'],
-      [en, 'en'],
-    ] as const) {
-      for (const note of [dict.talent.songsNote, dict.music.talent.footer.milestones]) {
-        expect(note).not.toContain('{list}');
-        for (const count of [10, 50, 100, 1000, 10_000, 5000]) {
-          expect(note).toContain(formatCount(count * MAN, locale));
-        }
-      }
+  it.each([
+    {
+      locale: 'ja',
+      dict: ja,
+      // The first three, then each limit with its step, in order.
+      rule: /10万・50万・100万回.*1,000万回まで100万回ごと.*1億回まで1,000万回ごと.*1億回からは5,000万回ごと/,
+    },
+    {
+      locale: 'en',
+      dict: en,
+      rule: /100K, 500K and 1M views.*every 1M up to 10M.*every 10M up to 100M.*every 50M after that/,
+    },
+  ])('the notes on the pages give each step with its limit, in order ($locale)', ({
+    dict,
+    rule,
+  }) => {
+    for (const note of [dict.talent.songsNote, dict.music.talent.footer.milestones]) {
+      expect(note).toMatch(rule);
+      expect(note).not.toContain('{list}');
     }
   });
 });

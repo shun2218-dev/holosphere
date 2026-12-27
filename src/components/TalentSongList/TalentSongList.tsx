@@ -27,7 +27,7 @@ export interface SongRowView {
   viewsHidden: string | null;
   /** 「+5.2万」 in the last 7 days (#432); null with no record 7 days ago (shown as 「—」). */
   gain: string | null;
-  /** Null for a hidden count, or past the last milestone. */
+  /** Null for a hidden count only. */
   milestone: {
     /** 「500万まで」 */
     label: string;
