@@ -291,8 +291,8 @@ npm run db:migrate:prod   # ENV_FILE=.env.production drizzle-kit migrate
   hours, and previews of every push used them up. CI's `verify` checks that each PR
   builds. If a preview is really needed, start one by hand (`npx vercel`); it counts too.
   If Vercel refuses the production deployment, the old site stays up: redeploy later.
-  Before merging, count the last 24 hours' deployments. The limit is 100: near it, wait.
-  Deployments started with the `vercel` command may be missing from this count.
+  Before merging, count the last 24 hours' deployments. The limit is 100 a day, but this
+  count is only a guide: v1.34.0 deployed with 114 here. Well over 100, expect a refusal.
 
   ```bash
   for page in 1 2 3; do
