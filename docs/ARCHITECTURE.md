@@ -62,9 +62,8 @@ Key configuration facts:
   because Next renders `[lang]/not-found.tsx` inside the same layout.
 - Cache tags live in `src/db/tags.ts`: `TALENTS_TAG`, `STREAMS_TAG`, `ANALYTICS_TAG`,
   `MUSIC_TAG` and `talentTag(id)`. The ingestion endpoints revalidate only `STREAMS_TAG`,
-  `POST /api/revalidate-analytics` only `ANALYTICS_TAG`, and the roster update in
-  `src/db/actions.ts` only `TALENTS_TAG`. Nothing revalidates `MUSIC_TAG` or
-  `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
+  and `POST /api/revalidate-analytics` only `ANALYTICS_TAG`. Nothing revalidates
+  `TALENTS_TAG`, `MUSIC_TAG` or `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
   "データベースのタレントを更新する" in the [README](../README.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
