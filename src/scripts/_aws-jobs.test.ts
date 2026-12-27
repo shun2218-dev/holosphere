@@ -578,6 +578,14 @@ exit "$status"
     expect(ingest().output).toContain(expected);
   });
 
+  // Site versions from before #583 don't send the count, as in the other tests here.
+  it('reports videos from channels outside the roster, but never fails for them', () => {
+    write('UCb.json', summary({ skippedOtherChannel: 15 }));
+    const { status, output } = ingest();
+    expect(output).toMatch(/Aggregate: .*"skippedOtherChannel":15/);
+    expect(status).toBe(0);
+  });
+
   it('accepts responses without the two optional counts', () => {
     write('UCb.json', summary({ skippedQuarantined: undefined, quotaExhausted: undefined }));
     expect(ingest().status).toBe(0);

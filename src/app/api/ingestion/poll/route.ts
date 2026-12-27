@@ -18,7 +18,8 @@ import {
   isQuotaExhausted,
 } from '@/ingestion/quarantine';
 import { type HardCapReason, hardCapReasonOf } from '@/ingestion/retry';
-import { fetchChannelRssVideoIds, fetchVideoDetails } from '@/ingestion/youtube';
+import { channelHostsOf, uploaderHostId } from '@/ingestion/uploader';
+import { fetchChannelRssVideoIds, fetchVideoDetails, type VideoDetails } from '@/ingestion/youtube';
 
 import { streamIngestSchema } from '../../ingest/schema';
 
@@ -138,7 +139,8 @@ export async function POST(request: Request): Promise<Response> {
     return failedBeforeVideosList(400, 'Body must be { channelId: string, videoIds?: string[] }');
   }
 
-  // The host is deterministic: the talent that owns this channel.
+  // The talent that owns this channel. A video in its feed can be someone else's (#583):
+  // see `uploaderHostId` below.
   const [talent] = await db
     .select({ id: talents.id })
     .from(talents)
@@ -150,9 +152,12 @@ export async function POST(request: Request): Promise<Response> {
   const hostId = talent.id;
 
   // Roster = the FK universe used to filter participant ids.
-  const rosterRows = await db.select({ id: talents.id, name: talents.name }).from(talents);
+  const rosterRows = await db
+    .select({ id: talents.id, name: talents.name, youtubeChannelId: talents.youtubeChannelId })
+    .from(talents);
   const roster = new Map(rosterRows.map((row) => [row.id, row.name]));
   const rosterIds = new Set(roster.keys());
+  const channelHosts = channelHostsOf(rosterRows);
   // Before any API call, so that failing on every poll costs nothing (#532).
   try {
     assertSharedOwnersKnown(hostId, rosterIds);
@@ -224,8 +229,15 @@ export async function POST(request: Request): Promise<Response> {
     ingested: 0,
     skippedNotFinished: 0,
     /**
+     * Finished videos that a channel outside the roster uploaded, such as a collab in
+     * this feed. They aren't saved, and it isn't a failure (#583). Every poll counts and
+     * looks them up again while they are in the feed. Site versions from before #583
+     * don't send it, so the ingest script must not need it.
+     */
+    skippedOtherChannel: 0,
+    /**
      * New videos whose details we couldn't get because `videos.list` failed
-     * or we stopped waiting for it (#323).
+     * or we stopped waiting for it (#323), or came without a channel id (#583).
      * Videos missing from a successful response aren't counted. Always present:
      * `scripts/jobs/incremental-ingest.sh` rejects a response without it.
      */
@@ -283,14 +295,14 @@ export async function POST(request: Request): Promise<Response> {
   };
 
   /** Add 1 to a video's failure count, and return whether that was saved. */
-  const markFailure = async (videoId: string, error: unknown): Promise<boolean> => {
+  const markFailure = async (video: VideoDetails, error: unknown): Promise<boolean> => {
     try {
-      await recordFailure(db, videoId, body.channelId, message(error));
+      await recordFailure(db, video.id, video.channelId, message(error));
       return true;
     } catch (markError) {
       summary.dbFailed += 1;
       console.error(
-        `[ingestion/poll] could not record the failure marker for ${videoId}`,
+        `[ingestion/poll] could not record the failure marker for ${video.id}`,
         markError,
       );
       return false;
@@ -299,21 +311,34 @@ export async function POST(request: Request): Promise<Response> {
 
   // Zero-duration items are live/upcoming/unparseable — not finished streams.
   // `videos.list` may return videos in another order, so sort them again.
-  const finished = videos
-    .filter((video) => video.durationMin > 0 && video.startedAt)
-    .sort((a, b) => unmarkedFirst(a.id, b.id));
+  const finished = videos.filter((video) => video.durationMin > 0 && video.startedAt);
   summary.skippedNotFinished = videos.length - finished.length;
 
-  for (const [index, video] of finished.entries()) {
+  // Credit each video to the channel that uploaded it, before Gemini sees it: the prompt
+  // names the host (#583).
+  const source = { channelId: body.channelId, hostId };
+  const owned = finished
+    .flatMap((video) => {
+      const videoHostId = uploaderHostId(video, source, channelHosts);
+      if (videoHostId !== null) return [{ video, videoHostId }];
+      summary.skippedOtherChannel += 1;
+      console.warn(
+        `[ingestion/poll] skipped ${video.id}: channel ${video.channelId} is not in the roster`,
+      );
+      return [];
+    })
+    .sort((a, b) => unmarkedFirst(a.video.id, b.video.id));
+
+  for (const [index, { video, videoHostId }] of owned.entries()) {
     if (failureAttempts.has(video.id) && !(await answersAreUsable())) {
       // Only videos with markers are left, and this one wasn't tried either.
-      summary.deferred += finished.length - index;
+      summary.deferred += owned.length - index;
       break;
     }
 
     let meta: Awaited<ReturnType<typeof extractStreamMetadata>>;
     try {
-      meta = await extractStreamMetadata(video, hostId, roster, geminiOptions);
+      meta = await extractStreamMetadata(video, videoHostId, roster, geminiOptions);
     } catch (error) {
       summary.geminiFailed += 1;
       noteQuota(error);
@@ -325,9 +350,9 @@ export async function POST(request: Request): Promise<Response> {
       // against good videos (#355).
       if (
         isExtractionContentFailure(error) &&
-        !((await markFailure(video.id, error)) && (await answersAreUsable()))
+        !((await markFailure(video, error)) && (await answersAreUsable()))
       ) {
-        summary.deferred += finished.length - index - 1;
+        summary.deferred += owned.length - index - 1;
         break;
       }
       continue;
@@ -336,7 +361,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = streamIngestSchema.safeParse(
       buildStreamCandidate(
         video,
-        hostId,
+        videoHostId,
         meta,
         rosterIds,
         (id) => {

@@ -9,6 +9,7 @@ import {
   fetchChannelStats,
   fetchVideoDetails,
   fetchVideoStats,
+  fetchVideoUploaders,
   isoDurationToMinutes,
   listPlaylistVideoIds,
   parseChannelFeed,
@@ -890,11 +891,44 @@ describe('isoDurationToMinutes', () => {
   });
 });
 
+describe('fetchVideoUploaders', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads who uploaded each video in one snippet-only call', async () => {
+    const items = [
+      { id: 'v0', snippet: { channelId: 'UCa', channelTitle: 'A' } },
+      { id: 'v1', snippet: {} },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect([...(await fetchVideoUploaders(['v0', 'v1', 'v2'], 'key'))]).toEqual([
+      ['v0', { channelId: 'UCa', channelTitle: 'A' }],
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/youtube/v3/videos');
+    expect(url.searchParams.get('part')).toBe('snippet');
+  });
+
+  it('throws on a failed call without the key in the message, and on more than 50 ids', async () => {
+    const response = { ok: false, status: 403, statusText: '', text: async () => 'quotaExceeded' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    const error = await fetchVideoUploaders(['v0'], 'secret-key').catch((e: Error) => e);
+    expect(String(error)).toContain('quotaExceeded');
+    expect(String(error)).not.toContain('secret-key');
+
+    await expect(fetchVideoUploaders(Array(51).fill('v'), 'key')).rejects.toThrow('batch limit');
+  });
+});
+
 describe('fetchVideoDetails', () => {
   const ids = (count: number) => Array.from({ length: count }, (_, i) => `v${i}`);
   const item = (id: string) => ({
     id,
-    snippet: { title: `Title ${id}`, publishedAt: '2026-06-10T11:00:00Z' },
+    snippet: { title: `Title ${id}`, channelId: 'UCa', publishedAt: '2026-06-10T11:00:00Z' },
     contentDetails: { duration: 'PT1H' },
   });
   const ok = (found: string[]) => ({ ok: true, json: async () => ({ items: found.map(item) }) });
@@ -929,7 +963,11 @@ describe('fetchVideoDetails', () => {
     const { videos, failedCount } = await fetchVideoDetails(['v0', 'v1'], 'key');
 
     expect(videos.map((video) => video.id)).toEqual(['v0', 'v1']);
-    expect(videos[0]).toMatchObject({ startedAt: '2026-06-10T11:00:00Z', durationMin: 60 });
+    expect(videos[0]).toMatchObject({
+      channelId: 'UCa',
+      startedAt: '2026-06-10T11:00:00Z',
+      durationMin: 60,
+    });
     expect(failedCount).toBe(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -944,6 +982,17 @@ describe('fetchVideoDetails', () => {
 
     expect(result.videos.map((video) => video.id)).toEqual(found);
     expect(result.failedCount).toBe(0);
+  });
+
+  it('counts a video without a channel id as failed, and never returns it (#583)', async () => {
+    const { snippet, ...rest } = item('v1');
+    const nameless = { ...rest, snippet: { ...snippet, channelId: undefined } };
+    stubFetch({ ok: true, json: async () => ({ items: [item('v0'), nameless] }) });
+
+    const { videos, failedCount } = await fetchVideoDetails(['v0', 'v1'], 'key');
+
+    expect(videos.map((video) => video.id)).toEqual(['v0']);
+    expect(failedCount).toBe(1);
   });
 
   it('counts every requested video when the only call fails, without retrying a 403', async () => {
@@ -1647,7 +1696,13 @@ describe('YouTube 403/429 handling (#326)', () => {
         .mockResolvedValueOnce({
           ok: true,
           json: async () => ({
-            items: [{ id: 'v0', snippet: { title: 'T' }, contentDetails: { duration: 'PT1M' } }],
+            items: [
+              {
+                id: 'v0',
+                snippet: { title: 'T', channelId: 'UCa' },
+                contentDetails: { duration: 'PT1M' },
+              },
+            ],
           }),
         });
       vi.stubGlobal('fetch', fetchMock);
