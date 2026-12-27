@@ -40,9 +40,9 @@ const meta = {
     locale: 'ja',
     labels: labels(ja),
     videos: [
-      // 1.93億: 93% of the way from 1億 to 2億, so its line takes the accent.
       video('lGQDHKzLznE', 'ビビデバ / 星街すいせい(official)', 193_400_000),
-      video('8ZP5eqm4JqM', 'フォニイ / 星街すいせい(Cover)', 67_308_000),
+      // 93% of the way from 6,000万 to 7,000万, so its line takes the accent.
+      video('8ZP5eqm4JqM', 'フォニイ / 星街すいせい(Cover)', 69_308_000),
       video('XZvQ8YB01UM', 'Stellar Stellar / 星街すいせい(official)', 57_184_000),
     ],
     gains: weekly({ lGQDHKzLznE: 410_000, '8ZP5eqm4JqM': 52_000, XZvQ8YB01UM: 38_000 }),
@@ -73,6 +73,9 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('top-songs-milestone-lGQDHKzLznE')).toHaveTextContent(
       '2億まで あと660万',
     );
+    await expect(canvas.getByTestId('top-songs-milestone-8ZP5eqm4JqM')).toHaveTextContent(
+      '7,000万まで あと69.2万',
+    );
   },
 };
 
@@ -99,7 +102,7 @@ export const Originals: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('recent-originals-gain-M1GYqy0tHV0')).toHaveTextContent('+0');
     await expect(canvas.getByTestId('recent-originals-milestone-2Z6f4XNNOls')).toHaveTextContent(
-      '500万まで あと356万',
+      '200万まで あと56.3万',
     );
   },
 };
@@ -118,8 +121,8 @@ export const NoGainsYet: Story = {
 };
 
 /**
- * A hidden view count (「—」, never 0, and no milestone), a song past 2億 (no
- * milestone), a very long title, and 0 views gained.
+ * A hidden view count (「—」, never 0, and no milestone), a song past 2億 (there is
+ * always a next one), a very long title, and 0 views gained.
  */
 export const EdgeCases: Story = {
   args: {
@@ -135,7 +138,9 @@ export const EdgeCases: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('top-songs-views-missing')).toHaveTextContent('—');
     await expect(canvas.queryByTestId('top-songs-milestone-missing')).toBeNull();
-    await expect(canvas.queryByTestId('top-songs-milestone-past')).toBeNull();
+    await expect(canvas.getByTestId('top-songs-milestone-past')).toHaveTextContent(
+      '2.5億まで あと4,500万',
+    );
     await expect(canvas.getByTestId('top-songs-milestone-8ZP5eqm4JqM')).toHaveTextContent(
       '10万まで あと1',
     );
@@ -148,6 +153,9 @@ export const English: Story = {
     await expect(within(canvasElement).getByTestId('top-songs-gain-lGQDHKzLznE')).toHaveTextContent(
       '+410K last 7 days',
     );
+    await expect(
+      within(canvasElement).getByTestId('top-songs-milestone-lGQDHKzLznE'),
+    ).toHaveTextContent('to 200M 6.6M to go');
   },
 };
 

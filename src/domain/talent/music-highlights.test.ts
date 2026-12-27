@@ -159,10 +159,10 @@ describe('buildMusicHighlights', () => {
         video('t1', 1, { viewCount: 190_000_000 }),
         video('t2', 2, { viewCount: 67_000_000 }),
         video('t3', 3, { viewCount: 57_000_000 }),
-        video('kirei', 4, { viewCount: 9_875_000 }), // 97.5% of the way to 1,000万
-        video('chatter', 5, { viewCount: 4_886_000 }), // 97.2% to 500万
-        video('tsuki', 6, { viewCount: 4_884_000 }), // 97.1% to 500万
-        video('far', 7, { viewCount: 1_437_000 }), // 10% to 500万
+        video('kirei', 4, { viewCount: 9_985_000 }), // 98.5% of the way to 1,000万
+        video('chatter', 5, { viewCount: 4_972_000 }), // 97.2% to 500万
+        video('tsuki', 6, { viewCount: 4_971_000 }), // 97.1% to 500万
+        video('far', 7, { viewCount: 1_437_000 }), // 44% to 200万
         video('fourth', 8, { viewCount: 460_000 }), // 90% to 50万
         video('hidden', 9, { viewCount: null }),
         video('short', 10, { durationMin: 1, viewCount: 99_000 }),

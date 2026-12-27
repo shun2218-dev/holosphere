@@ -305,9 +305,8 @@
         "catalog": "See songs from all of hololive",
         "updated": "Views updated {date}.",
         "gain": "“Last 7 days” is the gain since the last reading on the day 7 days ago. A song with no reading then shows “—”.",
-        "milestones": "The next milestone is the next of {list} views. The line shows how far a song has come from the one before.",
-        "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise.",
-        "milestoneJoin": ", "
+        "milestones": "Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The line shows how far a song has come from the previous milestone to the next.",
+        "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise."
       },
       "empty": {
         "heading": "No covers or original songs yet",
@@ -491,7 +490,7 @@
     },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
-    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. The milestones are {list} views. The days are an estimate from how fast a song is growing now.",
+    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The days are an estimate from how fast a song is growing now.",
     "songGrowth": {
       "gain": "+{count}",
       "window": "last 7 days",
@@ -952,7 +951,7 @@
     },
     "milestones": {
       "heading": "Close to a milestone",
-      "lead": "Videos on course to reach their next round number soon, at their current pace",
+      "lead": "Videos on course to reach a milestone of 1M views or more soon, at their current pace",
       "target": "{target}",
       "until": " views {eta}",
       "etaSingle": "in about {value} {unit}",
@@ -963,11 +962,11 @@
       "unitWeeks": "weeks",
       "unitMonth": "month",
       "unitMonths": "months",
-      "listAria": "Videos close to their next milestone, soonest first",
+      "listAria": "Videos close to a milestone of 1M views or more, soonest first",
       "showAll": "Show all {count}",
       "scrollHint": "Scroll sideways.",
       "note": "An estimate from the current pace, so the date can't be promised.",
-      "empty": "No video is on course for a milestone right now.",
+      "empty": "No video is on course for a milestone of 1M views or more right now.",
       "etaWithin": "within {high} {unit}"
     },
     "pulse": {
