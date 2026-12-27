@@ -35,6 +35,10 @@ test.describe('Response headers', () => {
     ['/manifest.webmanifest', 200],
     ['/robots.txt', 200],
     ['/sitemap.xml', 200],
+    // Names that only start like Storybook's folder.
+    ['/storybookx', 307],
+    ['/storybook.html', 307],
+    ['/ja/storybook', 404],
   ] as const) {
     test(`${path} (${status}) has them`, async ({ request }) => {
       const res = await request.get(path, { maxRedirects: 0 });
@@ -77,7 +81,7 @@ test.describe('Response headers', () => {
   });
 
   // Storybook frames its own stories. The gate answers first here, with the same headers.
-  for (const path of ['/storybook', '/storybook/index.html']) {
+  for (const path of ['/storybook', '/storybook/index.html', '/storybook/assets/a.js']) {
     test(`${path} may be framed by the site itself`, async ({ request }) => {
       const res = await request.get(path, { maxRedirects: 0 });
       expect(res.status()).toBe(401);

@@ -62,8 +62,9 @@ Key configuration facts:
   because Next renders `[lang]/not-found.tsx` inside the same layout.
 - `next.config.ts` also sets the response headers, from `src/security/response-headers.ts`
   (#562): no sniffing, no framing, a short referrer for other sites, unused browser features
-  off, and a small CSP without script rules. `/storybook` may be framed by the site itself,
-  because Storybook shows stories in a frame. Vercel adds HSTS.
+  off, and a CSP for framing, the base address, plugins and forms. `/storybook` may be framed
+  by the site itself, because Storybook shows stories in a frame. The two rules never match
+  the same address. Vercel adds HSTS.
 - Cache tags live in `src/db/tags.ts`: `TALENTS_TAG`, `STREAMS_TAG`, `ANALYTICS_TAG`,
   `MUSIC_TAG` and `talentTag(id)`. The ingestion endpoints revalidate only `STREAMS_TAG`,
   `POST /api/revalidate-analytics` only `ANALYTICS_TAG`, and the roster update in
