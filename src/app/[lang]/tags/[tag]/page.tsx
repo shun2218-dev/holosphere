@@ -156,12 +156,16 @@ async function TagContent({ params }: PageProps) {
       {newest ? (
         <div className="pt-9 pb-12 md:pt-12 md:pb-16">
           <TagVideos
-            videos={view.recent.map((stream) => ({
-              ...videoRef(stream.id, stream.title),
-              talent: refFor(stream.hostId),
-              startedAt: stream.startedAt,
-              durationMin: stream.durationMin,
-            }))}
+            videos={view.recent.map((stream) => {
+              const [talent, coOwner] = stream.ownerIds.map(refFor);
+              return {
+                ...videoRef(stream.id, stream.title),
+                talent,
+                ...(coOwner ? { coOwner } : {}),
+                startedAt: stream.startedAt,
+                durationMin: stream.durationMin,
+              };
+            })}
             locale={locale}
             labels={t.videos}
           />

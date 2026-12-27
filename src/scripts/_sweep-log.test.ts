@@ -123,3 +123,28 @@ describe('buildSweepDays', () => {
     expect(days.loggedFrom).toBeNull();
   });
 });
+
+describe('the channel two talents share (#532)', () => {
+  const [fuwawa, mococo] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+
+  it('is measured as one, whoever hosts the videos', () => {
+    const videos = [
+      { id: 'joint', hostId: fuwawa },
+      { id: 'solo', hostId: mococo },
+    ];
+    expect(unmeasuredHostsOf(videos, new Set(['joint', 'solo']), new Set(['joint']))).toEqual([]);
+    expect(unmeasuredHostsOf(videos, new Set(['joint']), new Set(['joint']))).toEqual([fuwawa]);
+  });
+
+  it('gives both the same days, also from a log written before', () => {
+    const run = (day: string, unmeasuredHosts: string[]) => ({
+      startedAt: `2026-12-${day}T01:00:00.000Z`,
+      finishedAt: `2026-12-${day}T02:00:00.000Z`,
+      complete: true,
+      unmeasuredHosts,
+    });
+    const days = buildSweepDays([run('10', []), run('11', [fuwawa])], []);
+    expect(days.daysFor(fuwawa)).toEqual(['2026-12-10']);
+    expect(days.daysFor(mococo)).toEqual(['2026-12-10']);
+  });
+});

@@ -15,8 +15,8 @@ export interface SongSummaryFormat {
   date: (iso: string) => string;
   /** A view count, as its card writes it (`formatCount`). */
   views: (value: number) => string;
-  /** A talent's name in the page's language. */
-  name: (talentId: string) => string;
+  /** Whose video it is, in the page's language: two names for a shared channel (#532). */
+  name: (video: MusicVideo) => string;
 }
 
 /**
@@ -44,7 +44,7 @@ export function buildSongSummary(
   if (videos.length === 1) {
     return summaryOf(labels.single, {
       song: title,
-      name: format.name(first.hostId),
+      name: format.name(first),
       date: format.date(first.startedAt),
       kind: labels.kindsOne[songDisplayKindOf(first)],
     });
@@ -78,7 +78,7 @@ export function buildSongSummary(
     (video) => video.viewCount !== null && video.viewCount !== undefined,
   );
   const topViews = allKnown ? (top?.viewCount ?? null) : null;
-  const firstValues = { name: format.name(first.hostId), date: format.date(first.startedAt) };
+  const firstValues = { name: format.name(first), date: format.date(first.startedAt) };
   const tail =
     topViews === null
       ? summaryOf(labels.first, firstValues)
@@ -87,7 +87,7 @@ export function buildSongSummary(
         : // One sentence, so the summary is never more than two.
           summaryOf(labels.firstAndTop, {
             ...firstValues,
-            top: format.name(top.hostId),
+            top: format.name(top),
             views: format.views(topViews),
           });
   return joinSummaries(locale, head, tail);

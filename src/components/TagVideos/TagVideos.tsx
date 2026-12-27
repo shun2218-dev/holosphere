@@ -13,6 +13,8 @@ export type TagVideosLabels = Dictionary['tag']['videos'];
 export interface TagVideoItem extends VideoRef {
   /** Without an `href`, the name is plain text. */
   talent: TalentRef;
+  /** The other owner, for a video of both on a channel two talents share (#532). */
+  coOwner?: TalentRef;
   startedAt: string;
   /** 0 when unknown. */
   durationMin: number;
@@ -187,6 +189,19 @@ function VideoLink({
   );
 }
 
+function TalentName({ talent }: { talent: TalentRef }) {
+  return talent.href ? (
+    <Link
+      href={talent.href}
+      className="focus-box inline-flex max-w-full transition-colors [overflow-wrap:anywhere] hover:text-accent motion-reduce:transition-none"
+    >
+      {talent.name}
+    </Link>
+  ) : (
+    <span className="flex min-h-11 items-center [overflow-wrap:anywhere]">{talent.name}</span>
+  );
+}
+
 function Details({
   video,
   locale,
@@ -198,18 +213,15 @@ function Details({
   labels: TagVideosLabels;
   className?: string;
 }) {
-  const { talent } = video;
   return (
     <div className={cn('text-[13px] leading-normal', className)}>
-      {talent.href ? (
-        <Link
-          href={talent.href}
-          className="focus-box inline-flex max-w-full transition-colors [overflow-wrap:anywhere] hover:text-accent motion-reduce:transition-none"
-        >
-          {talent.name}
-        </Link>
+      {video.coOwner ? (
+        <div className="flex flex-wrap gap-x-4">
+          <TalentName talent={video.talent} />
+          <TalentName talent={video.coOwner} />
+        </div>
       ) : (
-        <span className="flex min-h-11 items-center [overflow-wrap:anywhere]">{talent.name}</span>
+        <TalentName talent={video.talent} />
       )}
       <p className="text-muted tabular-nums">
         {formatMusicDate(video.startedAt, locale)}

@@ -18,6 +18,8 @@ export interface AirtimeLeaderboardProps {
   entries: readonly AirtimeEntry[];
   /** The romanized name of each talent, by id, to order by (see `airtimeByBranch`). */
   sortNames?: ReadonlyMap<string, string>;
+  /** Above the list: two talents share a channel, so their hours overlap (#532). */
+  channelNote?: string | null;
   labels: AirtimeLeaderboardLabels;
   locale: Locale;
   className?: string;
@@ -32,6 +34,7 @@ export interface AirtimeLeaderboardProps {
 export function AirtimeLeaderboard({
   entries,
   sortNames,
+  channelNote = null,
   labels,
   locale,
   className,
@@ -70,6 +73,11 @@ export function AirtimeLeaderboard({
         </p>
       ) : (
         <div className="mt-6 flex flex-col gap-8">
+          {channelNote ? (
+            <p className="text-muted text-xs md:text-[13px]" data-testid="airtime-channel-note">
+              {channelNote}
+            </p>
+          ) : null}
           {groups.map((group) => (
             <section key={group.branch} aria-labelledby={`airtime-${group.branch}`}>
               <h3 id={`airtime-${group.branch}`} className="font-light text-2xl tracking-[-0.02em]">

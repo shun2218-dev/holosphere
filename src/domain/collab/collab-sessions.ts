@@ -55,6 +55,7 @@
  * counts"). Pure and deterministic.
  */
 
+import { channelHostOf } from '@/data/shared-channel';
 import { BRACKET_STOPWORDS, normalizeTagKey, SYNONYM_GROUPS } from '@/ingestion/tags';
 import { GAME_HASHTAG_SPELLINGS, MAJOR_GAME_TAGS } from '../tag/game-tags';
 import { STREAM_CATEGORIES } from '../tag/tags';
@@ -242,7 +243,7 @@ function withinWindow<T extends SessionVideo>(
 function linked<T extends SessionVideo>(earlier: Prepared<T>, later: Prepared<T>): boolean {
   const a = earlier.video;
   const b = later.video;
-  if (a.hostId === b.hostId) return false;
+  if (channelHostOf(a.hostId) === channelHostOf(b.hostId)) return false;
   if (!longEnough(a) || !longEnough(b)) return false;
   const gap = (later.start - earlier.start) / MINUTE;
   if (!unknownLength(a) && gap >= a.durationMin) return false; // the earlier one was over
@@ -312,7 +313,7 @@ export function groupSessions<T extends SessionVideo>(videos: readonly T[]): T[]
       const candidate = sessionOf[i];
       if (joined !== -1 && candidate >= joined) continue; // an older one already takes it
       const session = sessions[candidate];
-      if (session.hosts.has(dated[j].video.hostId)) continue; // one video per channel
+      if (session.hosts.has(channelHostOf(dated[j].video.hostId))) continue; // one video per channel
       if (!linked(dated[i], dated[j])) continue;
       if (withinWindow(dated[session.first], session.tags, dated[j])) joined = candidate;
     }
@@ -321,13 +322,13 @@ export function groupSessions<T extends SessionVideo>(videos: readonly T[]): T[]
       sessions.push({
         first: j,
         members: [j],
-        hosts: new Set([dated[j].video.hostId]),
+        hosts: new Set([channelHostOf(dated[j].video.hostId)]),
         tags: new Set(dated[j].tags),
       });
     } else {
       sessionOf.push(joined);
       sessions[joined].members.push(j);
-      sessions[joined].hosts.add(dated[j].video.hostId);
+      sessions[joined].hosts.add(channelHostOf(dated[j].video.hostId));
       for (const tag of dated[j].tags) sessions[joined].tags.add(tag);
     }
   }
