@@ -190,11 +190,16 @@ export const FocusedAndPendingPhone: Story = {
     const ring = pressed.querySelector('[data-link-pending-ring]') as HTMLElement;
     await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
     const box = boxOf(pressed);
-    // 13px: where the ring ends, after the label.
-    await expect(box.right).toBeGreaterThanOrEqual(pressed.getBoundingClientRect().right + 13);
-    // With its own 2px line, up to the next label at most.
+    // The ring that turns is inside the frame (not measured itself: it's turning).
+    const { left: ringLeft, width: ringWidth } = getComputedStyle(ring);
+    const ringEnd =
+      pressed.getBoundingClientRect().left +
+      Number.parseFloat(ringLeft) +
+      Number.parseFloat(ringWidth);
+    await expect(box.right).toBeGreaterThanOrEqual(ringEnd);
+    // With its own 2px line, the frame still ends clear of the next label.
     await expect(box.right + 2).toBeLessThanOrEqual(
-      canvas.getByTestId('talent-branch-ID').getBoundingClientRect().left + 0.5,
+      canvas.getByTestId('talent-branch-ID').getBoundingClientRect().left - 1.5,
     );
   },
 };

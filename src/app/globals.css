@@ -84,9 +84,15 @@
     outline: 2px solid var(--color-focus);
   }
 
-  /* Once the ring after the label shows, the focus ring opens to take it in. */
+  /* Once the ring after the label shows, the focus ring opens to take it in. Where the
+     links are closest (16px), it ends 2px before the next label: 1px, the 10px ring, 1px,
+     the 2px line. */
+  &:focus-visible {
+    --link-pad-end: 2px;
+  }
+
   &:focus-visible:has([data-link-pending-ring][data-pending])::before {
-    width: calc(max(50% + 3px, 22px) + 50% + 14px);
+    width: calc(max(50% + 3px, 22px) + 50% + 12px);
     transition: width 0s 100ms;
   }
 }
