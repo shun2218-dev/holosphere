@@ -33,6 +33,16 @@ export function SummaryText({ summary }: SummaryTextProps) {
   summary.forEach((part, index) => {
     const text = carried ? part.text.slice(carried.length) : part.text;
     carried = '';
+    if (part.lineBreak) {
+      nodes.push(
+        // biome-ignore lint/suspicious/noArrayIndexKey: a sentence's parts never move.
+        <Fragment key={index}>
+          {text}
+          <br />
+        </Fragment>,
+      );
+      return;
+    }
     if (!part.nowrap && !part.href) {
       // biome-ignore lint/suspicious/noArrayIndexKey: a sentence's parts never move.
       if (text) nodes.push(<Fragment key={index}>{text}</Fragment>);

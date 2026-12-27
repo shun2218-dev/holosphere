@@ -84,6 +84,22 @@ const NEWCOMER_DIRECTION: TalentDirection = {
   highest: null,
 };
 
+/** The second sentence starts at the left edge of a line of its own (#540). */
+const expectTwoLines = async (canvasElement: HTMLElement) => {
+  const intro = within(canvasElement).getByTestId('talent-intro');
+  const breaks = intro.querySelectorAll('br');
+  await expect(breaks).toHaveLength(1);
+  const before = document.createRange();
+  before.setStart(intro, 0);
+  before.setEndBefore(breaks[0]);
+  const after = document.createRange();
+  after.setStartAfter(breaks[0]);
+  after.setEnd(intro, intro.childNodes.length);
+  const [first] = [...after.getClientRects()].filter(({ width }) => width > 0);
+  await expect(Math.round(first.left)).toBe(Math.round(intro.getBoundingClientRect().left));
+  await expect(first.top).toBeGreaterThanOrEqual(before.getBoundingClientRect().bottom - 1);
+};
+
 const meta = {
   title: 'Talent/TalentHero',
   component: TalentHero,
@@ -121,6 +137,7 @@ type Story = StoryObj<typeof meta>;
 /** Two vertical pictures fill the picture area, with nothing cut off. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     const title = canvas.getByRole('heading', { level: 1 });
     await expect(title).toHaveTextContent('さくらみこ');
@@ -230,6 +247,7 @@ export const Graduate: Story = {
     songs: { label: '歌った曲を見る', href: '/ja/talents/minato-aqua/music' },
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const intro = within(canvasElement).getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
       '湊あくあは、2018年8月8日にhololive JP の2期生としてデビューし、現在は配信をしていません。2024年の動画はゲーム（51.2%）と歌と踊り（25.4%）が多く、よく一緒に配信していたのは紫咲シオン（212回）です。',
@@ -249,6 +267,7 @@ export const GraduateInEnglish: Story = {
     songs: { label: 'See their songs', href: '/en/talents/minato-aqua/music' },
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
       'Minato Aqua debuted on August 8, 2018 with hololive JP’s Gen 2 and is no longer streaming. Many of their videos in 2024 were games (51.2%) or song and dance (25.4%), and they streamed most often with Murasaki Shion (212 collabs).',
     );
@@ -260,6 +279,7 @@ export const GraduateOnAPhone: Story = {
   ...Graduate,
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
   },
@@ -333,6 +353,8 @@ export const NewTalent: Story = {
     art: [],
   },
   play: async ({ canvasElement }) => {
+    // One sentence: no break after it (#540).
+    await expect(canvasElement.querySelector('[data-testid="talent-intro"] br')).toBeNull();
     const canvas = within(canvasElement);
     // No videos yet: only who she is.
     await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
@@ -385,6 +407,7 @@ export const NewTalentSingingInKaraoke: Story = {
     ),
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('talent-unit-link')).toHaveAttribute(
       'href',
@@ -476,6 +499,7 @@ export const EnglishLongIntro: Story = {
     art: [],
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     const intro = canvas.getByTestId('talent-intro');
     await expect(intro).toHaveTextContent(
@@ -491,6 +515,7 @@ export const EnglishLongIntroOnAPhone: Story = {
   ...EnglishLongIntro,
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     const canvas = within(canvasElement);
     const hero = canvas.getByTestId('talent-hero');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
@@ -509,6 +534,7 @@ export const NoPartner: Story = {
     intro: introOf('ja', 'miko', { direction: NEWCOMER_DIRECTION }),
   },
   play: async ({ canvasElement }) => {
+    await expectTwoLines(canvasElement);
     await expect(within(canvasElement).getByTestId('talent-intro')).toHaveTextContent(
       /2018年8月1日にデビューしました。2026年の動画はゲームがいちばん多いです（50\.0%）。$/,
     );

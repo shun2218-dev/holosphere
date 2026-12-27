@@ -18,6 +18,8 @@ export interface SummaryPart {
   /** A link the sentence carries, such as the talent's branch. */
   href?: string;
   testId?: string;
+  /** The next part starts a new line. `text` is the space before the break, or empty. */
+  lineBreak?: boolean;
 }
 
 export type Summary = readonly SummaryPart[];
