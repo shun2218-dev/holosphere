@@ -89,7 +89,7 @@ it.each([
 });
 
 it('lets a song in the catalog through', async () => {
-  await expect(pageFor(encodeURIComponent('フォニイ'))).resolves.toBeTruthy();
+  await expect(pageFor(encodeURIComponent('フォニイ'))).resolves.not.toEqual(<NotFound />);
 });
 
 it('prerenders only a placeholder that is never a song', async () => {

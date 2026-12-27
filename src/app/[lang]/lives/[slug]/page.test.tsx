@@ -70,7 +70,8 @@ it('is not found before anything streams, for a slug it does not have', async ()
       searchParams: Promise.resolve({}),
     }),
   ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
-  for (const { slug } of generateStaticParams()) await expect(pageFor(slug)).resolves.toBeTruthy();
+  for (const { slug } of generateStaticParams())
+    await expect(pageFor(slug)).resolves.not.toEqual(<NotFound />);
 });
 
 it.each(['ja', 'en'])('renders every live in %s', async (lang) => {

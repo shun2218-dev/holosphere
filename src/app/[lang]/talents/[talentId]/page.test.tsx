@@ -32,6 +32,8 @@ const data = vi.hoisted(() => ({
   points: [] as GrowthPoint[],
   /** The rollup's latest reading. */
   latestCapturedAt: '2026-12-02T03:00:00Z',
+  /** An id the cached roster doesn't have yet, though the talent's own data does. */
+  notYetOnRoster: null as string | null,
   /** 配信の傾向; null leaves the section out. */
   direction: null as TalentDirection | null,
 }));
@@ -40,7 +42,7 @@ const data = vi.hoisted(() => ({
 vi.mock('@/db/queries', async () => {
   const mappers = await import('@/db/mappers');
   return {
-    getTalents: async () => TALENTS,
+    getTalents: async () => TALENTS.filter(({ id }) => id !== data.notYetOnRoster),
     getTalentPageData: async (talentId: string) => {
       const talent = TALENTS.find(({ id }) => id === talentId);
       return talent
@@ -89,6 +91,7 @@ afterEach(() => {
   data.points = [];
   data.latestCapturedAt = '2026-12-02T03:00:00Z';
   data.direction = null;
+  data.notYetOnRoster = null;
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -459,8 +462,21 @@ it.each([
   ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
 });
 
+// The roster and a talent's own data are cached apart. Right after someone is added, only
+// one may know them: a not-found page with a 200 status would be the result.
+it('is a 404 in the metadata too while the cached roster lacks a talent just added', async () => {
+  data.notYetOnRoster = 'pekora';
+  expect(await pageFor('pekora')).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', talentId: 'pekora' }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+});
+
 it('checks a known id without waiting for the rest of the page', async () => {
-  await expect(pageFor('pekora')).resolves.toBeTruthy();
+  await expect(pageFor('pekora')).resolves.not.toEqual(<NotFound />);
 });
 
 /** A stream of her own, so she gets the normal page. */

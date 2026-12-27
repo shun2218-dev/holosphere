@@ -137,14 +137,21 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
+/** Whether the page exists. The metadata and the page must give the same answer. */
+async function isOnRoster(talentId: string): Promise<boolean> {
+  return (await getTalents()).some((entry) => entry.id === talentId);
+}
+
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { lang, talentId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
+  // From here, not the page: see `missing/page.tsx`. The same check as the page's: the
+  // two reads are cached apart, and only one of them may know a talent just added.
+  if (!(await isOnRoster(talentId))) notFound();
   // Reuse the same scoped, per-talent cache entry the page render uses, so
   // metadata adds no extra whole-table read (and resolves the localized name).
   const data = await getTalentPageData(talentId, locale);
-  // From here, not the page: see `missing/page.tsx`.
   if (!data) notFound();
   const { talent } = data.profile;
 
@@ -274,8 +281,7 @@ async function ViewsContent({
  */
 export default async function TalentAnalyticsPage({ params }: PageParams) {
   const { talentId } = await params;
-  const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentId)) return <NotFound />;
+  if (!(await isOnRoster(talentId))) return <NotFound />;
   return (
     <Suspense
       fallback={

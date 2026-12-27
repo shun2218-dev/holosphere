@@ -202,7 +202,7 @@ it('checks a known pair without reading its streams', async () => {
       params: Promise.resolve({ lang: 'en', talentId: 'hoshimachi-suisei', partnerId: 'miko' }),
       searchParams: Promise.resolve({}),
     }),
-  ).resolves.toBeTruthy();
+  ).resolves.not.toEqual(<NotFound />);
   expect(navigation.notFound).not.toHaveBeenCalled();
   expect(reads).toEqual([]);
 });

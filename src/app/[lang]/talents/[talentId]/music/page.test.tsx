@@ -53,11 +53,11 @@ it.each([
 });
 
 it('checks a known id on the roster alone, and leaves the catalog to the stream', async () => {
-  await expect(pageFor('pekora')).resolves.toBeTruthy();
+  await expect(pageFor('pekora')).resolves.not.toEqual(<NotFound />);
   expect(reads.catalog).toBe(0);
 });
 
-it('answers 404 from the metadata, without reading songs for an id that cannot be decoded', async () => {
+it('answers 404 from the metadata, without reading songs', async () => {
   const metadataFor = (talentId: string) =>
     generateMetadata({
       params: Promise.resolve({ lang: 'en', talentId }),
@@ -65,8 +65,8 @@ it('answers 404 from the metadata, without reading songs for an id that cannot b
     });
   const notFound = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' };
   await expect(metadataFor('%E0%A4%A')).rejects.toMatchObject(notFound);
-  expect(reads.catalog).toBe(0);
   await expect(metadataFor('no-such-talent')).rejects.toMatchObject(notFound);
+  expect(reads.catalog).toBe(0);
 });
 
 /** One of Pekora's songs, posted at noon in Japan on `day`. */
