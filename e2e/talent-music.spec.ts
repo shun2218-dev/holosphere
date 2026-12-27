@@ -88,16 +88,18 @@ test.describe('Talent music sub-view', () => {
       else await route.continue();
     });
     await page.goto('/ja/talents/hoshimachi-suisei/music?tab=shorts');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const list = page.getByTestId('talent-songs');
+    await expect(list.or(page.getByTestId('talent-music-empty'))).toBeVisible();
     const more = page.getByTestId('talent-songs-more');
     const rows = page.locator('[data-song-row]');
-    test.skip((await more.count()) === 0, 'no songs in this database');
-    // 24 rows a press on a PC: the fourth has nothing left here to show.
+    // A PC shows 24 rows, and the label has the number left: 「もっと見る（あと106本）」.
+    const left = (await more.isVisible()) ? (await more.innerText()).replace(/\D/g, '') : '0';
+    test.skip(24 + Number(left) <= 96, 'fewer than 97 songs in this database');
     for (const shown of [48, 72, 96]) {
       await more.click();
-      const count = await rows.count();
-      test.skip(count < shown, 'fewer than 97 songs in this database');
+      await expect(rows).toHaveCount(shown);
     }
+    // Nothing is left here to show, so this press fetches.
     await more.click();
 
     const band = page.getByTestId('error-band');

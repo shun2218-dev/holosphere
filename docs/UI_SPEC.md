@@ -336,7 +336,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   band's height, so the button doesn't move from under the finger. On success, focus goes
   to the first new row.
 - While trying again, the band stays, dimmed, and a ring (`link-pending-ring`) turns after
-  the button's label. The band goes as soon as more rows show.
+  the button's label. The band goes as soon as more rows show. Dimmed, the line and the
+  icon may be below 3:1: they repeat what the text says, and the text stays at 4.5:1 or more.
 - When a whole page fails (`PageError`, in `error.tsx` and `global-error.tsx`), the same
   icon and red go over the heading, with no band.
 
