@@ -95,8 +95,9 @@ export function LiveRow({ live, year, place, badge, heading: Heading, children }
             <LiveTitleLink href={live.href} title={live.title} />
             {badge ? (
               <>
-                {/* The gap is here, so a badge on a line of its own starts at the edge. */}
-                <span className="mr-1"> </span>
+                {/* The gap is all in the space, which goes away at a line's end: a badge on a
+                    line of its own starts at the edge, and no margin sticks out of the row. */}
+                <span className="[word-spacing:4px]"> </span>
                 <Badge tone="plain" className="whitespace-nowrap align-[2px]">
                   {badge}
                 </Badge>
