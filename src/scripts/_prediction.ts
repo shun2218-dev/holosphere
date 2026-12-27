@@ -84,6 +84,12 @@ export const MIN_RELATIVE_MARGIN = 0.15;
  */
 export const MAX_HORIZON_DAYS = 180;
 
+/**
+ * The smallest milestone the board lists (#542). 10万 and 50万 are reached so often that they
+ * filled it. Only for this board: the talent pages still show every milestone.
+ */
+export const MIN_TARGET_MILESTONE = 1_000_000;
+
 /** How many countdowns the curated board keeps (soonest-crossing first). */
 export const TOP_N = 12;
 
@@ -267,8 +273,8 @@ interface Candidate extends PredictionEntry {
  *
  * A video yields a countdown only when ALL honesty gates pass: ≥ `minSamples` usable readings, a
  * time axis with spread, a fitted slope above {@link MIN_VIEWS_PER_DAY}, a confidence band that
- * stays strictly above zero (the data can *confirm* upward growth), and a pessimistic ETA edge
- * within {@link MAX_HORIZON_DAYS}. Anything that fails — a plateau, a decline, a too-noisy or
+ * stays strictly above zero (the data can *confirm* upward growth), a pessimistic ETA edge
+ * within {@link MAX_HORIZON_DAYS}, and a milestone of at least {@link MIN_TARGET_MILESTONE}. Anything that fails — a plateau, a decline, a too-noisy or
  * too-sparse history — is silently skipped, never shown as a false-precise or
  * implausibly-distant guess.
  *
@@ -303,6 +309,8 @@ export function buildPredictions(
     const milestone = nextViewMilestone(usable.currentViews);
     if (milestone === null) continue;
     const { target, remaining } = milestone;
+    // Before the top-N cut, so larger milestones fill the board.
+    if (target < MIN_TARGET_MILESTONE) continue;
 
     // Confidence band on the slope. Floor the half-width at a fraction of the slope so a perfectly
     // linear fit still yields a *range* (never a false-precise point); the SE term widens it for

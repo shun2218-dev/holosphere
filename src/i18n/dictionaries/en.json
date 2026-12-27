@@ -944,7 +944,7 @@
     },
     "milestones": {
       "heading": "Close to a milestone",
-      "lead": "Videos on course to reach their next round number soon, at their current pace",
+      "lead": "Videos on course to reach a milestone of 1M views or more soon, at their current pace",
       "target": "{target}",
       "until": " views {eta}",
       "etaSingle": "in about {value} {unit}",
@@ -955,11 +955,11 @@
       "unitWeeks": "weeks",
       "unitMonth": "month",
       "unitMonths": "months",
-      "listAria": "Videos close to their next milestone, soonest first",
+      "listAria": "Videos close to a milestone of 1M views or more, soonest first",
       "showAll": "Show all {count}",
       "scrollHint": "Scroll sideways.",
       "note": "An estimate from the current pace, so the date can't be promised.",
-      "empty": "No video is on course for a milestone right now.",
+      "empty": "No video is on course for a milestone of 1M views or more right now.",
       "etaWithin": "within {high} {unit}"
     },
     "pulse": {

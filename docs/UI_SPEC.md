@@ -699,7 +699,8 @@ each music video they hosted or took part in into exactly one tab:
   1,000万 up to 1億, and every 5,000万 from there, with no top. 20万–40万 and 60万–90万 are
   not milestones. A song exactly on one heads for the next. `view-milestones.ts` is the
   only definition: the badges and the activity view's 「もうすぐ大台」 use it too, though
-  the activity view shows what the last nightly job saved. Its line runs from the one
+  the activity view shows what the last nightly job saved, and only milestones of 100万
+  or more (#542): 10万 and 50万 filled its 12 places. A song's line runs from the one
   before, and takes the accent from 90% of the way. A hidden count has none, and shows
   「—」.
 - Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.

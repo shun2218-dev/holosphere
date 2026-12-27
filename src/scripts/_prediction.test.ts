@@ -159,8 +159,8 @@ describe('buildPredictions (Crystal Ball per-video milestone ETAs)', () => {
     [5, 4, 3, 2, 1, 0].map((daysAgo) => current - daysAgo * perDay);
 
   it.each([
-    [99_999, 100_000],
-    [100_000, 500_000],
+    [500_000, 1_000_000],
+    [999_999, 1_000_000],
     [1_000_000, 2_000_000],
     [9_999_999, 10_000_000],
     [10_000_000, 20_000_000],
@@ -209,6 +209,36 @@ describe('buildPredictions (Crystal Ball per-video milestone ETAs)', () => {
     const payload = buildPredictions(videos, { topN: 2 });
     expect(payload.entries).toHaveLength(2);
     expect(payload.entries.map((e) => e.videoId)).toEqual(['b', 'a']); // the two soonest, in order
+  });
+
+  it.each([
+    [90_000, 1_000], // heads for 10万
+    [100_000, 40_000], // heads for 50万
+    [499_999, 10_000], // heads for 50万
+  ])('leaves out a video heading for less than 100万 (#542): %i', (current, perDay) => {
+    expect(buildPredictions([video('small', climbTo(current, perDay))]).entries).toEqual([]);
+  });
+
+  it('fills the board after leaving the small milestones out, soonest first (#542)', () => {
+    // 12 that reach 50万 within a day, and 14 that reach 100万 in about 2, 3, 4… days.
+    const small = Array.from({ length: 12 }, (_, i) =>
+      video(`small-${i}`, climbTo(495_000, 10_000)),
+    );
+    const large = Array.from({ length: 14 }, (_, i) =>
+      video(`large-${i}`, climbTo(1_000_000 - (i + 2) * 10_000, 10_000)),
+    );
+    const { entries } = buildPredictions([...small, ...large]);
+    expect(entries.map((e) => e.videoId)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `large-${i}`),
+    );
+  });
+
+  it('keeps a short board short when few videos qualify (#542)', () => {
+    const { entries } = buildPredictions([
+      video('small', climbTo(495_000, 10_000)),
+      video('large', climbTo(950_000, 10_000)),
+    ]);
+    expect(entries.map((e) => e.videoId)).toEqual(['large']);
   });
 
   it('restates its basis + honesty provenance in the payload', () => {
