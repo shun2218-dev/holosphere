@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Release flow: changes accumulate under **Unreleased** as they merge into
 `develop`; cutting a release moves them under a new version heading on the
-`release/vX.Y.Z` branch (see “Release flow” in the README).
+`release/vX.Y.Z` branch (see `docs/WORKFLOW_RULES.md` §3).
 
 ## [Unreleased]
+
+### Changed
+
+- **The README is short again** (#552): what the site is, how to start and where to read more.
+  The details are in `docs/DEVELOPMENT.md`, `docs/PAGES.md`, `docs/ROSTER_SYNC.md` and
+  `docs/DATA_OPERATIONS.md`. `npm test` checks its size and the links in `docs/`.
 
 ## [1.32.0] - 2026-12-27
 

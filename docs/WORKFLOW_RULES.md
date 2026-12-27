@@ -122,6 +122,8 @@ gh pr create \
 
 > A PR that does not reference its Issue with a closing keyword is incomplete.
 
+A PR that changes behaviour also adds a line under **Unreleased** in `CHANGELOG.md`.
+
 ### 2.3 The Self-Review Loop
 
 Before finalizing a PR, adopt the persona of a **Strict Lead Engineer** and
@@ -215,9 +217,14 @@ git switch -c release/vX.Y.Z
 
 Make the documentation match the **current implementation** before shipping:
 
-- Bump the version in `package.json` (follow [SemVer](https://semver.org/)).
-- Update `CHANGELOG.md` with the notable changes for this version.
-- Update `README.md` (and any affected docs) so they reflect reality.
+- Bump the version (follow [SemVer](https://semver.org/)):
+  `npm version X.Y.Z --no-git-tag-version`.
+- In `CHANGELOG.md`, move the **Unreleased** entries under a heading for this version.
+- Update the affected files in `docs/` so they reflect reality. **`README.md` only has what
+  a newcomer needs.** Describe features, operations and jobs in the `docs/` file they
+  belong to. A new file or folder in `docs/` gets one line in the README's map. The README stays
+  within 10 KB (`npm test` checks the size, the map and the links).
+- Commit as `chore(release): vX.Y.Z`.
 
 ### 3.3 Inventory the migrations in this release
 
@@ -310,6 +317,8 @@ curl -sSI https://<prod-host>/<retired-path> | head -3
 
 ### 3.7 Tag & publish the GitHub Release
 
+Tag the merge commit on `main`:
+
 ```bash
 git tag vX.Y.Z
 git push origin vX.Y.Z
@@ -343,7 +352,7 @@ must be closed by hand.
 
 ### 3.8 Sync `develop` and clean up
 
-- Open a PR to merge the release branch **back into `develop`**, so the version bump
+- Once production looks fine, open a PR to merge the release branch **back into `develop`**, so the version bump
   and any release-time fixes are not lost. `develop` is protected on GitHub, so you
   can't push the merge directly. Merge the PR once `verify` passes.
 - **Delete merged branches** (feature, fix, chore, and release) to keep the
@@ -365,7 +374,7 @@ git branch -d <merged-branch>              # delete local
 - [ ] Every new/changed UI component has a `*.stories.tsx` covering populated, empty, and edge-case states (CI `test:stories` gate)
 - [ ] Every UI update and its Storybook update are in the same PR. Site-wide design changes also update the shared Storybook setup. Affected stories were looked at (desktop and phone) and the result is in the PR
 - [ ] Strict Lead Engineer self-review passed (≤ 3 iterations, else ask the operator)
-- [ ] Release: version bumped, `CHANGELOG.md` / `README.md` updated
+- [ ] Release: version bumped, `CHANGELOG.md` and the affected `docs/` updated (`README.md` only for what a newcomer needs, within 10 KB)
 - [ ] Release: migrations inventoried (`git diff --name-only main...release/… -- drizzle/`) and listed in the PR body
 - [ ] Release: `npm run db:migrate:prod` applied to production Neon **before** the merge (or "no migrations" confirmed)
 - [ ] Release PR into `main` merged after CI passes

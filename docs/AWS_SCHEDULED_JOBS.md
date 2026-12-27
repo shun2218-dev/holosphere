@@ -1983,7 +1983,7 @@ full details may include private information, so don't share them.
 `scripts/jobs/incremental-ingest.sh` is a copy of the logic inside
 [`incremental-ingest.yml`](../.github/workflows/incremental-ingest.yml), because the
 workflow file stays as a fallback and wasn't changed. Until it is removed, make any
-change to the limits or messages in both. The AWS version is stricter in six ways,
+change to the limits or messages in both. The AWS version is stricter in eight ways,
 which its header explains. **The workflow doesn't check `youtubeFailed`**, so it can still
 succeed when YouTube fails. It can also succeed after up to four lost responses or
 unreadable RSS feeds, or when no feed has any videos. With the new site, invalid feeds
