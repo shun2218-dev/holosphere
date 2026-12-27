@@ -18,7 +18,7 @@ export interface ClearChoiceLinkProps {
 /**
  * The × beside the one person chosen (#525). It stays a link, because the choice is in
  * the address. Pressing it removes it, so focus moves on to `focusId`; when Back or
- * another link removes it, focus is left alone.
+ * another link removes it, or the reader has moved on by then, focus is left alone.
  */
 export function ClearChoiceLink({
   href,
@@ -38,7 +38,10 @@ export function ClearChoiceLink({
       window.removeEventListener('popstate', forget);
       if (!pressed.current) return;
       pressed.current = false;
-      // Runs once the new page is in place.
+      // Runs once the new page is in place. Removing a focused link leaves focus on the
+      // body, so anything else has been focused since the press (Safari doesn't focus a
+      // link on a click, so `onBlur` alone would miss it).
+      if (document.activeElement && document.activeElement !== document.body) return;
       document.getElementById(focusId)?.focus({ preventScroll: true });
     };
   }, [focusId]);
@@ -50,6 +53,10 @@ export function ClearChoiceLink({
       // Not `onClick`, which a click for a new tab also calls.
       onNavigate={() => {
         pressed.current = true;
+      }}
+      onBlur={(event) => {
+        // Not when the whole window loses focus: the link is still the active element then.
+        if (document.activeElement !== event.currentTarget) pressed.current = false;
       }}
       aria-label={label}
       title={label}

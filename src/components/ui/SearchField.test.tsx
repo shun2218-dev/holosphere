@@ -12,6 +12,8 @@ describe('<SearchField />', () => {
     const html = renderToString(<SearchField clearLabel="Clear the text" defaultValue="miko" />);
     expect(html).toContain('miko');
     expect(html).not.toContain('<button');
+    // The browser's own is still there, for a page without scripts.
+    expect(html).not.toContain('search-cancel-button');
   });
 
   it('empties the field and keeps focus there, without sending the form', async () => {
@@ -38,5 +40,7 @@ describe('<SearchField />', () => {
     render(field, { container, hydrate: true });
     expect(screen.getByRole('searchbox')).toHaveValue('miko');
     expect(clear()).not.toBeNull();
+    // One × only.
+    expect(screen.getByRole('searchbox').className).toContain('search-cancel-button]:hidden');
   });
 });
