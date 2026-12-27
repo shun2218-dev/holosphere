@@ -79,6 +79,10 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-ego-name')).toHaveTextContent('星街すいせい');
+    // On a PC, how to read the map.
+    await expect(
+      canvas.getByText(/^一緒に出た企画が多いタレントほど、近くに並びます。アバターを選ぶと、/),
+    ).toBeInTheDocument();
     // The partner with the most shared streams is the nearest to the middle.
     const middle = canvas.getByTestId('collab-ego-centre').getBoundingClientRect();
     const distance = (id: string) => {
