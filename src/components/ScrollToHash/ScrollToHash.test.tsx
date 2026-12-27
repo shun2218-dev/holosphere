@@ -1,5 +1,6 @@
-import { act, render } from '@testing-library/react';
-import { Activity } from 'react';
+import { act, render as renderOnClient } from '@testing-library/react';
+import { Activity, type ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -88,6 +89,14 @@ describe('restoresScroll', () => {
   });
 });
 
+/** As on a page opened by its address: React takes over the server's HTML. */
+function render(ui: ReactNode) {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(ui);
+  document.body.append(container);
+  return renderOnClient(ui, { container, hydrate: true });
+}
+
 describe('ScrollToHash', () => {
   let scrolled: Array<{ id: string; options: ScrollIntoViewOptions | undefined }>;
   let scrolledElements: Element[];
@@ -112,6 +121,7 @@ describe('ScrollToHash', () => {
       scrolledElements.push(this);
     };
     Element.prototype.getBoundingClientRect = () => ({ top: sectionTop }) as DOMRect;
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => setScrollY(0));
     window.matchMedia = ((query: string) => ({
       matches: query.includes('reduce') && reduceMotion,
       media: query,
@@ -322,6 +332,76 @@ describe('ScrollToHash', () => {
     expect(scrolled).toEqual([]);
   });
 
+  it('does not go again when the ids change while the page is shown (#584)', () => {
+    window.history.replaceState(null, '', '/#moments');
+    const withIds = (ids: string[]) => (
+      <>
+        <section id="moments" />
+        <ScrollToHash ids={ids} />
+      </>
+    );
+    for (const show of [render, renderOnClient]) {
+      scrolled = [];
+      const { rerender, unmount } = show(withIds(IDS));
+      vi.advanceTimersByTime(10);
+      expect(scrolled).toHaveLength(1);
+      // Back at the top, reading.
+      rerender(withIds([...IDS, 'games']));
+      vi.advanceTimersByTime(10_000);
+      expect(scrolled).toHaveLength(1);
+      expect(document.getElementById('moments')).not.toBeNull();
+      unmount();
+    }
+  });
+
+  describe('on a page a link opens for the first time (#584)', () => {
+    beforeEach(() => {
+      window.history.replaceState(null, '', '/#moments');
+      // Where the page before it was scrolled to.
+      setScrollY(64);
+    });
+
+    it('goes to the section, from the top', () => {
+      renderOnClient(page(false));
+      expect(scrolled).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+      expect(scrolled.map(({ id }) => id)).toEqual(['moments']);
+    });
+
+    it('waits for what is still loading', async () => {
+      const { rerender } = renderOnClient(page(true));
+      vi.advanceTimersByTime(1);
+      expect(window.scrollY).toBe(0);
+      expect(scrolled).toEqual([]);
+      rerender(page(false));
+      await act(async () => {});
+      expect(scrolled).toHaveLength(1);
+    });
+
+    it('does not start from the top when the window is at the section already', () => {
+      sectionTop = 0;
+      renderOnClient(page(false));
+      vi.advanceTimersByTime(1);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'before',
+      'after',
+    ])('stays there when it is back or forward, with `popstate` %s it shows', (when) => {
+      const pop = () => window.dispatchEvent(new PopStateEvent('popstate'));
+      if (when === 'before') pop();
+      const { unmount } = renderOnClient(page(false));
+      if (when === 'after') pop();
+      vi.advanceTimersByTime(10_000);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(scrolled).toEqual([]);
+      window.history.replaceState(null, '', '/music');
+      unmount();
+    });
+  });
+
   describe('on a page Next kept hidden (#548)', () => {
     const inActivity = (mode: 'visible' | 'hidden') => (
       <Activity mode={mode}>{page(false)}</Activity>
@@ -329,7 +409,7 @@ describe('ScrollToHash', () => {
     const ids = () => [...document.querySelectorAll('section')].map((section) => section.id);
     /** Shows it, leaves it for another page, then runs `goThere` and shows it again. */
     const leaveAndShow = (goThere: () => void) => {
-      const { rerender } = render(inActivity('visible'));
+      const { rerender } = renderOnClient(inActivity('visible'));
       vi.advanceTimersByTime(1);
       window.history.replaceState(null, '', '/music');
       rerender(inActivity('hidden'));
@@ -344,7 +424,7 @@ describe('ScrollToHash', () => {
     const linkTo = (url: string) => window.history.replaceState(null, '', url);
 
     it('takes the ids away while it is hidden, and puts them back a moment after', () => {
-      const { rerender } = render(inActivity('visible'));
+      const { rerender } = renderOnClient(inActivity('visible'));
       const shown = ids();
       expect(shown).toContain('moments');
       rerender(inActivity('hidden'));
@@ -384,6 +464,18 @@ describe('ScrollToHash', () => {
       popTo('/#moments');
       vi.advanceTimersByTime(1);
       expect(scrolled).toEqual([]);
+    });
+
+    it('takes a link for a link after moving back inside the page', () => {
+      const { rerender } = renderOnClient(inActivity('visible'));
+      vi.advanceTimersByTime(1);
+      popTo('/#moments');
+      linkTo('/music');
+      rerender(inActivity('hidden'));
+      linkTo('/#moments');
+      rerender(inActivity('visible'));
+      vi.advanceTimersByTime(1);
+      expect(scrolled[0]).toEqual({ id: 'moments', options: undefined });
     });
 
     it('takes a link for a link even after an earlier way back to the same address', () => {
