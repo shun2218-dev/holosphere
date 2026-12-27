@@ -1,0 +1,64 @@
+# Weekly setlist check (#533): opens an Issue when a person should look for a live's setlist.
+#
+# It reads the official site's event sitemap and only the event pages of past lives that
+# have no setlist and no `none` record in src/data/live-setlists.ts. It never writes a
+# setlist, a record or anything else the site shows, so a failed or stopped job leaves the
+# site saying that the setlist isn't confirmed yet. The rules are in
+# src/scripts/_setlist-check.ts.
+#
+# No database, YouTube API, Gemini or secret of ours: only the token GitHub gives the job.
+#
+# NOTE: the schedule only runs from the default branch (`main`), so it starts with the
+# release that has this file. GitHub turns schedules off after about 60 days without
+# activity in the repository: enable it again under Actions → Setlist check.
+name: Setlist check
+
+on:
+  schedule:
+    # Mondays 10:23 in Japan. Reports come 3 to 8 days after most lives.
+    - cron: '23 1 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print the Issues that would be opened
+        required: false
+        default: true
+        type: boolean
+
+# Two runs at once could open the same Issue twice.
+concurrency:
+  group: setlist-check
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        # The packages' own install scripts aren't needed here, and this job can write Issues.
+        run: npm ci --ignore-scripts
+
+      # Any failure (the site, its shape, GitHub) fails the job, and GitHub sends a notice.
+      - name: Look for reports and open Issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "false" ]; then args+=(--create); fi
+          npx tsx src/scripts/check-setlists.ts "${args[@]}"
