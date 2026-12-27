@@ -388,6 +388,7 @@
         "appearances": "Appearances in others' streams",
         "appearancesShort": "Guest spots",
         "airtime": "Total airtime",
+        "airtimeNote": "Includes covers, music videos and Shorts.",
         "unitViews": " views",
         "unitStreams": "",
         "unitAppearances": "",
@@ -746,6 +747,7 @@
     "activityHeading": "Branch activity",
     "statStreams": "Streams",
     "statAirtime": "Total airtime",
+    "airtimeNote": "Includes covers, music videos and Shorts.",
     "statMembers": "Active members",
     "empty": "No talents are listed in this branch yet.",
     "backToTalents": "Back to talents"

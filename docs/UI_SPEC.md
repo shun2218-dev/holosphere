@@ -383,6 +383,7 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | 大台 | マイルストーン | One word |
 | 支部 | ブランチ | The word fans use |
 | 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
+| 配信・動画の数, 配信・動画53本, 自分の配信・動画 (the name of a count) | 配信数, 53本の配信, 動画数 | The count has uploads in it too (#555) |
 | 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
 | 検索 (a search field and its button) | 探す | 「楽曲を探す」 as an invitation is fine |
 | 閉じる | たたむ, 少なくする | One word for one action |
@@ -398,6 +399,13 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 
 - 楽曲 is the page and its search, 曲 is one song when counting, and 歌 is a video of a
   talent singing (not 踊ってみた, Shorts or 歌枠).
+- **配信 is the main word (#555):** the talents mostly livestream, and 「動画」 alone reads as
+  uploads only. So it stays in 配信時間の合計, 配信の傾向, 配信の時間帯, 最近の配信, 配信したタレント,
+  配信者 and 「配信の{percent}%がコラボ」. Only the name of a **count** says 「配信・動画」: we don't
+  record which videos were live, so covers, music videos and Shorts are in it.
+- **Total time, shares and the time-of-day chart** say it in a note beside them:
+  「歌ってみたや MV、Shorts も含みます。」 Leave it out where the text already says so (a legend
+  with 歌ってみた and Shorts in it does), or where the number leaves them out (collabs in 回).
 - A link has the name of the page it goes to: 「アクティビティ」, 「コラボ」.
 - A note with a 。 inside also ends with one. Headings, buttons and a note of one short
   phrase don't.
@@ -773,7 +781,7 @@ titled `#shorts` and 3 minutes or shorter. A length of 0 is not a Short.
 **Wording.** 回 is sessions, 本 is videos. The pair page shows 「一緒に出た企画 N回」
 with a note of the videos and Shorts behind it. Its list has a row per session (回), and
 is filtered and paged by session; Shorts are a strip of their own, in 本. A view count
-reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信への出演) are videos: 本.
+reads 「N回再生」, so it is never mistaken for a count of collabs. Guest appearances (ほかの人の配信・動画への出演) are videos: 本.
 The collab view's note and the branch matrix's note say what a count is.
 
 **A talent's total.** A talent's lifetime count (`sessionCount` from

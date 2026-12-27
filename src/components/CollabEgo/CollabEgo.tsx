@@ -145,7 +145,8 @@ export function CollabEgo({
           >
             {centre.name}
           </h2>
-          <p className="mt-0 text-[13px] text-muted lg:mt-1.5 lg:text-[15px]">
+          {/* Two lines at 320px: they break after 「・」 or a space, never before 「本」. */}
+          <p className="mt-0 text-balance break-keep text-[13px] text-muted [overflow-wrap:anywhere] lg:mt-1.5 lg:text-[15px]">
             <span className="lg:hidden">
               {fillTemplate(labels.profilePhone, {
                 affiliation: centre.affiliation,
@@ -166,8 +167,8 @@ export function CollabEgo({
               [labels.guestAppearances, centre.guestAppearances, labels.guestUnit],
               [labels.hostedStreams, centre.hostedStreams, labels.hostedUnit],
             ].map(([label, value, unit]) => (
-              <div key={label} className="flex flex-col-reverse">
-                <dt className="text-[13px] text-muted">{label}</dt>
+              <div key={label} className="flex flex-col-reverse justify-end">
+                <dt className="break-keep text-[13px] text-muted">{label}</dt>
                 <dd className="font-light text-4xl tabular-nums tracking-[-0.02em]">
                   {number.format(value as number)}
                   {unit ? <span className="ml-0.5 text-[15px] tracking-normal">{unit}</span> : null}
