@@ -19,6 +19,8 @@
  *     has no attributable branch, so it is skipped rather than guessed.
  */
 
+import { videoOwnerIds } from '@/data/shared-channel';
+
 import { BRANCHES, type BranchId, GENERATION_BRANCH, type Talent } from '../types';
 import type { MusicVideo } from '../video/music';
 import { chronoCompare } from './song-lineage';
@@ -71,9 +73,11 @@ export function crossBranchOf(
       groups.set(branch, accum);
     }
     accum.versionCount += 1;
-    if (!accum.seen.has(host.id)) {
-      accum.seen.add(host.id);
-      accum.talentIds.push(host.id);
+    // One version, even when it is both owners' of a shared channel.
+    for (const id of videoOwnerIds(video)) {
+      if (accum.seen.has(id) || !byId.has(id)) continue;
+      accum.seen.add(id);
+      accum.talentIds.push(id);
     }
   }
 

@@ -54,12 +54,12 @@ describe('formatEta', () => {
 });
 
 describe('<CrystalBall />', () => {
-  const rows = Array.from({ length: 12 }, (_, index) => row(`v${index}`, 100_000, 0.5, 1));
+  const rows = Array.from({ length: 12 }, (_, index) => row(`v${index}`, 1_000_000, 0.5, 1));
 
   it('shows six, then all, with the milestone and the estimate', () => {
     render(<CrystalBall rows={rows} labels={ja.activity.milestones} locale="ja" />);
     expect(screen.getAllByTestId(/^crystal-tile-/)).toHaveLength(6);
-    expect(screen.getByTestId('crystal-tile-v0')).toHaveTextContent('10万回まで あと約1日');
+    expect(screen.getByTestId('crystal-tile-v0')).toHaveTextContent('100万回まで あと約1日');
     fireEvent.click(screen.getByTestId('crystal-ball-show-all'));
     expect(screen.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
   });

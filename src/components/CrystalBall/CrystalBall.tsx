@@ -88,8 +88,8 @@ export function formatEta(soonest: number, latest: number, labels: CrystalBallLa
 }
 
 /**
- * 「もうすぐ大台」 (#419): videos heading for their next round number of views, as
- * pictures in three columns (a sideways scroller on phones), each with 「10万回まで
+ * 「もうすぐ大台」 (#419): videos heading for a milestone of 100万 views or more (#542),
+ * as pictures in three columns (a sideways scroller on phones), each with 「100万回まで
  * あと約1日」. The estimate is the range the nightly job computed from the recent
  * trend, coarsened with distance and never shown as an exact date.
  */

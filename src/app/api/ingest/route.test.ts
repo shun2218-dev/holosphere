@@ -129,3 +129,45 @@ describe('POST /api/ingest — success', () => {
     expect(h.revalidateTag).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /api/ingest — the channel two talents share (#532)', () => {
+  it('saves both owners on a video sent with one', async () => {
+    const res = await POST(
+      makeRequest(
+        {
+          ...validStream,
+          title: 'good morning ruffians!',
+          hostId: 'fuwawa-abyssgard',
+          kind: 'solo',
+          participantIds: ['fuwawa-abyssgard'],
+        },
+        authHeader,
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(h.ingestStream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hostId: 'fuwawa-abyssgard',
+        kind: 'collab',
+        participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+      }),
+    );
+  });
+
+  it('drops the added owner’s id from the tags too', async () => {
+    await POST(
+      makeRequest(
+        {
+          ...validStream,
+          title: 'good morning ruffians!',
+          hostId: 'fuwawa-abyssgard',
+          kind: 'solo',
+          participantIds: ['fuwawa-abyssgard'],
+          tags: ['chatting', 'mococo-abyssgard', 'fuwawa-abyssgard'],
+        },
+        authHeader,
+      ),
+    );
+    expect(h.ingestStream).toHaveBeenCalledWith(expect.objectContaining({ tags: ['chatting'] }));
+  });
+});

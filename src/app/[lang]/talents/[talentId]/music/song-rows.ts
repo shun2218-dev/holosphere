@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 
 import type { SongGroupView, SongRowView } from '@/components/TalentSongList/TalentSongList';
+import { isOwnVideo } from '@/data/shared-channel';
 import {
   getMusicCatalog,
   getTalentKaraokeVideos,
@@ -36,7 +37,7 @@ import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatCountUp } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -134,7 +135,7 @@ export function talentSongView(
   };
 
   const rowOf = (video: MusicVideo, grouped: boolean): SongRowView => {
-    const host = video.hostId === talent.id ? undefined : talentsById.get(video.hostId);
+    const host = isOwnVideo(video, talent.id) ? undefined : talentsById.get(video.hostId);
     const { milestone, gain, etaDays } = songGrowth(video.viewCount, gains, video.id);
     const badge = rowBadgeOf(tab, video);
     return {
@@ -157,7 +158,9 @@ export function talentSongView(
       gain: gain === null ? null : fillTemplate(l.gain, { count: formatCount(gain, locale) }),
       milestone: milestone && {
         label: fillTemplate(l.milestone, { target: formatCount(milestone.target, locale) }),
-        remaining: fillTemplate(l.remaining, { count: formatCount(milestone.remaining, locale) }),
+        remaining: fillTemplate(l.remaining, {
+          count: formatCountUp(milestone.remaining, locale),
+        }),
         progress: milestone.progress,
         near: milestone.near,
         eta:

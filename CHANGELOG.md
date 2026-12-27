@@ -11,21 +11,47 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-12-27
+
 ### Added
 
-- **A weekly job asks a person to look for missing setlists** (#533). `setlist-check.yml`
-  opens one Issue per past live when the official event page gets its report, or 35 days
-  after the last day when none has come. It covers lives that end from 2026-11-23 (older
-  ones are in #506) and never changes the site's data. The schedule starts with the
-  release that has the file.
+- **Pages for solo lives, festivals, group shows and tours** (#501, #502, #503, #504, #507,
+  #508, #509). `/lives` lists 79 of them by year and filters by kind (`?kind=`) and
+  performer (`?talent=`). Each has a page with its dates, venue, guests, official site,
+  performers, setlist and the sources we checked; choosing a performer keeps only their
+  songs, and a song links to its page when there is one. The data is kept by hand in
+  `src/data/lives.ts` and `live-setlists.ts`: no migration, no YouTube API. 「ライブ」 is in
+  the header, the sitemap and `llms.txt`.
+- **Upcoming lives** (#511, #513). They head the list, nearest first, and move to their
+  year the day after they end (Japan time).
+- **Each city's date on tour pages** (#510, #514), with the guests who appeared only there.
+- **A calendar view of the lives** (#512, #515). `/lives?view=calendar` shows a year at a
+  time, with each day in its performer's colour.
+- **A weekly job asks for setlist checks** (#533, #539). `setlist-check.yml` runs on Mondays
+  at 10:23 (Japan time). When a live that ended on or after 2026-11-23 has no setlist and
+  no `none` record, it opens one Issue asking a person to look: when the official page has
+  a report, after 7 days when there is no such page, or 35 days after the last day at the
+  latest. It opens at most 5 per run and never changes what the site shows.
 
 ### Changed
 
-- **A past live says "couldn't confirm the setlist" only when someone looked** (#533).
+- **A past live says "couldn't confirm the setlist" only when someone looked** (#533, #537).
   `live-setlists.ts` can hold a `none` record with the day of the check (35 days or more
   after the last day) and the pages looked at. Every other past live without a setlist
   says 「セットリストはまだ確認できていません。」, however long ago it was. No live has a
-  record yet. Release it together with #523, which writes the text for a checked one.
+  record yet.
+- **Clearer Japanese wording** (#523, #535). For example 「いま、」 became 「現在、」, 「出ます」
+  became 「表示されます」, and texts name the talent instead of 「この人」. English is unchanged.
+- **Storybook and the tests match today's pages** (#516, #517). Components, variants, icons
+  and functions that no page used are gone. Nothing changes on the site.
+
+### Fixed
+
+- **The contents links on talent pages sit in the middle of their focus frame** (#518, #519).
+
+### Removed
+
+- **Old operator logs and id lists in the top folder** (#550, #551). Git history keeps them.
 
 ## [1.29.1] - 2026-12-15
 

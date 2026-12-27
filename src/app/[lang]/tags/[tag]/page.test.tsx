@@ -65,6 +65,24 @@ describe('a tag’s page', () => {
     expect(text).not.toContain('aren’t on the Talents page');
   });
 
+  it('names and links both talents on a video of the shared channel, once (#532)', async () => {
+    const [fuwawa, mococo] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+    data.talents = [talent(fuwawa), talent(mococo)];
+    data.streams = [
+      { ...stream('joint', fuwawa), kind: 'collab', participantIds: [fuwawa, mococo] },
+      stream('solo', mococo),
+    ];
+    const { summary, text } = await show('en');
+    expect(summary).toBe('2 streams, 2 hosts');
+    const card = (id: string) =>
+      [...text.matchAll(/<li[^>]*>[\s\S]*?<\/li>/g)]
+        .map(([li]) => li)
+        .find((li) => li.includes(`watch?v=${id}"`));
+    expect(card('joint')).toContain(`href="/en/talents/${fuwawa}"`);
+    expect(card('joint')).toContain(`href="/en/talents/${mococo}"`);
+    expect(card('solo')).not.toContain(fuwawa);
+  });
+
   it('still counts the hosts when none are in the roster, and has no talent list', async () => {
     data.talents = [];
     data.streams = [stream('a', 'x'), stream('b', 'y')];

@@ -7,10 +7,11 @@
  * database load and there is no per-talent query — no N+1.
  *
  * Pure and deterministic. "Hosted" streams are this talent's own content
- * (`hostId === talent.id`); "appearances" are every stream they took part in
+ * (`isOwnVideo`: the host's, and both owners' on a shared channel); "appearances" are every stream they took part in
  * (host or guest). Airtime is credited to hosted streams only, matching the
  * leaderboard's host-only convention so the two views agree.
  */
+import { isOwnVideo } from '@/data/shared-channel';
 import { canonicalizeTag } from '@/ingestion/tags';
 
 import { type CollabCount, countCollab } from '../collab/collab-sessions';
@@ -121,7 +122,7 @@ export function buildTalentProfile(
   const collabMap = new Map<string, StreamFacts[]>();
 
   for (const stream of streams) {
-    const isHost = stream.hostId === talent.id;
+    const isHost = isOwnVideo(stream, talent.id);
     const isParticipant = stream.participantIds.includes(talent.id);
     if (!isHost && !isParticipant) continue;
 

@@ -36,7 +36,7 @@ import { buildSongTagStoplist, isShorts, songDisplayKindOf } from '@/domain/vide
 import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { localizedTalentName } from '@/i18n/talent-name';
+import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
 import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
@@ -47,6 +47,8 @@ import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+
+import NotFound from '../../../not-found';
 
 interface PageProps {
   params: Promise<{ lang: string; songKey: string }>;
@@ -65,8 +67,7 @@ interface ResolvedSongHub {
 /**
  * Resolve the hub for a raw `[songKey]` segment: decode → canonicalize → group.
  * Returns `null` for malformed keys, stoplisted tags, and keys no video
- * carries — the page maps all three to `notFound()`, and `generateMetadata`
- * to the default catalog title. The grouping runs over the same `use cache`
+ * carries — all three are a 404 (see `missing/page.tsx`). The grouping runs over the same `use cache`
  * reads as the catalog, so it adds no extra DB cost; React `cache()` makes the
  * page body and `generateMetadata` share one result per request (#438), so the
  * whole catalog is grouped once, not twice.
@@ -130,10 +131,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
 
-  // Malformed/unknown keys fall back to the catalog's default title — the page
-  // body is what returns the actual 404.
+  // A malformed or unknown key is a 404. From here, not the page: see `missing/page.tsx`.
   const resolved = await resolveSongHub(songKey);
-  if (!resolved) return { title: dict.meta.musicTitle };
+  if (!resolved) notFound();
   const { key, hub } = resolved;
 
   const videoCount = hub.originals.length + hub.covers.length;
@@ -191,14 +191,14 @@ function songOgImagePath(title: string, videos: number, talents: number, locale:
 export default async function SongHubPage({ params, searchParams }: PageProps) {
   const { songKey } = await params;
   const resolved = await resolveSongHub(songKey);
-  if (!resolved) notFound();
+  if (!resolved) return <NotFound />;
   return (
     <Suspense
       fallback={
         <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
           <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
           <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-8 w-96 max-w-full animate-pulse rounded-full bg-white/5 motion-reduce:animate-none" />
+          <div className="h-11 w-96 max-w-full animate-pulse bg-white/5 motion-reduce:animate-none" />
           <div className="flex flex-col gap-4">
             {['a', 'b', 'c'].map((id) => (
               <div
@@ -258,7 +258,7 @@ async function SongHubContent({
       number: (value) => number.format(value),
       date: (iso) => formatMusicDate(iso, locale),
       views: (value) => formatCount(value, locale),
-      name: nameOf,
+      name: (video) => videoOwnerNames(video, nameOf, locale),
     },
     locale,
   );
@@ -394,7 +394,7 @@ async function SongHubContent({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="song-watch-first"
-              className="mt-6 inline-flex min-h-12 items-center rounded-control bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+              className="mt-6 inline-flex min-h-12 items-center bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
             >
               {sh.watchFirst}
             </a>

@@ -43,7 +43,7 @@ const productionGap = series(
 ).filter((point) => point.date < '2026-10-25' || point.date > '2026-11-29');
 
 const topVideos = [
-  { id: 'bibi', title: 'ビビデバ / 星街すいせい(official)', viewCount: 190_000_000 },
+  { id: 'bibi', title: 'ビビデバ / 星街すいせい(official)', viewCount: 188_660_000 },
   { id: 'phony', title: 'フォニイ / 星街すいせい(Cover)', viewCount: 67_280_000 },
   { id: 'stellar', title: 'Stellar Stellar / 星街すいせい(official)', viewCount: 57_150_000 },
   { id: 'soiree', title: 'ソワレ / 星街すいせい(official)', viewCount: 36_380_000 },
@@ -102,7 +102,7 @@ export const Populated: Story = {
     );
     const rows = within(canvas.getByTestId('talent-top-videos')).getAllByRole('listitem');
     await expect(rows).toHaveLength(5);
-    await expect(rows[0]).toHaveTextContent('1ビビデバ / 星街すいせい(official)1.9億回');
+    await expect(rows[0]).toHaveTextContent('1ビビデバ / 星街すいせい(official)1.88億回');
     await expect(within(rows[0]).getByRole('link')).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=bibi',
@@ -193,7 +193,7 @@ export const English: Story = {
     await expect(canvas.getByTestId('talent-views-gap')).toHaveTextContent(
       'Oct 24 to Dec 4 (6 weeks)',
     );
-    await expect(canvas.getAllByRole('listitem')[0]).toHaveTextContent('190M views');
+    await expect(canvas.getAllByRole('listitem')[0]).toHaveTextContent('188M views');
   },
 };
 
@@ -344,7 +344,7 @@ export const LongTitles: Story = {
   },
   play: async ({ canvasElement }) => {
     const rows = within(canvasElement).getAllByRole('listitem');
-    await expect(rows[0]).toHaveTextContent(/12\.3億回$/);
+    await expect(rows[0]).toHaveTextContent(/12\.34億回$/);
     await expect(rows[1]).toHaveTextContent(/9,999回$/);
     for (const row of rows) {
       const box = row.getBoundingClientRect();

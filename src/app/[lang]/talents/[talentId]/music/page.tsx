@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { SongSteps, type SongStepView } from '@/components/SongSteps/SongSteps';
 import { TalentMusicEmpty } from '@/components/TalentMusicEmpty/TalentMusicEmpty';
@@ -17,7 +17,6 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentRecentStreams, getTalents } from '@/db/queries';
-import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { buildTalentMusicSummary } from '@/domain/summary/talent-music-summary';
 import {
   buildSongSteps,
@@ -49,6 +48,7 @@ import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+import NotFound from '../../../not-found';
 import { SAMPLE_TALENT_ID } from '../../sample-params';
 import { formatters, getTalentMusicData, type TalentMusicData, talentSongView } from './song-rows';
 
@@ -72,14 +72,23 @@ export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
 
+/** Whether the page exists. One answer per request, so the metadata and the page agree. */
+const isOnRoster = cache(
+  async (talentId: string): Promise<boolean> =>
+    (await getTalents()).some((entry) => entry.id === talentId),
+);
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, talentId: rawId } = await params;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const dict = await getDictionary(locale);
   const talentId = talentIdOf(rawId);
 
-  const data = talentId === null ? null : await getTalentMusicData(talentId);
-  if (!data) return { title: dict.meta.talentNotFound };
+  // From here, not the page: see `missing/page.tsx`. Checked on the roster alone, like the
+  // page, so an unknown id is a 404 whatever happens to the catalog.
+  if (talentId === null || !(await isOnRoster(talentId))) notFound();
+  const data = await getTalentMusicData(talentId);
+  if (!data) notFound();
 
   const name = localizedTalentName(data.talent, locale);
   return pageMetadata({
@@ -113,8 +122,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
   const { talentId: rawId } = await params;
-  const roster = await getTalents();
-  if (!roster.some((entry) => entry.id === talentIdOf(rawId))) notFound();
+  const talentId = talentIdOf(rawId);
+  if (talentId === null || !(await isOnRoster(talentId))) return <NotFound />;
   return (
     <Suspense fallback={<TalentMusicSkeleton />}>
       <TalentMusicContent params={params} searchParams={searchParams} />
@@ -250,10 +259,6 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
     highlight: kinds.includes('most_viewed'),
   }));
 
-  const milestones = VIEW_MILESTONES.map((value) => formatCount(value, locale)).join(
-    t.footer.milestoneJoin,
-  );
-
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
@@ -297,7 +302,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
                   )}
                 </p>
               ) : null}
-              <p>{fillTemplate(t.footer.milestones, { list: milestones })}</p>
+              <p>{t.footer.milestones}</p>
               <p>{t.footer.eta}</p>
             </div>
           </footer>
@@ -402,6 +407,7 @@ async function TalentSongListSection({
         hidden: talentMusicParams({ ...state, q: undefined }),
         label: l.search,
         submit: l.searchSubmit,
+        clearText: l.clearText,
       }}
       columns={l.columns}
       gainLabels={{ window: l.gainWindow, none: l.gainNone }}

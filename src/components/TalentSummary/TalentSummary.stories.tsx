@@ -7,6 +7,9 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import en from '@/i18n/dictionaries/en.json';
+import ja from '@/i18n/dictionaries/ja.json';
+import { sharedChannelNote } from '@/i18n/talent-name';
 
 import { type SummaryCollaborator, TalentStatRow, TalentSummary } from './TalentSummary';
 
@@ -185,6 +188,7 @@ export const NewTalent: Story = {
         mates={['sorashina-sopia', 'suzuna-tsuzuri', 'hyakuto-kyoko'].map(mate)}
         all={{
           label: 'JP アソビ★まわり隊！の4人を一覧で見る',
+          group: 'JP アソビ★まわり隊！',
           href: '/ja/talents?group=asobimawaritai',
         }}
         layout="list"
@@ -251,4 +255,82 @@ export const RowWithNoteOnAPhone: Story = {
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
     await expect(canvas.getByTestId('talent-stat-row-note')).toBeVisible();
   },
+};
+
+const NOTE_JA = sharedChannelNote(ja.talent.frame.sharedChannel, TALENTS, 'ja');
+const NOTE_EN = sharedChannelNote(en.talent.frame.sharedChannel, TALENTS, 'en');
+
+/** Mococo's numbers include the videos of both on the shared channel (#532): the note says so. */
+export const SharedChannel: Story = {
+  args: {
+    name: 'モココ・アビスガード',
+    color: '#F7A6CA',
+    picture: pictureOf('mococo-abyssgard'),
+    stats: [
+      { label: '90日間の再生', value: '+898', unit: '万回' },
+      { label: '自分のチャンネルの配信', value: '980', unit: '本' },
+      { label: 'ほかの人の配信への出演', value: '430', unit: '本' },
+      { label: '配信時間の合計', value: '2,240', unit: '時間' },
+    ],
+    channelNote: NOTE_JA,
+    collaborators: [
+      collaborator('fuwawa-abyssgard', '1,026回'),
+      collaborator('nerissa-ravencroft', '210回'),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-channel-note')).toHaveTextContent(
+      'フワワ・アビスガードとモココ・アビスガードは、同じYouTubeチャンネルを使っています。動画と数字は、両方のページに表示されます。ソロと確認できた動画は、そのタレントのページだけに表示されます。',
+    );
+    const aside = canvas.getByTestId('talent-summary');
+    await expect(aside.scrollWidth).toBeLessThanOrEqual(aside.clientWidth);
+  },
+};
+
+/** The same in English, before two days of views: the reason for that comes first. */
+export const SharedChannelEnglish: Story = {
+  args: {
+    ...SharedChannel.args,
+    name: 'Mococo Abyssgard',
+    stats: [
+      { label: 'Views in 90 days', value: 'Counting', unit: '' },
+      { label: 'Streams on their channel', value: '980', unit: '' },
+    ],
+    statsNote: en.talent.frame.viewsPendingNone,
+    channelNote: NOTE_EN,
+    collaborators: [],
+    note: [],
+  },
+};
+
+const rowOnAPhone = (lang: 'ja' | 'en') => (
+  <TalentStatRow
+    label="numbers"
+    stats={[
+      {
+        label: lang === 'ja' ? '90日の再生' : '90-day views',
+        value: '+898',
+        unit: lang === 'ja' ? '万' : 'K',
+      },
+      { label: lang === 'ja' ? '自分の配信' : 'Own streams', value: '980', unit: '' },
+      { label: lang === 'ja' ? 'ほかへの出演' : 'Guest spots', value: '430', unit: '' },
+    ]}
+    channelNote={lang === 'ja' ? NOTE_JA : NOTE_EN}
+  />
+);
+
+/** The note on a phone, under the row (#532). */
+export const RowSharedChannel: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  parameters: { fullWidth: true },
+  render: () => rowOnAPhone('ja'),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('talent-stat-row-channel-note')).toBeVisible();
+  },
+};
+
+export const RowSharedChannelEnglish: Story = {
+  ...RowSharedChannel,
+  render: () => rowOnAPhone('en'),
 };

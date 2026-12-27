@@ -11,7 +11,8 @@ import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import type { Stream } from '@/domain/types';
 import type { MusicVideo } from '@/domain/video/music';
 
-import TalentPage from './page';
+import NotFound from '../../not-found';
+import TalentPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
 // Outside Next there is no request to wait for.
@@ -31,6 +32,8 @@ const data = vi.hoisted(() => ({
   points: [] as GrowthPoint[],
   /** The rollup's latest reading. */
   latestCapturedAt: '2026-12-02T03:00:00Z',
+  /** An id the cached roster doesn't have yet, though the talent's own data does. */
+  notYetOnRoster: null as string | null,
   /** 配信の傾向; null leaves the section out. */
   direction: null as TalentDirection | null,
 }));
@@ -39,7 +42,7 @@ const data = vi.hoisted(() => ({
 vi.mock('@/db/queries', async () => {
   const mappers = await import('@/db/mappers');
   return {
-    getTalents: async () => TALENTS,
+    getTalents: async () => TALENTS.filter(({ id }) => id !== data.notYetOnRoster),
     getTalentPageData: async (talentId: string) => {
       const talent = TALENTS.find(({ id }) => id === talentId);
       return talent
@@ -88,6 +91,7 @@ afterEach(() => {
   data.points = [];
   data.latestCapturedAt = '2026-12-02T03:00:00Z';
   data.direction = null;
+  data.notYetOnRoster = null;
 });
 
 /** The page's HTML, without React's comments between pieces of text. */
@@ -442,20 +446,37 @@ const pageFor = (talentId: string) =>
     searchParams: Promise.resolve({}),
   });
 
-// The page itself throws, not a part of it under `<Suspense>`: only then is the
-// status a real 404 (#284).
+// The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+// metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
 it.each([
   'no-such-talent',
   // The real id is `pekora`.
   'usada-pekora',
 ])('/en/talents/%s is not found before anything streams', async (talentId) => {
-  await expect(pageFor(talentId)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(talentId)).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', talentId }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+});
+
+// The roster and a talent's own data are cached apart. Right after someone is added, only
+// one may know them: a not-found page with a 200 status would be the result.
+it('is a 404 in the metadata too while the cached roster lacks a talent just added', async () => {
+  data.notYetOnRoster = 'pekora';
+  expect(await pageFor('pekora')).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', talentId: 'pekora' }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
 });
 
 it('checks a known id without waiting for the rest of the page', async () => {
-  await expect(pageFor('pekora')).resolves.toBeTruthy();
+  await expect(pageFor('pekora')).resolves.not.toEqual(<NotFound />);
 });
 
 /** A stream of her own, so she gets the normal page. */
@@ -616,7 +637,7 @@ it("lists a new talent's unit, and links the unit to all of it (#427)", async ()
     expect(html).toContain(`data-testid="talent-unit-mates-${layout}"`);
     expect(html).toMatch(
       new RegExp(
-        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai">JP アソビ★まわり隊！の4人を一覧で見る<`,
+        `data-testid="talent-unit-all-${layout}"[^>]*href="/ja/talents\\?group=asobimawaritai"><span[^>]*><span[^>]*>JP アソビ★まわり隊！</span>の4人を一覧で見る<`,
       ),
     );
   }
@@ -633,4 +654,50 @@ it('links the generation, but lists nobody, for someone who debuted years ago (#
   const html = await htmlOf('ja', 'hoshimachi-suisei');
   expect(html).toMatch(/data-testid="talent-unit-link"[^>]*href="\/ja\/talents\?group=gen0"/);
   expect(html).not.toContain('data-testid="talent-unit-mates-');
+});
+
+/** The shared channel (#532): one video of both, and one of Fuwawa's alone. */
+const SHARED: Stream[] = [
+  {
+    id: 'joint',
+    title: 'good morning',
+    hostId: 'fuwawa-abyssgard',
+    participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+    startedAt: '2026-10-20T12:00:00Z',
+    durationMin: 60,
+    kind: 'collab',
+    tags: ['Minecraft'],
+  },
+  {
+    id: 'solo',
+    title: '【FUWAWA SOLO】',
+    hostId: 'fuwawa-abyssgard',
+    participantIds: ['fuwawa-abyssgard'],
+    startedAt: '2026-10-21T12:00:00Z',
+    durationMin: 60,
+    kind: 'solo',
+    tags: ['Minecraft'],
+  },
+];
+const hostedOf = (html: string) => /自分のチャンネルの配信<\/dt><dd[^>]*>([^<]*)</.exec(html)?.[1];
+
+it.each([
+  ['fuwawa-abyssgard', '2'],
+  ['mococo-abyssgard', '1'],
+])('%s has the videos of both, the channel and the note (#532)', async (id, hosted) => {
+  data.streams = SHARED;
+  const html = await htmlOf('ja', id);
+  expect(hostedOf(html)).toBe(hosted);
+  expect(guestSpotsOf(html)).toBe('0');
+  expect(html).toContain('https://www.youtube.com/channel/UCt9H_RpQzhxzlyBxFqrdHqA');
+  for (const section of ['views', 'moments', 'games']) {
+    expect(html).toContain(`data-testid="talent-section-${section}"`);
+  }
+  // Under the numbers, on a PC and on a phone.
+  expect(html.match(/は、同じYouTubeチャンネルを使っています。/g)).toHaveLength(2);
+});
+
+it('has no note about a shared channel for anyone else (#532)', async () => {
+  withDirection('hoshimachi-suisei', 34);
+  expect(await htmlOf('ja', 'hoshimachi-suisei')).not.toContain('channel-note');
 });

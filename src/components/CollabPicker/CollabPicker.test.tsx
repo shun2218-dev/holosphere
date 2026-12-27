@@ -88,6 +88,16 @@ describe('<CollabPicker />', () => {
     expect(within(form).getByDisplayValue('collab')).toHaveAttribute('name', 'view');
   });
 
+  it('empties the search with the ×, which is there only with text (#525)', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    expect(screen.queryByRole('button', { name: labels.clearText })).toBeNull();
+    await user.type(screen.getByRole('searchbox'), 'みこ');
+    await user.click(screen.getByRole('button', { name: labels.clearText }));
+    expect(avatars()).toHaveLength(talents.length);
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
   it('says so when no name matches', async () => {
     const user = userEvent.setup();
     renderPicker();

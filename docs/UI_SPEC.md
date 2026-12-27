@@ -60,6 +60,12 @@ analytics specs. They are not negotiable; a component that violates one is wrong
    `computed_at` (`analytics_snapshots`) as **"data as of …"**. Never imply real-time
    precision we don't have. A metric whose inputs are null renders as **"—"**, never `0`
    (`0` is a real value that would lie — `YOUTUBE_ANALYTICS_SPEC.md` §3).
+   Short counts (`formatCount`, #546) are **cut off, never rounded up**, so nothing reads as
+   a milestone it hasn't reached: 1億9,600万 is `1.96億`, not `2億`. 億 and B have up to two
+   decimals; 万, K and M have one below 100 of the unit and none from there. Zeros at the
+   end are dropped (`2億`). Only two are rounded up (`formatCountUp`), because a lower
+   number would be untrue: what is left before a milestone, and "N or fewer"
+   (「ふだんは1.3万以下」 for 12,345). An "at least N" is cut off.
 4. **Discovery through connection.** Every chart offers a path to "who else?" / "what
    next?" — consistent **drill-in to a talent** from every Persona B view.
 5. **Reuse, don't reinvent.** Aggregation + geometry live in pure, framework-free
@@ -275,7 +281,33 @@ After each fes., once its official list is out:
 Someone must check every added or changed entry against the list, which is an image.
 The tests check IDs, names and counts, so they miss two people with swapped colours.
 
-### 1.4 Japanese wording (#531)
+### 1.4 Controls
+
+- **Anything you press has square corners** (#522): buttons, filters, search boxes and
+  page numbers, and their placeholders while a page loads. Rounded corners are for
+  pictures and panels, circles for アバター. `rounded-label` (4px) is only for labels you
+  can't press and the focus ring of the nav's and footer's links.
+- **A filled filter that is chosen has the accent as its background, `on-accent` text and a
+  ✓**, on every page, so it doesn't depend on colour. One exception, decided by the owner
+  on 2026-12-27: the unit filter on `/talents?group=` has the accent and an ×, and no ✓.
+  The × already marks it as chosen, and it isn't one choice among several.
+- Text that only narrows a list or switches a view can stay plain text with an
+  underline, the chosen one in the accent (`/lives`, the branches).
+- Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
+  text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
+  count that is a link has › on its right (`caret-right`).
+- While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
+  and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
+  bright while the rest of the page dims (`data-nav-person`), and no line shows through
+  the dimmed faces (`data-nav-solid`) (#524).
+- A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an
+  × while there is text. The same × takes out a chosen person (`ClearChoiceLink`). All are
+  at least 44px each way (#525).
+- A plain text link that can be narrower than 44px uses `focus-box` (#521), not
+  `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
+  edge, and the box to tap and the focus ring are centred on the text.
+
+### 1.5 Japanese wording (#531)
 
 The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
 one of the forms it can find; the rest, and text outside the dictionary, need a reader.
@@ -374,6 +406,10 @@ Minecraft stream". Reads pre-localized `label` from the row; `value` formats per
 (view count vs the N). **Guardrails:** celebratory only — **never** "ranked #N among
 talents"; a talent with no qualifying milestone shows an encouraging empty state ("more to
 come"), never a zero or a deficit. Surface `computedAt` as "data as of".
+
+The nightly job deletes a kind the talent no longer has (`_milestone-write.ts`), as when
+one of ten game videos turns out to be the other's alone on a shared channel (#532). It
+deletes nothing after a read without view counts.
 
 ### 3.2 Word Cloud / favourite themes — removed
 
@@ -690,6 +726,23 @@ waiting for the recount (`waitingForRecount`), not that there are no collabs. Ro
 back past #426 also needs a rerun: the cells' field was renamed (`collabStreams` →
 `sessions`), so the old code can't read a new snapshot.
 
+### 3.8.1 Two talents on one channel (#532)
+
+Fuwawa and Mococo share one YouTube channel. The rules for whose video is whose are in
+[`ARCHITECTURE.md`](./ARCHITECTURE.md); this is what the pages show.
+
+- **On a talent's page**, a video of both counts as that talent's own, on either page: in
+  the numbers, the lists and the pictures. A solo video is only on that talent's page.
+- **Over videos** (a branch, a tag, a song, the whole site, what is rising), it counts
+  **once**.
+- **The note.** Both talent pages say this under the numbers, before anything else there
+  except the reason a number is missing. 「全員の配信時間」 has a shorter one at the top of
+  the opened list, because the two talents' hours overlap there.
+- **Names.** A song card and a tag card show both names, each a link to that talent. A
+  solo video shows one. In a Japanese sentence the two are joined with 「と」.
+- **The pair page of the two** calls the channel 「2人のチャンネル」. On a page with
+  someone else, it is the channel of whichever of the two is in the pair.
+
 ### 3.9 A talent's music page (#428)
 
 `/talents/[id]/music` has one set of counts. `src/domain/talent/talent-music.ts` puts
@@ -733,9 +786,14 @@ each music video they hosted or took part in into exactly one tab:
 - A song's page link says 「この曲のページ」 on an original and 「ほかの人の歌も見る」
   on anything else, never "other covers" on an original. Its count is every video of
   the song in the catalog, and it is left out below 2.
-- 次の大台 is the next of 10万・50万・100万・500万・1,000万・5,000万・1億・2億
-  (`view-milestones.ts`). Its line runs from the one before, and takes the accent from
-  90% of the way. A hidden count has none, and shows 「—」.
+- 次の大台 (#538) is the next of 10万・50万・100万, then every 100万 up to 1,000万, every
+  1,000万 up to 1億, and every 5,000万 from there, with no top. 20万–40万 and 60万–90万 are
+  not milestones. A song exactly on one heads for the next. `view-milestones.ts` is the
+  only definition: the badges and the activity view's 「もうすぐ大台」 use it too, though
+  the activity view shows what the last nightly job saved, and only milestones of 100万
+  or more (#542): 10万 and 50万 filled its 12 places. A song's line runs from the one
+  before, and takes the accent from 90% of the way. A hidden count has none, and shows
+  「—」.
 - Older links still work: `?shorts=` opens the Shorts tab and `?karaoke=1` the 歌枠 tab.
 - The description counts covers and originals. With neither, it says so, and counts
   their Shorts, 歌枠 and 踊ってみた when they have some.

@@ -8,6 +8,7 @@ import type { MissingSetlist } from '@/domain/live/live';
 
 import ja from '@/i18n/dictionaries/ja.json';
 
+import NotFound from '../../not-found';
 import LivePage, { generateMetadata, generateStaticParams } from './page';
 
 // No live is recorded as checked yet, so the tests record one.
@@ -61,10 +62,16 @@ async function htmlFor(...args: Parameters<typeof pageFor>) {
 }
 
 it('is not found before anything streams, for a slug it does not have', async () => {
-  await expect(pageFor('no-such-live')).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
-  for (const { slug } of generateStaticParams()) await expect(pageFor(slug)).resolves.toBeTruthy();
+  // A real 404 takes both: see `missing/page.tsx`.
+  expect(await pageFor('no-such-live')).toEqual(<NotFound />);
+  await expect(
+    generateMetadata({
+      params: Promise.resolve({ lang: 'ja', slug: 'no-such-live' }),
+      searchParams: Promise.resolve({}),
+    }),
+  ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+  for (const { slug } of generateStaticParams())
+    await expect(pageFor(slug)).resolves.not.toEqual(<NotFound />);
 });
 
 it.each(['ja', 'en'])('renders every live in %s', async (lang) => {
@@ -121,7 +128,7 @@ it('shows where a live went, when it had more than one city', async () => {
 it('leaves only the songs someone sang, and links a song that has a page', async () => {
   const html = await htmlFor('6th-fes', { talent: 'hoshimachi-suisei', show: '1' });
   // Stellar Stellar, PLATONIC GIRL, and the two everyone in STAGE1 sang.
-  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*>4<\/span>曲/);
+  expect(html).toMatch(/星街すいせい<\/a>が歌った曲 <span[^>]*><span[^>]*>4<\/span>曲/);
   expect(html).toContain('（うち全員の曲 2曲）');
   expect(html).toContain('href="/ja/music/songs/stellar-stellar"');
   expect(html).not.toContain('data-testid="live-show-2"');
@@ -129,7 +136,9 @@ it('leaves only the songs someone sang, and links a song that has a page', async
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {
   const partial = await htmlFor('serendipity', { talent: 'vestia-zeta', show: '2' }, 'en');
-  expect(partial).toMatch(/Vestia Zeta<\/a>: <span[^>]*>0<\/span> songs confirmed/);
+  expect(partial).toMatch(
+    /Vestia Zeta<\/a>: <span[^>]*><span[^>]*>0<\/span> songs<\/span> confirmed/,
+  );
   expect(partial).not.toContain(' sang ');
   const withGuest = await htmlFor('connect-the-world', {}, 'en');
   expect(withGuest).toContain('All performers except guests');

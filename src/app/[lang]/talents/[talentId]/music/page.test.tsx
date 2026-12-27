@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
 
+import NotFound from '../../../not-found';
 import TalentMusicPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
@@ -38,8 +39,8 @@ const pageFor = (talentId: string) =>
     searchParams: Promise.resolve({}),
   });
 
-// The page itself throws, not a part of it under `<Suspense>`: only then is the
-// status a real 404 (#284).
+// The page itself is the not-found view, not a part of it under `<Suspense>`, and the
+// metadata calls `notFound()`: together they make a real 404 (#284, `missing/page.tsx`).
 it.each([
   'no-such-talent',
   // The real id is `pekora`.
@@ -47,23 +48,24 @@ it.each([
   // Not decodable: no talent, and no crash.
   '%E0%A4%A',
 ])('/en/talents/%s/music is not found before anything streams', async (talentId) => {
-  await expect(pageFor(talentId)).rejects.toMatchObject({
-    digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
-  });
+  expect(await pageFor(talentId)).toEqual(<NotFound />);
   expect(reads.catalog).toBe(0);
 });
 
 it('checks a known id on the roster alone, and leaves the catalog to the stream', async () => {
-  await expect(pageFor('pekora')).resolves.toBeTruthy();
+  await expect(pageFor('pekora')).resolves.not.toEqual(<NotFound />);
   expect(reads.catalog).toBe(0);
 });
 
-it('gives a not-found title to an id that cannot be decoded, without throwing', async () => {
-  const metadata = await generateMetadata({
-    params: Promise.resolve({ lang: 'en', talentId: '%E0%A4%A' }),
-    searchParams: Promise.resolve({}),
-  });
-  expect(metadata.title).toBe('Talent not found');
+it('answers 404 from the metadata, without reading songs', async () => {
+  const metadataFor = (talentId: string) =>
+    generateMetadata({
+      params: Promise.resolve({ lang: 'en', talentId }),
+      searchParams: Promise.resolve({}),
+    });
+  const notFound = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' };
+  await expect(metadataFor('%E0%A4%A')).rejects.toMatchObject(notFound);
+  await expect(metadataFor('no-such-talent')).rejects.toMatchObject(notFound);
   expect(reads.catalog).toBe(0);
 });
 
@@ -119,4 +121,18 @@ it('says "1 video" for a year with one song, and "2 videos" for two, in English 
   expect(html).toMatch(/>2026<[\s\S]*?>2 videos</);
   expect(html).toMatch(/>2025<[\s\S]*?>1 video</);
   expect(html).not.toContain('1 videos');
+});
+
+it('names no other channel on a song of both on the shared channel (#532)', async () => {
+  const [fuwawa, mococo] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+  reads.videos = [
+    { ...song('joint', '2026-06-01', 'cover'), hostId: fuwawa, participantIds: [fuwawa, mococo] },
+    { ...song('guest', '2026-05-01', 'cover'), participantIds: ['pekora', mococo] },
+  ];
+  const stream = await renderToReadableStream(await pageFor(mococo));
+  await stream.allReady;
+  const html = (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  expect(html).toContain('Song joint');
+  expect(html).toContain('on Usada Pekora&#x27;s channel');
+  expect(html).not.toContain('on Fuwawa');
 });

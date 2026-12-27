@@ -137,6 +137,36 @@ describe('buildTalentMoments', () => {
     expect(m.note).toBe('(usually 1 or fewer)');
   });
 
+  it.each([
+    [1.01, '2', '2'],
+    [9_999, '9,999', '9,999'],
+    [9_999.5, '1万', '10K'],
+    [11_999, '1.2万', '12K'],
+    [12_000, '1.2万', '12K'],
+    [12_000.5, '1.3万', '12.1K'],
+    [12_001, '1.3万', '12.1K'],
+    [12_345, '1.3万', '12.4K'],
+    [999_999, '100万', '1M'],
+  ])('rounds the usual pace up, so "%f or fewer" is true (#546)', (baseline, japanese, english) => {
+    const noteIn = (dict: typeof ja, locale: 'ja' | 'en') =>
+      buildTalentMoments(
+        sources({ chapters: [chapter({ baselineCommentsPerDay: baseline })] }),
+        dict.talentMoments,
+        locale,
+      )[0].note;
+    expect(noteIn(ja, 'ja')).toBe(`（ふだんは${japanese}以下）`);
+    expect(noteIn(en, 'en')).toBe(`(usually ${english} or fewer)`);
+  });
+
+  it('cuts the spike itself off, like every other count (#546)', () => {
+    const [m] = buildTalentMoments(
+      sources({ chapters: [chapter({ commentsPerDay: 129_999, baselineCommentsPerDay: 12_345 })] }),
+      ja.talentMoments,
+      'ja',
+    );
+    expect(m.value).toBe('1日12.9万コメント');
+  });
+
   it('keeps one spike per video, the strongest', () => {
     const moments = buildTalentMoments(
       sources({

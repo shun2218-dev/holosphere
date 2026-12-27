@@ -48,7 +48,7 @@ const songSummary = (title: string, videos: MusicVideo[], talents: number, lang:
           new Date(iso),
         ),
       views: (value) => formatCount(value, lang),
-      name: (id) => NAMES[id] ?? id,
+      name: ({ hostId }) => NAMES[hostId] ?? hostId,
     },
     lang,
   );

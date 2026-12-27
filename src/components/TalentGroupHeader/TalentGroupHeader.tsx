@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/utils/cn';
 
 export interface TalentGroupHeaderProps {
@@ -7,7 +8,7 @@ export interface TalentGroupHeaderProps {
   heading: string;
   /** Already formatted: 「hololive JP・2026年9月デビューの4人」. Empty for none. */
   summary: string;
-  /** The filter, and the link that removes it: 「アソビ★まわり隊！ 4人 ×」. */
+  /** The filter, and the link that removes it: 「アソビ★まわり隊！ 4人」, with an × after it. */
   clear: { label: string; hint: string; href: string };
   /** Their whole branch: 「JPの49人をすべて見る」. */
   branch: { label: string; href: string };
@@ -15,7 +16,7 @@ export interface TalentGroupHeaderProps {
 }
 
 const CHIP =
-  'inline-flex min-h-11 items-center gap-3 rounded-control px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
+  'inline-flex min-h-11 items-center gap-3 px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
 
 /**
  * The top of `/talents?group=…` (#427): where the unit name on a talent's page
@@ -42,10 +43,10 @@ export function TalentGroupHeader({
         <Link
           href={clear.href}
           data-testid="talent-group-clear"
-          className={cn(CHIP, 'bg-ink font-medium text-page')}
+          className={cn(CHIP, 'bg-accent font-medium text-on-accent')}
         >
           {clear.label}
-          <span aria-hidden="true">×</span>
+          <Icon name="close" size="sm" />
           <span className="sr-only"> — {clear.hint}</span>
         </Link>
         <Link

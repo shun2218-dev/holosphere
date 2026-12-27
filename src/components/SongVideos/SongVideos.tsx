@@ -6,6 +6,7 @@ import {
   type AnniversaryLabels,
 } from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { FacetChip } from '@/components/MusicFacetBar/MusicFacetBar';
+import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { formatMusicDate, MusicStat, type VideoCardLabels } from '@/components/VideoCard/VideoCard';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
@@ -245,11 +246,15 @@ function Talents({
     <div className="mt-1 font-medium leading-normal">
       {names(folds ? talents.slice(0, 1) : talents)}
       {folds ? (
-        <details>
-          <summary className="cursor-pointer py-1.5 text-[13px] text-muted hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+        <details className="group/more">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1.5 text-[13px] text-muted hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
             {fillTemplate(labels.moreTalents, {
               count: new Intl.NumberFormat(locale).format(talents.length - 1),
             })}
+            <Icon
+              name="caret-down"
+              className="-rotate-90 transition-transform group-open/more:rotate-0 motion-reduce:transition-none"
+            />
           </summary>
           {names(talents.slice(1))}
         </details>
@@ -290,7 +295,7 @@ function MoreLink({
         href={href}
         scroll={false}
         data-testid={testId}
-        className="inline-flex min-h-12 items-center rounded-control border border-accent px-6 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+        className="inline-flex min-h-12 items-center border border-accent px-6 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
       >
         {children}
       </Link>

@@ -40,7 +40,7 @@ import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
-
+import NotFound from '../../not-found';
 import { livePeople } from '../live-people';
 import { songLinks } from './song-links';
 
@@ -65,7 +65,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const t = (await getDictionary(locale)).lives.detail;
   const live = LIVES_BY_SLUG.get(slug);
-  if (!live) return { title: t.notFound };
+  // From here, not the page: see `missing/page.tsx`.
+  if (!live) notFound();
   return pageMetadata({
     locale,
     path: `/lives/${live.slug}`,
@@ -91,7 +92,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function LivePage({ params, searchParams }: PageProps) {
   const { lang, slug } = await params;
   const live = LIVES_BY_SLUG.get(slug);
-  if (!live) notFound();
+  if (!live) return <NotFound />;
   const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
   const [dict, personOf] = await Promise.all([getDictionary(locale), livePeople(locale)]);
   const t = dict.lives.detail;

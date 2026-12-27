@@ -438,7 +438,14 @@ export const SecondPageOfAFilter: Story = {
   args: view(STREAMS, SUISEI_MIKO_PAIR, { host: 'second', page: 2 }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pair-filter-second')).toHaveAttribute('aria-current', 'true');
+    const chosen = canvas.getByTestId('pair-filter-second');
+    await expect(chosen).toHaveAttribute('aria-current', 'true');
+    // Square, and a ✓ besides the accent (#522).
+    await expect(getComputedStyle(chosen).borderRadius).toBe('0px');
+    await expect(within(chosen).getByTestId('icon-check')).toBeVisible();
+    await expect(
+      within(canvas.getByTestId('pair-filter')).getAllByTestId('icon-check'),
+    ).toHaveLength(1);
     await expect(canvas.getByTestId('pair-range')).toHaveTextContent('168回のうち31〜60');
     await expect(canvas.getByTestId('pair-previous')).toHaveAttribute(
       'href',
@@ -779,7 +786,7 @@ export const English: Story = {
     await expect(canvas.getByTestId('pair-count-note')).toHaveTextContent(
       '350 videos in all (8 Shorts among them). One event streamed from several channels counts once. Videos imported',
     );
-    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.3M views');
+    await expect(canvas.getByTestId('pair-most-watched')).toHaveTextContent('17.2M views');
     await expect(canvas.getByTestId('pair-row-host-cNL9fTlnW38')).toHaveTextContent(
       "Tokoyami Towa's stream",
     );
@@ -806,5 +813,60 @@ export const SameEventInEnglishOnAPhone: Story = {
     await expect(within(canvasElement).getByTestId('pair-count-note')).toHaveTextContent(
       '4 videos in all (1 Short among them).',
     );
+  },
+};
+
+const FUWAMOCO: PairOfTalents = { first: 'mococo-abyssgard', second: 'fuwawa-abyssgard' };
+/** Mostly the shared channel's videos, which are saved under Fuwawa, and one elsewhere. */
+const FUWAMOCO_STREAMS: PairStreamFact[] = [
+  ...Array.from({ length: 5 }, (_, i) =>
+    fact(
+      `fuwamoco-${i}`,
+      `2026-0${i + 1}-10T12:00:00Z`,
+      'fuwawa-abyssgard',
+      `【FUWAMOCO MORNING】episode ${i + 1}`,
+      40,
+      90_000 + i,
+    ),
+  ),
+  fact(
+    'advent',
+    '2025-11-02T12:00:00Z',
+    'nerissa-ravencroft',
+    '【#holoAdvent】offcollab',
+    120,
+    5_000,
+  ),
+];
+
+/** The two who share a channel (#532): it is both of theirs, so no single name is on it. */
+export const SharedChannel: Story = {
+  args: {
+    ...people(FUWAMOCO.first, FUWAMOCO.second),
+    ...view(FUWAMOCO_STREAMS, FUWAMOCO),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
+    await expect(filter.map((chip) => chip.textContent)).toEqual([
+      'すべて6回',
+      '2人のチャンネル5回',
+      'ほかの人の配信1回',
+    ]);
+    await expect(canvas.getByTestId('pair-row-host-fuwamoco-0')).toHaveTextContent(
+      '2人のチャンネル',
+    );
+    await expect(canvas.queryByText('フワワ・アビスガードの配信')).toBeNull();
+  },
+};
+
+export const SharedChannelEnglishPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    ...people(FUWAMOCO.first, FUWAMOCO.second, 'en'),
+    ...view(FUWAMOCO_STREAMS, FUWAMOCO, {}, 'en'),
+    labels: en.talent.pair,
+    summaryLabels: en.summary.pair,
+    locale: 'en',
   },
 };

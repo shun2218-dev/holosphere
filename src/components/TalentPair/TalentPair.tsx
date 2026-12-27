@@ -6,6 +6,7 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { isSharedChannelOwner } from '@/data/shared-channel';
 import { japanYear } from '@/domain/japan-year';
 import { buildPairSummary, type PairSummaryLabels } from '@/domain/summary/pair-summary';
 import {
@@ -269,10 +270,13 @@ function PersonName({ person, locale }: { person: TalentPairPerson; locale: Loca
 
 /** The person whose channel `hostId` is, if the page knows them. */
 function personOf(props: TalentPairProps, hostId: string): TalentPairPerson | undefined {
-  if (hostId === props.first.id) return props.first;
-  if (hostId === props.second.id) return props.second;
-  return props.people[hostId];
+  const host = pairHostOf(hostId, { first: props.first.id, second: props.second.id });
+  return host === 'others' ? props.people[hostId] : props[host];
 }
+
+/** The two share one channel, so none of it is one person's (#532). */
+const shareChannel = ({ first, second }: Pick<TalentPairProps, 'first' | 'second'>) =>
+  isSharedChannelOwner(first.id) && isSharedChannelOwner(second.id);
 
 /** 「星街すいせいの配信」 in their colour, or 「ほかの人の配信」 muted. */
 function HostName({
@@ -287,6 +291,13 @@ function HostName({
   template: string;
   testId?: string;
 }) {
+  if (shareChannel(props) && isSharedChannelOwner(hostId)) {
+    return (
+      <span className="text-ink" data-testid={testId}>
+        {props.labels.sharedChannel}
+      </span>
+    );
+  }
   const person = personOf(props, hostId);
   if (!person) {
     return (
@@ -674,7 +685,7 @@ function PairList(props: TalentPairProps & { small: boolean; formats: Formats })
             data-testid="pair-more"
             className={cn(
               linkFocus,
-              'flex min-h-12 items-center justify-center gap-2 rounded-control px-8 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/10 lg:inline-flex',
+              'flex min-h-12 items-center justify-center gap-2 px-8 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] hover:bg-white/10 lg:inline-flex',
             )}
           >
             {labels.more}
@@ -726,7 +737,13 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
     },
     { host: 'others', label: labels.filterOthers, count: summary.byHost.others },
   ];
-  const shown = chips.filter((chip) => chip.host === null || chip.count > 0);
+  const shown = chips
+    .filter((chip) => chip.host === null || chip.count > 0)
+    .map((chip) =>
+      chip.person && shareChannel(props)
+        ? { ...chip, label: labels.sharedChannel, person: undefined }
+        : chip,
+    );
   // A collab streamed on two channels is under both, so the chips can add up past 「すべて」.
   const overlaps =
     summary.byHost.first + summary.byHost.second + summary.byHost.others > summary.total;
@@ -777,10 +794,11 @@ function PairControls(props: TalentPairProps & { pair: Pair }) {
               data-testid={`pair-filter-${chip.host ?? 'all'}`}
               className={cn(
                 linkFocus,
-                'inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-control px-3 text-[13px] leading-snug transition-colors motion-reduce:transition-none lg:gap-2 lg:px-4 lg:text-sm',
-                current ? 'bg-ink text-on-accent' : 'bg-white/8 hover:bg-white/16',
+                'inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap px-3 text-[13px] leading-snug transition-colors motion-reduce:transition-none lg:gap-2 lg:px-4 lg:text-sm',
+                current ? 'bg-accent text-on-accent' : 'bg-white/8 hover:bg-white/16',
               )}
             >
+              {current ? <Icon name="check" /> : null}
               <span style={current ? undefined : colour(chip.person)}>{chip.label}</span>
               <span className="text-[11px] tabular-nums opacity-75 lg:text-xs">
                 {fillTemplate(labels.filterCount, { count: number.format(chip.count) })}

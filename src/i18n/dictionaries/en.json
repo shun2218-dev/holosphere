@@ -8,7 +8,6 @@
     "analyticsTitle": "Activity",
     "analyticsDescription": "What's happening across hololive: this week's celebrations, videos picking up, milestones, how fast views are growing, and when streams start.",
     "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, top games, and who they stream with most.",
-    "talentNotFound": "Talent not found",
     "musicTitle": "Music",
     "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
     "songHubDescription": "“{name}” on HoloSphere: {videos} from {talents}, in posting order.",
@@ -72,6 +71,7 @@
       "searchLabel": "Search talents",
       "searchPlaceholder": "Talent name",
       "searchSubmit": "Search",
+      "clearText": "Clear the text",
       "branchGroup": "Branch",
       "allBranches": "All",
       "withCount": "{label} {count}",
@@ -157,7 +157,8 @@
     "search": {
       "label": "Search music",
       "placeholder": "Song or talent",
-      "submit": "Search"
+      "submit": "Search",
+      "clearText": "Clear the text"
     },
     "facets": {
       "filtersAria": "Music filters",
@@ -277,6 +278,7 @@
         },
         "search": "Search song titles",
         "searchSubmit": "Search",
+        "clearText": "Clear the text",
         "columns": {
           "song": "Song",
           "views": "Views",
@@ -306,9 +308,8 @@
         "catalog": "See songs from all of hololive",
         "updated": "Views updated {date}.",
         "gain": "“Last 7 days” is the gain since the last reading on the day 7 days ago. A song with no reading then shows “—”.",
-        "milestones": "The next milestone is the next of {list} views. The line shows how far a song has come from the one before.",
-        "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise.",
-        "milestoneJoin": ", "
+        "milestones": "Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The line shows how far a song has come from the previous milestone to the next.",
+        "eta": "The days are an estimate from how fast a song is growing now, shown only for songs close to a milestone. They aren't a promise."
       },
       "empty": {
         "heading": "No covers or original songs yet",
@@ -378,6 +379,7 @@
       },
       "viewsPending": "Only {date}'s view totals so far. Gains show once there are view totals for two days.",
       "viewsPendingNone": "Gains show once there are view totals for two days.",
+      "sharedChannel": "{first} and {second} share one YouTube channel. Its videos and numbers appear on both pages. Videos confirmed as solo appear only on that talent's page.",
       "mates": {
         "heading": "The other {count} in {group}",
         "all": "All {count} in {group}"
@@ -491,7 +493,7 @@
     },
     "topSongs": "Most viewed songs",
     "recentOriginals": "Recent original songs",
-    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. The milestones are {list} views. The days are an estimate from how fast a song is growing now.",
+    "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The days are an estimate from how fast a song is growing now.",
     "songGrowth": {
       "gain": "+{count}",
       "window": "last 7 days",
@@ -567,6 +569,7 @@
       "columnLength": "Length",
       "hostOf": "{name}'s stream",
       "hostOthers": "Someone else's stream",
+      "sharedChannel": "Their shared channel",
       "separator": " · ",
       "views": "{count} views",
       "viewsUnknown": "Views not known",
@@ -602,6 +605,7 @@
       "searchLabel": "Search talents",
       "searchPlaceholder": "Talent name",
       "searchSubmit": "Search",
+      "clearText": "Clear the text",
       "branchGroup": "Branch",
       "allBranches": "All",
       "withCount": "{label} {count}",
@@ -730,12 +734,13 @@
     "filter": {
       "label": "Filter by performer",
       "submit": "Search",
+      "clearText": "Clear the text",
       "matchesAria": "Matching performers",
       "noMatch": "No performer by that name.",
       "matchCountOne": "1 performer found",
       "matchCountOther": "{count} performers found",
       "selected": "Lives with {name}",
-      "clear": "Remove"
+      "clearOf": "Remove the filter for {name}"
     },
     "kinds": {
       "aria": "Kind of live",
@@ -773,7 +778,6 @@
     "clearAll": "Clear filters",
     "detail": {
       "back": "Lives",
-      "notFound": "Live not found",
       "description": "The venue, performers and setlist of {title} ({date}).",
       "header": {
         "date": "Date",
@@ -821,7 +825,7 @@
         "knownOther": ": [{count}] songs confirmed",
         "ofAll": " ({count} with everyone)",
         "ofAllButGuests": " ({count} with everyone except guests)",
-        "clear": "Clear",
+        "clearOf": "Clear the selection of {name}",
         "none": "No songs are confirmed as theirs.",
         "encore": "Encore",
         "encoreOf": "{show} encore",
@@ -952,7 +956,7 @@
     },
     "milestones": {
       "heading": "Close to a milestone",
-      "lead": "Videos on course to reach their next round number soon, at their current pace",
+      "lead": "Videos on course to reach a milestone of 1M views or more soon, at their current pace",
       "target": "{target}",
       "until": " views {eta}",
       "etaSingle": "in about {value} {unit}",
@@ -963,11 +967,11 @@
       "unitWeeks": "weeks",
       "unitMonth": "month",
       "unitMonths": "months",
-      "listAria": "Videos close to their next milestone, soonest first",
+      "listAria": "Videos close to a milestone of 1M views or more, soonest first",
       "showAll": "Show all {count}",
       "scrollHint": "Scroll sideways.",
       "note": "An estimate from the current pace, so the date can't be promised.",
-      "empty": "No video is on course for a milestone right now.",
+      "empty": "No video is on course for a milestone of 1M views or more right now.",
       "etaWithin": "within {high} {unit}"
     },
     "pulse": {
@@ -1031,6 +1035,7 @@
       "streamsOne": "1 stream",
       "streamsOther": "{count} streams",
       "separator": " · ",
+      "sharedChannel": "{first}'s and {second}'s hours include the same shared streams.",
       "empty": "No airtime to show yet."
     }
   },

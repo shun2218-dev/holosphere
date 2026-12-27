@@ -8,7 +8,6 @@
     "analyticsTitle": "アクティビティ",
     "analyticsDescription": "ホロライブ全体でいま何が起きているか：今週のお祝い、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
     "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく遊ぶゲーム、よく一緒に配信する相手。",
-    "talentNotFound": "タレントが見つかりません",
     "musicTitle": "楽曲",
     "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
@@ -72,6 +71,7 @@
       "searchLabel": "タレントを検索",
       "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
+      "clearText": "入力を消す",
       "branchGroup": "支部",
       "allBranches": "すべて",
       "withCount": "{label} {count}",
@@ -157,7 +157,8 @@
     "search": {
       "label": "楽曲を検索",
       "placeholder": "曲名・タレント名",
-      "submit": "検索"
+      "submit": "検索",
+      "clearText": "入力を消す"
     },
     "facets": {
       "filtersAria": "楽曲の絞り込み",
@@ -277,6 +278,7 @@
         },
         "search": "曲名で検索",
         "searchSubmit": "検索",
+        "clearText": "入力を消す",
         "columns": {
           "song": "曲",
           "views": "再生数",
@@ -307,8 +309,7 @@
         "updated": "再生数は{date}に更新。",
         "gain": "「この7日」は、7日前の最後の記録から今までに増えた数です。その記録がない曲は「—」。",
         "milestones": "大台は、10万・50万・100万回、その先は1,000万回まで100万回ごと、1億回まで1,000万回ごと、1億回からは5,000万回ごとです。線は、ひとつ前の大台からどこまで進んだかを表しています。",
-        "eta": "日数は、いまの伸び方から計算した目安で、大台に近い曲だけに表示しています。実際とは異なることがあります。",
-        "milestoneJoin": "・"
+        "eta": "日数は、いまの伸び方から計算した目安で、大台に近い曲だけに表示しています。実際とは異なることがあります。"
       },
       "empty": {
         "heading": "歌ってみた・オリジナル曲の動画は、まだありません",
@@ -378,6 +379,7 @@
       },
       "viewsPending": "いま見られる再生数は{date}の分だけです。2日分の再生数がそろうと、増えた数を出します。",
       "viewsPendingNone": "2日分の再生数がそろうと、増えた数を出します。",
+      "sharedChannel": "{first}と{second}は、同じYouTubeチャンネルを使っています。動画と数字は、両方のページに表示されます。ソロと確認できた動画は、そのタレントのページだけに表示されます。",
       "mates": {
         "heading": "{group}のほかの{count}",
         "all": "{group}の{count}を一覧で見る"
@@ -567,6 +569,7 @@
       "columnLength": "長さ",
       "hostOf": "{name}の配信",
       "hostOthers": "ほかの人の配信",
+      "sharedChannel": "2人のチャンネル",
       "separator": "・",
       "views": "{count}回再生",
       "viewsUnknown": "再生数は不明",
@@ -602,6 +605,7 @@
       "searchLabel": "タレントを検索",
       "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
+      "clearText": "入力を消す",
       "branchGroup": "支部",
       "allBranches": "すべて",
       "withCount": "{label} {count}",
@@ -730,12 +734,13 @@
     "filter": {
       "label": "出演者名で絞り込む",
       "submit": "検索",
+      "clearText": "入力を消す",
       "matchesAria": "名前の合う出演者",
       "noMatch": "この名前の出演者は見つかりません。",
       "matchCountOne": "1人見つかりました",
       "matchCountOther": "{count}人見つかりました",
       "selected": "出演者：{name}",
-      "clear": "外す"
+      "clearOf": "{name}の絞り込みを外す"
     },
     "kinds": {
       "aria": "公演の種類",
@@ -773,7 +778,6 @@
     "clearAll": "絞り込みを外す",
     "detail": {
       "back": "ライブ",
-      "notFound": "ライブが見つかりません",
       "description": "{title}（{date}）の会場、出演者、セットリスト。",
       "header": {
         "date": "日付",
@@ -821,7 +825,7 @@
         "knownOther": "が歌ったと確認できた曲 [{count}]曲",
         "ofAll": "（うち全員の曲 {count}曲）",
         "ofAllButGuests": "（うちゲストを除く全員の曲 {count}曲）",
-        "clear": "選択を外す",
+        "clearOf": "{name}の選択を外す",
         "none": "{name}が歌ったと確認できた曲はありません。",
         "encore": "アンコール",
         "encoreOf": "{show} アンコール",
@@ -952,7 +956,7 @@
     },
     "milestones": {
       "heading": "もうすぐ大台",
-      "lead": "いまの伸び方なら、もうすぐ次の大台に届きそうな動画",
+      "lead": "いまの伸び方なら、もうすぐ100万回以上の大台に届きそうな動画",
       "target": "{target}",
       "until": "回まで {eta}",
       "etaSingle": "あと約{value}{unit}",
@@ -963,11 +967,11 @@
       "unitWeeks": "週間",
       "unitMonth": "か月",
       "unitMonths": "か月",
-      "listAria": "もうすぐ大台に届きそうな動画（早い順）",
+      "listAria": "もうすぐ100万回以上の大台に届きそうな動画（早い順）",
       "showAll": "{count}本をすべて見る",
       "scrollHint": "横にスクロール。",
       "note": "いまの伸び方から計算した目安です。実際とは異なることがあります。",
-      "empty": "現在、大台に届きそうな動画はありません。",
+      "empty": "現在、100万回以上の大台に届きそうな動画はありません。",
       "etaWithin": "あと{high}{unit}以内"
     },
     "pulse": {
@@ -1023,6 +1027,7 @@
       "streamsOne": "1本",
       "streamsOther": "{count}本",
       "separator": "・",
+      "sharedChannel": "{first}と{second}の配信時間には、2人の同じ配信が入っています。",
       "empty": "まだ配信時間の記録がありません。"
     }
   },

@@ -18,6 +18,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
+import { isOwnVideo } from '@/data/shared-channel';
 import { buildCollabShare, type CollabShare } from '@/domain/collab/collab-share';
 import {
   COLLAB_EGOS_KEY,
@@ -90,6 +91,7 @@ import {
   toTalentMilestone,
   toTalentReplay,
 } from './mappers';
+import { ownStreams } from './own-streams';
 import {
   analyticsSnapshots,
   METRICS_SWEEPS_KEY,
@@ -112,8 +114,8 @@ import { ANALYTICS_TAG, MUSIC_TAG, STREAMS_TAG, TALENTS_TAG, talentTag } from '.
  * Each function is a Cache Components (`use cache`) entry point:
  *   - `cacheLife('hours')` gives ISR-style time-based revalidation — the data
  *     changes a few times a day at most, so an hourly window is appropriate.
- *   - `cacheTag(...)` lets the mutation layer invalidate precisely (per entity)
- *     via `updateTag`/`revalidateTag` instead of blowing away the whole route.
+ *   - `cacheTag(...)` lets the ingestion and analytics endpoints invalidate precisely
+ *     (per entity) via `revalidateTag` instead of blowing away the whole route.
  *
  * The Drizzle query builder fully parameterizes every value, so these reads are
  * not susceptible to SQL injection. Results are mapped into the exact domain
@@ -307,9 +309,8 @@ export async function getTalentPageData(
 ): Promise<TalentPageData | null> {
   'use cache';
   cacheLife('hours');
-  // Coarse tags keep existing ingestion/admin invalidation (`revalidateTag`/
-  // `updateTag` on STREAMS_TAG/TALENTS_TAG) busting this entry; the precise
-  // per-talent tag is additive for future fine-grained invalidation.
+  // The coarse tags keep ingestion's `revalidateTag(STREAMS_TAG)` busting this entry;
+  // the precise per-talent tag is additive for future fine-grained invalidation.
   cacheTag(TALENTS_TAG, STREAMS_TAG, talentTag(talentId));
 
   // 1. The subject talent. Absent → signal not-found to the caller.
@@ -318,11 +319,11 @@ export async function getTalentPageData(
   });
   if (!talentRow) return null;
 
-  // 2a. Streams this talent hosted (uses `streams_host_id_idx`).
+  // 2a. This talent's own streams (uses `streams_host_id_idx`).
   // 2b. Stream ids this talent participated in (uses `stream_participants_talent_id_idx`).
   const [hostedRows, participationRows] = await Promise.all([
     db.query.streams.findMany({
-      where: eq(streams.hostId, talentId),
+      where: ownStreams(talentId),
       columns: STREAM_FACT_COLUMNS,
       with: { participants: { columns: { talentId: true } } },
       orderBy: [asc(streams.startedAt), asc(streams.id)],
@@ -381,7 +382,7 @@ export async function getTalentPageData(
   const self = roster.find((talent) => talent.id === talentId) ?? toTalent(talentRow);
 
   const profile = buildTalentProfile(self, roster, relevantStreams);
-  const hostedStreams = relevantStreams.filter((stream) => stream.hostId === talentId);
+  const hostedStreams = relevantStreams.filter((stream) => isOwnVideo(stream, talentId));
   // Only the years: the direction is all the page shows of the trends (#388).
   const direction = buildDirection(
     buildCategoryTrends(hostedStreams, 'year').buckets,
@@ -395,10 +396,9 @@ export async function getTalentPageData(
  * One talent's milestone records, for the 盛り上がった動画 list (#387) and the share card.
  *
  * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
- * per kind), tagged with the precise `talentTag(id)` so the nightly analytics job's
- * UPSERTs invalidate exactly this entry — and the coarse `TALENTS_TAG` so existing
- * roster invalidation still busts it. Ordered by `kind` (`most_viewed_stream`
- * before `nth_game_stream`) for a stable card order; returns `[]` when the talent
+ * per kind). `ANALYTICS_TAG` lets the nightly job's `revalidateTag` refresh it; the
+ * precise `talentTag(id)` is additive for future fine-grained invalidation. Ordered by
+ * `kind` (`most_viewed_stream` before `nth_game_stream`) for a stable card order; returns `[]` when the talent
  * has no milestone yet (the component renders an encouraging empty state, never a
  * deficit).
  */
@@ -429,9 +429,9 @@ export async function getTalentMilestones(talentId: string): Promise<TalentMiles
  * 90-day window to under two sweeps. The nightly rollup reads history under a per-video cap (a
  * job-side concern) and stores the finished series, so the request path is one small row.
  *
- * Tagged with the precise `talentTag(id)` + coarse `ANALYTICS_TAG`/`STREAMS_TAG`, so both the
- * nightly cache-bust and ingestion/admin invalidation refresh it. Returns the empty series —
- * `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
+ * The coarse `ANALYTICS_TAG`/`STREAMS_TAG` let both the nightly cache-bust and ingestion's
+ * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future.
+ * Returns the empty series — `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
  * that has not populated history, or a fresh database), so the component renders its
  * encouraging empty state.
  */
@@ -635,10 +635,9 @@ export async function getPredictions(): Promise<PredictionsView> {
  * `talent_devotion` row the nightly job UPSERTs.
  *
  * A tiny, per-talent scoped read of the precomputed rollup — never a per-request derivation
- * over `video_stats` (ARCHITECTURE §3). Tagged with the precise `talentTag(id)` so the nightly
- * UPSERT invalidates exactly this entry, and the coarse `STREAMS_TAG` so ingestion/admin
- * invalidation still busts it (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
- * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
+ * over `video_stats` (ARCHITECTURE §3). The coarse `STREAMS_TAG` lets ingestion's
+ * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future
+ * (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
  * like-rate record (`topVideo`) feeds the 盛り上がった動画 list (#387); this read is a
  * pure table lookup. Returns the empty view
  * — ratios `null` — when the rollup is absent (the reality until the metrics sweep populates
@@ -825,7 +824,8 @@ export async function getTalentMusic(talentId: string): Promise<TalentMusicView>
     );
 
   return buildMusicHighlights(
-    rows.map((row) => toMusicVideo(row, [row.hostId])),
+    // They posted or took part in every row, so they are on it. No one else is needed.
+    rows.map((row) => toMusicVideo(row, [row.hostId, talentId])),
     talentId,
   );
 }
@@ -876,7 +876,7 @@ export async function getTalentRecentStreams(
       tags: streams.tags,
     })
     .from(streams)
-    .where(eq(streams.hostId, talentId))
+    .where(ownStreams(talentId))
     // `id` breaks ties deterministically when two uploads share a timestamp.
     .orderBy(desc(streams.startedAt), asc(streams.id))
     .limit(limit);
@@ -1025,7 +1025,7 @@ export async function getTalentTopVideos(talentId: string, limit: number): Promi
     .select({ id: streams.id, title: streams.title, viewCount: videoStats.viewCount })
     .from(streams)
     .innerJoin(videoStats, eq(videoStats.videoId, streams.id))
-    .where(and(eq(streams.hostId, talentId), isNotNull(videoStats.viewCount)))
+    .where(and(ownStreams(talentId), isNotNull(videoStats.viewCount)))
     .orderBy(desc(videoStats.viewCount), asc(streams.id))
     .limit(limit);
 
