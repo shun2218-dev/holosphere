@@ -4,7 +4,6 @@ import {
   type AnniversaryBadge,
   anniversaryBadgeOf,
   anniversaryBadges,
-  VIEW_MILESTONE_THRESHOLDS,
   viewMilestoneBadgeOf,
 } from './song-anniversary';
 
@@ -68,15 +67,14 @@ describe('anniversaryBadgeOf', () => {
 });
 
 describe('viewMilestoneBadgeOf', () => {
-  it('returns the highest reached threshold', () => {
-    expect(viewMilestoneBadgeOf(1_400_000)).toEqual({
-      kind: 'view_milestone',
-      threshold: 1_000_000,
-    });
-    expect(viewMilestoneBadgeOf(120_000_000)).toEqual({
-      kind: 'view_milestone',
-      threshold: 100_000_000,
-    });
+  it.each([
+    [1_400_000, 1_000_000],
+    [2_500_000, 2_000_000],
+    [120_000_000, 100_000_000],
+    [160_000_000, 150_000_000],
+    [1_020_000_000, 1_000_000_000],
+  ])('wears the highest one reached: %i has %i', (views, threshold) => {
+    expect(viewMilestoneBadgeOf(views)).toEqual({ kind: 'view_milestone', threshold });
   });
 
   it('lights exactly at a threshold (boundary), not just above it', () => {
@@ -95,11 +93,6 @@ describe('viewMilestoneBadgeOf', () => {
   it('returns null for a hidden (null) view count — never treated as zero', () => {
     expect(viewMilestoneBadgeOf(null)).toBeNull();
   });
-
-  it('keeps the threshold list ascending (the highestReached loop relies on it)', () => {
-    const sorted = [...VIEW_MILESTONE_THRESHOLDS].sort((x, y) => x - y);
-    expect([...VIEW_MILESTONE_THRESHOLDS]).toEqual(sorted);
-  });
 });
 
 describe('anniversaryBadges', () => {
@@ -112,7 +105,7 @@ describe('anniversaryBadges', () => {
     );
     expect(badges).toEqual<AnniversaryBadge[]>([
       { kind: 'anniversary', years: 3 },
-      { kind: 'view_milestone', threshold: 1_000_000 },
+      { kind: 'view_milestone', threshold: 2_000_000 },
     ]);
   });
 

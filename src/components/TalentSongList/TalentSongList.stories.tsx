@@ -25,9 +25,9 @@ const row = (
   } = {},
 ): SongRowView => {
   const {
-    target = '500万まで',
-    remaining = 'あと356万',
-    progress = 0.11,
+    target = '200万まで',
+    remaining = 'あと56.3万',
+    progress = 0.44,
     eta = null,
     ...rest
   } = over;
@@ -374,6 +374,9 @@ export const KaraokeTab: Story = {
             original: false,
             hub: null,
             views: '38.2万回',
+            target: '50万まで',
+            remaining: 'あと11.8万',
+            progress: 0.71,
           }),
           row('U7jrogmL3Ko', '【#歌枠】リクエスト', { kind: '歌枠', original: false, hub: null }),
         ],
@@ -446,8 +449,10 @@ export const Few: Story = {
           row('2Z6f4XNNOls', 'Going My Way / AZKi × 星街すいせい'),
           row('di9NZ6ja_mE', 'Chatter Chatter / 星街すいせい × 宝鐘マリン', {
             host: { label: '宝鐘マリンのチャンネル', href: '/ja/talents/houshou-marine' },
-            remaining: 'あと11.4万',
-            progress: 0.97,
+            views: '492万回',
+            target: '500万まで',
+            remaining: 'あと8万',
+            progress: 0.92,
           }),
         ],
       },
@@ -466,7 +471,7 @@ export const Few: Story = {
 
 /**
  * The edges: one song, a very long title, a hidden view count ("—", never 0), a
- * song past the last milestone, and a song with no page of its own. Sorted by
+ * song past 2億 (there is always a next milestone), and a song with no page of its own. Sorted by
  * views, so not cut by year.
  */
 export const EdgeCases: Story = {
@@ -487,7 +492,9 @@ export const EdgeCases: Story = {
           row('lGQDHKzLznE', 'ビビデバ', {
             date: '2024年3月22日',
             views: '2.1億回',
-            milestone: null,
+            target: '2.5億まで',
+            remaining: 'あと4,000万',
+            progress: 0.2,
             hub: null,
           }),
           row('missing', 'とても長い曲名'.repeat(10), {
@@ -509,7 +516,10 @@ export const EdgeCases: Story = {
     await expect(canvas.queryByRole('heading', { level: 3 })).toBeNull();
     await expect(canvas.getByTestId('talent-song-views-missing')).toHaveTextContent('—');
     await expect(canvas.getByTestId('talent-song-views-missing')).toHaveTextContent(l.viewsHidden);
-    await expect(canvas.queryByTestId('talent-song-milestone-lGQDHKzLznE')).toBeNull();
+    await expect(canvas.getByTestId('talent-song-milestone-lGQDHKzLznE')).toHaveTextContent(
+      '2.5億まで',
+    );
+    await expect(canvas.queryByTestId('talent-song-milestone-missing')).toBeNull();
   },
 };
 
@@ -536,28 +546,30 @@ export const SortedByGain: Story = {
         rows: [
           row('VPhLXeU25KA', '綺麗事', {
             date: '2025年5月19日',
-            views: '987.5万回',
+            views: '992.5万回',
             gain: '+7万',
             target: '1,000万まで',
-            remaining: 'あと12.5万',
-            progress: 0.975,
-            eta: 'いまの伸びなら約13日',
+            remaining: 'あと7.5万',
+            progress: 0.925,
+            eta: 'いまの伸びなら約8日',
           }),
           row('di9NZ6ja_mE', 'Chatter Chatter / 星街すいせい × 宝鐘マリン', {
             date: '2026年2月28日',
-            views: '488.6万回',
+            views: '492万回',
             gain: '+3.1万',
-            remaining: 'あと11.4万',
-            progress: 0.97,
-            eta: 'いまの伸びなら約26日',
+            target: '500万まで',
+            remaining: 'あと8万',
+            progress: 0.92,
+            eta: 'いまの伸びなら約19日',
           }),
           // Close, but too slow for an estimate.
           row('DeAD2b1x3tQ', '月に向かって撃て', {
             date: '2026年1月7日',
-            views: '488.4万回',
+            views: '491.5万回',
             gain: '+120',
-            remaining: 'あと11.6万',
-            progress: 0.97,
+            target: '500万まで',
+            remaining: 'あと8.5万',
+            progress: 0.915,
           }),
           row('missing', '新しく取り込んだ歌', {
             date: '2026年12月1日',
@@ -582,7 +594,7 @@ export const SortedByGain: Story = {
     for (const hidden of spoken.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
     await expect(spoken.textContent).toBe(`1.2万回${l.gainNone}`);
     await expect(canvas.getByTestId('talent-song-milestone-VPhLXeU25KA')).toHaveTextContent(
-      'いまの伸びなら約13日',
+      'いまの伸びなら約8日',
     );
     await expect(canvas.getByTestId('talent-song-milestone-DeAD2b1x3tQ')).not.toHaveTextContent(
       'いまの伸びなら',

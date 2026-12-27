@@ -48,7 +48,6 @@ import {
   getTalentTopVideos,
 } from '@/db/queries';
 import { branchPath } from '@/domain/branch/branch-param';
-import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { buildTalentSummary } from '@/domain/summary/talent-summary';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
 import {
@@ -374,11 +373,6 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const entry = songsEntry(singing.singing);
   // No song yet, but karaoke streams: the 歌 section shows those.
   const showsKaraoke = !hasSongLists && entry?.kind === 'karaoke';
-  const songsNote = fillTemplate(t.songsNote, {
-    list: VIEW_MILESTONES.map((value) => formatCount(value, locale)).join(
-      dict.music.talent.footer.milestoneJoin,
-    ),
-  });
   const songLabels = {
     growth: t.songGrowth,
     count: t.views.count,
@@ -777,7 +771,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                   />
                 </div>
                 <p className="-mt-4 text-[13px] text-muted" data-testid="talent-songs-note">
-                  {songsNote}
+                  {t.songsNote}
                 </p>
               </PageSection>
             ) : null}

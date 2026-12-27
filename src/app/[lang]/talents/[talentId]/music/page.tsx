@@ -17,7 +17,6 @@ import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentRecentStreams, getTalents } from '@/db/queries';
-import { VIEW_MILESTONES } from '@/domain/song/view-milestones';
 import { buildTalentMusicSummary } from '@/domain/summary/talent-music-summary';
 import {
   buildSongSteps,
@@ -259,10 +258,6 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
     highlight: kinds.includes('most_viewed'),
   }));
 
-  const milestones = VIEW_MILESTONES.map((value) => formatCount(value, locale)).join(
-    t.footer.milestoneJoin,
-  );
-
   return (
     <TalentTheme theme={talentTheme(talent.color)}>
       <PageContainer gap="md">
@@ -306,7 +301,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
                   )}
                 </p>
               ) : null}
-              <p>{fillTemplate(t.footer.milestones, { list: milestones })}</p>
+              <p>{t.footer.milestones}</p>
               <p>{t.footer.eta}</p>
             </div>
           </footer>

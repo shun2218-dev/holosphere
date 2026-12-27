@@ -60,7 +60,7 @@ const SIX: CrystalBallRow[] = [
     'uWcSGNdbcb8',
     '【逆凸】一週間企画4日目！夜中にいきなり『今からオフコラボ』しようと電話したら何人来てくれるのか？ぺこ！',
     ['pekora', '兎田ぺこら', '#88D2FF'],
-    1_000_000,
+    2_000_000,
     30,
     60,
   ),
@@ -68,7 +68,7 @@ const SIX: CrystalBallRow[] = [
     'oCUVQ3S23KA',
     'とある理由で入店拒否されるマリン船長#shorts',
     ['houshou-marine', '宝鐘マリン', '#FD9F8D'],
-    1_000_000,
+    150_000_000,
     95,
     140,
   ),
@@ -114,6 +114,8 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('crystal-eta-9I2joAEu_Ds')).toHaveTextContent('あと2日以内');
     await expect(canvas.getByTestId('crystal-eta-uWcSGNdbcb8')).toHaveTextContent('あと4〜9週間');
     await expect(canvas.getByTestId('crystal-eta-oCUVQ3S23KA')).toHaveTextContent('あと3〜5か月');
+    // Past 1億, every 5,000万 (#538).
+    await expect(canvas.getByTestId('crystal-tile-oCUVQ3S23KA')).toHaveTextContent('1.5億');
     await userEvent.click(canvas.getByTestId('crystal-ball-show-all'));
     await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
   },
