@@ -109,7 +109,7 @@ export const Populated: Story = {
       await expect(count).toBeVisible();
       await expect(count).toHaveAttribute('href', '/ja/talents/hoshimachi-suisei/with/miko');
     }
-    await expect(canvas.getByTestId('collab-ego-pair-miko')).toHaveTextContent('641回›');
+    await expect(canvas.getByTestId('collab-ego-pair-miko')).toHaveTextContent('641回');
     // Each count is 44px to tap in its own box, clear of the name's and the avatar's
     // links, so a press never opens the other page (#448).
     const overlap = (a: DOMRect, b: DOMRect) =>
@@ -121,6 +121,13 @@ export const Populated: Story = {
       const avatar = pair.parentElement?.previousElementSibling?.getBoundingClientRect();
       await expect(name && overlap(box, name)).toBe(false);
       await expect(avatar && overlap(box, avatar)).toBe(false);
+    }
+    // Nor do two counts' boxes meet, now that the caret makes them wider (#526).
+    const counts = [...canvasElement.querySelectorAll('[data-testid^="collab-ego-pair-"]')].map(
+      (pair) => pair.getBoundingClientRect(),
+    );
+    for (const [i, box] of counts.entries()) {
+      for (const other of counts.slice(i + 1)) await expect(overlap(box, other)).toBe(false);
     }
     // 「選び直す」 goes back to nobody chosen (#491).
     const reselect = canvas.getByTestId('collab-ego-reselect');
@@ -162,7 +169,7 @@ export const AfterChoosingAPartner: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('collab-ego-from')).toHaveTextContent(
-      '星街すいせいとさくらみこ361回2人の配信を見る ›',
+      '星街すいせいとさくらみこ361回2人の配信を見る\u2060',
     );
     await expect(canvas.getByTestId('collab-ego-from-pair')).toHaveAttribute(
       'href',

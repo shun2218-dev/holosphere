@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { useHeaderMenu } from '@/hooks/useHeaderMenu';
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -39,34 +40,6 @@ export interface SiteNavProps {
   lang?: Locale;
   /** Localized nav copy; falls back to English when omitted. */
   labels?: SiteNavLabels;
-}
-
-/** Three-line ☰ that morphs into an ✕ when the menu is open. */
-function MenuIcon({ open }: { open: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    >
-      {open ? (
-        <>
-          <line x1="5" y1="5" x2="19" y2="19" />
-          <line x1="19" y1="5" x2="5" y2="19" />
-        </>
-      ) : (
-        <>
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
-        </>
-      )}
-    </svg>
-  );
 }
 
 /**
@@ -113,7 +86,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
               aria-controls={menuId}
               onClick={toggle}
             >
-              <MenuIcon open={open} />
+              <Icon name={open ? 'close' : 'menu'} size="md" />
             </Button>
           </div>
         </div>

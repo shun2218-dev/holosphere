@@ -304,6 +304,9 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   The × already marks it as chosen, and it isn't one choice among several.
 - Text that only narrows a list or switches a view can stay plain text with an
   underline, the chosen one in the accent (`/lives`, the branches).
+- Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
+  text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
+  count that is a link has › on its right (`caret-right`).
 - While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
   and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
   bright while the rest of the page dims (`data-nav-person`), and no line shows through
