@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { cameBack, forgetOldTraversal } from './came-back';
+
 /** Anything still streaming in: a `<Suspense>` fallback marks itself busy. */
 export const PENDING_SELECTOR = '[aria-busy="true"]';
 
@@ -11,16 +13,6 @@ export const PENDING_SELECTOR = '[aria-busy="true"]';
  * take its hash for a shared link's (#548).
  */
 export const SECTION_JUMP_KEY = 'sectionJump';
-
-/** Where the last back or forward went, until the reader leaves there by a link. */
-let wentBackTo = '';
-if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => {
-    wentBackTo = window.location.href;
-  });
-}
-/** Only true once `popstate` has come, which in Chromium can be after the page shows. */
-const cameBack = () => wentBackTo === window.location.href;
 
 const noChanges = () => () => {};
 
@@ -145,7 +137,7 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
   useLayoutEffect(
     () => () => {
       wasHidden.current = true;
-      if (!cameBack()) wentBackTo = '';
+      forgetOldTraversal();
     },
     [],
   );
@@ -186,7 +178,9 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     const navigation = performance.getEntriesByType?.('navigation')[0] as
       | PerformanceNavigationTiming
       | undefined;
-    if (restoresScroll(navigation?.type)) return;
+    // How the document was loaded. It stays the same for every page a link opens after it.
+    const restores = restoresScroll(navigation?.type);
+    if (openedByAddress && restores) return;
 
     // By attribute, not `#id`: some engines answer `#id` from the whole document.
     const find = () => root.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
@@ -246,7 +240,7 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     } else {
       // A moment later, when `cameBack` can tell, and the ids of a kept page are back.
       timer = window.setTimeout(() => {
-        if (done.current) return;
+        if (done.current || (restores && cameBack())) return;
         if (!cameBack() && !atTheSection(placement())) window.scrollTo(0, 0);
         start();
       });

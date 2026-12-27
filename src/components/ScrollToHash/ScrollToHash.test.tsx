@@ -379,6 +379,24 @@ describe('ScrollToHash', () => {
       expect(scrolled).toHaveLength(1);
     });
 
+    it.each(['reload', 'back_forward'])('goes there also after a %s earlier in the tab', (type) => {
+      arrivedBy(type);
+      renderOnClient(page(false));
+      vi.advanceTimersByTime(1);
+      expect(scrolled.map(({ id }) => id)).toEqual(['moments']);
+    });
+
+    it('leaves back to the browser after a reload, even from the top', () => {
+      arrivedBy('reload');
+      setScrollY(0);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      const { unmount } = renderOnClient(page(false));
+      vi.advanceTimersByTime(10_000);
+      expect(scrolled).toEqual([]);
+      window.history.replaceState(null, '', '/music');
+      unmount();
+    });
+
     it('does not start from the top when the window is at the section already', () => {
       sectionTop = 0;
       renderOnClient(page(false));
