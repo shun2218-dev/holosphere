@@ -395,8 +395,8 @@ export async function getTalentPageData(
  *
  * A tiny, per-talent scoped read (the `(talent_id, kind)` PK keeps at most one row
  * per kind). `ANALYTICS_TAG` lets the nightly job's `revalidateTag` refresh it; the
- * precise `talentTag(id)` is additive for future fine-grained invalidation. Ordered by `kind` (`most_viewed_stream`
- * before `nth_game_stream`) for a stable card order; returns `[]` when the talent
+ * precise `talentTag(id)` is additive for future fine-grained invalidation. Ordered by
+ * `kind` (`most_viewed_stream` before `nth_game_stream`) for a stable card order; returns `[]` when the talent
  * has no milestone yet (the component renders an encouraging empty state, never a
  * deficit).
  */
@@ -428,8 +428,8 @@ export async function getTalentMilestones(talentId: string): Promise<TalentMiles
  * job-side concern) and stores the finished series, so the request path is one small row.
  *
  * The coarse `ANALYTICS_TAG`/`STREAMS_TAG` let both the nightly cache-bust and ingestion's
- * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future. Returns the empty series —
- * `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
+ * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future.
+ * Returns the empty series — `hasData: false` — when no rollup exists yet (a talent who hosts nothing, a metrics sweep
  * that has not populated history, or a fresh database), so the component renders its
  * encouraging empty state.
  */
@@ -634,8 +634,8 @@ export async function getPredictions(): Promise<PredictionsView> {
  *
  * A tiny, per-talent scoped read of the precomputed rollup — never a per-request derivation
  * over `video_stats` (ARCHITECTURE §3). The coarse `STREAMS_TAG` lets ingestion's
- * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios
- * stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
+ * `revalidateTag` refresh it; the precise `talentTag(id)` is additive for the future
+ * (mirrors `getTalentMilestones` / `getTalentGrowth`). The ratios stay nullable so a hidden count renders as an omitted texture, never a fabricated `0%`. The
  * like-rate record (`topVideo`) feeds the 盛り上がった動画 list (#387); this read is a
  * pure table lookup. Returns the empty view
  * — ratios `null` — when the rollup is absent (the reality until the metrics sweep populates
