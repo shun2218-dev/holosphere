@@ -177,7 +177,7 @@ table.sr-only caption {
   visibility: hidden;
 }
 
-/* On an avatar's top right corner, on the page's colour so it shows on any picture. */
+/* On a picture's or an icon's top right corner, on the page's colour so it shows on anything. */
 .link-pending-ring-corner {
   top: -2px;
   left: auto;
@@ -186,6 +186,41 @@ table.sr-only caption {
   height: 16px;
   background: var(--hs-page);
   box-shadow: 0 0 0 2px var(--hs-page);
+}
+
+/*
+ * On an アバター (#524): a dark veil over the whole circle and a ring 40% as wide in the
+ * middle. Fixed colours, not the talent's: this blue on this veil is at least 3:1 on any
+ * picture, even a white one. It shows for any link of the same person that is pending
+ * (`data-nav-person`), so pressing the name marks the アバター too.
+ */
+.link-pending-avatar {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  border-radius: 9999px;
+  background: rgb(11 18 38 / 0.65);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.link-pending-avatar::after {
+  position: absolute;
+  inset: 30%;
+  border: max(2px, 4cqi) solid #8fe3ff;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  content: "";
+}
+
+[data-nav-person]:has([data-pending]) .link-pending-avatar {
+  visibility: visible;
+  animation: hs-pending-in 150ms ease 100ms forwards;
+}
+
+[data-nav-person]:has([data-pending]) .link-pending-avatar::after {
+  animation: hs-pending-spin 0.8s linear infinite;
 }
 
 .link-pending-ring[data-pending] {
@@ -208,10 +243,31 @@ table.sr-only caption {
 }
 
 /* The page being left dims, but not the nav, or what is marked to stay (the view tabs).
-   Only until the new route commits: its skeletons are not dimmed (#497). */
-html[data-nav-pending] main > :not([data-nav-keep]) {
+   Only until the new route commits: its skeletons are not dimmed (#497).
+
+   The person someone pressed stays bright (#524). A child can't undo its parent's
+   opacity, so what holds them is not dimmed; everything beside it, at each level, is.
+   Where something lies behind (the map's lines), `data-nav-solid` keeps the element's own
+   background whole and dims what is on it, so nothing shows through a face. */
+html[data-nav-pending]
+  main
+  > :not([data-nav-keep], :has([data-nav-person] [data-pending])),
+html[data-nav-pending]
+  main
+  :has([data-nav-person] [data-pending])
+  > :not(
+    [data-nav-keep],
+    [data-nav-solid],
+    :has([data-nav-person] [data-pending]),
+    [data-nav-person]:has([data-pending])
+  ),
+html[data-nav-pending]
+  main
+  :has([data-nav-person] [data-pending])
+  > [data-nav-solid]:not([data-nav-person]:has([data-pending]))
+  > * {
   opacity: 0.55;
-  transition: opacity 200ms ease;
+  transition: opacity var(--nav-dim-time, 200ms) ease;
 }
 
 /* A still line and a still ring: they still say the page is on its way. */
@@ -231,7 +287,12 @@ html[data-nav-pending] main > :not([data-nav-keep]) {
     animation: hs-pending-in 150ms ease 100ms forwards;
   }
 
-  html[data-nav-pending] main > :not([data-nav-keep]) {
-    transition: none;
+  [data-nav-person]:has([data-pending]) .link-pending-avatar::after {
+    border-right-color: #8fe3ff;
+    animation: none;
+  }
+
+  html[data-nav-pending] {
+    --nav-dim-time: 0s;
   }
 }

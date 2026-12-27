@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
+import {
+  checkPendingAvatar,
+  inDimmedPage,
+  shownOpacity,
+} from '@/components/LinkPendingRing/pending-avatar-checks';
 import { TALENTS } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -216,16 +220,13 @@ export const English: Story = {
 };
 
 /**
- * Pressed (#490): the アバター someone chose spins at its corner while their map
- * loads. The others are left as they are.
+ * Pressed (#490, #524): a dark veil and a ring cover the アバター someone chose, while
+ * their map loads. The others are left as they are.
  */
 export const Pending: Story = {
   args: { selectedId: 'hoshimachi-suisei' },
   play: async ({ canvasElement }) => {
-    const link = within(canvasElement).getByTestId('collab-picker-miko');
-    showLinkPending(link);
-    const ring = link.querySelector('[data-link-pending-ring]') as HTMLElement;
-    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    await checkPendingAvatar(within(canvasElement).getByTestId('collab-picker-miko'));
     await expect(canvasElement.querySelectorAll('[data-pending]')).toHaveLength(1);
     await fitsTheScreen();
   },
@@ -235,6 +236,22 @@ export const Pending: Story = {
 export const PendingPhone: Story = {
   ...Pending,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+/** As on the site, where the rest of the page dims too: the one pressed stays bright. */
+export const PendingInADimmedPage: Story = {
+  ...inDimmedPage,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const person = await checkPendingAvatar(canvas.getByTestId('collab-picker-miko'));
+    await expect(shownOpacity(within(person).getByText('さくらみこ'))).toBe(1);
+    for (const other of [
+      canvas.getByTestId('collab-picker-fubuki'),
+      canvas.getByRole('searchbox'),
+    ]) {
+      await waitFor(() => expect(shownOpacity(other)).toBeCloseTo(0.55, 2));
+    }
+  },
 };
 
 /** The × empties the search: everyone is back, and focus is in the box. */

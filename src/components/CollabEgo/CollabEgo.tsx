@@ -232,7 +232,10 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
               return (
                 <div
                   key={p.talentId}
-                  className="group absolute w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 sm:w-[calc(var(--s)*0.1%)]"
+                  data-nav-person=""
+                  data-nav-solid=""
+                  // The page's colour, for while the page dims: the line behind stays hidden.
+                  className="group absolute rounded-full bg-page w-[calc(var(--s)*0.13%)] -translate-x-1/2 -translate-y-1/2 sm:w-[calc(var(--s)*0.1%)]"
                   style={{ left: pct(p.x), top: pct(p.y), '--s': p.size } as CSSProperties}
                 >
                   <Link
@@ -252,7 +255,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                       <TalentAvatar picture={p.picture} color={p.color} size="fill" />
                     </span>
                     {/* While their map loads (#490). */}
-                    <LinkPendingRing placement="corner" />
+                    <LinkPendingRing placement="avatar" />
                   </Link>
                   {/* Below the avatar in the lower half, above it in the upper half:
                     never towards the middle, so near-equal partners can't cover it. On
@@ -280,6 +283,7 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
                       style={nameStyle(p.color)}
                     >
                       {p.name}
+                      <LinkPendingRing placement="none" />
                     </Link>
                     {/* The two's page (HPL-pc). A phone's map has no counts: the list has.
                         Its 44px to tap is in the layout, so it never reaches over the
@@ -301,7 +305,8 @@ export function CollabEgo({ centre, map, from, labels, locale, className }: Coll
             })}
 
             <span
-              className="absolute top-1/2 left-1/2 block w-[19%] -translate-x-1/2 -translate-y-1/2 rounded-full sm:w-[16.7%]"
+              data-nav-solid=""
+              className="absolute top-1/2 left-1/2 block w-[19%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-page sm:w-[16.7%]"
               data-testid="collab-ego-centre"
             >
               <span

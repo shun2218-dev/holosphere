@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import {
+  checkPendingAvatar,
+  inDimmedPage,
+  shownOpacity,
+} from '@/components/LinkPendingRing/pending-avatar-checks';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -64,6 +69,37 @@ export const Chosen: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('live-cast-sora')).toHaveAttribute('aria-current', 'true');
     await expect(canvas.queryByTestId('live-cast-more')).toBeNull();
+  },
+};
+
+/** Pressed (#524): a dark veil and a ring cover the アバター, while the setlist loads. */
+export const Pending: Story = {
+  play: async ({ canvasElement }) => {
+    await checkPendingAvatar(within(canvasElement).getByTestId('live-cast-sora'));
+  },
+};
+
+export const PendingPhone: Story = {
+  ...Pending,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/**
+ * With someone chosen, the others' pictures are faded. The one pressed comes back to
+ * full strength, and stays so while the rest of the page dims.
+ */
+export const PendingWhileChosen: Story = {
+  args: { people: people.slice(0, 5), headCount: 5, chosenId: people[0].id },
+  ...inDimmedPage,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pressed = canvas.getByTestId(`live-cast-${people[2].id}`);
+    const person = await checkPendingAvatar(pressed);
+    const picture = person.querySelector('[data-testid="talent-avatar"]');
+    await waitFor(() => expect(shownOpacity(picture)).toBe(1));
+    await expect(shownOpacity(pressed)).toBe(1);
+    const chosen = canvas.getByTestId(`live-cast-${people[0].id}`);
+    await waitFor(() => expect(shownOpacity(chosen)).toBeCloseTo(0.55, 2));
   },
 };
 

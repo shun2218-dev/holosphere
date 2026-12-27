@@ -149,6 +149,51 @@ test.describe('Feedback while a page loads', () => {
     await expect(page.locator('[data-link-pending-ring][data-pending]')).toHaveCount(0);
   });
 
+  test('the person pressed on the collab map stays bright, by the アバター or the name (#524)', async ({
+    page,
+  }) => {
+    for (const part of ['avatar', 'name'] as const) {
+      await page.goto('/ja/talents?view=collab&talent=pekora');
+      const testId = 'collab-ego-partner-marine';
+      await expect(page.getByTestId(testId)).toBeVisible();
+      await hydrated(page, testId);
+      await slowRsc(page);
+
+      // Read in the page while it waits: how much of each shows, parents counted in.
+      const seen = await page.evaluate(
+        ({ id, byName }) =>
+          new Promise<{ person: number; veil: number; other: number }>((resolve, reject) => {
+            const shown = (element: Element | null): number =>
+              element
+                ? Number(getComputedStyle(element).opacity) * shown(element.parentElement)
+                : 1;
+            const avatar = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+            const person = avatar?.closest('[data-nav-person]');
+            const name = person?.querySelector<HTMLElement>('a[aria-hidden="true"]');
+            const other = document.querySelector('[data-testid="collab-ego-talent-page"]');
+            if (!avatar || !person || !name || !other) return reject(new Error('missing element'));
+            (byName ? name : avatar).click();
+            setTimeout(
+              () =>
+                resolve({
+                  person: shown(name),
+                  veil: shown(person.querySelector('.link-pending-avatar')),
+                  other: shown(other),
+                }),
+              700,
+            );
+          }),
+        { id: testId, byName: part === 'name' },
+      );
+      expect(seen.person).toBe(1);
+      expect(seen.veil).toBe(1);
+      expect(seen.other).toBeCloseTo(0.55, 2);
+      await expect(page).toHaveURL(/[?&]from=/);
+      await expect(page.locator('html')).not.toHaveAttribute('data-nav-pending');
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+  });
+
   test('back and forward end with the bar gone', async ({ page }) => {
     await page.goto('/ja/talents');
     await hydrated(page);

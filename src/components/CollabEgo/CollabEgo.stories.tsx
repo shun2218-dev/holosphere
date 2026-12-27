@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
+import {
+  checkPendingAvatar,
+  inDimmedPage,
+  shownOpacity,
+} from '@/components/LinkPendingRing/pending-avatar-checks';
 import { TALENTS } from '@/data/hololive';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -462,15 +466,12 @@ export const UppercaseNamesPhone: Story = {
 };
 
 /**
- * Pressed (#490): the partner someone chose spins at their アバター's corner while
- * the map with them in the middle loads.
+ * Pressed (#490, #524): a dark veil and a ring cover the アバター of the partner someone
+ * chose, while the map with them in the middle loads.
  */
 export const PendingPartner: Story = {
   play: async ({ canvasElement }) => {
-    const link = within(canvasElement).getByTestId('collab-ego-partner-miko');
-    showLinkPending(link);
-    const ring = link.querySelector('[data-link-pending-ring]') as HTMLElement;
-    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
+    await checkPendingAvatar(within(canvasElement).getByTestId('collab-ego-partner-miko'));
     await fitsTheScreen();
   },
 };
@@ -479,4 +480,74 @@ export const PendingPartner: Story = {
 export const PendingPartnerPhone: Story = {
   ...PendingPartner,
   globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Pressing the name goes to the same place, so the アバター shows it too. */
+export const PendingFromTheName: Story = {
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('collab-ego-partner-miko');
+    const person = avatar.closest('[data-nav-person]') as HTMLElement;
+    await checkPendingAvatar(within(person).getByText('さくらみこ'));
+  },
+};
+
+/**
+ * As on the site, where the rest of the page dims too: the one pressed stays bright,
+ * with the name and the count.
+ */
+export const PendingInADimmedPage: Story = {
+  ...inDimmedPage,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const person = await checkPendingAvatar(canvas.getByTestId('collab-ego-partner-miko'));
+    await expect(shownOpacity(person.querySelector('.link-pending-avatar'))).toBe(1);
+    await expect(shownOpacity(within(person).getByText('さくらみこ'))).toBe(1);
+    await expect(shownOpacity(canvas.getByTestId('collab-ego-pair-miko'))).toBe(1);
+    // The rest, once and never twice.
+    const centre = canvas.getByTestId('collab-ego-centre');
+    for (const other of [
+      canvas.getByTestId('collab-ego-partner-fubuki'),
+      centre.firstElementChild,
+      canvas.getByTestId('collab-ego-partners'),
+      canvas.getByTestId('collab-ego-talent-page'),
+    ]) {
+      await waitFor(() => expect(shownOpacity(other)).toBeCloseTo(0.55, 2));
+    }
+    // The lines never show through the faces: the disc under each stays solid.
+    const page = getComputedStyle(document.documentElement).backgroundColor;
+    for (const disc of canvasElement.querySelectorAll('[data-nav-solid]')) {
+      await expect(shownOpacity(disc)).toBe(1);
+      await expect(getComputedStyle(disc).backgroundColor).toBe(page);
+    }
+  },
+};
+
+/**
+ * The hardest one to read: the smallest アバター at 320px, all white. The ring still
+ * shows, inside the circle and off the name.
+ */
+export const PendingSmallestWhitePhone: Story = {
+  args: (() => {
+    const fixture = egoFixture(TALENTS, 'hoshimachi-suisei', SUISEI_PARTNERS);
+    const smallest = Math.min(...fixture.map.partners.map((p) => p.size));
+    return {
+      ...fixture,
+      map: {
+        ...fixture.map,
+        partners: fixture.map.partners.map((p) =>
+          p.size === smallest ? { ...p, color: '#ffffff', picture: undefined } : p,
+        ),
+      },
+    };
+  })(),
+  decorators: inDimmedPage.decorators,
+  beforeEach: inDimmedPage.beforeEach,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement, args }) => {
+    const smallest = args.map.partners.toSorted((a, b) => a.size - b.size)[0];
+    await checkPendingAvatar(
+      within(canvasElement).getByTestId(`collab-ego-partner-${smallest.id}`),
+    );
+    await fitsTheScreen();
+  },
 };
