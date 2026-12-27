@@ -64,6 +64,27 @@ vi.mock('@/db/queries', () => ({
         participantIds: ['kobo-kanaeru'],
         tags: ['original', '初恋'],
       },
+      {
+        id: 'video5',
+        title: 'コトノハ',
+        hostId: 'azki',
+        participantIds: ['azki'],
+        tags: ['original', 'コトノハ'],
+      },
+      {
+        id: 'video6',
+        title: 'オレンジ',
+        hostId: 'juufuutei-raden',
+        participantIds: ['juufuutei-raden'],
+        tags: ['cover', 'オレンジ'],
+      },
+      {
+        id: 'video7',
+        title: 'フェリシア',
+        hostId: 'azki',
+        participantIds: ['azki'],
+        tags: ['original', 'フェリシア'],
+      },
     ],
     statsAsOf: null,
   }),
@@ -176,6 +197,22 @@ it('opens the same stop from an old numbered link and from its name (#596)', asy
   }
 });
 
+it.each([
+  ['初恋', 'ahoy-youre-all-pirates'],
+  ['コトノハ', 'stand-at-the-crossroads'],
+  ['コトノハ', '3rd-fes'],
+  ['オレンジ', 'representing-entas'],
+])('shows %s without a link in %s: its page has another song too (#596)', async (title, slug) => {
+  const html = await htmlFor(slug);
+  expect(html).toContain(title);
+  expect(html).not.toContain(`/music/songs/${encodeURIComponent(title)}`);
+});
+
+it('links a song in the same setlist that has a page of its own', async () => {
+  const html = await htmlFor('representing-entas');
+  expect(html).toContain(`/music/songs/${encodeURIComponent('フェリシア')}`);
+});
+
 it('links neither of the two songs that share one page', async () => {
   const [irys, towa] = await Promise.all([
     htmlFor('hope-beyond-the-stars'),
@@ -187,10 +224,6 @@ it('links neither of the two songs that share one page', async () => {
   const shinier = await htmlFor('shinier');
   expect(shinier).toContain('-ERROR');
   expect(shinier).not.toContain('/music/songs/error');
-  // Another song with the same title (#596).
-  const marine = await htmlFor('ahoy-youre-all-pirates');
-  expect(marine).toContain('初恋');
-  expect(marine).not.toContain(encodeURIComponent('初恋'));
 });
 
 it('does not count what it cannot confirm, or say a guest was in a song by everyone', async () => {

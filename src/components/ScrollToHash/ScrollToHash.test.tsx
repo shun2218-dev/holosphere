@@ -413,6 +413,38 @@ describe('ScrollToHash', () => {
       unmount();
     });
 
+    it('keeps the ids away on the way back until the browser has put the window back (#596)', () => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      const { container, unmount } = renderOnClient(page(false));
+      const section = container.querySelector('section');
+      expect(section?.id).toBe('');
+      vi.advanceTimersByTime(1);
+      expect(section?.id).toBe('moments');
+      window.history.replaceState(null, '', '/music');
+      unmount();
+    });
+
+    it('keeps the ids away when the page is built before our own `popstate` listener runs (#596)', () => {
+      const back = window.location.href;
+      let id: string | undefined;
+      const build = () => {
+        // What our listener, run just before this one, has noted is another address.
+        window.history.replaceState(null, '', back);
+        const { container, unmount } = renderOnClient(page(false));
+        id = container.querySelector('section')?.id;
+        unmount();
+      };
+      window.addEventListener('popstate', build, { once: true });
+      window.history.replaceState(null, '', '/music');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(id).toBe('');
+    });
+
+    it('keeps the ids where they are when a link opened it', () => {
+      const { container } = renderOnClient(page(false));
+      expect(container.querySelector('section')?.id).toBe('moments');
+    });
+
     it('does not start from the top when the window is at the section already', () => {
       sectionTop = 0;
       renderOnClient(page(false));

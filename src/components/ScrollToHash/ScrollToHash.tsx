@@ -147,6 +147,17 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
   useLayoutEffect(() => {
     const root = marker.current?.parentElement;
     const removed = removedIds.current;
+    const takeIdsAway = () => {
+      for (const id of idList.split('\n')) {
+        const section = root?.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (!section) continue;
+        removed.set(section, id);
+        section.removeAttribute('id');
+      }
+    };
+    // Next had dropped this page and built it again for back or forward. The browser puts
+    // the window back after this, and would go to the section instead, as above (#596).
+    if (cameBack()) takeIdsAway();
     // After the browser has put the window back, and after `popstate`.
     const timer = window.setTimeout(() => {
       for (const [section, id] of removed) section.id = id;
@@ -161,12 +172,7 @@ export function ScrollToHash({ ids }: ScrollToHashProps) {
     });
     return () => {
       window.clearTimeout(timer);
-      for (const id of idList.split('\n')) {
-        const section = root?.querySelector(`[id="${CSS.escape(id)}"]`);
-        if (!section) continue;
-        removed.set(section, id);
-        section.removeAttribute('id');
-      }
+      takeIdsAway();
     };
   }, [idList]);
 
