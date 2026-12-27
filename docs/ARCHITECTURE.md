@@ -37,6 +37,12 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | **Proxy** | `src/proxy.ts` | Next.js 16 "Proxy" (renamed Middleware). It checks Basic Auth for `/storybook`, sends the 308 for `/music/talents/[talentId]`, and handles locale redirects. |
 | **Cron / schedulers** | `.github/workflows/*`, `infra/aws/*.yaml`, `scripts/jobs/*` | GitHub Actions has workflows for ingestion (`incremental-ingest.yml` every 2h, `catchup-sweep.yml` weekly) and the metrics/analytics sweeps (`refresh-metrics.yml` every 12h, `refresh-analytics.yml` nightly, `normalize-tags.yml` weekly). All five workflows are now disabled. Since 2026-12-02, metrics and analytics run on AWS (EventBridge Scheduler → CodeBuild) instead, and incremental ingest has run there every 2 hours since 2026-12-04; catch-up and normalize tags are off there too. AWS takes over one job at a time, once the operator turns it on (§6). Vercel Cron is **not** used (Hobby plan = once/day max). |
 
+**One channel for two talents (#532).** Fuwawa and Mococo share one YouTube channel.
+`src/data/shared-channel.ts` decides whose each video is (hand-kept list, then strict title
+marks, then both). A video of both is hosted by Fuwawa with both as participants; a solo
+video is hosted by its talent without the other one. Ingestion and
+`repair-shared-channel.ts` use the same rule, and there is no extra column.
+
 Key configuration facts:
 
 - `next.config.ts` enables **`cacheComponents: true`** — i.e. the `use cache`

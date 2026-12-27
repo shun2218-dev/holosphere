@@ -473,6 +473,21 @@ npx tsx src/scripts/ingest-video-override.ts --video <videoId> --host <talentId>
   --tags game,Minecraft            # ENV_FILE=.env.production to target prod
 ```
 
+### 2人で1つのチャンネル（フワワとモココ）
+
+[`src/data/shared-channel.ts`](src/data/shared-channel.ts) が、動画ごとに誰のものかを
+決めます。順番は、手で管理する一覧（`SHARED_CHANNEL_VIDEOS`）、題名のはっきりした印
+（`【FUWAWA SOLO】`、`- MOCOCO ver.` など）、どちらもなければ2人です。新しい動画には
+取り込みのときに効きます。一覧を変えたら、保存済みの動画を下のスクリプトで直します。
+
+```bash
+npx tsx src/scripts/repair-shared-channel.ts            # shows the changes, writes nothing
+npx tsx src/scripts/repair-shared-channel.ts --apply    # --env .env.production for prod
+```
+
+どちらも、変更の前と後の値を JSON ファイルに残します。本番で `--apply` を付ける前に、
+オーナーの承認をもらってください。タレントごとの再生数などは、次の夜の集計で変わります。
+
 ### 監視
 
 - スケジューラーの各実行は、チャンネルごとのまとめの行を出し、**合計**（ingested /

@@ -61,4 +61,40 @@ describe('buildStreamCandidate', () => {
       tags: ['game', 'Minecraft'],
     });
   });
+
+  describe('on the channel two talents share (#532)', () => {
+    const FUWAWA = 'fuwawa-abyssgard';
+    const MOCOCO = 'mococo-abyssgard';
+    const ids = new Set([...rosterIds, FUWAWA, MOCOCO]);
+    const build = (title: string, participantIds: string[], roster = ids) =>
+      buildStreamCandidate({ ...video, title }, FUWAWA, { participantIds, tags: [] }, roster);
+
+    it('puts both on a video that Gemini called solo', () => {
+      expect(build('good morning ruffians!【FUWAMOCO】', [FUWAWA])).toMatchObject({
+        hostId: FUWAWA,
+        participantIds: [FUWAWA, MOCOCO],
+        kind: 'collab',
+      });
+    });
+
+    it('gives a marked solo video to that talent, whatever Gemini says', () => {
+      expect(build('fluffy game【MOCOCO SOLO】', [FUWAWA, MOCOCO])).toMatchObject({
+        hostId: MOCOCO,
+        participantIds: [MOCOCO],
+        kind: 'solo',
+      });
+    });
+
+    it('keeps the guests', () => {
+      expect(build('fluffy game【FUWAWA SOLO】', [FUWAWA, 'botan'])).toMatchObject({
+        hostId: FUWAWA,
+        participantIds: [FUWAWA, 'botan'],
+        kind: 'collab',
+      });
+    });
+
+    it('adds no talent that the database does not have', () => {
+      expect(build('good morning', [FUWAWA], new Set([FUWAWA])).participantIds).toEqual([FUWAWA]);
+    });
+  });
 });
