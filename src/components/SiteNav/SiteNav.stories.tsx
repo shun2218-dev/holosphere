@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { type ReactNode, useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { boxesAreRoomy } from '@/components/ui/focus-box-checks';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -77,10 +78,8 @@ export const MobileMenu: Story = {
       toggle.getAttribute('aria-controls') ?? '',
     );
     await expect(panel).toHaveClass('hidden');
-    // At 320px the brand is the mark only (#439); its link is still a 44px target.
-    const brand = within(canvasElement).getByTestId('nav-brand').getBoundingClientRect();
-    await expect(brand.width).toBeGreaterThanOrEqual(44);
-    await expect(brand.height).toBeGreaterThanOrEqual(44);
+    // At 320px the brand is the mark only (#439): in the middle of its 44px box (#521).
+    await boxesAreRoomy([within(canvasElement).getByTestId('nav-brand')]);
     // The menu's first effect closes it, so wait for that. One click must then open it.
     await within(canvasElement).findByTestId('effects-ran');
     // Dispatched directly: the toggle is display:none at desktop test widths.
@@ -93,5 +92,19 @@ export const MobileMenu: Story = {
     await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
     // Leave it open so the story shows the menu's contents.
     toggle.click();
+  },
+};
+
+/** At 320px, the brand reached with the keyboard: the mark is in the middle of the ring. */
+export const FocusedBrandPhone: Story = {
+  args: { lang: 'ja', labels: ja.nav },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const brand = within(canvasElement).getByTestId('nav-brand');
+    await expect(brand.getBoundingClientRect().width).toBeLessThan(44);
+    await userEvent.tab();
+    await expect(brand).toHaveFocus();
+    await boxesAreRoomy([brand]);
+    await expect(getComputedStyle(brand, '::before').outlineStyle).toBe('solid');
   },
 };

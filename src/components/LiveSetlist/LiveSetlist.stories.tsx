@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { boxesAreRoomy } from '@/components/ui/focus-box-checks';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import en from '@/i18n/dictionaries/en.json';
@@ -292,6 +293,32 @@ export const DuringTheLive: Story = {
       'The setlist will be added after the live.',
     );
   },
+};
+
+/** Reached with the keyboard: 「ALL」 is narrower than 44px, and sits in the middle of its box (#521). */
+export const FocusedShortTab: Story = {
+  // The page's own side room, which the box of the first tab reaches into.
+  decorators: [
+    (Story) => (
+      <div className="px-5">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByRole('navigation');
+    const links = within(nav).getAllByRole('link');
+    await boxesAreRoomy(links);
+    await expect(links[0].getBoundingClientRect().left).toBe(nav.getBoundingClientRect().left);
+    links[0].focus();
+    await expect(getComputedStyle(links[0], '::before').outlineStyle).toBe('solid');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+export const FocusedShortTabPhone: Story = {
+  ...FocusedShortTab,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** In English on a phone, with guests: the long line wraps beside the ×, never under it. */

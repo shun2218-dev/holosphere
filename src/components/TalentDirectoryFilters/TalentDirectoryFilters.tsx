@@ -61,9 +61,7 @@ export const DEFAULT_LABELS: TalentDirectoryFiltersLabels = {
   onlyEndedOther: 'No active talents match. {count} in Graduated or no longer active',
 };
 
-/** `relative` places the pending ring just after the label, in the gap (#490). */
-const LINK =
-  'relative inline-flex min-h-11 min-w-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+const LINK = 'focus-box inline-flex hover:text-accent';
 
 const branchClass = (active: boolean) =>
   cn(LINK, active ? 'text-accent underline decoration-1 underline-offset-8' : 'text-ink');
