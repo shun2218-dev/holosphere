@@ -945,7 +945,7 @@
     },
     "milestones": {
       "heading": "もうすぐ大台",
-      "lead": "いまの伸び方なら、もうすぐ次の大台に届きそうな動画",
+      "lead": "いまの伸び方なら、もうすぐ100万回以上の大台に届きそうな動画",
       "target": "{target}",
       "until": "回まで {eta}",
       "etaSingle": "あと約{value}{unit}",
@@ -956,11 +956,11 @@
       "unitWeeks": "週間",
       "unitMonth": "か月",
       "unitMonths": "か月",
-      "listAria": "もうすぐ大台に届きそうな動画（早い順）",
+      "listAria": "もうすぐ100万回以上の大台に届きそうな動画（早い順）",
       "showAll": "{count}本すべて見る",
       "scrollHint": "横にスクロール。",
       "note": "いまの伸び方から見た目安で、日付は約束できません。",
-      "empty": "現在、大台に届きそうな動画はありません。",
+      "empty": "現在、100万回以上の大台に届きそうな動画はありません。",
       "etaWithin": "あと{high}{unit}以内"
     },
     "pulse": {
