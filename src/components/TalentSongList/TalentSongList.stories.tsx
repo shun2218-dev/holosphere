@@ -272,6 +272,29 @@ export const MoreFromServer: Story = {
   },
 };
 
+/** Scrolled: the songs pass under the stuck controls, and none show through (#530). */
+export const StuckControls: Story = {
+  beforeEach: () => () => window.scrollTo(0, 0),
+  play: async ({ canvasElement }) => {
+    const controls = within(canvasElement).getByTestId('talent-songs-controls');
+    window.scrollTo(0, 400);
+    await waitFor(() => expect(controls.getBoundingClientRect().top).toBe(0));
+    const band = getComputedStyle(controls, '::before');
+    await waitFor(() => expect(band.opacity).toBe('1'));
+    // No alpha in either: the colour itself, and the shadow that carries it sideways.
+    await expect(band.backgroundColor).toMatch(/^rgb\(/);
+    await expect(band.boxShadow).toContain(`${band.backgroundColor} 0px 0px 0px`);
+    const root = document.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The same on a phone, where the controls are tallest. */
+export const StuckControlsOnAPhone: Story = {
+  ...StuckControls,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
 /** The next batch can't be loaded: say so, keep the rows, and let them try again. */
 export const MoreFailed: Story = {
   args: MoreFromServer.args,

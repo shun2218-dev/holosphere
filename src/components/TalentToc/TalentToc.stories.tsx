@@ -163,8 +163,8 @@ const clipInsets = (clip: string) => {
 /**
  * Over the backdrop's artwork, as at the top of a talent page. On a screen wider than
  * the page (1440px and up) the band runs to both edges of the window, so its ends
- * aren't seen as square corners, and it is a touch see-through, so it veils the art
- * rather than cutting a solid strip across it. Still no sideways scrolling.
+ * aren't seen as square corners. It shows only while it is stuck, so at the top it doesn't
+ * cut a strip across the art. Still no sideways scrolling.
  */
 export const OverTheBackdrop: Story = {
   decorators: [
@@ -181,10 +181,10 @@ export const OverTheBackdrop: Story = {
     const rect = nav.getBoundingClientRect();
     const band = getComputedStyle(nav, '::before');
 
-    // The band's colour: there, and a touch see-through.
-    const alpha = alphaOf(band.backgroundColor);
-    await expect(alpha).toBeGreaterThan(0.5);
-    await expect(alpha).toBeLessThan(1);
+    // Solid, but hidden until it is stuck (always there where the browser can't tell).
+    await expect(alphaOf(band.backgroundColor)).toBe(1);
+    const canTell = CSS.supports('container-type', 'scroll-state');
+    await expect(band.opacity).toBe(canTell ? '0' : '1');
 
     // The shadow is the same colour, and spreads far enough to reach the window's left
     // and right edges (a shadow can't be hit-tested, so this checks the geometry).
@@ -205,7 +205,43 @@ export const OverTheBackdrop: Story = {
   },
 };
 
-/** The same on a phone: the band already spans the screen, and nothing scrolls sideways. */
+/**
+ * Stuck to the top with text and pictures passing under it: the band is solid, so none of
+ * them show through it (#530).
+ */
+export const StuckOverContent: Story = {
+  decorators: [
+    (Story) => (
+      <TalentTheme theme={talentTheme('#50E5F9')}>
+        <Backdrop art={[{ videoId: 'UpEPkPg8YP4', vertical: false }]} tone="faint" />
+        <PageContainer gap="md">
+          <Story />
+          <div className="text-2xl leading-loose">
+            {Array.from({ length: 60 }, (_, i) => `${i + 1} 盛り上がった動画と再生数 `).join('')}
+          </div>
+        </PageContainer>
+      </TalentTheme>
+    ),
+  ],
+  beforeEach: putBack,
+  play: async ({ canvasElement }) => {
+    const nav = within(canvasElement).getByTestId('talent-toc');
+    window.scrollTo(0, 300);
+    await waitFor(() => expect(nav.getBoundingClientRect().top).toBe(0));
+    const band = getComputedStyle(nav, '::before');
+    await waitFor(() => expect(band.opacity).toBe('1'));
+    await expect(alphaOf(band.backgroundColor)).toBe(1);
+    await expect(alphaOf(parseShadow(band.boxShadow).color)).toBe(1);
+  },
+};
+
+/** The same on a phone, where the bar is two lines tall. */
+export const StuckOverContentOnAPhone: Story = {
+  ...StuckOverContent,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** At the top on a phone: the band already spans the screen, and nothing scrolls sideways. */
 export const OverTheBackdropOnAPhone: Story = {
   ...OverTheBackdrop,
   globals: { viewport: { value: 'mobile2' } },

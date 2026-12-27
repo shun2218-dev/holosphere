@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
+import { STICKY_BAND } from '@/utils/sticky-band';
 import { fillTemplate } from '@/utils/template';
 
 /** One song in the list, with every text already formatted. */
@@ -186,9 +187,8 @@ export function TalentSongList({
       <h2 id="talent-songs-heading" className="sr-only">
         {heading}
       </h2>
-      {/* The controls stick to the top. Their band is the page's colour, like the
-        talent page's table of contents. */}
-      <div className="sticky top-0 z-30 -mx-5 px-5 before:absolute before:inset-0 before:-z-10 before:bg-page/90 before:shadow-[0_0_0_100vmax_color-mix(in_oklab,var(--hs-page)_90%,transparent)] before:content-[''] before:[clip-path:inset(0_-100vmax)] md:-mx-10 md:px-10">
+      {/* The controls stick to the top, like the talent page's table of contents. */}
+      <div data-testid="talent-songs-controls" className={STICKY_BAND}>
         <div className="flex items-end justify-between gap-4 border-white/18 border-b">
           <nav aria-label={tabsLabel} className="-mb-px min-w-0 overflow-x-auto">
             <ul className="flex gap-6 lg:gap-8">
