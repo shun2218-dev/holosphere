@@ -100,26 +100,16 @@ The stream-activity timeline that used to be on this page was removed in #418.
 
 ## Data flow (Phase 2)
 
-The dashboard page ([`src/app/page.tsx`](../src/app/page.tsx)) is an async React
-Server Component that awaits `getDataset()` from
-[`src/db/queries.ts`](../src/db/queries.ts), then calls `buildCollaborationGraph`
-on the server and passes plain, serializable data to the components.
+The collab view ([`CollabView.tsx`](../src/app/%5Blang%5D/talents/_views/CollabView.tsx))
+is an async React Server Component. It reads the nightly snapshots through
+[`src/db/queries.ts`](../src/db/queries.ts) (#490), which builds the same numbers from the
+whole dataset only when a row for today's roster is missing. Components get plain,
+serializable data.
 
 - Reads are cached with the Next 16 **`use cache`** directive
   (`cacheLife('hours')`, per-entity `cacheTag`), giving ISR-style revalidation.
 - Pages only read. The ingestion endpoints, the nightly jobs and the scripts write;
   see [`ARCHITECTURE.md`](./ARCHITECTURE.md) §1 for which cache tags they refresh.
 
-See the [README](../README.md) for local database setup (Docker) and the schema
-in [`src/db/schema.ts`](../src/db/schema.ts).
-
----
-
-## Known limitations
-
-- The timeline axis is **ordinal**, not time-proportional (empty intervals are
-  omitted), so a multi-week gap renders as a single step.
-- Solo/collab is distinguished by **color** (with a legend); a pattern/texture
-  encoding would improve the colorblind experience.
-- Graph node labels render only on hover/selection to avoid clutter (the full
-  data is always in each node's `aria-label`).
+See [`DEVELOPMENT.md`](./DEVELOPMENT.md#ローカルのデータベースと開発) for local
+database setup (Docker) and the schema in [`src/db/schema.ts`](../src/db/schema.ts).

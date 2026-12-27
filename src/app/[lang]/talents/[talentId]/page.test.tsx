@@ -725,6 +725,70 @@ it.each([
   expect(html.match(/は、同じYouTubeチャンネルを使っています。/g)).toHaveLength(2);
 });
 
+/** Every partner id in the summary column and in the コラボ section. */
+const partnersOn = (html: string) =>
+  [...html.matchAll(/data-testid="(?:summary-)?collaborator-(?!row-)([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+const introNoteOf = (html: string) =>
+  /data-testid="talent-intro-note"[^>]*>([^<]*)</.exec(html)?.[1]?.replaceAll('&#x27;', "'");
+
+it.each([
+  [
+    'ja',
+    'fuwawa-abyssgard',
+    'よく一緒に配信してきたのはKoseki Bijou（1回）です。',
+    'モココ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+  ],
+  [
+    'ja',
+    'mococo-abyssgard',
+    'よく一緒に配信してきたのはKoseki Bijou（1回）です。',
+    'フワワ・アビスガードとは同じチャンネルで活動しているため、コラボの回数に含めていません。',
+  ],
+  [
+    'en',
+    'mococo-abyssgard',
+    'They have streamed most often with Koseki Bijou (1 collab).',
+    "Fuwawa Abyssgard and Mococo Abyssgard share one channel, so streams they do together aren't counted as collabs.",
+  ],
+])('/%s/talents/%s names the next partner, and says why (#541)', async (lang, id, partner, note) => {
+  data.streams = [
+    ...SHARED,
+    // More of the two alone than with anyone else.
+    { ...SHARED[0], id: 'joint-2', startedAt: '2026-10-22T12:00:00Z' },
+    {
+      ...SHARED[0],
+      id: 'with-bijou',
+      participantIds: ['fuwawa-abyssgard', 'koseki-bijou', 'mococo-abyssgard'],
+      startedAt: '2026-10-23T12:00:00Z',
+    },
+  ];
+  const html = await htmlOf(lang, id);
+  expect(introOf(html)).toContain(partner);
+  expect(introNoteOf(html)).toBe(note);
+  expect(new Set(partnersOn(html))).toEqual(new Set(['koseki-bijou']));
+});
+
+it('names nobody when the two have streamed with no one else (#541)', async () => {
+  data.streams = SHARED;
+  const html = await htmlOf('ja', 'mococo-abyssgard');
+  expect(introOf(html)).toMatch(/デビューしました。$/);
+  expect(partnersOn(html)).toEqual([]);
+});
+
+it('has the two as partners on someone else’s page, with no note (#541)', async () => {
+  data.streams = [
+    {
+      ...SHARED[0],
+      participantIds: ['fuwawa-abyssgard', 'koseki-bijou', 'mococo-abyssgard'],
+    },
+  ];
+  const html = await htmlOf('ja', 'koseki-bijou');
+  expect(new Set(partnersOn(html))).toEqual(new Set(['fuwawa-abyssgard', 'mococo-abyssgard']));
+  expect(introNoteOf(html)).toBeUndefined();
+});
+
 it('has no note about a shared channel for anyone else (#532)', async () => {
   withDirection('hoshimachi-suisei', 34);
   expect(await htmlOf('ja', 'hoshimachi-suisei')).not.toContain('channel-note');

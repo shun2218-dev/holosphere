@@ -44,6 +44,9 @@ video is hosted by its talent without the other one. Ingestion and
 `repair-shared-channel.ts` use the same rule, and there is no extra column.
 Per-talent reads and jobs ask `isOwnVideo` / `videoOwnerIds` (in SQL, `src/db/own-streams.ts`),
 not `host_id` alone. Totals over videos never do, so each video counts once there.
+They are not each other's collab partner (`channelPartnerOf`, #541). Both the live builder
+(`buildTalentProfile`) and the reader of the stored `collab_egos` row leave the other one
+out, so a row from before #541 reads the same as a new one.
 
 Key configuration facts:
 
@@ -70,7 +73,7 @@ Key configuration facts:
   and `POST /api/revalidate-analytics` only `ANALYTICS_TAG`. Nothing revalidates
   `TALENTS_TAG`, `MUSIC_TAG` or `talentTag(id)` yet. Reads also refresh on their `cacheLife('hours')` schedule.
   `sync-roster.ts` writes to the database directly and can't revalidate anything. See
-  "データベースのタレントを更新する" in the [README](../README.md).
+  [`ROSTER_SYNC.md`](./ROSTER_SYNC.md).
 - `src/db/client.ts` `server-only` import keeps DB credentials/queries out of any
   client bundle.
 

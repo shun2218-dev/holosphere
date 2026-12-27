@@ -378,6 +378,7 @@
       },
       "viewsPending": "Only {date}'s view totals so far. Gains show once there are view totals for two days.",
       "viewsPendingNone": "Gains show once there are view totals for two days.",
+      "notCollab": "{first} and {second} share one channel, so streams they do together aren't counted as collabs.",
       "sharedChannel": "{first} and {second} share one YouTube channel. Its videos and numbers appear on both pages. Videos confirmed as solo appear only on that talent's page.",
       "mates": {
         "heading": "The other {count} in {group}",
