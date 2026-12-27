@@ -11,6 +11,39 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-27
+
+### Added
+
+- **Videos on Fuwawa and Mococo's shared channel count for both** (#532, #536, #544). A video
+  is stored as both of them, or as a solo when a hand-kept list or a clear mark in the title
+  says so (`src/data/shared-channel.ts`). Both talent and song pages show it as their own, and
+  so do the nightly rollups. Totals for branches, tags, songs and the whole site still count
+  it once. A short note says so on the page.
+- **`repair-shared-channel.ts`** corrects the videos already stored. It only previews unless it
+  is given a reviewed plan file, and it can be undone.
+
+### Changed
+
+- **Security headers on every response** (#562, #569): no sniffing, no framing, a short
+  referrer for other sites, unused browser features off, and a CSP for framing, the base
+  address, plugins and forms. `/storybook` may be framed by the site itself.
+- **Song and milestone share images are kept by the CDN** for a day (#561, #564), and only
+  briefly or not at all when a font was missing. A picture that can't be drawn is a 500, not a
+  broken 200.
+- `refresh-analytics.ts` deletes a talent's milestones that no longer apply. It deletes nothing
+  on a day when view counts couldn't be read.
+
+### Fixed
+
+- Milestone share images with some unknown `kind` values now draw the default look (#561,
+  #564).
+
+### Removed
+
+- The unused talent update code in `src/db/actions.ts` (#560, #563). The roster is updated by
+  `src/scripts/sync-roster.ts`.
+
 ## [1.30.1] - 2026-12-27
 
 ### Changed
