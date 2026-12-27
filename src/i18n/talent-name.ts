@@ -80,12 +80,14 @@ export function videoOwnerNames(
 
 /**
  * A note about the shared channel with both owners' names in (`{first}`, `{second}`),
- * or null when one of them isn't among `talents`.
+ * or null when one of them isn't among `talents`. On the page of one of them (`onPageOf`),
+ * `{other}` is the other one's name.
  */
 export function sharedChannelNote(
   template: string,
   talents: readonly Pick<Talent, 'id' | 'name' | 'nameJp'>[],
   locale: Locale,
+  onPageOf?: string,
 ): string | null {
   const [first, second] = SHARED_CHANNEL.owners.map((id) =>
     talents.find((talent) => talent.id === id),
@@ -94,5 +96,8 @@ export function sharedChannelNote(
   return fillTemplate(template, {
     first: localizedTalentName(first, locale),
     second: localizedTalentName(second, locale),
+    ...(onPageOf
+      ? { other: localizedTalentName(onPageOf === first.id ? second : first, locale) }
+      : {}),
   });
 }

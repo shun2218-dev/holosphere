@@ -274,8 +274,9 @@ export const SharedChannel: Story = {
     ],
     channelNote: NOTE_JA,
     collaborators: [
-      collaborator('fuwawa-abyssgard', '1,026回'),
-      collaborator('nerissa-ravencroft', '210回'),
+      // Not Fuwawa: they share the channel (#541).
+      collaborator('koseki-bijou', '182回'),
+      collaborator('nerissa-ravencroft', '166回'),
     ],
   },
   play: async ({ canvasElement }) => {

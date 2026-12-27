@@ -421,6 +421,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const channelNote = isSharedChannelOwner(talentId)
     ? sharedChannelNote(f.sharedChannel, roster, locale)
     : null;
+  // Why the other one on their channel isn't among the partners (#541).
+  const introNote = isSharedChannelOwner(talentId)
+    ? sharedChannelNote(f.notCollab, roster, locale, talentId)
+    : null;
 
   const hero = {
     name: talent.name,
@@ -447,6 +451,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       dict.summary.talent,
       locale,
     ),
+    introNote,
     penlight: penlight
       ? fillTemplate(t.penlight.line, {
           color: t.penlight.colors[penlight.color],

@@ -42,6 +42,16 @@ export function isSharedChannelOwner(talentId: string): talentId is SharedChanne
 }
 
 /**
+ * The other talent on their channel, or null. They are not each other's collab partner
+ * (#541): the partner lists, the collab map and the intro leave this one out. Their pair
+ * page and the whole site's collab counts still have the videos of both.
+ */
+export function channelPartnerOf(talentId: string): SharedChannelOwner | null {
+  if (!isSharedChannelOwner(talentId)) return null;
+  return SHARED_CHANNEL.owners.find((id) => id !== talentId) ?? null;
+}
+
+/**
  * Stop before saving when the host shares the channel but `talentIds` (the database's
  * roster) lacks one of the two. Their videos would be saved under the wrong talent, and
  * a saved video is never fetched again. After the roster is fixed, they can be.
