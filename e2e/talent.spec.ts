@@ -8,7 +8,8 @@ const scrollEnds = (page: Page) =>
   expect
     .poll(() =>
       page.evaluate(async () => {
-        const id = decodeURIComponent(window.location.hash.slice(1));
+        // Next writes `#recent#recent` when a link to another page is followed again.
+        const id = decodeURIComponent(window.location.hash.split('#')[1] ?? '');
         const main = [...document.querySelectorAll('main')].find(
           (m) => m.getClientRects().length > 0,
         );
@@ -184,6 +185,32 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
     // No places in between: at the top, or already there.
     expect((await recorded(page)).filter((y) => y !== 0 && y !== place)).toEqual([]);
+  });
+
+  test('a link to a section works on a page Next kept hidden, and back still keeps the place (#548)', async ({
+    page,
+  }) => {
+    await page.goto('/en/talents/pekora/music');
+    const recent = page.locator('a[href="/en/talents/pekora#recent"]:visible');
+    const name = page.getByRole('heading', { level: 1, name: 'Usada Pekora', exact: true });
+    // The second time, the talent page is still in the document, hidden.
+    for (let visit = 0; visit < 2; visit++) {
+      await recent.click();
+      await expect(name).toBeVisible();
+      await expect(page.locator('section#recent')).toBeInViewport();
+      await scrollEnds(page);
+      if (visit === 0) await page.goBack();
+    }
+
+    const place = await page.evaluate(() => {
+      window.scrollTo(0, 200);
+      return window.scrollY;
+    });
+    await page.goBack();
+    await expect(recent).toBeVisible();
+    await page.goForward();
+    await expect(name).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
   });
 
   test('a jump inside the page is at once with reduced motion (#548)', async ({ page }) => {
