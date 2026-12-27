@@ -102,7 +102,9 @@ test.describe('Collab view (#418)', () => {
   }) => {
     await page.goto('/ja/talents?view=collab');
     await expect(page.getByTestId('collab-entry-centre')).toHaveText(/誰を中心に\s*しますか/);
-    await expect(page.getByTestId('collab-entry-caption')).toHaveText('この30日でコラボが多い人');
+    await expect(page.getByTestId('collab-entry-caption')).toHaveText(
+      'この30日でコラボが多いタレント',
+    );
     // The 30 days up to the seed's newest stream: eight people, in roster order, not by
     // count (OOUI_MODEL §6.1). Pekora had the most, and isn't first.
     const suggestions = page.locator('[data-testid^="collab-entry-suggestion-"]');
