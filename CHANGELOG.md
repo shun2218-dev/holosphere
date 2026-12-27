@@ -11,6 +11,19 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.30.1] - 2026-12-27
+
+### Changed
+
+- **Next.js 16.2.7 → 16.5.3** (#577, #578), with `sharp` 0.35.6, Storybook 10.6.11 and Vitest
+  4.1.10. Pages look and behave as before. No migration.
+
+### Fixed
+
+- **Unknown pages still have their text in the HTML with the new Next.js** (#577, #578). Pages
+  call `notFound()` in `generateMetadata` and render the not-found page themselves, so the
+  message shows before any JavaScript runs. The status stays 404.
+
 ## [1.30.0] - 2026-12-27
 
 ### Added
