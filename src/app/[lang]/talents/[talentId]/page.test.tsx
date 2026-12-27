@@ -820,7 +820,7 @@ it('says which of the song lists are empty, each once (#529)', async () => {
   data.music = [melaSong('cover', 200_000)];
   const html = await htmlOf('ja', 'achichi-mela');
   expect(html).toContain('<section id="songs" aria-labelledby="top-songs"');
-  expect(html.match(/>オリジナル曲はまだありません。</g)).toHaveLength(1);
+  expect(html.match(/>オリジナル曲は、Shorts を除いてまだありません。</g)).toHaveLength(1);
   expect(html.match(/>現在、大台に届きそうな歌はありません。</g)).toHaveLength(1);
   expect(html).not.toContain('data-testid="top-songs-empty"');
   expect(html).not.toContain('data-testid="talent-karaoke-empty"');

@@ -435,7 +435,7 @@
     "collabs": {
       "heading": "Talents they stream with most",
       "headingShort": "Most streams with",
-      "empty": "No collabs with other talents found yet.",
+      "empty": "No collabs with other talents found yet, apart from any Shorts.",
       "sub": "How many collabs they were both in. One event streamed from several channels counts once, and Shorts don't count.",
       "countOne": "1 collab",
       "countOther": "{count} collabs",
@@ -501,7 +501,7 @@
     "topSongs": "Most viewed songs",
     "topSongsEmpty": "No songs with a known view count yet.",
     "recentOriginals": "Recent original songs",
-    "recentOriginalsEmpty": "No original songs yet.",
+    "recentOriginalsEmpty": "No original songs yet, apart from any Shorts.",
     "songsNote": "Shorts, karaoke streams and dance covers without singing are left out. Songs they joined on other channels are included. “Last 7 days” is the gain since the last reading on the day 7 days ago (“—” when there is none). The line shows where a song is between the milestone before and the next one. Milestones are 100K, 500K and 1M views, then every 1M up to 10M, every 10M up to 100M, and every 50M after that. The days are an estimate from how fast a song is growing now.",
     "songGrowth": {
       "gain": "+{count}",

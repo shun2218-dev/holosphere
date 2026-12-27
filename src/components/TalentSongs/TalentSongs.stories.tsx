@@ -210,7 +210,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent('最近のオリジナル曲');
-    await expect(canvas.getByText('オリジナル曲はまだありません。')).toBeVisible();
+    await expect(canvas.getByText('オリジナル曲は、Shorts を除いてまだありません。')).toBeVisible();
   },
 };
 
@@ -229,7 +229,7 @@ export const EmptyEnglish: Story = {
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
       'Recent original songs',
     );
-    await expect(canvas.getByText('No original songs yet.')).toBeVisible();
+    await expect(canvas.getByText('No original songs yet, apart from any Shorts.')).toBeVisible();
   },
 };
 

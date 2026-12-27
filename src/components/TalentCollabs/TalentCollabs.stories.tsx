@@ -158,7 +158,7 @@ export const Empty: Story = {
       'よく一緒に配信するタレント',
     );
     await expect(
-      canvas.getByText('ほかのタレントと一緒に出た企画は、まだ確認できていません。'),
+      canvas.getByText('ほかのタレントと一緒に出た企画は、Shorts を除いてまだ確認できていません。'),
     ).toBeVisible();
   },
 };
@@ -170,7 +170,9 @@ export const EmptyEnglish: Story = {
     await expect(canvas.getByRole('heading', { level: 2 })).toHaveTextContent(
       'Talents they stream with most',
     );
-    await expect(canvas.getByText('No collabs with other talents found yet.')).toBeVisible();
+    await expect(
+      canvas.getByText('No collabs with other talents found yet, apart from any Shorts.'),
+    ).toBeVisible();
   },
 };
 
