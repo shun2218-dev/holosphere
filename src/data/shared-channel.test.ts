@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { TALENTS } from './hololive';
 import {
+  channelHostOf,
+  channelIdOf,
+  isOwnVideo,
   SHARED_CHANNEL,
   SHARED_CHANNEL_VIDEOS,
   sharedVideoCredits,
@@ -102,5 +105,24 @@ describe('sharedVideoCredits', () => {
         participantIds: ['nerissa-ravencroft', FUWAWA, MOCOCO],
       }),
     ).toBeNull();
+  });
+});
+
+describe('whose own a video is', () => {
+  const own = (hostId: string, participantIds: string[]) =>
+    [FUWAWA, MOCOCO, 'miko'].filter((id) => isOwnVideo({ hostId, participantIds }, id));
+
+  it('is both owners’ only when both are on it', () => {
+    expect(own(FUWAWA, BOTH)).toEqual(BOTH);
+    expect(own(FUWAWA, [FUWAWA, 'miko'])).toEqual([FUWAWA]);
+    expect(own(MOCOCO, [MOCOCO])).toEqual([MOCOCO]);
+    expect(own('miko', ['miko', ...BOTH])).toEqual(['miko']);
+  });
+
+  it('has one channel for both', () => {
+    expect(channelHostOf(MOCOCO)).toBe(FUWAWA);
+    expect(channelHostOf('miko')).toBe('miko');
+    expect(channelIdOf({ id: MOCOCO })).toBe(SHARED_CHANNEL.channelId);
+    expect(channelIdOf({ id: 'miko', youtubeChannelId: null })).toBeNull();
   });
 });

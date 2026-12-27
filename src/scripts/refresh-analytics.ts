@@ -73,6 +73,8 @@ import { arrayOverlaps, asc, eq, gt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
+import { channelHostOf, videoOwnerIds } from '@/data/shared-channel';
+import { ownStreams } from '@/db/own-streams';
 import {
   analyticsSnapshots,
   musicSongs,
@@ -630,7 +632,7 @@ interface TalentHistory {
 async function fetchTalentHistory(db: Db, talentId: string): Promise<TalentHistory> {
   const result = await db.execute<RawReplayRow & { in_cap: boolean }>(sql`
     WITH videos AS (
-      SELECT id, title, started_at FROM streams WHERE host_id = ${talentId}
+      SELECT id, title, started_at FROM streams WHERE ${ownStreams(talentId)}
     ),
     bound AS (
       SELECT now() - (${GROWTH_LOOKBACK_DAYS}::int * interval '1 day') AS since
@@ -743,6 +745,7 @@ async function fetchSweepDays(db: Db): Promise<SweepDays> {
  * When each talent's hosted videos were last measured: `max(video_stats.fetched_at)` per host
  * (#393). Every sweep stamps `fetched_at` on the videos it read, changed or not, so this is the
  * talent page's "views updated" date — the latest history row is only the latest *change*.
+ * Keyed by `channelHostOf`: a shared channel is measured as one.
  */
 async function fetchMeasuredAtByTalent(db: Db): Promise<Map<string, string>> {
   const result = await db.execute<{ host_id: string; measured_at: Date | string | null }>(sql`
@@ -753,9 +756,10 @@ async function fetchMeasuredAtByTalent(db: Db): Promise<Map<string, string>> {
   `);
   const byTalent = new Map<string, string>();
   for (const row of result.rows) {
-    if (row.measured_at !== null) {
-      byTalent.set(row.host_id, new Date(row.measured_at).toISOString());
-    }
+    if (row.measured_at === null) continue;
+    const host = channelHostOf(row.host_id);
+    const measuredAt = new Date(row.measured_at).toISOString();
+    if (measuredAt > (byTalent.get(host) ?? '')) byTalent.set(host, measuredAt);
   }
   return byTalent;
 }
@@ -1178,33 +1182,37 @@ async function main(): Promise<void> {
 
         if (!rosterIds.has(row.hostId)) continue; // host not in roster (shouldn't happen via FK)
 
-        let milestoneAcc = milestonesByTalent.get(row.hostId);
-        if (!milestoneAcc) {
-          milestoneAcc = createAccumulator();
-          milestonesByTalent.set(row.hostId, milestoneAcc);
-        }
-        accumulateMilestoneStream(milestoneAcc, {
-          id: row.id,
-          startedAt: row.startedAt,
-          tags: row.tags,
-          viewCount: row.viewCount,
-        });
+        // The host, or both owners of a shared channel (#532). Only these two folds are
+        // per talent: everything else in this loop counts the video once.
+        for (const ownerId of videoOwnerIds(row)) {
+          let milestoneAcc = milestonesByTalent.get(ownerId);
+          if (!milestoneAcc) {
+            milestoneAcc = createAccumulator();
+            milestonesByTalent.set(ownerId, milestoneAcc);
+          }
+          accumulateMilestoneStream(milestoneAcc, {
+            id: row.id,
+            startedAt: row.startedAt,
+            tags: row.tags,
+            viewCount: row.viewCount,
+          });
 
-        // Per-talent Devotion Index (#112): fold this upload's latest counts into the
-        // host's view-weighted warmth/conversation ratios. Null-safe — a hidden count is
-        // excluded from its ratio (never coerced to 0) inside the pure accumulator.
-        let devotionAcc = devotionByTalent.get(row.hostId);
-        if (!devotionAcc) {
-          devotionAcc = createDevotionAccumulator();
-          devotionByTalent.set(row.hostId, devotionAcc);
+          // Per-talent Devotion Index (#112): fold this upload's latest counts into the
+          // talent's view-weighted warmth/conversation ratios. Null-safe — a hidden count is
+          // excluded from its ratio (never coerced to 0) inside the pure accumulator.
+          let devotionAcc = devotionByTalent.get(ownerId);
+          if (!devotionAcc) {
+            devotionAcc = createDevotionAccumulator();
+            devotionByTalent.set(ownerId, devotionAcc);
+          }
+          accumulateDevotion(devotionAcc, {
+            videoId: row.id,
+            title: row.title,
+            viewCount: row.viewCount,
+            likeCount: row.likeCount,
+            commentCount: row.commentCount,
+          });
         }
-        accumulateDevotion(devotionAcc, {
-          videoId: row.id,
-          title: row.title,
-          viewCount: row.viewCount,
-          likeCount: row.likeCount,
-          commentCount: row.commentCount,
-        });
 
         // Macro associations (cross-talent, whole-dataset): tag → engagement density
         // (null-safe per §3.1, so hidden/zero-view streams are excluded) and the
@@ -1344,7 +1352,7 @@ async function main(): Promise<void> {
           publishedAt: history.publishedAt,
           sweepDays: sweep.daysFor(talentId),
           sweepDaysOnlyFrom: sweep.loggedFrom,
-          measuredAt: measuredAtByTalent.get(talentId) ?? null,
+          measuredAt: measuredAtByTalent.get(channelHostOf(talentId)) ?? null,
         });
         // Written with fewer than two points too, when their videos were measured: the page
         // shows the "updated" date, and the gain stays empty (#393).

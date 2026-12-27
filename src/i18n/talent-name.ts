@@ -12,6 +12,7 @@
  * runs it inside instead and takes the locale as an argument, so the locale is in
  * its key (`getTalentPageData`, the collab view's `getCollabEgo`).
  */
+import { SHARED_CHANNEL, videoOwnerIds } from '@/data/shared-channel';
 import type { Talent } from '@/domain/types';
 import { fillTemplate } from '@/utils/template';
 
@@ -61,4 +62,37 @@ export function videoPeopleNames(
   return names.length > 3
     ? fillTemplate(moreTemplate, { names: shown, count: names.length - 3 })
     : shown;
+}
+
+/**
+ * Whose video it is, by name: the host, or 「フワワ・アビスガード、モココ・アビスガード」 for a
+ * video of both owners of a shared channel (#532). 「、」, because the names have a 「・」.
+ */
+export function videoOwnerNames(
+  video: { hostId: string; participantIds: readonly string[] },
+  nameOf: (talentId: string) => string,
+  locale: Locale,
+): string {
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+    videoOwnerIds(video).map(nameOf),
+  );
+}
+
+/**
+ * A note about the shared channel with both owners' names in (`{first}`, `{second}`),
+ * or null when one of them isn't among `talents`.
+ */
+export function sharedChannelNote(
+  template: string,
+  talents: readonly Pick<Talent, 'id' | 'name' | 'nameJp'>[],
+  locale: Locale,
+): string | null {
+  const [first, second] = SHARED_CHANNEL.owners.map((id) =>
+    talents.find((talent) => talent.id === id),
+  );
+  if (!first || !second) return null;
+  return fillTemplate(template, {
+    first: localizedTalentName(first, locale),
+    second: localizedTalentName(second, locale),
+  });
 }

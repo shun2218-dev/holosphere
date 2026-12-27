@@ -7,7 +7,11 @@ import {
   type SongVersionRef,
 } from './song-ranking';
 
-const ref = (hostId: string, startedAt: string): SongVersionRef => ({ hostId, startedAt });
+const ref = (hostId: string, startedAt: string): SongVersionRef => ({
+  hostId,
+  participantIds: [hostId],
+  startedAt,
+});
 
 describe('orderedSingerIds', () => {
   it('orders distinct hosts by first appearance (earliest → latest)', () => {

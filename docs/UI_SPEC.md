@@ -652,6 +652,23 @@ waiting for the recount (`waitingForRecount`), not that there are no collabs. Ro
 back past #426 also needs a rerun: the cells' field was renamed (`collabStreams` →
 `sessions`), so the old code can't read a new snapshot.
 
+### 3.8.1 Two talents on one channel (#532)
+
+Fuwawa and Mococo share one YouTube channel. The rules for whose video is whose are in
+[`ARCHITECTURE.md`](./ARCHITECTURE.md); this is what the pages show.
+
+- **On a talent's page**, a video of both counts as that talent's own, on either page: in
+  the numbers, the lists and the pictures. A solo video is only on that talent's page.
+- **Over videos** (a branch, a tag, a song, the whole site, what is rising), it counts
+  **once**.
+- **The note.** Both talent pages say this under the numbers, before anything else there
+  except the reason a number is missing. 「全員の配信時間」 has a shorter one at the top of
+  the opened list, because the two talents' hours overlap there.
+- **Names.** A song card and a tag card show both names, each a link to that talent. A
+  solo video shows one.
+- **The pair page of the two** calls the channel 「2人のチャンネル」. On a page with
+  someone else, it is the channel of whichever of the two is in the pair.
+
 ### 3.9 A talent's music page (#428)
 
 `/talents/[id]/music` has one set of counts. `src/domain/talent/talent-music.ts` puts

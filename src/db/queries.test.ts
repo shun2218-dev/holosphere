@@ -923,6 +923,21 @@ describe('getTalentTopVideos', () => {
     expect(cache.cacheLife).toHaveBeenCalledWith('hours');
   });
 
+  it('also reads the shared channel’s videos the talent is on (#532)', async () => {
+    const calls = serveSelect([]);
+    await getTalentTopVideos('mococo-abyssgard', 5);
+    const where = toSql(calls.where[0]);
+    expect(where.sql).toBe(
+      '(("streams"."host_id" = $1 or ("streams"."host_id" in ($2, $3) and exists (select 1 from stream_participants own_sp where own_sp.stream_id = "streams"."id" and own_sp.talent_id = $4))) and "video_stats"."view_count" is not null)',
+    );
+    expect(where.params).toEqual([
+      'mococo-abyssgard',
+      'fuwawa-abyssgard',
+      'mococo-abyssgard',
+      'mococo-abyssgard',
+    ]);
+  });
+
   it('returns an empty list for a talent with no counted videos', async () => {
     serveSelect([]);
     expect(await getTalentTopVideos('newcomer', 5)).toEqual([]);
