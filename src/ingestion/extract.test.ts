@@ -190,6 +190,46 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain(DESCRIPTION);
   });
 
+  it('takes the API key out of an error, also where the response repeats it', async () => {
+    const body = 'bad request: key=test-key, or test-key';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 400 })));
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+    expect(String(error)).toContain('bad request');
+    expect(String(error)).not.toContain('test-key');
+  });
+
+  it.each([
+    ['an object', '["x", {"id": "y"}]'],
+    ['null', '["x", null]'],
+    ['a blank', '["x", " "]'],
+  ])('with strictParticipants, rejects a list with %s in it (#336)', async (_, ids) => {
+    const text = `{"participantIds":${ids},"tags":["other"]}`;
+    const answer = { finishReason: 'STOP', content: { parts: [{ text }] } };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(geminiOk({ candidates: [answer] })));
+
+    // Ingestion doesn't set it, and still drops the entry.
+    const loose = await extractStreamMetadata(video, 'pekora', roster, opts);
+    expect(loose.participantIds).toEqual(['x']);
+    const strict = { ...opts, strictParticipants: true };
+    const error = await extractStreamMetadata(video, 'pekora', roster, strict).catch((e) => e);
+    expect(isExtractionContentFailure(error)).toBe(true);
+    expect(String(error)).not.toContain('"y"');
+  });
+
+  it('with stopOnBlock, never asks without the description (#336)', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, {
+      ...opts,
+      stopOnBlock: true,
+    }).catch((e) => e);
+
+    expect(isExtractionContentFailure(error)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain(DESCRIPTION);
+  });
+
   it('retries once title-only when the first attempt is content-blocked', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(valid);
     vi.stubGlobal('fetch', fetchMock);
