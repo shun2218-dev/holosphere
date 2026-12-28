@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 
 import {
+  ALL_NICKNAMES,
   foldText,
   lineHintsAtCollab,
   mentions,
@@ -111,6 +112,32 @@ describe('names', () => {
     ['https://www.youtube.com/channel/UCsUj0dszADCGbF3gNrQEuSQ', SANA],
   ])('finds the person in %s', (text, id) => {
     expect(mentions(text, person(id))).toBe(true);
+  });
+
+  it('finds every full name, part between dots and nickname in any script or case', () => {
+    // What the names were before they were also cut where the script changes. A stricter
+    // rule for those new parts must never apply to these.
+    for (const talent of ROSTER) {
+      const { id, name, nameJp } = talent;
+      const known = [
+        name,
+        nameJp ?? '',
+        ...(nameJp ?? '').split(/[・･]/),
+        ...(ALL_NICKNAMES[id] ?? []),
+      ];
+      for (const text of known.filter((part) => part !== '')) {
+        for (const spelling of [
+          text,
+          foldText(text),
+          text.toUpperCase(),
+          `「${foldText(text)}」と`,
+        ]) {
+          expect(mentions(spelling, talent), `${id}: ${spelling}`).toBe(true);
+        }
+      }
+    }
+    expect(mentions('あきとマイクラ', person('aki-rosenthal'))).toBe(true);
+    expect(mentions('ここからマイクラ', person('kiryu-coco'))).toBe(false);
   });
 
   it('does not find short names inside other words', () => {
@@ -340,6 +367,14 @@ describe('descriptionSign', () => {
         weekly(10, () => oneLine),
       ),
     ).toBe('block-is-guest-list');
+    const tonight = ['Hello', 'Links', 'Tonight: Kaela https://twitter.com/kaelakovalskia'];
+    expect(
+      sign(
+        ['Week 99', ...tonight],
+        KAELA,
+        weekly(10, () => tonight),
+      ),
+    ).toBe('block-is-guest-list');
     // Such a line isn't an entry to look past when looking for the heading, either.
     for (const line of ['Playing with Zeta', 'Tonight: Zeta']) {
       const above = ['Hello', 'Links', line, ...PROFILES.slice(3)];
@@ -369,6 +404,31 @@ describe('descriptionSign', () => {
     );
     expect(result.reason).toBe('block-not-links');
     expect(result.detail).toContain(detail);
+  });
+
+  it.each([
+    ['https://x.com/kaelakovalskia', true],
+    ['https://www.instagram.com/kaelakovalskia/?hl=en', true],
+    ['twitter.com/kaelakovalskia', true],
+    ['Twitter: @kaelakovalskia', true],
+    ['https://www.youtube.com/@KaelaKovalskia', true],
+    [`https://www.youtube.com/channel/${person(KAELA).channelId}`, true],
+    ['https://x.com/event_account?name=Kaela', false],
+    ['https://x.com/event_account#Kaela', false],
+    ['https://x.com/event_account/Kaela', false],
+    ['https://x.com/?name=Kaela', false],
+    [`https://www.youtube.com/channel/UCother?from=${person(KAELA).channelId}`, false],
+    ['https://event.example/?next=https://x.com/kaelakovalskia', false],
+    ['https://x.com.event.example/kaelakovalskia', false],
+    ['https://x.com/%E0%A4%A/kaela', false],
+  ])('takes %s for a link to their page: %s', (link, isTheirs) => {
+    const block = ['Hello', 'Links', '【Kaela Kovalskia】', link, 'Bye'];
+    const reason = sign(
+      ['Week 99', ...block],
+      KAELA,
+      weekly(10, () => block),
+    );
+    expect(reason).toBe(isTheirs ? null : 'block-not-links');
   });
 
   it('needs a link to their page: a bare @name is how guests are called', () => {

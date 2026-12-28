@@ -229,12 +229,18 @@ function withParts(name: string): string[] {
   return [name, ...parts].filter((part) => part.length > 1 && part !== 'さん');
 }
 
+/** Every nickname we know. Only those in `NICKNAMES` allow a repair. */
+export const ALL_NICKNAMES: Readonly<Record<string, readonly string[]>> = {
+  ...OTHER_NICKNAMES,
+  ...NICKNAMES,
+};
+
 const SHORT_KANA = /^(?:[ぁ-んー]{2}|[ァ-ヶー]{2})$/;
 
-/** Everything that would point at this talent, besides the link to their channel. */
-export function namesOf(talent: NamedTalent): string[] {
-  const listed = NICKNAMES[talent.id] ?? OTHER_NICKNAMES[talent.id] ?? [];
-  return [...new Set([...withParts(talent.name), ...withParts(talent.nameJp ?? ''), ...listed])];
+/** Full names, their parts between dots, and nicknames. They count in any script. */
+function wholeNames({ id, name, nameJp }: NamedTalent): string[] {
+  const parts = nameJp ? [nameJp, ...nameJp.split(/[・･]/)] : [];
+  return [name, ...parts, ...(ALL_NICKNAMES[id] ?? [])].filter((part) => part.trim() !== '');
 }
 
 /**
@@ -254,13 +260,13 @@ export function nameIn(text: string, talent: NamedTalent): string | null {
   if (talent.channelId && text.includes(talent.channelId)) return talent.name;
   const folded = foldText(text);
   const plain = text.normalize('NFKC');
-  const listed = NICKNAMES[talent.id] ?? OTHER_NICKNAMES[talent.id] ?? [];
-  const found = namesOf(talent).find((name) =>
-    SHORT_KANA.test(name) && !listed.includes(name)
-      ? hasShortKana(plain, name)
-      : hasName(folded, name),
+  return (
+    wholeNames(talent).find((name) => hasName(folded, name)) ??
+    [...withParts(talent.name), ...withParts(talent.nameJp ?? '')].find((part) =>
+      SHORT_KANA.test(part) ? hasShortKana(plain, part) : hasName(folded, part),
+    ) ??
+    null
   );
-  return found ?? null;
 }
 
 export const mentions = (text: string, talent: NamedTalent): boolean =>

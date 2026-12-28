@@ -190,18 +190,34 @@ const VIDEO_LINK = /youtu\.be\/|youtube\.com\/(?:watch|live\/|shorts\/)/i;
 const PROFILE_LINK =
   /(?:twitter|x|instagram|tiktok|facebook|twitch)\.(?:com|tv)\/|youtube\.com\/(?:channel\/|c\/|user\/|@)|(?:twitter|instagram|tiktok|facebook|twitch|youtube)\s*[:：]\s*(?:@|\/)/i;
 
+const URLS = /(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]+\/[^\s<>"'()（）【】「」、。]*/gi;
+const PROFILE_HOST =
+  /^(?:(?:www|m|mobile)\.)?(?:(?:twitter|x|instagram|tiktok|facebook)\.com|twitch\.tv)$/;
+const YOUTUBE_HOST = /^(?:(?:www|m)\.)?youtube\.com$/;
+const LABELLED_HANDLE =
+  /(?:twitter|instagram|tiktok|facebook|twitch|youtube)\s*[:：]\s*(?:@|\/\s*)([\w.-]+)(?:\s|$)/i;
+
 /**
- * Whether the line links to this very person's page: their name must be in the address
- * itself. A link to an event's account below a name says nothing about why it is there.
+ * Whether the line links to this very person's page: the account in the address must be
+ * theirs. A link to an event's account below a name says nothing about why it is there,
+ * whatever else that link has in it.
  */
 function linksTo(line: string, mate: NamedTalent): boolean {
-  const link = PROFILE_LINK.exec(line);
-  if (!link) return false;
-  const target = line
-    .slice(link.index + link[0].length)
-    .trim()
-    .split(/\s/)[0];
-  return mentions(target, mate);
+  const urls = line.match(URLS) ?? [];
+  if (urls.length > 0) return urls.some((url) => isPageOf(url, mate));
+  const handle = LABELLED_HANDLE.exec(line)?.[1];
+  return handle !== undefined && mentions(handle, mate);
+}
+
+function isPageOf(text: string, mate: NamedTalent): boolean {
+  const url = URL.parse(/^https?:/i.test(text) ? text : `https://${text}`);
+  if (!url) return false;
+  const [first = '', second = ''] = url.pathname.split('/').slice(1);
+  if (PROFILE_HOST.test(url.hostname)) return mentions(first, mate);
+  if (!YOUTUBE_HOST.test(url.hostname)) return false;
+  if (first === 'channel') return second !== '' && second === mate.channelId;
+  if (first === 'c' || first === 'user') return mentions(second, mate);
+  return first.startsWith('@') && mentions(first, mate);
 }
 
 /** Case and spaces don't matter. Everything else does, so a changed line is a new line. */
@@ -359,7 +375,9 @@ function listAround(
   const names = (line: string) => roster.some((person) => mentions(line, person));
 
   // "Playing with Sana" has a name, but it isn't an entry in a list of links.
-  if (lineHintsAtCollab(raw[at])) return { reason: 'block-is-guest-list' };
+  if (lineHintsAtCollab(raw[at]) || saysOccasion(raw[at])) {
+    return { reason: 'block-is-guest-list' };
+  }
   let heading = at - 1;
   while (heading >= 0 && (isLink(raw[heading]) || names(raw[heading]))) {
     if (lineHintsAtCollab(raw[heading]) || saysOccasion(raw[heading])) {
